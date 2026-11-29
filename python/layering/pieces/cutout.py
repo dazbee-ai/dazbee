@@ -179,7 +179,60 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
     back = count
     while back > 1 and (layers[back - 1][..., 3] > SOLID).mean() < EMPTY_LAYER:
         back -= 1
+
     box_pad = int(BOX_PAD * long_side)
+
+    # 1b. Reconcile layer-shifted parts: when Ming draws a planned part (especially text like 0071 `product-copy`
+    #     or 0050 feature captions) on a different non-backdrop layer than planned, reassign it to the layer where
+    #     its unclaimed solid connected components actually live. Filtering by connected-component fit
+    #     (`>= HOLD_MIN` of each CC inside the part's padded box) ensures small parts like captions or thin
+    #     dividers never match a giant solid slab (e.g. a shifted `panel` on L4) over their true stroke layer.
+    if back > 2:
+        layer_solids = [layers[i][..., 3] > SOLID for i in range(back - 1)]
+        layer_ccs = []
+        for oi in range(back - 1):
+            cc_lbl, cc_n = ndimage.label(layer_solids[oi], structure=np.ones((3, 3)))
+            cc_sizes = np.bincount(cc_lbl.ravel()) if cc_n > 0 else np.zeros(1, dtype=np.int64)
+            layer_ccs.append((cc_lbl, cc_sizes))
+        for part in sorted(front_parts, key=lambda p: p["area"]):
+            li = part["layer"] - 1
+            if li < 0 or li >= back - 1:
+                continue
+            x0, y0, x1, y1 = part["box"]
+            x0, y0 = max(0, x0), max(0, y0)
+            x1, y1 = min(width, x1), min(height, y1)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            if int(layer_solids[li][y0:y1, x0:x1].sum()) >= 15:
+                continue
+            px0_b, py0_b = max(0, x0 - box_pad), max(0, y0 - box_pad)
+            px1_b, py1_b = min(width, x1 + box_pad), min(height, y1 + box_pad)
+            best_oi, best_px = None, 0
+            for oi in range(back - 1):
+                if oi == li:
+                    continue
+                cc_lbl, cc_sizes = layer_ccs[oi]
+                sub_lbl = cc_lbl[py0_b:py1_b, px0_b:px1_b]
+                ids, counts = np.unique(sub_lbl[sub_lbl > 0], return_counts=True)
+                if len(ids) == 0:
+                    continue
+                held_ids = ids[counts >= HOLD_MIN * cc_sizes[ids]]
+                if len(held_ids) == 0:
+                    continue
+                unclaimed = np.isin(cc_lbl[y0:y1, x0:x1], held_ids)
+                for peer in front_parts:
+                    if peer["layer"] == oi + 1 and peer["id"] != part["id"]:
+                        px0, py0, px1, py1 = peer["box"]
+                        ix0, iy0 = max(x0, px0), max(y0, py0)
+                        ix1, iy1 = min(x1, px1), min(y1, py1)
+                        if ix1 > ix0 and iy1 > iy0:
+                            unclaimed[iy0 - y0 : iy1 - y0, ix0 - x0 : ix1 - x0] = False
+                cnt = int(unclaimed.sum())
+                if cnt > best_px:
+                    best_px, best_oi = cnt, oi
+            if best_oi is not None and best_px >= 40:
+                part["layer"] = best_oi + 1
+
     masks = {part["id"]: box_mask(part, box_pad) for part in front_parts}
 
     def best_of(area, rows, cols, candidates):
@@ -373,7 +426,12 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
                 label = nearest[pixel]
                 part = front_parts[label - 1]
                 small = weight < SMALL_BIT and (part["kind"] != "text" or distance[pixel] <= box_pad)
-                if small or in_box(part, layer_pad(part), rows, cols)[bit].mean() > 0.5:
+                detached_shadow = (
+                    part["shadow"] != "none"
+                    and float(alpha[rows, cols][bit].max()) < 0.75
+                    and float(distance[pixel]) <= 0.25 * long_side
+                )
+                if small or detached_shadow or in_box(part, layer_pad(part), rows, cols)[bit].mean() > 0.5:
                     labels[rows, cols][bit] = label
                 else:
                     no_part[rows, cols] |= bit
@@ -437,10 +495,12 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
             continue
         own = (piece["alpha"] > SOLID) & masks[piece["part"]]
         total = own.sum()
-        if total < 500:
+        min_copy_px = 80 if piece["kind"] in ("logo", "shape", "graphic") else 500
+        if total < min_copy_px:
             continue
         around = window(own, 8)
         own = own[around]
+        diff_tol = 0.08 if piece["kind"] == "logo" else COPY_DIFFERENCE
         for front in pieces[:index]:
             if (
                 front["layer"] >= piece["layer"]
@@ -455,7 +515,7 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
                 np.abs(front["colours"][around][..., :3] - piece["colours"][around][..., :3]).mean(axis=2),
                 (COPY_WINDOW, COPY_WINDOW),
             )
-            same = both & (difference < COPY_DIFFERENCE)
+            same = both & (difference < diff_tol)
             if same.sum() < COPY_SHARE * total:
                 continue
             removed = ndimage.binary_closing(same, iterations=3) | same
@@ -477,24 +537,45 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
                 cover = 1 - (1 - cover) * (1 - piece["alpha"])
         return cover
 
-    # A hidden copy: a second piece of a part, almost hidden by what is in front of it, is drawn into the part's
-    # front piece. The hidden pixels are behind it there, and the few that show stay where they are.
-    for index in range(len(pieces) - 1, -1, -1):
-        piece = pieces[index]
-        if piece["part"] is None or piece["kind"] in ("photo", "background"):
+    # A hidden or cross-layer duplicate copy: when Ming emits fragments of the same part across multiple layers
+    # (e.g. a tiny stray sliver on L1 while the real logo/cutout is on L2/L4, or a hidden copy behind the front
+    # piece), keep the primary piece and fold/drop redundant duplicates so a part is not emitted twice.
+    by_part: dict[str, list[int]] = {}
+    for index, piece in enumerate(pieces):
+        if piece["part"] is not None and piece["kind"] not in ("photo", "background"):
+            by_part.setdefault(piece["part"], []).append(index)
+
+    drop_indices: set[int] = set()
+    for part_id, idxs in by_part.items():
+        if len(idxs) < 2:
             continue
-        in_front = [
-            front for front in pieces[:index] if front["part"] == piece["part"] and front["layer"] < piece["layer"]
-        ]
-        if not in_front:
-            continue
-        alpha = piece["alpha"]
-        hidden = float((alpha * cover_in_front(index)).sum() / max(alpha.sum(), 1e-6))
-        if hidden >= HIDDEN:
-            front = in_front[0]
-            both = over([drawn(front), drawn(piece)])
-            front["colours"], front["alpha"] = both, both[..., 3]
-            pieces.pop(index)
+        planned_layer = next((p["layer"] for p in front_parts if p["id"] == part_id), None)
+        masses = {i: float(pieces[i]["alpha"].sum()) for i in idxs}
+        # Primary piece = largest alpha mass (small tie-break bonus for the part's planned layer).
+        primary = max(idxs, key=lambda i: masses[i] * (1.15 if pieces[i]["layer"] == planned_layer else 1.0))
+        prim_mass = max(masses[primary], 1e-6)
+        prim_dil = cv2.dilate((pieces[primary]["alpha"] > ALPHA_FLOOR).astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+
+        for i in idxs:
+            if i == primary:
+                continue
+            piece = pieces[i]
+            alpha = piece["alpha"]
+            mass = masses[i]
+            cover = cover_in_front(i)
+            hidden = float((alpha * cover).sum() / max(mass, 1e-6))
+            near_primary = float((alpha * prim_dil).sum() / max(mass, 1e-6))
+            is_tiny_fragment = mass < 0.15 * prim_mass
+            if hidden >= HIDDEN and i > primary:
+                front = pieces[primary]
+                both = over([drawn(front), drawn(piece)])
+                front["colours"], front["alpha"] = both, both[..., 3]
+                drop_indices.add(i)
+            elif is_tiny_fragment or near_primary >= 0.65:
+                drop_indices.add(i)
+
+    if drop_indices:
+        pieces = [piece for idx, piece in enumerate(pieces) if idx not in drop_indices]
 
     cut = []
     for piece in pieces:

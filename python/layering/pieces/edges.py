@@ -84,7 +84,7 @@ def read_edges(target: np.ndarray, pieces: list[dict], scale: float = 1.0) -> li
     height, width = target.shape[:2]
     reach = max(REACH, int(round(REACH * scale)))
     pad = 2 * reach + 2
-    windows, drawn, models = [], [], []
+    windows, drawn, models, protected = [], [], [], []
     for piece in pieces:
         x, y, w, h = piece["place"]
         x0, y0, x1, y1 = max(0, x - pad), max(0, y - pad), min(width, x + w + pad), min(height, y + h + pad)
@@ -93,9 +93,13 @@ def read_edges(target: np.ndarray, pieces: list[dict], scale: float = 1.0) -> li
         pixels[inner] = piece["pixels"].astype(np.float32) / 255
         model = np.zeros_like(pixels)
         model[inner] = piece["model"].astype(np.float32) / 255
+        prot = np.zeros((y1 - y0, x1 - x0), bool)
+        if "protect" in piece:
+            prot[inner] = piece["protect"]
         windows.append((slice(y0, y1), slice(x0, x1)))
         drawn.append(pixels)
         models.append(model)
+        protected.append(prot)
 
     count = len(drawn)
     nearest = _nearest(pieces, drawn, windows, height, width)
@@ -107,7 +111,7 @@ def read_edges(target: np.ndarray, pieces: list[dict], scale: float = 1.0) -> li
         window, pixels = windows[index], drawn[index]
         behind = under[window]
         if index < count - 1 and pieces[index]["kind"] in FLAT:
-            mine = nearest[pieces[index]["layer"]][window] == index
+            mine = (nearest[pieces[index]["layer"]][window] == index) & (~protected[index])
             for how in (LETTERS,) if pieces[index]["kind"] == "text" else (EDGE, THIN):
                 read[window] |= _read_edge(
                     pixels, models[index], target[window], behind, covers[index], mine, how, reach
@@ -116,21 +120,24 @@ def read_edges(target: np.ndarray, pieces: list[dict], scale: float = 1.0) -> li
         under[window] = pixels[..., :3] * alpha + behind * (1 - alpha)
     covers = _covers(drawn, windows, height, width)
     for index in range(1, count):
-        _show_picture(drawn[index], target[windows[index]], covers[index], read[windows[index]], reach)
+        _show_picture(
+            drawn[index], target[windows[index]], covers[index], read[windows[index]], reach, protected[index]
+        )
 
     edged = []
-    for piece, window, pixels in zip(pieces, windows, drawn, strict=True):
+    for piece, window, pixels, prot in zip(pieces, windows, drawn, protected, strict=True):
         ys, xs = np.nonzero(pixels[..., 3] > 0)
         y0, y1, x0, x1 = (
             (int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1) if len(xs) else (0, 1, 0, 1)
         )
-        edged.append(
-            {
-                **{key: value for key, value in piece.items() if key != "model"},
-                "place": [window[1].start + x0, window[0].start + y0, x1 - x0, y1 - y0],
-                "pixels": (np.clip(pixels[y0:y1, x0:x1], 0, 1) * 255 + 0.5).astype(np.uint8),
-            }
-        )
+        entry = {
+            **{key: value for key, value in piece.items() if key not in ("model", "protect")},
+            "place": [window[1].start + x0, window[0].start + y0, x1 - x0, y1 - y0],
+            "pixels": (np.clip(pixels[y0:y1, x0:x1], 0, 1) * 255 + 0.5).astype(np.uint8),
+        }
+        if prot.any():
+            entry["protect"] = prot[y0:y1, x0:x1]
+        edged.append(entry)
     return edged
 
 
@@ -284,7 +291,14 @@ def _ink_colours(
     return seen
 
 
-def _show_picture(pixels: np.ndarray, target: np.ndarray, cover: np.ndarray, read: np.ndarray, reach: int) -> None:
+def _show_picture(
+    pixels: np.ndarray,
+    target: np.ndarray,
+    cover: np.ndarray,
+    read: np.ndarray,
+    reach: int,
+    protect: np.ndarray | None = None,
+) -> None:
     """Gives a piece the picture's pixels, in place, where it is solid, nothing in front hides it and an edge in
     front of it was read from the picture, fading in over 2 pixels from MARGIN pixels off what is in front and from
     1 pixel inside the piece's own edge.
@@ -296,6 +310,8 @@ def _show_picture(pixels: np.ndarray, target: np.ndarray, cover: np.ndarray, rea
     size = 4 * reach + 5
     near = cv2.dilate(read.astype(np.uint8), np.ones((size, size), np.uint8)) > 0
     shown = (alpha >= SOLID) & (cover <= FREE) & near
+    if protect is not None and protect.any():
+        shown = shown & ~protect
     if not shown.any():
         return
     from_cover = cv2.distanceTransform((cover <= FREE).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)

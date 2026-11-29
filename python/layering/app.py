@@ -71,9 +71,9 @@ image = (
         "pillow==13.0.0",
         "scikit-image==0.26.0",
         "scipy==1.18.1",
-        "transformers>=4.52.0",
-        "accelerate>=1.0.0",
-        "nobg>=0.3.2",
+        "transformers==5.24.1",
+        "accelerate==1.16.0",
+        "nobg==0.3.2",
     )
     .run_function(weights.download_slab_matter, cpu=2.0, memory=4096, timeout=600)
     .add_local_python_source("contract", "pieces", "weights", "workflow")

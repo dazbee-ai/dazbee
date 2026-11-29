@@ -783,3 +783,461 @@ def as_contract(layers: list[np.ndarray]) -> list[Layer]:
         Image.fromarray((layer * 255 + 0.5).astype(np.uint8)).save(buffer, format="PNG")
         out.append(Layer(png=base64.b64encode(buffer.getvalue()).decode(), width=layer.shape[1], height=layer.shape[0]))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Phase B2 regression tests (shadow preservation, z-order overlap, ghosts,
+# floating fake veils, and leaked-backdrop-slab de-baking)
+# ---------------------------------------------------------------------------
+def box_on_grid(left: int, top: int, right: int, bottom: int, w: int, h: int) -> dict:
+    return {
+        "left": int(left * GRID / w),
+        "top": int(top * GRID / h),
+        "right": min(GRID - 1, int((right - 1) * GRID / w) + 1),
+        "bottom": min(GRID - 1, int((bottom - 1) * GRID / h) + 1),
+    }
+
+
+def test_long_cast_shadow_extending_outside_box_is_preserved():
+    """A connected cast shadow reaching far outside Soul's box (e.g. 0039 bottle) must not be clipped."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.85, 0.85, 0.85, 1.0), np.float32)
+    cut = np.zeros((h, w, 4), np.float32)
+    # Bottle body inside [170..220, 60..200]
+    cut[60:200, 170:220] = (0.1, 0.45, 0.9, 1.0)
+    # Long diagonal/horizontal cast shadow reaching 130px left of the bottle (far outside padded box)
+    cut[175:205, 40:175] = (0.0, 0.0, 0.0, 0.35)
+    cut[175:205, 40:175, 3] = cv2.GaussianBlur(cut[175:205, 40:175, 3], (0, 0), 3.0)
+    pic_rgb = cut[..., :3] * cut[..., 3:4] + bg[..., :3] * (1 - cut[..., 3:4])
+    parts = [
+        {"id": "bottle", "kind": "cutout", "shadow": "cast", "layer": 1, "box": box_on_grid(170, 60, 220, 200, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 2, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([cut, bg]))
+    bottle = piece_of(made, "bottle")
+    rgba = np.zeros((h, w, 4), np.float32)
+    rgba[bottle["y"] : bottle["y"] + bottle["height"], bottle["x"] : bottle["x"] + bottle["width"]] = (
+        pixels_of(bottle) / 255
+    )
+    # Far shadow region [182..198, 55..110] (well outside padded box) must retain >75% of its alpha & neutral RGB.
+    far_shadow = rgba[182:198, 55:110]
+    assert far_shadow[..., 3].mean() > 0.25
+    assert far_shadow[..., :3].max() < 0.15
+
+
+def test_disconnected_floating_fake_veil_is_removed():
+    """A disconnected low-alpha haze that does not exist in the picture (e.g. 0039 top-left veil) is stripped."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.85, 0.85, 0.85, 1.0), np.float32)
+    cut_true = np.zeros((h, w, 4), np.float32)
+    cut_true[100:210, 140:210] = (0.1, 0.5, 0.9, 1.0)
+    pic_rgb = cut_true[..., :3] * cut_true[..., 3:4] + bg[..., :3] * (1 - cut_true[..., 3:4])
+    # Add a fake disconnected grey veil in the top-left corner of Ming's layer (absent from `pic_rgb`).
+    cut_noisy = cut_true.copy()
+    cut_noisy[10:70, 10:70] = (0.3, 0.3, 0.3, 0.22)
+    parts = [
+        {"id": "bottle", "kind": "cutout", "shadow": "cast", "layer": 1, "box": box_on_grid(140, 100, 210, 210, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 2, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([cut_noisy, bg]))
+    bottle = piece_of(made, "bottle")
+    assert bottle["x"] > 100 and bottle["y"] > 70
+
+
+def test_z_order_swapped_overlapping_prop_does_not_bleed_into_front_cutout():
+    """When a behind-listed cutout physically overlaps on top of a front-listed cutout in the original ad
+    (e.g. 0008 orange pizza tip overlapping on top of L3 black phone bezel), the orange pixels must NOT bleed
+    onto the phone piece."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.98, 0.85, 0.1, 1.0), np.float32)
+    # L1 (listed front): clean dark phone on right half
+    phone = np.zeros((h, w, 4), np.float32)
+    phone[40:220, 120:220] = (0.08, 0.08, 0.10, 1.0)
+    # L2 (listed behind): bright orange pizza on left whose tip overlaps [90..150, 100..150] over the phone!
+    pizza = np.zeros((h, w, 4), np.float32)
+    pizza[90:150, 30:150] = (0.95, 0.42, 0.08, 1.0)
+    # In the actual picture, pizza is drawn ON TOP of phone!
+    pic_rgb = bg[..., :3].copy()
+    pic_rgb = phone[..., :3] * phone[..., 3:4] + pic_rgb * (1 - phone[..., 3:4])
+    pic_rgb = pizza[..., :3] * pizza[..., 3:4] + pic_rgb * (1 - pizza[..., 3:4])
+    parts = [
+        {"id": "phone", "kind": "cutout", "shadow": "none", "layer": 1, "box": box_on_grid(120, 40, 220, 220, w, h)},
+        {"id": "pizza", "kind": "cutout", "shadow": "none", "layer": 2, "box": box_on_grid(30, 90, 150, 150, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 3, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([phone, pizza, bg]))
+    phone_item = piece_of(made, "phone")
+    rgba = np.zeros((h, w, 4), np.float32)
+    rgba[
+        phone_item["y"] : phone_item["y"] + phone_item["height"],
+        phone_item["x"] : phone_item["x"] + phone_item["width"],
+    ] = pixels_of(phone_item) / 255
+    # Inside the pizza-overlap region on the phone, red channel must stay dark (no orange pizza bleed!).
+    overlap_patch = rgba[100:140, 125:145, :3]
+    assert overlap_patch[..., 0].mean() < 0.20
+
+
+def test_cutout_shadow_does_not_bake_backdrop_colour():
+    """Soft shadow pixels on a cutout must keep clean neutral shadow RGB instead of baking colored backdrop."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.08, 0.25, 0.95, 1.0), np.float32)  # vivid blue backdrop
+    shoe = np.zeros((h, w, 4), np.float32)
+    shoe[60:140, 70:190] = (0.95, 0.95, 0.95, 1.0)
+    # Soft neutral shadow under the shoe with slight mismatch to target (simulating Ming shadow tolerance)
+    shoe[142:180, 75:185] = (0.05, 0.05, 0.05, 0.35)
+    # Picture has a slightly different shadow darkness on bright blue backdrop
+    pic_rgb = bg[..., :3].copy()
+    pic_rgb[60:140, 70:190] = (0.95, 0.95, 0.95)
+    pic_rgb[142:180, 75:185] *= 0.80  # brighter blue than 1-0.35=0.65 -> old soft.py baked blue into shadow!
+    parts = [
+        {"id": "shoe", "kind": "cutout", "shadow": "drop", "layer": 1, "box": box_on_grid(70, 60, 190, 140, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 2, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([shoe, bg]))
+    shoe_item = piece_of(made, "shoe")
+    rgba = np.zeros((h, w, 4), np.float32)
+    rgba[
+        shoe_item["y"] : shoe_item["y"] + shoe_item["height"],
+        shoe_item["x"] : shoe_item["x"] + shoe_item["width"],
+    ] = pixels_of(shoe_item) / 255
+    shad = rgba[152:170, 90:170]
+    assert shad[..., 3].mean() > 0.20
+    # Blue channel must NOT be baked into the shadow!
+    assert (shad[..., 2] - shad[..., 0]).mean() < 0.10
+
+
+def test_occluded_ghost_layer_is_dropped():
+    """A redundant layer almost entirely hidden behind a front layer whose removal does not worsen the picture
+    (e.g. 0289 iPhone L4 ghost) is dropped cleanly."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.9, 0.9, 0.9, 1.0), np.float32)
+    front = np.zeros((h, w, 4), np.float32)
+    front[40:200, 40:200] = (0.2, 0.4, 0.8, 1.0)
+    ghost = np.zeros((h, w, 4), np.float32)
+    ghost[42:198, 42:198] = (0.2, 0.4, 0.8, 1.0)  # 100% occluded by front!
+    pic_rgb = front[..., :3] * front[..., 3:4] + bg[..., :3] * (1 - front[..., 3:4])
+    parts = [
+        {"id": "front", "kind": "cutout", "shadow": "none", "layer": 1, "box": box_on_grid(40, 40, 200, 200, w, h)},
+        {"id": "ghost", "kind": "cutout", "shadow": "none", "layer": 2, "box": box_on_grid(42, 42, 198, 198, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 3, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([front, ghost, bg]))
+    assert "ghost" not in [item["part"] for item in made["items"]]
+    assert "front" in [item["part"] for item in made["items"]]
+
+
+def test_leaked_opaque_floor_slab_is_debaked_into_transparent_shadow():
+    """When Ming leaks an opaque grey floor + baked shadow onto a chair cutout (like the IKEA chair ad) and a
+    semantic `segment_object` mask isolates the chair, lit floor becomes alpha=0 and shadowed floor becomes pure
+    transparent black shadow."""
+    h = w = 256
+    floor = np.full((h, w, 4), (0.82, 0.82, 0.80, 1.0), np.float32)
+    chair = np.zeros((h, w, 4), np.float32)
+    # Leaked opaque grey floor slab around chair legs
+    chair[140:240, 30:220] = (0.82, 0.82, 0.80, 1.0)
+    # Shadowed portion of leaked opaque floor (darkened to 0.65 * floor, still opaque alpha=1!)
+    chair[165:210, 40:140, :3] = (0.82 * 0.65, 0.82 * 0.65, 0.80 * 0.65)
+    # Actual chair body (wooden/blue) inside [60..190, 110..190]
+    chair[60:190, 110:190] = (0.15, 0.38, 0.72, 1.0)
+    pic_rgb = chair[..., :3] * chair[..., 3:4] + floor[..., :3] * (1 - chair[..., 3:4])
+
+    def fake_sam(_rgb_u8, _box, _name):
+        m = np.zeros((h, w), np.float32)
+        m[60:190, 110:190] = 1.0
+        return m
+
+    parts = [
+        {"id": "chair", "kind": "cutout", "shadow": "cast", "layer": 1, "box": box_on_grid(110, 60, 190, 190, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 2, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([chair, floor]), segment_object=fake_sam)
+    item = piece_of(made, "chair")
+    rgba = np.zeros((h, w, 4), np.float32)
+    rgba[item["y"] : item["y"] + item["height"], item["x"] : item["x"] + item["width"]] = pixels_of(item) / 255
+    # 1. Chair body stays 100% solid blue!
+    assert rgba[90:150, 130:170, 3].mean() > 0.99
+    assert rgba[90:150, 130:170, 2].mean() > 0.65
+    # 2. Lit leaked floor [220..235, 160..210] is completely gone (alpha ~ 0)!
+    assert rgba[220:235, 160:210, 3].mean() < 0.05
+    # 2b. Zero outward binary-dilation halo: lit floor 1-2px outside chair leg [145..160, 108..110] stays transparent!
+    assert rgba[145:160, 108:110, 3].mean() < 0.10
+    # 3. Shadowed leaked floor [175..200, 55..95] became pure transparent black shadow (alpha ~ 0.33, RGB ~ 0)!
+    debaked = rgba[175:200, 55:95]
+    assert 0.20 < debaked[..., 3].mean() < 0.48
+    assert debaked[..., :3].max() < 0.10
+
+
+def test_stray_fragment_of_same_part_on_wrong_layer_is_dropped():
+    """When Ming leaks a tiny fragment of a logo/cutout onto a front layer while the full piece sits on its
+    planned layer (e.g. 0040 STILLNEST 14x22 sliver on L1 + 246x24 logo on L2), only the primary piece is emitted."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.95, 0.94, 0.90, 1.0), np.float32)
+    l1 = np.zeros((h, w, 4), np.float32)
+    l1[20:32, 20:30] = (0.1, 0.15, 0.2, 1.0)  # tiny stray fragment of logo on L1
+    l2 = np.zeros((h, w, 4), np.float32)
+    l2[20:36, 20:140] = (0.1, 0.15, 0.2, 1.0)  # full logo on L2
+    pic_rgb = bg[..., :3].copy()
+    pic_rgb[20:36, 20:140] = (0.1, 0.15, 0.2)
+    parts = [
+        {"id": "logo", "kind": "logo", "shadow": "none", "layer": 2, "box": box_on_grid(20, 20, 140, 36, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 3, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([l1, l2, bg]))
+    logos = [item for item in made["items"] if item["part"] == "logo"]
+    assert len(logos) == 1
+    assert logos[0]["layer"] == 2
+    assert logos[0]["width"] >= 110
+
+
+def test_missing_front_text_is_not_pasted_onto_clean_shape():
+    """When Ming omits small front text from L1 while L2 is a clean flat cream panel (like 0050 panel, 0075 yellow
+    zigzag, 0088 blue_panel), `ad_pixels`, `edges`, and `soft` must NOT copy the dark front text from the original
+    picture onto the clean panel."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.2, 0.25, 0.3, 1.0), np.float32)
+    panel = np.zeros((h, w, 4), np.float32)
+    panel[20:236, 30:226] = (0.97, 0.94, 0.86, 1.0)
+    l1_empty = np.zeros((h, w, 4), np.float32)  # Ming missed drawing front text on L1!
+    pic_rgb = panel[..., :3] * panel[..., 3:4] + bg[..., :3] * (1 - panel[..., 3:4])
+    # Dark navy text sits in the original picture over the clean cream panel
+    pic_rgb[120:145, 70:185] = (0.08, 0.12, 0.22)
+    parts = [
+        {"id": "caption", "kind": "text", "shadow": "none", "layer": 1, "box": box_on_grid(70, 120, 185, 145, w, h)},
+        {"id": "panel", "kind": "shape", "shadow": "none", "layer": 2, "box": box_on_grid(30, 20, 226, 236, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 3, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([l1_empty, panel, bg]))
+    item = piece_of(made, "panel")
+    rgba = np.zeros((h, w, 4), np.float32)
+    rgba[item["y"] : item["y"] + item["height"], item["x"] : item["x"] + item["width"]] = pixels_of(item) / 255
+    # Panel stays pure cream where Ming missed the front text — dark navy text is NOT baked in!
+    patch = rgba[124:141, 74:181, :3]
+    assert patch.mean() > 0.85
+
+
+def test_shape_drop_shadow_does_not_bake_behind_texture():
+    """When a flat shape with a soft drop shadow (like 0038 price_badge) sits over a slightly misaligned behind
+    layer, `soft.py` must NOT bake bright behind-layer colours/textures into the shape's drop shadow."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.85, 0.85, 0.88, 1.0), np.float32)
+    # Behind cutout has a bright blue stripe (shifted slightly vs picture to simulate Ming misalignment!)
+    behind = np.zeros((h, w, 4), np.float32)
+    behind[110:210, 40:210] = (0.10, 0.22, 0.90, 1.0)
+    badge = np.zeros((h, w, 4), np.float32)
+    badge[60:130, 60:196] = (0.70, 0.95, 0.10, 1.0)
+    # Soft neutral dark drop shadow extending 18px below the neon-green pill
+    for dy in range(1, 20):
+        badge[130 + dy, 65:191] = (0.04, 0.04, 0.05, max(0.0, 0.45 * (1.0 - dy / 20.0)))
+    # Picture has the blue stripe shifted by 4px so `target - behind` is bright blue under the shadow
+    pic_bg = bg[..., :3].copy()
+    pic_bg[114:214, 44:214] = (0.10, 0.22, 0.90)
+    pic_rgb = badge[..., :3] * badge[..., 3:4] + pic_bg * (1 - badge[..., 3:4])
+    parts = [
+        {"id": "badge", "kind": "shape", "shadow": "drop", "layer": 1, "box": box_on_grid(60, 60, 196, 130, w, h)},
+        {"id": "shoe", "kind": "cutout", "shadow": "none", "layer": 2, "box": box_on_grid(40, 110, 210, 210, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 3, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([badge, behind, bg]))
+    item = piece_of(made, "badge")
+    rgba = np.zeros((h, w, 4), np.float32)
+    rgba[item["y"] : item["y"] + item["height"], item["x"] : item["x"] + item["width"]] = pixels_of(item) / 255
+    shad = rgba[135:146, 75:180]
+    assert shad[..., 3].mean() > 0.12
+    # Blue channel must NOT be baked into the neutral dark drop shadow!
+    assert (shad[..., 2] - shad[..., 0]).max() < 0.12
+
+
+def test_layer_shifted_text_is_kept_whole_and_not_shredded_into_shapes():
+    """When Ming draws a text part (e.g. 0071 `product-copy`) on L2 instead of its planned L1, `cutout.py`
+    reconciles the part onto L2 so its letters stay intact as one text piece rather than being shredded across
+    neighboring L2 shapes (`divider`, `offer-pill`)."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.85, 0.55, 0.35, 1.0), np.float32)
+    l1 = np.zeros((h, w, 4), np.float32)  # Ming forgot to draw product-copy on L1!
+    l2 = np.zeros((h, w, 4), np.float32)
+    # L2 divider above text
+    l2[50:54, 30:90] = (0.95, 0.90, 0.78, 1.0)
+    # L2 text letters drawn on L2 instead of L1 (several disconnected bars in [70..95, 30..180])
+    for x in range(32, 172, 14):
+        l2[72:92, x : x + 8] = (0.20, 0.12, 0.08, 1.0)
+    # L2 offer-pill below text
+    l2[112:142, 30:175] = (0.95, 0.90, 0.78, 1.0)
+    pic_rgb = l2[..., :3] * l2[..., 3:4] + bg[..., :3] * (1 - l2[..., 3:4])
+    parts = [
+        {"id": "product-copy", "kind": "text", "shadow": "none", "layer": 1, "box": box_on_grid(28, 68, 182, 98, w, h)},
+        {"id": "divider", "kind": "graphic", "shadow": "none", "layer": 2, "box": box_on_grid(28, 48, 92, 56, w, h)},
+        {
+            "id": "offer-pill",
+            "kind": "shape",
+            "shadow": "none",
+            "layer": 2,
+            "box": box_on_grid(28, 110, 177, 144, w, h),
+        },
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 3, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([l1, l2, bg]))
+    pc = piece_of(made, "product-copy")
+    div = piece_of(made, "divider")
+    pill = piece_of(made, "offer-pill")
+    # All letters stay whole in product-copy (32..166 = 134px); divider & offer-pill have zero stolen letters!
+    assert pc["width"] >= 132
+    assert div["height"] <= 12
+    assert pill["height"] <= 40
+
+
+def test_native_res_cutout_keeps_smooth_anti_aliased_edge_over_noisy_bg():
+    """At native resolution (scale_factor == 1.0), a tilted cutout's smooth anti-aliased Ming alpha must NOT
+    pick up grainy sawtooth noise from a textured/noisy background."""
+    h = w = 256
+    rng = np.random.default_rng(42)
+    bg_rgb = np.clip(0.5 + rng.normal(0, 0.14, (h, w, 3)), 0, 1).astype(np.float32)
+    bg = np.concatenate([bg_rgb, np.ones((h, w, 1), np.float32)], axis=2)
+    # Smooth tilted green bottle edge drawn at 4x supersampling
+    big = np.zeros((h * 4, w * 4), np.float32)
+    pts = np.array([[280, 160], [720, 220], [660, 860], [220, 800]], np.int32)
+    cv2.fillPoly(big, [pts], 1.0)
+    a_smooth = cv2.resize(big, (w, h), interpolation=cv2.INTER_AREA)
+    bottle_rgb = np.broadcast_to(np.array([0.45, 0.72, 0.25], np.float32), (h, w, 3))
+    bottle = np.concatenate([bottle_rgb, a_smooth[..., None]], axis=2)
+    pic_rgb = bottle[..., :3] * a_smooth[..., None] + bg_rgb * (1 - a_smooth[..., None])
+    parts = [
+        {"id": "bottle", "kind": "cutout", "shadow": "none", "layer": 1, "box": box_on_grid(50, 35, 185, 220, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 2, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([bottle, bg]))
+    item = piece_of(made, "bottle")
+    rgba = np.zeros((h, w, 4), np.float32)
+    rgba[item["y"] : item["y"] + item["height"], item["x"] : item["x"] + item["width"]] = pixels_of(item) / 255
+    edge = (a_smooth > 0.05) & (a_smooth < 0.95)
+    # Alpha along the smooth tilted rim stays faithful to Ming's silky anti-aliased alpha (no grain transfer!)
+    assert np.abs(rgba[..., 3][edge] - a_smooth[edge]).mean() < 0.03
+
+
+def test_smooth_backdrop_does_not_absorb_text_glow_halo():
+    """When front text has a subtle outer glow/shadow over a clean flat green backdrop (like 0149), the
+    backdrop stays smooth uniform green without absorbing the glowing text halo."""
+    h = w = 256
+    green = np.array([0.08, 0.56, 0.22], np.float32)
+    bg = np.concatenate([np.broadcast_to(green, (h, w, 3)), np.ones((h, w, 1), np.float32)], axis=2)
+    text_a = np.zeros((h, w), np.float32)
+    text_a[80:115, 50:205] = 1.0
+    l1_rgb = np.broadcast_to(np.array([0.98, 0.98, 0.98], np.float32), (h, w, 3))
+    l1 = np.concatenate([l1_rgb, text_a[..., None]], axis=2)
+    # Picture has a bright green glow (+0.14) around the text over the flat green wall
+    glow = cv2.GaussianBlur(text_a, (0, 0), 6.0) * (1.0 - text_a)
+    pic_bg = np.clip(bg[..., :3] + glow[..., None] * np.array([0.12, 0.22, 0.12], np.float32), 0, 1)
+    pic_rgb = l1[..., :3] * text_a[..., None] + pic_bg * (1 - text_a[..., None])
+    parts = [
+        {"id": "headline", "kind": "text", "shadow": "none", "layer": 1, "box": box_on_grid(48, 78, 207, 117, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 2, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([l1, bg]))
+    item = piece_of(made, "bg")
+    out_bg = pixels_of(item)[..., :3] / 255
+    rim = glow > 0.15
+    assert np.abs(out_bg[rim] - green).max() < 0.06
+
+
+def test_bright_cutout_does_not_bleed_white_cloud_into_dark_drop_shadow():
+    """When a bright white bottle cutout casts a soft dark drop shadow right beside its shoulder (like 0086),
+    `_restore_cutout` must NOT extrapolate bright white foreground RGB outward onto the dark shadow pixels."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.85, 0.88, 0.80, 1.0), np.float32)
+    bottle = np.zeros((h, w, 4), np.float32)
+    # Soft dark drop shadow extending 12px left of the white bottle shoulder
+    for dx in range(1, 14):
+        bottle[60:200, 100 - dx] = (0.04, 0.04, 0.05, max(0.0, 0.45 * (1.0 - dx / 14.0)))
+    # Bright white bottle body
+    bottle[60:200, 100:190] = (0.96, 0.96, 0.96, 1.0)
+    pic_rgb = bottle[..., :3] * bottle[..., 3:4] + bg[..., :3] * (1 - bottle[..., 3:4])
+    parts = [
+        {"id": "bottle", "kind": "cutout", "shadow": "drop", "layer": 1, "box": box_on_grid(98, 58, 192, 202, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 2, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([bottle, bg]))
+    item = piece_of(made, "bottle")
+    rgba = np.zeros((h, w, 4), np.float32)
+    rgba[item["y"] : item["y"] + item["height"], item["x"] : item["x"] + item["width"]] = pixels_of(item) / 255
+    # Dark shadow 2-4px outside the white bottle must stay dark (NO white cloud extrapolated onto it!)
+    shad_rim = rgba[80:180, 96:99]
+    assert shad_rim[..., 3].mean() > 0.25
+    assert shad_rim[..., :3].mean() < 0.15
+
+
+def test_slab_cleaner_skips_layer_when_planned_cutout_is_empty():
+    """When a cutout planned on L1 was actually drawn elsewhere while a shape (`edge-band`, like 0115 L4) sits on
+    L1, `_debake_leaked_backdrop_slab` must NOT invoke `segment_object` or erase the shape."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.60, 0.25, 0.28, 1.0), np.float32)
+    l1 = np.zeros((h, w, 4), np.float32)
+    # Left vertical edge-band shape (slightly close to bg colour) on L1; planned cutout box on right is EMPTY!
+    l1[:, 0:30] = (0.58, 0.24, 0.27, 1.0)
+    pic_rgb = l1[..., :3] * l1[..., 3:4] + bg[..., :3] * (1 - l1[..., 3:4])
+
+    called = [0]
+
+    def fake_seg(_rgb, _box, _name):
+        called[0] += 1
+        return np.zeros((h, w), np.float32)
+
+    parts = [
+        {
+            "id": "missing-hoop",
+            "kind": "cutout",
+            "shadow": "none",
+            "layer": 1,
+            "box": box_on_grid(120, 80, 220, 180, w, h),
+        },
+        {"id": "edge-band", "kind": "shape", "shadow": "none", "layer": 1, "box": box_on_grid(0, 0, 30, h, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 2, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([l1, bg]), segment_object=fake_seg)
+    assert called[0] == 0
+    eb = piece_of(made, "edge-band")
+    assert eb["width"] >= 28 and eb["height"] >= 250
+
+
+def test_layer_shifted_text_over_shifted_panel_recovers_captions_and_faint_divider():
+    """When Ming draws L1 captions on L2 while ALSO shifting an L4/L5 cream panel onto L3 (like 0050), Step 1b
+    must match the captions to their small letter CCs on L2 (NOT to the giant solid panel slab on L3!) and keep a
+    faint semi-transparent L2 divider on L2."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.15, 0.25, 0.45, 1.0), np.float32)
+    l1 = np.zeros((h, w, 4), np.float32)  # planned for caption, empty!
+    l2 = np.zeros((h, w, 4), np.float32)  # Ming actually drew caption + faint vertical divider here
+    # Draw 3 solid letter blocks inside caption box [80..176, 130..150]
+    l2[134:146, 86:96] = (0.04, 0.08, 0.25, 1.0)
+    l2[134:146, 102:112] = (0.04, 0.08, 0.25, 1.0)
+    l2[134:146, 118:128] = (0.04, 0.08, 0.25, 1.0)
+    # Thin semi-transparent vertical divider on L2 (alpha=0.40 < SOLID=0.50!)
+    l2[100:180, 190:192] = (0.20, 0.22, 0.28, 0.40)
+    # Ming drew the cream panel on L3 (planned on L4!) covering the whole right half including caption & divider
+    l3 = np.zeros((h, w, 4), np.float32)
+    l3[30:226, 60:230] = (0.98, 0.96, 0.90, 1.0)
+    l4 = np.zeros((h, w, 4), np.float32)  # planned for panel, empty!
+    # Composite picture
+    pic_rgb = bg[..., :3].copy()
+    for lyr in (l3, l2):
+        pic_rgb = lyr[..., :3] * lyr[..., 3:4] + pic_rgb * (1 - lyr[..., 3:4])
+    parts = [
+        {"id": "caption", "kind": "text", "shadow": "none", "layer": 1, "box": box_on_grid(80, 130, 176, 150, w, h)},
+        {
+            "id": "divider",
+            "kind": "graphic",
+            "shadow": "none",
+            "layer": 2,
+            "box": box_on_grid(188, 100, 194, 180, w, h),
+        },
+        {"id": "panel", "kind": "shape", "shadow": "none", "layer": 4, "box": box_on_grid(60, 30, 230, 226, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 5, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([l1, l2, l3, l4, bg]))
+    cap = piece_of(made, "caption")
+    assert cap["layer"] == 2
+    assert cap["width"] >= 38 and cap["height"] >= 10
+    div = piece_of(made, "divider")
+    assert div["layer"] == 2
+    assert div["height"] >= 70
+    pan = piece_of(made, "panel")
+    assert pan["layer"] == 3
+    assert pan["width"] >= 165 and pan["height"] >= 190

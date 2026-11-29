@@ -71,7 +71,11 @@ image = (
         "pillow==13.0.0",
         "scikit-image==0.26.0",
         "scipy==1.18.1",
+        "transformers==5.24.1",
+        "accelerate==1.16.0",
+        "nobg==0.3.2",
     )
+    .run_function(weights.download_slab_matter, cpu=2.0, memory=4096, timeout=600)
     .add_local_python_source("contract", "pieces", "weights", "workflow")
 )
 
@@ -115,6 +119,11 @@ class Layering:
         wait_until_up(self.server)
         warm = save_input(test_picture(), "warm-up")
         run_graph(layer_split_graph(warm, 512, 512, "Decompose this image into 1 layers.", None, steps=1))
+        # Load Apache-2.0 MultiMatte (~3.8 GB VRAM) into the GPU snapshot for zero-halo leaked-slab de-baking.
+        from pieces.slab_segmenter import load_slab_segmenter
+
+        slab_source = str(weights.SLAB_MATTER_DIR) if weights.SLAB_MATTER_DIR.exists() else weights.SLAB_MATTER_REPO
+        self.segment_object = load_slab_segmenter(slab_source, device="cuda")
         # When the container's last call ended, on its own clock; none until it has served one.
         self.last_done: float | None = None
 
@@ -139,7 +148,7 @@ class Layering:
         try:
             files = run_graph(layer_split_graph(name, width, height, call.plan or default_plan(), call.guidance))
             layers = [read_layer(file) for file in files]
-            pieces = cut_pieces(picture, call.parts, layers)
+            pieces = cut_pieces(picture, call.parts, layers, segment_object=getattr(self, "segment_object", None))
         finally:
             (COMFYUI / "input" / name).unlink(missing_ok=True)
             self.last_done = time.monotonic()
@@ -239,7 +248,7 @@ def read_layer(file: dict) -> Layer:
     return Layer(png=base64.b64encode(data).decode(), width=width, height=height)
 
 
-def cut_pieces(picture, parts: list[Part] | None, layers: list[Layer]) -> Pieces | None:
+def cut_pieces(picture, parts: list[Part] | None, layers: list[Layer], *, segment_object=None) -> Pieces | None:
     """The split pieces of `picture` by its planned `parts`, cut from `layers`. None for a call with no parts, and
     when the pieces can't be cut or don't fit the contract, with why printed, so the call still gives its layers."""
     if not parts:
@@ -254,7 +263,13 @@ def cut_pieces(picture, parts: list[Part] | None, layers: list[Layer]) -> Pieces
             np.asarray(Image.open(io.BytesIO(base64.b64decode(layer.png))).convert("RGBA")).astype(np.float32) / 255
             for layer in layers
         ]
-        made = make_pieces(picture, [part.model_dump(mode="json") for part in parts], arrays)
+        kwargs = {"segment_object": segment_object} if segment_object is not None else {}
+        made = make_pieces(
+            picture,
+            [part.model_dump(mode="json") for part in parts],
+            arrays,
+            **kwargs,
+        )
         return None if made is None else Pieces.model_validate(made)
     except Exception:
         traceback.print_exc()

@@ -2,21 +2,18 @@
 picture shows the piece.
 
 The split model draws every layer at the working size, where small lettering doesn't hold: words printed on a
-product come back misshapen, and every piece is a little soft once it is stretched to the picture's size. Where a
-piece is solid and nothing is in front of it, the picture shows that piece and nothing else, so those pixels are
-taken from the picture. The split model's pixels stay at the piece's soft edges, next to anything in front (letters
-may sit a few pixels off in the picture), and wherever something in front hides the piece, which the model had to
-make up. Those take the smooth colour difference to the picture measured around them, so the outline of a text
-doesn't show once the text is moved.
+product come back misshapen, and every piece is a little soft once it is stretched to the picture's size.
 
-Pieces only change colour: each keeps its alpha, stretched to the picture's size, and no piece is added or
-dropped. A turned box is stretched the same way, its angle following the stretch when the working size has another
-shape than the picture.
-
-Each piece is worked on inside its own window, whose sides lie where the pixel grids of the working size and of the
-picture meet, so a window stretched is that part of the whole layer stretched. What the layers in front cover is
-built once per layer. The colour difference is worked out at a quarter of the size; it is smoother than that at
-every reach it is measured over.
+- Effective occlusion includes BOTH front layers (dilated to catch text anti-aliasing fringes) AND z-order-swapped
+  behind foreground pieces (where another foreground piece behind this one overlaps it and explains the picture
+  significantly better than this piece does — preventing adjacent/overlapping props from bleeding onto bezels).
+- Cut-out pieces use shadow-safe restoration:
+  * Solid unoccluded interiors (`alpha >= 0.96`): exact full-res picture pixels (crisp packaging text & product detail).
+  * Anti-aliased rims and soft shadows (`alpha < 0.96`): smooth split-model alpha & RGB directly (zero jagged grain
+    transfer and zero white-cloud bleed into drop shadows).
+  * Occluded / z-order-swapped regions: colour-harmonized split-model inpaint.
+- Flat-coloured pieces (text, shape, graphic, logo) and the backdrop keep full-res solid interiors + harmonized
+  occluded regions so `edges.py` can read crisp thin strokes afterward.
 """
 
 import math
@@ -47,6 +44,8 @@ MATCH_SCALE = 4
 MATCH_PAD = 3 * MATCH_REACHES[-1] // MATCH_SCALE
 # The pixels around a piece that its weights can depend on.
 WINDOW_PAD = COVER_PX + BLEND_PX + 2
+# Z-order-swap behind-occlusion error advantage threshold (0 to 1).
+SWAP_ERR_MARGIN = 0.08
 # The threads the pieces of one split layer are worked on at once.
 WORKERS = 8
 
@@ -56,8 +55,7 @@ def keep_ad_pixels(picture: Image.Image, pieces: list[dict], working: tuple[int,
 
     picture: the picture at its own size. pieces: front to back, each with "layer", "place": [x, y, width,
     height] at the working size, "turned": its turned box there or None, and "pixels": the place's pixels as RGBA
-    bytes.
-    working: the working (width, height).
+    bytes. working: the working (width, height).
 
     Each piece comes back with its "place" and "turned" in the picture's pixels, its "pixels" there, and "model":
     the split model's own pixels of the same place, stretched and nothing more.
@@ -75,7 +73,10 @@ def keep_ad_pixels(picture: Image.Image, pieces: list[dict], working: tuple[int,
     for layer in sorted({piece["layer"] for piece in pieces}):
         here = [index for index, piece in enumerate(pieces) if piece["layer"] == layer]
         with ThreadPoolExecutor(WORKERS) as pool:
-            done = pool.map(lambda index: _restore(stretched[index], windows[index][1], target, clear), here)
+            done = pool.map(
+                lambda index: _restore(index, pieces, stretched, windows, target, clear),
+                here,
+            )
             for index, result in zip(here, done, strict=True):
                 results[index] = result
         for index in here:
@@ -95,7 +96,6 @@ def _windows(place: list[int], working: tuple[int, int], size: tuple[int, int]) 
     x, y, w, h = place
     sides = []
     for start, length, small, large in ((x, w, working[0], size[0]), (y, h, working[1], size[1])):
-        # q pixels of the working size are p pixels of the picture, with nothing left over.
         q, p = small // math.gcd(small, large), large // math.gcd(small, large)
         pad = math.ceil(WINDOW_PAD * q / p) + 2
         first = max(0, (start - pad) // q * q)
@@ -106,41 +106,236 @@ def _windows(place: list[int], working: tuple[int, int], size: tuple[int, int]) 
 
 
 def _stretch(piece: dict, windows: tuple[tuple, tuple]) -> np.ndarray:
-    """A piece inside its window at the picture's size, as float RGBA. Its colours are stretched multiplied by its
-    alpha, so the colours under clear pixels don't run into its edges."""
+    """A piece inside its window at the picture's size, as float RGBA. Stretched premultiplied with bicubic
+    interpolation so upscaling from 512 px stays smooth and halo-free."""
     (x0, y0, x1, y1), (px0, py0, px1, py1) = windows
     small = np.zeros((y1 - y0, x1 - x0, 4), np.float32)
     x, y, w, h = piece["place"]
     small[y - y0 : y - y0 + h, x - x0 : x - x0 + w] = piece["pixels"].astype(np.float32) / 255
     size = (px1 - px0, py1 - py0)
-    alpha = cv2.resize(small[..., 3], size, interpolation=cv2.INTER_LINEAR)
-    multiplied = cv2.resize(small[..., :3] * small[..., 3:4], size, interpolation=cv2.INTER_LINEAR)
+    if small.shape[1] == size[0] and small.shape[0] == size[1]:
+        return small
+    interp = cv2.INTER_CUBIC if piece.get("kind") == "cutout" else cv2.INTER_LINEAR
+    alpha = np.clip(cv2.resize(small[..., 3], size, interpolation=interp), 0, 1)
+    multiplied = cv2.resize(small[..., :3] * small[..., 3:4], size, interpolation=interp)
     rgb = np.where(alpha[..., None] > 1e-4, multiplied / np.maximum(alpha[..., None], 1e-4), 0)
-    return np.concatenate([np.clip(rgb, 0, 1), np.clip(alpha, 0, 1)[..., None]], axis=2).astype(np.float32)
+    return np.concatenate([np.clip(rgb, 0, 1), alpha[..., None]], axis=2).astype(np.float32)
 
 
-def _restore(stretched: np.ndarray, window: tuple, target: np.ndarray, clear: np.ndarray) -> dict:
-    """One piece at the picture's size, as its "place", "pixels" and "model": the picture's pixels where the
-    picture shows the piece, the split model's, moved by the colour difference, elsewhere. The place is measured
-    again, from the stretched alpha."""
+def _z_order_swap_mask(
+    index: int,
+    pieces: list[dict],
+    stretched: list[np.ndarray],
+    windows: list[tuple[tuple, tuple]],
+    target: np.ndarray,
+) -> np.ndarray:
+    """Detect pixels where a foreground piece listed BEHIND `index` actually overlaps ON TOP of `index` in the
+    original picture (its RGB explains `target` significantly better than `index`'s RGB does)."""
+    px0, py0, px1, py1 = windows[index][1]
+    h, w = py1 - py0, px1 - px0
+    swapped_total = np.zeros((h, w), bool)
+    piece = pieces[index]
+    if piece.get("kind") in ("photo", "background"):
+        return swapped_total
+
+    my_layer = piece["layer"]
+    my_rgba = stretched[index]
+    my_a = my_rgba[..., 3]
+    shows = target[py0:py1, px0:px1]
+    my_err = None
+
+    for other_idx, other in enumerate(pieces):
+        if other_idx == index or other["layer"] <= my_layer or other.get("kind") in ("photo", "background"):
+            continue
+        ox0, oy0, ox1, oy1 = windows[other_idx][1]
+        ix0, iy0 = max(px0, ox0), max(py0, oy0)
+        ix1, iy1 = min(px1, ox1), min(py1, oy1)
+        if ix1 <= ix0 or iy1 <= iy0:
+            continue
+        my_sl = (slice(iy0 - py0, iy1 - py0), slice(ix0 - px0, ix1 - px0))
+        ot_sl = (slice(iy0 - oy0, iy1 - oy0), slice(ix0 - ox0, ix1 - ox0))
+        oth_rgba = stretched[other_idx][ot_sl]
+        overlap = (my_a[my_sl] > 0.05) & (oth_rgba[..., 3] > 0.25)
+        if int(overlap.sum()) < 20:
+            continue
+        if my_err is None:
+            my_err = cv2.GaussianBlur(np.abs(my_rgba[..., :3] - shows).mean(axis=2), (0, 0), 2.5)
+        oth_err = cv2.GaussianBlur(np.abs(oth_rgba[..., :3] - shows[my_sl]).mean(axis=2), (0, 0), 2.5)
+        swapped = overlap & ((my_err[my_sl] - oth_err) > SWAP_ERR_MARGIN)
+        if int(swapped.sum()) >= 20:
+            swapped_d = cv2.dilate(swapped.astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))) > 0
+            swapped_total[my_sl] |= swapped_d
+    return swapped_total
+
+
+def _restore(
+    index: int,
+    pieces: list[dict],
+    stretched: list[np.ndarray],
+    windows: list[tuple[tuple, tuple]],
+    target: np.ndarray,
+    clear: np.ndarray,
+) -> dict:
+    piece = pieces[index]
+    window = windows[index][1]
     px0, py0, px1, py1 = window
     shows = target[py0:py1, px0:px1]
-    alpha = stretched[..., 3]
+    rgba = stretched[index]
+    alpha = rgba[..., 3]
     cover = 1 - clear[py0:py1, px0:px1]
+
+    # Include any z-order-swapped overlapping foreground props as effective occlusion.
+    swapped = _z_order_swap_mask(index, pieces, stretched, windows, target)
+    if swapped.any():
+        cover = np.where(swapped, 1.0, cover)
+
+    if piece.get("kind") == "cutout":
+        return _restore_cutout(rgba, shows, cover, window)
+
+    # Flat-coloured pieces (text, shape, graphic, logo), `other`, and backdrop.
     weight = _ramp(alpha >= SOLID, EDGE_PX) * _ramp(cover <= FREE, COVER_PX)
     shown = weight > 0.99
-    rgb = stretched[..., :3]
-    if shown.any():
+    rgb = rgba[..., :3]
+    kind = piece.get("kind", "")
+    foreign = _foreign_paste_mask(rgb, alpha, shows, shown, kind, cover=cover)
+    if foreign.any():
+        shown_clean = shown & ~foreign
+        if shown_clean.any():
+            rgb = np.clip(rgb + _colour_difference(shows - rgb, shown_clean), 0, 1)
+        elif shown.any():
+            rgb = np.clip(rgb + _colour_difference(shows - rgb, shown), 0, 1)
+        weight = weight * np.clip(1.0 - cv2.GaussianBlur(foreign.astype(np.float32), (0, 0), 1.5), 0.0, 1.0)
+    elif shown.any():
         rgb = np.clip(rgb + _colour_difference(shows - rgb, shown), 0, 1)
     rgb = weight[..., None] * shows + (1 - weight[..., None]) * rgb
 
     ys, xs = np.nonzero(alpha > 0)
     x0, y0, x1, y1 = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1) if len(xs) else (0, 0, 1, 1)
     pixels = np.concatenate([rgb, alpha[..., None]], axis=2)[y0:y1, x0:x1]
+    out = {
+        "place": [px0 + x0, py0 + y0, x1 - x0, y1 - y0],
+        "pixels": (np.clip(pixels, 0, 1) * 255 + 0.5).astype(np.uint8),
+        "model": (np.clip(rgba[y0:y1, x0:x1], 0, 1) * 255 + 0.5).astype(np.uint8),
+    }
+    if foreign.any():
+        out["protect"] = foreign[y0:y1, x0:x1]
+    return out
+
+
+def _foreign_paste_mask(
+    rgb: np.ndarray,
+    alpha: np.ndarray,
+    shows: np.ndarray,
+    shown: np.ndarray,
+    kind: str,
+    cover: np.ndarray | None = None,
+) -> np.ndarray:
+    """Detect pixels where `shows` (original ad) contains a foreign front/neighbor object (e.g. missing front text
+    on a clean panel, a hand poking across a yellow shape, a white curve or bottle cap on a flat panel, or an
+    unplanned gold frame on a flat navy backdrop) that Ming intentionally did NOT draw on this layer.
+
+    Only triggers where Ming's own RGB is locally smooth (low spatial gradient inside solid pixels) AND `shows`
+    jumps dramatically away from Ming's color-aligned RGB, so legitimate multi-color artwork and crisp photo
+    textures are never blocked.
+    """
+    h, w = alpha.shape
+    if kind not in ("shape", "graphic", "logo", "other", "background", "photo"):
+        return np.zeros((h, w), bool)
+    solid = alpha >= 0.85
+    if int(solid.sum()) < 100:
+        return np.zeros((h, w), bool)
+
+    # Extrapolate solid RGB slightly outward so edge pixels of flat shapes keep pure interior color & ~0 gradient.
+    solid_f = solid.astype(np.float32)
+    ws = cv2.GaussianBlur(solid_f, (0, 0), 4.0)
+    num = cv2.GaussianBlur(rgb * solid_f[..., None], (0, 0), 4.0)
+    fill_ext = np.where(ws[..., None] > 1e-3, num / np.maximum(ws[..., None], 1e-3), rgb)
+    rgb_ext = np.where(solid[..., None], rgb, fill_ext)
+
+    # Measure Ming's local RGB smoothness (max channel gradient, smoothed).
+    grad_max = np.zeros((h, w), np.float32)
+    for c in range(3):
+        gx = cv2.Sobel(rgb_ext[..., c], cv2.CV_32F, 1, 0, ksize=3) / 4.0
+        gy = cv2.Sobel(rgb_ext[..., c], cv2.CV_32F, 0, 1, ksize=3) / 4.0
+        grad_max = np.maximum(grad_max, np.hypot(gx, gy))
+    ming_grad = cv2.GaussianBlur(grad_max, (0, 0), 2.0)
+
+    # Robust global color-shift alignment using median difference on shown pixels.
+    if int(shown.sum()) >= 50:
+        med = np.median((shows - rgb_ext)[shown], axis=0).astype(np.float32)
+        med = np.clip(med, -0.15, 0.15)
+    else:
+        med = np.zeros(3, np.float32)
+    aligned = np.clip(rgb_ext + med, 0.0, 1.0)
+    diff = np.abs(shows - aligned)
+
+    is_bg = kind in ("background", "photo")
+    grad_thr = 0.045 if is_bg else 0.065
+    max_thr = 0.22 if is_bg else 0.16
+    mean_thr = 0.13 if is_bg else 0.09
+    foreign = solid & (ming_grad < grad_thr) & (diff.max(axis=2) > max_thr) & (diff.mean(axis=2) > mean_thr)
+    # On smooth flat backdrops (e.g. 0149 green wall), also block subtle letter-edge drop-shadow/glow rims
+    # near front occluders from being baked into the clean backdrop.
+    if is_bg and cover is not None and (cover > FREE).any():
+        near_front = (
+            cv2.dilate((cover > FREE).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (21, 21))) > 0
+        )
+        glow_rim = solid & near_front & (ming_grad < 0.035) & (diff.max(axis=2) > 0.045)
+        foreign = foreign | glow_rim
+    if int(foreign.sum()) < 12:
+        return np.zeros((h, w), bool)
+    # Dilate to cover anti-aliased fringes of missing text / hands / curves.
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    return cv2.dilate(foreign.astype(np.uint8), kernel) > 0
+
+
+def _restore_cutout(
+    rgba: np.ndarray,
+    shows: np.ndarray,
+    cover: np.ndarray,
+    window: tuple[int, int, int, int],
+) -> dict:
+    """Shadow-safe cutout restoration:
+    - Solid unoccluded interiors (`alpha >= 0.96`) -> exact full-res `shows`
+    - Anti-aliased rims and soft shadows (`alpha < 0.96`) -> smooth Ming alpha & RGB
+    - Occluded / z-order-swapped regions -> color-harmonized Ming inpaint
+    """
+    px0, py0, _, _ = window
+    a_ming = rgba[..., 3]
+    rgb_ming = rgba[..., :3]
+
+    # Dilated front + z-order-swap occlusion mask (catches text anti-aliasing fringes over soft fades).
+    occ_dil = cv2.dilate((cover > 0.03).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))) > 0
+
+    vis_solid = (a_ming >= 0.92) & (~occ_dil)
+    if int(vis_solid.sum()) > 50:
+        rgb_harm = np.clip(rgb_ming + _colour_difference(shows - rgb_ming, vis_solid), 0, 1)
+    else:
+        rgb_harm = rgb_ming
+
+    # Keep Ming's smooth anti-aliased (or bicubic-upscaled) alpha directly — guided filtering transfers
+    # background grain into the silhouette, and outward FG decontamination paints white clouds onto
+    # adjacent dark drop shadows (e.g. bright bottle shoulder over dark shadow at both 1024px & 512px).
+    a_final = a_ming.copy()
+    dist_unocc = cv2.distanceTransform((~occ_dil).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
+    w_unocc = np.clip((dist_unocc - 1.5) / 3.0, 0.0, 1.0)
+    w_solid = np.clip((a_final - 0.88) / 0.08, 0.0, 1.0)
+    w_rim = np.clip((a_final - 0.70) / 0.18, 0.0, 1.0)
+    rim_rgb = w_rim[..., None] * rgb_harm + (1.0 - w_rim[..., None]) * rgb_ming
+    unocc_rgb = w_solid[..., None] * shows + (1.0 - w_solid[..., None]) * rim_rgb
+    rgb_final = np.where(
+        (a_final < 0.70)[..., None],
+        rgb_ming,
+        w_unocc[..., None] * unocc_rgb + (1.0 - w_unocc[..., None]) * rgb_harm,
+    )
+
+    ys, xs = np.nonzero(a_final > 0)
+    x0, y0, x1, y1 = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1) if len(xs) else (0, 0, 1, 1)
+    pixels = np.concatenate([np.clip(rgb_final, 0, 1), np.clip(a_final, 0, 1)[..., None]], axis=2)[y0:y1, x0:x1]
     return {
         "place": [px0 + x0, py0 + y0, x1 - x0, y1 - y0],
         "pixels": (np.clip(pixels, 0, 1) * 255 + 0.5).astype(np.uint8),
-        "model": (np.clip(stretched[y0:y1, x0:x1], 0, 1) * 255 + 0.5).astype(np.uint8),
+        "model": (np.clip(rgba[y0:y1, x0:x1], 0, 1) * 255 + 0.5).astype(np.uint8),
     }
 
 

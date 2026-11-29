@@ -18,13 +18,13 @@ import base64
 import io
 import time
 
+import cv2
 import numpy as np
 from PIL import Image
-from scipy import ndimage
 
 from .ad_pixels import keep_ad_pixels
 from .check import stuck_cutouts
-from .cleanup import clean_layers
+from .cleanup import SegmentObjectFn, clean_layers
 from .cutout import cut_layers
 from .edges import read_edges
 from .soft import solve_soft
@@ -41,13 +41,20 @@ OFF = 8
 GRID = 1000
 
 
-def make_pieces(picture: Image.Image, parts: list[dict], layers: list[np.ndarray]) -> dict | None:
+def make_pieces(
+    picture: Image.Image,
+    parts: list[dict],
+    layers: list[np.ndarray],
+    *,
+    segment_object: SegmentObjectFn | None = None,
+) -> dict | None:
     """The split pieces of `picture`, as the contract's `pieces` holds them. None when a part is planned in a layer
     the split didn't give, or when no piece shows anything.
 
     picture: the picture at its own size. parts: the planned parts, each {"id", "kind", "shadow", "layer" (1 is the
     top one), "box": {"left", "top", "right", "bottom"} on the plan's grid}. layers: the split layers, top first,
-    as float RGBA arrays (0 to 1) at the working size.
+    as float RGBA arrays (0 to 1) at the working size. segment_object: optional semantic object segmenter callback
+    (e.g. MultiMatte) used to de-bake leaked opaque backdrop slabs on cut-outs.
     """
     if max(part["layer"] for part in parts) > len(layers):
         return None
@@ -58,14 +65,14 @@ def make_pieces(picture: Image.Image, parts: list[dict], layers: list[np.ndarray
     target = np.asarray(picture).astype(np.float32) / 255
     planned = [_in_pixels(part, width, height) for part in parts]
 
-    cleaned = clean_layers(picture, planned, [layer.copy() for layer in layers])
+    cleaned = clean_layers(picture, planned, [layer.copy() for layer in layers], segment_object=segment_object)
     # The cutout and the check read the layers as they would be saved: rounded to 8 bits.
     cleaned = [(np.clip(layer, 0, 1) * 255 + 0.5).astype(np.uint8).astype(np.float32) / 255 for layer in cleaned]
     cut = cut_layers(planned, cleaned, picture.size)
     stuck = stuck_cutouts(planned, cleaned, picture.size)
     sharp = keep_ad_pixels(picture, cut, working)
     edged = read_edges(target, sharp, max(width, height) / max(working))
-    solved = solve_soft(target, edged)
+    solved = solve_soft(target, edged, protect_cutout_shadows=True)
 
     items, shown = [], []
     for piece in solved:
@@ -124,16 +131,22 @@ def _shown(place: list[int], pixels: np.ndarray, planned: bool) -> tuple[tuple[i
     planned: whether the piece is a planned part's.
     """
     seen = pixels[..., 3] >= SEEN
-    groups, count = ndimage.label(seen, structure=np.ones((3, 3)))
-    if count > 1 or not planned:
-        index = np.arange(1, count + 1)
-        sizes = ndimage.sum(seen, groups, index)
-        strongest = ndimage.maximum(pixels[..., 3], groups, index)
-        specks = np.isin(groups, index[(sizes <= SPECK_PIXELS) & (strongest < SPECK_ALPHA)])
-        if specks.any() and not (planned and specks[seen].all()):
-            pixels = pixels.copy()
-            pixels[specks, 3] = 0
-            seen &= ~specks
+    if not seen.any():
+        return None
+    count, groups = cv2.connectedComponents(seen.astype(np.uint8), connectivity=8)
+    if count > 2 or not planned:
+        flat = groups.ravel()
+        sizes = np.bincount(flat, minlength=count)
+        strongest = np.zeros(count, dtype=np.uint8)
+        np.maximum.at(strongest, flat, pixels[..., 3].ravel())
+        drop_lut = (sizes <= SPECK_PIXELS) & (strongest < SPECK_ALPHA)
+        drop_lut[0] = False
+        if drop_lut.any():
+            specks = drop_lut[groups]
+            if not (planned and specks[seen].all()):
+                pixels = pixels.copy()
+                pixels[specks, 3] = 0
+                seen &= ~specks
     rows, cols = np.nonzero(seen.any(axis=1))[0], np.nonzero(seen.any(axis=0))[0]
     if len(rows) == 0:
         return None

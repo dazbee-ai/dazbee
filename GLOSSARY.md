@@ -794,7 +794,7 @@ What each seller charges for each model, in the currency it bills in, with any G
 _Avoid_: Rate card, pricing
 
 **Call log**:
-Every AI call made, one row each: its AI job, workspace and person, its AI feature, AI function and preset, its model, settings and seller, what it used and its real cost. It keeps the hash of the prompt it ran with, and no prompt and no picture.
+Every AI call made, one row each: its AI job, workspace and person, its AI feature, AI function and preset, its model, settings and seller, what it used and its real cost, and for a layer split the seconds its container spent starting or waiting for it, working on it and waiting after it. It keeps the hash of the prompt it ran with, and no prompt and no picture.
 _Avoid_: Usage log, audit log
 
 **AI recording**:

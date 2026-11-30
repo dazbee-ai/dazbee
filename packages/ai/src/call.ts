@@ -339,6 +339,7 @@ async function finish(
           state: 'done',
           sellerRequestId: answer.requestId ?? sql`${aiCalls.sellerRequestId}`,
           usage: answer.usage,
+          timing: answer.timing ?? null,
           currency: priced?.currency ?? null,
           sellerCost: priced?.sellerCost ?? 0n,
           reportedCost: answer.reportedCost === undefined ? null : BigInt(Math.round(answer.reportedCost * 1e6)),

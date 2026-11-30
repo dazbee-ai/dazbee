@@ -7,7 +7,7 @@
 // autoscaling, the JavaScript SDK) and the `modal` package's types as read on 25 Nov 2026.
 import { FunctionTimeoutError, InternalFailure, ModalClient, NotFoundError, RemoteError, TimeoutError } from 'modal'
 
-import { type LayerSplitRequest, LayerSplitResult, type Usage } from '@dazbee/schema'
+import { type CallTiming, type LayerSplitRequest, LayerSplitResult, type Usage } from '@dazbee/schema'
 
 import type { CostReport } from '../daily-check.ts'
 import {
@@ -100,6 +100,7 @@ async function split(sdk: ModalSdk, request: SellerRequest, pollMs: number): Pro
   return {
     output: { kind: 'layers', layers, ...(pieces ? { pieces } : {}), gpuSeconds: result.seconds },
     usage: usageOf(result),
+    timing: timingOf(result),
     requestId: call.functionCallId,
   }
 }
@@ -155,6 +156,16 @@ function usageOf(result: LayerSplitResult): Usage {
     'gpu-second': exact(seconds),
     'cpu-core-second': exact(seconds * result.cpuCores),
     'memory-gib-second': exact(seconds * result.memoryGib),
+  }
+}
+
+/** The container seconds the app timed for the call, each one it reported. */
+function timingOf({ seconds, startSeconds, idleSeconds, waitSeconds }: LayerSplitResult): CallTiming {
+  return {
+    ...(startSeconds === null || startSeconds === undefined ? {} : { startSeconds }),
+    ...(idleSeconds === null || idleSeconds === undefined ? {} : { idleSeconds }),
+    workSeconds: seconds,
+    ...(waitSeconds === null || waitSeconds === undefined ? {} : { waitSeconds }),
   }
 }
 

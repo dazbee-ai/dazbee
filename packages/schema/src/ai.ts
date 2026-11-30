@@ -79,6 +79,19 @@ export type UsageUnit = z.infer<typeof UsageUnit>
 export const Usage = z.partialRecord(UsageUnit, z.number().nonnegative())
 export type Usage = z.infer<typeof Usage>
 
+/**
+ * A call's container seconds as the seller's app timed them, for a seller that runs on our own containers: the start
+ * of the container, for the first call it serves, or the wait since its last call, for a later one; the seconds the
+ * call worked; and the wait before the container stops.
+ */
+export const CallTiming = z.strictObject({
+  startSeconds: z.number().nonnegative().optional(),
+  idleSeconds: z.number().nonnegative().optional(),
+  workSeconds: z.number().nonnegative(),
+  waitSeconds: z.number().nonnegative().optional(),
+})
+export type CallTiming = z.infer<typeof CallTiming>
+
 /** The states of a call-log row. An unknown call may have been made and billed by its seller. */
 export const CALL_STATES = ['running', 'done', 'failed', 'unknown'] as const
 

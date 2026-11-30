@@ -1,0 +1,526 @@
+/* v9: the Brimble ad template (lifted from v6.4), drawn inside the page's product visuals */
+@font-face {
+  font-family: 'Host Grotesk';
+  src: url(/site/fonts/host-grotesk-latin-800-normal.woff2) format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Host Grotesk';
+  src: url(/site/fonts/host-grotesk-latin-700-normal.woff2) format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+.adh {
+  --sans: 'Host Grotesk', system-ui, sans-serif;
+  --ease: cubic-bezier(0.2, 0.75, 0.15, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring2: cubic-bezier(0.3, 1.25, 0.5, 1);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.xad {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+}
+.xad > * {
+  position: absolute;
+  margin: 0;
+  transition:
+    left 0.8s var(--spring2),
+    top 0.8s var(--spring2),
+    bottom 0.8s var(--spring2),
+    width 0.8s var(--spring2),
+    height 0.8s var(--spring2),
+    font-size 0.8s var(--spring2),
+    translate 0.8s var(--spring2),
+    rotate 0.8s var(--spring2),
+    opacity 0.4s;
+}
+.xad.enter {
+  z-index: 2;
+  animation: wipe 0.9s cubic-bezier(0.7, 0, 0.2, 1) backwards;
+}
+@keyframes wipe {
+  from {
+    clip-path: circle(0 at var(--ox) var(--oy));
+  }
+  to {
+    clip-path: circle(var(--rad, 160%) at var(--ox) var(--oy));
+  }
+}
+.x-brand {
+  z-index: 4;
+  left: 6%;
+  top: 5.5%;
+  font: 800 4.6cqmin/1 var(--sans);
+  letter-spacing: -0.045em;
+}
+.x-head {
+  z-index: 4;
+  left: 6%;
+  top: 14%;
+  width: 56%;
+  font-size: 9.5cqmin;
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.x-head i {
+  font-style: normal;
+  display: inline-block;
+}
+.x-cta {
+  z-index: 4;
+  left: 6%;
+  bottom: 6.5%;
+  padding: 2.6cqmin 4.4cqmin;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font: 700 3.7cqmin/1 var(--sans);
+  white-space: nowrap;
+}
+.x-can {
+  z-index: 3;
+  left: 60%;
+  top: 18%;
+  height: 70%;
+  aspect-ratio: 300/445;
+  background: var(--can) center/contain no-repeat;
+  container-type: inline-size;
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.3));
+}
+.x-can em {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  font: 800 13cqw/1 var(--sans);
+  font-style: normal;
+  letter-spacing: -0.05em;
+  color: #3a1a10;
+}
+.x-sticker {
+  z-index: 5;
+  left: 42%;
+  top: 60%;
+  width: 21cqmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 2.6cqmin;
+  background: var(--acc);
+  color: #16171b;
+  font: 700 3.3cqmin/1.08 var(--sans);
+  rotate: -12deg;
+  box-shadow: 0 1cqmin 3cqmin rgba(0, 0, 0, 0.2);
+}
+.x-sticker span {
+  animation: wob 5s ease-in-out infinite;
+  display: block;
+}
+@keyframes wob {
+  50% {
+    transform: rotate(8deg) scale(1.04);
+  }
+}
+.x-shape {
+  z-index: 1;
+  left: 44%;
+  top: 10%;
+  width: 72cqmin;
+  height: 72cqmin;
+  border-radius: 50%;
+  background: var(--acc);
+  opacity: 0.9;
+}
+.x-shape.s-burst {
+  border-radius: 0;
+  clip-path: polygon(
+    50% 0,
+    59% 20%,
+    79% 9%,
+    77% 31%,
+    98% 33%,
+    84% 50%,
+    98% 67%,
+    77% 69%,
+    79% 91%,
+    59% 80%,
+    50% 100%,
+    41% 80%,
+    21% 91%,
+    23% 69%,
+    2% 67%,
+    16% 50%,
+    2% 33%,
+    23% 31%,
+    21% 9%,
+    41% 20%
+  );
+  animation: spin 40s linear infinite;
+}
+.x-shape.s-stripes {
+  border-radius: 0;
+  opacity: 0.45;
+  background: repeating-linear-gradient(-45deg, var(--acc) 0 3.5cqmin, transparent 3.5cqmin 7cqmin);
+}
+.x-shape.s-dots {
+  border-radius: 0;
+  opacity: 0.55;
+  background: radial-gradient(circle, var(--acc) 1.1cqmin, transparent 1.3cqmin) 0 0/6cqmin 6cqmin;
+}
+.x-word {
+  z-index: 2;
+  left: 5%;
+  top: 14%;
+  font-size: min(40cqmin, calc(150cqmin / var(--len, 4)));
+  font-weight: 800;
+  line-height: 0.82;
+  letter-spacing: -0.06em;
+  color: var(--acc);
+  white-space: nowrap;
+}
+.x-big {
+  z-index: 2;
+  left: 5%;
+  top: 13%;
+  font-size: 44cqmin;
+  font-weight: 800;
+  line-height: 0.8;
+  letter-spacing: -0.07em;
+  color: var(--acc);
+  white-space: nowrap;
+}
+.x-img {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+.x-wash {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    var(--bg) 0%,
+    color-mix(in srgb, var(--bg) 72%, transparent) 26%,
+    transparent 52%,
+    transparent 74%,
+    color-mix(in srgb, var(--bg) 60%, transparent) 100%
+  );
+}
+.x-washl {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  opacity: 0;
+  background: linear-gradient(90deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 86%, transparent) 30%, transparent 62%);
+}
+.x-photo .x-cta {
+  background: var(--acc);
+  color: #fff;
+}
+.x-photo .x-head {
+  width: 74%;
+}
+.x-type .x-head {
+  top: 48%;
+  width: 52%;
+  font-size: 8.4cqmin;
+}
+.x-type .x-can {
+  left: 64%;
+  top: 36%;
+  height: 58%;
+  rotate: 10deg;
+}
+.x-stat .x-head {
+  top: 60%;
+  width: 52%;
+  font-size: 7.4cqmin;
+}
+.x-stat .x-can {
+  left: 62%;
+  top: 28%;
+  height: 64%;
+  rotate: 6deg;
+}
+[data-shape='port'] .x-head {
+  width: 66%;
+  top: 13%;
+  font-size: 10cqmin;
+}
+[data-shape='port'] .x-pack .x-can {
+  left: 52%;
+  top: 38%;
+  height: 56%;
+}
+[data-shape='port'] .x-pack .x-shape {
+  left: 30%;
+  top: 30%;
+  width: 84cqmin;
+  height: 84cqmin;
+}
+[data-shape='port'] .x-pack .x-sticker {
+  left: 12%;
+  top: 60%;
+}
+[data-shape='port'] .x-photo .x-head {
+  width: 80%;
+}
+[data-shape='port'] .x-type .x-head {
+  top: 40%;
+  width: 56%;
+  font-size: 9cqmin;
+}
+[data-shape='port'] .x-type .x-can {
+  left: 58%;
+  top: 42%;
+  height: 52%;
+}
+[data-shape='port'] .x-stat .x-head {
+  top: 52%;
+}
+[data-shape='port'] .x-stat .x-can {
+  left: 56%;
+  top: 40%;
+  height: 56%;
+}
+[data-shape='tall'] .x-brand {
+  top: 7%;
+  left: 8%;
+}
+[data-shape='tall'] .x-head {
+  left: 8%;
+  top: 13%;
+  width: 84%;
+  font-size: 12.5cqmin;
+}
+[data-shape='tall'] .x-cta {
+  left: 8%;
+  bottom: 8%;
+  font-size: 4.6cqmin;
+}
+[data-shape='tall'] .x-pack .x-can {
+  left: 24%;
+  top: 38%;
+  height: 44%;
+}
+[data-shape='tall'] .x-pack .x-shape {
+  left: -14%;
+  top: 34%;
+  width: 128cqmin;
+  height: 128cqmin;
+}
+[data-shape='tall'] .x-pack .x-sticker {
+  left: 60%;
+  top: 36%;
+  width: 30cqmin;
+  font-size: 4.6cqmin;
+}
+[data-shape='tall'] .x-photo .x-head {
+  top: 14%;
+  font-size: 13cqmin;
+}
+[data-shape='tall'] .x-type .x-word {
+  top: 15%;
+  left: 7%;
+}
+[data-shape='tall'] .x-type .x-head {
+  top: 33%;
+  left: 8%;
+  width: 84%;
+  font-size: 10.5cqmin;
+}
+[data-shape='tall'] .x-type .x-can {
+  left: 28%;
+  top: 47%;
+  height: 38%;
+  rotate: 6deg;
+}
+[data-shape='tall'] .x-stat .x-big {
+  top: 15%;
+  left: 7%;
+  font-size: 54cqmin;
+}
+[data-shape='tall'] .x-stat .x-head {
+  top: 40%;
+  left: 8%;
+  width: 84%;
+  font-size: 10cqmin;
+}
+[data-shape='tall'] .x-stat .x-can {
+  left: 28%;
+  top: 52%;
+  height: 34%;
+  rotate: -4deg;
+}
+[data-shape='wide'] .x-brand {
+  top: 9%;
+  left: 5%;
+  font-size: 6cqmin;
+}
+[data-shape='wide'] .x-head {
+  left: 5%;
+  top: 23%;
+  width: 44%;
+  font-size: 11.5cqmin;
+}
+[data-shape='wide'] .x-cta {
+  left: 5%;
+  bottom: 11%;
+  font-size: 5cqmin;
+}
+[data-shape='wide'] .x-wash {
+  opacity: 0;
+}
+[data-shape='wide'] .x-washl {
+  opacity: 1;
+}
+[data-shape='wide'] .x-photo .x-head {
+  width: 40%;
+  top: 25%;
+  font-size: 12.5cqmin;
+}
+[data-shape='wide'] .x-pack .x-can {
+  left: 66%;
+  top: 9%;
+  height: 82%;
+}
+[data-shape='wide'] .x-pack .x-shape {
+  left: 54%;
+  top: -22%;
+  width: 140cqmin;
+  height: 140cqmin;
+}
+[data-shape='wide'] .x-pack .x-sticker {
+  left: 50%;
+  top: 56%;
+  width: 30cqmin;
+  font-size: 4.6cqmin;
+}
+[data-shape='wide'] .x-type .x-word {
+  top: 20%;
+  font-size: min(52cqmin, calc(190cqmin / var(--len, 4)));
+}
+[data-shape='wide'] .x-type .x-head {
+  left: 5%;
+  top: 62%;
+  width: 52%;
+  font-size: 9.5cqmin;
+}
+[data-shape='wide'] .x-type .x-can {
+  left: 68%;
+  top: 11%;
+  height: 78%;
+}
+[data-shape='wide'] .x-stat .x-big {
+  top: 18%;
+  font-size: 50cqmin;
+}
+[data-shape='wide'] .x-stat .x-head {
+  left: 5%;
+  top: 62%;
+  width: 52%;
+  font-size: 8.6cqmin;
+}
+[data-shape='wide'] .x-stat .x-can {
+  left: 68%;
+  top: 10%;
+  height: 80%;
+}
+.xad.enter .x-head i {
+  animation: wordup 0.75s var(--spring2) both;
+  animation-delay: calc(var(--d) * 45ms + 280ms);
+}
+@keyframes wordup {
+  from {
+    opacity: 0;
+    transform: translateY(0.7em) rotate(5deg);
+  }
+}
+.xad.enter .x-cta {
+  animation: up 0.6s var(--spring) 0.55s both;
+}
+.xad.enter .x-brand {
+  animation: up 0.5s var(--ease) 0.25s both;
+}
+.xad.enter .x-can {
+  animation: canin 1s var(--spring) 0.3s both;
+}
+@keyframes canin {
+  from {
+    opacity: 0;
+    transform: translateY(40%) rotate(-16deg) scale(0.7);
+  }
+}
+.xad.enter .x-sticker {
+  animation: pop 0.65s var(--spring) 0.65s both;
+}
+.xad.enter .x-shape {
+  animation: shapein 1s var(--spring2) 0.15s both;
+}
+.xad.enter .x-shape.s-burst {
+  animation:
+    shapein 1s var(--spring2) 0.15s both,
+    spin 40s linear 1.2s infinite;
+}
+@keyframes shapein {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-60deg);
+  }
+}
+.xad.enter .x-word,
+.xad.enter .x-big {
+  animation: slam 0.7s var(--spring) 0.2s both;
+}
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+.xad.enter .x-img {
+  animation: zoomout 1.3s var(--ease) both;
+}
+@keyframes zoomout {
+  from {
+    transform: scale(1.18);
+  }
+}
+@keyframes up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}

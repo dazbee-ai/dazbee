@@ -102,13 +102,13 @@ describe('matchShapes', () => {
     return matchShapes(ck, matchJob, piece, step)
   }
 
-  it('rebuilds the piece under its rect, in the piece’s pixels, with the kit’s colour bound', () => {
+  it('rebuilds the piece under its rect, in the piece’s pixels, preserving exact sampled colour without brand-kit binding', () => {
     const steps: ShapeStep[] = []
     const disc = onlyOne(graphicsIn(answerOf(job(), (step) => steps.push(step))))
     expect(disc.props.shape.kind).toBe('ellipse')
     expectBox(disc, { x: 20, y: 20, width: 80, height: 80 })
-    expect(disc.bindings).toEqual({ fill: 'brand:accent' })
-    expect(disc.props.fills).toEqual([{ type: 'solid', color: CORAL }])
+    expect(disc.bindings).toBeUndefined()
+    expectColour(flatFill(disc).color, '#F0765EFF')
     expect(steps).toEqual(['patches', 'graphics', 'judging'])
   })
 
@@ -374,12 +374,10 @@ describe('matchShapesOf', () => {
     expect(kinds).not.toEqual(['rect'])
   })
 
-  it('binds a fill near a colour of the brand kit to it', () => {
-    // ΔE00 3 from the kit's primary.
+  it('keeps exact sampled fills without snapping to or binding brand-kit colours', () => {
     const layer = rebuiltAsOne([rectangle(panelBox, '#1D6BEBFF', 12)], { colors: { primary: BLUE, accent: CORAL } })
-    expect(layer.bindings).toEqual({ fill: 'brand:primary' })
-    expect(layer.props.fills).toEqual([{ type: 'solid', color: BLUE }])
-    expect(rebuiltAsOne([rectangle(panelBox, '#1D6BEBFF', 12)]).bindings).toBeUndefined()
+    expect(layer.bindings).toBeUndefined()
+    expectColour(flatFill(layer).color, '#1D6BEBFF')
   })
 
   it('tells its steps in order, the last two again when the shapes are traced for a second try', () => {

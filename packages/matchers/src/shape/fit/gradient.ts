@@ -34,6 +34,11 @@ interface Stops {
   error: number
 }
 
+interface EvalPixel {
+  index: number
+  lab: [number, number, number]
+}
+
 /** Fewer inner pixels than this hold no gradient. */
 const FEWEST_PIXELS = 30
 /** A radial gradient must be this much closer, in ΔE00, than a linear one to be picked. */
@@ -43,7 +48,9 @@ const THIRD_STOP_BY = 0.6
 /** Bins the colours along a gradient are averaged in. */
 const BINS = 24
 /** Where a middle stop is tried. */
-const MIDDLES = [0.25, 0.33, 0.4, 0.5, 0.6, 0.67, 0.75] as const
+const MIDDLES = [0.14, 0.2, 0.25, 0.33, 0.4, 0.5, 0.6, 0.67, 0.75, 0.8, 0.86] as const
+/** Fewer middle stops during the radial centre grid search for speed without losing accuracy. */
+const COARSE_MIDDLES = [0.25, 0.5, 0.75] as const
 /** A linear gradient's angle within this many degrees of a multiple of 45° is snapped to it. */
 const SNAP_DEGREES = 4
 
@@ -104,15 +111,37 @@ function fitLinear(pixels: readonly InnerPixel[]): GradientFit | null {
   if (Math.abs(degrees - snapped) < SNAP_DEGREES) {
     direction = [Math.cos((snapped * Math.PI) / 180), Math.sin((snapped * Math.PI) / 180)]
   }
-  const along = pixels.map((p) => (p.x - mx) * direction[0] + (p.y - my) * direction[1])
-  const fit = stopsAlong(pixels, along)
-  if (!fit) return null
+  const candidates: [number, number][] = [
+    direction,
+    [1, 0],
+    [Math.SQRT1_2, Math.SQRT1_2],
+    [0, 1],
+    [-Math.SQRT1_2, Math.SQRT1_2],
+  ]
+  const evalSet = makeEvalSet(pixels, 280)
+  let bestDir: [number, number] = direction
+  let bestFit: Stops | null = null
+  for (let i = 0; i < candidates.length; i++) {
+    const dir = candidates[i]
+    if (!dir) continue
+    const along = pixels.map((p) => (p.x - mx) * dir[0] + (p.y - my) * dir[1])
+    const fit = stopsAlong(pixels, along, false, evalSet, MIDDLES)
+    if (!fit) continue
+    // Prefer the least-squares direction on near-ties so tilted monotonic gradients keep their exact angle;
+    // cardinal/diagonal axes take over when a non-monotonic 3-stop profile makes least squares tilt off-axis.
+    const margin = i === 0 ? 0 : 0.15
+    if (!bestFit || fit.error < bestFit.error - margin) {
+      bestFit = fit
+      bestDir = dir
+    }
+  }
+  if (!bestFit) return null
   return {
     type: 'linear',
-    from: [mx + direction[0] * fit.t0, my + direction[1] * fit.t0],
-    to: [mx + direction[0] * fit.t1, my + direction[1] * fit.t1],
-    stops: fit.stops,
-    error: fit.error,
+    from: [mx + bestDir[0] * bestFit.t0, my + bestDir[1] * bestFit.t0],
+    to: [mx + bestDir[0] * bestFit.t1, my + bestDir[1] * bestFit.t1],
+    stops: bestFit.stops,
+    error: bestFit.error,
   }
 }
 
@@ -132,20 +161,36 @@ function fitRadial(all: readonly InnerPixel[]): GradientFit | null {
   }
   const w = x1 - x0
   const h = y1 - y0
-  const found: { best?: { cx: number; cy: number; fit: Stops } } = {}
-  const tryAt = (cx: number, cy: number) => {
+  const coarseEval = makeEvalSet(pixels, 72)
+  const fineEval = makeEvalSet(pixels, 120)
+  const exactEval = makeEvalSet(pixels, 280)
+  const found: { best: { cx: number; cy: number; fit: Stops } | undefined } = { best: undefined }
+  const tryAt = (cx: number, cy: number, evalSet: readonly EvalPixel[]) => {
     const fit = stopsAlong(
       pixels,
       pixels.map((p) => Math.hypot(p.x - cx, p.y - cy)),
       true,
+      evalSet,
+      COARSE_MIDDLES,
     )
     if (fit && (!found.best || fit.error < found.best.fit.error)) found.best = { cx, cy, fit }
   }
-  for (let i = -1; i <= 7; i++) for (let j = -1; j <= 7; j++) tryAt(x0 + (w * i) / 6, y0 + (h * j) / 6)
+  for (let i = -1; i <= 7; i++) for (let j = -1; j <= 7; j++) tryAt(x0 + (w * i) / 6, y0 + (h * j) / 6, coarseEval)
   const coarse = found.best
   if (!coarse) return null
-  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) tryAt(coarse.cx + (w * i) / 24, coarse.cy + (h * j) / 24)
-  const { cx, cy, fit } = found.best ?? coarse
+  found.best = undefined
+  for (let i = -2; i <= 2; i++) {
+    for (let j = -2; j <= 2; j++) tryAt(coarse.cx + (w * i) / 24, coarse.cy + (h * j) / 24, fineEval)
+  }
+  const { cx, cy } = found.best ?? coarse
+  const fit = stopsAlong(
+    pixels,
+    pixels.map((p) => Math.hypot(p.x - cx, p.y - cy)),
+    true,
+    exactEval,
+    MIDDLES,
+  )
+  if (!fit) return null
   return {
     type: 'radial',
     from: [cx, cy],
@@ -158,11 +203,29 @@ function fitRadial(all: readonly InnerPixel[]): GradientFit | null {
   }
 }
 
+function makeEvalSet(pixels: readonly InnerPixel[], target: number): EvalPixel[] {
+  const stride = Math.max(1, Math.floor(pixels.length / target))
+  const out: EvalPixel[] = []
+  for (let i = 0; i < pixels.length; i += stride) {
+    const rgb = pixels[i]?.rgb
+    if (rgb) out.push({ index: i, lab: srgbToLab(...rgb) })
+  }
+  return out
+}
+
+const LUT_SIZE = 32
+
 /**
  * Colours against a coordinate t: 24 bins, then two stops at the ends, or three with the middle
  * stop where it helps most. `fromZero` starts a radial gradient's coordinate at its centre.
  */
-function stopsAlong(pixels: readonly InnerPixel[], t: readonly number[], fromZero = false): Stops | null {
+function stopsAlong(
+  pixels: readonly InnerPixel[],
+  t: readonly number[],
+  fromZero = false,
+  evalSet?: readonly EvalPixel[],
+  middles: readonly number[] = MIDDLES,
+): Stops | null {
   let t0 = Infinity
   let t1 = -Infinity
   for (const v of t) {
@@ -208,28 +271,50 @@ function stopsAlong(pixels: readonly InnerPixel[], t: readonly number[], fromZer
     const at = (o: number) => mc.map((m, c) => clamp(m + (slope[c] ?? 0) * (o - mo))) as SrgbFloat
     return { a: at(lo), b: at(hi) }
   }
+  // Score candidate stops against precomputed strided real pixels via a 32-entry stop Lab LUT
+  // (avoids collapsed 1D bin averages that hide perpendicular variation while staying <1 ms).
+  const pts = evalSet ?? makeEvalSet(pixels, 280)
+  const span = t1 - t0
+  const lutIdx = new Uint8Array(pts.length)
+  for (let i = 0; i < pts.length; i++) {
+    const pt = pts[i]
+    if (!pt) continue
+    const o = Math.max(0, Math.min(1, ((t[pt.index] ?? t0) - t0) / span))
+    lutIdx[i] = Math.min(LUT_SIZE - 1, Math.floor(o * LUT_SIZE))
+  }
   const errorOf = (stops: { offset: number; rgb: SrgbFloat }[]) => {
-    let total = 0
-    let n = 0
-    for (const bin of bins) {
+    const lut: [number, number, number][] = new Array(LUT_SIZE)
+    for (let j = 0; j < LUT_SIZE; j++) {
+      const o = (j + 0.5) / LUT_SIZE
       let k = 0
-      while (k < stops.length - 2 && bin.o > (stops[k + 1]?.offset ?? 1)) k++
-      const s0 = stops[k] ?? { offset: 0, rgb: bin.rgb }
+      while (k < stops.length - 2 && o > (stops[k + 1]?.offset ?? 1)) k++
+      const s0 = stops[k] ?? { offset: 0, rgb: [0, 0, 0] as SrgbFloat }
       const s1 = stops[k + 1] ?? s0
-      const u = Math.max(0, Math.min(1, (bin.o - s0.offset) / (s1.offset - s0.offset || 1)))
-      const rgb = s0.rgb.map((v, i) => v + ((s1.rgb[i] ?? 0) - v) * u) as SrgbFloat
-      total += ciede2000(srgbToLab(...rgb), srgbToLab(...bin.rgb)) * bin.n
-      n += bin.n
+      const u = Math.max(0, Math.min(1, (o - s0.offset) / (s1.offset - s0.offset || 1)))
+      lut[j] = srgbToLab(
+        s0.rgb[0] + (s1.rgb[0] - s0.rgb[0]) * u,
+        s0.rgb[1] + (s1.rgb[1] - s0.rgb[1]) * u,
+        s0.rgb[2] + (s1.rgb[2] - s0.rgb[2]) * u,
+      )
     }
-    return total / (n || 1)
+    let total = 0
+    for (let i = 0; i < pts.length; i++) {
+      const pt = pts[i]
+      const lab = lut[lutIdx[i] ?? 0]
+      if (!pt || !lab) continue
+      total += ciede2000(lab, pt.lab)
+    }
+    return total / (pts.length || 1)
   }
   const two = line(0, 1)
-  let stops = [
+  const twoStops = [
     { offset: 0, rgb: two.a },
     { offset: 1, rgb: two.b },
   ]
-  let error = errorOf(stops)
-  for (const middle of MIDDLES) {
+  const twoError = errorOf(twoStops)
+  let stops = twoStops
+  let error = twoError
+  for (const middle of middles) {
     const left = line(0, middle)
     const right = line(middle, 1)
     const three = [
@@ -238,7 +323,7 @@ function stopsAlong(pixels: readonly InnerPixel[], t: readonly number[], fromZer
       { offset: 1, rgb: right.b },
     ]
     const e3 = errorOf(three)
-    if (e3 < error - THIRD_STOP_BY) {
+    if (e3 < twoError - THIRD_STOP_BY && e3 < error) {
       stops = three
       error = e3
     }

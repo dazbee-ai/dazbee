@@ -9,11 +9,8 @@ import type { MatchAnswer, MatchKit, Paint, UnplacedLayer } from '@dazbee/schema
 
 import { looksSame } from '../looks-same/rule.ts'
 import { drawGraphics, type ShapeLayer } from './draw-layers.ts'
-import { type Around, matchShapesOf, SHAPES, type ShapeStep } from './match-shapes.ts'
+import { type Around, matchShapesOf, type ShapeStep } from './match-shapes.ts'
 import { hexRgb } from './parts/colour.ts'
-import { toFloatPicture } from './parts/float-picture.ts'
-import { type Split, splitPatches } from './patches.ts'
-import { stack, type Stacked } from './stacking.ts'
 import { hiding, rectangle } from './test-pieces.ts'
 
 /** A graphic of an answer. */
@@ -158,14 +155,6 @@ export function rebuiltAsOne(layers: ShapeLayer[], options: Matching = {}): Grap
 /** The one graphic a piece painted by hand is rebuilt as, in the frame around it. */
 export function matchedAsOne(piece: Pixels, around: Around = {}): Graphic {
   return onlyOne(graphicsIn(matchShapesOf(ck, piece, {}, around)))
-}
-
-/** A piece cut into patches and the patches stacked, as the matcher does both. */
-export function stackedOf(piece: Pixels, hidden?: Uint8Array): { split: Split; stacked: Stacked[] } {
-  const split = splitPatches(toFloatPicture(piece), hidden)
-  if (!split) throw new Error('the piece was cut no further')
-  const patches = split.patches.filter((patch) => patch.outline >= SHAPES.leastOutline)
-  return { split, stacked: stack(patches, split.patchOf, split.width, split.height) }
 }
 
 /** Expects a graphic's box to be the one drawn, each number within `within` pixels. */

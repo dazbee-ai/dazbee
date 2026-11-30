@@ -30,6 +30,8 @@ A pixel changes only when the pieces drawn over each other come closer to the pi
 What is still soft after this step is left to the soft pixels step.
 """
 
+from typing import cast
+
 import cv2
 import numpy as np
 from scipy import ndimage
@@ -205,7 +207,7 @@ def _read_edge(
             thin = drawn & ~cv2.dilate(thick.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
             band &= _nearest_of(drawn, thin)[1]
             drawn = thin
-        letters, count = ndimage.label(drawn)
+        letters, count = cast(tuple[np.ndarray, int], ndimage.label(drawn))
         if count == 0 or not band.any():
             return none
         index = np.arange(1, count + 1)

@@ -41,12 +41,19 @@ The pixel sizes here are pixels of the working size the split model drew the lay
 """
 
 from itertools import combinations
+from typing import cast
 
 import cv2
 import numpy as np
 from scipy import ndimage
 from skimage.filters import sobel
 from skimage.segmentation import watershed
+
+
+def _label(mask: np.ndarray, structure: np.ndarray | None = None) -> tuple[np.ndarray, int]:
+    """Typed wrapper around `scipy.ndimage.label` (returns `(labeled, count)` when `output` is omitted)."""
+    return cast(tuple[np.ndarray, int], ndimage.label(mask, structure=structure))
+
 
 # Alpha at or below this can't be seen: nothing is joined through it, and it joins the nearest piece.
 ALPHA_FLOOR = 0.03
@@ -191,7 +198,7 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
         layer_solids = [layers[i][..., 3] > SOLID for i in range(back - 1)]
         layer_ccs = []
         for oi in range(back - 1):
-            cc_lbl, cc_n = ndimage.label(layer_solids[oi], structure=np.ones((3, 3)))
+            cc_lbl, cc_n = _label(layer_solids[oi], structure=np.ones((3, 3)))
             cc_sizes = np.bincount(cc_lbl.ravel()) if cc_n > 0 else np.zeros(1, dtype=np.int64)
             layer_ccs.append((cc_lbl, cc_sizes))
         for part in sorted(front_parts, key=lambda p: p["area"]):
@@ -269,9 +276,9 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
         share.
         """
         for thinning in (1, 2, 3):
-            bits, bit_count = ndimage.label(
-                ndimage.binary_erosion(area, iterations=thinning), structure=np.ones((3, 3))
-            )
+            eroded = np.asarray(ndimage.binary_erosion(area, iterations=thinning), dtype=np.uint8)
+            n_cc, bits = cv2.connectedComponents(eroded, connectivity=8)
+            bit_count = n_cc - 1
             if bit_count < 2:
                 continue
             seeds = np.zeros(area.shape, np.int32)
@@ -310,7 +317,7 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
         alpha = layer[..., 3]
         here = [part for part in front_parts if part["layer"] == number]
         elsewhere = [part for part in front_parts if part["layer"] != number and part["kind"] != "text"]
-        solid, _ = ndimage.label(alpha > SOLID, structure=np.ones((3, 3)))
+        solid, _ = _label(alpha > SOLID, structure=np.ones((3, 3)))
         labels = np.zeros((height, width), np.int32)
         for index, (rows, cols) in enumerate(ndimage.find_objects(solid), 1):
             area = solid[rows, cols] == index
@@ -319,8 +326,17 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
             # A part of another layer, drawn a layer early or late: the area fits that part's box better than any
             # box of this layer.
             fit_here = max([overlap(bounds, part) for part in here], default=0.0)
-            fits = [(overlap(bounds, part), part) for part in elsewhere]
-            fits = [(fit, part) for fit, part in fits if fit >= CLAIM_OVERLAP and fit > fit_here]
+            # Never let a part from another layer steal an area that already fits a part planned on this layer well
+            # (e.g. a circular photo_frame border on L3 whose bounding box overlaps L4 photo_card at ~0.98 IoU).
+            fits = (
+                []
+                if fit_here >= CLAIM_OVERLAP
+                else [
+                    (fit, part)
+                    for part in elsewhere
+                    if (fit := overlap(bounds, part)) >= CLAIM_OVERLAP and fit > fit_here
+                ]
+            )
             if fits:
                 labels[rows, cols][area] = label_of[max(fits, key=lambda fit: fit[0])[1]["id"]]
                 continue
@@ -410,7 +426,7 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
         if loose.any() and labels.any():
             distance, (near_y, near_x) = ndimage.distance_transform_edt(labels == 0, return_indices=True)
             nearest = labels[near_y, near_x]
-            bits, bit_count = ndimage.label(loose, structure=np.ones((3, 3)))
+            bits, bit_count = _label(loose, structure=np.ones((3, 3)))
             indexes = np.arange(1, bit_count + 1)
             weights = ndimage.sum(alpha, bits, indexes)
             # Each bit's pixel nearest to a piece.
@@ -665,7 +681,7 @@ def line_ends(rows: np.ndarray) -> np.ndarray:
     """
     rows = rows.astype(np.float64)
     fullest = np.minimum(np.maximum.accumulate(rows), np.maximum.accumulate(rows[::-1])[::-1])
-    gaps, _ = ndimage.label(rows <= LINE_GAP * fullest)
+    gaps, _ = _label(rows <= LINE_GAP * fullest)
     ends = []
     for (gap,) in ndimage.find_objects(gaps):
         emptiest = np.nonzero(rows[gap] == rows[gap].min())[0]

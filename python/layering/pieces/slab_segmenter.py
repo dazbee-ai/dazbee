@@ -38,8 +38,16 @@ def load_slab_segmenter(model_id: str | None = None, device: str = "cuda") -> Se
         model = AutoModel.from_pretrained(repo).to(device).eval()
         processor = AutoProcessor.from_pretrained(repo)
     except Exception as exc:
-        print(f"[slab_segmenter] skipping {repo}: {exc}")
-        return None
+        if repo != DEFAULT_SLAB_MODEL:
+            try:
+                model = AutoModel.from_pretrained(DEFAULT_SLAB_MODEL).to(device).eval()
+                processor = AutoProcessor.from_pretrained(DEFAULT_SLAB_MODEL)
+            except Exception as fallback_exc:
+                print(f"[slab_segmenter] skipping {repo} ({exc}) and fallback {DEFAULT_SLAB_MODEL}: {fallback_exc}")
+                return None
+        else:
+            print(f"[slab_segmenter] skipping {repo}: {exc}")
+            return None
 
     def segment(rgb_u8: np.ndarray, box_xyxy: tuple[int, int, int, int], name: str) -> np.ndarray | None:
         h, w = rgb_u8.shape[:2]

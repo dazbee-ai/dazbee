@@ -181,8 +181,10 @@ def clean_layers(
                 if fill >= min_fill:
                     present_cutouts.append(part)
             if present_cutouts:
-                # Protect pixels belonging to non-cutout shapes/logos/graphics that Ming may have drawn on this layer.
-                non_cutout_parts = [p for p in front_parts if p["kind"] != "cutout"]
+                # Protect only non-cutout shapes/logos/graphics planned on THIS layer (e.g. 0115 edge-band).
+                # Never protect text or other layers' boxes (otherwise a leaked floor behind L1 text like 0040
+                # "A little space to breathe" or L2 badges like 0071/0106 gets stamped as a solid rectangle!).
+                non_cutout_parts = [p for p in mine if p["kind"] not in ("cutout", "text")]
                 if _debake_leaked_backdrop_slab(
                     layer, behind, present_cutouts, sx, sy, segment_object, non_cutout_parts=non_cutout_parts
                 ):
@@ -416,12 +418,24 @@ def _debake_leaked_backdrop_slab(
     slab_zone = (cv2.dilate(is_slab.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & (a_ming > 0.02)
     w_zone = cv2.GaussianBlur(slab_zone.astype(np.float32), (0, 0), 2.0)
 
-    # Pure de-baked shadow alpha (0 on lit floor, (0.92-k)/0.92 on darker shadowed floor).
+    # Pure de-baked shadow alpha: require genuine floor darkening (k_est < 0.85, a_shad >= 0.05) AND
+    # keep only shadow components connected to the segmented object so real long cast shadows (e.g. IKEA chair)
+    # stay completely unclipped while slight lit-floor tint drift (Stillnest) and disconnected outer rings (Nykaa)
+    # become strictly transparent.
     a_shad = np.where(
-        (diff < 0.08) | (k_est >= 0.92),
+        (diff < 0.085) | (k_est >= 0.85),
         0.0,
-        np.clip((0.92 - k_est) / 0.92, 0.0, 0.85) * a_ming,
+        np.clip((0.88 - k_est) / 0.88, 0.0, 0.85) * a_ming,
     ).astype(np.float32)
+    a_shad = np.where(a_shad < 0.05, 0.0, a_shad)
+    if (a_shad > 0).any():
+        obj_near = cv2.dilate((a_obj > 0.5).astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+        s_cc, s_lbl = cv2.connectedComponents((a_shad > 0).astype(np.uint8), connectivity=8)
+        if s_cc > 1:
+            keep_s = np.zeros(s_cc, bool)
+            keep_s[np.unique(s_lbl[obj_near & (s_lbl > 0)])] = True
+            keep_s[0] = False
+            a_shad = np.where(keep_s[s_lbl], a_shad, 0.0).astype(np.float32)
 
     edge_band = (a_obj > 0.01) & (a_obj < 0.96) & slab_zone
     fg_rgb = _decontaminate_fg(rgb, a_obj, edge_band)

@@ -1241,3 +1241,97 @@ def test_layer_shifted_text_over_shifted_panel_recovers_captions_and_faint_divid
     pan = piece_of(made, "panel")
     assert pan["layer"] == 3
     assert pan["width"] >= 165 and pan["height"] >= 190
+
+
+def test_same_layer_frame_is_not_stolen_by_overlapping_cross_layer_photo():
+    """When a circular frame ring on L1 (e.g. 0242 `photo_frame` or 0234 `photo-frame`) has nearly the same
+    bounding box as a circular photo cutout on L2 (`photo_card`), L2 must NOT steal L1's frame ring."""
+    h = w = 256
+    bg = np.full((h, w, 4), (0.30, 0.08, 0.14, 1.0), np.float32)
+    yy, xx = np.ogrid[:h, :w]
+    dist = np.sqrt((xx - 128) ** 2 + (yy - 128) ** 2)
+    # L1: thin cream circular ring (radius 86..90)
+    l1 = np.zeros((h, w, 4), np.float32)
+    ring = (dist >= 86) & (dist <= 90)
+    l1[ring] = (0.98, 0.96, 0.90, 1.0)
+    # L2: filled circular photo disc (radius <= 88)
+    l2 = np.zeros((h, w, 4), np.float32)
+    disc = dist <= 88
+    l2[disc] = (0.45, 0.25, 0.30, 1.0)
+    pic_rgb = bg[..., :3].copy()
+    for lyr in (l2, l1):
+        pic_rgb = lyr[..., :3] * lyr[..., 3:4] + pic_rgb * (1 - lyr[..., 3:4])
+    parts = [
+        # Slightly looser planned box for frame, tighter for photo_card (higher IoU with ring bounds!)
+        {
+            "id": "photo_frame",
+            "kind": "graphic",
+            "shadow": "none",
+            "layer": 1,
+            "box": box_on_grid(35, 35, 221, 221, w, h),
+        },
+        {
+            "id": "photo_card",
+            "kind": "cutout",
+            "shadow": "none",
+            "layer": 2,
+            "box": box_on_grid(38, 38, 218, 218, w, h),
+        },
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 3, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([l1, l2, bg]))
+    frame = piece_of(made, "photo_frame")
+    card = piece_of(made, "photo_card")
+    assert frame["layer"] == 1
+    assert frame["width"] >= 175 and frame["height"] >= 175
+    assert card["layer"] == 2
+    assert card["width"] >= 170 and card["height"] >= 170
+
+
+def test_debake_leaked_slab_does_not_turn_slight_floor_tint_into_grey_veil():
+    """When Ming leaks an opaque cream floor slab below a cutout (like 0040 Stillnest) whose lit floor is ~6%
+    darker than the backdrop behind it, de-baking must make the lit floor strictly transparent (NO grey veil!),
+    drop disconnected outer dark rings (like 0106 Nykaa), and keep genuine connected dark cast shadows unclipped."""
+    h = w = 256
+    bg_col = np.array([0.96, 0.95, 0.92], np.float32)
+    bg = np.concatenate([np.broadcast_to(bg_col, (h, w, 3)), np.ones((h, w, 1), np.float32)], axis=2)
+    l1 = np.zeros((h, w, 4), np.float32)
+    # Leaked opaque cream floor across entire bottom half (5% darker than backdrop -> k_est ~ 0.95)
+    l1[130:, :] = (bg_col[0] * 0.95, bg_col[1] * 0.95, bg_col[2] * 0.95, 1.0)
+    # Genuine connected dark cast shadow right under the object extending outside box bottom
+    l1[130:175, 95:165] = (bg_col[0] * 0.55, bg_col[1] * 0.55, bg_col[2] * 0.55, 1.0)
+    # Disconnected dark outer mark far away from the object (like 0106 outer ring)
+    l1[225:235, 20:80] = (bg_col[0] * 0.50, bg_col[1] * 0.50, bg_col[2] * 0.50, 1.0)
+    # Solid foreground object (terracotta cushion + figure)
+    l1[40:132, 75:180] = (0.82, 0.42, 0.34, 1.0)
+    l0 = np.zeros((h, w, 4), np.float32)  # L1 text layer above the cutout
+    l0[185:205, 40:200] = (0.10, 0.15, 0.22, 1.0)
+    pic_rgb = l1[..., :3] * l1[..., 3:4] + bg[..., :3] * (1 - l1[..., 3:4])
+    pic_rgb = l0[..., :3] * l0[..., 3:4] + pic_rgb * (1 - l0[..., 3:4])
+
+    def fake_seg(_rgb, _box, _name):
+        m = np.zeros((h, w), np.float32)
+        m[40:132, 75:180] = 1.0
+        return m
+
+    parts = [
+        {
+            "id": "headline",
+            "kind": "text",
+            "shadow": "none",
+            "layer": 1,
+            "box": box_on_grid(38, 182, 202, 208, w, h),
+        },
+        {"id": "woman", "kind": "cutout", "shadow": "cast", "layer": 2, "box": box_on_grid(75, 40, 180, 132, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 3, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    made = make_pieces(as_picture(pic_rgb), parts, as_saved([l0, l1, bg]), segment_object=fake_seg)
+    item = piece_of(made, "woman")
+    rgba = np.zeros((h, w, 4), np.float32)
+    rgba[item["y"] : item["y"] + item["height"], item["x"] : item["x"] + item["width"]] = pixels_of(item) / 255
+    # Lit 5%-tinted floor region (INCLUDING directly behind L1 headline text!) is strictly transparent (NO box stamp!)
+    assert rgba[182:220, 10:240, 3].max() < 0.02
+    # Disconnected dark outer mark is gone!
+    assert rgba[225:235, 20:80, 3].max() < 0.02
+    # Genuine connected cast shadow under the object stays intact and unclipped!
+    assert rgba[140:168, 105:155, 3].mean() > 0.20

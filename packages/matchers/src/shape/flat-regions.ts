@@ -9,7 +9,7 @@ import { extractFlatPalette, type PaletteEntry } from './flat-palette.ts'
 import { layerName } from './layer-names.ts'
 import { hexColour } from './parts/colour.ts'
 import type { FloatPicture } from './parts/float-picture.ts'
-import { fitPrimitives } from './primitives.ts'
+import { distanceTo, fitPrimitives, type Primitive } from './primitives.ts'
 import {
   buildPathLayer,
   buildPrimitiveLayer,
@@ -157,6 +157,13 @@ export function tryFlatMultiRegion(
         continue
       }
     }
+    if (promotePrimitives && idx === 0 && closeUnderBase) {
+      const occluded = fitOccludedBaseRect(worked, label, k, width, height)
+      if (occluded) {
+        layers.push(buildPrimitiveLayer(occluded, grow, [fillPaint], []))
+        continue
+      }
+    }
 
     const loops: Point[][] = [...ext.outer, ...ext.holes].map((lp) => {
       const pts: Point[] = []
@@ -171,6 +178,91 @@ export function tryFlatMultiRegion(
   }
 
   return layers.length >= 2 ? { tag: `multi(${order.length}c)`, layers } : null
+}
+
+/**
+ * When an upper layer protrudes past the edge/corner of a sharp base rectangle (e.g. a circle overlapping a card),
+ * fits a crisp axis-aligned rect to the base layer's unoccluded boundary points.
+ */
+function fitOccludedBaseRect(
+  worked: FloatPicture,
+  label: Int16Array,
+  baseIdx: number,
+  width: number,
+  height: number,
+): Primitive | null {
+  const n = width * height
+  const ownMask = new Uint8Array(n)
+  for (let i = 0; i < n; i++) if (label[i] === baseIdx) ownMask[i] = 1
+  const ownExt = extractSilhouetteLoops(worked, ownMask, null, 1)
+  if (!ownExt || ownExt.outer.length !== 1 || ownExt.holes.length > 0) return null
+  const pts = ownExt.outer[0]?.points
+  if (!pts || pts.length < 16) return null
+
+  const visiblePts: number[] = []
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (let m = 0; m < pts.length; m += 2) {
+    const px = pts[m] ?? 0
+    const py = pts[m + 1] ?? 0
+    const xi = Math.max(0, Math.min(width - 1, Math.floor(px)))
+    const yi = Math.max(0, Math.min(height - 1, Math.floor(py)))
+    let touchesUpper = false
+    for (let dy = -2; dy <= 2 && !touchesUpper; dy++) {
+      const yy = yi + dy
+      if (yy < 0 || yy >= height) continue
+      for (let dx = -2; dx <= 2; dx++) {
+        const xx = xi + dx
+        if (xx < 0 || xx >= width) continue
+        const l = label[yy * width + xx] ?? -1
+        if (l >= 0 && l !== baseIdx) {
+          touchesUpper = true
+          break
+        }
+      }
+    }
+    if (!touchesUpper) {
+      visiblePts.push(px, py)
+      if (px < x0) x0 = px
+      if (px > x1) x1 = px
+      if (py < y0) y0 = py
+      if (py > y1) y1 = py
+    }
+  }
+  const visibleCount = visiblePts.length / 2
+  const totalCount = pts.length / 2
+  if (visibleCount < totalCount * 0.45 || visibleCount > totalCount * 0.98) return null
+  const bw = x1 - x0
+  const bh = y1 - y0
+  if (bw < 8 || bh < 8) return null
+  const cand: Primitive = {
+    kind: 'rect',
+    cx: (x0 + x1) / 2,
+    cy: (y0 + y1) / 2,
+    width: bw,
+    height: bh,
+    rotation: 0,
+    corners: [0, 0, 0, 0],
+    mean: 0,
+    p95: 0,
+    max: 0,
+  }
+  const errs: number[] = []
+  let sum = 0
+  let maxE = 0
+  for (let m = 0; m < visiblePts.length; m += 2) {
+    const e = Math.abs(distanceTo(cand, visiblePts[m] ?? 0, visiblePts[m + 1] ?? 0))
+    errs.push(e)
+    sum += e
+    if (e > maxE) maxE = e
+  }
+  errs.sort((a, b) => a - b)
+  cand.mean = sum / errs.length
+  cand.p95 = errs[Math.min(errs.length - 1, Math.floor(errs.length * 0.95))] ?? maxE
+  cand.max = maxE
+  return isClosePrimitive(cand) ? cand : null
 }
 
 /** Closes the base layer underneath only those foreground components that connect to `baseIdx`. */

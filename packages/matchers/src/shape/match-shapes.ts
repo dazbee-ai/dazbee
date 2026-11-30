@@ -391,9 +391,10 @@ function matchWorked(
         }
 
         const box = primBox(prim, grow)
+        const fillInset = Math.min(1.5, Math.min(prim.width, prim.height) * 0.25)
         const fill = fitRegionFill(
           worked,
-          (x, y) => mv.mask[y * worked.width + x] === 1 && distanceTo(prim, x + 0.5, y + 0.5) <= -1.5,
+          (x, y) => mv.mask[y * worked.width + x] === 1 && distanceTo(prim, x + 0.5, y + 0.5) <= -fillInset,
           box,
           grow,
           1.2,
@@ -444,8 +445,8 @@ function matchWorked(
     }
   }
 
-  // Stage 1D: Single-silhouette clean Bezier path
-  if (!fullOpaque && primaryLoops && primaryLoops.outer.length >= 1 && primaryLoops.outer.length <= 16) {
+  // Stage 1D: Single-silhouette clean Bezier path (also covers multi-dash outlines & dotted patterns)
+  if (!fullOpaque && primaryLoops && primaryLoops.outer.length >= 1 && primaryLoops.outer.length <= 64) {
     const smallIcon =
       Math.max(piece.width, piece.height) <= 120 && (primaryLoops.holes.length >= 1 || primaryLoops.area < 1500)
     const exactHalf = smallIcon ? extractExactHalfMask(worked, hidden) : null

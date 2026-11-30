@@ -1,8 +1,8 @@
 // The matchers on pictures drawn by Dazbee's renderer: a text in each script, matched by the text
 // matcher in Hybrid, comes back as one text layer in the face it was drawn in; and one picture holding
 // a piece of every shape kind, each matched as a shape piece of its job by the shape matcher, comes
-// back as the graphics that draw it, with its paint, bound to the brand kit where its colour is the
-// kit's: of its own kind, but a line with round caps as the turned rectangle it covers and a dashed
+// back as the graphics that draw it, with its exact sampled paint (brand-kit colour snapping skipped):
+// of its own kind, but a line with round caps as the turned rectangle it covers and a dashed
 // outline as one path of its dashes. Five free shapes come back as five paths that look the same, and
 // a picture of thousands of colours stays a picture.
 import { afterAll, describe, expect, it } from 'vitest'
@@ -56,7 +56,10 @@ const PIECES: ShapePiece[] = [
     name: 'a rectangle',
     graphics: [{ x: 20, y: 40, width: 140, height: 100, shape: { kind: 'rect', cornerRadius: 0 }, fills: [NAVY] }],
     kinds: ['rect'],
-    check: ([rect]) => expect(rect?.bindings).toEqual({ fill: 'brand:primary' }),
+    check: ([rect]) => {
+      expect(rect?.props.fills).toEqual([NAVY])
+      expect(rect?.bindings).toBeUndefined()
+    },
   },
   {
     name: 'a rounded rectangle',

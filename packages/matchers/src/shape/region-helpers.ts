@@ -376,7 +376,9 @@ export function buildPrimitiveLayer(
   if (p.kind === 'rect' && strokes.length === 0 && fills.length === 1 && firstFill) {
     const thin = Math.min(box.width, box.height)
     const long = Math.max(box.width, box.height)
-    if (thin <= LINE_SHAPE.maxThin && long >= LINE_SHAPE.minAspect * thin) {
+    const roundEnds = Math.min(...p.corners) * grow >= thin * 0.4
+    // Keep round-capped pills as rounded rects (a Dazbee `line` with `cap: 'round'` adds stroke/2 past each end).
+    if (!roundEnds && thin <= LINE_SHAPE.maxThin && long >= LINE_SHAPE.minAspect * thin) {
       const turned = box.height > box.width
       const rotation = p.rotation + (turned ? 90 : 0)
       const cx = p.cx * grow
@@ -394,7 +396,6 @@ export function buildPrimitiveLayer(
         stroke: thin,
         strokeOnly: false,
       }
-      const roundEnds = Math.min(...p.corners) * grow >= thin * 0.4
       return {
         type: 'graphic',
         name: name ?? layerName(primaryRgb, fit),
@@ -406,7 +407,7 @@ export function buildPrimitiveLayer(
           rotation,
           shape: { kind: 'line', start: 'none', end: 'none' },
           fills: [],
-          strokes: [{ paint: firstFill, width: thin, align: 'center', cap: roundEnds ? 'round' : 'butt' }],
+          strokes: [{ paint: firstFill, width: thin, align: 'center', cap: 'butt' }],
         },
       }
     }

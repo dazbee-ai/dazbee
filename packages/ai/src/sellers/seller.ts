@@ -1,7 +1,7 @@
 // What a seller's adapter does: make one AI call to the seller and report what it gave back, the usage it
 // reported and its request id. Also the error an adapter throws, how the call function reads it, and the
 // registry of the adapters in use.
-import type { CallInput, CallKind, MadePiece, MadePieces, Usage } from '@dazbee/schema'
+import type { CallInput, CallKind, CallTiming, MadePiece, MadePieces, Usage } from '@dazbee/schema'
 
 /** A picture a seller made, as bytes, before it is stored. */
 export interface PictureBytes {
@@ -55,6 +55,8 @@ export interface SellerAnswer {
   output: SellerOutput
   usage: Usage
   requestId?: string
+  /** The container seconds the seller's app timed, for a seller that runs on our own containers. */
+  timing?: CallTiming
   /** The seller's own cost for the call, in its currency, where it gives one. */
   reportedCost?: number
   /** Set on an answer read back from a recording in development: no seller made it, so it costs nothing. */

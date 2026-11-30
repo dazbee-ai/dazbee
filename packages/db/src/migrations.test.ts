@@ -230,15 +230,40 @@ describe('the migrations', () => {
       model: 'gpt-6-luna',
       seller: 'openai',
     }
+    // The build before declares no step, so its insert names none, with the column there or gone; it names only
+    // the columns that build declared, which a later migration's new ones are not among.
+    const insertBefore = (id: string, callIndex: number) =>
+      withClient(url, (client) =>
+        client.query(
+          `insert into ai_calls (id, job_id, workspace_id, call_index, try, attempt, feature, function, preset, kind,
+             model, seller) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [
+            id,
+            call.jobId,
+            call.workspaceId,
+            callIndex,
+            call.try,
+            call.attempt,
+            call.feature,
+            call.function,
+            call.preset,
+            call.kind,
+            call.model,
+            call.seller,
+          ],
+        ),
+      )
+    await insertBefore('call-before', 0)
+    expect(await applyMigrations(url, await firstMigrations(at + 1))).toBe(at + 1)
+    await insertBefore('call-between', 1)
+    expect(await applyMigrations(url, MIGRATIONS)).toBe(journal.entries.length)
     const { db, close } = openDatabase(url)
     try {
-      // The build before declares no step, so its insert names none, with the column there or gone.
-      await db.insert(aiCalls).values({ ...call, id: 'call-before', callIndex: 0 })
-      expect(await applyMigrations(url, await firstMigrations(at + 1))).toBe(at + 1)
-      await db.insert(aiCalls).values({ ...call, id: 'call-after', callIndex: 1 })
+      await db.insert(aiCalls).values({ ...call, id: 'call-after', callIndex: 2 })
       const rows = await db.select().from(aiCalls).orderBy(asc(aiCalls.callIndex))
       expect(rows.map((row) => [row.id, row.function, row.state])).toEqual([
         ['call-before', 'round-plan', 'running'],
+        ['call-between', 'round-plan', 'running'],
         ['call-after', 'round-plan', 'running'],
       ])
     } finally {

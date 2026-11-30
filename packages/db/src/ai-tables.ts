@@ -27,6 +27,7 @@ import {
   CALL_KINDS,
   CALL_STATES,
   type CallOutput,
+  type CallTiming,
   DAILY_CHECK_SOURCES,
   DAILY_CHECK_STATES,
   GRANT_SOURCES,
@@ -243,6 +244,8 @@ export const aiCalls = pgTable(
     realCost: millionths('real_cost'),
     chargeCost: millionths('charge_cost'),
     error: text(),
+    /** The container seconds a layer split's app timed: its start or its wait for the call, its work and its last wait. */
+    timing: jsonb().$type<CallTiming>(),
     /** When this try was charged to its job's hold; one try of an AI call at most is ever charged. */
     chargedAt: timestamp('charged_at', { withTimezone: true }),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),

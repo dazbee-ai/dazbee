@@ -312,7 +312,7 @@ describe('modalSellerOn', () => {
     expect(rows[0]?.error).toContain('Modal timed the layer split out')
   })
 
-  it('logs the start and the last wait of a cold call as usage too', async () => {
+  it('logs the start and the last wait of a cold call as usage too, and each as its timing', async () => {
     const cold = { ...RESULT, startSeconds: 40, idleSeconds: null, waitSeconds: 5 }
     const { sdk } = fakeModal([{ result: cold }])
     useSeller(modalSellerOn(sdk, { pollMs: 1 }))
@@ -333,6 +333,33 @@ describe('modalSellerOn', () => {
     const [row] = await callRows(job.id)
     expect(row?.usage).toEqual({ 'gpu-second': 62.5, 'cpu-core-second': 250, 'memory-gib-second': 2000 })
     expect(row?.chargeCost).toBe((await aiSettingsOf(db)).layerSplit1024)
+    expect(row?.timing).toEqual({ startSeconds: 40, workSeconds: 17.5, waitSeconds: 5 })
+  })
+
+  it('logs a warm call’s wait since the container’s last call, and only the work of an app that reports no start or wait', async () => {
+    const warm = { ...RESULT, startSeconds: null, idleSeconds: 2, waitSeconds: 5 }
+    const { sdk } = fakeModal([{ result: warm }, { result: RESULT }])
+    useSeller(modalSellerOn(sdk, { pollMs: 1 }))
+    const rows = []
+    for (const callIndex of [0, 1]) {
+      const { job, files, input } = await splitJob()
+      await callAi(db, {
+        job,
+        attempt: 1,
+        callIndex,
+        feature: 'layering',
+        function: split,
+        preset: TEST_PRESET,
+        input,
+        signal: new AbortController().signal,
+        files,
+      })
+      rows.push(...(await callRows(job.id)))
+    }
+    expect(rows.map((row) => row.timing)).toEqual([
+      { idleSeconds: 2, workSeconds: 17.5, waitSeconds: 5 },
+      { workSeconds: 17.5 },
+    ])
   })
 
   it('charges the fixed amount for the size and logs the GPU, CPU and memory cost', async () => {

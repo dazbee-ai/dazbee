@@ -1,12 +1,18 @@
 // Outlines: a patch's closed sub-pixel outlines, read by marching squares at one half over its coverage, and
 // whether a closed outline holds a point.
 
-import type { Patch } from './patches.ts'
-
 /** A closed outline as x, y pairs in the picture's pixels, and the area it encloses: above 0 for an outer outline, below for a hole. */
 export interface Loop {
   points: Float32Array
   area: number
+}
+
+/** Minimal patch shape needed by `outlines`: its id, bounding box, and output loop/area fields. */
+export interface OutlineTarget {
+  id: number
+  box: { x0: number; y0: number; x1: number; y1: number }
+  loops: Loop[]
+  outline: number
 }
 
 /** What `near` holds for a pixel mixed with no neighbour: an inner pixel, covered whole. */
@@ -23,7 +29,7 @@ const SHARPEN = 1
  * own counts by the rest of that mix.
  */
 export function outlines(
-  r: Patch,
+  r: OutlineTarget,
   patchOf: Int32Array,
   near: Int32Array,
   mix: Float32Array,

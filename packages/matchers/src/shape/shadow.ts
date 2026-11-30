@@ -41,7 +41,9 @@ export function shadowOf(piece: FloatPicture, made: FloatPicture, scale: number)
   let total = 0
   let left = 0
   let weight = 0
+  let pureWeight = 0
   const rgb: SrgbFloat = [0, 0, 0]
+  const pureRgb: SrgbFloat = [0, 0, 0]
   let fx = 0
   let fy = 0
   let cx = 0
@@ -60,11 +62,19 @@ export function shadowOf(piece: FloatPicture, made: FloatPicture, scale: number)
     left += uncovered
     weight += uncovered
     for (let c = 0; c < 3; c++) rgb[c] = (rgb[c] ?? 0) + (piece.data[i * 4 + c] ?? 0) * uncovered
+    if ((cover[i] ?? 0) <= 0.05) {
+      pureWeight += uncovered
+      for (let c = 0; c < 3; c++) pureRgb[c] = (pureRgb[c] ?? 0) + (piece.data[i * 4 + c] ?? 0) * uncovered
+    }
     fx += (i % width) * uncovered
     fy += Math.floor(i / width) * uncovered
   }
   if (weight === 0 || covered === 0 || left < total * SHADOW.smallest) return null
-  for (let c = 0; c < 3; c++) rgb[c] = (rgb[c] ?? 0) / weight
+  if (pureWeight >= weight * 0.05) {
+    for (let c = 0; c < 3; c++) rgb[c] = (pureRgb[c] ?? 0) / pureWeight
+  } else {
+    for (let c = 0; c < 3; c++) rgb[c] = (rgb[c] ?? 0) / weight
+  }
   // What a shadow leaves of the fringe: the fringe less the shadow, where the graphics don't cover it.
   // Moving a blurred mask gives what blurring the moved mask does, so the coverage is blurred once for each σ, with
   // room around it for the blur that a move brings into the piece.
@@ -75,46 +85,66 @@ export function shadowOf(piece: FloatPicture, made: FloatPicture, scale: number)
   for (let y = 0; y < height; y++) padded.set(cover.subarray(y * width, (y + 1) * width), (y + room) * wide + room)
   const along = new Float32Array(wide * tall)
   const moved = new Float32Array(n)
-  const blurs = new Map<number, Float32Array>()
-  const leaves = (t: Fit): number => {
-    let blurred = blurs.get(t.sigma)
-    if (!blurred) {
-      blurred = new Float32Array(wide * tall)
-      blur(padded, along, blurred, wide, tall, t.sigma)
-      blurs.set(t.sigma, blurred)
-    }
-    shifted(blurred, wide, room, moved, width, height, t.x, t.y)
-    let error = 0
-    for (let i = 0; i < n; i++) error += Math.abs((fringe[i] ?? 0) - t.alpha * (moved[i] ?? 0) * (1 - (cover[i] ?? 0)))
-    return error
-  }
-  // It starts half way from the graphics' centre to the fringe's.
   const within = (v: number) => Math.max(-SHADOW.farthest, Math.min(SHADOW.farthest, v))
-  let best: Fit = {
+  const fitMask = (source: Float32Array, start: Fit) => {
+    const blurs = new Map<number, Float32Array>()
+    const leaves = (t: Fit): number => {
+      let blurred = blurs.get(t.sigma)
+      if (!blurred) {
+        blurred = new Float32Array(wide * tall)
+        blur(source, along, blurred, wide, tall, t.sigma)
+        blurs.set(t.sigma, blurred)
+      }
+      shifted(blurred, wide, room, moved, width, height, t.x, t.y)
+      let error = 0
+      for (let i = 0; i < n; i++)
+        error += Math.abs((fringe[i] ?? 0) - t.alpha * (moved[i] ?? 0) * (1 - (cover[i] ?? 0)))
+      return error
+    }
+    let best: Fit = { ...start }
+    let bestLeft = leaves(best)
+    let tries = 1
+    const steps: Fit = { x: 2, y: 2, sigma: 1.5, alpha: 0.1 }
+    for (let size = 1; size > 0.1 && tries < SHADOW.tries;) {
+      let improved = false
+      for (const key of ['x', 'y', 'sigma', 'alpha'] as const)
+        for (const direction of [1, -1]) {
+          const next = { ...best, [key]: best[key] + direction * steps[key] * size }
+          if (next.sigma < 0.3 || next.alpha <= 0.02 || next.alpha > 1) continue
+          if (Math.abs(next.x) > SHADOW.farthest || Math.abs(next.y) > SHADOW.farthest) continue
+          tries++
+          const tried = leaves(next)
+          if (tried < bestLeft - 1e-6) {
+            bestLeft = tried
+            best = next
+            improved = true
+          }
+        }
+      if (!improved) size /= 2
+    }
+    return { best, bestLeft }
+  }
+
+  // It starts half way from the graphics' centre to the fringe's.
+  const initFit: Fit = {
     x: within((fx / weight - cx / covered) * 0.5),
     y: within((fy / weight - cy / covered) * 0.5),
     sigma: Math.max(1, Math.sqrt(covered) * 0.04),
     alpha: 0.35,
   }
-  let bestLeft = leaves(best)
-  let tries = 1
-  const steps: Fit = { x: 2, y: 2, sigma: 1.5, alpha: 0.1 }
-  for (let size = 1; size > 0.1 && tries < SHADOW.tries;) {
-    let improved = false
-    for (const key of ['x', 'y', 'sigma', 'alpha'] as const)
-      for (const direction of [1, -1]) {
-        const next = { ...best, [key]: best[key] + direction * steps[key] * size }
-        if (next.sigma < 0.3 || next.alpha <= 0.02 || next.alpha > 1) continue
-        if (Math.abs(next.x) > SHADOW.farthest || Math.abs(next.y) > SHADOW.farthest) continue
-        tries++
-        const tried = leaves(next)
-        if (tried < bestLeft - 1e-6) {
-          bestLeft = tried
-          best = next
-          improved = true
-        }
+  let { best, bestLeft } = fitMask(padded, initFit)
+  let bestSpread = 0
+  // When a tight shadow/outline is denser than a pure spread=0 blur, also try small dilated spreads.
+  if (bestLeft > 0.25 * left) {
+    for (const sp of [0.5, 1]) {
+      const dilated = dilate(padded, wide, tall, sp)
+      const cand = fitMask(dilated, { ...initFit, alpha: Math.max(0.5, best.alpha) })
+      if (cand.bestLeft < bestLeft - 0.06 * left) {
+        best = cand.best
+        bestLeft = cand.bestLeft
+        bestSpread = sp
       }
-    if (!improved) size /= 2
+    }
   }
   if (bestLeft > SHADOW.leaves * left) return null
   const hundredths = (v: number) => Math.round(v * 100) / 100
@@ -123,9 +153,32 @@ export function shadowOf(piece: FloatPicture, made: FloatPicture, scale: number)
     x: hundredths(best.x / scale),
     y: hundredths(best.y / scale),
     blur: hundredths((2 * best.sigma) / scale),
-    spread: 0,
+    spread: hundredths(bestSpread / scale),
     color: hexColour(...rgb, Math.max(0, Math.min(1, best.alpha))),
   }
+}
+
+/** Dilates a padded alpha mask by `spread` (<= 1 px) with circular 8-neighbour weights to match DropShadow `spread`. */
+function dilate(from: Float32Array, width: number, height: number, spread: number): Float32Array {
+  const out = new Float32Array(from.length)
+  const w = Math.max(0, Math.min(1, spread))
+  const wd = w * Math.SQRT1_2
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x
+      const c = from[i] ?? 0
+      const card = Math.max(c, from[i - 1] ?? 0, from[i + 1] ?? 0, from[i - width] ?? 0, from[i + width] ?? 0)
+      const diag = Math.max(
+        c,
+        from[i - width - 1] ?? 0,
+        from[i - width + 1] ?? 0,
+        from[i + width - 1] ?? 0,
+        from[i + width + 1] ?? 0,
+      )
+      out[i] = Math.max(c + (card - c) * w, c + (diag - c) * wd)
+    }
+  }
+  return out
 }
 
 /**

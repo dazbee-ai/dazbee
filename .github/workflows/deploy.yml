@@ -236,4 +236,5 @@ jobs:
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
           MODAL_ENVIRONMENT: ${{ vars.MODAL_ENVIRONMENT || 'prod' }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN || secrets.HF_API_KEY }}
         run: uv run --frozen modal deploy app.py

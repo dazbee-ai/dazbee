@@ -23,8 +23,9 @@ import numpy as np
 from PIL import Image
 
 from .ad_pixels import keep_ad_pixels
+from .bg_clean import BackgroundCleanFn, apply_background_clean
 from .check import stuck_cutouts
-from .cleanup import SegmentObjectFn, clean_layers
+from .cleanup import EMPTY_LAYER, SegmentObjectFn, clean_layers, over
 from .cutout import cut_layers
 from .edges import read_edges
 from .soft import solve_soft
@@ -47,6 +48,7 @@ def make_pieces(
     layers: list[np.ndarray],
     *,
     segment_object: SegmentObjectFn | None = None,
+    clean_background: BackgroundCleanFn | None = None,
 ) -> dict | None:
     """The split pieces of `picture`, as the contract's `pieces` holds them. None when a part is planned in a layer
     the split didn't give, or when no piece shows anything.
@@ -54,7 +56,8 @@ def make_pieces(
     picture: the picture at its own size. parts: the planned parts, each {"id", "kind", "shadow", "layer" (1 is the
     top one), "box": {"left", "top", "right", "bottom"} on the plan's grid}. layers: the split layers, top first,
     as float RGBA arrays (0 to 1) at the working size. segment_object: optional semantic object segmenter callback
-    (e.g. MultiMatte) used to de-bake leaked opaque backdrop slabs on cut-outs.
+    (e.g. MultiMatte) used to de-bake leaked opaque backdrop slabs on cut-outs. clean_background: optional backdrop
+    cleaner callback (e.g. pre-merged BF16 FLUX.1-Fill-dev) run with auto-adaptive tight silhouettes.
     """
     if max(part["layer"] for part in parts) > len(layers):
         return None
@@ -74,16 +77,15 @@ def make_pieces(
     edged = read_edges(target, sharp, max(width, height) / max(working))
     solved = solve_soft(target, edged, protect_cutout_shadows=True)
 
-    items, shown = [], []
+    cropped_pieces = []
     for piece in solved:
         cropped = _shown(piece["place"], piece["pixels"], piece["kind"] != "other")
         if cropped is None:
             continue
         (x, y), pixels = cropped
-        shown.append(pixels)
-        items.append(
+        cropped_pieces.append(
             {
-                "png": _png(pixels),
+                "pixels": pixels,
                 "x": x,
                 "y": y,
                 "width": pixels.shape[1],
@@ -94,8 +96,39 @@ def make_pieces(
                 "turned": piece["turned"],
             }
         )
-    if not items:
+    if not cropped_pieces:
         return None
+
+    if clean_background is not None:
+        back = len(layers)
+        while back > 1 and (layers[back - 1][..., 3] > 0.5).mean() < EMPTY_LAYER:
+            back -= 1
+        ming_bg_u8 = np.clip(over(layers[back - 1 :]) * 255.0 + 0.5, 0, 255).astype(np.uint8)
+        apply_background_clean(
+            picture,
+            cropped_pieces,
+            Image.fromarray(ming_bg_u8, mode="RGB"),
+            clean_background,
+            working,
+        )
+
+    items, shown = [], []
+    for piece in cropped_pieces:
+        pixels = piece["pixels"]
+        shown.append(pixels)
+        items.append(
+            {
+                "png": _png(pixels),
+                "x": piece["x"],
+                "y": piece["y"],
+                "width": piece["width"],
+                "height": piece["height"],
+                "part": piece["part"],
+                "kind": piece["kind"],
+                "layer": piece["layer"],
+                "turned": piece["turned"],
+            }
+        )
     return {
         "width": width,
         "height": height,

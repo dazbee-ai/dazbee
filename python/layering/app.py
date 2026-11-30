@@ -20,6 +20,7 @@ it was asked for and the wait before the stop; each later call, how long the con
 import base64
 import io
 import json
+import os
 import subprocess
 import time
 import traceback
@@ -32,7 +33,7 @@ import modal
 import weights
 from contract import Layer, LayerSplitRequest, LayerSplitResult, Part, Pieces
 from weights import COMFYUI
-from workflow import default_plan, layer_split_graph, working_size
+from workflow import default_plan, flux_fill_graph, layer_split_graph, working_size
 
 APP_NAME = "dazbee-layering"
 
@@ -56,6 +57,9 @@ QUIET_TIMEOUT_S = 3 * 60
 # How long ComfyUI may take to accept a graph: the first one after a restore waits for the model's memory.
 QUEUE_TIMEOUT_S = 2 * 60
 
+_hf_token = os.environ.get("HF_TOKEN") or os.environ.get("HF_API_KEY")
+_flux_secrets = [modal.Secret.from_dict({"HF_TOKEN": _hf_token})] if _hf_token else []
+
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install("git", "libgl1", "libglib2.0-0")
@@ -76,6 +80,10 @@ image = (
         "nobg==0.3.2",
     )
     .run_function(weights.download_slab_matter, cpu=2.0, memory=4096, timeout=600)
+    # Pre-merged BF16 FLUX.1-Fill-dev + precomputed 2 MB conditioning for auto-adaptive backdrop cleaning.
+    .run_function(weights.download_flux, cpu=4.0, memory=8192, timeout=3600, secrets=_flux_secrets)
+    .run_function(weights.precompute_flux_cond, cpu=4.0, memory=16384, timeout=1800)
+    .run_function(weights.merge_flux_loras, cpu=8.0, memory=65536, timeout=1800)
     .add_local_python_source("contract", "pieces", "weights", "workflow")
 )
 
@@ -118,12 +126,21 @@ class Layering:
         )
         wait_until_up(self.server)
         warm = save_input(test_picture(), "warm-up")
-        run_graph(layer_split_graph(warm, 512, 512, "Decompose this image into 1 layers.", None, steps=1))
+        warm_mask = save_input(test_mask(), "warm-up-mask")
+        try:
+            for file in run_graph(
+                layer_split_graph(warm, 512, 512, "Decompose this image into 1 layers.", None, steps=1)
+            ):
+                (COMFYUI / file["type"] / file["subfolder"] / file["filename"]).unlink(missing_ok=True)
+            for file in run_graph(flux_fill_graph(warm, warm_mask, 512, 512, steps=1, denoise=1.0, noise_mask=False)):
+                (COMFYUI / file["type"] / file["subfolder"] / file["filename"]).unlink(missing_ok=True)
+        finally:
+            (COMFYUI / "input" / warm).unlink(missing_ok=True)
+            (COMFYUI / "input" / warm_mask).unlink(missing_ok=True)
         # Load Apache-2.0 MultiMatte (~3.8 GB VRAM) into the GPU snapshot for zero-halo leaked-slab de-baking.
         from pieces.slab_segmenter import load_slab_segmenter
 
-        slab_source = str(weights.SLAB_MATTER_DIR) if weights.SLAB_MATTER_DIR.exists() else weights.SLAB_MATTER_REPO
-        self.segment_object = load_slab_segmenter(slab_source, device="cuda")
+        self.segment_object = load_slab_segmenter(weights.SLAB_MATTER_REPO, device="cuda")
         # When the container's last call ended, on its own clock; none until it has served one.
         self.last_done: float | None = None
 
@@ -148,7 +165,13 @@ class Layering:
         try:
             files = run_graph(layer_split_graph(name, width, height, call.plan or default_plan(), call.guidance))
             layers = [read_layer(file) for file in files]
-            pieces = cut_pieces(picture, call.parts, layers, segment_object=getattr(self, "segment_object", None))
+            pieces = cut_pieces(
+                picture,
+                call.parts,
+                layers,
+                segment_object=getattr(self, "segment_object", None),
+                clean_background=clean_background_with_flux,
+            )
         finally:
             (COMFYUI / "input" / name).unlink(missing_ok=True)
             self.last_done = time.monotonic()
@@ -200,6 +223,49 @@ def test_picture():
     return picture
 
 
+def test_mask():
+    """A 512 px white mask, for warming up the pre-merged BF16 FLUX Fill cleaner before the snapshot."""
+    from PIL import Image
+
+    return Image.new("RGB", (512, 512), (255, 255, 255))
+
+
+def clean_background_with_flux(
+    base_rgb,
+    mask_l,
+    denoise: float,
+    noise_mask: bool,
+    target_size: tuple[int, int],
+):
+    """Runs the pre-merged BF16 `FLUX.1-Fill-dev` graph on ComfyUI at `target_size` (<= 1024 px, multiple of 16)
+    and returns the generated RGB image, or None if ComfyUI fails so the split still succeeds with Ming's backdrop."""
+    from PIL import Image
+
+    rw, rh = target_size
+    if max(rw, rh) > 1024:
+        rw, rh = working_size(rw, rh, 1024)
+    else:
+        rw = max(16, round(rw / 16) * 16)
+        rh = max(16, round(rh / 16) * 16)
+
+    stem = uuid.uuid4().hex
+    in_img = save_input(base_rgb.convert("RGB").resize((rw, rh), Image.Resampling.LANCZOS), f"{stem}_bg")
+    in_mask = save_input(mask_l.convert("L").resize((rw, rh), Image.Resampling.NEAREST).convert("RGB"), f"{stem}_msk")
+    try:
+        files = run_graph(flux_fill_graph(in_img, in_mask, rw, rh, denoise=denoise, noise_mask=noise_mask))
+        file = files[0]
+        path = COMFYUI / file["type"] / file["subfolder"] / file["filename"]
+        data = path.read_bytes()
+        path.unlink(missing_ok=True)
+        return Image.open(io.BytesIO(data)).convert("RGB")
+    except Exception:
+        traceback.print_exc()
+        return None
+    finally:
+        (COMFYUI / "input" / in_img).unlink(missing_ok=True)
+        (COMFYUI / "input" / in_mask).unlink(missing_ok=True)
+
+
 def run_graph(graph: dict) -> list[dict]:
     """Queues `graph` on ComfyUI and waits for it; the files its SaveImage node wrote."""
     body = json.dumps({"prompt": graph, "client_id": APP_NAME}).encode()
@@ -248,7 +314,14 @@ def read_layer(file: dict) -> Layer:
     return Layer(png=base64.b64encode(data).decode(), width=width, height=height)
 
 
-def cut_pieces(picture, parts: list[Part] | None, layers: list[Layer], *, segment_object=None) -> Pieces | None:
+def cut_pieces(
+    picture,
+    parts: list[Part] | None,
+    layers: list[Layer],
+    *,
+    segment_object=None,
+    clean_background=None,
+) -> Pieces | None:
     """The split pieces of `picture` by its planned `parts`, cut from `layers`. None for a call with no parts, and
     when the pieces can't be cut or don't fit the contract, with why printed, so the call still gives its layers."""
     if not parts:
@@ -263,7 +336,11 @@ def cut_pieces(picture, parts: list[Part] | None, layers: list[Layer], *, segmen
             np.asarray(Image.open(io.BytesIO(base64.b64decode(layer.png))).convert("RGBA")).astype(np.float32) / 255
             for layer in layers
         ]
-        kwargs = {"segment_object": segment_object} if segment_object is not None else {}
+        kwargs = {}
+        if segment_object is not None:
+            kwargs["segment_object"] = segment_object
+        if clean_background is not None:
+            kwargs["clean_background"] = clean_background
         made = make_pieces(
             picture,
             [part.model_dump(mode="json") for part in parts],

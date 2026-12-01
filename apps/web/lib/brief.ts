@@ -4,6 +4,7 @@ import {
   type AiMode,
   blankDesign,
   type DesignInput,
+  type KitPicks,
   MAX_REFERENCES,
   SIZE_PRESETS,
   type SizePreset,
@@ -34,8 +35,13 @@ export function briefDesign(name: string, sizeIds: string[], sizeName: (id: Size
   )
 }
 
-/** The brief a brand home's form sends: its words, pictures, reference design, one size and a speed. */
-export function briefFromForm(form: FormData): Pick<StartRound, 'words' | 'pictures' | 'size' | 'mode' | 'reference'> {
+/**
+ * The brief a brand home's form sends: its words, pictures, reference design, one size, a speed, and the brand kit's
+ * parts it uses, none when its kit is off.
+ */
+export function briefFromForm(
+  form: FormData,
+): Pick<StartRound, 'words' | 'pictures' | 'size' | 'mode' | 'reference' | 'kit'> {
   const preset =
     SIZE_PRESETS.find((p) => p.id === form.get('size') && (BRIEF_SIZES as readonly string[]).includes(p.id)) ??
     SIZE_PRESETS.find((p) => p.id === BRIEF_SIZES[0])
@@ -47,6 +53,17 @@ export function briefFromForm(form: FormData): Pick<StartRound, 'words' | 'pictu
     size: { width: preset?.width ?? 1080, height: preset?.height ?? 1080 },
     mode,
     ...(reference ? { reference: { designId: reference } } : {}),
+    kit: form.get('kit') === 'on' ? kitPicksOf(form) : null,
+  }
+}
+
+/** The kit's colours and fonts a form picked, by token, and whether it uses the kit's logo and voice. */
+function kitPicksOf(form: FormData): KitPicks {
+  return {
+    colors: form.getAll('kitColor').map(String),
+    fonts: form.getAll('kitFont').map(String),
+    logo: form.get('kitLogo') !== null,
+    voice: form.get('kitVoice') === 'on',
   }
 }
 

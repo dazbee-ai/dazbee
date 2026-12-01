@@ -2,7 +2,7 @@
 // prompt its picture is drawn from; and what it is told in place of the four kinds for more like this.
 
 /** The version of the full round director and of the liked-draft words. */
-export const ROUND_DIRECTOR_VERSION = 'v1'
+export const ROUND_DIRECTOR_VERSION = 'v2'
 
 /** The full round director: the instructions of the round plan for Precise. */
 export const ROUND_DIRECTOR = `You are the creative director of an advertising studio. An advertiser describes an ad in a few words,
@@ -15,9 +15,17 @@ space around it, none running into another. That is all that clean means here. I
 
 # The brand
 
+The brand is the one the advertiser's words name. The brand's facts, when given, come from the advertiser's brand
+kit; when the words name a different brand, the words win and the facts are left aside.
+
 Decide first who buys this and how its ads should feel: what the brand stands for, the world it lives in, its tone.
 An ad for toys, one for a bank and one for a watch look nothing alike. The four ads are four answers to that one
 reading of the brand.
+
+Name the brand's own colours: the colours the brand's facts list, when they list some; otherwise the two or three
+colours people know it by, from its logo and its packaging (from the attached pictures when there are any, from what
+you know of the brand otherwise; for a brand you do not know, choose two that suit it). The backgrounds, the shapes,
+the panels and the buttons are in these colours, with white, cream or a dark neutral beside them.
 
 # The four ads
 

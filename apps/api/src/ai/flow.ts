@@ -15,11 +15,13 @@ import {
   type BrandFacts,
   type BrandSummary,
   type BriefReference,
+  type KitPicks,
   LAYERING_CALL,
   type RoundInput,
   type StartAiJob,
   type StartMoreLikeThis,
   type StartRound,
+  type StoredBrandKit,
 } from '@dazbee/schema'
 import { originalKey, type Storage } from '@dazbee/storage'
 
@@ -236,14 +238,15 @@ async function roundInput(
   request: StartRound | StartMoreLikeThis,
 ): Promise<{ input: RoundInput; drawn: Drawn | null }> {
   const pictures = await pictureKeys(db, workspace, brand.id, request.pictures)
-  const kit = await getBrandKit(db, workspace, brand.id)
+  const { colors, fonts, voice, logo } = kitParts(await getBrandKit(db, workspace, brand.id), request.kit)
   const facts: BrandFacts = {
-    name: brand.name,
-    colors: kit.colors.map((c) => `${c.name} ${c.value}`),
-    fonts: kit.fonts.map((f) => `${f.name}: ${f.family}`),
-    voice: kit.voice,
+    // The brand's name only goes with a part of its kit: a brief made without one names its brand in its words.
+    name: colors.length > 0 || fonts.length > 0 || voice || logo ? brand.name : '',
+    colors: colors.map((c) => `${c.name} ${c.value}`),
+    fonts: fonts.map((f) => `${f.name}: ${f.family}`),
+    voice,
   }
-  const [logoKey] = kit.logoAssetId ? await pictureKeys(db, workspace, brand.id, [kit.logoAssetId], false) : []
+  const [logoKey] = logo ? await pictureKeys(db, workspace, brand.id, [logo], false) : []
   const reference = request.kind === 'round' && request.reference ? request.reference : null
   const drawn =
     reference && 'designId' in reference ? await drawReference(db, storage, workspace, brand, reference) : null
@@ -264,6 +267,17 @@ async function roundInput(
     ...(referenceKey ? { referenceKey } : {}),
   }
   return { input, drawn }
+}
+
+/** The parts of `kit` a brief uses: the whole kit when it names no picks, and none of it when its kit is off. */
+function kitParts(kit: StoredBrandKit, picks: KitPicks | null | undefined) {
+  if (picks === undefined) return { colors: kit.colors, fonts: kit.fonts, voice: kit.voice, logo: kit.logoAssetId }
+  return {
+    colors: kit.colors.filter((c) => picks?.colors.includes(c.token)),
+    fonts: kit.fonts.filter((f) => picks?.fonts.includes(f.token)),
+    voice: picks?.voice ? kit.voice : '',
+    logo: picks?.logo ? kit.logoAssetId : null,
+  }
 }
 
 /** The brand's design `reference.designId` drawn as a picture of its cover, and the original key it is stored at. */

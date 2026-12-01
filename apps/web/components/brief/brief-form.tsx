@@ -119,7 +119,8 @@ export function BriefForm({
   const [mode, setMode] = useState<AiMode>('fast')
   const [reference, setReference] = useState<BriefReference | null>(null)
   const [uploads, setUploads] = useState<Upload[]>([])
-  const [useKit, setUseKit] = useState(true)
+  // The kit is on while the brand has one, until the person turns it on or off.
+  const [kitChoice, setKitChoice] = useState<boolean | null>(null)
   // The parts left out, so a colour or font added in the Brand kit panel is picked from the start.
   const [offColors, setOffColors] = useState(() => new Set<string>())
   const [offFonts, setOffFonts] = useState(() => new Set<string>())
@@ -193,6 +194,7 @@ export function BriefForm({
           .join(', ')})`
       : undefined
   const kitEmpty = kit.colors.length === 0 && kit.fonts.length === 0 && !kit.logoAssetId && !kit.voice.trim()
+  const useKit = kitChoice ?? !kitEmpty
   const hasAttachments = reference !== null || uploads.length > 0
 
   return (
@@ -454,7 +456,7 @@ export function BriefForm({
                 role="switch"
                 aria-checked={useKit}
                 aria-label={k.use}
-                onClick={() => setUseKit(!useKit)}
+                onClick={() => setKitChoice(!useKit)}
                 className={cn(
                   'relative h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-[var(--chrome-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                   useKit ? 'bg-accent-solid' : 'bg-line-strong',

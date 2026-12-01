@@ -95,15 +95,48 @@ describe('briefFromForm', () => {
       size: { width: 1080, height: 1920 },
       mode: 'precise',
       reference: { designId: 'd9' },
+      kit: null,
     })
   })
 
-  it('makes a Fast square with no reference when the form names neither size nor speed', () => {
+  it('reads the kit’s colours and fonts it picked, and whether it uses the logo and the voice, while its kit is on', () => {
+    const fields: [string, string][] = [
+      ['brief', 'Sale'],
+      ['kit', 'on'],
+      ['kitColor', 'primary'],
+      ['kitColor', 'accent'],
+      ['kitFont', 'heading'],
+      ['kitLogo', 'logo-asset'],
+    ]
+    expect(briefFromForm(form(fields)).kit).toEqual({
+      colors: ['primary', 'accent'],
+      fonts: ['heading'],
+      logo: true,
+      voice: false,
+    })
+    expect(
+      briefFromForm(
+        form([
+          ['brief', 'Sale'],
+          ['kit', 'on'],
+          ['kitVoice', 'on'],
+        ]),
+      ).kit,
+    ).toEqual({
+      colors: [],
+      fonts: [],
+      logo: false,
+      voice: true,
+    })
+  })
+
+  it('makes a Fast square with no reference and no kit when the form names neither size, speed nor kit', () => {
     expect(briefFromForm(form([['brief', 'Sale']]))).toEqual({
       words: 'Sale',
       pictures: [],
       size: { width: 1080, height: 1080 },
       mode: 'fast',
+      kit: null,
     })
   })
 })

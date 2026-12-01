@@ -151,6 +151,20 @@ describe('/admin/ai/functions and /admin/ai/picks', () => {
           ownPrompt: true,
           measured: { ...none, cost: 1.54, seconds: 33 },
         },
+        {
+          name: 'light-luna-2',
+          model: 'gpt-6-luna',
+          settings: { effort: 'low', tier: 'fast' },
+          ownPrompt: true,
+          measured: { ...none, cost: 0.54, seconds: 10 },
+        },
+        {
+          name: 'full-terra-2',
+          model: 'gpt-6.1-terra',
+          settings: { effort: 'low', tier: 'standard' },
+          ownPrompt: true,
+          measured: { ...none, cost: 1.54, seconds: 33 },
+        },
       ],
       modes: [
         { mode: 'fast', preset: 'light-luna', ...code },

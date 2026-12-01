@@ -36,6 +36,18 @@ const PRESETS: Record<
     ceiling: 24_000,
     prompt: 'edb700afca5b256a09539df305fb466be3a7aa75edf9cf43c8ea811e643542d9',
   },
+  'round-plan/light-luna-2': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'fast' },
+    ceiling: 12_000,
+    prompt: '4dd90b29bf52ca59146c22618780ad424f4ab70588ad8eb0c82c658fe611da3c',
+  },
+  'round-plan/full-terra-2': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 24_000,
+    prompt: 'f5fe8eb09b7951e281f08d3bdbe3554dd48f1c10c4f07a26ce823b0fa4f8b4ab',
+  },
   'draft/gpt-image-medium': {
     model: 'gpt-image-2.5-sunburst',
     settings: { quality: 'medium' },

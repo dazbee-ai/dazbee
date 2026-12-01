@@ -124,6 +124,37 @@ describe('POST /brands/:b/ai/jobs', () => {
     })
   })
 
+  it('tells the planner only the kit’s parts a brief picked, and nothing of the brand, its name too, with none', async () => {
+    const team = await addTeam()
+    const empty = (await jobRow(await start(team, roundRequest(team)))).input as RoundInput
+    expect(empty.brand).toEqual({ name: '', colors: [], fonts: [], voice: '' })
+    const logo = await addPicture(team)
+    await db.insert(brandKits).values({
+      brandId: team.brand,
+      workspaceId: team.workspace,
+      colors: [
+        { token: 'primary', name: 'Navy', value: '#14213D' },
+        { token: 'accent', name: 'Gold', value: '#E0A526' },
+      ],
+      fonts: [{ token: 'heading', name: 'Heading', family: 'Lora' }],
+      logoAssetId: logo,
+      voice: 'Warm and plain.',
+    })
+    const picked = { colors: ['accent'], fonts: [], logo: false, voice: true }
+    const input = (await jobRow(await start(team, roundRequest(team, { kit: picked })))).input as RoundInput
+    expect(input.brand).toEqual({
+      name: 'Harbour Coffee',
+      colors: ['Gold #E0A526'],
+      fonts: [],
+      voice: 'Warm and plain.',
+    })
+    expect(input.logoKey).toBeUndefined()
+
+    const none = (await jobRow(await start(team, roundRequest(team, { kit: null })))).input as RoundInput
+    expect(none.brand).toEqual({ name: '', colors: [], fonts: [], voice: '' })
+    expect(none.logoKey).toBeUndefined()
+  })
+
   it('refuses a picture the brand hasn’t, one a model can’t read, and frames that are AI frames already', async () => {
     const team = await addTeam()
     const sibling = `brand-${newId()}`

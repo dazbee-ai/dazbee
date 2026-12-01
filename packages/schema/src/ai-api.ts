@@ -8,6 +8,7 @@ import { AiFeature, AiJobKind, AiJobRefusal, AiJobState, AiJobView, AiMode, Made
 import { AiFrameKind, AiFrameState, AiFrameTarget, AiSize, AiSizeTarget, ImageRatio, ImageWords } from './ai-flow.ts'
 import { ApiError } from './api.ts'
 import { AssetId, Id } from './primitives.ts'
+import { BrandToken } from './variables.ts'
 
 /** How long a tab holds the layering finish's lease unless it renews it: 2 minutes. */
 export const FINISH_LEASE_SECONDS = 120
@@ -19,7 +20,22 @@ const OnDesign = z.object({ designId: Id })
 export const BriefReference = z.union([z.object({ assetId: AssetId }), z.object({ designId: Id })])
 export type BriefReference = z.infer<typeof BriefReference>
 
-/** What a brief is: its section and four frames, its words, pictures, one size and a mode. */
+/**
+ * The parts of the brand kit a brief uses: its colours and fonts by token, and whether its logo and its voice go
+ * with them.
+ */
+export const KitPicks = z.object({
+  colors: z.array(BrandToken).max(50),
+  fonts: z.array(BrandToken).max(50),
+  logo: z.boolean(),
+  voice: z.boolean(),
+})
+export type KitPicks = z.infer<typeof KitPicks>
+
+/**
+ * What a brief is: its section and four frames, its words, pictures, one size and a mode, and the kit's parts it uses:
+ * none when `kit` is null, and the whole kit when it is left out.
+ */
 const BriefFields = {
   sectionId: Id,
   frames: z.array(AiFrameTarget).length(4),
@@ -27,6 +43,7 @@ const BriefFields = {
   pictures: z.array(AssetId).max(MAX_REFERENCES),
   size: AiSize,
   mode: AiMode,
+  kit: KitPicks.nullable().optional(),
 }
 
 /** Starts a round from a brief, with an optional reference ad. */

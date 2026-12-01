@@ -20,7 +20,11 @@ name: Deploy
 # The job `layering` deploys the layer split app (python/layering) to Modal with `modal deploy`, when a
 # commit changes python/layering, or by hand, while the repo variable MODAL_DEPLOY is `on`. Its token is
 # the `production` environment's secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET, and it deploys to the Modal
-# environment the variable MODAL_ENVIRONMENT names, `prod` unless set, as the worker calls it.
+# environment the variable MODAL_ENVIRONMENT names, `prod` unless set, as the worker calls it. It runs after the
+# job `deploy`, and once it has deployed the app it warms it up from the live worker's container
+# (apps/worker/src/scripts/warm-up-split.ts): the first containers after a deploy write the app's GPU memory
+# snapshots, which takes minutes, so the warm-up makes those starts before anyone's split does. Their cost shows on
+# the admin page as the feature Deploy warm-up.
 on:
   workflow_run:
     workflows: [CI]
@@ -195,8 +199,10 @@ jobs:
           exit "$(ssh server "cat /opt/dazbee/$run.status")"
 
   layering:
+    needs: deploy
+    # After the deploy, whether it ran or was skipped, so the warm-up runs in a worker that has its script.
     if: >-
-      vars.MODAL_DEPLOY == 'on' && (github.event_name == 'workflow_dispatch' ||
+      !cancelled() && vars.MODAL_DEPLOY == 'on' && (github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-24.04
     environment: production
@@ -238,3 +244,33 @@ jobs:
           MODAL_ENVIRONMENT: ${{ vars.MODAL_ENVIRONMENT || 'prod' }}
           HF_TOKEN: ${{ secrets.HF_TOKEN || secrets.HF_API_KEY }}
         run: uv run --frozen modal deploy app.py
+      # As the job `deploy` connects: the server is named only as `server`.
+      - if: steps.changed.outputs.deploy == 'true' && needs.deploy.result == 'success'
+        name: Connect to the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config << EOF
+          Host server
+            HostName $DEPLOY_HOST
+            User deploy
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            LogLevel ERROR
+            ServerAliveInterval 15
+          EOF
+      # Splits until a container starts from a snapshot, about 10 minutes and ₹60 after a deploy; each call's
+      # seconds and cost are in the log.
+      - if: steps.changed.outputs.deploy == 'true' && needs.deploy.result == 'success'
+        name: Warm up the layer split
+        run: |
+          # The commit, checked above, is meant to expand here, on the runner.
+          # shellcheck disable=SC2029
+          ssh server "cd /opt/dazbee && docker compose -f deploy/compose.yml --project-directory . --env-file .env             --env-file live/images.env exec -T worker node apps/worker/src/scripts/warm-up-split.ts deploy-${COMMIT:0:12}"

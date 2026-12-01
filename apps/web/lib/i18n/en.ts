@@ -1875,6 +1875,7 @@ export const en = {
       layering: 'Make editable',
       image: 'Make an image',
       calls: 'Bill checks and trials',
+      'deploy-warm-up': 'Deploy warm-up',
     },
     /** Each AI function by what it does. */
     functions: {

@@ -1676,6 +1676,7 @@ export const ar: Messages = {
       layering: 'جعله قابلاً للتعديل',
       image: 'إنشاء صورة',
       calls: 'فحوص الفواتير والتجارب',
+      'deploy-warm-up': 'تهيئة بعد النشر',
     },
     functions: {
       'reference-read': 'قراءة المرجع',

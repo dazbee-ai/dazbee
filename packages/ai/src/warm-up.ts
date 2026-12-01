@@ -109,15 +109,13 @@ async function warmUpCall(db: Db, seller: SellerAdapter, label: string, index: n
     return { row: row.id, timing: answer.timing ?? null, realCost: priced.realCost }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    await db
-      .insert(aiCalls)
-      .values({
-        ...row,
-        state: 'failed',
-        sellerRequestId: requestId ?? null,
-        error: message.slice(0, 1000),
-        endedAt: new Date(),
-      })
+    await db.insert(aiCalls).values({
+      ...row,
+      state: 'failed',
+      sellerRequestId: requestId ?? null,
+      error: message.slice(0, 1000),
+      endedAt: new Date(),
+    })
     throw error
   }
 }

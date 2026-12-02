@@ -68,7 +68,7 @@ describe('the migrations of the AI price list', () => {
     expect(kept.fastInput).toEqual({ seller: 'openai', unit: 'fast-input-token', price: 2_469_134 })
     expect(kept.input).toEqual({ seller: 'openai', unit: 'input-token', price: 1_234_567 })
     expect(kept.sellers).toEqual([{ seller: 'openrouter', position: 1 }])
-  }, 60_000)
+  })
 
   it('price the input tokens OpenAI’s text models write to the prompt cache at one and a quarter of their input price, keeping one an admin set', async () => {
     const at = journal.entries.findIndex((e) => e.tag.endsWith('ai-cache-write-prices'))
@@ -153,5 +153,5 @@ describe('the migrations of the AI price list', () => {
     expect(priceOf('gpt-own', 'fast-cache-write-input-token')).toBeUndefined()
     expect(priceOf('gpt-6-luna', 'cache-write-input-token')).toBe(250_000)
     expect(priceOf('gpt-6.2-sol', 'cache-write-input-token')).toBe(7)
-  }, 60_000)
+  })
 })

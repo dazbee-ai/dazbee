@@ -9,14 +9,14 @@ import { physicalSides } from './check-logical.ts'
 const eslint = new ESLint({ cwd: join(import.meta.dirname, '..') })
 
 describe('message catalogs', () => {
-  // Lints every page and component with the app's whole config: about 2 s here, past 5 s on a cold CI runner.
+  // Lints every page and component with the app's whole config: about 2 s here, over a minute on a busy CI runner.
   it('finds no hard-coded UI string in any component', async () => {
     const results = await eslint.lintFiles(['app/**/*.tsx', 'components/**/*.tsx'])
     const literals = results.flatMap((r) =>
       r.messages.filter((m) => m.ruleId === 'react/jsx-no-literals').map((m) => `${r.filePath}:${m.line}`),
     )
     expect(literals).toEqual([])
-  }, 60_000)
+  })
 
   it('catches a hard-coded string when there is one', async () => {
     const [result] = await eslint.lintText('export const Hello = () => <p>Hello there</p>\n', {

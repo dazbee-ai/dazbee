@@ -183,7 +183,7 @@ describe('POST /brands/:b/ai/jobs', () => {
       .from(assets)
       .where(and(eq(assets.brandId, team.brand), eq(assets.sha256, input.referenceKey?.split('/').at(-1) ?? '')))
     expect(part).toMatchObject({ brandId: team.brand, tags: ['ai-part'], contentType: 'image/png' })
-  }, 60_000)
+  })
 
   it('starts more like this with the liked picture, keeping it on the brief', async () => {
     const team = await addTeam()

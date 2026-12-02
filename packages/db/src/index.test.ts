@@ -57,7 +57,7 @@ describe('migrateDatabase', () => {
     } finally {
       await Promise.all([...servers, reader].map((server) => server.close()))
     }
-  }, 30_000)
+  })
 
   it('leaves the pool it was given usable, with every connection free', async () => {
     const url = await freshDatabase()
@@ -70,5 +70,5 @@ describe('migrateDatabase', () => {
     } finally {
       await close()
     }
-  }, 30_000)
+  })
 })

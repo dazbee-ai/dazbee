@@ -173,7 +173,7 @@ describe('limits', () => {
     expect(stopped()).toBe(true)
     expect(await answers(writer)).toBe(true)
     writer.close()
-  }, 30_000)
+  })
 
   it('keeps a tab that reads slowly, which can answer a ping only once it has read what came before', async () => {
     const { url, lines } = await started({}, { pingEveryMs: 600 })

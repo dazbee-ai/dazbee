@@ -197,7 +197,7 @@ describe('a design stored for the sync server', () => {
       ])
       expect(['stored', 'gone']).toContain(stored)
     }
-  }, 30_000)
+  })
 
   it('says a deleted design is gone, to every write and to a load', async () => {
     const id = await newDesign()
@@ -269,5 +269,5 @@ describe('a design stored for the sync server', () => {
     }
     await writer
     expect(reads).toBeGreaterThan(10)
-  }, 30_000)
+  })
 })

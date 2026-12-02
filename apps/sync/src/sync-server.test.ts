@@ -170,7 +170,7 @@ describe('previews to a tab that is behind', () => {
     const previews = slow.heard.flatMap((m) => (m.type === 'preview' ? [m.after] : []))
     expect(previews).toEqual([220])
     for (const tab of [slow, ann]) tab.close()
-  }, 30_000)
+  })
 
   it('passes on at most so many previews a second from a tab', async () => {
     const { url } = await started({ host: { limits: { previewsPerSecond: 3 } } })
@@ -227,5 +227,5 @@ describe('two tabs end to end', () => {
     expect(rows.saved.state).toEqual(shown)
     ann.close()
     bob.close()
-  }, 30_000)
+  })
 })

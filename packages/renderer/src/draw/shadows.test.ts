@@ -355,7 +355,7 @@ describe('drawDropShadow', () => {
       '8f8e5eec88004c88',
       '29097f935cd9ee9c',
     ])
-  }, 30_000)
+  })
 
   it('costs a few times spread 0 at most: 40 rounded cards, and a path of 3000 segments at spread 75', () => {
     const cards = (spread: number) =>
@@ -394,7 +394,7 @@ describe('drawDropShadow', () => {
     }
     console.info(costsLine(costs))
     for (const [name, cost] of Object.entries(costs)) expect(cost.times, name).toBeLessThan(SPREAD_COST)
-  }, 60_000)
+  })
 })
 
 describe('drawInnerShadow', () => {

@@ -10,8 +10,8 @@ import {
 
 import { shapeOf } from '../call-size.ts'
 import { REFERENCE_AD, REFERENCE_KIND, REFERENCE_KIND_UNKNOWN } from '../prompts/ads/reference.ts'
-import { LIKED_DRAFT, ROUND_DIRECTOR, ROUND_DIRECTOR_2 } from '../prompts/ads/round-director.ts'
-import { ROUND_DIRECTOR_LIGHT, ROUND_DIRECTOR_LIGHT_2 } from '../prompts/ads/round-director-light.ts'
+import { LIKED_DRAFT, ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
+import { ROUND_DIRECTOR_LIGHT } from '../prompts/ads/round-director-light.ts'
 import { briefPictures } from './draft.ts'
 import type { AiFunctionDef } from './types.ts'
 
@@ -36,22 +36,6 @@ export const roundPlan: AiFunctionDef = {
       model: 'gpt-6.1-terra',
       settings: { effort: 'low', tier: 'standard' },
       prompt: ROUND_DIRECTOR,
-      ceiling: 24_000,
-      guess: { cost: 1_540_000n, seconds: 33 },
-    },
-    // light-luna with the second light director: the brand the words name wins over the kit's facts.
-    'light-luna-2': {
-      model: 'gpt-6-luna',
-      settings: { effort: 'low', tier: 'fast' },
-      prompt: ROUND_DIRECTOR_LIGHT_2,
-      ceiling: 12_000,
-      guess: { cost: 540_000n, seconds: 10 },
-    },
-    // full-terra with the second full director: the brand the words name wins, and it names the brand's colours.
-    'full-terra-2': {
-      model: 'gpt-6.1-terra',
-      settings: { effort: 'low', tier: 'standard' },
-      prompt: ROUND_DIRECTOR_2,
       ceiling: 24_000,
       guess: { cost: 1_540_000n, seconds: 33 },
     },

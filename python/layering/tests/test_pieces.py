@@ -1335,3 +1335,50 @@ def test_debake_leaked_slab_does_not_turn_slight_floor_tint_into_grey_veil():
     assert rgba[225:235, 20:80, 3].max() < 0.02
     # Genuine connected cast shadow under the object stays intact and unclipped!
     assert rgba[140:168, 105:155, 3].mean() > 0.20
+
+
+def floor_under_a_bottle() -> SimpleNamespace:
+    """A bottle standing on a blue floor, with a towel on the floor, split the way the split model drew it once: the
+    bottle alone in front, the towel and the whole floor in one layer behind it, and a plain white backdrop, though
+    the plan gave the floor to the backdrop. The bottle's print is drawn with the texts, in front of the bottle."""
+    h = w = 256
+    bg = np.ones((h, w, 4), np.float32)
+    texts = np.zeros((h, w, 4), np.float32)
+    texts[20:40, 10:100] = (0.08, 0.15, 0.45, 1.0)
+    texts[120:126, 160:200] = (0.08, 0.15, 0.45, 1.0)
+    bottle = np.zeros((h, w, 4), np.float32)
+    bottle[40:215, 130:225] = (0.96, 0.96, 0.98, 1.0)
+    bottle[40:65, 150:205] = (0.95, 0.70, 0.78, 1.0)
+    floor = np.zeros((h, w, 4), np.float32)
+    floor[180:, :] = (0.74, 0.85, 0.96, 1.0)
+    floor[185:250, 10:120] = (0.50, 0.68, 0.90, 1.0)
+    rgb = bg[..., :3]
+    for layer in (floor, bottle, texts):
+        rgb = layer[..., :3] * layer[..., 3:4] + rgb * (1 - layer[..., 3:4])
+    parts = [
+        {"id": "headline", "kind": "text", "shadow": "none", "layer": 1, "box": box_on_grid(8, 18, 102, 42, w, h)},
+        {"id": "bottle", "kind": "cutout", "shadow": "none", "layer": 2, "box": box_on_grid(116, 32, 240, 226, w, h)},
+        {"id": "towel", "kind": "cutout", "shadow": "none", "layer": 3, "box": box_on_grid(0, 172, 139, 256, w, h)},
+        {"id": "bg", "kind": "background", "shadow": "none", "layer": 4, "box": box_on_grid(0, 0, w, h, w, h)},
+    ]
+    picture = as_picture(rgb)
+    return SimpleNamespace(made=make_pieces(picture, parts, as_saved([texts, bottle, floor, bg])), size=(w, h))
+
+
+def test_a_floor_drawn_behind_a_bottle_is_not_cut_by_the_bottles_box():
+    made = floor_under_a_bottle().made
+    bottle = piece_of(made, "bottle")
+    assert bottle["layer"] == 2
+    towel = piece_of(made, "towel")
+    # The towel's layer stays one piece: the towel and the whole floor, past the towel's box and under the bottle's.
+    assert towel["x"] == 0 and towel["x"] + towel["width"] == 256
+    alpha = pixels_of(towel)[..., 3]
+    assert alpha[200 - towel["y"], 230 - towel["x"]] > 250
+
+
+def test_the_print_drawn_with_the_texts_on_a_bottle_is_still_the_bottles():
+    made = floor_under_a_bottle().made
+    assert [item["part"] for item in made["items"] if item["layer"] == 1] == ["headline"]
+    bottle = piece_of(made, "bottle")
+    shown = pixels_of(bottle)[122 - bottle["y"], 180 - bottle["x"]]
+    assert shown[3] == 255 and shown[2] > 90 and shown[0] < 60

@@ -163,7 +163,10 @@ class Layering:
         width, height = working_size(picture.width, picture.height, int(call.size))
         name = save_input(picture.resize((width, height), Image.Resampling.LANCZOS), uuid.uuid4().hex)
         try:
-            files = run_graph(layer_split_graph(name, width, height, call.plan or default_plan(), call.guidance))
+            graph = layer_split_graph(name, width, height, call.plan or default_plan(), call.guidance)
+            # The seed in the container's log, so a split can be made again the same way.
+            print(f"split seed {graph['sampled']['inputs']['seed']}", flush=True)
+            files = run_graph(graph)
             layers = [read_layer(file) for file in files]
             pieces = cut_pieces(
                 picture,

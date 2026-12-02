@@ -7,13 +7,15 @@ layers are cut from the latent, decoded one by one by the RGBA VAE and saved as 
 """
 
 import math
+import random
 import re
 
 from weights import DIFFUSION_MODEL, FLUX_COND_PATH, FLUX_MERGED_UNET, FLUX_VAE, TEXT_ENCODER, VAE
 
 STEPS = 12
 DEFAULT_LAYERS = 5
-SEED = 0
+# Each split draws its own seed below this: a split that came out wrong comes out differently when made again.
+SEEDS = 2**32
 
 FLUX_STEPS = 8
 FLUX_SEED = 42
@@ -69,8 +71,10 @@ def layer_split_graph(
     plan: str,
     guidance: float | None,
     steps: int = STEPS,
+    seed: int | None = None,
 ) -> dict:
-    """The ComfyUI prompt that splits the input picture `picture`, already at its working size, into layers.
+    """The ComfyUI prompt that splits the input picture `picture`, already at its working size, into layers, from
+    `seed`, or from a seed of its own drawn at random.
 
     With no guidance it runs unguided (cfg 1), which ComfyUI runs without the negative pass.
     """
@@ -103,7 +107,7 @@ def layer_split_graph(
                 "positive": ["positive", 0],
                 "negative": ["negative", 0],
                 "latent_image": ["latent", 0],
-                "seed": SEED,
+                "seed": random.randrange(SEEDS) if seed is None else seed,
                 "steps": steps,
                 "cfg": guidance if guidance is not None else 1.0,
                 "sampler_name": "euler",

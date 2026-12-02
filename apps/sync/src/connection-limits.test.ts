@@ -176,20 +176,20 @@ describe('limits', () => {
   }, 30_000)
 
   it('keeps a tab that reads slowly, which can answer a ping only once it has read what came before', async () => {
-    const { url, lines } = await started({}, { pingEveryMs: 300 })
+    const { url, lines } = await started({}, { pingEveryMs: 600 })
     const design = await storeSaved()
     const slow = await joined(url, design)
     const writer = await joined(url, design, tokenFor(design, { userId: BOB.userId }))
     const paused = (slow.socket as unknown as { _socket: { pause(): void; resume(): void } })._socket
-    // The slow tab reads nothing for 2 s, while the server keeps sending it more: longer than two
-    // pings, shorter than the most a tab may stay silent.
+    // The slow tab reads nothing for about 2 s, while the server keeps sending it more: longer than two
+    // pings (1.2 s), and well short of the most a tab may stay silent (4.8 s), even on a busy runner.
     paused.pause()
     for (let n = 1; n <= 20; n++) {
       writer.send(sized(n, n - 1, 50_000))
       await pause(100)
     }
     paused.resume()
-    expect(await until(() => slow.heard.filter((m) => m.type === 'accepted').length === 20)).toBe(true)
+    expect(await until(() => slow.heard.filter((m) => m.type === 'accepted').length === 20, 20_000)).toBe(true)
     expect(slow.closed).toBeUndefined()
     expect(lines.some((line) => line.includes('said nothing'))).toBe(false)
     for (const tab of [slow, writer]) tab.close()

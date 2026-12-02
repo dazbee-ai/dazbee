@@ -20,8 +20,9 @@ name: Deploy
 # The job `layering` deploys the layer split app (python/layering) to Modal with `modal deploy`, when a
 # commit changes python/layering, or by hand, while the repo variable MODAL_DEPLOY is `on`. Its token is
 # the `production` environment's secrets MODAL_TOKEN_ID and MODAL_TOKEN_SECRET, and it deploys to the Modal
-# environment the variable MODAL_ENVIRONMENT names, `prod` unless set, as the worker calls it. It runs after the
-# job `deploy`, and once it has deployed the app it warms it up from the live worker's container
+# environment the variable MODAL_ENVIRONMENT names, `prod` unless set, as the worker calls it. A change counts
+# since the commit the app was last deployed from, so one in a commit whose own deploy was skipped is not lost.
+# It runs after the job `deploy`, and once it has deployed the app it warms it up from the live worker's container
 # (apps/worker/src/scripts/warm-up-split.ts): the first containers after a deploy write the app's GPU memory
 # snapshots, which takes minutes, so the warm-up makes those starts before anyone's split does. Their cost shows on
 # the admin page as the feature Deploy warm-up.
@@ -207,6 +208,10 @@ jobs:
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 90
+    # Reading this workflow's earlier runs, to find the commit the app was last deployed from.
+    permissions:
+      contents: read
+      actions: read
     concurrency:
       group: deploy-layering
       cancel-in-progress: false
@@ -219,18 +224,33 @@ jobs:
             echo 'The commit must be a full commit id: 40 lowercase hex digits.' >&2
             exit 1
           }
-      # The commit and the one before it on main, to tell whether the app changed.
+      # The commit with main's history, to compare it with the commit the app was last deployed from.
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.COMMIT }}
-          fetch-depth: 2
+          fetch-depth: 0
+      # The app is deployed when python/layering changed since the commit of the last run whose step "Deploy to
+      # Modal" succeeded, so a change in a commit whose own deploy was skipped (CI failed, or a newer commit came)
+      # still goes out with the next deploy; and on every run by hand.
       - name: Check for a change to the app
         id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || ! git diff --quiet HEAD^1 HEAD -- python/layering; then
+          deployed=""
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?status=completed&per_page=50"               --jq '.workflow_runs[].id'); do
+              if [ -n "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq                 '.jobs[] | select(.name == "layering") | .steps[] | select(.name == "Deploy to Modal" and .conclusion == "success") | .name')" ]; then
+                deployed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)
+                break
+              fi
+            done
+          fi
+          if [ -z "$deployed" ] || ! git merge-base --is-ancestor "$deployed" HEAD ||
+            ! git diff --quiet "$deployed" HEAD -- python/layering; then
             echo deploy=true >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::python/layering did not change in $COMMIT, so the layer split app is not deployed."
+            echo "::notice::python/layering did not change since $deployed, so the layer split app is not deployed."
           fi
       - if: steps.changed.outputs.deploy == 'true'
         uses: astral-sh/setup-uv@v10.4.0

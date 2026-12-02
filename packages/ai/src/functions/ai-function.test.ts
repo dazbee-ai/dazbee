@@ -28,21 +28,9 @@ const PRESETS: Record<
     model: 'gpt-6-luna',
     settings: { effort: 'low', tier: 'fast' },
     ceiling: 12_000,
-    prompt: 'fbba74e6e1ddf6e8e690360767dfa242fad1be3ba899cac06bb6a8ba3803baf5',
-  },
-  'round-plan/full-terra': {
-    model: 'gpt-6.1-terra',
-    settings: { effort: 'low', tier: 'standard' },
-    ceiling: 24_000,
-    prompt: 'edb700afca5b256a09539df305fb466be3a7aa75edf9cf43c8ea811e643542d9',
-  },
-  'round-plan/light-luna-2': {
-    model: 'gpt-6-luna',
-    settings: { effort: 'low', tier: 'fast' },
-    ceiling: 12_000,
     prompt: '4dd90b29bf52ca59146c22618780ad424f4ab70588ad8eb0c82c658fe611da3c',
   },
-  'round-plan/full-terra-2': {
+  'round-plan/full-terra': {
     model: 'gpt-6.1-terra',
     settings: { effort: 'low', tier: 'standard' },
     ceiling: 24_000,

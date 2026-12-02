@@ -9,8 +9,7 @@ export const SPEED_CHECKS = [
   'src/frame-resize-speed.test.ts',
 ]
 
-// Whole designs render here, a few seconds each on a slow CI runner.
 export default defineConfig({
   ...preset,
-  test: { ...preset.test, exclude: [...configDefaults.exclude, ...SPEED_CHECKS], testTimeout: 30_000 },
+  test: { ...preset.test, exclude: [...configDefaults.exclude, ...SPEED_CHECKS] },
 })

@@ -19,11 +19,14 @@ export const WARM_UP = { feature: 'deploy-warm-up', function: 'layer-split', pre
 /** The most calls one warm-up makes: Modal writes two or three snapshots per GPU type. */
 export const WARM_UP_CALLS = 4
 
-/** A start shorter than this many seconds is one from a snapshot; one that writes a snapshot takes over 2 minutes. */
+/** A start shorter than this many seconds is one from a snapshot; one that writes a snapshot takes over 100 s. */
 const SNAPSHOT_START_S = 90
 
-/** How long after a call its container has surely stopped: the app's 5 s wait, and a margin. */
-const STOPPED_MS = 15_000
+/**
+ * How long after a call its container has surely stopped, so the next call starts a new one: the app asks for a 5 s
+ * wait, but Modal kept a container 18 s after its call on 2 Dec 2026, so the margin is wide.
+ */
+export const WARM_UP_PAUSE_MS = 45_000
 
 /** How long one warm-up call may take, a start that writes a snapshot included. */
 const CALL_TIMEOUT_MS = 15 * 60_000
@@ -49,7 +52,7 @@ export async function warmUpLayerSplit(
   db: Db,
   seller: SellerAdapter,
   label: string,
-  { pauseMs = STOPPED_MS }: { pauseMs?: number } = {},
+  { pauseMs = WARM_UP_PAUSE_MS }: { pauseMs?: number } = {},
 ): Promise<WarmUpCall[]> {
   const calls: WarmUpCall[] = []
   for (let index = 1; index <= WARM_UP_CALLS; index++) {

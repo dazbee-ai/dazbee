@@ -9,7 +9,7 @@ import type { CallTiming } from '@dazbee/schema'
 import { priceUsage } from './price-list.ts'
 import type { SellerAdapter, SellerRequest } from './sellers/seller.ts'
 import { db } from './test-ai.ts'
-import { WARM_UP_CALLS, warmUpLayerSplit } from './warm-up.ts'
+import { WARM_UP_CALLS, WARM_UP_PAUSE_MS, warmUpLayerSplit } from './warm-up.ts'
 
 /** A seller whose calls answer with each of `timings` in turn, or fail with `fail` once they run out. */
 function fakeSeller(timings: CallTiming[], fail?: Error) {
@@ -81,5 +81,9 @@ describe('warmUpLayerSplit', () => {
       ['done', null, expect.any(BigInt)],
       ['failed', 'the app is not deployed', null],
     ])
+  })
+
+  it('waits long enough between calls for the last container to have stopped, which Modal kept 18 s once', () => {
+    expect(WARM_UP_PAUSE_MS).toBeGreaterThanOrEqual(30_000)
   })
 })

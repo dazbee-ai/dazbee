@@ -293,7 +293,7 @@ describe('zoneAt', () => {
             }
           }
     expect(misses).toEqual([])
-  }, 20_000)
+  })
 
   it('leaves no point round the end of a line, within the turning ring, that neither picks the line nor grabs it', () => {
     const misses: string[] = []

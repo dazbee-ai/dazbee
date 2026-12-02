@@ -106,5 +106,5 @@ describe('renderDesign', () => {
     expect(drawnAt(320).png).toEqual(drawnAt(320).png)
     // Five renders of a 1600 px photo and an exact average per pixel: about 1 s alone, past 5 s
     // beside the other workspaces' tests in CI.
-  }, 30_000)
+  })
 })

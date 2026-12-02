@@ -23,7 +23,7 @@ describe('preset', () => {
   // The first lint loads the config, its plugins and the TypeScript parser: past 5 s on a cold CI runner.
   beforeAll(async () => {
     await ruleIds('')
-  }, 60_000)
+  })
 
   describe('no-use-before-define', () => {
     it('fails a constant, a class or a type used above its declaration', async () => {

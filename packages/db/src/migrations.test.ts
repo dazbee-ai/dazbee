@@ -81,7 +81,7 @@ describe('the migrations', () => {
     expect(await applyMigrations(url, MIGRATIONS)).toBe(journal.entries.length)
     await withClient(url, writeRows)
     expect(await withClient(url, readRows)).toEqual(expectedRows())
-  }, 60_000)
+  })
 
   it('keep a Before agent version, named by its agent, of the design', async () => {
     const url = await freshDatabase()
@@ -110,7 +110,7 @@ describe('the migrations', () => {
       return result.rows
     })
     expect(read).toEqual([version])
-  }, 60_000)
+  })
 
   it('give a brand kit saved before text styles none, and keep the rest of it', async () => {
     const at = journal.entries.findIndex((e) => e.tag.endsWith('brand-text-styles'))
@@ -135,7 +135,7 @@ describe('the migrations', () => {
       return result.rows
     })
     expect(kits).toEqual([{ colors, fonts, voice: 'Warm', text_styles: [] }])
-  }, 60_000)
+  })
 
   it('give a grant given before layering sizes 512 px, and keep a design’s brief, AI frames and refines until the design goes', async () => {
     const at = journal.entries.findIndex((e) => e.tag.endsWith('ai-flow-briefs-frames'))
@@ -191,7 +191,7 @@ describe('the migrations', () => {
     })
     expect(read.refused).toBe(true)
     expect(read.left).toEqual([{ n: '0' }])
-  }, 60_000)
+  })
 
   it('give a job saved before the finish lease no holder', async () => {
     const at = journal.entries.findIndex((e) => e.tag.endsWith('ai-finish-lease'))
@@ -211,7 +211,7 @@ describe('the migrations', () => {
       async (client) => (await client.query('select id, finish_holder, finish_until from ai_jobs')).rows,
     )
     expect(jobs).toEqual([{ id: 'job-kept', finish_holder: null, finish_until: null }])
-  }, 60_000)
+  })
 
   it('drop the call log’s step, keep its rows, and take the calls this build’s own call log writes and reads', async () => {
     const at = journal.entries.findIndex((e) => e.tag.endsWith('ai-call-log-step-dropped'))
@@ -273,7 +273,7 @@ describe('the migrations', () => {
       client.query(`select 1 from information_schema.columns where table_name = 'ai_calls' and column_name = 'step'`),
     )
     expect(step.rows).toEqual([])
-  }, 60_000)
+  })
 
   it('raise the layer split’s fixed charges, and leave one an admin set as it is', async () => {
     const at = journal.entries.findIndex((e) => e.tag.endsWith('layer-split-charges'))
@@ -291,7 +291,7 @@ describe('the migrations', () => {
     await withClient(changed, (client) => client.query(`update ai_settings set layer_split_1024 = 4000000`))
     await applyMigrations(changed, await firstMigrations(at + 1))
     expect((await withClient(changed, charges)).rows).toEqual([{ small: 3_500_000, big: 4_000_000 }])
-  }, 60_000)
+  })
 
   it('empty the AI run history, leaving the price list, seller order, settings, grants and designs as they were', async () => {
     const at = journal.entries.findIndex((e) => e.tag.endsWith('ai-run-history-wiped'))
@@ -373,7 +373,7 @@ describe('the migrations', () => {
       )
       expect(await count(client, 'ai_calls')).toBe(2)
     })
-  }, 60_000)
+  })
 
   it('drop the two tables of models, delete a call logged with no AI function or without its feature, keep the rest, and take the insert and the whole-row read the build before sends, which name the call log’s step', async () => {
     const at = journal.entries.findIndex((e) => e.tag.endsWith('ai-model-tables-dropped'))
@@ -479,7 +479,7 @@ describe('the migrations', () => {
     } finally {
       await close()
     }
-  }, 60_000)
+  })
 
   // From the second migration on: each runs over rows written under the ones before it.
   for (const [index, { tag }] of journal.entries.entries()) {
@@ -490,6 +490,6 @@ describe('the migrations', () => {
       await withClient(url, writeRows)
       expect(await applyMigrations(url, await firstMigrations(index + 1))).toBe(index + 1)
       expect(await withClient(url, readRows)).toEqual(expectedRows())
-    }, 60_000)
+    })
   }
 })

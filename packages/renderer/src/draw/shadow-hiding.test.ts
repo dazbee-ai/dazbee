@@ -268,5 +268,5 @@ describe('the cost of hiding', () => {
     }
     console.info(costsLine(costs))
     for (const [name, cost] of Object.entries(costs)) expect(cost.times, name).toBeLessThan(HIDING_COST)
-  }, 60_000)
+  })
 })

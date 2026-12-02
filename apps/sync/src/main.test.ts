@@ -79,7 +79,7 @@ describe('main.ts', () => {
     } finally {
       if (child.exitCode === null) child.kill('SIGKILL')
     }
-  }, 60_000)
+  })
 
   it('keeps the changes a tab had not yet stored through SIGTERM and a new process, storing each once', async () => {
     const first = await startMain()
@@ -116,5 +116,5 @@ describe('main.ts', () => {
     } finally {
       for (const run of [first, second]) if (run?.child.exitCode === null) run.child.kill('SIGKILL')
     }
-  }, 60_000)
+  })
 })

@@ -50,17 +50,17 @@ async function migrationsWithRenamedColumn(): Promise<string> {
 describe('checkMigrations', () => {
   it('passes the migrations kept with tables.ts', async () => {
     expect(await checkMigrations(MIGRATIONS)).toEqual({ ok: true })
-  }, 30_000)
+  })
 
   it('fails a folder that lacks a migration tables.ts needs', async () => {
     const check = await checkMigrations(await emptyFolder())
     expect(check).toMatchObject({ ok: false, reason: 'drizzle-kit generate wrote a migration' })
-  }, 30_000)
+  })
 
   it('fails when drizzle-kit would ask whether a column was renamed', async () => {
     const check = await checkMigrations(await migrationsWithRenamedColumn())
     expect(check).toMatchObject({ ok: false, reason: 'drizzle-kit generate asked a question or failed' })
-  }, 30_000)
+  })
 
   it('fails a folder with a SQL file or snapshot its journal does not list', async () => {
     const withSql = await copiedMigrations()
@@ -75,11 +75,11 @@ describe('checkMigrations', () => {
   it('fails a run that goes past its time limit', async () => {
     const check = await checkMigrations(MIGRATIONS, 1)
     expect(check).toMatchObject({ ok: false, reason: 'drizzle-kit generate ran past 0.001 s' })
-  }, 30_000)
+  })
 
   it('leaves the folder it checks as it was', async () => {
     const folder = await emptyFolder()
     await checkMigrations(folder)
     expect(await readdir(folder)).toEqual([])
-  }, 30_000)
+  })
 })

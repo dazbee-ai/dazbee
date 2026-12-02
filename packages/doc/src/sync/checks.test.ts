@@ -273,7 +273,7 @@ describe('changeSetIssue', () => {
     expect(rejected).toBeGreaterThan(seeds / 5)
     expect(seeds - rejected).toBeGreaterThan(seeds / 10)
     // A thousand seeds take about 2.5 s alone and over 5 s on a CI runner shared with the other workspaces' tests.
-  }, 20_000)
+  })
 })
 
 describe('designBytes', () => {

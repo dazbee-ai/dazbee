@@ -154,7 +154,7 @@ describe('startCallsWorker', () => {
     await expectSettled(job, who.workspace)
     await stopAll(second)
     await boss.stop({ graceful: false })
-  }, 90_000)
+  })
 
   it('fails a job whose call fails for good, with no pg-boss retry', async () => {
     const queue = newQueue()
@@ -193,7 +193,7 @@ describe('startCallsWorker', () => {
     expect((await callsOf(job)).map((c) => c.state)).toEqual(['unknown'])
     await expectSettled(job, who.workspace)
     await boss.stop({ graceful: false })
-  }, 90_000)
+  })
 
   it('holds a workspace’s fourth job back, and starts it once the job limit is raised, without a restart', async () => {
     const queue = newQueue()

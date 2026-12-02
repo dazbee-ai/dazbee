@@ -400,7 +400,7 @@ describe('pickColour', () => {
       const hex = [0, 1, 2].map((c) => (original.pixels[i + c] ?? 0).toString(16).padStart(2, '0')).join('')
       expect(await picked).toBe(`#${hex.toUpperCase()}`)
     }
-  }, 30_000)
+  })
 
   it('refuses a Reviewer’s start, saying View only', async () => {
     const access: TabAccess = { readOnly: () => true, onChange: () => () => {} }

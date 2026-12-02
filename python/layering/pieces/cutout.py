@@ -17,6 +17,9 @@ layers show.
      lies outside the part's own box and inside another's, the padding around that box not counted. So a turned
      headline whose letters dip into a subline's box is never cut through its letters, and the tip of a descender
      stays with its letter. An area that never falls apart is cut only where one box alone holds a fair share;
+   - a part its own layer holds takes nothing from a layer behind it, and its box cuts no area there: what is behind
+     a part is not the part, so a floor the split drew with a towel behind a bottle stays whole under the bottle's
+     box. From a layer in front it can still take a bit (the print on a bottle, drawn with the texts);
    - turned text in several lines (a tilted sticker): the upright boxes of turned lines hold each other's
      letters. So where the boxes of text parts of one layer overlap and their letters are turned the same way,
      the letters are split into their lines at that angle, and each line goes whole to the part whose box holds
@@ -80,6 +83,10 @@ CUT_MIN = 0.1
 # An area is a part of another layer when its bounds overlap that part's box this well (the shared area over the
 # joined area).
 CLAIM_OVERLAP = 0.5
+# A part is in its own layer when that layer has at least this many solid pixels, and this share of the part's box,
+# inside the box: such a part takes nothing from another layer.
+PRESENT_PIXELS = 15
+PRESENT_SHARE = 0.02
 # Loose bits join a piece within this padding of its part's box, the same padding as the cleanup's.
 PAD_OF_LAYER = 0.02
 PAD_OF_BOX = 0.10
@@ -241,6 +248,16 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
                 part["layer"] = best_oi + 1
 
     masks = {part["id"]: box_mask(part, box_pad) for part in front_parts}
+    # The parts their own layer holds. An area of a layer behind one of them is never given to it nor cut by its
+    # box: what is behind a part is not the part, so a backdrop or a cut-out the split drew in a layer behind stays
+    # whole where it reaches under the part's box. An area of a layer in front can still be the part's (the print
+    # on a bottle drawn with the texts).
+    in_own_layer = {
+        part["id"]: part["layer"] <= count
+        and int((layers[part["layer"] - 1][..., 3] > SOLID)[box_mask(part)].sum())
+        >= max(PRESENT_PIXELS, PRESENT_SHARE * part["area"])
+        for part in front_parts
+    }
 
     def best_of(area, rows, cols, candidates):
         """The share of the area that the best box holds, the part that wins the area, and every part whose box
@@ -317,6 +334,9 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
         alpha = layer[..., 3]
         here = [part for part in front_parts if part["layer"] == number]
         elsewhere = [part for part in front_parts if part["layer"] != number and part["kind"] != "text"]
+        # The parts of other layers an area of this one may be given to: those behind it, and those in front that
+        # their own layer doesn't hold.
+        claimable = [part for part in elsewhere if part["layer"] > number or not in_own_layer[part["id"]]]
         solid, _ = _label(alpha > SOLID, structure=np.ones((3, 3)))
         labels = np.zeros((height, width), np.int32)
         for index, (rows, cols) in enumerate(ndimage.find_objects(solid), 1):
@@ -333,7 +353,7 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
                 if fit_here >= CLAIM_OVERLAP
                 else [
                     (fit, part)
-                    for part in elsewhere
+                    for part in claimable
                     if (fit := overlap(bounds, part)) >= CLAIM_OVERLAP and fit > fit_here
                 ]
             )
@@ -343,7 +363,7 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
             if held < HOLD_MIN:
                 # No box of this layer holds it: it is a part of another layer whose box does, or it is left for
                 # the soft pixels' pass below.
-                share, part, _ = best_of(area, rows, cols, elsewhere)
+                share, part, _ = best_of(area, rows, cols, claimable)
                 if share >= HOLD_MIN:
                     labels[rows, cols][area] = label_of[part["id"]]
                 continue
@@ -351,7 +371,7 @@ def cut_layers(parts: list[dict], layers: list[np.ndarray], size: tuple[int, int
             # good share of (a card that touches the person in front of it).
             others = [part for part in inside if part is not winner] + [
                 part
-                for part in elsewhere
+                for part in claimable
                 if reaches(part, box_pad, rows, cols)
                 and (masks[part["id"]][rows, cols] & area).sum() >= REACH * part["area"]
             ]

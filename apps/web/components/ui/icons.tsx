@@ -20,6 +20,7 @@ import {
   AlignTopBoxSolid,
   AlignVerticalCenters,
   AlignVerticalCentersSolid,
+  Archive,
   ArrowDown,
   ArrowDownTag,
   ArrowLeft,
@@ -33,9 +34,12 @@ import {
   ArrowUp,
   ArrowUpRight,
   ArrowUpTag,
+  Attachment,
+  Bell,
   Bold,
   Bookmark,
   BookmarkSolid,
+  ChatBubble,
   Check,
   Circle,
   Clock,
@@ -45,6 +49,7 @@ import {
   CloudXmark,
   ColorPicker,
   Copy,
+  CreditCard,
   Crop,
   CursorPointer,
   DesignNib,
@@ -63,6 +68,7 @@ import {
   Flash,
   Flip,
   FlipReverse,
+  Folder,
   Frame,
   FrameTool,
   FrameToolSolid,
@@ -74,6 +80,7 @@ import {
   Intersect,
   Italic,
   KeyCommand,
+  Link as LinkGlyph,
   List,
   Lock,
   LockSlash,
@@ -95,6 +102,7 @@ import {
   NavArrowUp,
   NavArrowUpSolid,
   NumberedListLeft,
+  Page,
   Palette,
   Pentagon,
   Plus,
@@ -108,6 +116,8 @@ import {
   Settings,
   ShareIos,
   Shuffle,
+  SidebarCollapse,
+  SidebarExpand,
   Spark,
   Sparks,
   SparksSolid,
@@ -126,6 +136,7 @@ import {
   Union,
   UnionHorizAlt,
   Upload,
+  User,
   ViewGrid,
   ViewStructureUp,
   WarningCircle,
@@ -172,6 +183,7 @@ export const AlignCenterVerticalIcon = make(AlignVerticalCenters, AlignVerticalC
 export const AlignLeftIcon = make(AlignLeftBox, AlignLeftBoxSolid)
 export const AlignRightIcon = make(AlignRightBox, AlignRightBoxSolid)
 export const AlignTopIcon = make(AlignTopBox, AlignTopBoxSolid)
+export const ArchiveIcon = make(Archive)
 export const ArrowArcLeftIcon = make(Undo)
 export const ArrowArcRightIcon = make(Redo)
 export const ArrowCounterClockwiseIcon = make(UndoCircle, UndoCircleSolid)
@@ -188,12 +200,15 @@ export const ArrowsClockwiseIcon = make(RefreshDouble)
 export const ArrowsHorizontalIcon = make(ArrowSeparate)
 export const ArrowsOutCardinalIcon = make(Drag, DragSolid)
 export const ArrowsVerticalIcon = make(ArrowSeparateVertical)
+export const AttachmentIcon = make(Attachment)
+export const BellIcon = make(Bell)
 export const BookmarkSimpleIcon = make(Bookmark, BookmarkSolid)
 export const BoundingBoxIcon = make(SelectWindow)
 export const CaretDownIcon = make(NavArrowDown, NavArrowDownSolid)
 export const CaretLeftIcon = make(NavArrowLeft, NavArrowLeftSolid)
 export const CaretRightIcon = make(NavArrowRight, NavArrowRightSolid)
 export const CaretUpIcon = make(NavArrowUp, NavArrowUpSolid)
+export const ChatBubbleIcon = make(ChatBubble)
 export const CheckIcon = make(Check)
 export const CircleIcon = make(Circle)
 export const CircleNotchIcon = make(RefreshCircle, RefreshCircleSolid)
@@ -205,6 +220,7 @@ export const CloudWarningIcon = make(CloudXmark)
 export const ColumnsIcon = make(TableRows)
 export const CopyIcon = make(Copy)
 export const CornersOutIcon = make(ScaleFrameEnlarge)
+export const CreditCardIcon = make(CreditCard)
 export const CropIcon = make(Crop)
 export const CursorIcon = make(CursorPointer)
 export const DotsSixVerticalIcon = make(Menu)
@@ -218,6 +234,7 @@ export const FilesIcon = make(MultiplePages)
 export const FlashIcon = make(Flash)
 export const FlipHorizontalIcon = make(FlipReverse)
 export const FlipVerticalIcon = make(Flip)
+export const FolderIcon = make(Folder)
 export const FrameCornersIcon = make(FrameTool, FrameToolSolid)
 export const GearSixIcon = make(Settings)
 export const GlobeIcon = make(Globe)
@@ -231,6 +248,7 @@ export const IntersectSquareIcon = make(Intersect)
 export const KeyboardIcon = make(KeyCommand)
 export const LayoutIcon = make(ViewStructureUp)
 export const LineSegmentIcon = make(Minus)
+export const LinkIcon = make(LinkGlyph)
 export const ListBulletsIcon = make(List)
 export const ListNumbersIcon = make(NumberedListLeft)
 export const LockSimpleIcon = make(Lock)
@@ -238,6 +256,7 @@ export const LockSimpleOpenIcon = make(LockSlash)
 export const MagicWandIcon = make(MagicWand)
 export const MagnifyingGlassIcon = make(Search)
 export const MinusIcon = make(Minus)
+export const PageIcon = make(Page)
 export const PaintBucketIcon = make(FillColor, FillColorSolid)
 export const PaletteIcon = make(Palette)
 export const PenNibIcon = make(DesignNib, DesignNibSolid)
@@ -251,6 +270,8 @@ export const SelectionIcon = make(Frame)
 export const ShapesIcon = make(Square)
 export const ShareFatIcon = make(ShareIos)
 export const ShuffleIcon = make(Shuffle)
+export const SidebarCollapseIcon = make(SidebarCollapse)
+export const SidebarExpandIcon = make(SidebarExpand)
 export const SignOutIcon = make(LogOut)
 export const SparkIcon = make(Spark)
 export const SparkleIcon = make(Sparks, SparksSolid)
@@ -274,6 +295,7 @@ export const TrashIcon = make(Trash, TrashSolid)
 export const UniteIcon = make(Union)
 export const UniteSquareIcon = make(Union)
 export const UploadSimpleIcon = make(Upload)
+export const UserIcon = make(User)
 export const UsersIcon = make(Group)
 export const WarningCircleIcon = make(WarningCircle, WarningCircleSolid)
 export const XIcon = make(Xmark)

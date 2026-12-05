@@ -1,61 +1,67 @@
 /*
- * Dazbee's design tokens: Riso Pop colours, glass surfaces, dark by default.
+ * Dazbee's Studio design tokens: ink, crisp stone/charcoal surfaces, cobalt accent, glass overlays.
  * Themes change only these variables, through html[data-theme]: a script in the layout sets it
- * from the person's pick or the system before first paint, and dark is the default. Components use the semantic names, never raw colours.
+ * from the person's pick or the system before first paint. Components use the semantic names, never raw colours.
  * tokens.test.ts checks every text token against the surfaces it sits on at 4.5:1 or more, and text
  * on glass, and on the tints laid on glass, over a white, a black and two bright ads.
  */
-/* Riso Pop: warm ink, bee yellow and cobalt, after risograph print. */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #15121a;
-  --surface: #1b1621;
-  --raised: #201a27;
-  --hover: #2a2333;
-  --pressed: #342b3f;
-  --line: #382f42;
-  --line-strong: #4e4359;
+  --bg: #0e100f;
+  --surface: #181b19;
+  --raised: #1c201e;
+  --hover: #212623;
+  --pressed: #2a302c;
+  --line: #242826;
+  --line-strong: #3a403c;
+  /* Studio sidebar & card surfaces. */
+  --side: #121413;
+  --side-edge: #222624;
+  --cur: #1c201e;
+  --prompt-bg: #121514;
+  --art-frame: #0e100f;
+  --art-img: #20242e;
+  --sel: #151b33;
+  --hero-top: #141c3d;
+  --ruler-bg: rgb(14 16 15 / 0.65);
+  --highlight-cell: rgb(77 107 255 / 0.28);
   /* A field: solid on a page; on glass the frost makes it a well (globals.css, surface-frost). */
   --field: var(--surface);
   --field-line: var(--line);
   /* A swatch's hairline ring, 3:1 against dark glass over any ad, so a dark colour shows on it. */
-  --swatch-ring: #ada4b5;
-  --canvas: #100d14;
-  --canvas-dot: #2e2638;
-  --text: #f8f2fb;
-  --text-muted: #bfb2ca;
-  --text-subtle: #a99bb5;
-  --accent: #ffd23f;
-  --accent-text: #ffd23f;
-  --accent-solid: #ffd23f;
-  --accent-solid-hover: #f2c200;
-  --on-accent: #15121a;
-  --accent-soft: rgb(255 210 63 / 0.16);
-  /* A value selected in a number field: the accent, see-through, 3:1 against the field with the
-     text at 4.5:1 on it. */
-  --accent-selected: rgb(255 210 63 / 0.44);
-  /* The same, stronger, on a number input's fill or on glass, so it stays 3:1 against them; its
-     digits in white, as the text colour can't be 4.5:1 on a tint that far from the fill. */
-  --accent-selected-strong: rgb(255 210 63 / 0.85);
-  --text-selected-strong: #15121a;
-  /* The digits on a value selected on glass, which is the glass's yellow. */
-  --text-selected-glass: #15121a;
+  --swatch-ring: #a8b0ab;
+  --canvas: #0b0d0c;
+  --canvas-dot: #1f2321;
+  --text: #ecefed;
+  --text-muted: #98a09b;
+  --text-subtle: #8f9792;
+  --accent: #4d6bff;
+  --accent-text: #93a7ff;
+  --accent-solid: #3355ff;
+  --accent-solid-hover: #2b45e0;
+  --on-accent: #ffffff;
+  --accent-soft: rgb(77 107 255 / 0.18);
+  /* A value selected in a number field: cobalt tint, 3:1 against the field with light text at 4.5:1 on it. */
+  --accent-selected: rgb(77 107 255 / 0.82);
+  /* The same, stronger, on a number input's fill or on glass, so it stays 3:1 against them; dark ink digits. */
+  --accent-selected-strong: rgb(147 167 255 / 0.92);
+  --text-selected-strong: #0e100f;
+  /* The digits on a value selected on glass, which is the glass's pale cobalt. */
+  --text-selected-glass: #0e100f;
   /* The digits on a selected value, as a field's own selection draws them. */
   --text-selected: var(--text);
-  --accent-2: #3d6bff;
-  /* What the editor draws over the canvas, apart from the yellow chrome so it reads on yellow
-     designs: the selection, its handles and labels in cobalt with white words on its solid; guides,
-     snap lines and equal gaps in coral, white text on it, so a guide never looks like the selection. */
-  --stage-accent: #5b8cff;
-  --stage-accent-text: #8fb0ff;
-  --stage-accent-solid: #3563f0;
+  --accent-2: #4d6bff;
+  /* What the editor & board draw over the canvas: selection, handles and labels in cobalt; guides in coral. */
+  --stage-accent: #4d6bff;
+  --stage-accent-text: #93a7ff;
+  --stage-accent-solid: #3355ff;
   --on-stage-accent: #ffffff;
-  --stage-accent-soft: rgb(91 140 255 / 0.16);
+  --stage-accent-soft: rgb(77 107 255 / 0.16);
   /* A connector at rest on the canvas, and the ring of the Arrow tool's dots: a quiet grey that still reads on the canvas. */
-  --stage-connector: #6a5e78;
+  --stage-connector: #5f6863;
   --guide: #d63a17;
-  --danger: #ff5a5f;
+  --danger: #ff6b70;
   /* The solid red of a button that confirms a delete, under white words. */
   --danger-solid: #c42020;
   --danger-solid-hover: #a51b1b;
@@ -63,15 +69,13 @@
   --on-danger: #ffffff;
   --success: #3dd68c;
   --warning: #f5b83d;
-  --ring: #ffe27a;
+  --ring: #93a7ff;
   /* A faint light along a surface's top, then its lift: one step up, a soft shadow close under it. */
   --shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.35);
-  /* Glass: a dark violet at 73% over what lies behind, the clearest fill on which muted text, a
-     visible step (1.5:1) from text, still reads over a white ad: text at 6.7:1, muted at 4.5:1. A
-     tint rather than a brightness() in the backdrop filter, which would cost a pass on every frame. */
-  --glass: rgb(26 21 32 / 0.73);
+  /* Glass: dark studio charcoal at 73% over what lies behind, so text and muted text stay ≥4.5:1 over white ads. */
+  --glass: rgb(18 20 19 / 0.73);
   /* Muted and faint text on glass. */
-  --glass-muted: #d1c7d8;
+  --glass-muted: #c8d0cb;
   --glass-line: rgb(255 255 255 / 0.1);
   /* Hover and pressed on glass: see-through white over the glass. */
   --glass-hover: rgb(255 255 255 / 0.07);
@@ -79,17 +83,15 @@
   /* The sunken track of a segmented choice or a progress bar on glass, the muted text in it, and the
      chip under the chosen segment. */
   --glass-well: rgb(0 0 0 / 0.25);
-  --glass-well-muted: #d1c7d8;
+  --glass-well-muted: #c8d0cb;
   --glass-chip: rgb(255 255 255 / 0.1);
-  /* Yellow and red text on glass: pale enough to read over a white ad at 4.5:1. */
-  --glass-accent-text: #ffe9a6;
+  /* Cobalt and red text on glass: pale enough to read over a white ad at 4.5:1. */
+  --glass-accent-text: #bdcbff;
   --glass-danger: #ffb8ba;
   /* What a glass dialog lays over the page behind it. */
   --glass-backdrop: rgb(0 0 0 / 0.4);
   --ai-3: #ffd23f;
-  /* Charts: eight series colours in a fixed order, each kept by the thing it stands for, checked as a set
-     for colour-blind readers against the surface; a grey for what falls outside them; hairline gridlines
-     and the baseline; and the red that marks a day as wrong, always beside its icon and word. */
+  /* Charts: eight series colours in a fixed order, checked as a set for colour-blind readers against the surface. */
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
@@ -98,49 +100,59 @@
   --chart-6: #0ca30c;
   --chart-7: #9085e9;
   --chart-8: #e66767;
-  --chart-other: #8a8094;
-  --chart-grid: #2c2534;
-  --chart-axis: #4e4359;
+  --chart-other: #8a928d;
+  --chart-grid: #242826;
+  --chart-axis: #464e49;
   --chart-critical: #e5484d;
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #fbf7f2;
-  --surface: #ffffff;
+  --bg: #ffffff;
+  --surface: #f2f4f3;
   --raised: #ffffff;
-  --hover: #f3ede6;
-  --pressed: #eae2da;
-  --line: #e7dfe6;
-  --line-strong: #cfc4cf;
+  --hover: #f4f6f5;
+  --pressed: #e8ecea;
+  --line: #e4e7e5;
+  --line-strong: #c3c8c5;
+  --side: #f7f9f8;
+  --side-edge: #e4e7e5;
+  --cur: #ffffff;
+  --prompt-bg: #ffffff;
+  --art-frame: #ffffff;
+  --art-img: #eef1ef;
+  --sel: #eef1ff;
+  --hero-top: #e2e8ff;
+  --ruler-bg: rgb(255 255 255 / 0.65);
+  --highlight-cell: #d3dbff;
   --field: var(--surface);
   --field-line: var(--line);
-  --swatch-ring: #cfc4cf;
-  --canvas: #f1ece5;
-  --canvas-dot: #d9d0c8;
-  --text: #1a1420;
-  --text-muted: #574c61;
-  --text-subtle: #6b6075;
-  --accent: #e0a400;
-  --accent-text: #8a5a00;
-  --accent-solid: #ffd23f;
-  --accent-solid-hover: #f5c400;
-  --on-accent: #1a1420;
-  --accent-soft: rgb(255 196 0 / 0.2);
-  --accent-selected: rgb(184 125 0 / 0.95);
-  --accent-selected-strong: rgb(184 125 0 / 1);
-  --text-selected-strong: #1a1420;
-  /* The digits on a value selected on glass, which is the glass's amber. */
+  --swatch-ring: #c3c8c5;
+  --canvas: #f7f9f8;
+  --canvas-dot: #d5dad7;
+  --text: #1b1e1c;
+  --text-muted: #5a615d;
+  --text-subtle: #636a66;
+  --accent: #3355ff;
+  --accent-text: #2440e0;
+  --accent-solid: #3355ff;
+  --accent-solid-hover: #2440e0;
+  --on-accent: #ffffff;
+  --accent-soft: rgb(51 85 255 / 0.12);
+  --accent-selected: rgb(88 122 255 / 0.95);
+  --accent-selected-strong: rgb(36 64 224 / 1);
+  --text-selected-strong: #ffffff;
+  /* The digits on a value selected on glass, which is the glass's deep cobalt. */
   --text-selected-glass: #ffffff;
   /* The digits on a selected value, as a field's own selection draws them. */
   --text-selected: var(--text);
-  --accent-2: #2f55e0;
-  --stage-accent: #2f5be0;
-  --stage-accent-text: #2448c4;
-  --stage-accent-solid: #2f5be0;
+  --accent-2: #3355ff;
+  --stage-accent: #3355ff;
+  --stage-accent-text: #2440e0;
+  --stage-accent-solid: #3355ff;
   --on-stage-accent: #ffffff;
-  --stage-accent-soft: rgb(47 91 224 / 0.1);
-  --stage-connector: #b8aec2;
+  --stage-accent-soft: rgb(51 85 255 / 0.12);
+  --stage-connector: #b4bab6;
   --guide: #d63a17;
   --danger: #c42020;
   /* The solid red of a button that confirms a delete, under white words. */
@@ -149,30 +161,28 @@
   --on-danger: #ffffff;
   --success: #0f7246;
   --warning: #8a5a00;
-  --ring: #c98a00;
+  --ring: #3355ff;
   /* A surface's lift: one step up, a soft shadow close under it. */
-  --shadow: 0 1px 2px rgb(60 30 60 / 0.08), 0 2px 8px -2px rgb(60 30 60 / 0.1);
+  --shadow: 0 1px 2px rgb(27 30 28 / 0.08), 0 2px 8px -2px rgb(27 30 28 / 0.1);
   /* Glass: white at 60% over what lies behind. */
   --glass: rgb(255 255 255 / 0.6);
-  /* Muted and faint text on glass: dark enough to read over a black ad at 4.5:1 (text at 6.3:1), a
-     visible step (1.4:1) from text. */
-  --glass-muted: #362e3e;
+  /* Muted and faint text on glass: dark enough to read over a black ad at 4.5:1. */
+  --glass-muted: #2a302d;
   /* A white edge, as frosted glass catches the light. */
   --glass-line: rgb(255 255 255 / 0.5);
-  /* Hover and pressed on glass: see-through ink over the glass. */
-  --glass-hover: rgb(26 20 32 / 0.05);
-  --glass-pressed: rgb(26 20 32 / 0.08);
+  /* Hover and pressed on glass: see-through Studio ink over the glass. */
+  --glass-hover: rgb(27 30 28 / 0.05);
+  --glass-pressed: rgb(27 30 28 / 0.08);
   /* The sunken track of a segmented choice or a progress bar on glass; the muted text in it, darker
      than on bare glass to read over a black ad; and the chip under the chosen segment. */
-  --glass-well: rgb(26 20 32 / 0.06);
-  --glass-well-muted: #2e2735;
+  --glass-well: rgb(27 30 28 / 0.06);
+  --glass-well-muted: #272c29;
   --glass-chip: rgb(255 255 255 / 0.8);
-  /* Amber and red text on glass: dark enough to read over a black ad at 4.5:1. */
-  --glass-accent-text: #3d2900;
+  /* Cobalt and red text on glass: dark enough to read over a black ad at 4.5:1. */
+  --glass-accent-text: #16247a;
   --glass-danger: #641010;
-  /* What a glass dialog lays over the page behind it: a light dim, so the dialog reads as white glass
-     as a menu does. */
-  --glass-backdrop: rgb(26 20 32 / 0.1);
+  /* What a glass dialog lays over the page behind it. */
+  --glass-backdrop: rgb(27 30 28 / 0.1);
   --ai-3: #ffc21a;
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
@@ -182,16 +192,16 @@
   --chart-6: #008300;
   --chart-7: #6250d6;
   --chart-8: #e34948;
-  --chart-other: #9a90a3;
-  --chart-grid: #efe9ee;
-  --chart-axis: #cfc4cf;
+  --chart-other: #929995;
+  --chart-grid: #ecefed;
+  --chart-axis: #c3c8c5;
   --chart-critical: #d03b3b;
 }
 
 /* The AI gradient, pink → cobalt → yellow; it never touches the canvas. */
 :root {
   --ai-1: #ff48b0;
-  --ai-2: #3d6bff;
+  --ai-2: #3355ff;
   --ai-gradient: linear-gradient(115deg, var(--ai-1), var(--ai-2) 55%, var(--ai-3));
   --row: 32px;
   --radius: 8px;
@@ -223,10 +233,18 @@
   --color-pressed: var(--pressed);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-side: var(--side);
+  --color-side-edge: var(--side-edge);
+  --color-cur: var(--cur);
+  --color-prompt-bg: var(--prompt-bg);
+  --color-art-frame: var(--art-frame);
+  --color-art-img: var(--art-img);
+  --color-sel: var(--sel);
   --color-field: var(--field);
   --color-field-line: var(--field-line);
   --color-swatch-ring: var(--swatch-ring);
   --color-canvas: var(--canvas);
+  --color-canvas-dot: var(--canvas-dot);
   --color-text: var(--text);
   --color-muted: var(--text-muted);
   --color-subtle: var(--text-subtle);
@@ -251,9 +269,9 @@
   --color-ring: var(--ring);
   --color-well: var(--glass-well);
   --color-chip: var(--glass-chip);
-  --font-sans: var(--font-geist), var(--font-noto-arabic), system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-geist), var(--font-noto-arabic), system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-instrument-sans), var(--font-noto-arabic), system-ui, sans-serif;
+  --font-display: var(--font-instrument-sans), var(--font-noto-arabic), system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, monospace;
   --radius-row: var(--radius);
   --radius-card: var(--radius-card);
   --shadow-panel: var(--shadow);

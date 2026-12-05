@@ -422,6 +422,21 @@ body {
   background-size: 20px 20px;
 }
 
+/* The Studio workspace backdrop: crisp 24px dot field over a subtle cobalt-tinted horizon wash. */
+.studio-hero-bg {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle, var(--canvas-dot) 1px, transparent 1.3px),
+    linear-gradient(180deg, var(--hero-top), var(--bg));
+  background-size:
+    24px 24px,
+    100% 420px;
+  background-repeat: repeat, no-repeat;
+  background-position:
+    12px 12px,
+    0 0;
+}
+
 /* The AI controls' sliding gradient and sheen hold still in software because each of
    their frames redraws the page under them, the open Recent or Templates sheet included. */
 [data-render='software'] :is(.ai-glow, .ai-edge)::before,

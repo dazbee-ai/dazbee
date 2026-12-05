@@ -27,6 +27,7 @@ import {
   Me,
   type MemberRole,
   OpenedDesign,
+  ProjectSummary,
   type SaveBrandKit,
   type SaveTemplate,
   type SaveVersion,
@@ -44,6 +45,7 @@ import {
   UploadTicket,
   VersionSummary,
   WorkspaceSummary,
+  WorkspaceUsage,
 } from '@dazbee/schema'
 
 export class ApiFailure extends Error {
@@ -140,6 +142,18 @@ export const getWorkspace = cache((workspaceId: string) => call(WorkspaceSummary
 /** Renames the workspace. */
 export const updateWorkspace = (workspaceId: string, patch: UpdateWorkspace) =>
   call(WorkspaceSummary, workspaceRoot(workspaceId), { method: 'PATCH', body: patch })
+
+/** Member-facing AI allowance usage percentage for the workspace. */
+export const getWorkspaceUsage = cache((workspaceId: string) =>
+  call(WorkspaceUsage, `${workspaceRoot(workspaceId)}/usage`),
+)
+
+/** Lists projects of a brand filtered by archive state (`'false'` active by default). */
+export const listProjects = (workspaceId: string, brandId: string, archived: 'false' | 'true' | 'all' = 'false') =>
+  call(
+    ProjectSummary.array(),
+    `${brandRoot(workspaceId, brandId)}/projects${archived === 'false' ? '' : `?archived=${archived}`}`,
+  )
 
 export const listBrands = (workspaceId: string) => call(BrandSummary.array(), `${workspaceRoot(workspaceId)}/brands`)
 

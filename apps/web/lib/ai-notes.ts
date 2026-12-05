@@ -20,8 +20,10 @@ const StoredNote = z.object({
   feature: MyAiJob.shape.kind,
   workspaceId: z.string(),
   brandId: z.string(),
-  designId: z.string(),
+  designId: z.string().nullable(),
   designName: z.string(),
+  boardId: z.string().optional(),
+  boardName: z.string().optional(),
 })
 
 /** No notes, as the server draws the page and the page first hydrates. */
@@ -90,8 +92,8 @@ export function closeNotes(closing: (note: AiNoteView) => boolean) {
   setNotes(notes.filter((note) => !closing(note)))
 }
 
-/** What a note says of its design. */
-export function noteWords(t: Messages, note: Pick<AiNoteView, 'kind' | 'feature' | 'designName'>): string {
+/** What a note says of its design or board. */
+export function noteWords(t: Messages, note: Pick<AiNoteView, 'kind' | 'feature' | 'designName' | 'boardName'>): string {
   const w = t.aiNote
   const made = note.feature === 'resize' ? 'sizes' : note.feature === 'refine' ? 'change' : 'drafts'
   const said: Record<NoteKind, string> = {
@@ -100,7 +102,7 @@ export function noteWords(t: Messages, note: Pick<AiNoteView, 'kind' | 'feature'
     none: w.none,
     layers: w.layers,
   }
-  return format(said[note.kind], { name: note.designName })
+  return format(said[note.kind], { name: note.boardName || note.designName })
 }
 
 /** Tells the person's other tabs that a job started, which wakes their polls. */

@@ -287,8 +287,8 @@ describe('the glass utility', () => {
     ])
     expect([light.glass, light['glass-hover'], light['glass-pressed']]).toEqual([
       { rgb: [255, 255, 255], alpha: 0.6 },
-      { rgb: [26, 20, 32], alpha: 0.05 },
-      { rgb: [26, 20, 32], alpha: 0.08 },
+      { rgb: [27, 30, 28], alpha: 0.05 },
+      { rgb: [27, 30, 28], alpha: 0.08 },
     ])
   })
 })

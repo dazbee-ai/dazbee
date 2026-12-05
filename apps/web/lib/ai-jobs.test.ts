@@ -150,12 +150,35 @@ describe('pollJobs', () => {
     expect(started).toEqual([['j6']])
   })
 
-  it('gives no note for a job on no design, nor keeps polling for one', async () => {
+  it('gives no note for a job on no design or board, nor keeps polling for one', async () => {
     const { p, notes, tick } = poll([[job('img', { kind: 'image', designId: null, designName: null })], []])
     await settle()
     await tick()
     expect(p.polling()).toBe(false)
     expect(notes).toEqual([])
+  })
+
+  it('polls and notes a board job once it ends', async () => {
+    const boardJob = job('jb1', { designId: null, designName: null, boardId: 'b1', boardName: 'Summer Board' })
+    const boardEnded = ended('jb1', { designId: null, designName: null, boardId: 'b1', boardName: 'Summer Board' })
+    const { p, notes, tick } = poll([[boardJob], [boardEnded]])
+    await settle()
+    expect(p.polling()).toBe(true)
+    await tick()
+    expect(notes).toEqual([
+      {
+        jobId: 'jb1',
+        kind: 'ready',
+        feature: 'round',
+        workspaceId: 'w',
+        brandId: 'b',
+        designId: null,
+        designName: 'Summer Board',
+        boardId: 'b1',
+        boardName: 'Summer Board',
+      },
+    ])
+    expect(p.polling()).toBe(false)
   })
 })
 

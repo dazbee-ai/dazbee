@@ -20,11 +20,14 @@ import { FOCUS_RING, TOUCH_SQUARE } from './looks.ts'
 
 export function AiNote({
   openDesignId,
+  openBoardId,
   tell,
 }: {
   /** The design open in the editor, whose notes are told as its toast. */
   openDesignId?: string
-  /** Shows `text` as the editor's toast. */
+  /** The board open in the canvas, whose notes are told as its toast. */
+  openBoardId?: string
+  /** Shows `text` as the editor's or board's toast. */
   tell?: (text: string) => void
 }) {
   const t = useMessages()
@@ -51,61 +54,79 @@ export function AiNote({
     }
   }, [])
 
-  // Outside the editor, notes coming in or jobs starting while the page shows bring its designs and dots up to date.
+  // Outside the editor/board, notes coming in or jobs starting while the page shows bring its cards and dots up to date.
   const seen = useRef(changed)
   useEffect(() => {
     if (changed === seen.current) return
     seen.current = changed
-    if (openDesignId === undefined) router.refresh()
-  }, [changed, openDesignId, router])
+    if (openDesignId === undefined && openBoardId === undefined) router.refresh()
+  }, [changed, openDesignId, openBoardId, router])
 
-  // The open design's notes go to its toast.
+  // The open design's or board's notes go to its toast.
   useEffect(() => {
-    if (openDesignId === undefined) return
-    const own = shown.filter((n) => n.designId === openDesignId)
+    if (openDesignId === undefined && openBoardId === undefined) return
+    const matchesOpen = (n: (typeof shown)[number]) =>
+      (openDesignId !== undefined && n.designId === openDesignId) ||
+      (openBoardId !== undefined && n.boardId === openBoardId)
+    const own = shown.filter(matchesOpen)
     if (own.length === 0) return
     const said = own.filter((note) => note.kind !== 'layers').map((note) => noteWords(t, note))
     if (said.length > 0) tell?.(said.join(' · '))
-    closeNotes((note) => note.designId === openDesignId)
-  }, [shown, openDesignId, tell, t])
+    closeNotes(matchesOpen)
+  }, [shown, openDesignId, openBoardId, tell, t])
 
-  const showing = shown.filter((n) => n.designId !== openDesignId)
+  const showing = shown.filter(
+    (n) =>
+      (openDesignId === undefined || n.designId !== openDesignId) &&
+      (openBoardId === undefined || n.boardId !== openBoardId),
+  )
   if (showing.length === 0) return null
   return (
     <ul
       aria-label={t.aiNote.label}
       className="pointer-events-none fixed end-4 bottom-4 z-50 flex max-w-[min(26rem,calc(100vw-2rem))] flex-col gap-2"
     >
-      {showing.map((note) => (
-        <li
-          key={note.jobId}
-          role="status"
-          data-testid="ai-note"
-          className="toast-in pointer-events-auto flex min-h-10 items-center gap-2 rounded-card surface-frost py-1.5 ps-3.5 pe-1.5 text-small"
-        >
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{noteWords(t, note)}</span>
-          <Link
-            href={brandPath(note.workspaceId, note.brandId, 'designs', note.designId)}
-            prefetch={false}
-            onClick={() => closeNotes((n) => n.jobId === note.jobId)}
-            className={cn('shrink-0 rounded-row px-2.5 py-1 text-tiny font-semibold text-accent-text', FOCUS_RING)}
+      {showing.map((note) => {
+        const href = note.boardId
+          ? brandPath(note.workspaceId, note.brandId, 'boards', note.boardId)
+          : note.designId
+            ? brandPath(note.workspaceId, note.brandId, 'designs', note.designId)
+            : brandPath(note.workspaceId, note.brandId)
+        return (
+          <li
+            key={note.jobId}
+            role="status"
+            data-testid="ai-note"
+            className="toast-in pointer-events-auto flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-raised py-1.5 ps-4 pe-2 text-small shadow-panel"
           >
-            {t.aiNote.open}
-          </Link>
-          <button
-            type="button"
-            aria-label={t.aiNote.close}
-            onClick={() => closeNotes((n) => n.jobId === note.jobId)}
-            className={cn(
-              'grid size-7 shrink-0 cursor-pointer place-items-center rounded-row text-muted hover:bg-hover',
-              TOUCH_SQUARE,
-              FOCUS_RING,
-            )}
-          >
-            <XIcon size={14} aria-hidden />
-          </button>
-        </li>
-      ))}
+            <span className="size-2 shrink-0 rounded-full bg-accent" aria-hidden />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{noteWords(t, note)}</span>
+            <Link
+              href={href}
+              prefetch={false}
+              onClick={() => closeNotes((n) => n.jobId === note.jobId)}
+              className={cn(
+                'shrink-0 rounded-full px-2.5 py-1 text-tiny font-semibold text-accent-text hover:bg-hover',
+                FOCUS_RING,
+              )}
+            >
+              {t.aiNote.open}
+            </Link>
+            <button
+              type="button"
+              aria-label={t.aiNote.close}
+              onClick={() => closeNotes((n) => n.jobId === note.jobId)}
+              className={cn(
+                'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-hover hover:text-text',
+                TOUCH_SQUARE,
+                FOCUS_RING,
+              )}
+            >
+              <XIcon size={14} aria-hidden />
+            </button>
+          </li>
+        )
+      })}
     </ul>
   )
 }

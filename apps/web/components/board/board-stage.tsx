@@ -17,8 +17,13 @@ import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
 
 import { BoardOverlays } from './board-overlays.tsx'
 import { BoardPagesPill } from './board-pages-panel.tsx'
+import { BoardProgressPill } from './board-progress-pill.tsx'
 import { BoardToolRail } from './board-tool-rail.tsx'
 import { BoardTopBar } from './board-top-bar.tsx'
+import { NewRoundBar } from './new-round-bar.tsx'
+import { RefineOverlay } from './refine-overlay.tsx'
+import { ResizePanel } from './resize-panel.tsx'
+import { useBoardAi } from './use-board-ai.ts'
 import { useBoardController, withRemotePreviews } from './use-board-controller.ts'
 
 export function BoardStage({
@@ -58,6 +63,8 @@ export function BoardStage({
   const [commentDraft, setCommentDraft] = useState('')
   const [dragOver, setDragOver] = useState(false)
   const [aiNotice, setAiNotice] = useState<string | null>(null)
+  const [refineTakeId, setRefineTakeId] = useState<string | null>(null)
+  const [resizeTakeId, setResizeTakeId] = useState<string | null>(null)
 
   const handleRequestRefPicker = useCallback((world: Point) => {
     refDropWorldRef.current = world
@@ -77,9 +84,26 @@ export function BoardStage({
     onRequestRefPicker: handleRequestRefPicker,
   })
 
-  const { linkState, engineSnap, engineRef, canEdit, actions } = ctrl
+  const { linkState, engineSnap, engineRef, linkRef, canEdit, actions } = ctrl
   const activeContent = withRemotePreviews(linkState.content, linkState.remotePreviews)
+  const ai = useBoardAi({
+    workspaceId,
+    brandId,
+    boardId,
+    content: activeContent,
+    activePageId: engineSnap.pageId,
+    linkRef,
+    engineRef,
+  })
   const activePageItems = itemsOnPage(activeContent, engineSnap.pageId)
+  const refineTake = refineTakeId ? activeContent.takes[refineTakeId] : undefined
+  const resizeTake = resizeTakeId ? activeContent.takes[resizeTakeId] : undefined
+  const refiningActive = Boolean(
+    refineTakeId &&
+    ai.boardAi?.refines.some(
+      (ref) => ref.takeId === refineTakeId && !ref.resultAssetId && ai.activeJobs.some((j) => j.jobId === ref.jobId),
+    ),
+  )
   const pageEmpty =
     activePageItems.takes.length === 0 &&
     activePageItems.refs.length === 0 &&
@@ -179,6 +203,21 @@ export function BoardStage({
           onMoveSelectionToPage={actions.moveSelectionToPage}
           onToggleStar={actions.toggleStar}
           onDeleteSelection={actions.deleteSelection}
+          boardAi={ai.boardAi}
+          retryingTakeId={ai.retryingTakeId}
+          aiBusy={ai.aiBusy}
+          onTryAgain={(id) => void ai.handleTryAgain(id)}
+          onMoreLikeThis={(id) => void ai.handleMoreLikeThis(id)}
+          onOpenRefine={(id) => {
+            setResizeTakeId(null)
+            setRefineTakeId(id)
+          }}
+          onOpenResize={(id) => {
+            setRefineTakeId(null)
+            setResizeTakeId(id)
+          }}
+          onMakeEditable={() => {}}
+          onSelectVersion={ai.handleSelectVersion}
         />
 
         {ctrl.pendingCommentAt && canEdit && (
@@ -267,6 +306,49 @@ export function BoardStage({
           }}
         />
 
+        <BoardProgressPill jobs={ai.activeJobs} canEdit={canEdit} onStop={ai.handleStopJob} />
+
+        {canEdit && engineSnap.selectedIds.length === 0 && !refineTakeId && !resizeTakeId && (
+          <NewRoundBar
+            workspaceId={workspaceId}
+            brandId={brandId}
+            boardId={boardId}
+            activePageId={engineSnap.pageId}
+            onRoundStarted={(sectionId) => ai.kick(sectionId)}
+          />
+        )}
+
+        {canEdit && refineTakeId && refineTake && (
+          <RefineOverlay
+            workspaceId={workspaceId}
+            brandId={brandId}
+            boardId={boardId}
+            takeId={refineTakeId}
+            take={refineTake}
+            generating={refiningActive}
+            onSelectVersion={(assetId) => ai.handleSelectVersion(refineTakeId, assetId)}
+            onMakeNewTake={(assetId, versionNumber) => {
+              actions.makeNewTakeFromVersion(refineTakeId, assetId, versionNumber)
+              setRefineTakeId(null)
+            }}
+            onRefineStarted={() => ai.kick()}
+            onClose={() => setRefineTakeId(null)}
+          />
+        )}
+
+        {canEdit && resizeTakeId && resizeTake && (
+          <ResizePanel
+            workspaceId={workspaceId}
+            brandId={brandId}
+            boardId={boardId}
+            activePageId={engineSnap.pageId}
+            takeId={resizeTakeId}
+            take={resizeTake}
+            onResizeStarted={(sectionId) => ai.kick(sectionId)}
+            onClose={() => setResizeTakeId(null)}
+          />
+        )}
+
         <BoardPagesPill
           workspaceId={workspaceId}
           brandId={brandId}
@@ -301,12 +383,12 @@ export function BoardStage({
           </div>
         )}
 
-        {ctrl.toastError && (
+        {(ctrl.toastError || ai.aiError) && (
           <div
             role="alert"
             className="absolute inset-x-0 bottom-20 z-30 mx-auto w-fit rounded-full border border-danger/40 bg-bg px-4 py-1.5 text-small text-danger shadow-popover"
           >
-            {ctrl.toastError}
+            {ctrl.toastError ?? ai.aiError}
           </div>
         )}
 

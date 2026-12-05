@@ -5,12 +5,7 @@
 import * as Popover from '@radix-ui/react-popover'
 import { useState } from 'react'
 
-import {
-  type DesignCover,
-  isAiSize,
-  type ProjectSummary,
-  SIZE_LIMITS,
-} from '@dazbee/schema'
+import { type DesignCover, isAiSize, type ProjectSummary, SIZE_LIMITS } from '@dazbee/schema'
 
 import {
   ArrowLeftIcon,
@@ -68,9 +63,9 @@ export function HomeAttachPopover({
           type="button"
           aria-label={s.attach}
           data-testid="home-attach-button"
-          className="grid size-8 cursor-pointer place-items-center rounded-full border border-line bg-bg text-muted transition-colors hover:border-line-strong hover:text-text"
+          className="studio-btn grid size-[44px] shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
         >
-          <AttachmentIcon size={15} />
+          <AttachmentIcon size={18} />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -165,9 +160,7 @@ export function HomeTargetPopover({
   const s = t.home.studio
   const [open, setOpen] = useState(false)
 
-  const activeProject = selectedProjectId
-    ? (projects.find((item) => item.id === selectedProjectId) ?? null)
-    : null
+  const activeProject = selectedProjectId ? (projects.find((item) => item.id === selectedProjectId) ?? null) : null
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -175,15 +168,15 @@ export function HomeTargetPopover({
         <button
           type="button"
           data-testid="home-target-picker"
-          className="inline-flex h-8 max-w-[13rem] cursor-pointer items-center gap-1.5 rounded-full border border-line bg-bg px-3 text-small font-medium text-text transition-colors hover:border-line-strong"
+          className="studio-ghost inline-flex h-[44px] max-w-[168px] cursor-pointer items-center gap-[6px] rounded-full border border-line bg-transparent ps-[12px] pe-[10px] text-[13px] font-medium whitespace-nowrap text-text"
         >
           {activeProject ? (
-            <FolderIcon size={14} aria-hidden className="shrink-0 text-muted" />
+            <FolderIcon size={16} aria-hidden className="shrink-0 text-text" />
           ) : (
-            <PageIcon size={14} aria-hidden className="shrink-0 text-muted" />
+            <PageIcon size={16} aria-hidden className="shrink-0 text-text" />
           )}
           <span className="truncate">{activeProject ? activeProject.name : s.drafts}</span>
-          <CaretDownIcon size={11} aria-hidden className="shrink-0 text-subtle" />
+          <CaretDownIcon size={14} aria-hidden className="shrink-0 text-muted" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -238,15 +231,9 @@ export function HomeTargetPopover({
                       )}
                     >
                       <FolderIcon size={14} aria-hidden className="shrink-0 text-muted" />
-                      <span className="min-w-0 flex-1 truncate font-medium text-text">
-                        {proj.name}
-                      </span>
-                      <span className="font-mono text-caption text-subtle tabular-nums">
-                        {proj.designCount}
-                      </span>
-                      {picked && (
-                        <CheckIcon size={13} aria-hidden className="shrink-0 text-accent-text" />
-                      )}
+                      <span className="min-w-0 flex-1 truncate font-medium text-text">{proj.name}</span>
+                      <span className="font-mono text-caption text-subtle tabular-nums">{proj.designCount}</span>
+                      {picked && <CheckIcon size={13} aria-hidden className="shrink-0 text-accent-text" />}
                     </button>
                   )
                 })}
@@ -324,11 +311,11 @@ export function HomeSizePopover({
         <button
           type="button"
           data-testid="home-size-picker"
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-bg px-3 text-small font-medium text-text transition-colors hover:border-line-strong"
+          className="studio-ghost inline-flex h-[44px] cursor-pointer items-center gap-[6px] rounded-full border border-line bg-transparent ps-[12px] pe-[10px] text-[13px] font-medium whitespace-nowrap text-text"
         >
-          <FrameCornersIcon size={14} aria-hidden className="shrink-0 text-muted" />
+          <FrameCornersIcon size={16} aria-hidden className="shrink-0 text-text" />
           <span className="tabular-nums">{sizeButtonLabel}</span>
-          <CaretDownIcon size={11} aria-hidden className="shrink-0 text-subtle" />
+          <CaretDownIcon size={14} aria-hidden className="shrink-0 text-muted" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -360,9 +347,7 @@ export function HomeSizePopover({
                   <span
                     className={cn(
                       'grid size-4 shrink-0 place-items-center rounded-full border',
-                      picked
-                        ? 'border-accent bg-accent-solid text-on-accent'
-                        : 'border-line-strong',
+                      picked ? 'border-accent bg-accent-solid text-on-accent' : 'border-line-strong',
                     )}
                   >
                     {picked && <CheckIcon size={10} weight="bold" aria-hidden />}

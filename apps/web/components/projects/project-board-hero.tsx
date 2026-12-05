@@ -91,50 +91,44 @@ export function ProjectBoardHero({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <span className="font-mono text-caption text-accent-text">{eyebrow}</span>
-      <div className="canvas-dots relative min-h-[20rem] overflow-hidden rounded-[16px] border border-accent bg-surface p-4">
+    <div className="flex flex-col gap-[6px]">
+      <span className="px-[2px] text-[12px] font-semibold text-accent-text">{eyebrow}</span>
+      <div className="studio-board-bg relative min-h-[340px] overflow-hidden rounded-[14px] border-[1.5px] border-accent p-[20px] sm:min-h-[420px]">
         {previews.length > 0 ? (
-          <div className="grid grid-cols-1 gap-3 pb-12 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 pb-16 sm:grid-cols-2">
             {previews.map((section) => (
-              <div
-                key={section.id}
-                className="flex flex-col gap-2 rounded-[12px] border border-line bg-bg/75 p-2.5 backdrop-blur-[2px]"
-              >
-                <span className="truncate font-mono text-caption text-muted">
+              <div key={section.id} className="flex flex-col gap-[6px]">
+                <span className="truncate text-[11px] font-semibold text-text">
                   {format(h.sectionPrefix, { title: section.title })}
                 </span>
-                {section.takes.length > 0 ? (
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {section.takes.map(({ id, take }) => (
-                      <div
-                        key={id}
-                        className="aspect-[4/5] overflow-hidden rounded-[6px] bg-raised"
-                      >
-                        {take.assetId && (
-                          <img
-                            src={brandPath(workspaceId, brandId, 'assets', take.assetId, 'thumbnail')}
-                            alt=""
-                            loading="lazy"
-                            className="size-full object-cover"
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="h-14 rounded-[6px] border border-dashed border-line" />
-                )}
+                <div className="rounded-[12px] border border-line-strong bg-bg p-[10px]">
+                  {section.takes.length > 0 ? (
+                    <div className="grid grid-cols-4 gap-[8px]">
+                      {section.takes.map(({ id, take }) => (
+                        <div key={id} className="aspect-[4/5] overflow-hidden rounded-[6px] bg-surface">
+                          {take.assetId && (
+                            <img
+                              src={brandPath(workspaceId, brandId, 'assets', take.assetId, 'thumbnail')}
+                              alt=""
+                              loading="lazy"
+                              className="size-full object-cover"
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="h-[78px] rounded-[6px] border border-dashed border-line" />
+                  )}
+                </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="grid min-h-[16rem] place-items-center text-center">
+          <div className="grid min-h-[300px] place-items-center text-center sm:min-h-[380px]">
             <div className="flex flex-col items-center gap-2 text-muted">
               <SquaresFourIcon size={22} className="text-subtle" aria-hidden />
-              <p className="max-w-xs text-small">
-                {board ? h.boardPreviewEmpty : p.noBoardLine}
-              </p>
+              <p className="max-w-xs text-[13px]">{board ? h.boardPreviewEmpty : p.noBoardLine}</p>
             </div>
           </div>
         )}
@@ -145,20 +139,18 @@ export function ProjectBoardHero({
             data-testid="open-board-button"
             disabled={opening}
             onClick={() => void handleOpenBoard()}
-            className="absolute inset-e-4 bottom-4 inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-text px-4 text-small font-semibold text-bg shadow-panel transition-opacity hover:opacity-90 disabled:opacity-60"
+            className="studio-btn absolute inset-e-[16px] bottom-[16px] inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full bg-text px-[18px] text-[14px] font-semibold text-bg disabled:opacity-60"
           >
             <span>{opening ? h.openingBoard : h.openBoard}</span>
-            <CaretRightIcon size={13} weight="bold" aria-hidden className="rtl:-scale-x-100" />
+            <CaretRightIcon size={16} aria-hidden className="rtl:-scale-x-100" />
           </button>
         )}
       </div>
 
-      <div className="flex flex-col gap-0.5 pt-0.5">
-        <span className="text-label font-semibold text-text">{h.boardLabel}</span>
-        <span className="font-mono text-caption text-muted">
-          {board
-            ? format(h.boardChanged, { when: formatRelativeTime(locale, board.updatedAt) })
-            : p.eyebrow.noBoard}
+      <div className="flex flex-col px-[2px] leading-[1.3]">
+        <span className="text-[14px] font-medium text-text">{h.boardLabel}</span>
+        <span className="text-[13px] text-muted">
+          {board ? format(h.boardChanged, { when: formatRelativeTime(locale, board.updatedAt) }) : p.eyebrow.noBoard}
         </span>
       </div>
     </div>

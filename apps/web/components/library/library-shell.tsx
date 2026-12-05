@@ -36,7 +36,13 @@ export async function LibraryShell({
   place?: LibraryPlace
   children: ReactNode
 }) {
-  return <main className="mx-auto w-full min-w-0 max-w-[110rem] px-6 py-8 md:px-10">{children}</main>
+  return (
+    <div className="studio-hero-bg min-h-dvh w-full">
+      <main className="mx-auto w-full min-w-0 max-w-[1440px] px-5 pt-7 pb-12 sm:px-8 md:px-[40px] md:pt-[36px] md:pb-[48px]">
+        {children}
+      </main>
+    </div>
+  )
 }
 
 /**

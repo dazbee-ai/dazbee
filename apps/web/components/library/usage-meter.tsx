@@ -1,12 +1,14 @@
 'use client'
 
-// The Studio ruler usage meter in the sidebar footer: tick marks at 10% intervals, a cobalt fill
-// line and square slider handle showing whole-percent monthly AI allowance usage (never dollar cost).
+// The Studio usage meter in the sidebar footer (`mocks/01-home` & `mocks/04-board`):
+// Expanded: ruler ticks at 10% intervals + cobalt fill bar + square handle (`0%`..`100%`).
+// Compact (84px rail): 68×60px tile with 22×22px circular SVG progress ring + DM Mono percentage.
 import Link from 'next/link'
 
-import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+
+const RING_CIRCUMFERENCE = 2 * Math.PI * 8.5
 
 export function UsageMeter({
   percentUsed,
@@ -19,16 +21,34 @@ export function UsageMeter({
 }) {
   const t = useMessages()
   const clamped = Math.min(100, Math.max(0, Math.round(percentUsed)))
+  const shortPct = `${clamped}%`
 
   if (compact) {
+    const filled = Math.round((clamped / 100) * RING_CIRCUMFERENCE)
+    const rest = Math.ceil(RING_CIRCUMFERENCE)
     return (
       <Link
         href={href}
+        data-testid="usage-meter"
         aria-label={format(t.library.sidebar.usageAria, { n: clamped })}
         title={format(t.library.sidebar.percentUsed, { n: clamped })}
-        className="mx-auto grid size-11 place-items-center rounded-card bg-cur text-micro font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover"
+        className="studio-ghost flex h-[60px] w-[68px] flex-col items-center justify-center gap-[4px] rounded-[14px] text-muted"
       >
-        <span className="font-mono">{format(t.library.sidebar.percentUsed, { n: clamped }).split(' ')[0]}</span>
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+          <circle cx="11" cy="11" r="8.5" fill="none" stroke="var(--line)" strokeWidth="3" />
+          <circle
+            cx="11"
+            cy="11"
+            r="8.5"
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="3"
+            strokeDasharray={`${filled} ${rest}`}
+            transform="rotate(-90 11 11)"
+            strokeLinecap="round"
+          />
+        </svg>
+        <span className="font-mono text-[10px] leading-none tabular-nums">{shortPct}</span>
       </Link>
     )
   }
@@ -37,30 +57,28 @@ export function UsageMeter({
     <Link
       href={href}
       data-testid="usage-meter"
-      className={cn(
-        'mx-1 mb-2.5 flex flex-col gap-2 rounded-card bg-cur p-3 text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover',
-      )}
+      className="studio-ghost mx-[4px] mb-[10px] flex flex-col gap-[8px] rounded-[12px] bg-cur p-[12px] text-text"
     >
-      <div className="flex items-center justify-between text-small">
+      <div className="flex items-center justify-between text-[13px]">
         <span>{t.library.sidebar.usage}</span>
-        <span className="font-mono text-caption text-text">
+        <span className="font-mono text-[12px] text-text tabular-nums">
           {format(t.library.sidebar.percentUsed, { n: clamped })}
         </span>
       </div>
       <div
         role="img"
         aria-label={format(t.library.sidebar.usageAria, { n: clamped })}
-        className="relative mt-0.5 h-[22px]"
+        className="relative mt-[2px] h-[26px]"
       >
         <span
           aria-hidden
-          className="absolute inset-x-0 top-1 h-1.5"
+          className="absolute inset-x-0 top-[4px] h-[6px]"
           style={{
             backgroundImage: 'repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px 10%)',
             backgroundSize: '100% 6px',
           }}
         />
-        <span aria-hidden className="absolute inset-x-0 top-2.5 border-t border-line-strong" />
+        <span aria-hidden className="absolute inset-x-0 top-[10px] border-t border-line-strong" />
         <span
           aria-hidden
           className="absolute start-0 top-[9px] h-[3px] bg-accent transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]"
@@ -68,13 +86,13 @@ export function UsageMeter({
         />
         <span
           aria-hidden
-          className="absolute top-1.5 -ms-1 size-[9px] border-[1.5px] border-accent bg-bg transition-[inset-inline-start] duration-[var(--chrome)] ease-[var(--ease-out)]"
-          style={{ insetInlineStart: `${clamped}%` }}
+          className="absolute top-[6px] -ms-[4px] size-[9px] border-[1.5px] border-accent bg-bg transition-[inset-inline-start] duration-[var(--chrome)] ease-[var(--ease-out)]"
+          style={{ insetInlineStart: `clamp(4px, ${clamped}%, calc(100% - 5px))` }}
         />
-        <span aria-hidden className="absolute start-0 top-[13px] font-mono text-[9px] leading-none text-muted">
+        <span aria-hidden className="absolute start-0 top-[17px] font-mono text-[9px] leading-none text-muted">
           {t.library.sidebar.minPercent}
         </span>
-        <span aria-hidden className="absolute end-0 top-[13px] font-mono text-[9px] leading-none text-muted">
+        <span aria-hidden className="absolute end-0 top-[17px] font-mono text-[9px] leading-none text-muted">
           {t.library.sidebar.maxPercent}
         </span>
       </div>

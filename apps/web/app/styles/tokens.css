@@ -239,6 +239,7 @@
   --color-prompt-bg: var(--prompt-bg);
   --color-art-frame: var(--art-frame);
   --color-art-img: var(--art-img);
+  --color-hlc: var(--highlight-cell);
   --color-sel: var(--sel);
   --color-field: var(--field);
   --color-field-line: var(--field-line);

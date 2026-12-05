@@ -1,9 +1,9 @@
 'use client'
 
-// Studio Home shell (`mocks/01-home`): architectural rulers + dotted studio hero canvas,
-// top-end Create from scratch menu, optional `?made=1` celebration banner, cobalt PromptFrame,
-// unified HomeRecents grid, and NewProjectDialog.
-import { useState } from 'react'
+// Studio Home shell (`mocks/01-home`): full-bleed architectural rulers + dotted studio horizon
+// backdrop, top-end Create from scratch menu, optional `?made=1` celebration banner, cobalt
+// PromptFrame + 8 format slots, unified HomeRecents grid, and NewProjectDialog.
+import { useRef, useState } from 'react'
 
 import type { ProjectSummary, StoredBrandKit } from '@dazbee/schema'
 
@@ -13,6 +13,7 @@ import type { BriefSize } from '@/lib/brief.ts'
 
 import { CreateScratchMenu } from './create-scratch-menu.tsx'
 import { type HomeRecentEntry, HomeRecents } from './home-recents.tsx'
+import { HomeRulers } from './home-rulers.tsx'
 import { type HomeReferenceDesign, PromptFrame } from './prompt-frame.tsx'
 
 export function StudioHome({
@@ -36,10 +37,9 @@ export function StudioHome({
   justMade: boolean
   startBlank: (sizeId: BriefSize) => Promise<void>
 }) {
+  const hostRef = useRef<HTMLDivElement>(null)
   const [projects, setProjects] = useState(initialProjects)
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
-    initialProjects[0]?.id ?? null,
-  )
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(initialProjects[0]?.id ?? null)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
 
   const focusDraftPrompt = () => {
@@ -48,39 +48,13 @@ export function StudioHome({
   }
 
   return (
-    <div className="studio-hero-bg relative min-h-[calc(100dvh-2rem)] w-full">
-      {/* Subtle top & start architectural rulers */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 hidden h-5 border-b border-line/60 bg-bg/70 sm:block"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px 16px)',
-          backgroundSize: '16px 6px',
-          backgroundPosition: 'bottom',
-          backgroundRepeat: 'repeat-x',
-        }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 inset-s-0 hidden w-5 border-e border-line/60 bg-bg/70 sm:block"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(to bottom, var(--line-strong) 0 1px, transparent 1px 16px)',
-          backgroundSize: '6px 16px',
-          backgroundPosition: 'right',
-          backgroundRepeat: 'repeat-y',
-        }}
-      />
+    <div ref={hostRef} className="studio-hero-bg relative min-h-dvh w-full overflow-x-clip">
+      <HomeRulers hostRef={hostRef} />
 
-      <div className="relative mx-auto flex w-full max-w-[1220px] flex-col px-6 pt-8 pb-16 sm:ps-12 sm:pe-8 md:pt-10">
+      <div className="relative z-[5] mx-auto flex w-full max-w-[1440px] flex-col px-5 pt-8 pb-16 sm:px-8 md:px-[40px] md:pt-[36px] md:pb-[48px]">
         {/* Top-end Create from scratch button */}
-        <div className="flex justify-end pb-4">
-          <CreateScratchMenu
-            workspaceId={workspaceId}
-            brandId={brandId}
-            startBlank={startBlank}
-          />
+        <div className="flex justify-end pb-2">
+          <CreateScratchMenu workspaceId={workspaceId} brandId={brandId} startBlank={startBlank} />
         </div>
 
         {justMade && (

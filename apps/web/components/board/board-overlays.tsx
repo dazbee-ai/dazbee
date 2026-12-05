@@ -3,31 +3,24 @@
 // Thin DOM overlay synced 1:1 with the CanvasKit Board camera: section headers (inline rename),
 // take/ref eyebrows & captions & "Open design" badges, sticky note text & inline textarea editor,
 // threaded comments, live collaborator cursors scoped to the active page, and selection action bar.
-import Link from 'next/link'
 import { useRef, useState } from 'react'
 
 import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
 import { itemsOnPage, sectionBoxes } from '@dazbee/editor/board'
 import { type Camera, toScreen } from '@dazbee/editor/camera'
-import { type BoardContent, type BoardPageId, MAX_SECTION_TITLE, orderedBoardPages } from '@dazbee/schema'
+import { type BoardAi, type BoardContent, type BoardPageId, MAX_SECTION_TITLE, orderedBoardPages } from '@dazbee/schema'
 
-import {
-  ArrowUpRightIcon,
-  FilesIcon,
-  FrameCornersIcon,
-  StarIcon,
-  TrashIcon,
-  WarningCircleIcon,
-} from '@/components/ui/icons.tsx'
+import { FilesIcon, FrameCornersIcon, StackIcon, TrashIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuItem } from '@/components/ui/menu.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
-import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { BoardCommentsOverlay } from './board-comments-overlay.tsx'
+import { BoardTakeOverlays } from './board-take-overlays.tsx'
 import { collaboratorColour } from './board-top-bar.tsx'
+import { TakeActionBar } from './take-action-bar.tsx'
 
 export function BoardOverlays({
   workspaceId,
@@ -54,6 +47,15 @@ export function BoardOverlays({
   onMoveSelectionToPage,
   onToggleStar,
   onDeleteSelection,
+  boardAi,
+  retryingTakeId,
+  aiBusy,
+  onTryAgain,
+  onMoreLikeThis,
+  onOpenRefine,
+  onOpenResize,
+  onMakeEditable,
+  onSelectVersion,
 }: {
   workspaceId: string
   brandId: string
@@ -79,6 +81,15 @@ export function BoardOverlays({
   onMoveSelectionToPage: (targetPageId: BoardPageId) => void
   onToggleStar: (takeId: string) => void
   onDeleteSelection: () => void
+  boardAi: BoardAi | null
+  retryingTakeId: string | null
+  aiBusy: boolean
+  onTryAgain: (takeId: string) => void
+  onMoreLikeThis: (takeId: string) => void
+  onOpenRefine: (takeId: string) => void
+  onOpenResize: (takeId: string) => void
+  onMakeEditable: (takeIds: string[]) => void
+  onSelectVersion: (takeId: string, assetId: string) => void
 }) {
   const t = useMessages()
   const b = t.board
@@ -108,6 +119,10 @@ export function BoardOverlays({
   const singleTakeId =
     selectedIds.length === 1 && selectedIds[0] && content.takes[selectedIds[0]] ? selectedIds[0] : null
   const singleTake = singleTakeId ? content.takes[singleTakeId] : null
+  const selectedReadyTakeIds = selectedIds.filter((id) => {
+    const tk = content.takes[id]
+    return Boolean(tk && tk.state === 'ready' && tk.assetId)
+  })
   const hasMovableSelection = selectedIds.some((id) =>
     Boolean(content.takes[id] || content.refs[id] || content.notes[id] || content.sections[id]),
   )
@@ -161,74 +176,20 @@ export function BoardOverlays({
           )
         })}
 
-      {/* Take labels, waiting/failed overlays & "Open design" badges */}
-      {showLabels &&
-        shiftedPage.takes.map(([id, take]) => {
-          const tl = toScreen(camera, { x: take.x, y: take.y })
-          const sw = take.width * camera.zoom
-          const sh = take.height * camera.zoom
-          const selected = selectedIds.includes(id)
-          return (
-            <div
-              key={id}
-              style={{
-                transform: `translate3d(${Math.round(tl.x)}px, ${Math.round(tl.y)}px, 0)`,
-                width: Math.max(40, Math.round(sw)),
-              }}
-              className="pointer-events-none absolute inset-s-0 top-0"
-            >
-              <div
-                dir="auto"
-                className={cn(
-                  'absolute -top-5 inset-s-0 flex w-full items-center justify-between gap-1 font-mono text-[11px]',
-                  selected ? 'text-accent-text' : 'text-muted',
-                )}
-              >
-                <span className="truncate">{format(b.items.takeEyebrow, { w: take.width, h: take.height })}</span>
-                {take.starred && <StarIcon size={11} weight="fill" aria-hidden className="shrink-0 text-accent-text" />}
-              </div>
-
-              {(take.state === 'waiting' || take.state === 'running' || take.state === 'failed') && (
-                <div
-                  dir="auto"
-                  style={{ height: Math.max(40, Math.round(sh)) }}
-                  className="grid place-items-center px-3 text-center"
-                >
-                  {take.state === 'failed' ? (
-                    <div className="flex flex-col items-center gap-1.5 text-muted">
-                      <WarningCircleIcon size={18} aria-hidden />
-                      <span className="text-caption">{b.items.failed}</span>
-                    </div>
-                  ) : (
-                    <span className="animate-pulse font-mono text-caption text-muted">
-                      {take.state === 'running' ? b.items.arriving : b.items.waiting}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {take.designId && (
-                <Link
-                  href={brandPath(workspaceId, brandId, 'designs', take.designId)}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  style={{ top: Math.max(8, Math.round(sh - 34)) }}
-                  className="pointer-events-auto absolute inset-s-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-bg/92 px-2.5 py-1 text-caption font-semibold text-text shadow-panel backdrop-blur-sm transition-colors hover:bg-text hover:text-bg"
-                >
-                  <span>{b.items.openDesign}</span>
-                  <ArrowUpRightIcon size={11} aria-hidden />
-                </Link>
-              )}
-
-              <div
-                dir="auto"
-                style={{ marginTop: Math.round(sh) + 6 }}
-                className="truncate text-caption font-semibold text-text"
-              >
-                {take.name}
-              </div>
-            </div>
-          )
-        })}
+      {/* Take labels, version badges, waiting/arriving/failed overlays & "Open design" badges */}
+      {showLabels && (
+        <BoardTakeOverlays
+          workspaceId={workspaceId}
+          brandId={brandId}
+          takes={shiftedPage.takes}
+          camera={camera}
+          selectedIds={selectedIds}
+          boardAi={boardAi}
+          canEdit={canEdit}
+          retryingTakeId={retryingTakeId}
+          onTryAgain={onTryAgain}
+        />
+      )}
 
       {/* Ref labels */}
       {showLabels &&
@@ -366,77 +327,99 @@ export function BoardOverlays({
           )
         })}
 
-      {/* Selection floating action bar (editors only) */}
-      {canEdit && selectedIds.length > 0 && (
-        <div
-          dir="auto"
-          data-testid="board-selection-bar"
-          onPointerDown={(event) => event.stopPropagation()}
-          className="pointer-events-auto absolute bottom-16 start-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-line-strong bg-bg/96 px-2 py-1.5 shadow-popover backdrop-blur-md"
-        >
-          <span className="px-2 font-mono text-caption text-muted tabular-nums">
-            {format(b.selection.count, { n: selectedIds.length })}
-          </span>
-
-          {singleTake && singleTakeId && (
-            <button
-              type="button"
-              onClick={() => onToggleStar(singleTakeId)}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-text hover:bg-hover"
-            >
-              <StarIcon
-                size={14}
-                weight={singleTake.starred ? 'fill' : 'regular'}
-                aria-hidden
-                className={singleTake.starred ? 'text-accent-text' : 'text-muted'}
-              />
-              <span>{singleTake.starred ? b.selection.unstar : b.selection.star}</span>
-            </button>
-          )}
-
-          {hasMovableSelection && (
-            <button
-              type="button"
-              onClick={onGroupInSection}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-text hover:bg-hover"
-            >
-              <FrameCornersIcon size={14} aria-hidden className="text-muted" />
-              <span>{b.selection.groupSection}</span>
-            </button>
-          )}
-
-          {hasMovableSelection && otherPages.length > 0 && (
-            <Menu
-              open={moveMenuOpen}
-              onOpenChange={setMoveMenuOpen}
-              label={b.selection.moveToPage}
-              place={{ side: 'top', align: 'center', sideOffset: 8 }}
-              trigger={
-                <button
-                  type="button"
-                  data-testid="board-move-to-page"
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-text hover:bg-hover"
-                >
-                  <FilesIcon size={14} aria-hidden className="text-muted" />
-                  <span>{b.selection.moveToPage}</span>
-                </button>
-              }
-            >
-              {otherPages.map((target) => (
-                <MenuItem key={target.id} label={target.page.name} onSelect={() => onMoveSelectionToPage(target.id)} />
-              ))}
-            </Menu>
-          )}
-
-          <button
-            type="button"
-            onClick={onDeleteSelection}
-            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-danger hover:bg-hover"
+      {/* Floating action bar: TakeActionBar for a single selected Take, else multi/item selection bar */}
+      {canEdit && singleTake && singleTakeId ? (
+        <TakeActionBar
+          workspaceId={workspaceId}
+          brandId={brandId}
+          takeId={singleTakeId}
+          take={singleTake}
+          otherPages={otherPages}
+          busy={aiBusy}
+          onMoreLikeThis={onMoreLikeThis}
+          onOpenRefine={onOpenRefine}
+          onOpenResize={onOpenResize}
+          onMakeEditable={onMakeEditable}
+          onSelectVersion={onSelectVersion}
+          onToggleStar={onToggleStar}
+          onGroupInSection={onGroupInSection}
+          onMoveToPage={onMoveSelectionToPage}
+          onDelete={onDeleteSelection}
+        />
+      ) : (
+        canEdit &&
+        selectedIds.length > 0 && (
+          <div
+            dir="auto"
+            data-testid="board-selection-bar"
+            onPointerDown={(event) => event.stopPropagation()}
+            className="pointer-events-auto absolute bottom-20 start-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-line-strong bg-bg/96 px-2 py-1.5 shadow-popover backdrop-blur-md"
           >
-            <TrashIcon size={14} aria-hidden />
-            <span>{b.selection.delete}</span>
-          </button>
-        </div>
+            <span className="px-2 font-mono text-caption text-muted tabular-nums">
+              {format(b.selection.count, { n: selectedIds.length })}
+            </span>
+
+            {selectedReadyTakeIds.length > 0 && (
+              <button
+                type="button"
+                disabled={aiBusy}
+                data-testid="selection-make-editable"
+                onClick={() => onMakeEditable(selectedReadyTakeIds)}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-text hover:bg-hover disabled:opacity-50"
+              >
+                <StackIcon size={14} aria-hidden className="text-muted" />
+                <span>{b.ai.makeEditable}</span>
+              </button>
+            )}
+
+            {hasMovableSelection && (
+              <button
+                type="button"
+                onClick={onGroupInSection}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-text hover:bg-hover"
+              >
+                <FrameCornersIcon size={14} aria-hidden className="text-muted" />
+                <span>{b.selection.groupSection}</span>
+              </button>
+            )}
+
+            {hasMovableSelection && otherPages.length > 0 && (
+              <Menu
+                open={moveMenuOpen}
+                onOpenChange={setMoveMenuOpen}
+                label={b.selection.moveToPage}
+                place={{ side: 'top', align: 'center', sideOffset: 8 }}
+                trigger={
+                  <button
+                    type="button"
+                    data-testid="board-move-to-page"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-text hover:bg-hover"
+                  >
+                    <FilesIcon size={14} aria-hidden className="text-muted" />
+                    <span>{b.selection.moveToPage}</span>
+                  </button>
+                }
+              >
+                {otherPages.map((target) => (
+                  <MenuItem
+                    key={target.id}
+                    label={target.page.name}
+                    onSelect={() => onMoveSelectionToPage(target.id)}
+                  />
+                ))}
+              </Menu>
+            )}
+
+            <button
+              type="button"
+              onClick={onDeleteSelection}
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-danger hover:bg-hover"
+            >
+              <TrashIcon size={14} aria-hidden />
+              <span>{b.selection.delete}</span>
+            </button>
+          </div>
+        )
       )}
     </div>
   )

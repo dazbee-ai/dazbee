@@ -145,6 +145,39 @@ export function createBoardActions({
       ])
     },
 
+    makeNewTakeFromVersion: (sourceTakeId: string, assetId: string, versionNumber: number) => {
+      const content = linkRef.current?.state().content
+      const source = content?.takes[sourceTakeId]
+      if (!content || !source) return
+      const newId = crypto.randomUUID()
+      const displayW = Math.max(120, Math.min(340, Math.round(source.width)))
+      const x = Math.round(source.x + displayW + 28)
+      const name = `${source.name} v${versionNumber}`.slice(0, 120)
+      const sent = linkRef.current?.edit([
+        ...materializePagesChanges(content),
+        {
+          op: 'create',
+          part: 'take',
+          id: newId,
+          record: {
+            name,
+            x,
+            y: Math.round(source.y),
+            width: source.width,
+            height: source.height,
+            order: nextBoardOrder(content.takes),
+            pageId: source.pageId ?? pageIdRef.current,
+            ...(source.sectionId ? { sectionId: source.sectionId } : {}),
+            state: 'ready',
+            assetId,
+            versions: [{ assetId, createdAt: new Date().toISOString() }],
+            ...(source.prompt ? { prompt: source.prompt } : {}),
+          },
+        },
+      ])
+      if (sent !== null && sent !== undefined) engineRef.current?.setSelected([newId])
+    },
+
     deleteSelection: () => {
       const content = linkRef.current?.state().content
       const selectedIds = engineRef.current?.snapshot().selectedIds ?? []

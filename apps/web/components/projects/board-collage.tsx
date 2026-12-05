@@ -1,7 +1,7 @@
 'use client'
 
-// Reusable 2×2 collage frame for Board previews on Projects, Drafts, and Home Recents cards.
-// Shows up to four asset thumbnails from the board, or a calm dashed frame when no board exists yet.
+// Reusable 2×2 collage frame for Board previews (`mocks/01-home`, `02-projects`, `03-project-page`):
+// 14px outer radius, 10px padding, 4px grid gap, 6px inner tile radius, and dashed empty state.
 import { SquaresFourIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -12,7 +12,7 @@ export function BoardCollage({
   assetIds,
   hasBoard = true,
   emptyLabel,
-  aspectClass = 'aspect-[1.28]',
+  aspectClass = 'h-[270px]',
   className,
 }: {
   workspaceId: string
@@ -29,14 +29,14 @@ export function BoardCollage({
     return (
       <div
         className={cn(
-          'grid place-items-center rounded-[14px] border border-dashed border-line-strong bg-surface/40 px-6 text-center transition-colors duration-[var(--chrome-fast)]',
+          'grid place-items-center rounded-[14px] border border-dashed border-line-strong bg-bg px-6 text-center',
           aspectClass,
           className,
         )}
       >
-        <div className="flex flex-col items-center gap-2.5 text-muted">
-          <SquaresFourIcon size={20} className="text-subtle" aria-hidden />
-          <span className="max-w-[16rem] text-small leading-snug">{emptyLabel}</span>
+        <div className="flex flex-col items-center gap-[8px] text-muted">
+          <SquaresFourIcon size={22} aria-hidden />
+          <span className="max-w-[16rem] text-[13px] leading-snug">{emptyLabel}</span>
         </div>
       </div>
     )
@@ -45,25 +45,25 @@ export function BoardCollage({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-[14px] border border-line bg-surface p-2 transition-colors duration-[var(--chrome-fast)]',
+        'relative overflow-hidden rounded-[14px] border border-surface bg-surface p-[10px]',
         aspectClass,
         className,
       )}
     >
       <div
         className={cn(
-          'grid size-full gap-2',
+          'grid size-full gap-[4px]',
           shown.length === 1 ? 'grid-cols-1 grid-rows-1' : 'grid-cols-2',
           shown.length > 2 && 'grid-rows-2',
         )}
       >
         {shown.map((assetId) => (
-          <div key={assetId} className="relative overflow-hidden rounded-[8px] bg-raised">
+          <div key={assetId} className="relative min-h-0 overflow-hidden rounded-[6px] bg-raised">
             <img
               src={brandPath(workspaceId, brandId, 'assets', assetId, 'thumbnail')}
               alt=""
               loading="lazy"
-              className="size-full object-cover transition-transform duration-[var(--chrome)] ease-[var(--ease-out)] group-hover:scale-[1.03]"
+              className="size-full object-cover"
             />
           </div>
         ))}

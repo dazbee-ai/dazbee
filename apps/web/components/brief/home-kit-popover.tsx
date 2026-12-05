@@ -6,12 +6,7 @@ import * as Popover from '@radix-ui/react-popover'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import {
-  EMPTY_BRAND_KIT,
-  inBrandRoleOrder,
-  type KitPicks,
-  type StoredBrandKit,
-} from '@dazbee/schema'
+import { EMPTY_BRAND_KIT, inBrandRoleOrder, type KitPicks, type StoredBrandKit } from '@dazbee/schema'
 
 import { kitEntryName } from '@/components/brand-kit/kit-names.ts'
 import { useBrandKit } from '@/components/brand-kit/use-brand-kit.ts'
@@ -26,17 +21,9 @@ export interface HomeKitState {
   picks: KitPicks | null
 }
 
-export function useHomeKitState(
-  workspaceId: string,
-  brandId: string,
-  initialKit: StoredBrandKit | null,
-) {
+export function useHomeKitState(workspaceId: string, brandId: string, initialKit: StoredBrandKit | null) {
   const kit = useBrandKit(workspaceId, brandId, initialKit) ?? initialKit ?? EMPTY_BRAND_KIT
-  const kitEmpty =
-    kit.colors.length === 0 &&
-    kit.fonts.length === 0 &&
-    !kit.logoAssetId &&
-    !kit.voice.trim()
+  const kitEmpty = kit.colors.length === 0 && kit.fonts.length === 0 && !kit.logoAssetId && !kit.voice.trim()
 
   const [kitChoice, setKitChoice] = useState<boolean | null>(null)
   const [offColors, setOffColors] = useState(() => new Set<string>())
@@ -119,10 +106,8 @@ export function HomeKitPopover({
           type="button"
           data-testid="home-kit-button"
           className={cn(
-            'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-small font-medium transition-colors',
-            useKit && !kitEmpty
-              ? 'border-line-strong bg-bg text-text hover:border-text'
-              : 'border-line bg-bg text-muted hover:border-line-strong hover:text-text',
+            'studio-ghost inline-flex h-[44px] shrink-0 cursor-pointer items-center gap-[6px] rounded-full border px-[11px] text-[13px] font-medium whitespace-nowrap',
+            useKit && !kitEmpty ? 'border-line-strong bg-bg text-text' : 'border-line bg-bg text-muted',
           )}
         >
           {ring && useKit ? (
@@ -160,9 +145,7 @@ export function HomeKitPopover({
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2 px-1">
                 <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="shrink-0 text-small font-semibold text-text">
-                    {t.home.brandKit}
-                  </span>
+                  <span className="shrink-0 text-small font-semibold text-text">{t.home.brandKit}</span>
                   <span className="truncate text-caption text-muted">{brandName}</span>
                 </span>
                 <button

@@ -183,14 +183,11 @@ export function ProjectView({
     setMovingId(draft.id)
     setActionError(null)
     try {
-      const response = await fetch(
-        brandPath(workspaceId, brandId, 'designs', draft.id, 'data'),
-        {
-          method: 'PATCH',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ projectId: project.id }),
-        },
-      )
+      const response = await fetch(brandPath(workspaceId, brandId, 'designs', draft.id, 'data'), {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ projectId: project.id }),
+      })
       await readJson(response)
       setDrafts((prev) => prev.filter((item) => item.id !== draft.id))
       setDesigns((prev) => [{ ...draft, projectId: project.id }, ...prev])
@@ -207,13 +204,12 @@ export function ProjectView({
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
         <nav aria-label={h.breadcrumb} className="flex items-center gap-2 text-small text-muted">
-          <Link
-            href={projectsPath(workspaceId, brandId)}
-            className="transition-colors hover:text-text"
-          >
+          <Link href={projectsPath(workspaceId, brandId)} className="transition-colors hover:text-text">
             {h.breadcrumb}
           </Link>
-          <span aria-hidden className="text-subtle">/</span>
+          <span aria-hidden className="text-subtle">
+            /
+          </span>
           <span className="truncate font-medium text-text">{project.name}</span>
         </nav>
 
@@ -248,17 +244,20 @@ export function ProjectView({
               </form>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="font-display text-[32px] font-semibold tracking-[-0.02em] text-text">
+                <h1
+                  className="font-display text-[32px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[40px] sm:leading-[46px]"
+                  style={{ fontStretch: '96%' }}
+                >
                   {project.name}
                 </h1>
                 {project.archivedAt && (
-                  <span className="rounded-full border border-line-strong bg-surface px-2.5 py-0.5 font-mono text-caption text-muted">
+                  <span className="rounded-full border border-line-strong bg-surface px-2.5 py-0.5 font-mono text-[12px] text-muted">
                     {h.archivedBadge}
                   </span>
                 )}
               </div>
             )}
-            <p className="mt-1 font-mono text-caption text-muted tabular-nums">
+            <p className="mt-[6px] font-mono text-[12px] text-muted tabular-nums">
               {format(h.metaLine, {
                 designs: designCount(locale, t, designs.length),
                 boards: counted(locale, p.boardCount, project.boardId ? 1 : 0),
@@ -268,13 +267,13 @@ export function ProjectView({
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-[8px]">
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-bg px-3.5 text-small font-medium text-text transition-colors hover:border-text hover:bg-hover"
+              className="studio-ghost inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border border-line bg-transparent ps-[14px] pe-[14px] text-[13px] font-medium whitespace-nowrap text-text"
             >
-              {copied ? <CheckIcon size={14} aria-hidden /> : <ShareFatIcon size={14} aria-hidden />}
+              {copied ? <CheckIcon size={16} aria-hidden /> : <ShareFatIcon size={16} aria-hidden />}
               <span>{copied ? h.copied : h.share}</span>
             </button>
 
@@ -289,9 +288,9 @@ export function ProjectView({
                     type="button"
                     aria-label={h.more}
                     data-testid="project-more-menu"
-                    className="grid size-9 cursor-pointer place-items-center rounded-full border border-line-strong bg-bg text-muted transition-colors hover:border-text hover:bg-hover hover:text-text"
+                    className="studio-btn grid size-[44px] cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
                   >
-                    <DotsThreeIcon size={16} />
+                    <DotsThreeIcon size={18} />
                   </button>
                 }
               >
@@ -317,11 +316,7 @@ export function ProjectView({
                   </span>
                 </MenuItem>
                 <MenuDivider />
-                <MenuItem
-                  label={h.delete}
-                  danger
-                  onSelect={() => void handleDeleteProject()}
-                >
+                <MenuItem label={h.delete} danger onSelect={() => void handleDeleteProject()}>
                   <span className="flex items-center gap-2">
                     <TrashIcon size={14} aria-hidden />
                     <span>{h.delete}</span>
@@ -339,7 +334,7 @@ export function ProjectView({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 items-start gap-[24px] lg:grid-cols-[minmax(0,1fr)_360px]">
         <ProjectBoardHero
           workspaceId={workspaceId}
           brandId={brandId}
@@ -348,15 +343,15 @@ export function ProjectView({
           canEdit={canEdit}
         />
 
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-[16px]">
           <section
             aria-labelledby="project-brief-heading"
-            className="flex flex-col gap-3 rounded-[14px] border border-line bg-surface p-4"
+            className="flex flex-col gap-[10px] rounded-[20px] border border-line-strong bg-bg px-[20px] py-[18px]"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-text">
-                <TextLinesIcon size={15} aria-hidden className="text-muted" />
-                <h2 id="project-brief-heading" className="text-small font-semibold">
+              <div className="flex items-center gap-[8px] text-text">
+                <TextLinesIcon size={16} aria-hidden />
+                <h2 id="project-brief-heading" className="text-[14px] font-semibold">
                   {h.brief}
                 </h2>
               </div>
@@ -368,7 +363,7 @@ export function ProjectView({
                     setBriefDraft(project.brief)
                     setEditingBrief(true)
                   }}
-                  className="cursor-pointer text-small font-medium text-muted transition-colors hover:text-text"
+                  className="cursor-pointer text-[13px] font-semibold text-text hover:text-accent-text"
                 >
                   {h.edit}
                 </button>
@@ -410,9 +405,7 @@ export function ProjectView({
                 </div>
               </div>
             ) : project.brief.trim() ? (
-              <p className="whitespace-pre-wrap text-small leading-relaxed text-text">
-                {project.brief}
-              </p>
+              <p className="whitespace-pre-wrap text-small leading-relaxed text-text">{project.brief}</p>
             ) : (
               <p className="text-small text-muted">{h.noBrief}</p>
             )}
@@ -459,9 +452,7 @@ export function ProjectView({
                   className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-line-strong bg-surface/40 text-muted transition-colors hover:border-accent hover:text-text"
                 >
                   <PlusIcon size={16} aria-hidden />
-                  <span className="text-caption font-medium">
-                    {uploadingRef ? p.dialog.uploading : h.addRef}
-                  </span>
+                  <span className="text-caption font-medium">{uploadingRef ? p.dialog.uploading : h.addRef}</span>
                   <input
                     ref={refInput}
                     id="project-add-ref"
@@ -477,9 +468,7 @@ export function ProjectView({
               )}
             </div>
 
-            {project.attachmentAssetIds.length === 0 && !canEdit && (
-              <p className="text-small text-muted">{h.noRefs}</p>
-            )}
+            {project.attachmentAssetIds.length === 0 && !canEdit && <p className="text-small text-muted">{h.noRefs}</p>}
           </section>
         </div>
       </div>

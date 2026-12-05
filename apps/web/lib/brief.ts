@@ -21,14 +21,14 @@ export type BriefSize = (typeof BRIEF_SIZES)[number]
 
 /** The 8 proportional format slots shown under the Studio Home prompt frame (all AI-compatible 1:3..3:1). */
 export const STUDIO_FORMATS = [
-  { id: 'social', width: 1080, height: 1350, previewW: 54, previewH: 68 },
-  { id: 'ad', width: 1080, height: 1080, previewW: 60, previewH: 60 },
-  { id: 'video', width: 1920, height: 1080, previewW: 72, previewH: 41 },
-  { id: 'story', width: 1080, height: 1920, previewW: 36, previewH: 64 },
-  { id: 'email', width: 600, height: 900, previewW: 42, previewH: 63 },
-  { id: 'banner', width: 1200, height: 400, previewW: 76, previewH: 26 },
-  { id: 'thumbnail', width: 1280, height: 720, previewW: 68, previewH: 38 },
-  { id: 'print', width: 1240, height: 1754, previewW: 46, previewH: 65 },
+  { id: 'social', width: 1080, height: 1350, previewW: 80, previewH: 100 },
+  { id: 'ad', width: 1080, height: 1080, previewW: 100, previewH: 100 },
+  { id: 'video', width: 1920, height: 1080, previewW: 116, previewH: 65 },
+  { id: 'story', width: 1080, height: 1920, previewW: 56, previewH: 100 },
+  { id: 'email', width: 600, height: 900, previewW: 56, previewH: 100 },
+  { id: 'banner', width: 1200, height: 400, previewW: 116, previewH: 38 },
+  { id: 'thumbnail', width: 1280, height: 720, previewW: 116, previewH: 65 },
+  { id: 'print', width: 1240, height: 1754, previewW: 71, previewH: 100 },
 ] as const
 
 export type StudioFormatId = (typeof STUDIO_FORMATS)[number]['id']

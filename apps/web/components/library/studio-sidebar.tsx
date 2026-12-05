@@ -1,8 +1,8 @@
 'use client'
 
-// The collapsible Studio navigation sidebar (248px expanded ↔ 84px icon rail): Dazbee mark, quick
-// search jump, fold toggle, brand/workspace switcher, exact 4 brand nav links (Home, Projects,
-// Templates, Brand kit), active brand projects list, ruler Usage meter, and User + Settings footer.
+// The collapsible Studio navigation sidebar (`mocks/01-home` 248px expanded ↔ `mocks/04-board` 84px
+// labeled icon rail): Dazbee mark (unfolds rail on click), quick search jump, fold toggle,
+// brand/workspace switcher, 4 brand nav links, active brand projects, Usage meter, and User/Settings.
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useId, useMemo, useState } from 'react'
@@ -17,7 +17,6 @@ import {
   MagnifyingGlassIcon,
   PaletteIcon,
   SidebarCollapseIcon,
-  SidebarExpandIcon,
   SignOutIcon,
   SquaresFourIcon,
   XIcon,
@@ -81,11 +80,22 @@ export function StudioSidebar({
 
   useEffect(() => {
     if (defaultCollapsed) return
-    try {
-      setFolded(localStorage.getItem(FOLD_KEY) === '1')
-    } catch {
-      // Storage unavailable.
+    const sync = () => {
+      try {
+        const stored = localStorage.getItem(FOLD_KEY)
+        if (stored === '1' || stored === '0') {
+          setFolded(stored === '1')
+        } else {
+          setFolded(window.innerWidth < 1024)
+        }
+      } catch {
+        setFolded(window.innerWidth < 1024)
+      }
     }
+    sync()
+    const mq = window.matchMedia('(max-width: 1023px)')
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
   }, [defaultCollapsed])
 
   const toggleFold = () => {
@@ -172,101 +182,98 @@ export function StudioSidebar({
         folded ? 'w-[84px]' : 'w-[248px]',
       )}
     >
-      <div className="flex h-full flex-col gap-0.5 px-3 py-3.5">
-        <div className={cn('flex h-11 items-center gap-2', folded ? 'justify-center px-0' : 'ps-2.5')}>
-          <Link
-            href={homeHref}
-            aria-label={t.app.name}
-            className={cn('flex items-center gap-2.5 rounded-card', folded ? 'justify-center' : 'min-w-0 flex-1')}
-          >
-            <DazbeeMark size={18} />
-            {!folded && (
-              <span className="truncate text-[17px] font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
-            )}
-          </Link>
-          {!folded && (
-            <>
-              <div ref={searchMenu.box} className="relative">
-                <button
-                  ref={searchMenu.button}
-                  type="button"
-                  aria-label={t.library.sidebar.search}
-                  aria-expanded={searchOpen}
-                  onClick={() => setSearchOpen((o) => !o)}
-                  className="grid size-10 cursor-pointer place-items-center rounded-card text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text"
-                >
-                  <MagnifyingGlassIcon size={18} aria-hidden />
-                </button>
-                {searchOpen && (
-                  <div className="pop-in-start absolute start-0 top-full z-50 mt-2 w-72 rounded-card border border-line-strong bg-raised p-2 shadow-panel">
-                    <div className="flex items-center gap-2 rounded-row border border-line bg-bg px-2.5 py-1.5">
-                      <MagnifyingGlassIcon size={15} aria-hidden className="shrink-0 text-muted" />
-                      <input
-                        id={searchInputId}
-                        name="sidebar-search"
-                        type="search"
-                        autoFocus
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder={t.library.sidebar.searchPlaceholder}
-                        className="w-full bg-transparent text-small text-text outline-none placeholder:text-muted"
-                      />
-                      {query && (
-                        <button
-                          type="button"
-                          aria-label={t.aiNote.close}
-                          onClick={() => setQuery('')}
-                          className="cursor-pointer text-muted hover:text-text"
-                        >
-                          <XIcon size={14} aria-hidden />
-                        </button>
-                      )}
-                    </div>
-                    <div className="mt-1.5 flex max-h-64 flex-col gap-0.5 overflow-y-auto">
-                      {searchResults.length === 0 ? (
-                        <p className="px-2 py-3 text-center text-tiny text-muted">{t.library.sidebar.noMatches}</p>
-                      ) : (
-                        searchResults.map((item) => (
-                          <Link
-                            key={item.id}
-                            href={item.href}
-                            onClick={() => {
-                              setSearchOpen(false)
-                              setQuery('')
-                            }}
-                            className="truncate rounded-row px-2.5 py-2 text-small text-text transition-colors hover:bg-hover"
-                          >
-                            {item.label}
-                          </Link>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                aria-label={t.library.sidebar.fold}
-                onClick={toggleFold}
-                data-testid="sidebar-fold"
-                className="grid size-10 cursor-pointer place-items-center rounded-card text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text"
-              >
-                <SidebarCollapseIcon size={18} aria-hidden className="rtl:-scale-x-100" />
-              </button>
-            </>
-          )}
-        </div>
-
-        {folded && (
+      <div
+        className={cn(
+          'flex h-full flex-col',
+          folded ? 'items-center gap-[4px] px-0 py-[14px]' : 'gap-[2px] px-[12px] py-[14px]',
+        )}
+      >
+        {/* Brand mark + search / fold */}
+        {folded ? (
           <button
             type="button"
             aria-label={t.library.sidebar.unfold}
+            title={t.library.sidebar.unfold}
             onClick={toggleFold}
             data-testid="sidebar-unfold"
-            className="mx-auto mt-1 grid size-10 cursor-pointer place-items-center rounded-card text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text"
+            className="studio-ghost grid h-[44px] w-[52px] shrink-0 cursor-pointer place-items-center rounded-[12px]"
           >
-            <SidebarExpandIcon size={18} aria-hidden className="rtl:-scale-x-100" />
+            <DazbeeMark size={22} />
           </button>
+        ) : (
+          <div className="flex h-[44px] shrink-0 items-center gap-[10px] ps-[10px]">
+            <Link href={homeHref} aria-label={t.app.name} className="flex min-w-0 flex-1 items-center gap-[10px]">
+              <DazbeeMark size={18} />
+              <span className="truncate text-[17px] font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
+            </Link>
+            <div ref={searchMenu.box} className="relative">
+              <button
+                ref={searchMenu.button}
+                type="button"
+                aria-label={t.library.sidebar.search}
+                aria-expanded={searchOpen}
+                onClick={() => setSearchOpen((o) => !o)}
+                className="studio-ghost grid h-[44px] w-[40px] cursor-pointer place-items-center rounded-[12px] text-muted"
+              >
+                <MagnifyingGlassIcon size={18} aria-hidden />
+              </button>
+              {searchOpen && (
+                <div className="pop-in-start absolute start-0 top-full z-50 mt-2 w-[280px] rounded-[14px] border border-line-strong bg-raised p-2 shadow-panel">
+                  <div className="flex items-center gap-2 rounded-[10px] border border-line bg-bg px-2.5 py-2">
+                    <MagnifyingGlassIcon size={15} aria-hidden className="shrink-0 text-muted" />
+                    <input
+                      id={searchInputId}
+                      name="sidebar-search"
+                      type="search"
+                      autoFocus
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      placeholder={t.library.sidebar.searchPlaceholder}
+                      className="w-full bg-transparent text-[13px] text-text outline-none placeholder:text-muted"
+                    />
+                    {query && (
+                      <button
+                        type="button"
+                        aria-label={t.aiNote.close}
+                        onClick={() => setQuery('')}
+                        className="cursor-pointer text-muted hover:text-text"
+                      >
+                        <XIcon size={14} aria-hidden />
+                      </button>
+                    )}
+                  </div>
+                  <div className="mt-1.5 flex max-h-64 flex-col gap-0.5 overflow-y-auto">
+                    {searchResults.length === 0 ? (
+                      <p className="px-2 py-3 text-center text-[12px] text-muted">{t.library.sidebar.noMatches}</p>
+                    ) : (
+                      searchResults.map((item) => (
+                        <Link
+                          key={item.id}
+                          href={item.href}
+                          onClick={() => {
+                            setSearchOpen(false)
+                            setQuery('')
+                          }}
+                          className="studio-ghost truncate rounded-[8px] px-2.5 py-2 text-[13px] text-text"
+                        >
+                          {item.label}
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              aria-label={t.library.sidebar.fold}
+              onClick={toggleFold}
+              data-testid="sidebar-fold"
+              className="studio-ghost grid h-[44px] w-[40px] cursor-pointer place-items-center rounded-[12px] text-muted"
+            >
+              <SidebarCollapseIcon size={18} aria-hidden className="rtl:-scale-x-100" />
+            </button>
+          </div>
         )}
 
         <SidebarBrandSwitcher
@@ -279,31 +286,47 @@ export function StudioSidebar({
           folded={folded}
         />
 
-        <div className="flex flex-col gap-0.5">
+        {/* Primary nav items */}
+        <div className={cn('flex flex-col', folded ? 'items-center gap-[4px]' : 'gap-[2px]')}>
           {navItems.map(({ key, href, label, icon: Icon, exact }) => {
             const active = isActive(href, exact)
+            if (folded) {
+              return (
+                <Link
+                  key={key}
+                  href={href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'studio-ghost flex h-[60px] w-[68px] flex-col items-center justify-center gap-[4px] rounded-[14px]',
+                    active ? 'bg-cur text-text' : 'text-muted',
+                  )}
+                >
+                  <Icon size={20} aria-hidden className="shrink-0" />
+                  <span className="max-w-[62px] truncate text-[11px] font-medium leading-none">{label}</span>
+                </Link>
+              )
+            }
             return (
               <Link
                 key={key}
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                title={folded ? label : undefined}
                 className={cn(
-                  'flex h-11 items-center rounded-card text-small transition-colors duration-[var(--chrome-fast)]',
-                  folded ? 'justify-center px-0' : 'gap-3 px-3',
-                  active ? 'bg-cur font-semibold text-text' : 'font-medium text-muted hover:bg-hover hover:text-text',
+                  'studio-ghost flex h-[44px] items-center gap-[12px] rounded-[12px] px-[12px] text-[14px]',
+                  active ? 'bg-cur font-semibold text-text' : 'font-medium text-muted',
                 )}
               >
                 <Icon size={18} aria-hidden className="shrink-0" />
-                {!folded && <span className="truncate">{label}</span>}
+                <span className="truncate">{label}</span>
               </Link>
             )
           })}
         </div>
 
+        {/* Active brand projects list (expanded only) */}
         {!folded && activeBrand && projects.length > 0 && (
-          <div className="mt-5 flex min-h-0 flex-col gap-0.5 overflow-y-auto">
-            <span className="mx-3 mb-1.5 truncate text-small text-muted">
+          <div className="mt-[22px] flex min-h-0 flex-col gap-[2px] overflow-y-auto">
+            <span className="mx-[12px] mb-[6px] truncate text-[13px] text-muted">
               {format(t.library.sidebar.brandProjects, { brand: activeBrand.name })}
             </span>
             {projects.slice(0, 8).map((project) => {
@@ -315,20 +338,20 @@ export function StudioSidebar({
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex h-10 shrink-0 items-center gap-3 rounded-card px-3 text-small transition-colors duration-[var(--chrome-fast)]',
-                    active ? 'bg-cur font-medium text-text' : 'text-text hover:bg-hover',
+                    'studio-ghost flex h-[40px] shrink-0 items-center gap-[12px] rounded-[12px] px-[12px] text-[14px]',
+                    active ? 'bg-cur font-semibold text-text' : 'font-normal text-text',
                   )}
                 >
                   <span aria-hidden className="grid w-[18px] shrink-0 place-items-center">
                     <span
                       className={cn(
-                        'size-2 rounded-[2px] border-[1.5px]',
-                        active ? 'border-accent bg-accent' : 'border-text bg-transparent',
+                        'size-[8px] rounded-[2px] border-[1.5px] border-text',
+                        active ? 'bg-accent' : 'bg-transparent',
                       )}
                     />
                   </span>
                   <span className="min-w-0 flex-1 truncate">{project.name}</span>
-                  <span className="font-mono text-caption text-muted">{project.designCount}</span>
+                  <span className="font-mono text-[12px] text-muted tabular-nums">{project.designCount}</span>
                 </Link>
               )
             })}
@@ -339,42 +362,70 @@ export function StudioSidebar({
 
         <UsageMeter percentUsed={percentUsed} href={usageHref} compact={folded} />
 
-        <div ref={accountMenu.box} className={cn('relative flex items-center', folded ? 'flex-col gap-1.5' : 'gap-1')}>
-          <button
-            ref={accountMenu.button}
-            type="button"
-            aria-label={t.account.open}
-            aria-expanded={accountOpen}
-            aria-controls={accountId}
-            onClick={() => setAccountOpen((o) => !o)}
-            data-testid="account-open"
-            className={cn(
-              'flex cursor-pointer items-center rounded-card text-start transition-colors duration-[var(--chrome-fast)] hover:bg-hover',
-              folded ? 'size-11 justify-center' : 'h-[52px] min-w-0 flex-1 gap-2.5 px-2',
-            )}
-          >
-            <span
-              aria-hidden
-              className="grid size-8 shrink-0 place-items-center rounded-full border border-text bg-accent-solid text-caption font-semibold text-on-accent"
-            >
-              {initialsOf(userName)}
-            </span>
-            {!folded && (
-              <span className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate text-small font-semibold text-text">{userName}</span>
-                <span className="truncate text-small text-muted">{roleLabel}</span>
-              </span>
-            )}
-          </button>
+        {/* Footer: Settings + User avatar */}
+        <div
+          ref={accountMenu.box}
+          className={cn('relative flex items-center', folded ? 'flex-col gap-[4px]' : 'gap-[4px]')}
+        >
+          {folded ? (
+            <>
+              <Link
+                href={settingsHref}
+                aria-label={t.account.settings}
+                data-testid="settings-link"
+                className="studio-ghost flex h-[60px] w-[68px] flex-col items-center justify-center gap-[4px] rounded-[14px] text-muted"
+              >
+                <GearSixIcon size={20} aria-hidden />
+                <span className="text-[11px] font-medium leading-none">{t.library.settings}</span>
+              </Link>
 
-          <Link
-            href={settingsHref}
-            aria-label={t.account.settings}
-            data-testid="settings-link"
-            className="grid size-11 shrink-0 place-items-center rounded-card text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text"
-          >
-            <GearSixIcon size={19} aria-hidden />
-          </Link>
+              <button
+                ref={accountMenu.button}
+                type="button"
+                aria-label={t.account.open}
+                aria-expanded={accountOpen}
+                aria-controls={accountId}
+                onClick={() => setAccountOpen((o) => !o)}
+                data-testid="account-open"
+                className="studio-btn mt-[6px] grid size-[36px] shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-[12px] font-semibold text-on-accent"
+              >
+                {initialsOf(userName)}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                ref={accountMenu.button}
+                type="button"
+                aria-label={t.account.open}
+                aria-expanded={accountOpen}
+                aria-controls={accountId}
+                onClick={() => setAccountOpen((o) => !o)}
+                data-testid="account-open"
+                className="studio-ghost flex h-[52px] min-w-0 flex-1 cursor-pointer items-center gap-[10px] rounded-[12px] px-[8px] text-start"
+              >
+                <span
+                  aria-hidden
+                  className="grid size-[32px] shrink-0 place-items-center rounded-full border border-text bg-accent-solid text-[12px] font-semibold text-on-accent"
+                >
+                  {initialsOf(userName)}
+                </span>
+                <span className="flex min-w-0 flex-col leading-[1.25]">
+                  <span className="truncate text-[13px] font-semibold text-text">{userName}</span>
+                  <span className="truncate text-[13px] text-muted">{roleLabel}</span>
+                </span>
+              </button>
+
+              <Link
+                href={settingsHref}
+                aria-label={t.account.settings}
+                data-testid="settings-link"
+                className="studio-ghost grid size-[44px] shrink-0 place-items-center rounded-[12px] text-muted"
+              >
+                <GearSixIcon size={19} aria-hidden />
+              </Link>
+            </>
+          )}
 
           {accountOpen && (
             <div
@@ -382,12 +433,15 @@ export function StudioSidebar({
               role="dialog"
               aria-label={t.account.open}
               data-testid="account"
-              className="pop-in-start absolute start-0 bottom-full z-50 mb-2 flex w-56 flex-col gap-0.5 rounded-card border border-line-strong bg-raised p-1.5 shadow-panel"
+              className={cn(
+                'pop-in-start absolute z-50 flex w-[224px] flex-col gap-0.5 rounded-[14px] border border-line-strong bg-raised p-1.5 shadow-panel',
+                folded ? 'start-full bottom-0 ms-2' : 'start-0 bottom-full mb-2',
+              )}
             >
               <Link
                 href={settingsHref}
                 onClick={() => setAccountOpen(false)}
-                className="flex h-10 items-center gap-3 rounded-row px-3 text-small font-medium text-text hover:bg-hover"
+                className="studio-ghost flex h-[40px] items-center gap-3 rounded-[8px] px-3 text-[13px] font-medium text-text"
               >
                 <GearSixIcon size={18} aria-hidden className="text-muted" />
                 {t.account.settings}
@@ -397,7 +451,7 @@ export function StudioSidebar({
                   <button
                     type="submit"
                     data-testid="sign-out"
-                    className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-row px-3 text-start text-small font-medium text-text hover:bg-hover"
+                    className="studio-ghost flex h-[40px] w-full cursor-pointer items-center gap-3 rounded-[8px] px-3 text-start text-[13px] font-medium text-text"
                   >
                     <SignOutIcon size={18} aria-hidden className="text-muted rtl:-scale-x-100" />
                     {t.signIn.signOut}

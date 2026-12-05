@@ -98,29 +98,29 @@ export function BoardTopBar({
   const zoomText = `${zoomPercent(zoom)}%`
 
   return (
-    <header className="pointer-events-none absolute inset-x-4 top-4 z-20 flex items-center justify-between gap-3">
+    <header className="pointer-events-none absolute inset-x-4 top-[20px] z-20 flex items-center justify-between gap-3 sm:inset-x-[24px] md:inset-s-[40px] md:inset-e-[24px] md:top-[32px]">
       {/* Start: Back + Breadcrumb pill */}
-      <div className="pointer-events-auto flex min-w-0 items-center gap-2">
+      <div className="pointer-events-auto flex min-w-0 items-center gap-[8px]">
         <Link
           href={backHref}
           aria-label={projectId ? b.backToProject : b.backToProjects}
           data-testid="board-back-link"
-          className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-bg/92 text-text shadow-panel backdrop-blur-md transition-colors hover:border-line-strong hover:bg-hover"
+          className="studio-ghost grid size-[44px] shrink-0 place-items-center rounded-full border border-line bg-bg text-text"
         >
-          <CaretLeftIcon size={15} weight="bold" aria-hidden className="rtl:-scale-x-100" />
+          <CaretLeftIcon size={18} aria-hidden className="rtl:-scale-x-100" />
         </Link>
 
-        <div className="flex h-9 min-w-0 items-center gap-2 rounded-full border border-line bg-bg/92 px-3.5 text-small shadow-panel backdrop-blur-md">
-          <FolderIcon size={14} aria-hidden className="shrink-0 text-muted" />
+        <div className="flex h-[44px] min-w-0 items-center gap-[8px] rounded-full border border-line bg-bg ps-[14px] pe-[16px] text-[13px]">
+          <FolderIcon size={16} aria-hidden className="shrink-0 text-text" />
           {projectName ? (
             <>
               <Link
                 href={backHref}
-                className="max-w-[12rem] truncate font-medium text-muted transition-colors hover:text-text"
+                className="max-w-[12rem] truncate font-medium text-text transition-colors hover:text-accent-text"
               >
                 {projectName}
               </Link>
-              <span aria-hidden className="text-subtle">
+              <span aria-hidden className="text-muted">
                 /
               </span>
               <span className="shrink-0 font-semibold text-text">{b.title}</span>
@@ -131,8 +131,8 @@ export function BoardTopBar({
           <span
             data-testid="board-sync-status"
             className={cn(
-              'shrink-0 ps-1 font-mono text-caption',
-              status === 'reconnecting' ? 'text-danger' : 'text-subtle',
+              'ms-[6px] shrink-0 font-mono text-[11px]',
+              status === 'reconnecting' ? 'text-danger' : 'text-muted',
             )}
           >
             {statusLabel}
@@ -141,9 +141,9 @@ export function BoardTopBar({
       </div>
 
       {/* End: Collaborators + Share + Zoom pill */}
-      <div className="pointer-events-auto flex items-center gap-2">
+      <div className="pointer-events-auto flex items-center gap-[8px]">
         {presences.length > 0 && (
-          <div className="flex items-center -space-x-1.5 pe-1" data-testid="board-collaborators">
+          <div className="flex items-center -space-x-[6px] pe-[6px]" data-testid="board-collaborators">
             {presences.slice(0, 5).map((person) => {
               const pageName = person.presence.pageId ? pagesById.get(person.presence.pageId) : undefined
               const tip = pageName ? `${person.name} (${pageName})` : person.name
@@ -151,7 +151,7 @@ export function BoardTopBar({
                 <span
                   key={person.tabId}
                   title={tip}
-                  className="grid size-8 place-items-center rounded-full border-2 border-bg font-mono text-[11px] font-semibold text-white shadow-sm"
+                  className="grid size-[32px] place-items-center rounded-full border border-text text-[12px] font-semibold text-white ring-2 ring-bg"
                   style={{ backgroundColor: collaboratorColour(person.colour) }}
                 >
                   {initialsOf(person.name)}
@@ -164,9 +164,9 @@ export function BoardTopBar({
         <button
           type="button"
           onClick={() => void handleShare()}
-          className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-bg/92 px-3.5 text-small font-medium text-text shadow-panel backdrop-blur-md transition-colors hover:border-text hover:bg-hover"
+          className="studio-btn inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border-[1.5px] border-text bg-bg ps-[14px] pe-[18px] text-[14px] font-semibold whitespace-nowrap text-text"
         >
-          {copied ? <CheckIcon size={14} aria-hidden /> : <ShareFatIcon size={14} aria-hidden />}
+          {copied ? <CheckIcon size={18} aria-hidden /> : <ShareFatIcon size={18} aria-hidden />}
           <span>{copied ? b.copied : b.share}</span>
         </button>
 
@@ -179,10 +179,10 @@ export function BoardTopBar({
             <button
               type="button"
               data-testid="board-zoom-pill"
-              className="inline-flex h-9 min-w-[4.5rem] cursor-pointer items-center justify-center gap-1 rounded-full border border-line bg-bg/92 px-3 font-mono text-small text-text shadow-panel backdrop-blur-md transition-colors hover:border-line-strong hover:bg-hover tabular-nums"
+              className="studio-ghost inline-flex h-[44px] cursor-pointer items-center justify-center gap-[6px] rounded-full border border-line bg-bg ps-[14px] pe-[12px] font-mono text-[12px] text-text tabular-nums"
             >
               <span>{zoomText}</span>
-              <CaretDownIcon size={11} aria-hidden className="text-subtle" />
+              <CaretDownIcon size={14} aria-hidden className="text-muted" />
             </button>
           }
         >

@@ -1,7 +1,7 @@
 'use client'
 
-// Top-end "Create from scratch" pill on Studio Home (`mocks/01-home`): opens a crisp popover
-// offering the 4 everyday blank sizes (starting a blank design) plus "From template".
+// Top-end "Create from scratch" pill on Studio Home (`mocks/01-home`): 44px Studio pill with 1.5px
+// ink border and hover lift, opening a popover with the 4 everyday blank sizes + "From template".
 import * as Popover from '@radix-ui/react-popover'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
@@ -33,9 +33,9 @@ export function CreateScratchMenu({
         <button
           type="button"
           data-testid="create-from-scratch"
-          className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line-strong bg-bg px-3.5 text-small font-medium text-text shadow-panel transition-colors hover:border-text hover:bg-hover"
+          className="studio-btn inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border-[1.5px] border-text bg-bg ps-[14px] pe-[18px] text-[14px] font-semibold whitespace-nowrap text-text"
         >
-          <FrameCornersIcon size={15} aria-hidden className="text-muted" />
+          <FrameCornersIcon size={18} aria-hidden />
           <span>{s.createFromScratch}</span>
         </button>
       </Popover.Trigger>
@@ -44,11 +44,9 @@ export function CreateScratchMenu({
           side="bottom"
           align="end"
           sideOffset={8}
-          className="pop-in z-40 w-64 rounded-[16px] border border-line-strong bg-bg p-2 shadow-popover outline-none"
+          className="pop-in z-40 w-[264px] rounded-[16px] border border-line-strong bg-bg p-2 shadow-popover outline-none"
         >
-          <p className="px-2.5 pt-1.5 pb-1 font-mono text-caption text-subtle">
-            {s.createScratchHeading}
-          </p>
+          <p className="px-2.5 pt-1.5 pb-1 font-mono text-[11px] text-subtle">{s.createScratchHeading}</p>
           <div className="flex flex-col gap-0.5">
             {BRIEF_SIZES.map((id) => {
               const preset = SIZE_PRESETS.find((item) => item.id === id)
@@ -65,7 +63,7 @@ export function CreateScratchMenu({
                     setOpen(false)
                     startTransition(() => startBlank(id))
                   }}
-                  className="flex w-full cursor-pointer items-center gap-3 rounded-row px-2.5 py-2 text-start text-small text-text transition-colors hover:bg-hover disabled:opacity-60"
+                  className="studio-ghost flex h-[38px] w-full cursor-pointer items-center gap-3 rounded-[10px] px-2.5 text-start text-[13px] text-text disabled:opacity-60"
                 >
                   <span className="grid size-5 shrink-0 place-items-center">
                     <span
@@ -77,10 +75,8 @@ export function CreateScratchMenu({
                       }}
                     />
                   </span>
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {t.editor.sizes.preset[id]}
-                  </span>
-                  <span className="font-mono text-caption text-subtle tabular-nums">{dims}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{t.editor.sizes.preset[id]}</span>
+                  <span className="font-mono text-[11px] text-subtle tabular-nums">{dims}</span>
                 </button>
               )
             })}
@@ -90,10 +86,10 @@ export function CreateScratchMenu({
             href={brandPath(workspaceId, brandId, 'templates')}
             onClick={() => setOpen(false)}
             data-testid="start-template"
-            className="flex w-full items-center gap-3 rounded-row px-2.5 py-2 text-small font-medium text-text transition-colors hover:bg-hover"
+            className="studio-ghost flex h-[38px] w-full items-center gap-3 rounded-[10px] px-2.5 text-[13px] font-medium text-text"
           >
             <span className="grid size-5 shrink-0 place-items-center text-muted">
-              <SquaresFourIcon size={15} aria-hidden />
+              <SquaresFourIcon size={16} aria-hidden />
             </span>
             <span>{t.home.fromTemplate}</span>
           </Link>

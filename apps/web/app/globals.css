@@ -427,7 +427,7 @@ body {
   background-color: var(--bg);
   background-image:
     radial-gradient(circle, var(--canvas-dot) 1px, transparent 1.3px),
-    linear-gradient(180deg, var(--hero-top), var(--bg));
+    linear-gradient(180deg, var(--hero-top), var(--hero-bottom));
   background-size:
     24px 24px,
     100% 433px;

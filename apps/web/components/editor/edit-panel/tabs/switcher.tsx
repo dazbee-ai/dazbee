@@ -56,7 +56,7 @@ export function Switcher({
       aria-label={t.editor.editPanel.switcher}
       data-switcher
       onKeyDown={onKeyDown}
-      className={cn(SEGMENTS, 'mx-3 mb-2 shrink-0 auto-cols-fr rounded-full bg-surface p-[3px]')}
+      className={cn(SEGMENTS, 'mx-3 mb-2 shrink-0 auto-cols-fr rounded-full bg-surface p-0.75')}
     >
       {switcherTabs.map((id) => (
         <button

@@ -100,15 +100,15 @@ export default async function SettingsPage({
       showBrands={showsBrandList(brands)}
       place="settings"
     >
-      <div className="mx-auto flex w-full max-w-[980px] flex-col gap-[20px]">
+      <div className="mx-auto flex w-full max-w-245 flex-col gap-5">
         <h1
-          className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
+          className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"
           style={{ fontStretch: '96%' }}
         >
           {t.settings.title}
         </h1>
 
-        <div className="grid gap-[24px] md:grid-cols-[190px_minmax(0,1fr)] md:items-start">
+        <div className="grid gap-6 md:grid-cols-[190px_minmax(0,1fr)] md:items-start">
           <nav
             aria-label={t.settings.tabs.label}
             className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible"
@@ -123,7 +123,7 @@ export default async function SettingsPage({
                   aria-current={current ? 'page' : undefined}
                   data-testid={`settings-tab-${id}`}
                   className={cn(
-                    'studio-ghost flex h-[36px] shrink-0 items-center rounded-[10px] px-[12px] text-[13px] whitespace-nowrap transition-colors',
+                    'studio-ghost flex h-9 shrink-0 items-center rounded-[0.625rem] px-3 text-[0.8125rem] whitespace-nowrap transition-colors',
                     current ? 'bg-surface font-semibold text-text' : 'font-medium text-muted',
                   )}
                 >
@@ -133,7 +133,7 @@ export default async function SettingsPage({
             })}
           </nav>
 
-          <div className="flex min-w-0 max-w-[740px] flex-col gap-[16px]">
+          <div className="flex min-w-0 max-w-185 flex-col gap-4">
             {activeTab === 'you' && (
               <>
                 <YouPanel
@@ -143,7 +143,7 @@ export default async function SettingsPage({
                   email={me.email}
                   deletion={deletion}
                 />
-                <p className="px-1 text-[12px] text-muted">
+                <p className="px-1 text-[0.75rem] text-muted">
                   <Link href="/notices" className="rounded-row hover:text-text hover:underline">
                     {t.settings.notices}
                   </Link>
@@ -155,17 +155,17 @@ export default async function SettingsPage({
               <section
                 aria-labelledby="workspace-title"
                 data-testid="workspace-panel"
-                className="rounded-[16px] border border-line bg-bg p-[20px] shadow-panel"
+                className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel"
               >
-                <h2 id="workspace-title" className="text-[16px] font-semibold tracking-[-0.015em] text-text">
+                <h2 id="workspace-title" className="text-[1rem] font-semibold tracking-[-0.015em] text-text">
                   {t.settings.thisWorkspace}
                 </h2>
                 {canRenameWorkspace(role) ? (
                   <RenameForm t={t} name={workspace.name} saved={saved === 'name'} action={rename} />
                 ) : (
                   <div className="mt-4 flex flex-col gap-1.5">
-                    <span className="text-[12.5px] font-medium text-muted">{t.settings.workspaceName}</span>
-                    <p className="text-[14px] font-medium text-text" data-testid="workspace-name">
+                    <span className="text-[0.78125rem] font-medium text-muted">{t.settings.workspaceName}</span>
+                    <p className="text-[0.875rem] font-medium text-text" data-testid="workspace-name">
                       {workspace.name}
                     </p>
                   </div>
@@ -184,7 +184,7 @@ export default async function SettingsPage({
                 <section
                   aria-label={t.settings.members}
                   data-testid="members-section"
-                  className="rounded-[16px] border border-line bg-bg p-[20px] shadow-panel"
+                  className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel"
                 >
                   <MembersPanel
                     workspaceId={workspaceId}
@@ -197,7 +197,7 @@ export default async function SettingsPage({
                 </section>
                 {invites && (
                   <>
-                    <section className="rounded-[16px] border border-line bg-bg p-[20px] shadow-panel">
+                    <section className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel">
                       <InviteForm
                         workspaceId={workspaceId}
                         brands={brands}
@@ -205,7 +205,7 @@ export default async function SettingsPage({
                       />
                     </section>
                     {invites.length > 0 && (
-                      <section className="rounded-[16px] border border-line bg-bg p-[20px] shadow-panel">
+                      <section className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel">
                         <PendingInvites workspaceId={workspaceId} invites={invites} brands={brands} />
                       </section>
                     )}
@@ -240,7 +240,7 @@ function RenameForm({
 }) {
   return (
     <form action={action} className="mt-4 flex flex-col gap-2">
-      <label htmlFor="workspace-name" className="text-[12.5px] font-medium text-muted">
+      <label htmlFor="workspace-name" className="text-[0.78125rem] font-medium text-muted">
         {t.settings.workspaceName}
       </label>
       <div className="flex flex-wrap items-center gap-2.5">
@@ -251,11 +251,11 @@ function RenameForm({
           maxLength={120}
           defaultValue={name}
           autoComplete="organization"
-          className="h-[38px] min-w-0 flex-1 basis-56 rounded-[10px] border border-line bg-prompt-bg px-3 text-[13.5px] text-text outline-none hover:border-line-strong focus:border-accent"
+          className="h-9.5 min-w-0 flex-1 basis-56 rounded-[0.625rem] border border-line bg-prompt-bg px-3 text-[0.84375rem] text-text outline-none hover:border-line-strong focus:border-accent"
         />
         <button
           type="submit"
-          className="studio-btn inline-flex h-[38px] cursor-pointer items-center rounded-full border-[1.5px] border-text bg-text px-5 text-[13px] font-semibold text-bg"
+          className="studio-btn inline-flex h-9.5 cursor-pointer items-center rounded-full border-[1.5px] border-text bg-text px-5 text-[0.8125rem] font-semibold text-bg"
         >
           {t.settings.save}
         </button>
@@ -267,7 +267,7 @@ function RenameForm({
 
 function Saved({ label }: { label: string }) {
   return (
-    <span role="status" className="inline-flex items-center gap-1.5 text-[12.5px] text-muted">
+    <span role="status" className="inline-flex items-center gap-1.5 text-[0.78125rem] text-muted">
       <CheckIcon size={15} weight="bold" aria-hidden className="text-success" />
       {label}
     </span>

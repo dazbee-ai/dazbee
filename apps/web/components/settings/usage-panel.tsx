@@ -20,56 +20,56 @@ export function UsagePanel({
     <section
       aria-labelledby="usage-panel-title"
       data-testid="usage-panel"
-      className="flex flex-col gap-[16px] rounded-[16px] border border-line bg-bg p-[20px] shadow-panel"
+      className="flex flex-col gap-4 rounded-[1rem] border border-line bg-bg p-5 shadow-panel"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex flex-col gap-[2px]">
-          <h2 id="usage-panel-title" className="text-[16px] font-semibold tracking-[-0.015em] text-text">
+        <div className="flex flex-col gap-0.5">
+          <h2 id="usage-panel-title" className="text-[1rem] font-semibold tracking-[-0.015em] text-text">
             {u.title}
           </h2>
-          <p className="text-[13px] text-muted">{format(u.lead, { workspace: workspaceName })}</p>
+          <p className="text-[0.8125rem] text-muted">{format(u.lead, { workspace: workspaceName })}</p>
         </div>
-        <span className="font-mono text-[12px] font-medium text-text tabular-nums">
+        <span className="font-mono text-[0.75rem] font-medium text-text tabular-nums">
           {format(u.remaining, { n: remaining })}
         </span>
       </div>
 
-      <div className="rounded-[12px] border border-line bg-surface/60 p-[16px]">
-        <div className="mb-[10px] flex items-center justify-between text-[13px]">
+      <div className="rounded-[0.75rem] border border-line bg-surface/60 p-4">
+        <div className="mb-2.5 flex items-center justify-between text-[0.8125rem]">
           <span className="font-medium text-text">{format(u.usedLine, { n: clamped })}</span>
-          <span className="font-mono text-[12px] text-muted tabular-nums">{percentText}</span>
+          <span className="font-mono text-[0.75rem] text-muted tabular-nums">{percentText}</span>
         </div>
 
-        <div role="img" aria-label={format(t.library.sidebar.usageAria, { n: clamped })} className="relative h-[30px]">
+        <div role="img" aria-label={format(t.library.sidebar.usageAria, { n: clamped })} className="relative h-7.5">
           <span
             aria-hidden
-            className="absolute inset-x-0 top-[4px] h-[8px]"
+            className="absolute inset-x-0 top-1 h-2"
             style={{
               backgroundImage: 'repeating-linear-gradient(90deg, var(--line-strong) 0 1px, transparent 1px 10%)',
               backgroundSize: '100% 8px',
             }}
           />
-          <span aria-hidden className="absolute inset-x-0 top-[12px] border-t border-line-strong" />
+          <span aria-hidden className="absolute inset-x-0 top-3 border-t border-line-strong" />
           <span
             aria-hidden
-            className="absolute start-0 top-[10px] h-[4px] bg-accent transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]"
+            className="absolute start-0 top-2.5 h-1 bg-accent transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]"
             style={{ width: `${clamped}%` }}
           />
           <span
             aria-hidden
-            className="absolute top-[7px] -ms-[5px] size-[10px] border-[1.5px] border-accent bg-bg transition-[inset-inline-start] duration-[var(--chrome)] ease-[var(--ease-out)]"
+            className="absolute top-1.75 -ms-1.25 size-2.5 border-[1.5px] border-accent bg-bg transition-[inset-inline-start] duration-[var(--chrome)] ease-[var(--ease-out)]"
             style={{ insetInlineStart: `clamp(5px, ${clamped}%, calc(100% - 5px))` }}
           />
-          <span aria-hidden className="absolute start-0 top-[20px] font-mono text-[10px] leading-none text-muted">
+          <span aria-hidden className="absolute start-0 top-5 font-mono text-[0.625rem] leading-none text-muted">
             {t.library.sidebar.minPercent}
           </span>
-          <span aria-hidden className="absolute end-0 top-[20px] font-mono text-[10px] leading-none text-muted">
+          <span aria-hidden className="absolute end-0 top-5 font-mono text-[0.625rem] leading-none text-muted">
             {t.library.sidebar.maxPercent}
           </span>
         </div>
       </div>
 
-      <p className="text-[12.5px] leading-[1.45] text-muted">{u.resetNote}</p>
+      <p className="text-[0.78125rem] leading-[1.45] text-muted">{u.resetNote}</p>
     </section>
   )
 }

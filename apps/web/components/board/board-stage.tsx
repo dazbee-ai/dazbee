@@ -248,7 +248,7 @@ export function BoardStage({
           <div className="absolute inset-0 z-30 grid place-items-center bg-scrim/20 p-4">
             <form
               onSubmit={handlePostNewComment}
-              className="w-full max-w-sm rounded-[16px] border border-line-strong bg-bg p-4 shadow-popover"
+              className="w-full max-w-sm rounded-[1rem] border border-line-strong bg-bg p-4 shadow-popover"
             >
               <textarea
                 id="board-new-comment"
@@ -259,7 +259,7 @@ export function BoardStage({
                 value={commentDraft}
                 onChange={(event) => setCommentDraft(event.target.value)}
                 placeholder={b.items.commentPlaceholder}
-                className="w-full resize-none rounded-[10px] border border-line-strong bg-surface p-2.5 text-small text-text placeholder:text-subtle focus:border-accent focus:outline-none"
+                className="w-full resize-none rounded-[0.625rem] border border-line-strong bg-surface p-2.5 text-small text-text placeholder:text-subtle focus:border-accent focus:outline-none"
               />
               <div className="mt-3 flex justify-end gap-2">
                 <Button
@@ -280,7 +280,7 @@ export function BoardStage({
 
         {pageEmpty && !linkState.endReason && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center">
-            <div className="flex max-w-sm flex-col gap-1 rounded-[16px] border border-dashed border-line-strong bg-bg/75 px-6 py-5 backdrop-blur-sm">
+            <div className="flex max-w-sm flex-col gap-1 rounded-[1rem] border border-dashed border-line-strong bg-bg/75 px-6 py-5 backdrop-blur-sm">
               <p className="text-label font-semibold text-text">{b.empty.title}</p>
               <p className="text-small text-muted">{canEdit ? b.empty.line : b.empty.reviewerLine}</p>
             </div>
@@ -288,7 +288,7 @@ export function BoardStage({
         )}
 
         {dragOver && (
-          <div className="pointer-events-none absolute inset-4 z-30 grid place-items-center rounded-[20px] border-2 border-dashed border-accent bg-accent-soft/60 backdrop-blur-[2px]">
+          <div className="pointer-events-none absolute inset-4 z-30 grid place-items-center rounded-[1.25rem] border-2 border-dashed border-accent bg-accent-soft/60 backdrop-blur-[2px]">
             <p className="rounded-full bg-bg px-4 py-2 text-small font-semibold text-accent-text shadow-panel">
               {b.items.dropHint}
             </p>
@@ -389,7 +389,7 @@ export function BoardStage({
           <div
             role="status"
             data-testid="board-snapshot-arrived"
-            className="toast-in absolute inset-x-0 top-[68px] z-30 mx-auto flex w-fit items-center gap-2.5 rounded-full border border-line-strong bg-bg py-[6px] ps-[12px] pe-[6px] text-[12.5px] text-text shadow-popover"
+            className="toast-in absolute inset-x-0 top-17 z-30 mx-auto flex w-fit items-center gap-2.5 rounded-full border border-line-strong bg-bg py-1.5 ps-3 pe-1.5 text-[0.78125rem] text-text shadow-popover"
           >
             <CameraIcon size={14} aria-hidden className="text-accent-text" />
             <span>{b.makeEditable.snapshotArrived}</span>
@@ -402,7 +402,7 @@ export function BoardStage({
                 if (tk?.sectionId) engineRef.current?.fitSection(tk.sectionId)
                 setArrivedSnapshot(null)
               }}
-              className="studio-btn inline-flex h-[26px] cursor-pointer items-center rounded-full bg-text px-[10px] text-[11.5px] font-semibold text-bg"
+              className="studio-btn inline-flex h-6.5 cursor-pointer items-center rounded-full bg-text px-2.5 text-[0.71875rem] font-semibold text-bg"
             >
               {b.makeEditable.showSnapshot}
             </button>

@@ -49,7 +49,7 @@ export function HomeFormatStrip({
   }, [selectedId])
 
   return (
-    <div ref={wrapRef} className="relative mx-auto w-full max-w-[960px] pt-[40px]">
+    <div ref={wrapRef} className="relative mx-auto w-full max-w-240 pt-10">
       {/* Cobalt cubic bezier pointer from the prompt box's bottom handle to the active format */}
       {curve && curve.width > 0 && (
         <svg
@@ -92,8 +92,8 @@ export function HomeFormatStrip({
               onClick={() => onSelect(fmt.id)}
               className="group relative flex cursor-pointer flex-col items-center border-0 bg-transparent p-0 text-start text-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
-              <span className="flex flex-col gap-[5px]" style={{ width: fmt.previewW }}>
-                <span className="flex flex-col text-[11px] leading-[13px] whitespace-nowrap">
+              <span className="flex flex-col gap-1.25" style={{ width: fmt.previewW }}>
+                <span className="flex flex-col text-[0.6875rem] leading-[0.8125rem] whitespace-nowrap">
                   <span
                     className={cn(
                       'transition-colors duration-150',
@@ -102,25 +102,25 @@ export function HomeFormatStrip({
                   >
                     {s.formats[fmt.id]}
                   </span>
-                  <span className="font-mono text-[9.5px] text-muted tabular-nums">{dimText}</span>
+                  <span className="font-mono text-[0.59375rem] text-muted tabular-nums">{dimText}</span>
                 </span>
 
                 <span
                   className={cn(
-                    'relative flex flex-col gap-[3px] rounded-[2px] bg-art-frame p-[4px] transition-colors duration-150',
+                    'relative flex flex-col gap-0.75 rounded-[0.125rem] bg-art-frame p-1 transition-colors duration-150',
                     active ? 'border-[1.5px] border-accent' : 'border border-line-strong group-hover:border-text',
                   )}
                   style={{ width: fmt.previewW, height: fmt.previewH }}
                 >
                   <span
                     aria-hidden
-                    className={cn('block rounded-[1px]', active ? 'bg-hlc' : 'bg-art-img')}
+                    className={cn('block rounded-[0.0625rem]', active ? 'bg-hlc' : 'bg-art-img')}
                     style={{ flex: `0 0 ${artHeight}px` }}
                   />
                   {fmt.previewH >= 32 && (
                     <>
-                      <span aria-hidden className="h-[2px] w-[70%] rounded-[1px] bg-line-strong" />
-                      <span aria-hidden className="h-[2px] w-[45%] rounded-[1px] bg-line-strong" />
+                      <span aria-hidden className="h-0.5 w-[70%] rounded-[0.0625rem] bg-line-strong" />
+                      <span aria-hidden className="h-0.5 w-[45%] rounded-[0.0625rem] bg-line-strong" />
                     </>
                   )}
 
@@ -128,19 +128,19 @@ export function HomeFormatStrip({
                     <>
                       <span
                         aria-hidden
-                        className="pointer-events-none absolute -top-[5px] -inset-s-[5px] z-[3] size-[8px] border-[1.5px] border-accent bg-bg"
+                        className="pointer-events-none absolute -top-1.25 -inset-s-1.25 z-[3] size-2 border-[1.5px] border-accent bg-bg"
                       />
                       <span
                         aria-hidden
-                        className="pointer-events-none absolute -top-[5px] -inset-e-[5px] z-[3] size-[8px] border-[1.5px] border-accent bg-bg"
+                        className="pointer-events-none absolute -top-1.25 -inset-e-1.25 z-[3] size-2 border-[1.5px] border-accent bg-bg"
                       />
                       <span
                         aria-hidden
-                        className="pointer-events-none absolute -bottom-[5px] -inset-s-[5px] z-[3] size-[8px] border-[1.5px] border-accent bg-bg"
+                        className="pointer-events-none absolute -bottom-1.25 -inset-s-1.25 z-[3] size-2 border-[1.5px] border-accent bg-bg"
                       />
                       <span
                         aria-hidden
-                        className="pointer-events-none absolute -bottom-[5px] -inset-e-[5px] z-[3] size-[8px] border-[1.5px] border-accent bg-bg"
+                        className="pointer-events-none absolute -bottom-1.25 -inset-e-1.25 z-[3] size-2 border-[1.5px] border-accent bg-bg"
                       />
                     </>
                   )}

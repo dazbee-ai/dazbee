@@ -33,7 +33,7 @@ export function CreateScratchMenu({
         <button
           type="button"
           data-testid="create-from-scratch"
-          className="studio-btn inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg ps-[12px] pe-[14px] text-[13px] font-semibold whitespace-nowrap text-text"
+          className="studio-btn inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-text bg-bg ps-3 pe-3.5 text-[0.8125rem] font-semibold whitespace-nowrap text-text"
         >
           <FrameCornersIcon size={16} aria-hidden />
           <span>{s.createFromScratch}</span>
@@ -44,9 +44,9 @@ export function CreateScratchMenu({
           side="bottom"
           align="end"
           sideOffset={8}
-          className="pop-in z-40 w-[264px] rounded-[16px] border border-line-strong bg-bg p-2 shadow-popover outline-none"
+          className="pop-in z-40 w-66 rounded-[1rem] border border-line-strong bg-bg p-2 shadow-popover outline-none"
         >
-          <p className="px-2.5 pt-1.5 pb-1 font-mono text-[11px] text-subtle">{s.createScratchHeading}</p>
+          <p className="px-2.5 pt-1.5 pb-1 font-mono text-[0.6875rem] text-subtle">{s.createScratchHeading}</p>
           <div className="flex flex-col gap-0.5">
             {BRIEF_SIZES.map((id) => {
               const preset = SIZE_PRESETS.find((item) => item.id === id)
@@ -63,12 +63,12 @@ export function CreateScratchMenu({
                     setOpen(false)
                     startTransition(() => startBlank(id))
                   }}
-                  className="studio-ghost flex h-[38px] w-full cursor-pointer items-center gap-3 rounded-[10px] px-2.5 text-start text-[13px] text-text disabled:opacity-60"
+                  className="studio-ghost flex h-9.5 w-full cursor-pointer items-center gap-3 rounded-[0.625rem] px-2.5 text-start text-[0.8125rem] text-text disabled:opacity-60"
                 >
                   <span className="grid size-5 shrink-0 place-items-center">
                     <span
                       aria-hidden
-                      className="rounded-[2px] border border-line-strong bg-surface"
+                      className="rounded-[0.125rem] border border-line-strong bg-surface"
                       style={{
                         width: Math.max(6, Math.round(preset.width * scale)),
                         height: Math.max(6, Math.round(preset.height * scale)),
@@ -76,7 +76,7 @@ export function CreateScratchMenu({
                     />
                   </span>
                   <span className="min-w-0 flex-1 truncate font-medium">{t.editor.sizes.preset[id]}</span>
-                  <span className="font-mono text-[11px] text-subtle tabular-nums">{dims}</span>
+                  <span className="font-mono text-[0.6875rem] text-subtle tabular-nums">{dims}</span>
                 </button>
               )
             })}
@@ -86,7 +86,7 @@ export function CreateScratchMenu({
             href={brandPath(workspaceId, brandId, 'templates')}
             onClick={() => setOpen(false)}
             data-testid="start-template"
-            className="studio-ghost flex h-[38px] w-full items-center gap-3 rounded-[10px] px-2.5 text-[13px] font-medium text-text"
+            className="studio-ghost flex h-9.5 w-full items-center gap-3 rounded-[0.625rem] px-2.5 text-[0.8125rem] font-medium text-text"
           >
             <span className="grid size-5 shrink-0 place-items-center text-muted">
               <SquaresFourIcon size={16} aria-hidden />

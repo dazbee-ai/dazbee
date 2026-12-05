@@ -56,15 +56,15 @@ export default async function LoginPage({
   return (
     <main className="relative isolate grid min-h-dvh overflow-hidden bg-bg text-text md:grid-cols-2">
       <section className="studio-board-bg flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-[7vw]">
-        <form action={start} className="flex w-full max-w-[30rem] flex-col gap-[18px]">
-          <div className="flex items-center gap-[10px]">
+        <form action={start} className="flex w-full max-w-[30rem] flex-col gap-4.5">
+          <div className="flex items-center gap-2.5">
             <DazbeeMark size={24} />
-            <span className="font-display text-[17px] font-semibold tracking-[-0.02em] lowercase text-text">
+            <span className="font-display text-[1.0625rem] font-semibold tracking-[-0.02em] lowercase text-text">
               {t.app.name}
             </span>
           </div>
           <h1
-            className="font-display text-[32px] leading-[1.08] font-medium tracking-[-0.035em] text-balance sm:text-[42px]"
+            className="font-display text-[2rem] leading-[1.08] font-medium tracking-[-0.035em] text-balance sm:text-[2.625rem]"
             style={{ fontStretch: '96%' }}
           >
             <span>{t.signIn.headline} </span>
@@ -75,7 +75,7 @@ export default async function LoginPage({
             <p
               role="status"
               data-testid="sign-in-news"
-              className="flex items-center gap-2 rounded-[12px] border border-line-strong bg-bg px-3.5 py-2.5 text-[13px] text-text"
+              className="flex items-center gap-2 rounded-[0.75rem] border border-line-strong bg-bg px-3.5 py-2.5 text-[0.8125rem] text-text"
             >
               <CheckIcon aria-hidden size={16} weight="bold" className="shrink-0 text-success" />
               <span className="min-w-0">{news}</span>
@@ -85,7 +85,7 @@ export default async function LoginPage({
             <p
               role="alert"
               data-testid="sign-in-notice"
-              className="flex items-center gap-2 rounded-[12px] border border-danger/40 bg-bg px-3.5 py-2.5 text-[13px] text-danger"
+              className="flex items-center gap-2 rounded-[0.75rem] border border-danger/40 bg-bg px-3.5 py-2.5 text-[0.8125rem] text-danger"
             >
               <WarningCircleIcon aria-hidden size={16} weight="bold" className="shrink-0" />
               <span className="min-w-0">{notice}</span>
@@ -100,7 +100,7 @@ export default async function LoginPage({
             data-testid="sign-in"
             className={cn(
               buttonStyles({ variant: null, size: 'lg' }),
-              'studio-btn mt-1 h-[44px] w-full max-w-[21rem] rounded-full border-[1.5px] border-text bg-text text-[14px] font-semibold text-bg',
+              'studio-btn mt-1 h-11 w-full max-w-[21rem] rounded-full border-[1.5px] border-text bg-text text-[0.875rem] font-semibold text-bg',
             )}
           >
             {t.signIn.signIn}

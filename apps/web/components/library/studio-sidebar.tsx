@@ -179,15 +179,10 @@ export function StudioSidebar({
       data-folded={folded || undefined}
       className={cn(
         'sticky top-0 z-30 flex h-dvh shrink-0 flex-col border-e border-side-edge bg-side text-text transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]',
-        folded ? 'w-[68px]' : 'w-[220px]',
+        folded ? 'w-17' : 'w-55',
       )}
     >
-      <div
-        className={cn(
-          'flex h-full flex-col',
-          folded ? 'items-center gap-[3px] px-0 py-[12px]' : 'gap-[2px] px-[10px] py-[12px]',
-        )}
-      >
+      <div className={cn('flex h-full flex-col', folded ? 'items-center gap-0.75 px-0 py-3' : 'gap-0.5 px-2.5 py-3')}>
         {/* Brand mark + search / fold */}
         {folded ? (
           <button
@@ -196,15 +191,17 @@ export function StudioSidebar({
             title={t.library.sidebar.unfold}
             onClick={toggleFold}
             data-testid="sidebar-unfold"
-            className="studio-ghost grid h-[38px] w-[46px] shrink-0 cursor-pointer place-items-center rounded-[10px]"
+            className="studio-ghost grid h-9.5 w-11.5 shrink-0 cursor-pointer place-items-center rounded-[0.625rem]"
           >
             <DazbeeMark size={19} />
           </button>
         ) : (
-          <div className="flex h-[38px] shrink-0 items-center gap-[8px] ps-[8px]">
-            <Link href={homeHref} aria-label={t.app.name} className="flex min-w-0 flex-1 items-center gap-[8px]">
+          <div className="flex h-9.5 shrink-0 items-center gap-2 ps-2">
+            <Link href={homeHref} aria-label={t.app.name} className="flex min-w-0 flex-1 items-center gap-2">
               <DazbeeMark size={16} />
-              <span className="truncate text-[15.5px] font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
+              <span className="truncate text-[0.96875rem] font-semibold tracking-[-0.02em] lowercase">
+                {t.app.name}
+              </span>
             </Link>
             <div ref={searchMenu.box} className="relative">
               <button
@@ -213,13 +210,13 @@ export function StudioSidebar({
                 aria-label={t.library.sidebar.search}
                 aria-expanded={searchOpen}
                 onClick={() => setSearchOpen((o) => !o)}
-                className="studio-ghost grid size-[34px] cursor-pointer place-items-center rounded-[10px] text-muted"
+                className="studio-ghost grid size-8.5 cursor-pointer place-items-center rounded-[0.625rem] text-muted"
               >
                 <MagnifyingGlassIcon size={16} aria-hidden />
               </button>
               {searchOpen && (
-                <div className="pop-in-start absolute start-0 top-full z-50 mt-2 w-[280px] rounded-[14px] border border-line-strong bg-raised p-2 shadow-panel">
-                  <div className="flex items-center gap-2 rounded-[10px] border border-line bg-bg px-2.5 py-2">
+                <div className="pop-in-start absolute start-0 top-full z-50 mt-2 w-70 rounded-[0.875rem] border border-line-strong bg-raised p-2 shadow-panel">
+                  <div className="flex items-center gap-2 rounded-[0.625rem] border border-line bg-bg px-2.5 py-2">
                     <MagnifyingGlassIcon size={15} aria-hidden className="shrink-0 text-muted" />
                     <input
                       id={searchInputId}
@@ -229,7 +226,7 @@ export function StudioSidebar({
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       placeholder={t.library.sidebar.searchPlaceholder}
-                      className="w-full bg-transparent text-[13px] text-text outline-none placeholder:text-muted"
+                      className="w-full bg-transparent text-[0.8125rem] text-text outline-none placeholder:text-muted"
                     />
                     {query && (
                       <button
@@ -244,7 +241,7 @@ export function StudioSidebar({
                   </div>
                   <div className="mt-1.5 flex max-h-64 flex-col gap-0.5 overflow-y-auto">
                     {searchResults.length === 0 ? (
-                      <p className="px-2 py-3 text-center text-[12px] text-muted">{t.library.sidebar.noMatches}</p>
+                      <p className="px-2 py-3 text-center text-[0.75rem] text-muted">{t.library.sidebar.noMatches}</p>
                     ) : (
                       searchResults.map((item) => (
                         <Link
@@ -254,7 +251,7 @@ export function StudioSidebar({
                             setSearchOpen(false)
                             setQuery('')
                           }}
-                          className="studio-ghost truncate rounded-[8px] px-2.5 py-2 text-[13px] text-text"
+                          className="studio-ghost truncate rounded-[0.5rem] px-2.5 py-2 text-[0.8125rem] text-text"
                         >
                           {item.label}
                         </Link>
@@ -269,7 +266,7 @@ export function StudioSidebar({
               aria-label={t.library.sidebar.fold}
               onClick={toggleFold}
               data-testid="sidebar-fold"
-              className="studio-ghost grid size-[34px] cursor-pointer place-items-center rounded-[10px] text-muted"
+              className="studio-ghost grid size-8.5 cursor-pointer place-items-center rounded-[0.625rem] text-muted"
             >
               <SidebarCollapseIcon size={16} aria-hidden className="rtl:-scale-x-100" />
             </button>
@@ -287,7 +284,7 @@ export function StudioSidebar({
         />
 
         {/* Primary nav items */}
-        <div className={cn('flex flex-col', folded ? 'items-center gap-[3px]' : 'gap-[2px]')}>
+        <div className={cn('flex flex-col', folded ? 'items-center gap-0.75' : 'gap-0.5')}>
           {navItems.map(({ key, href, label, icon: Icon, exact }) => {
             const active = isActive(href, exact)
             if (folded) {
@@ -297,12 +294,12 @@ export function StudioSidebar({
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'studio-ghost flex h-[48px] w-[54px] flex-col items-center justify-center gap-[3px] rounded-[11px]',
+                    'studio-ghost flex h-12 w-13.5 flex-col items-center justify-center gap-0.75 rounded-[0.6875rem]',
                     active ? 'bg-cur text-text' : 'text-muted',
                   )}
                 >
                   <Icon size={18} aria-hidden className="shrink-0" />
-                  <span className="max-w-[50px] truncate text-[10px] leading-none font-medium">{label}</span>
+                  <span className="max-w-12.5 truncate text-[0.625rem] leading-none font-medium">{label}</span>
                 </Link>
               )
             }
@@ -312,7 +309,7 @@ export function StudioSidebar({
                 href={href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'studio-ghost flex h-[36px] items-center gap-[10px] rounded-[10px] px-[10px] text-[13.5px]',
+                  'studio-ghost flex h-9 items-center gap-2.5 rounded-[0.625rem] px-2.5 text-[0.84375rem]',
                   active ? 'bg-cur font-semibold text-text' : 'font-medium text-muted',
                 )}
               >
@@ -325,8 +322,8 @@ export function StudioSidebar({
 
         {/* Active brand projects list (expanded only) */}
         {!folded && activeBrand && projects.length > 0 && (
-          <div className="mt-[16px] flex min-h-0 flex-col gap-[2px] overflow-y-auto">
-            <span className="mx-[10px] mb-[4px] truncate text-[12px] text-muted">
+          <div className="mt-4 flex min-h-0 flex-col gap-0.5 overflow-y-auto">
+            <span className="mx-2.5 mb-1 truncate text-[0.75rem] text-muted">
               {format(t.library.sidebar.brandProjects, { brand: activeBrand.name })}
             </span>
             {projects.slice(0, 8).map((project) => {
@@ -338,20 +335,20 @@ export function StudioSidebar({
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'studio-ghost flex h-[34px] shrink-0 items-center gap-[10px] rounded-[10px] px-[10px] text-[13px]',
+                    'studio-ghost flex h-8.5 shrink-0 items-center gap-2.5 rounded-[0.625rem] px-2.5 text-[0.8125rem]',
                     active ? 'bg-cur font-semibold text-text' : 'font-normal text-text',
                   )}
                 >
-                  <span aria-hidden className="grid w-[16px] shrink-0 place-items-center">
+                  <span aria-hidden className="grid w-4 shrink-0 place-items-center">
                     <span
                       className={cn(
-                        'size-[7px] rounded-[2px] border-[1.5px] border-text',
+                        'size-1.75 rounded-[0.125rem] border-[1.5px] border-text',
                         active ? 'bg-accent' : 'bg-transparent',
                       )}
                     />
                   </span>
                   <span className="min-w-0 flex-1 truncate">{project.name}</span>
-                  <span className="font-mono text-[11px] text-muted tabular-nums">{project.designCount}</span>
+                  <span className="font-mono text-[0.6875rem] text-muted tabular-nums">{project.designCount}</span>
                 </Link>
               )
             })}
@@ -363,20 +360,17 @@ export function StudioSidebar({
         <UsageMeter percentUsed={percentUsed} href={usageHref} compact={folded} />
 
         {/* Footer: Settings + User avatar */}
-        <div
-          ref={accountMenu.box}
-          className={cn('relative flex items-center', folded ? 'flex-col gap-[4px]' : 'gap-[4px]')}
-        >
+        <div ref={accountMenu.box} className={cn('relative flex items-center', folded ? 'flex-col gap-1' : 'gap-1')}>
           {folded ? (
             <>
               <Link
                 href={settingsHref}
                 aria-label={t.account.settings}
                 data-testid="settings-link"
-                className="studio-ghost flex h-[48px] w-[54px] flex-col items-center justify-center gap-[3px] rounded-[11px] text-muted"
+                className="studio-ghost flex h-12 w-13.5 flex-col items-center justify-center gap-0.75 rounded-[0.6875rem] text-muted"
               >
                 <GearSixIcon size={18} aria-hidden />
-                <span className="text-[10px] leading-none font-medium">{t.library.settings}</span>
+                <span className="text-[0.625rem] leading-none font-medium">{t.library.settings}</span>
               </Link>
 
               <button
@@ -387,7 +381,7 @@ export function StudioSidebar({
                 aria-controls={accountId}
                 onClick={() => setAccountOpen((o) => !o)}
                 data-testid="account-open"
-                className="studio-btn mt-[4px] grid size-[32px] shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-[11px] font-semibold text-on-accent"
+                className="studio-btn mt-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-[0.6875rem] font-semibold text-on-accent"
               >
                 {initialsOf(userName)}
               </button>
@@ -402,17 +396,17 @@ export function StudioSidebar({
                 aria-controls={accountId}
                 onClick={() => setAccountOpen((o) => !o)}
                 data-testid="account-open"
-                className="studio-ghost flex h-[42px] min-w-0 flex-1 cursor-pointer items-center gap-[8px] rounded-[10px] px-[6px] text-start"
+                className="studio-ghost flex h-10.5 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-[0.625rem] px-1.5 text-start"
               >
                 <span
                   aria-hidden
-                  className="grid size-[28px] shrink-0 place-items-center rounded-full border border-text bg-accent-solid text-[11px] font-semibold text-on-accent"
+                  className="grid size-7 shrink-0 place-items-center rounded-full border border-text bg-accent-solid text-[0.6875rem] font-semibold text-on-accent"
                 >
                   {initialsOf(userName)}
                 </span>
                 <span className="flex min-w-0 flex-col leading-[1.2]">
-                  <span className="truncate text-[12.5px] font-semibold text-text">{userName}</span>
-                  <span className="truncate text-[11.5px] text-muted">{roleLabel}</span>
+                  <span className="truncate text-[0.78125rem] font-semibold text-text">{userName}</span>
+                  <span className="truncate text-[0.71875rem] text-muted">{roleLabel}</span>
                 </span>
               </button>
 
@@ -420,7 +414,7 @@ export function StudioSidebar({
                 href={settingsHref}
                 aria-label={t.account.settings}
                 data-testid="settings-link"
-                className="studio-ghost grid size-[36px] shrink-0 place-items-center rounded-[10px] text-muted"
+                className="studio-ghost grid size-9 shrink-0 place-items-center rounded-[0.625rem] text-muted"
               >
                 <GearSixIcon size={17} aria-hidden />
               </Link>
@@ -434,14 +428,14 @@ export function StudioSidebar({
               aria-label={t.account.open}
               data-testid="account"
               className={cn(
-                'pop-in-start absolute z-50 flex w-[224px] flex-col gap-0.5 rounded-[14px] border border-line-strong bg-raised p-1.5 shadow-panel',
+                'pop-in-start absolute z-50 flex w-56 flex-col gap-0.5 rounded-[0.875rem] border border-line-strong bg-raised p-1.5 shadow-panel',
                 folded ? 'start-full bottom-0 ms-2' : 'start-0 bottom-full mb-2',
               )}
             >
               <Link
                 href={settingsHref}
                 onClick={() => setAccountOpen(false)}
-                className="studio-ghost flex h-[40px] items-center gap-3 rounded-[8px] px-3 text-[13px] font-medium text-text"
+                className="studio-ghost flex h-10 items-center gap-3 rounded-[0.5rem] px-3 text-[0.8125rem] font-medium text-text"
               >
                 <GearSixIcon size={18} aria-hidden className="text-muted" />
                 {t.account.settings}
@@ -451,7 +445,7 @@ export function StudioSidebar({
                   <button
                     type="submit"
                     data-testid="sign-out"
-                    className="studio-ghost flex h-[40px] w-full cursor-pointer items-center gap-3 rounded-[8px] px-3 text-start text-[13px] font-medium text-text"
+                    className="studio-ghost flex h-10 w-full cursor-pointer items-center gap-3 rounded-[0.5rem] px-3 text-start text-[0.8125rem] font-medium text-text"
                   >
                     <SignOutIcon size={18} aria-hidden className="text-muted rtl:-scale-x-100" />
                     {t.signIn.signOut}

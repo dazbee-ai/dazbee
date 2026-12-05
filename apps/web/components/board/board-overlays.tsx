@@ -156,7 +156,7 @@ export function BoardOverlays({
                     const trimmed = next?.trim()
                     if (trimmed && trimmed !== sec.section.title) onRenameSection(sec.id, trimmed)
                   }}
-                  className="h-6 rounded-[6px] border border-accent bg-bg px-2 font-mono text-caption font-semibold text-text focus:outline-none"
+                  className="h-6 rounded-[0.375rem] border border-accent bg-bg px-2 font-mono text-caption font-semibold text-text focus:outline-none"
                 />
               ) : (
                 <button
@@ -169,7 +169,7 @@ export function BoardOverlays({
                     event.stopPropagation()
                     if (canEdit) setRenamingSectionId(sec.id)
                   }}
-                  className="cursor-pointer rounded-[6px] px-1.5 py-0.5 font-mono text-caption font-semibold text-text transition-colors hover:bg-hover"
+                  className="cursor-pointer rounded-[0.375rem] px-1.5 py-0.5 font-mono text-caption font-semibold text-text transition-colors hover:bg-hover"
                 >
                   {format(t.projects.hub.sectionPrefix, { title: sec.section.title })}
                 </button>
@@ -208,7 +208,7 @@ export function BoardOverlays({
               }}
               className="pointer-events-none absolute inset-s-0 top-0"
             >
-              <span dir="auto" className="absolute -top-5 inset-s-0 truncate font-mono text-[11px] text-muted">
+              <span dir="auto" className="absolute -top-5 inset-s-0 truncate font-mono text-[0.6875rem] text-muted">
                 {b.items.refEyebrow}
               </span>
               <div
@@ -281,7 +281,7 @@ export function BoardOverlays({
                 <p className="line-clamp-6 overflow-hidden whitespace-pre-wrap text-small leading-snug text-text">
                   {note.text || b.items.newNotePlaceholder}
                 </p>
-                {note.author && <span className="truncate font-mono text-[10px] text-muted">{note.author}</span>}
+                {note.author && <span className="truncate font-mono text-[0.625rem] text-muted">{note.author}</span>}
               </>
             )}
           </div>
@@ -321,7 +321,7 @@ export function BoardOverlays({
               <span
                 dir="auto"
                 style={{ backgroundColor: colour }}
-                className="ms-3 -mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm"
+                className="ms-3 -mt-1 inline-block rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold text-white shadow-sm"
               >
                 {person.name}
               </span>
@@ -355,15 +355,15 @@ export function BoardOverlays({
             dir="auto"
             data-testid="board-selection-bar"
             onPointerDown={(event) => event.stopPropagation()}
-            className="pointer-events-auto absolute bottom-[64px] start-1/2 z-20 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-[2px] rounded-full border border-line-strong bg-bg p-[4px] shadow-popover lg:bottom-[20px]"
+            className="pointer-events-auto absolute bottom-16 start-1/2 z-20 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-full border border-line-strong bg-bg p-1 shadow-popover lg:bottom-5"
           >
-            <span className="inline-flex h-[32px] items-center px-[10px] text-[12.5px] font-semibold whitespace-nowrap text-text tabular-nums">
+            <span className="inline-flex h-8 items-center px-2.5 text-[0.78125rem] font-semibold whitespace-nowrap text-text tabular-nums">
               {selectedReadyTakeIds.length > 0 && selectedReadyTakeIds.length === selectedIds.length
                 ? counted(locale, b.makeEditable.multiCount, selectedReadyTakeIds.length)
                 : format(b.selection.count, { n: selectedIds.length })}
             </span>
 
-            <span aria-hidden className="mx-[3px] h-[18px] w-px bg-line" />
+            <span aria-hidden className="mx-0.75 h-4.5 w-px bg-line" />
 
             {selectedReadyTakeIds.length > 0 && (
               <button
@@ -371,7 +371,7 @@ export function BoardOverlays({
                 disabled={aiBusy}
                 data-testid="selection-make-editable"
                 onClick={() => onMakeEditable(selectedReadyTakeIds)}
-                className="studio-btn inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full bg-text ps-[10px] pe-[12px] text-[12.5px] font-semibold whitespace-nowrap text-bg disabled:opacity-50"
+                className="studio-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-text ps-2.5 pe-3 text-[0.78125rem] font-semibold whitespace-nowrap text-bg disabled:opacity-50"
               >
                 <StackIcon size={14} aria-hidden />
                 <span>{b.ai.makeEditable}</span>
@@ -383,7 +383,7 @@ export function BoardOverlays({
                 type="button"
                 disabled={aiBusy}
                 onClick={() => onMoreLikeThis(firstReadyTakeId)}
-                className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-text disabled:opacity-50"
+                className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-text disabled:opacity-50"
               >
                 <CopyIcon size={14} aria-hidden />
                 <span>{b.ai.moreLikeThis}</span>
@@ -394,7 +394,7 @@ export function BoardOverlays({
               <button
                 type="button"
                 onClick={onGroupInSection}
-                className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-text"
+                className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-text"
               >
                 <FrameCornersIcon size={14} aria-hidden className="text-muted" />
                 <span>{b.selection.groupSection}</span>
@@ -411,7 +411,7 @@ export function BoardOverlays({
                   <button
                     type="button"
                     data-testid="board-move-to-page"
-                    className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-text"
+                    className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-text"
                   >
                     <FilesIcon size={14} aria-hidden className="text-muted" />
                     <span>{b.selection.moveToPage}</span>
@@ -431,7 +431,7 @@ export function BoardOverlays({
             <button
               type="button"
               onClick={onDeleteSelection}
-              className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-danger"
+              className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-danger"
             >
               <TrashIcon size={14} aria-hidden />
               <span>{b.selection.delete}</span>
@@ -440,7 +440,7 @@ export function BoardOverlays({
             <button
               type="button"
               onClick={() => onSelectIds([])}
-              className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[5px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-muted"
+              className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.25 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-muted"
             >
               <XIcon size={13} aria-hidden />
               <span>{b.makeEditable.clear}</span>

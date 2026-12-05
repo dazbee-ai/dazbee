@@ -23,7 +23,7 @@ export function BrandStartForm({
   return (
     <form
       action={action}
-      className="isolate mx-auto mt-7 grid w-full max-w-[700px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2"
+      className="isolate mx-auto mt-7 grid w-full max-w-175 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2"
     >
       <label className="peer col-start-1 row-start-1 flex min-w-0 items-center gap-3 ps-4">
         <GlobeIcon size={18} aria-hidden className="shrink-0 text-muted" />
@@ -36,23 +36,23 @@ export function BrandStartForm({
           placeholder={words.placeholder}
           value={start}
           onChange={(e) => setStart(e.target.value)}
-          className="h-[64px] w-full min-w-0 bg-transparent text-[16px] text-text placeholder:text-subtle"
+          className="h-16 w-full min-w-0 bg-transparent text-[1rem] text-text placeholder:text-subtle"
           style={{ outline: 'none' }}
           autoFocus
         />
       </label>
       <span
         aria-hidden
-        className="relative col-span-2 col-start-1 row-start-1 -z-10 h-[64px] rounded-[2px] border-[1.5px] border-accent bg-prompt-bg"
+        className="relative col-span-2 col-start-1 row-start-1 -z-10 h-16 rounded-[0.125rem] border-[1.5px] border-accent bg-prompt-bg"
       >
-        <span className="pointer-events-none absolute -top-[5px] -inset-s-[5px] size-[9px] border-[1.5px] border-accent bg-bg" />
-        <span className="pointer-events-none absolute -top-[5px] -inset-e-[5px] size-[9px] border-[1.5px] border-accent bg-bg" />
-        <span className="pointer-events-none absolute -bottom-[5px] -inset-s-[5px] size-[9px] border-[1.5px] border-accent bg-bg" />
-        <span className="pointer-events-none absolute -bottom-[5px] -inset-e-[5px] size-[9px] border-[1.5px] border-accent bg-accent-solid" />
+        <span className="pointer-events-none absolute -top-1.25 -inset-s-1.25 size-2.25 border-[1.5px] border-accent bg-bg" />
+        <span className="pointer-events-none absolute -top-1.25 -inset-e-1.25 size-2.25 border-[1.5px] border-accent bg-bg" />
+        <span className="pointer-events-none absolute -bottom-1.25 -inset-s-1.25 size-2.25 border-[1.5px] border-accent bg-bg" />
+        <span className="pointer-events-none absolute -bottom-1.25 -inset-e-1.25 size-2.25 border-[1.5px] border-accent bg-accent-solid" />
       </span>
       <BrandNaming start={start} words={words} size="hero" className="col-span-2 row-start-2 mt-3 min-h-5 md:mx-1" />
       {error && (
-        <p role="alert" className="col-span-2 row-start-3 mt-2 text-[12.5px] text-danger md:mx-1">
+        <p role="alert" className="col-span-2 row-start-3 mt-2 text-[0.78125rem] text-danger md:mx-1">
           {error}
         </p>
       )}
@@ -60,7 +60,7 @@ export function BrandStartForm({
         type="submit"
         aria-label={words.open}
         title={words.open}
-        className="studio-btn col-start-2 row-start-1 me-2.5 grid size-[42px] cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent"
+        className="studio-btn col-start-2 row-start-1 me-2.5 grid size-10.5 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent"
       >
         <ArrowUpIcon size={18} weight="bold" aria-hidden />
       </button>

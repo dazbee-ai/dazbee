@@ -86,7 +86,7 @@ export function BoardCommentsOverlay({
                 else onOpenComment(id)
               }}
               className={cn(
-                'pointer-events-auto -translate-x-1/2 -translate-y-1/2 grid size-7 cursor-pointer place-items-center rounded-full border-2 border-bg font-mono text-[10px] font-semibold shadow-panel transition-transform hover:scale-110',
+                'pointer-events-auto -translate-x-1/2 -translate-y-1/2 grid size-7 cursor-pointer place-items-center rounded-full border-2 border-bg font-mono text-[0.625rem] font-semibold shadow-panel transition-transform hover:scale-110',
                 comment.resolved
                   ? 'bg-surface text-muted'
                   : isOpen
@@ -102,16 +102,16 @@ export function BoardCommentsOverlay({
                 dir={dirOf(locale)}
                 data-testid={`board-comment-thread-${id}`}
                 onPointerDown={(event) => event.stopPropagation()}
-                className="pointer-events-auto mt-2 w-72 rounded-[14px] border border-line-strong bg-bg p-3 shadow-popover"
+                className="pointer-events-auto mt-2 w-72 rounded-[0.875rem] border border-line-strong bg-bg p-3 shadow-popover"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-cur font-mono text-[10px] font-semibold text-text">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-cur font-mono text-[0.625rem] font-semibold text-text">
                       {initialsOf(comment.author)}
                     </span>
                     <div className="min-w-0">
                       <span className="block truncate text-small font-semibold text-text">{comment.author}</span>
-                      <span className="block font-mono text-[10px] text-subtle">
+                      <span className="block font-mono text-[0.625rem] text-subtle">
                         {formatRelativeTime(locale, comment.createdAt)}
                       </span>
                     </div>
@@ -157,7 +157,7 @@ export function BoardCommentsOverlay({
                 </div>
 
                 {comment.resolved && (
-                  <span className="mt-1.5 inline-block rounded-full bg-surface px-2 py-0.5 font-mono text-[10px] text-muted">
+                  <span className="mt-1.5 inline-block rounded-full bg-surface px-2 py-0.5 font-mono text-[0.625rem] text-muted">
                     {items.resolvedBadge}
                   </span>
                 )}
@@ -168,14 +168,14 @@ export function BoardCommentsOverlay({
 
                 {replies.length > 0 && (
                   <div className="mt-2.5 flex flex-col gap-2 border-t border-line pt-2">
-                    <span className="font-mono text-[10px] text-subtle">
+                    <span className="font-mono text-[0.625rem] text-subtle">
                       {counted(locale, items.replyCount, replies.length)}
                     </span>
                     {replies.map(([replyId, reply]) => (
-                      <div key={replyId} className="flex flex-col gap-0.5 rounded-[8px] bg-surface p-2">
+                      <div key={replyId} className="flex flex-col gap-0.5 rounded-[0.5rem] bg-surface p-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate text-caption font-semibold text-text">{reply.author}</span>
-                          <span className="shrink-0 font-mono text-[10px] text-subtle">
+                          <span className="shrink-0 font-mono text-[0.625rem] text-subtle">
                             {formatRelativeTime(locale, reply.createdAt)}
                           </span>
                         </div>

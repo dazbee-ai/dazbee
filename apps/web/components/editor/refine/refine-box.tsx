@@ -202,7 +202,7 @@ export function RefineBox({
           data-frame={frameId}
           style={place ? { left: place.left, top: place.top, width: WIDTH } : { width: WIDTH }}
           className={cn(
-            'absolute z-20 flex flex-col gap-2 rounded-[20px] surface-frost px-3.5 pt-3 pb-2 font-sans',
+            'absolute z-20 flex flex-col gap-2 rounded-[1.25rem] surface-frost px-3.5 pt-3 pb-2 font-sans',
             place ? 'visible' : 'invisible',
           )}
         >

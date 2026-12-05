@@ -198,7 +198,7 @@ export function BriefForm({
   const hasAttachments = reference !== null || uploads.length > 0
 
   return (
-    <form action={send} className="rounded-[20.5px] bg-surface p-3 md:px-5 md:py-4">
+    <form action={send} className="rounded-[1.28125rem] bg-surface p-3 md:px-5 md:py-4">
       {hasAttachments && (
         <ul aria-label={h.attachments} className="mb-2 flex flex-wrap gap-2 px-1 pt-1" data-testid="brief-attachments">
           {reference && (
@@ -352,7 +352,7 @@ export function BriefForm({
                             setReference(design)
                             setOpen(null)
                           }}
-                          className="relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[8px] border border-line bg-well transition-colors hover:border-line-strong aria-pressed:border-accent"
+                          className="relative block aspect-square w-full cursor-pointer overflow-hidden rounded-[0.5rem] border border-line bg-well transition-colors hover:border-line-strong aria-pressed:border-accent"
                         >
                           {design.cover && (
                             <img
@@ -423,13 +423,13 @@ export function BriefForm({
               >
                 <span
                   aria-hidden
-                  className={cn('relative size-[18px] rounded-full', !ring && 'border-[3px] border-line-strong')}
+                  className={cn('relative size-4.5 rounded-full', !ring && 'border-[3px] border-line-strong')}
                   style={ring ? { background: ring } : undefined}
                 >
                   {ring && (
                     <span
                       className={cn(
-                        'absolute inset-[4px] rounded-full',
+                        'absolute inset-1 rounded-full',
                         useKit ? 'bg-[color-mix(in_oklab,var(--surface)_80%,var(--accent))]' : 'bg-surface',
                       )}
                     />
@@ -466,7 +466,7 @@ export function BriefForm({
                   aria-hidden
                   className={cn(
                     'absolute top-0.5 size-4 rounded-full bg-white shadow transition-[inset-inline-start] duration-[var(--chrome-fast)]',
-                    useKit ? 'start-[18px]' : 'start-0.5',
+                    useKit ? 'start-4.5' : 'start-0.5',
                   )}
                 />
               </button>
@@ -503,7 +503,7 @@ export function BriefForm({
                     >
                       <span
                         className={cn(
-                          'size-10 shrink-0 overflow-hidden rounded-[8px] border bg-well',
+                          'size-10 shrink-0 overflow-hidden rounded-[0.5rem] border bg-well',
                           logo ? 'border-accent' : 'border-line',
                         )}
                       >
@@ -650,7 +650,7 @@ export function BriefForm({
         <button
           type="submit"
           title={h.makeHint}
-          className="ai-glow relative ms-auto inline-flex h-10 cursor-pointer items-center gap-2 overflow-hidden rounded-[12px] px-5 text-label font-semibold text-white shadow-panel transition-transform duration-[var(--chrome-fast)] active:scale-[0.97] motion-reduce:active:scale-100"
+          className="ai-glow relative ms-auto inline-flex h-10 cursor-pointer items-center gap-2 overflow-hidden rounded-[0.75rem] px-5 text-label font-semibold text-white shadow-panel transition-transform duration-[var(--chrome-fast)] active:scale-[0.97] motion-reduce:active:scale-100"
         >
           <span aria-hidden className="ai-sheen" />
           <SparkleIcon size={16} weight="fill" aria-hidden />
@@ -672,7 +672,7 @@ function Shape({ id, size }: { id: string; size: number }) {
   return (
     <span
       aria-hidden
-      className="block shrink-0 rounded-[2px] border-[1.5px] border-current"
+      className="block shrink-0 rounded-[0.125rem] border-[1.5px] border-current"
       style={{ width: Math.max(5, preset.width * scale), height: Math.max(5, preset.height * scale) }}
     />
   )
@@ -700,7 +700,7 @@ function Attachment({
     <li className="pop-in relative" title={name} data-testid={testId}>
       <span
         className={cn(
-          'relative grid size-16 place-items-center overflow-hidden rounded-[10px] border bg-hover',
+          'relative grid size-16 place-items-center overflow-hidden rounded-[0.625rem] border bg-hover',
           failed ? 'border-danger' : 'border-line',
         )}
       >

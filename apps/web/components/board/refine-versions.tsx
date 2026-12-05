@@ -52,7 +52,7 @@ export function RefineVersions({
     <aside
       aria-label={r.versionsTitle}
       data-testid="refine-versions-card"
-      className="flex max-h-[min(38rem,calc(100dvh-6rem))] w-[min(400px,100%)] shrink-0 flex-col rounded-[20px] border border-line-strong bg-bg p-[16px]"
+      className="flex max-h-[min(38rem,calc(100dvh-6rem))] w-[min(400px,100%)] shrink-0 flex-col rounded-[1.25rem] border border-line-strong bg-bg p-4"
     >
       <div className="flex items-center justify-between gap-2 pb-3">
         <div className="flex items-center gap-2">
@@ -71,10 +71,10 @@ export function RefineVersions({
       </div>
 
       {/* Next version placeholder */}
-      <div className="mb-2 flex items-center gap-3 rounded-[12px] border border-dashed border-line-strong bg-surface/50 p-2.5">
+      <div className="mb-2 flex items-center gap-3 rounded-[0.75rem] border border-dashed border-line-strong bg-surface/50 p-2.5">
         <div
           className={cn(
-            'size-12 shrink-0 rounded-[8px] bg-raised',
+            'size-12 shrink-0 rounded-[0.5rem] bg-raised',
             generating && 'animate-pulse border border-accent bg-accent-soft/60',
           )}
         />
@@ -95,13 +95,13 @@ export function RefineVersions({
             <li
               key={`${ver.assetId}-${num}`}
               className={cn(
-                'flex items-center gap-2.5 rounded-[12px] border p-2 transition-colors',
+                'flex items-center gap-2.5 rounded-[0.75rem] border p-2 transition-colors',
                 isShowing ? 'border-line-strong bg-surface' : 'border-transparent hover:bg-hover',
               )}
             >
               <span
                 className={cn(
-                  'size-12 shrink-0 overflow-hidden rounded-[8px] border bg-raised',
+                  'size-12 shrink-0 overflow-hidden rounded-[0.5rem] border bg-raised',
                   isShowing ? 'border-accent' : 'border-line',
                 )}
               >
@@ -120,7 +120,7 @@ export function RefineVersions({
                   </span>
                   <span className="truncate font-medium text-text">{ver.message || r.firstTake}</span>
                 </div>
-                <span className="block font-mono text-[10px] text-muted">
+                <span className="block font-mono text-[0.625rem] text-muted">
                   {formatRelativeTime(locale, ver.createdAt)}
                 </span>
               </div>
@@ -148,7 +148,7 @@ export function RefineVersions({
             type="button"
             data-testid="refine-make-new-take"
             onClick={() => onMakeNewTake(shownVersion.assetId, shownNumber)}
-            className="studio-ghost mt-3 inline-flex h-[36px] cursor-pointer items-center gap-[8px] rounded-full border border-line bg-transparent ps-[14px] pe-[12px] text-[13px] font-medium text-text"
+            className="studio-ghost mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line bg-transparent ps-3.5 pe-3 text-[0.8125rem] font-medium text-text"
           >
             <PlusIcon size={13} aria-hidden />
             <span>{format(r.makeNewTake, { n: shownNumber })}</span>

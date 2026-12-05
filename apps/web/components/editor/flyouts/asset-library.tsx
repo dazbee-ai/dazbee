@@ -175,8 +175,8 @@ export function AssetLibrary({
         upload([...e.dataTransfer.files])
       }}
     >
-      <div className="flex shrink-0 flex-col gap-2 px-[18px] pb-3">
-        <label className="flex h-9 items-center gap-2 rounded-[10px] border border-line bg-bg/40 px-2.5 focus-within:border-accent">
+      <div className="flex shrink-0 flex-col gap-2 px-4.5 pb-3">
+        <label className="flex h-9 items-center gap-2 rounded-[0.625rem] border border-line bg-bg/40 px-2.5 focus-within:border-accent">
           <MagnifyingGlassIcon size={14} aria-hidden className="shrink-0 text-subtle" />
           <input
             name="asset-search"
@@ -287,7 +287,7 @@ export function AssetLibrary({
         />
       )}
 
-      <div ref={overlayScroll} className="min-h-0 flex-1 overflow-y-auto px-[18px] pt-1 pb-4">
+      <div ref={overlayScroll} className="min-h-0 flex-1 overflow-y-auto px-4.5 pt-1 pb-4">
         {noImages && (
           <EmptyState
             pose="picture"

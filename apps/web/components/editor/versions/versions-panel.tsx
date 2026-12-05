@@ -47,7 +47,7 @@ import { historyChanged, listed, saveAsked, useSaveVersionKey, viewing, viewVers
 
 /** A version's row: rounded, no outline, tinted under the pointer, and lit while its version is viewed. */
 const ROW =
-  'flex items-center gap-2.5 rounded-[10px] p-1.5 transition-colors hover:tint-hover aria-[current]:bg-accent-soft aria-[current]:lit'
+  'flex items-center gap-2.5 rounded-[0.625rem] p-1.5 transition-colors hover:tint-hover aria-[current]:bg-accent-soft aria-[current]:lit'
 
 /**
  * The design's versions, read as the card opens, again on `reload`, after a restore and when another
@@ -272,7 +272,7 @@ function VersionRow({
         <span
           aria-hidden
           data-testid="version-thumbnail"
-          className="grid h-10 w-14 shrink-0 place-items-center overflow-hidden rounded-[5px] bg-well"
+          className="grid h-10 w-14 shrink-0 place-items-center overflow-hidden rounded-[0.3125rem] bg-well"
         >
           {pictureShown && (
             <img
@@ -306,7 +306,7 @@ function VersionRow({
               aria-pressed={viewed}
               data-testid="version-view"
               className={cn(
-                'cursor-pointer truncate rounded-[4px] text-start text-small font-semibold text-text',
+                'cursor-pointer truncate rounded-[0.25rem] text-start text-small font-semibold text-text',
                 FOCUS_RING,
               )}
             >

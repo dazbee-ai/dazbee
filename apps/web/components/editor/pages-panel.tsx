@@ -124,7 +124,7 @@ function PagesFrame({
         inBar
           ? TAB_BAR_CHIP
           : cn(
-              'studio-ghost absolute z-10 flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-bg px-3.5 text-[12.5px] font-semibold text-text shadow-panel disabled:cursor-default disabled:opacity-40 aria-expanded:border-accent aria-expanded:bg-accent-soft aria-expanded:text-accent-text',
+              'studio-ghost absolute z-10 flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-bg px-3.5 text-[0.78125rem] font-semibold text-text shadow-panel disabled:cursor-default disabled:opacity-40 aria-expanded:border-accent aria-expanded:bg-accent-soft aria-expanded:text-accent-text',
               // Beside the zoom pill; on a narrow desktop stacked over it, clear of the dock; on a
               // tablet beside it again, the two above the dock.
               'end-[calc(1.5rem+var(--zoom-width))] bottom-4 max-xl:end-4 max-xl:bottom-[calc(1.5rem+var(--zoom-height))] max-lg:end-[calc(1.5rem+var(--zoom-width))] max-lg:bottom-(--above-dock)',
@@ -254,17 +254,17 @@ function PageList({ editor, onRemoved }: { editor: Editor; onRemoved: (message: 
                   'relative hover:tint-hover hover:lit active:tint-pressed active:lit aria-[current]:border-accent aria-[current]:bg-accent-soft aria-[current]:lit data-[dragging]:opacity-40',
                 )}
               >
-                {moves && landing?.before === id && <span aria-hidden className={cn(DROP_LINE, '-top-[4px]')} />}
+                {moves && landing?.before === id && <span aria-hidden className={cn(DROP_LINE, '-top-1')} />}
                 {moves && landing?.before === null && i === pages.length - 1 && (
-                  <span aria-hidden className={cn(DROP_LINE, '-bottom-[4px]')} />
+                  <span aria-hidden className={cn(DROP_LINE, '-bottom-1')} />
                 )}
-                <span aria-hidden className="relative grid size-[34px] shrink-0 place-items-center">
+                <span aria-hidden className="relative grid size-8.5 shrink-0 place-items-center">
                   {/* The first frame's picture on white, as the canvas draws it, under the frame's colour while
                     the picture is drawn; a page with no frames shows an empty well. */}
                   <span
                     data-testid="page-thumbnail"
                     className={cn(
-                      'relative grid place-items-center overflow-hidden rounded-[3px] border border-line-strong',
+                      'relative grid place-items-center overflow-hidden rounded-[0.1875rem] border border-line-strong',
                       first ? 'bg-white' : 'bg-well',
                     )}
                     style={{ ...tile, backgroundColor: fill?.type === 'solid' ? fill.color : undefined }}
@@ -275,7 +275,7 @@ function PageList({ editor, onRemoved }: { editor: Editor; onRemoved: (message: 
                     thin tile. */}
                   <span
                     data-testid="page-number"
-                    className="absolute inset-0 m-auto size-fit rounded-[4px] bg-black/60 px-1 font-mono text-micro leading-[14px] font-semibold text-white tabular-nums"
+                    className="absolute inset-0 m-auto size-fit rounded-[0.25rem] bg-black/60 px-1 font-mono text-micro leading-[0.875rem] font-semibold text-white tabular-nums"
                   >
                     {i + 1}
                   </span>
@@ -297,7 +297,7 @@ function PageList({ editor, onRemoved }: { editor: Editor; onRemoved: (message: 
                     onKeyDown={(e) => !viewOnly && e.key === 'F2' && setRenaming(id)}
                     aria-label={format(g.show, { name: page.name })}
                     className={cn(
-                      'flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-[6px] text-start',
+                      'flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-[0.375rem] text-start',
                       FOCUS_RING,
                     )}
                   >
@@ -377,7 +377,7 @@ function SectionList({ editor, design, pageId }: { editor: Editor; design: Desig
               onClick={() => editor.fitSection(id)}
               aria-label={format(s.show, { name: section.title })}
               className={cn(
-                'flex w-full min-w-0 cursor-pointer items-baseline gap-2 rounded-[6px] px-2 py-1 text-start hover:bg-hover active:bg-pressed',
+                'flex w-full min-w-0 cursor-pointer items-baseline gap-2 rounded-[0.375rem] px-2 py-1 text-start hover:bg-hover active:bg-pressed',
                 FOCUS_RING,
               )}
             >

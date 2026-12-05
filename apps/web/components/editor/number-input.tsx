@@ -227,7 +227,7 @@ export function NumberInput({
 }) {
   return (
     <span className="relative inline-grid min-w-0 grid-cols-[minmax(0,auto)] overflow-hidden [&>*]:[grid-area:1/1]">
-      <span aria-hidden className={cn(NUMBER_TEXT, 'invisible whitespace-pre pe-[2px]')}>
+      <span aria-hidden className={cn(NUMBER_TEXT, 'invisible whitespace-pre pe-0.5')}>
         {text || hint || ' '}
       </span>
       <input
@@ -250,7 +250,7 @@ export function NumberInput({
           NUMBER_TEXT,
           strong ? NUMBER_SELECTED_STRONG : NUMBER_SELECTED,
           // No width of its own, so the hidden copy alone sizes the column it fills.
-          'w-0 min-w-full cursor-[inherit] bg-transparent pe-[2px] text-end outline-none focus-visible:outline-none! placeholder:text-subtle focus:cursor-text',
+          'w-0 min-w-full cursor-[inherit] bg-transparent pe-0.5 text-end outline-none focus-visible:outline-none! placeholder:text-subtle focus:cursor-text',
           entry.typing && 'select-text',
           className,
         )}

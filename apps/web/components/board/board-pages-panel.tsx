@@ -85,12 +85,12 @@ export function BoardPagesPill({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-e-[20px] bottom-[16px] z-30 flex flex-col items-end gap-2">
+    <div className="pointer-events-none absolute inset-e-5 bottom-4 z-30 flex flex-col items-end gap-2">
       {open && (
         <section
           aria-label={g.title}
           data-testid="board-pages-panel"
-          className="pop-in pointer-events-auto flex max-h-[min(32rem,calc(100dvh-7rem))] w-[19.5rem] flex-col overflow-hidden rounded-[18px] border border-line-strong bg-bg/96 shadow-popover backdrop-blur-md"
+          className="pop-in pointer-events-auto flex max-h-[min(32rem,calc(100dvh-7rem))] w-[19.5rem] flex-col overflow-hidden rounded-[1.125rem] border border-line-strong bg-bg/96 shadow-popover backdrop-blur-md"
         >
           <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
             <div className="flex items-center gap-2">
@@ -150,7 +150,7 @@ export function BoardPagesPill({
                       setLandingBefore(undefined)
                     }}
                     className={cn(
-                      'group relative flex items-center gap-2.5 rounded-[12px] border px-2 py-2 transition-colors',
+                      'group relative flex items-center gap-2.5 rounded-[0.75rem] border px-2 py-2 transition-colors',
                       active ? 'border-accent bg-accent-soft' : 'border-transparent hover:bg-hover',
                       canEdit && !editing && 'cursor-grab active:cursor-grabbing',
                       draggingId === id && 'opacity-40',
@@ -172,7 +172,7 @@ export function BoardPagesPill({
                     {/* Thumbnail with always-visible page number badge (sibling to rename/select button) */}
                     <div
                       onClick={() => onSelectPage(id)}
-                      className="relative grid size-10 shrink-0 cursor-pointer grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-[7px] border border-line bg-surface p-0.5"
+                      className="relative grid size-10 shrink-0 cursor-pointer grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-[0.4375rem] border border-line bg-surface p-0.5"
                     >
                       {thumbs.map((assetId, idx) => (
                         <img
@@ -180,15 +180,15 @@ export function BoardPagesPill({
                           src={brandPath(workspaceId, brandId, 'assets', assetId, 'thumbnail')}
                           alt=""
                           draggable={false}
-                          className="size-full rounded-[2px] object-cover"
+                          className="size-full rounded-[0.125rem] object-cover"
                         />
                       ))}
                       <span
                         aria-hidden
                         className={cn(
-                          'pointer-events-none grid place-items-center font-mono text-[10px] font-semibold',
+                          'pointer-events-none grid place-items-center font-mono text-[0.625rem] font-semibold',
                           thumbs.length > 0
-                            ? 'absolute inset-s-0.5 bottom-0.5 rounded-[4px] bg-bg/90 px-1 leading-4 text-text shadow-sm'
+                            ? 'absolute inset-s-0.5 bottom-0.5 rounded-[0.25rem] bg-bg/90 px-1 leading-4 text-text shadow-sm'
                             : 'col-span-2 row-span-2 text-subtle',
                         )}
                       >
@@ -208,9 +208,9 @@ export function BoardPagesPill({
                             const trimmed = next?.trim()
                             if (trimmed && trimmed !== page.name) onRenamePage(id, trimmed)
                           }}
-                          className="h-6 w-full rounded-[5px] border border-accent bg-bg px-1.5 text-small font-medium text-text focus:outline-none"
+                          className="h-6 w-full rounded-[0.3125rem] border border-accent bg-bg px-1.5 text-small font-medium text-text focus:outline-none"
                         />
-                        <span className="block truncate font-mono text-[11px] text-muted tabular-nums">
+                        <span className="block truncate font-mono text-[0.6875rem] text-muted tabular-nums">
                           {format(g.counts, {
                             sections: counted(locale, g.sectionCount, items.sections.length),
                             takes: counted(locale, g.takeCount, items.takes.length),
@@ -230,10 +230,10 @@ export function BoardPagesPill({
                             setRenamingId(id)
                           }
                         }}
-                        className="min-w-0 flex-1 cursor-pointer rounded-[6px] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        className="min-w-0 flex-1 cursor-pointer rounded-[0.375rem] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         <span className="block truncate text-small font-semibold text-text">{page.name}</span>
-                        <span className="block truncate font-mono text-[11px] text-muted tabular-nums">
+                        <span className="block truncate font-mono text-[0.6875rem] text-muted tabular-nums">
                           {format(g.counts, {
                             sections: counted(locale, g.sectionCount, items.sections.length),
                             takes: counted(locale, g.takeCount, items.takes.length),
@@ -249,7 +249,7 @@ export function BoardPagesPill({
                           <span
                             key={person.tabId}
                             title={person.name}
-                            className="grid size-5 place-items-center rounded-full border border-bg font-mono text-[9px] font-semibold text-white"
+                            className="grid size-5 place-items-center rounded-full border border-bg font-mono text-[0.5625rem] font-semibold text-white"
                             style={{ backgroundColor: collaboratorColour(person.colour) }}
                           >
                             {initialsOf(person.name)}
@@ -320,7 +320,7 @@ export function BoardPagesPill({
                             <button
                               type="button"
                               onClick={() => onJumpSection(sectionId)}
-                              className="flex w-full cursor-pointer items-center gap-1.5 rounded-[7px] px-2 py-1 text-start font-mono text-caption text-muted transition-colors hover:bg-hover hover:text-text"
+                              className="flex w-full cursor-pointer items-center gap-1.5 rounded-[0.4375rem] px-2 py-1 text-start font-mono text-caption text-muted transition-colors hover:bg-hover hover:text-text"
                             >
                               <span className="truncate">
                                 {format(t.projects.hub.sectionPrefix, { title: sec.title })}
@@ -342,7 +342,7 @@ export function BoardPagesPill({
                 type="button"
                 data-testid="board-add-page"
                 onClick={onAddPage}
-                className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-line-strong text-small font-medium text-text transition-colors hover:border-accent hover:bg-hover"
+                className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[0.625rem] border border-dashed border-line-strong text-small font-medium text-text transition-colors hover:border-accent hover:bg-hover"
               >
                 <PlusIcon size={14} aria-hidden />
                 <span>{g.add}</span>
@@ -360,7 +360,7 @@ export function BoardPagesPill({
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          'studio-ghost pointer-events-auto inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border px-[13px] text-[12.5px] font-semibold tabular-nums',
+          'studio-ghost pointer-events-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.25 text-[0.78125rem] font-semibold tabular-nums',
           open ? 'border-accent bg-accent-soft text-accent-text' : 'border-line bg-bg text-text',
         )}
       >

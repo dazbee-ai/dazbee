@@ -145,7 +145,7 @@ export function AssetDetails({
     <section
       aria-label={format(t.editing, { name: asset.name || t.untitled })}
       data-testid="asset-details"
-      className="mx-[18px] mb-3 flex shrink-0 flex-col gap-2 rounded-[12px] border border-line bg-bg/40 p-3"
+      className="mx-4.5 mb-3 flex shrink-0 flex-col gap-2 rounded-[0.75rem] border border-line bg-bg/40 p-3"
     >
       <label className="flex flex-col gap-1">
         <span className="text-tiny text-muted">{t.name}</span>

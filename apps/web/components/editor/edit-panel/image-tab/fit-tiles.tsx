@@ -27,7 +27,7 @@ const FIT_LOOK: Record<ImageFit, CSSProperties> = {
 }
 
 /** A fit's tile: the picture over its name, tinted while it is the fit in use. */
-const TILE = `flex min-h-11 min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-[9px] px-1 py-1.5 text-caption text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-text ${FOCUS_RING}`
+const TILE = `flex min-h-11 min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-[0.5625rem] px-1 py-1.5 text-caption text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-text ${FOCUS_RING}`
 
 /**
  * The fit's tiles for the photo the selected layers share (`photo`, its fill and where it
@@ -77,7 +77,7 @@ export function FitTiles({
           >
             <span
               aria-hidden
-              className="block size-[54px] shrink-0 rounded-[7px] border border-line bg-bg/60"
+              className="block size-13.5 shrink-0 rounded-[0.4375rem] border border-line bg-bg/60"
               style={{ backgroundImage: picture, ...FIT_LOOK[fit] }}
             />
             <span className="max-w-full truncate">{p.fits[fit]}</span>

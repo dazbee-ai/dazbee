@@ -63,7 +63,7 @@ export function BoardTakeOverlays({
             <div
               dir="auto"
               className={cn(
-                'absolute -top-5 inset-s-0 flex w-full items-center justify-between gap-1 font-mono text-[11px]',
+                'absolute -top-5 inset-s-0 flex w-full items-center justify-between gap-1 font-mono text-[0.6875rem]',
                 selected ? 'text-accent-text' : 'text-muted',
               )}
             >
@@ -72,7 +72,7 @@ export function BoardTakeOverlays({
             </div>
 
             {versions.length > 1 && take.state === 'ready' && (
-              <span className="absolute inset-e-2 top-2 rounded-full bg-text/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-bg">
+              <span className="absolute inset-e-2 top-2 rounded-full bg-text/85 px-1.5 py-0.5 font-mono text-[0.625rem] font-semibold text-bg">
                 {format(b.ai.versionLabel, { n: shownVer })}
               </span>
             )}
@@ -81,7 +81,7 @@ export function BoardTakeOverlays({
               <div
                 dir="auto"
                 style={{ height: Math.max(40, Math.round(sh)) }}
-                className="relative grid place-items-center overflow-hidden rounded-[10px] px-3 text-center"
+                className="relative grid place-items-center overflow-hidden rounded-[0.625rem] px-3 text-center"
               >
                 {take.state === 'failed' ? (
                   <div className="flex flex-col items-center gap-2 text-muted">
@@ -111,7 +111,7 @@ export function BoardTakeOverlays({
                       className="absolute inset-x-0 top-0 border-b border-accent bg-accent-soft/55 transition-[height] duration-300"
                       style={{ height: `${arrivalPct}%` }}
                     />
-                    <span className="relative rounded-full bg-text/85 px-2 py-0.5 font-mono text-[11px] font-semibold text-bg tabular-nums">
+                    <span className="relative rounded-full bg-text/85 px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-bg tabular-nums">
                       {arrivalText}
                     </span>
                   </>

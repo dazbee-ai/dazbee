@@ -78,7 +78,7 @@ export function ShortcutsButton({ className }: { className: string }) {
         // is hidden, as the phone's tab bar is under a sheet.
         onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}
         onClose={() => shortcutsOpen.set(false)}
-        className="visible m-auto max-h-[min(80dvh,46rem)] w-[min(94vw,72rem)] overflow-hidden rounded-[20px] surface-frost p-0 text-text"
+        className="visible m-auto max-h-[min(80dvh,46rem)] w-[min(94vw,72rem)] overflow-hidden rounded-[1.25rem] surface-frost p-0 text-text"
       >
         <div className="flex max-h-[inherit] flex-col">
           <div className="flex h-14 shrink-0 items-center gap-2 ps-6 pe-3">
@@ -125,7 +125,7 @@ export function ShortcutsButton({ className }: { className: string }) {
                                   // A keycap: the well's tint with no outline, its key in the well's muted shade.
                                   <kbd
                                     key={i}
-                                    className="min-w-6 rounded-[6px] bg-well px-1.5 py-0.5 text-center font-mono text-caption text-muted [--text-muted:var(--glass-well-muted)]"
+                                    className="min-w-6 rounded-[0.375rem] bg-well px-1.5 py-0.5 text-center font-mono text-caption text-muted [--text-muted:var(--glass-well-muted)]"
                                   >
                                     {key}
                                   </kbd>

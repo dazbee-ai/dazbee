@@ -38,9 +38,9 @@ export function YouPanel({
     <section
       aria-labelledby="you-title"
       data-testid="you-panel"
-      className="rounded-[16px] border border-line bg-bg p-[20px] shadow-panel"
+      className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel"
     >
-      <h2 id="you-title" className="text-[16px] font-semibold tracking-[-0.015em] text-text">
+      <h2 id="you-title" className="text-[1rem] font-semibold tracking-[-0.015em] text-text">
         {s.you}
       </h2>
       <div className="mt-5 flex flex-col gap-3">

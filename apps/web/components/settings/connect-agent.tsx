@@ -179,7 +179,7 @@ export function ConnectAgent({
       }}
       aria-labelledby={`${ids}-title`}
       data-testid="connect-agent"
-      className="flex w-full max-w-[30rem] flex-col gap-6 rounded-[20px] surface-frost p-6 sm:p-8"
+      className="flex w-full max-w-[30rem] flex-col gap-6 rounded-[1.25rem] surface-frost p-6 sm:p-8"
     >
       <input type="hidden" name="request" value={request} />
       <input type="hidden" name="workspace" value={workspace.id} />

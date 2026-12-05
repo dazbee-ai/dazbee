@@ -122,23 +122,23 @@ export function NewRoundBar({
     <div
       data-testid="board-new-round-bar"
       onPointerDown={(event) => event.stopPropagation()}
-      className="pointer-events-auto absolute inset-x-4 bottom-[64px] z-20 mx-auto flex w-[min(640px,calc(100%-32px))] flex-col gap-[5px] lg:bottom-[18px] lg:w-[min(640px,calc(100%-280px))]"
+      className="pointer-events-auto absolute inset-x-4 bottom-16 z-20 mx-auto flex w-[min(640px,calc(100%-32px))] flex-col gap-1.25 lg:bottom-4.5 lg:w-[min(640px,calc(100%-280px))]"
     >
-      <div className="flex items-baseline justify-between gap-2 px-[4px] text-[10.5px] leading-[13px]">
+      <div className="flex items-baseline justify-between gap-2 px-1 text-[0.65625rem] leading-[0.8125rem]">
         <span className="font-semibold text-text">{a.newRoundEyebrow}</span>
         <span className="hidden font-mono text-muted sm:inline">{a.newRoundHint}</span>
       </div>
 
       <form
         onSubmit={(event) => void handleSubmit(event)}
-        className="flex flex-col gap-[6px] rounded-[16px] border-[1.5px] border-accent bg-prompt-bg ps-[14px] pe-[8px] pt-[10px] pb-[8px]"
+        className="flex flex-col gap-1.5 rounded-[1rem] border-[1.5px] border-accent bg-prompt-bg ps-3.5 pe-2 pt-2.5 pb-2"
       >
         {uploads.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {uploads.map((asset) => (
               <div
                 key={asset.id}
-                className="group relative size-10 overflow-hidden rounded-[7px] border border-line bg-raised"
+                className="group relative size-10 overflow-hidden rounded-[0.4375rem] border border-line bg-raised"
               >
                 <img
                   src={brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')}
@@ -169,7 +169,7 @@ export function NewRoundBar({
             if (error) setError(null)
           }}
           placeholder={a.newRoundPlaceholder}
-          className="h-[24px] w-full bg-transparent text-[14.5px] leading-[1.45] text-text placeholder:text-muted focus:outline-none"
+          className="h-6 w-full bg-transparent text-[0.90625rem] leading-[1.45] text-text placeholder:text-muted focus:outline-none"
         />
 
         <input
@@ -183,14 +183,14 @@ export function NewRoundBar({
           className="sr-only"
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-[6px]">
-          <div className="flex items-center gap-[6px]">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               disabled={uploading}
               aria-label={s.attach}
               onClick={() => fileRef.current?.click()}
-              className="studio-btn grid size-[36px] shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text disabled:opacity-50"
+              className="studio-btn grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text disabled:opacity-50"
             >
               {uploading ? (
                 <CircleNotchIcon size={16} className="animate-spin" aria-hidden />
@@ -203,7 +203,7 @@ export function NewRoundBar({
               <Popover.Trigger asChild>
                 <button
                   type="button"
-                  className="studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border border-line bg-transparent ps-[10px] pe-[8px] text-[12.5px] font-medium whitespace-nowrap text-text"
+                  className="studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent ps-2.5 pe-2 text-[0.78125rem] font-medium whitespace-nowrap text-text"
                 >
                   <FrameCornersIcon size={14} aria-hidden />
                   <span className="tabular-nums">{sizeLabel}</span>
@@ -215,7 +215,7 @@ export function NewRoundBar({
                   side="top"
                   align="start"
                   sideOffset={8}
-                  className="pop-in z-40 w-60 rounded-[14px] border border-line-strong bg-bg p-1.5 shadow-popover outline-none"
+                  className="pop-in z-40 w-60 rounded-[0.875rem] border border-line-strong bg-bg p-1.5 shadow-popover outline-none"
                 >
                   {STUDIO_FORMATS.map((fmt) => {
                     const picked = formatId === fmt.id
@@ -249,11 +249,11 @@ export function NewRoundBar({
             </Popover.Root>
           </div>
 
-          <div className="flex items-center gap-[6px]">
+          <div className="flex items-center gap-1.5">
             <div
               role="radiogroup"
               aria-label={s.mode.label}
-              className="inline-flex items-center gap-[2px] rounded-full bg-surface p-[3px]"
+              className="inline-flex items-center gap-0.5 rounded-full bg-surface p-0.75"
             >
               {(['fast', 'precise'] as const).map((choice) => (
                 <button
@@ -263,7 +263,7 @@ export function NewRoundBar({
                   aria-checked={mode === choice}
                   onClick={() => setMode(choice)}
                   className={cn(
-                    'h-[30px] cursor-pointer rounded-full px-[12px] text-[12.5px] font-medium transition-colors duration-150',
+                    'h-7.5 cursor-pointer rounded-full px-3 text-[0.78125rem] font-medium transition-colors duration-150',
                     mode === choice ? 'bg-text text-bg' : 'text-muted hover:text-text',
                   )}
                 >
@@ -277,7 +277,7 @@ export function NewRoundBar({
               disabled={submitting || uploading || !words.trim()}
               aria-label={a.startRound}
               data-testid="board-new-round-submit"
-              className="studio-btn grid size-[38px] shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
+              className="studio-btn grid size-9.5 shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
             >
               {submitting ? (
                 <CircleNotchIcon size={16} className="animate-spin" aria-hidden />

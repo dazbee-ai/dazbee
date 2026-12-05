@@ -78,7 +78,11 @@ export function AiFrameNotes({
               style={{ left: end + CHIP_GAP, top: title.y + (title.height - CHIP) / 2 }}
             >
               {assetIds.map((id) => (
-                <li key={id} className="overflow-hidden rounded-[6px] bg-hover" style={{ width: CHIP, height: CHIP }}>
+                <li
+                  key={id}
+                  className="overflow-hidden rounded-[0.375rem] bg-hover"
+                  style={{ width: CHIP, height: CHIP }}
+                >
                   <img
                     src={brandPath(workspaceId, brandId, 'assets', id, 'thumbnail')}
                     alt=""
@@ -147,7 +151,7 @@ function Note({ editor, note, origin }: { editor: Editor; note: FailedNote; orig
       role="status"
       data-testid="ai-failed"
       data-frame={note.frameId}
-      className="absolute z-10 flex w-max max-w-64 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 rounded-[16px] surface-frost px-3.5 py-2.5 text-center font-sans"
+      className="absolute z-10 flex w-max max-w-64 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 rounded-[1rem] surface-frost px-3.5 py-2.5 text-center font-sans"
       style={{ left: centre.x, top: centre.y }}
     >
       <span className="flex items-center gap-1.5 text-small text-text">

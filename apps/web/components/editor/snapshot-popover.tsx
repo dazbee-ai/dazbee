@@ -198,7 +198,7 @@ export function SnapshotPopover({
             aria-label={b.snapshotButton}
             data-testid="editor-snapshot-button"
             className={cn(
-              'studio-ghost grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-full border text-text',
+              'studio-ghost grid size-8.5 shrink-0 cursor-pointer place-items-center rounded-full border text-text',
               open ? 'border-text bg-hover' : 'border-line bg-bg',
             )}
           >
@@ -213,22 +213,22 @@ export function SnapshotPopover({
           align="end"
           sideOffset={8}
           data-testid="editor-snapshot-popover"
-          className="pop-in z-50 flex w-[min(340px,calc(100vw-24px))] flex-col gap-[4px] rounded-[16px] border border-line-strong bg-bg p-[8px] text-text shadow-popover outline-none"
+          className="pop-in z-50 flex w-[min(340px,calc(100vw-24px))] flex-col gap-1 rounded-[1rem] border border-line-strong bg-bg p-2 text-text shadow-popover outline-none"
         >
           {!projectId ? (
-            <div className="flex flex-col gap-[10px] p-[6px]">
-              <div className="flex flex-col gap-[4px]">
-                <span className="text-[13.5px] font-semibold text-text">{b.moveFirstTitle}</span>
-                <span className="text-[12px] leading-[1.4] text-muted">{b.moveFirstBody}</span>
+            <div className="flex flex-col gap-2.5 p-1.5">
+              <div className="flex flex-col gap-1">
+                <span className="text-[0.84375rem] font-semibold text-text">{b.moveFirstTitle}</span>
+                <span className="text-[0.75rem] leading-[1.4] text-muted">{b.moveFirstBody}</span>
               </div>
 
               {loadingProjects ? (
-                <div className="flex items-center gap-2 py-2 text-[12px] text-muted">
+                <div className="flex items-center gap-2 py-2 text-[0.75rem] text-muted">
                   <CircleNotchIcon size={14} className="animate-spin" aria-hidden />
                   <span>{b.loadingBoard}</span>
                 </div>
               ) : projects.length === 0 ? (
-                <p className="rounded-[10px] bg-surface px-3 py-2 text-[12px] text-muted">{b.noProjects}</p>
+                <p className="rounded-[0.625rem] bg-surface px-3 py-2 text-[0.75rem] text-muted">{b.noProjects}</p>
               ) : (
                 <div className="flex max-h-44 flex-col gap-1 overflow-y-auto">
                   {projects.map((proj) => {
@@ -241,7 +241,7 @@ export function SnapshotPopover({
                         aria-checked={checked}
                         onClick={() => setChosenProjectId(proj.id)}
                         className={cn(
-                          'studio-ghost flex min-h-[36px] w-full cursor-pointer items-center gap-[8px] rounded-[10px] px-[10px] text-start text-[13px]',
+                          'studio-ghost flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-start text-[0.8125rem]',
                           checked && 'bg-surface font-medium',
                         )}
                       >
@@ -254,13 +254,13 @@ export function SnapshotPopover({
                 </div>
               )}
 
-              {error && <p className="text-[11.5px] text-danger">{error}</p>}
+              {error && <p className="text-[0.71875rem] text-danger">{error}</p>}
 
-              <div className="flex items-center justify-end gap-[6px] border-t border-line pt-[8px]">
+              <div className="flex items-center justify-end gap-1.5 border-t border-line pt-2">
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="studio-ghost inline-flex h-[34px] cursor-pointer items-center rounded-full border border-line px-[12px] text-[12.5px] font-medium text-text"
+                  className="studio-ghost inline-flex h-8.5 cursor-pointer items-center rounded-full border border-line px-3 text-[0.78125rem] font-medium text-text"
                 >
                   {b.cancel}
                 </button>
@@ -269,7 +269,7 @@ export function SnapshotPopover({
                   disabled={!chosenProjectId || moving}
                   onClick={() => void handleMoveIntoProject()}
                   data-testid="snapshot-move-project"
-                  className="studio-btn inline-flex h-[34px] cursor-pointer items-center gap-[6px] rounded-full bg-text px-[14px] text-[12.5px] font-semibold text-bg disabled:opacity-50"
+                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-text px-3.5 text-[0.78125rem] font-semibold text-bg disabled:opacity-50"
                 >
                   {moving && <CircleNotchIcon size={13} className="animate-spin" aria-hidden />}
                   <span>{moving ? b.moving : b.moveAndContinue}</span>
@@ -278,12 +278,12 @@ export function SnapshotPopover({
             </div>
           ) : (
             <>
-              <span className="px-[10px] pt-[6px] pb-[2px] text-[11.5px] text-muted">{b.snapshotOf}</span>
+              <span className="px-2.5 pt-1.5 pb-0.5 text-[0.71875rem] text-muted">{b.snapshotOf}</span>
 
               {frames.length === 0 ? (
-                <p className="px-[10px] py-[8px] text-[12.5px] text-muted">{b.noFrames}</p>
+                <p className="px-2.5 py-2 text-[0.78125rem] text-muted">{b.noFrames}</p>
               ) : (
-                <div className="flex max-h-44 flex-col gap-[2px] overflow-y-auto">
+                <div className="flex max-h-44 flex-col gap-0.5 overflow-y-auto">
                   {frames.map(([id, frame]) => {
                     const checked = selectedFrameId === id
                     const maxW = 46
@@ -300,35 +300,35 @@ export function SnapshotPopover({
                         aria-checked={checked}
                         onClick={() => setSelectedFrameId(id)}
                         className={cn(
-                          'studio-ghost flex min-h-[44px] w-full cursor-pointer items-center gap-[8px] rounded-[10px] px-[10px] py-[5px] text-start text-[13px]',
+                          'studio-ghost flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 py-1.25 text-start text-[0.8125rem]',
                           checked && 'bg-surface',
                         )}
                       >
                         <RadioDot checked={checked} />
-                        <span className="grid w-[48px] shrink-0 place-items-center">
+                        <span className="grid w-12 shrink-0 place-items-center">
                           <span
                             aria-hidden
-                            className="block rounded-[3px] border border-line-strong bg-art-img"
+                            className="block rounded-[0.1875rem] border border-line-strong bg-art-img"
                             style={{ width: boxW, height: boxH }}
                           />
                         </span>
                         <span className="min-w-0 flex-1 truncate font-medium text-text">{frame.name}</span>
-                        <span className="shrink-0 font-mono text-[10.5px] text-muted tabular-nums">{dims}</span>
+                        <span className="shrink-0 font-mono text-[0.65625rem] text-muted tabular-nums">{dims}</span>
                       </button>
                     )
                   })}
                 </div>
               )}
 
-              <span className="mx-[4px] my-[4px] h-px bg-line" />
+              <span className="mx-1 my-1 h-px bg-line" />
 
-              <div className="flex items-center justify-between gap-2 px-[10px] py-[2px] text-[11.5px]">
+              <div className="flex items-center justify-between gap-2 px-2.5 py-0.5 text-[0.71875rem]">
                 <span className="text-muted">{b.intoBoardOf}</span>
                 <span className="truncate font-semibold text-text">{projectName ?? board?.name ?? ''}</span>
               </div>
 
               {loadingBoard ? (
-                <div className="flex items-center gap-2 px-[10px] py-[8px] text-[12px] text-muted">
+                <div className="flex items-center gap-2 px-2.5 py-2 text-[0.75rem] text-muted">
                   <CircleNotchIcon size={14} className="animate-spin" aria-hidden />
                   <span>{b.loadingBoard}</span>
                 </div>
@@ -337,7 +337,7 @@ export function SnapshotPopover({
                   {boardPages.length > 1 && (
                     <label
                       htmlFor="snapshot-board-page"
-                      className="flex items-center justify-between gap-2 px-[10px] py-[4px] text-[12px]"
+                      className="flex items-center justify-between gap-2 px-2.5 py-1 text-[0.75rem]"
                     >
                       <span className="text-muted">{b.pageLabel}</span>
                       <select
@@ -348,7 +348,7 @@ export function SnapshotPopover({
                           setSelectedPageId(event.target.value)
                           setSelectedSectionId('__new__')
                         }}
-                        className="h-[28px] max-w-[160px] rounded-[8px] border border-line bg-surface px-2 text-[12px] font-medium text-text focus:border-accent focus:outline-none"
+                        className="h-7 max-w-40 rounded-[0.5rem] border border-line bg-surface px-2 text-[0.75rem] font-medium text-text focus:border-accent focus:outline-none"
                       >
                         {boardPages.map(({ id, page }) => (
                           <option key={id} value={id}>
@@ -359,14 +359,14 @@ export function SnapshotPopover({
                     </label>
                   )}
 
-                  <div className="flex max-h-36 flex-col gap-[2px] overflow-y-auto">
+                  <div className="flex max-h-36 flex-col gap-0.5 overflow-y-auto">
                     <button
                       type="button"
                       role="menuitemradio"
                       aria-checked={selectedSectionId === '__new__'}
                       onClick={() => setSelectedSectionId('__new__')}
                       className={cn(
-                        'studio-ghost flex min-h-[34px] w-full cursor-pointer items-center gap-[8px] rounded-[10px] px-[10px] text-start text-[13px] text-text',
+                        'studio-ghost flex min-h-8.5 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-start text-[0.8125rem] text-text',
                         selectedSectionId === '__new__' && 'bg-surface/70 font-medium',
                       )}
                     >
@@ -384,7 +384,7 @@ export function SnapshotPopover({
                           aria-checked={checked}
                           onClick={() => setSelectedSectionId(secId)}
                           className={cn(
-                            'studio-ghost flex min-h-[34px] w-full cursor-pointer items-center gap-[8px] rounded-[10px] px-[10px] text-start text-[13px] text-text',
+                            'studio-ghost flex min-h-8.5 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-start text-[0.8125rem] text-text',
                             checked && 'bg-surface/70 font-medium',
                           )}
                         >
@@ -397,22 +397,22 @@ export function SnapshotPopover({
                 </>
               )}
 
-              <span className="mx-[4px] my-[4px] h-px bg-line" />
+              <span className="mx-1 my-1 h-px bg-line" />
 
-              <p className="px-[10px] pb-[4px] text-[11.5px] leading-[1.4] text-muted">{b.helper}</p>
+              <p className="px-2.5 pb-1 text-[0.71875rem] leading-[1.4] text-muted">{b.helper}</p>
 
               {error && (
-                <p role="alert" className="px-[10px] text-[11.5px] text-danger">
+                <p role="alert" className="px-2.5 text-[0.71875rem] text-danger">
                   {error}
                 </p>
               )}
 
-              <div className="flex items-center justify-end gap-[6px] px-[4px] pt-[2px] pb-[2px]">
+              <div className="flex items-center justify-end gap-1.5 px-1 pt-0.5 pb-0.5">
                 <button
                   type="button"
                   disabled={sending}
                   onClick={() => setOpen(false)}
-                  className="studio-ghost inline-flex h-[34px] cursor-pointer items-center rounded-full border border-line px-[12px] text-[12.5px] font-medium text-text disabled:opacity-50"
+                  className="studio-ghost inline-flex h-8.5 cursor-pointer items-center rounded-full border border-line px-3 text-[0.78125rem] font-medium text-text disabled:opacity-50"
                 >
                   {b.cancel}
                 </button>
@@ -421,7 +421,7 @@ export function SnapshotPopover({
                   disabled={!board || !selectedFrameId || sending}
                   onClick={() => void handleSendSnapshot()}
                   data-testid="snapshot-send-button"
-                  className="studio-btn inline-flex h-[34px] cursor-pointer items-center gap-[6px] rounded-full border-[1.5px] border-text bg-text ps-[12px] pe-[14px] text-[12.5px] font-semibold text-bg disabled:opacity-50"
+                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-text bg-text ps-3 pe-3.5 text-[0.78125rem] font-semibold text-bg disabled:opacity-50"
                 >
                   {sending ? (
                     <CircleNotchIcon size={14} className="animate-spin" aria-hidden />
@@ -444,7 +444,7 @@ function RadioDot({ checked }: { checked: boolean }) {
     <span
       aria-hidden
       className={cn(
-        'grid size-[16px] shrink-0 place-items-center rounded-full border-[1.5px] border-text',
+        'grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-text',
         checked ? 'bg-accent-solid text-on-accent' : 'bg-transparent',
       )}
     >

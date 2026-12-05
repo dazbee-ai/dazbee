@@ -38,7 +38,7 @@ export function SizeStepper({ target }: { target: Target }) {
       data-testid="bar-size"
       data-typing={entry.typing ? '' : undefined}
       // On a phone smaller, the size and bigger are three 44 px targets 8 px apart, the size boxed.
-      className="flex h-[30px] shrink-0 items-center rounded-row border border-line transition-colors duration-[var(--chrome-fast)] data-typing:border-accent max-sm:h-[44px] max-sm:gap-[8px] max-sm:border-0"
+      className="flex h-7.5 shrink-0 items-center rounded-row border border-line transition-colors duration-[var(--chrome-fast)] data-typing:border-accent max-sm:h-[44px] max-sm:gap-[8px] max-sm:border-0"
     >
       <StepButton
         label={t.editor.bar.smaller}

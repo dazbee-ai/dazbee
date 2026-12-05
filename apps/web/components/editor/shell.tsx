@@ -206,12 +206,12 @@ export function EditorShell({
   const flyoutButtons = <FlyoutButtons flyout={flyout} title={flyoutTitle} phone={phone} rtl={rtl} reduced={reduced} />
 
   const dockedHeader = (
-    <div className="flex items-center gap-[4px]">
+    <div className="flex items-center gap-1">
       <Link
         href={brandPath(workspaceId, brandId)}
         aria-label={brandName}
         title={brandName}
-        className="studio-ghost grid size-[30px] shrink-0 place-items-center rounded-full text-muted"
+        className="studio-ghost grid size-7.5 shrink-0 place-items-center rounded-full text-muted"
       >
         <CaretLeftIcon size={15} aria-hidden className="rtl:-scale-x-100" />
       </Link>

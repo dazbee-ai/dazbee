@@ -269,7 +269,7 @@ function RowToggle({
       onDoubleClick={(event) => event.stopPropagation()}
       style={{ insetInlineEnd: end, width: size, height: size }}
       className={cn(
-        'absolute inset-y-0 my-auto grid cursor-pointer place-items-center rounded-[6px] text-subtle hover:bg-hover hover:text-text active:bg-pressed',
+        'absolute inset-y-0 my-auto grid cursor-pointer place-items-center rounded-[0.375rem] text-subtle hover:bg-hover hover:text-text active:bg-pressed',
         // Off, it shows while the row is hovered or focused, and always on a screen without hover,
         // so nothing a finger can't see acts on a tap.
         !on && 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100',

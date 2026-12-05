@@ -92,7 +92,7 @@ export function SectionRename({ editor }: { editor: Editor }) {
         inputName="section-title"
         maxLength={MAX_SECTION_TITLE}
         // The title's own type, its text at the title's start, with a thin accent line under it.
-        className="h-full w-full min-w-0 border-0 bg-transparent p-0 text-[13px] leading-[18px] font-semibold text-accent-text shadow-[inset_0_-1px_0_var(--accent)] outline-none focus-visible:outline-none!"
+        className="h-full w-full min-w-0 border-0 bg-transparent p-0 text-[0.8125rem] leading-[1.125rem] font-semibold text-accent-text shadow-[inset_0_-1px_0_var(--accent)] outline-none focus-visible:outline-none!"
         onDone={done}
       />
     </div>

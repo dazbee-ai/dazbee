@@ -218,7 +218,10 @@
   --ai-1: #ff48b0;
   --ai-2: #3355ff;
   --ai-gradient: linear-gradient(115deg, var(--ai-1), var(--ai-2) 55%, var(--ai-3));
-  --row: 32px;
+  /* How big the app draws the mocks: 1 mock px is this many screen px. The rem is 16 mock px, so
+     Tailwind's spacing scale and every rem size read in mock px (h-11 is the mocks' 44 px). */
+  --density: 0.85;
+  --row: 2rem;
   --radius: 8px;
   --radius-card: 12px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -300,26 +303,31 @@
 
 /*
  * The app's text sizes, each by name (`text-label`, `text-title`), so a size changes here for every
- * place that uses it. A size with no line height keeps the line height of the text around it. Title
+ * place that uses it. Each is in rem, the mocks' px over 16, so it follows the density. A size with no line height keeps the line height of the text around it. Title
  * and Display grow on wider screens.
  */
 @theme static {
-  --text-micro: 11px;
-  --text-tiny: 12px;
+  --text-micro: 0.6875rem;
+  --text-tiny: 0.75rem;
   --text-tiny--line-height: 1.3333;
-  --text-caption: 12px;
-  --text-label: 12px;
-  --text-small: 12.5px;
-  --text-body: 14px;
-  --text-card: 14px;
-  --text-lead: 17px;
-  --text-heading: 22px;
+  --text-caption: 0.75rem;
+  --text-label: 0.75rem;
+  --text-small: 0.78125rem;
+  --text-body: 0.875rem;
+  --text-card: 0.875rem;
+  --text-lead: 1.0625rem;
+  --text-heading: 1.375rem;
   --text-heading--line-height: 1.3333;
-  --text-heading-lg: 24px;
-  --text-title: 28px;
+  --text-heading-lg: 1.5rem;
+  --text-title: 1.75rem;
   --text-title--line-height: 1.2;
-  --text-display: 34px;
+  --text-display: 2.125rem;
   --text-display--line-height: 1.2;
+  /* Control labels: a large button's, a button's, a quiet button's and a small chip's. */
+  --text-ctl-lg: 1rem;
+  --text-ctl: 0.9375rem;
+  --text-ctl-sm: 0.8125rem;
+  --text-ctl-xs: 0.75rem;
   /* Bold reads as semibold and extrabold as bold, so headings stay firm without shouting. */
   --font-weight-bold: 600;
   --font-weight-extrabold: 700;
@@ -327,7 +335,7 @@
 
 @media (width >= 48rem) {
   :root {
-    --text-title: 32px;
-    --text-display: 44px;
+    --text-title: 2rem;
+    --text-display: 2.75rem;
   }
 }

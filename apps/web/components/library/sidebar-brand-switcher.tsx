@@ -1,8 +1,8 @@
 'use client'
 
 // The sidebar's brand & workspace switcher button and popover (`mocks/01-home` & `mocks/04-board`):
-// Expanded: 52px row with 32×32px rounded-[8px] brand badge + 15px semibold name + chevron.
-// Collapsed (84px rail): 44×44px rounded-[12px] brand tile with tactile hover lift & press scale.
+// Expanded: 52px row with 32×32px rounded-[0.5rem] brand badge + 15px semibold name + chevron.
+// Collapsed (84px rail): 44×44px rounded-[0.75rem] brand tile with tactile hover lift & press scale.
 import Link from 'next/link'
 import { useId, useState } from 'react'
 
@@ -12,27 +12,13 @@ import { addBrand } from '@/app/actions.ts'
 import { NewBrandRow } from '@/components/brands/new-brand-row.tsx'
 import { CaretDownIcon, CheckIcon, SquaresFourIcon } from '@/components/ui/icons.tsx'
 import { useMenuClose } from '@/components/ui/menu-close.ts'
+import { brandBadge } from '@/lib/brand-badge.ts'
 import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { showsWorkspaceList } from '@/lib/home.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import type { BrandWords } from '@/lib/i18n/index.ts'
 import { initialsOf } from '@/lib/initials.ts'
-
-const BRAND_SWATCHES = [
-  { bg: '#4A2412', fg: '#F3E6CF' },
-  { bg: '#1D3557', fg: '#E8F1FA' },
-  { bg: '#1F3A2E', fg: '#E3F2EA' },
-  { bg: '#4E1D34', fg: '#F8E3EE' },
-  { bg: '#3B2F1E', fg: '#F5EBD6' },
-  { bg: '#252B48', fg: '#E7EBFD' },
-] as const
-
-function brandSwatch(id: string) {
-  let hash = 0
-  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) >>> 0
-  return BRAND_SWATCHES[hash % BRAND_SWATCHES.length] ?? BRAND_SWATCHES[0]
-}
 
 export function SidebarBrandSwitcher({
   workspace,
@@ -59,11 +45,11 @@ export function SidebarBrandSwitcher({
   const brandId = activeBrand?.id
   const showMultiWorkspace = showsWorkspaceList(workspaces)
   const displayName = activeBrand?.name ?? workspace.name
-  const swatch = brandSwatch(brandId ?? workspace.id)
+  const swatch = brandBadge(brandId ?? workspace.id)
   const singleInitial = displayName.trim().charAt(0).toUpperCase() || initialsOf(displayName)
 
   return (
-    <div ref={menu.box} className={cn('relative', folded ? 'mt-[8px] mb-[10px]' : 'mt-[4px] mb-[8px]')}>
+    <div ref={menu.box} className={cn('relative', folded ? 'mt-2 mb-2.5' : 'mt-1 mb-2')}>
       {folded ? (
         <button
           ref={menu.button}
@@ -74,7 +60,7 @@ export function SidebarBrandSwitcher({
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
           data-testid="brand-switcher"
-          className="studio-btn grid size-[38px] cursor-pointer place-items-center rounded-[10px] text-[14px] font-bold"
+          className="studio-btn grid size-9.5 cursor-pointer place-items-center rounded-[0.625rem] text-[0.875rem] font-bold"
           style={{ backgroundColor: swatch.bg, color: swatch.fg }}
         >
           {singleInitial}
@@ -88,16 +74,16 @@ export function SidebarBrandSwitcher({
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
           data-testid="brand-switcher"
-          className="studio-ghost flex h-[42px] w-full cursor-pointer items-center gap-[8px] rounded-[10px] ps-[6px] pe-[8px] text-start"
+          className="studio-ghost flex h-10.5 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] ps-1.5 pe-2 text-start"
         >
           <span
             aria-hidden
-            className="grid size-[28px] shrink-0 place-items-center rounded-[7px] text-[12px] font-bold"
+            className="grid size-7 shrink-0 place-items-center rounded-[0.4375rem] text-[0.75rem] font-bold"
             style={{ backgroundColor: swatch.bg, color: swatch.fg }}
           >
             {singleInitial}
           </span>
-          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-text">{displayName}</span>
+          <span className="min-w-0 flex-1 truncate text-[0.875rem] font-semibold text-text">{displayName}</span>
           <CaretDownIcon
             size={14}
             aria-hidden
@@ -112,13 +98,13 @@ export function SidebarBrandSwitcher({
           role="dialog"
           aria-label={words.title}
           className={cn(
-            'pop-in-start absolute z-50 flex w-[256px] flex-col gap-0.5 rounded-[14px] border border-line-strong bg-raised p-1.5 shadow-panel',
+            'pop-in-start absolute z-50 flex w-64 flex-col gap-0.5 rounded-[0.875rem] border border-line-strong bg-raised p-1.5 shadow-panel',
             folded ? 'start-full top-0 ms-2' : 'start-0 top-full mt-1.5',
           )}
         >
           {showMultiWorkspace && (
             <>
-              <span className="px-2 pt-1 pb-0.5 text-[11px] font-medium text-muted">{t.home.workspaces}</span>
+              <span className="px-2 pt-1 pb-0.5 text-[0.6875rem] font-medium text-muted">{t.home.workspaces}</span>
               {workspaces.map((ws) => {
                 const current = ws.id === workspace.id
                 return (
@@ -127,7 +113,7 @@ export function SidebarBrandSwitcher({
                     href={workspacePath(ws.id)}
                     onClick={() => setOpen(false)}
                     className={cn(
-                      'studio-ghost flex h-[36px] items-center gap-2 rounded-[8px] px-2 text-[13px]',
+                      'studio-ghost flex h-9 items-center gap-2 rounded-[0.5rem] px-2 text-[0.8125rem]',
                       current ? 'bg-hover font-semibold text-text' : 'text-muted',
                     )}
                   >
@@ -142,7 +128,7 @@ export function SidebarBrandSwitcher({
 
           {brands.map((brand) => {
             const current = brand.id === brandId
-            const itemSwatch = brandSwatch(brand.id)
+            const itemSwatch = brandBadge(brand.id)
             return (
               <Link
                 key={brand.id}
@@ -150,13 +136,13 @@ export function SidebarBrandSwitcher({
                 aria-current={current ? 'page' : undefined}
                 onClick={() => setOpen(false)}
                 className={cn(
-                  'studio-ghost flex h-[40px] items-center gap-2.5 rounded-[8px] px-2 text-[13px]',
+                  'studio-ghost flex h-10 items-center gap-2.5 rounded-[0.5rem] px-2 text-[0.8125rem]',
                   current ? 'bg-hover font-semibold text-text' : 'text-muted',
                 )}
               >
                 <span
                   aria-hidden
-                  className="grid size-[26px] shrink-0 place-items-center rounded-[7px] text-[11px] font-bold"
+                  className="grid size-6.5 shrink-0 place-items-center rounded-[0.4375rem] text-[0.6875rem] font-bold"
                   style={{ backgroundColor: itemSwatch.bg, color: itemSwatch.fg }}
                 >
                   {brand.name.trim().charAt(0).toUpperCase() || initialsOf(brand.name)}
@@ -171,7 +157,7 @@ export function SidebarBrandSwitcher({
           <Link
             href={workspacePath(workspace.id)}
             onClick={() => setOpen(false)}
-            className="studio-ghost flex h-[36px] items-center gap-2.5 rounded-[8px] px-2 text-[13px] font-medium text-muted"
+            className="studio-ghost flex h-9 items-center gap-2.5 rounded-[0.5rem] px-2 text-[0.8125rem] font-medium text-muted"
           >
             <SquaresFourIcon size={16} aria-hidden />
             {words.all}

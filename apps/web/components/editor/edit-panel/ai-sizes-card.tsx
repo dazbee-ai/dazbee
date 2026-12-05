@@ -90,15 +90,15 @@ export function AiSizesCard({
 
   return (
     <PanelFrame id="addSize" title={format(a.addSizeTitle, { name: frame.name })} focus>
-      <p data-testid="ai-sizes-note" className="px-[8px] text-label leading-[1.4] text-subtle">
+      <p data-testid="ai-sizes-note" className="px-2 text-label leading-[1.4] text-subtle">
         {format(s.note, { name: frame.name })}
       </p>
       {SIZE_CHANNELS.map((channel) => {
         const tiles = OFFERED.filter((preset) => preset.channel === channel)
         if (tiles.length === 0) return null
         return (
-          <section key={channel} aria-label={t.editor.sizes.channel[channel]} className="flex flex-col gap-[8px]">
-            <h3 className={cn(PANEL_HEADING, 'px-[8px]')}>{t.editor.sizes.channel[channel]}</h3>
+          <section key={channel} aria-label={t.editor.sizes.channel[channel]} className="flex flex-col gap-2">
+            <h3 className={cn(PANEL_HEADING, 'px-2')}>{t.editor.sizes.channel[channel]}</h3>
             <div className="grid grid-cols-3 gap-0.5" data-testid={`ai-sizes-${channel}`}>
               {tiles.map((preset) => (
                 <button
@@ -108,15 +108,15 @@ export function AiSizesCard({
                   aria-pressed={picked.includes(preset.id)}
                   onClick={() => toggle(preset.id)}
                   className={cn(
-                    'group flex min-w-0 cursor-pointer flex-col items-center gap-[4px] rounded-[10px] px-1 pt-[11px] pb-[11px] text-center text-text aria-pressed:bg-accent-soft',
+                    'group flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[0.625rem] px-1 pt-2.75 pb-2.75 text-center text-text aria-pressed:bg-accent-soft',
                     LIT_ROW,
                     FOCUS_RING,
                   )}
                 >
-                  <span aria-hidden className="grid h-[40px] place-items-center">
+                  <span aria-hidden className="grid h-10 place-items-center">
                     <span
                       style={shapeOf(preset)}
-                      className="block rounded-[2px] border-[1.5px] border-subtle group-aria-pressed:border-accent"
+                      className="block rounded-[0.125rem] border-[1.5px] border-subtle group-aria-pressed:border-accent"
                     />
                   </span>
                   <span className="flex min-h-[2.4em] max-w-full items-center text-caption leading-[1.2] font-medium">
@@ -130,11 +130,11 @@ export function AiSizesCard({
         )
       })}
       {said && (
-        <p role="status" data-testid="ai-sizes-said" className="px-[8px] text-tiny text-muted">
+        <p role="status" data-testid="ai-sizes-said" className="px-2 text-tiny text-muted">
           {said}
         </p>
       )}
-      <div className="flex flex-col gap-1.5 px-[8px]">
+      <div className="flex flex-col gap-1.5 px-2">
         <Tooltip label={estimateWords(estimate, redrawLabel, t.editor.glass)}>
           <button
             type="button"
@@ -143,7 +143,7 @@ export function AiSizesCard({
             onPointerEnter={ask}
             onFocus={ask}
             onClick={() => void redraw()}
-            className="h-[34px] cursor-pointer rounded-row bg-accent-solid px-[15px] text-label font-semibold text-on-accent hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45"
+            className="h-8.5 cursor-pointer rounded-row bg-accent-solid px-3.75 text-label font-semibold text-on-accent hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45"
           >
             {redrawLabel}
           </button>

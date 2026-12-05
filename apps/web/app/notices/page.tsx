@@ -37,7 +37,7 @@ export default async function NoticesPage() {
             key={notice.title}
             aria-labelledby={`notice-${i}`}
             data-testid="notice"
-            className="rounded-[20px] border border-line bg-surface p-5 shadow-panel md:p-7"
+            className="rounded-[1.25rem] border border-line bg-surface p-5 shadow-panel md:p-7"
           >
             <h2 id={`notice-${i}`} className="font-display text-heading font-bold tracking-tight md:leading-tight">
               <a

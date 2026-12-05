@@ -57,7 +57,7 @@ export function PictureVersions({
       data-testid="version-strip"
       style={rect ? { left: rect.right + GAP, top: rect.top } : undefined}
       className={cn(
-        'absolute z-20 flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto rounded-[14px] surface-frost p-1.5',
+        'absolute z-20 flex max-h-[60vh] flex-col gap-1.5 overflow-y-auto rounded-[0.875rem] surface-frost p-1.5',
         rect ? 'visible' : 'invisible',
       )}
     >
@@ -75,7 +75,7 @@ export function PictureVersions({
                 patch: { fills: [{ type: 'image', assetId: version.assetId, fit: 'fill' }] },
               })
             }
-            className="block cursor-pointer overflow-hidden rounded-[8px] outline-offset-2 aria-[current=true]:outline-2 aria-[current=true]:outline-(--stage-accent)"
+            className="block cursor-pointer overflow-hidden rounded-[0.5rem] outline-offset-2 aria-[current=true]:outline-2 aria-[current=true]:outline-(--stage-accent)"
             style={{ width: THUMB, height: THUMB }}
           >
             <img

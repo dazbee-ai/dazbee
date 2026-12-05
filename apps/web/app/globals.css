@@ -34,9 +34,9 @@
   }
 }
 
-/* The rem stays 14 px, so spacing and sizes set in rem keep their size when the text sizes change. */
+/* The rem is 16 mock px drawn at the density, so every rem size follows it. */
 html {
-  font-size: 14px;
+  font-size: calc(16px * var(--density));
 }
 
 html,
@@ -445,13 +445,13 @@ body {
   background-position: 12px 12px;
 }
 
-/* Studio tactile button & card interactions matching mock .b / .g / .ph and emil-design-eng. */
+/* How a lifting control, a quiet row and a card answer the pointer, as the mocks' .b, .g and .ph do. */
 .studio-btn {
   transition:
-    transform 160ms var(--ease-out),
-    border-color 160ms var(--ease-out),
-    background-color 160ms var(--ease-out),
-    color 160ms var(--ease-out);
+    transform var(--chrome-fast) var(--ease-out),
+    border-color var(--chrome-fast) var(--ease-out),
+    background-color var(--chrome-fast) var(--ease-out),
+    color var(--chrome-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .studio-btn:hover:not(:disabled) {
@@ -465,8 +465,8 @@ body {
 
 .studio-ghost {
   transition:
-    background-color 160ms var(--ease-out),
-    color 160ms var(--ease-out);
+    background-color var(--chrome-fast) var(--ease-out),
+    color var(--chrome-fast) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .studio-ghost:hover:not(:disabled) {
@@ -477,8 +477,8 @@ body {
 
 .studio-card-box {
   transition:
-    transform 200ms var(--ease-out),
-    border-color 200ms var(--ease-out);
+    transform var(--chrome) var(--ease-out),
+    border-color var(--chrome) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .studio-card:hover .studio-card-box {

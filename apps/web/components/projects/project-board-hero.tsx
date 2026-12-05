@@ -91,21 +91,21 @@ export function ProjectBoardHero({
   }
 
   return (
-    <div className="flex flex-col gap-[6px]">
-      <span className="px-[2px] text-[12px] font-semibold text-accent-text">{eyebrow}</span>
-      <div className="studio-board-bg relative min-h-[260px] overflow-hidden rounded-[12px] border-[1.5px] border-accent p-[16px] sm:min-h-[330px]">
+    <div className="flex flex-col gap-1.5">
+      <span className="px-0.5 text-[0.75rem] font-semibold text-accent-text">{eyebrow}</span>
+      <div className="studio-board-bg relative min-h-65 overflow-hidden rounded-[0.75rem] border-[1.5px] border-accent p-4 sm:min-h-82.5">
         {previews.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 pb-16 sm:grid-cols-2">
             {previews.map((section) => (
-              <div key={section.id} className="flex flex-col gap-[6px]">
-                <span className="truncate text-[11px] font-semibold text-text">
+              <div key={section.id} className="flex flex-col gap-1.5">
+                <span className="truncate text-[0.6875rem] font-semibold text-text">
                   {format(h.sectionPrefix, { title: section.title })}
                 </span>
-                <div className="rounded-[12px] border border-line-strong bg-bg p-[10px]">
+                <div className="rounded-[0.75rem] border border-line-strong bg-bg p-2.5">
                   {section.takes.length > 0 ? (
-                    <div className="grid grid-cols-4 gap-[8px]">
+                    <div className="grid grid-cols-4 gap-2">
                       {section.takes.map(({ id, take }) => (
-                        <div key={id} className="aspect-[4/5] overflow-hidden rounded-[6px] bg-surface">
+                        <div key={id} className="aspect-[4/5] overflow-hidden rounded-[0.375rem] bg-surface">
                           {take.assetId && (
                             <img
                               src={brandPath(workspaceId, brandId, 'assets', take.assetId, 'thumbnail')}
@@ -118,17 +118,17 @@ export function ProjectBoardHero({
                       ))}
                     </div>
                   ) : (
-                    <div className="h-[78px] rounded-[6px] border border-dashed border-line" />
+                    <div className="h-19.5 rounded-[0.375rem] border border-dashed border-line" />
                   )}
                 </div>
               </div>
             ))}
           </div>
         ) : (
-          <div className="grid min-h-[228px] place-items-center text-center sm:min-h-[296px]">
+          <div className="grid min-h-57 place-items-center text-center sm:min-h-74">
             <div className="flex flex-col items-center gap-2 text-muted">
               <SquaresFourIcon size={22} className="text-subtle" aria-hidden />
-              <p className="max-w-xs text-[13px]">{board ? h.boardPreviewEmpty : p.noBoardLine}</p>
+              <p className="max-w-xs text-[0.8125rem]">{board ? h.boardPreviewEmpty : p.noBoardLine}</p>
             </div>
           </div>
         )}
@@ -139,7 +139,7 @@ export function ProjectBoardHero({
             data-testid="open-board-button"
             disabled={opening}
             onClick={() => void handleOpenBoard()}
-            className="studio-btn absolute inset-e-[14px] bottom-[14px] inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full bg-text px-[14px] text-[13px] font-semibold text-bg disabled:opacity-60"
+            className="studio-btn absolute inset-e-3.5 bottom-3.5 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-text px-3.5 text-[0.8125rem] font-semibold text-bg disabled:opacity-60"
           >
             <span>{opening ? h.openingBoard : h.openBoard}</span>
             <CaretRightIcon size={14} aria-hidden className="rtl:-scale-x-100" />
@@ -147,9 +147,9 @@ export function ProjectBoardHero({
         )}
       </div>
 
-      <div className="flex flex-col px-[2px] leading-[1.3]">
-        <span className="text-[14px] font-medium text-text">{h.boardLabel}</span>
-        <span className="text-[13px] text-muted">
+      <div className="flex flex-col px-0.5 leading-[1.3]">
+        <span className="text-[0.875rem] font-medium text-text">{h.boardLabel}</span>
+        <span className="text-[0.8125rem] text-muted">
           {board ? format(h.boardChanged, { when: formatRelativeTime(locale, board.updatedAt) }) : p.eyebrow.noBoard}
         </span>
       </div>

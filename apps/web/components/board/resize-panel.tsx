@@ -248,7 +248,7 @@ export function ResizePanel({
       aria-label={rz.title}
       data-testid="board-resize-panel"
       onPointerDown={(event) => event.stopPropagation()}
-      className="pointer-events-auto absolute inset-e-[24px] top-[96px] z-30 flex max-h-[calc(100%-120px)] w-[min(412px,calc(100%-32px))] flex-col gap-[10px] overflow-y-auto rounded-[20px] border border-line-strong bg-bg p-[16px]"
+      className="pointer-events-auto absolute inset-e-6 top-24 z-30 flex max-h-[calc(100%-120px)] w-[min(412px,calc(100%-32px))] flex-col gap-2.5 overflow-y-auto rounded-[1.25rem] border border-line-strong bg-bg p-4"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-2">
@@ -282,7 +282,7 @@ export function ResizePanel({
             key={pill.id}
             type="button"
             onClick={() => applyGroup(pill.id)}
-            className="studio-ghost h-[32px] cursor-pointer rounded-full border border-line bg-transparent px-[12px] text-[12px] font-medium whitespace-nowrap text-text"
+            className="studio-ghost h-8 cursor-pointer rounded-full border border-line bg-transparent px-3 text-[0.75rem] font-medium whitespace-nowrap text-text"
           >
             {pill.label}
           </button>
@@ -293,7 +293,7 @@ export function ResizePanel({
             setPickedKeys(new Set())
             setError(null)
           }}
-          className="studio-ghost h-[32px] cursor-pointer rounded-full border border-line bg-transparent px-[12px] text-[12px] font-medium whitespace-nowrap text-muted"
+          className="studio-ghost h-8 cursor-pointer rounded-full border border-line bg-transparent px-3 text-[0.75rem] font-medium whitespace-nowrap text-muted"
         >
           {rz.quickClear}
         </button>
@@ -323,7 +323,7 @@ export function ResizePanel({
                 <span
                   aria-hidden
                   className={cn(
-                    'grid size-4 shrink-0 place-items-center rounded-[4px] border transition-colors',
+                    'grid size-4 shrink-0 place-items-center rounded-[0.25rem] border transition-colors',
                     checked
                       ? 'border-accent bg-accent-solid text-on-accent'
                       : 'border-line-strong bg-bg text-transparent',
@@ -333,7 +333,7 @@ export function ResizePanel({
                 </span>
                 <span className="truncate font-medium text-text">{rz.presets[preset.id]}</span>
               </span>
-              <span className="shrink-0 font-mono text-[10.5px] text-subtle">{isCurrent ? rz.thisOne : dims}</span>
+              <span className="shrink-0 font-mono text-[0.65625rem] text-subtle">{isCurrent ? rz.thisOne : dims}</span>
             </button>
           )
         })}
@@ -354,7 +354,7 @@ export function ResizePanel({
                 <span
                   aria-hidden
                   className={cn(
-                    'grid size-4 shrink-0 place-items-center rounded-[4px] border transition-colors',
+                    'grid size-4 shrink-0 place-items-center rounded-[0.25rem] border transition-colors',
                     checked
                       ? 'border-accent bg-accent-solid text-on-accent'
                       : 'border-line-strong bg-bg text-transparent',
@@ -364,7 +364,7 @@ export function ResizePanel({
                 </span>
                 <span className="truncate font-medium text-text">{rz.customSize}</span>
               </span>
-              <span className="shrink-0 font-mono text-[10.5px] text-subtle">{dims}</span>
+              <span className="shrink-0 font-mono text-[0.65625rem] text-subtle">{dims}</span>
             </button>
           )
         })}
@@ -382,7 +382,7 @@ export function ResizePanel({
             value={customW}
             onChange={(event) => setCustomW(event.target.value)}
             aria-label={rz.customWidth}
-            className="h-8 w-20 rounded-[8px] border border-line-strong bg-surface px-2 font-mono text-caption text-text focus:border-accent focus:outline-none"
+            className="h-8 w-20 rounded-[0.5rem] border border-line-strong bg-surface px-2 font-mono text-caption text-text focus:border-accent focus:outline-none"
           />
           <span className="font-mono text-caption text-subtle">{TIMES}</span>
           <input
@@ -394,7 +394,7 @@ export function ResizePanel({
             value={customH}
             onChange={(event) => setCustomH(event.target.value)}
             aria-label={rz.customHeight}
-            className="h-8 w-20 rounded-[8px] border border-line-strong bg-surface px-2 font-mono text-caption text-text focus:border-accent focus:outline-none"
+            className="h-8 w-20 rounded-[0.5rem] border border-line-strong bg-surface px-2 font-mono text-caption text-text focus:border-accent focus:outline-none"
           />
           <button
             type="submit"
@@ -424,13 +424,16 @@ export function ResizePanel({
 
       {/* Proportional preview strip */}
       {selectedSizes.length > 0 && (
-        <div className="flex items-end gap-2.5 overflow-x-auto rounded-[12px] bg-surface px-3.5 py-3">
+        <div className="flex items-end gap-2.5 overflow-x-auto rounded-[0.75rem] bg-surface px-3.5 py-3">
           {selectedSizes.map((s) => {
             const { pw, ph } = previewBox(s.width, s.height)
             return (
               <div key={s.key} className="flex shrink-0 flex-col items-start gap-1">
-                <span className="font-mono text-[9.5px] leading-none text-muted">{s.tag}</span>
-                <div className="rounded-[4px] border border-accent bg-accent-soft" style={{ width: pw, height: ph }} />
+                <span className="font-mono text-[0.59375rem] leading-none text-muted">{s.tag}</span>
+                <div
+                  className="rounded-[0.25rem] border border-accent bg-accent-soft"
+                  style={{ width: pw, height: ph }}
+                />
               </div>
             )
           })}
@@ -447,7 +450,7 @@ export function ResizePanel({
       <div className="flex items-center justify-between gap-3 pt-1">
         <div className="flex flex-col">
           <span className="text-small font-semibold text-text">{format(rz.pickedCount, { n: count })}</span>
-          <span className="font-mono text-[10.5px] text-subtle">{rz.landsSection}</span>
+          <span className="font-mono text-[0.65625rem] text-subtle">{rz.landsSection}</span>
         </div>
 
         <button
@@ -455,7 +458,7 @@ export function ResizePanel({
           disabled={count === 0 || sending || !take.assetId}
           data-testid="resize-submit"
           onClick={() => void handleSubmit()}
-          className="studio-btn inline-flex h-[44px] shrink-0 cursor-pointer items-center gap-[8px] rounded-full border-[1.5px] border-text bg-text px-[18px] text-[14px] font-semibold whitespace-nowrap text-bg disabled:cursor-not-allowed disabled:opacity-45"
+          className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-text bg-text px-4.5 text-[0.875rem] font-semibold whitespace-nowrap text-bg disabled:cursor-not-allowed disabled:opacity-45"
         >
           {sending && <CircleNotchIcon size={14} className="animate-spin" aria-hidden />}
           <span>{makeLabel}</span>

@@ -47,7 +47,7 @@ import { format } from '@/lib/i18n/index.ts'
 
 /** The look of a font's or text style's row in the picker, which binds the selected texts with a press. */
 const PICK_ROW =
-  'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[8px] py-2 text-start enabled:hover:bg-hover enabled:hover:lit enabled:active:bg-pressed enabled:active:lit disabled:cursor-default aria-pressed:text-accent-text'
+  'flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-[0.5rem] py-2 text-start enabled:hover:bg-hover enabled:hover:lit enabled:active:bg-pressed enabled:active:lit disabled:cursor-default aria-pressed:text-accent-text'
 
 /** Whether every selected layer that can follow a token of this kind follows this one. */
 function follows(design: Design, ids: string[], kind: ValueKind, token: string) {
@@ -159,20 +159,20 @@ export function BrandKitPanel({
         className="flex min-h-0 flex-1 flex-col overflow-y-auto"
       >
         {!viewOnly && (
-          <div className="flex justify-end px-[18px] pb-3">
+          <div className="flex justify-end px-4.5 pb-3">
             <button type="button" onClick={() => setEditing(true)} className={modeButton}>
               <PencilSimpleIcon size={13} aria-hidden />
               {t.edit}
             </button>
           </div>
         )}
-        <KitTroubleNotice brandId={brandId} className="px-[18px] pb-3" />
+        <KitTroubleNotice brandId={brandId} className="px-4.5 pb-3" />
         {kitIsEmpty(kit) ? (
           <EmptyState pose="sleep" tight {...t.empty} />
         ) : (
           <ViewOnlyFieldset>
             {logo && (
-              <section aria-labelledby="kit-logo" className="flex flex-col gap-2.5 border-t border-line px-[18px] py-4">
+              <section aria-labelledby="kit-logo" className="flex flex-col gap-2.5 border-t border-line px-4.5 py-4">
                 <h3 id="kit-logo" className={heading}>
                   {t.logo}
                 </h3>
@@ -187,7 +187,7 @@ export function BrandKitPanel({
                       data-testid="kit-logo-place"
                       onClick={() => placeLogo()}
                       className={cn(
-                        'grid aspect-[1.3] cursor-pointer place-items-center overflow-hidden rounded-[10px] border border-line p-3 hover:border-accent',
+                        'grid aspect-[1.3] cursor-pointer place-items-center overflow-hidden rounded-[0.625rem] border border-line p-3 hover:border-accent',
                         ground,
                       )}
                     >
@@ -210,14 +210,14 @@ export function BrandKitPanel({
               </section>
             )}
 
-            <section aria-labelledby="kit-colors" className="flex flex-col gap-2.5 border-t border-line px-[18px] py-4">
+            <section aria-labelledby="kit-colors" className="flex flex-col gap-2.5 border-t border-line px-4.5 py-4">
               <h3 id="kit-colors" className={heading}>
                 {t.colors}
               </h3>
               {kit.colors.length === 0 ? (
                 <p className="text-tiny text-muted">{t.noColors}</p>
               ) : (
-                <ul className="grid grid-cols-5 gap-[8px]">
+                <ul className="grid grid-cols-5 gap-2">
                   {inBrandRoleOrder('color', kit.colors).map((c) => {
                     const on = follows(design, selection, 'color', c.token)
                     const name = kitEntryName(t.brandRoles, 'color', c)
@@ -235,7 +235,7 @@ export function BrandKitPanel({
                           <span
                             style={{ backgroundColor: hexOf(c.value) }}
                             className={cn(
-                              'block aspect-square w-full rounded-[10px] border border-line-strong transition-transform duration-[var(--chrome-fast)] group-enabled:group-hover:scale-105',
+                              'block aspect-square w-full rounded-[0.625rem] border border-line-strong transition-transform duration-[var(--chrome-fast)] group-enabled:group-hover:scale-105',
                               // The followed colour is ringed in pink with a gap, a shape and not only a colour.
                               on && 'shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--accent)]',
                             )}
@@ -249,7 +249,7 @@ export function BrandKitPanel({
               )}
             </section>
 
-            <section aria-labelledby="kit-fonts" className="flex flex-col gap-1 border-t border-line px-[18px] py-4">
+            <section aria-labelledby="kit-fonts" className="flex flex-col gap-1 border-t border-line px-4.5 py-4">
               <h3 id="kit-fonts" className={cn(heading, 'pb-1.5')}>
                 {t.fonts}
               </h3>
@@ -288,10 +288,7 @@ export function BrandKitPanel({
               )}
             </section>
 
-            <section
-              aria-labelledby="kit-text-styles"
-              className="flex flex-col gap-1 border-t border-line px-[18px] py-4"
-            >
+            <section aria-labelledby="kit-text-styles" className="flex flex-col gap-1 border-t border-line px-4.5 py-4">
               <h3 id="kit-text-styles" className={cn(heading, 'pb-1.5')}>
                 {t.textStyles}
               </h3>
@@ -343,13 +340,13 @@ export function BrandKitPanel({
       data-mode="edit"
       className="flex min-h-0 flex-1 flex-col overflow-y-auto"
     >
-      <div className="flex justify-end px-[18px] pb-3">
+      <div className="flex justify-end px-4.5 pb-3">
         <button type="button" onClick={() => setEditing(false)} className={modeButton}>
           <CheckIcon size={13} aria-hidden />
           {t.done}
         </button>
       </div>
-      <KitTroubleNotice brandId={brandId} className="px-[18px] pb-3" />
+      <KitTroubleNotice brandId={brandId} className="px-4.5 pb-3" />
 
       <KitEditor
         workspaceId={workspaceId}

@@ -247,7 +247,7 @@ export function Select({
             // outside them, so it doesn't reach their close-on-outside-press listeners.
             onPointerDown={(event) => event.stopPropagation()}
             className={cn(
-              'pop-in fixed z-[60] max-h-72 overflow-y-auto overscroll-contain rounded-[12px] surface-frost p-1',
+              'pop-in fixed z-[60] max-h-72 overflow-y-auto overscroll-contain rounded-[0.75rem] surface-frost p-1',
               place?.up && 'origin-bottom',
             )}
           >
@@ -264,7 +264,7 @@ export function Select({
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => pick(i)}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 text-label text-text',
+                  'flex cursor-pointer items-center gap-2 rounded-[0.5rem] px-2.5 text-label text-text',
                   option.hint ? 'py-1.5' : 'h-8',
                   TOUCH_ROW,
                   i === active && 'bg-hover lit',

@@ -89,7 +89,7 @@ const BESIDE_WIDTH = 208
  * up to the screen's height less those 7 px top and bottom, scrolling past that. Its place along the
  * screen's bottom edge is app/globals.css's, for whatever Radix placed it by.
  */
-const SHEET = 'w-full max-h-[calc(100dvh-14px)] overflow-y-auto rounded-[22px]'
+const SHEET = 'w-full max-h-[calc(100dvh-14px)] overflow-y-auto rounded-[1.375rem]'
 /** A menu's room by its button or right-click, as Radix measures it, scrolling past that. */
 const ROOM = {
   dropdown: 'max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto',

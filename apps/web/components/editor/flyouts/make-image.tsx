@@ -111,7 +111,7 @@ export function MakeImage({
     <div data-testid="make-image" className="flex flex-col gap-2">
       <form
         aria-label={t.label}
-        className="flex flex-col gap-1.5 rounded-[10px] border border-line bg-bg/40 p-2 focus-within:border-accent"
+        className="flex flex-col gap-1.5 rounded-[0.625rem] border border-line bg-bg/40 p-2 focus-within:border-accent"
         onSubmit={(e) => {
           e.preventDefault()
           void make(typed)
@@ -146,7 +146,11 @@ export function MakeImage({
                 onClick={() => setRatio(each)}
                 className="grid size-7 cursor-pointer place-items-center rounded-row text-subtle transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text aria-checked:bg-accent-soft aria-checked:text-accent-text"
               >
-                <span aria-hidden className="rounded-[2px] border-[1.5px] border-current" style={RATIO_SHAPES[each]} />
+                <span
+                  aria-hidden
+                  className="rounded-[0.125rem] border-[1.5px] border-current"
+                  style={RATIO_SHAPES[each]}
+                />
               </button>
             ))}
           </div>
@@ -174,7 +178,7 @@ export function MakeImage({
             <li
               key={tile.job}
               data-state={tile.state}
-              className="flex items-center gap-2 rounded-[10px] border border-line bg-bg/40 px-2 py-1.5 text-tiny"
+              className="flex items-center gap-2 rounded-[0.625rem] border border-line bg-bg/40 px-2 py-1.5 text-tiny"
             >
               {tile.state === 'working' ? (
                 <CircleNotchIcon size={14} aria-hidden className="shrink-0 animate-spin text-subtle" />

@@ -8,6 +8,8 @@
 import * as RadixRadio from '@radix-ui/react-radio-group'
 import type { ComponentProps, KeyboardEvent, ReactNode } from 'react'
 
+import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { cn } from '@/lib/cn.ts'
 import { useLocale } from '@/lib/i18n/client.tsx'
 import { dirOf } from '@/lib/i18n/index.ts'
 
@@ -66,5 +68,38 @@ export function Radio({ onKeyDown, ...props }: ComponentProps<typeof RadixRadio.
         if (event.key === 'Enter' && !event.defaultPrevented) event.currentTarget.click()
       }}
     />
+  )
+}
+
+/**
+ * The mocks' segmented control: a RadioGroup of short choices on one soft pill, the one on filled in
+ * the text colour. `labels` gives each option its words.
+ */
+export function SegmentedControl<T extends string>({
+  labels,
+  options,
+  className,
+  ...group
+}: Omit<Parameters<typeof RadioGroup<T>>[0], 'children'> & { labels: Record<T, ReactNode> }) {
+  return (
+    <RadioGroup
+      options={options}
+      className={cn('inline-flex shrink-0 gap-0.5 rounded-full bg-surface p-0.75', className)}
+      {...group}
+    >
+      {options.map((option) => (
+        <Radio
+          key={option}
+          value={option}
+          className={cn(
+            'h-9.5 cursor-pointer rounded-full px-3.25 text-body font-medium whitespace-nowrap text-muted',
+            'transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
+            `hovered:text-text aria-checked:bg-text aria-checked:text-bg ${FOCUS_RING}`,
+          )}
+        >
+          {labels[option]}
+        </Radio>
+      ))}
+    </RadioGroup>
   )
 }

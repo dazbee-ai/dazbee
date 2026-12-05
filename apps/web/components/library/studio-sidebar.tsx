@@ -44,6 +44,7 @@ export interface StudioSidebarProps {
   canAddBrand: boolean
   signedIn: boolean
   words: BrandWords
+  defaultCollapsed?: boolean
 }
 
 const FOLD_KEY = 'dazbee.sidebarFolded'
@@ -60,10 +61,11 @@ export function StudioSidebar({
   canAddBrand,
   signedIn,
   words,
+  defaultCollapsed = false,
 }: StudioSidebarProps) {
   const t = useMessages()
   const pathname = usePathname()
-  const [folded, setFolded] = useState(false)
+  const [folded, setFolded] = useState(defaultCollapsed)
   const [searchOpen, setSearchOpen] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -78,12 +80,13 @@ export function StudioSidebar({
   const accountMenu = useMenuClose(accountOpen, () => setAccountOpen(false))
 
   useEffect(() => {
+    if (defaultCollapsed) return
     try {
       setFolded(localStorage.getItem(FOLD_KEY) === '1')
     } catch {
       // Storage unavailable.
     }
-  }, [])
+  }, [defaultCollapsed])
 
   const toggleFold = () => {
     setFolded((prev) => {
@@ -336,10 +339,7 @@ export function StudioSidebar({
 
         <UsageMeter percentUsed={percentUsed} href={usageHref} compact={folded} />
 
-        <div
-          ref={accountMenu.box}
-          className={cn('relative flex items-center', folded ? 'flex-col gap-1.5' : 'gap-1')}
-        >
+        <div ref={accountMenu.box} className={cn('relative flex items-center', folded ? 'flex-col gap-1.5' : 'gap-1')}>
           <button
             ref={accountMenu.button}
             type="button"

@@ -3,10 +3,7 @@ import { CreateBoard } from '@dazbee/schema'
 
 import { apiErrorResponse, createBoard, listBoards } from '@/lib/server/projects.ts'
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ workspaceId: string; brandId: string }> },
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ workspaceId: string; brandId: string }> }) {
   const { workspaceId, brandId } = await params
   const url = new URL(request.url)
   const drafts = url.searchParams.get('drafts') === 'true'

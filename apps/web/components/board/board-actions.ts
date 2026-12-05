@@ -1,0 +1,272 @@
+'use client'
+
+// Board item & page mutation helpers shared by `useBoardController`: keeps all sync edit
+// payloads in one cohesive module (notes, sections, comments, selection, Board Pages, uploads).
+import type { RefObject } from 'react'
+
+import {
+  type BoardEngine,
+  buildCreateSectionChanges,
+  buildDeleteChanges,
+  buildDeletePageChanges,
+  buildDuplicatePageChanges,
+  buildMoveToPageChanges,
+  materializePagesChanges,
+  nextBoardOrder,
+  orderForMove,
+} from '@dazbee/editor/board'
+import { type BoardChange, type BoardPageId, orderedBoardPages, type Point } from '@dazbee/schema'
+
+import type { BoardLink } from '@/lib/board/board-link.ts'
+import { format, type Messages } from '@/lib/i18n/index.ts'
+import { sendAsset } from '@/lib/upload-asset.ts'
+
+export function createBoardActions({
+  workspaceId,
+  brandId,
+  userName,
+  t,
+  linkRef,
+  engineRef,
+  pageIdRef,
+  canEdit,
+  setOpenCommentId,
+  setPendingCommentAt,
+  setToastError,
+}: {
+  workspaceId: string
+  brandId: string
+  userName: string
+  t: Messages
+  linkRef: RefObject<BoardLink | null>
+  engineRef: RefObject<BoardEngine | null>
+  pageIdRef: RefObject<BoardPageId>
+  canEdit: boolean
+  setOpenCommentId: (id: string | null) => void
+  setPendingCommentAt: (at: Point | null) => void
+  setToastError: (msg: string | null) => void
+}) {
+  const b = t.board
+
+  return {
+    edit: (changes: BoardChange[]) => linkRef.current?.edit(changes),
+
+    updateNoteText: (noteId: string, text: string) =>
+      linkRef.current?.edit([{ op: 'set', value: { part: 'note', id: noteId, key: 'text' }, to: text }]),
+
+    renameSection: (sectionId: string, title: string) =>
+      linkRef.current?.edit([{ op: 'set', value: { part: 'section', id: sectionId, key: 'title' }, to: title }]),
+
+    postComment: (at: Point, text: string) => {
+      const content = linkRef.current?.state().content
+      if (!content) return
+      const id = crypto.randomUUID()
+      const sent = linkRef.current?.edit([
+        ...materializePagesChanges(content),
+        {
+          op: 'create',
+          part: 'comment',
+          id,
+          record: {
+            x: Math.round(at.x),
+            y: Math.round(at.y),
+            pageId: pageIdRef.current,
+            author: userName,
+            text: text.slice(0, 4000),
+            createdAt: new Date().toISOString(),
+          },
+        },
+      ])
+      if (sent === null || sent === undefined) return
+      setPendingCommentAt(null)
+      setOpenCommentId(id)
+    },
+
+    postReply: (parentId: string, text: string) => {
+      const content = linkRef.current?.state().content
+      const parent = content?.comments[parentId]
+      if (!content || !parent) return
+      linkRef.current?.edit([
+        ...materializePagesChanges(content),
+        {
+          op: 'create',
+          part: 'comment',
+          id: crypto.randomUUID(),
+          record: {
+            x: parent.x,
+            y: parent.y,
+            pageId: parent.pageId ?? pageIdRef.current,
+            parentId,
+            author: userName,
+            text,
+            createdAt: new Date().toISOString(),
+          },
+        },
+      ])
+    },
+
+    toggleResolve: (commentId: string, resolved: boolean) =>
+      linkRef.current?.edit([
+        { op: 'set', value: { part: 'comment', id: commentId, key: 'resolved' }, to: resolved ? true : undefined },
+      ]),
+
+    deleteComment: (commentId: string) => {
+      const content = linkRef.current?.state().content
+      if (content) linkRef.current?.edit(buildDeleteChanges(content, [commentId]))
+    },
+
+    groupInSection: () => {
+      const content = linkRef.current?.state().content
+      const selectedIds = engineRef.current?.snapshot().selectedIds ?? []
+      if (!content) return
+      const id = crypto.randomUUID()
+      const title = format(b.items.newSectionName, { n: Object.keys(content.sections).length + 1 })
+      const sent = linkRef.current?.edit([
+        ...materializePagesChanges(content),
+        ...buildCreateSectionChanges(content, pageIdRef.current, id, title, selectedIds),
+      ])
+      if (sent !== null && sent !== undefined) engineRef.current?.setSelected([id])
+    },
+
+    moveSelectionToPage: (targetPageId: BoardPageId) => {
+      const content = linkRef.current?.state().content
+      const selectedIds = engineRef.current?.snapshot().selectedIds ?? []
+      if (!content) return
+      const changes = buildMoveToPageChanges(content, selectedIds, targetPageId)
+      if (changes.length > 0) linkRef.current?.edit(changes)
+      engineRef.current?.setSelected([])
+    },
+
+    toggleStar: (takeId: string) => {
+      const take = linkRef.current?.state().content.takes[takeId]
+      if (!take) return
+      linkRef.current?.edit([
+        { op: 'set', value: { part: 'take', id: takeId, key: 'starred' }, to: take.starred ? undefined : true },
+      ])
+    },
+
+    deleteSelection: () => {
+      const content = linkRef.current?.state().content
+      const selectedIds = engineRef.current?.snapshot().selectedIds ?? []
+      if (!content) return
+      const changes = buildDeleteChanges(content, selectedIds)
+      if (changes.length > 0) linkRef.current?.edit(changes)
+      engineRef.current?.setSelected([])
+    },
+
+    addPage: () => {
+      const content = linkRef.current?.state().content
+      if (!content) return
+      const pages = orderedBoardPages(content)
+      const names = new Set(pages.map((p) => p.page.name))
+      let n = pages.length + 1
+      while (names.has(format(b.pages.newName, { n }))) n += 1
+      const newId = crypto.randomUUID()
+      const order = nextBoardOrder(Object.fromEntries(pages.map((p) => [p.id, p.page])))
+      const sent = linkRef.current?.edit([
+        ...materializePagesChanges(content),
+        { op: 'create', part: 'page', id: newId, record: { name: format(b.pages.newName, { n }), order } },
+      ])
+      if (sent !== null && sent !== undefined) engineRef.current?.setPage(newId)
+    },
+
+    renamePage: (pageId: BoardPageId, name: string) => {
+      const content = linkRef.current?.state().content
+      const trimmed = name.trim().slice(0, 120).trim()
+      if (!content || !trimmed) return
+      linkRef.current?.edit([
+        ...materializePagesChanges(content),
+        { op: 'set', value: { part: 'page', id: pageId, key: 'name' }, to: trimmed },
+      ])
+    },
+
+    duplicatePage: (sourceId: BoardPageId) => {
+      const content = linkRef.current?.state().content
+      if (!content) return
+      const pages = orderedBoardPages(content)
+      const idx = pages.findIndex((p) => p.id === sourceId)
+      const source = pages[idx]
+      if (!source) return
+      const newId = crypto.randomUUID()
+      const order =
+        orderForMove(
+          pages.map((p) => ({ id: p.id, order: p.page.order })),
+          '__new__',
+          pages[idx + 1]?.id ?? null,
+        ) ?? nextBoardOrder(Object.fromEntries(pages.map((p) => [p.id, p.page])))
+      const copyName = format(b.pages.copyName, { name: source.page.name }).slice(0, 120).trim() || source.page.name
+      const sent = linkRef.current?.edit(
+        buildDuplicatePageChanges(content, sourceId, newId, copyName, order, () => crypto.randomUUID()),
+      )
+      if (sent !== null && sent !== undefined) engineRef.current?.setPage(newId)
+    },
+
+    reorderPage: (pageId: BoardPageId, beforeId: BoardPageId | null) => {
+      const content = linkRef.current?.state().content
+      if (!content) return
+      const nextOrder = orderForMove(
+        orderedBoardPages(content).map((p) => ({ id: p.id, order: p.page.order })),
+        pageId,
+        beforeId,
+      )
+      if (!nextOrder) return
+      linkRef.current?.edit([
+        ...materializePagesChanges(content),
+        { op: 'set', value: { part: 'page', id: pageId, key: 'order' }, to: nextOrder },
+      ])
+    },
+
+    deletePage: (pageId: BoardPageId) => {
+      const content = linkRef.current?.state().content
+      if (!content) return
+      const pages = orderedBoardPages(content)
+      if (pages.length <= 1) return
+      const changes = buildDeletePageChanges(content, pageId)
+      if (changes.length === 0) return
+      const fallback = pages.find((p) => p.id !== pageId)?.id
+      linkRef.current?.edit(changes)
+      if (fallback && engineRef.current?.snapshot().pageId === pageId) engineRef.current.setPage(fallback)
+    },
+
+    uploadRefsAt: async (files: FileList | null, startWorld: Point) => {
+      if (!files || files.length === 0 || !canEdit) return
+      setToastError(null)
+      let offset = 0
+      for (const file of [...files]) {
+        if (linkRef.current?.state().access !== 'edit') break
+        try {
+          const asset = await sendAsset(workspaceId, brandId, file, () => {})
+          if (linkRef.current?.state().access !== 'edit') break
+          const content = linkRef.current?.state().content
+          if (!content) continue
+          const w = Math.max(1, Math.min(360, Math.round(asset.width || 280)))
+          const h = Math.max(
+            1,
+            Math.min(8192, asset.width && asset.height ? Math.round((w * asset.height) / asset.width) : 280),
+          )
+          linkRef.current?.edit([
+            ...materializePagesChanges(content),
+            {
+              op: 'create',
+              part: 'ref',
+              id: crypto.randomUUID(),
+              record: {
+                name: file.name.replace(/\.[^.]+$/, '').slice(0, 120) || b.items.refEyebrow,
+                x: Math.round(startWorld.x + offset),
+                y: Math.round(startWorld.y + offset),
+                width: w,
+                height: h,
+                order: nextBoardOrder(content.refs),
+                assetId: asset.id,
+                pageId: pageIdRef.current,
+              },
+            },
+          ])
+          offset += 32
+        } catch {
+          setToastError(b.items.uploadFailed)
+        }
+      }
+    },
+  }
+}

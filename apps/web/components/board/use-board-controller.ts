@@ -1,0 +1,408 @@
+'use client'
+
+// Controller hook for `BoardStage`: mounts `openBoardLink` + `createBoardEngine`, applies remote
+// drag previews over confirmed state, binds keyboard shortcuts, and exposes Board Pages & item
+// edit commands via `createBoardActions`.
+import { type RefObject, useEffect, useRef, useState } from 'react'
+
+import { BoardState } from '@dazbee/doc/board-sync'
+import {
+  type BoardEngine,
+  type BoardEngineSnapshot,
+  type BoardTool,
+  buildCreateSectionChanges,
+  buildDeleteChanges,
+  buildMoveChanges,
+  buildMovePreview,
+  createBoardEngine,
+  DEFAULT_NOTE_SIZE,
+  materializePagesChanges,
+  nextBoardOrder,
+} from '@dazbee/editor/board'
+import { isControl } from '@dazbee/editor/dom-input'
+import {
+  type Access,
+  type BoardChange,
+  type BoardContent,
+  type BoardPageId,
+  defaultBoardPageId,
+  type Point,
+  PRESENCE_SELECTION,
+  SyncToken,
+} from '@dazbee/schema'
+
+import { type BoardLink, type BoardLinkState, openBoardLink } from '@/lib/board/board-link.ts'
+import { boardPath, brandPath, readJson } from '@/lib/brand-routes.ts'
+import { useMessages } from '@/lib/i18n/client.tsx'
+import { format } from '@/lib/i18n/index.ts'
+
+import { createBoardActions } from './board-actions.ts'
+
+/** Applies active remote collaborator drag previews over `base` without mutating confirmed state. */
+export function withRemotePreviews(base: BoardContent, previews: BoardLinkState['remotePreviews']): BoardContent {
+  if (previews.size === 0) return base
+  const state = BoardState.fromRecords(base).overlay()
+  const changes: BoardChange[] = []
+  for (const list of previews.values()) {
+    for (const item of list) {
+      if (item[0] === 's') {
+        changes.push({ op: 'set', value: { part: item[1], id: item[2], key: item[3] }, to: item[4] })
+      }
+    }
+  }
+  if (changes.length === 0) return base
+  state.apply(changes, 'lenient')
+  return state.toContent()
+}
+
+export function useBoardController({
+  workspaceId,
+  brandId,
+  boardId,
+  initialContent,
+  initialAccess,
+  syncUrl,
+  userName,
+  initialSectionId,
+  canvasRef,
+  onRequestRefPicker,
+}: {
+  workspaceId: string
+  brandId: string
+  boardId: string
+  initialContent: BoardContent
+  initialAccess: Access
+  syncUrl: string
+  userName: string
+  initialSectionId?: string | undefined
+  canvasRef: RefObject<HTMLCanvasElement | null>
+  onRequestRefPicker: (world: Point) => void
+}) {
+  const t = useMessages()
+  const b = t.board
+
+  const linkRef = useRef<BoardLink | null>(null)
+  const engineRef = useRef<BoardEngine | null>(null)
+  const accessRef = useRef<Access>(initialAccess)
+  const pointerWorldRef = useRef<Point | null>(null)
+  const selectedRef = useRef<readonly string[]>([])
+  const pageIdRef = useRef<BoardPageId>(defaultBoardPageId(initialContent))
+
+  const [linkState, setLinkState] = useState<BoardLinkState>({
+    status: 'connecting',
+    endReason: null,
+    access: initialAccess,
+    content: initialContent,
+    presences: [],
+    pendingCount: 0,
+    seq: 0,
+    remotePreviews: new Map(),
+  })
+
+  const [engineSnap, setEngineSnap] = useState<BoardEngineSnapshot>({
+    pageId: defaultBoardPageId(initialContent),
+    camera: { x: 120, y: 100, zoom: 0.7 },
+    viewport: { width: 1200, height: 800 },
+    tool: 'select',
+    selectedIds: [],
+    ready: false,
+    error: null,
+    dragOffset: null,
+  })
+
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
+  const [openCommentId, setOpenCommentId] = useState<string | null>(null)
+  const [pendingCommentAt, setPendingCommentAt] = useState<Point | null>(null)
+  const [toastError, setToastError] = useState<string | null>(null)
+
+  const canEdit = linkState.access === 'edit'
+  accessRef.current = linkState.access
+  const initialContentRef = useRef(initialContent)
+  const initialAccessRef = useRef(initialAccess)
+  const initialSectionIdRef = useRef(initialSectionId)
+  const userNameRef = useRef(userName)
+  userNameRef.current = userName
+  const onRequestRefPickerRef = useRef(onRequestRefPicker)
+  onRequestRefPickerRef.current = onRequestRefPicker
+  const newSectionNameRef = useRef(b.items.newSectionName)
+  newSectionNameRef.current = b.items.newSectionName
+
+  // Live role downgrade (Editor -> Reviewer): reset tool & close active inline editors cleanly.
+  useEffect(() => {
+    if (canEdit) return
+    setEditingNoteId(null)
+    setPendingCommentAt(null)
+    engineRef.current?.setTool('select')
+  }, [canEdit])
+
+  const pushPresence = () => {
+    const pt = pointerWorldRef.current
+    linkRef.current?.setPresence({
+      pointer: pt && Number.isFinite(pt.x) && Number.isFinite(pt.y) ? [Math.round(pt.x), Math.round(pt.y)] : null,
+      selection: selectedRef.current.slice(0, PRESENCE_SELECTION),
+      pageId: pageIdRef.current,
+    })
+  }
+
+  useEffect(() => {
+    const link = openBoardLink({
+      syncUrl,
+      boardId,
+      initialContent: initialContentRef.current,
+      initialAccess: initialAccessRef.current,
+      fetchToken: async () => {
+        const res = await fetch(boardPath(workspaceId, brandId, boardId, 'sync-token'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        })
+        return SyncToken.parse(await readJson(res)).token
+      },
+      onRejected: () => setToastError(t.projects.hub.saveFailed),
+    })
+    linkRef.current = link
+    setLinkState(link.state())
+    const unsub = link.subscribe(() => {
+      const next = link.state()
+      setLinkState(next)
+      engineRef.current?.setContent(withRemotePreviews(next.content, next.remotePreviews))
+    })
+    return () => {
+      unsub()
+      link.destroy()
+      linkRef.current = null
+    }
+  }, [workspaceId, brandId, boardId, syncUrl, t.projects.hub.saveFailed])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const liveContent = linkRef.current?.state().content ?? initialContentRef.current
+    const startSectionId = initialSectionIdRef.current
+    const initialSectionPage =
+      startSectionId && liveContent.sections[startSectionId]?.pageId
+        ? liveContent.sections[startSectionId].pageId
+        : defaultBoardPageId(liveContent)
+
+    pageIdRef.current = initialSectionPage
+
+    const engine = createBoardEngine({
+      canvas,
+      initialContent: liveContent,
+      initialPageId: initialSectionPage,
+      initialSectionId: startSectionId,
+      canEdit: () => accessRef.current === 'edit',
+      assetUrl: (assetId) => brandPath(workspaceId, brandId, 'assets', assetId),
+      onDragPreview: (ids, dx, dy) => {
+        const content = linkRef.current?.state().content
+        if (!content) return
+        linkRef.current?.preview(ids.length > 0 ? buildMovePreview(content, ids, dx, dy) : [])
+      },
+      onDragCommit: (ids, dx, dy) => {
+        const content = linkRef.current?.state().content
+        if (!content) return
+        const changes = buildMoveChanges(content, ids, dx, dy)
+        if (changes.length > 0) linkRef.current?.edit(changes)
+      },
+      onCreateNote: (world) => {
+        const content = linkRef.current?.state().content
+        if (!content) return
+        const id = crypto.randomUUID()
+        const sent = linkRef.current?.edit([
+          ...materializePagesChanges(content),
+          {
+            op: 'create',
+            part: 'note',
+            id,
+            record: {
+              x: Math.round(world.x - DEFAULT_NOTE_SIZE.width / 2),
+              y: Math.round(world.y - DEFAULT_NOTE_SIZE.height / 2),
+              width: DEFAULT_NOTE_SIZE.width,
+              height: DEFAULT_NOTE_SIZE.height,
+              order: nextBoardOrder(content.notes),
+              text: '',
+              author: userNameRef.current,
+              pageId: pageIdRef.current,
+            },
+          },
+        ])
+        if (sent === null || sent === undefined) return
+        engine.setSelected([id])
+        // Defer focus past canvas pointerUp so the inline textarea immediately keeps keyboard focus.
+        requestAnimationFrame(() => setEditingNoteId(id))
+      },
+      onCreateSection: (_world, selected) => {
+        const content = linkRef.current?.state().content
+        if (!content) return
+        const id = crypto.randomUUID()
+        const title = format(newSectionNameRef.current, {
+          n: Object.keys(content.sections).length + 1,
+        })
+        const sent = linkRef.current?.edit([
+          ...materializePagesChanges(content),
+          ...buildCreateSectionChanges(content, pageIdRef.current, id, title, selected),
+        ])
+        if (sent !== null && sent !== undefined) engine.setSelected([id])
+      },
+      onCreateConnector: (from, to) => {
+        const content = linkRef.current?.state().content
+        if (!content) return
+        linkRef.current?.edit([
+          ...materializePagesChanges(content),
+          {
+            op: 'create',
+            part: 'connector',
+            id: crypto.randomUUID(),
+            record: {
+              from,
+              to,
+              order: nextBoardOrder(content.connectors),
+              pageId: pageIdRef.current,
+            },
+          },
+        ])
+      },
+      onCreateComment: (world) => {
+        setPendingCommentAt(world)
+        setOpenCommentId(null)
+      },
+      onPickComment: (commentId) => {
+        setPendingCommentAt(null)
+        setOpenCommentId(commentId)
+      },
+      onRequestRefUpload: (world) => onRequestRefPickerRef.current(world),
+      onPointerWorld: (world) => {
+        pointerWorldRef.current = world
+        pushPresence()
+      },
+      onSelectionChange: (ids) => {
+        selectedRef.current = ids
+        pushPresence()
+      },
+      onPageChange: (pageId) => {
+        pageIdRef.current = pageId
+        setEditingNoteId(null)
+        setOpenCommentId(null)
+        setPendingCommentAt(null)
+        pushPresence()
+      },
+    })
+
+    engineRef.current = engine
+    setEngineSnap(engine.snapshot())
+    const unsub = engine.subscribe(() => setEngineSnap(engine.snapshot()))
+    pushPresence()
+
+    return () => {
+      unsub()
+      engine.destroy()
+      engineRef.current = null
+    }
+  }, [workspaceId, brandId, boardId, canvasRef])
+
+  useEffect(() => {
+    const isTextField = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false
+      const tag = target.tagName
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isTextField(event.target)) return
+      if (event.code === 'Space') {
+        if (!isControl(event.target)) engineRef.current?.setSpaceHeld(true)
+        return
+      }
+      if (event.key === 'Escape') {
+        setEditingNoteId(null)
+        setOpenCommentId(null)
+        setPendingCommentAt(null)
+        engineRef.current?.setTool('select')
+        engineRef.current?.setSelected([])
+        return
+      }
+      if ((event.metaKey || event.ctrlKey) && (event.key === '=' || event.key === '+')) {
+        event.preventDefault()
+        engineRef.current?.zoomIn()
+        return
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key === '-') {
+        event.preventDefault()
+        engineRef.current?.zoomOut()
+        return
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key === '0') {
+        event.preventDefault()
+        engineRef.current?.fitPage()
+        return
+      }
+      if ((event.key === 'Delete' || event.key === 'Backspace') && accessRef.current === 'edit') {
+        const selected = engineRef.current?.snapshot().selectedIds ?? []
+        const content = linkRef.current?.state().content
+        if (selected.length > 0 && content) {
+          event.preventDefault()
+          const changes = buildDeleteChanges(content, selected)
+          if (changes.length > 0) linkRef.current?.edit(changes)
+          engineRef.current?.setSelected([])
+        }
+        return
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const map: Record<string, BoardTool> = {
+        v: 'select',
+        h: 'hand',
+        n: 'note',
+        s: 'section',
+        c: 'connector',
+        i: 'ref',
+        m: 'comment',
+      }
+      const next = map[event.key.toLowerCase()]
+      if (!next) return
+      if (accessRef.current !== 'edit' && next !== 'select' && next !== 'hand') return
+      engineRef.current?.setTool(next)
+    }
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code === 'Space') engineRef.current?.setSpaceHeld(false)
+    }
+    const onBlur = () => engineRef.current?.setSpaceHeld(false)
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [])
+
+  const actions = createBoardActions({
+    workspaceId,
+    brandId,
+    userName,
+    t,
+    linkRef,
+    engineRef,
+    pageIdRef,
+    canEdit,
+    setOpenCommentId,
+    setPendingCommentAt,
+    setToastError,
+  })
+
+  return {
+    linkRef,
+    engineRef,
+    linkState,
+    engineSnap,
+    canEdit,
+    editingNoteId,
+    setEditingNoteId,
+    openCommentId,
+    setOpenCommentId,
+    pendingCommentAt,
+    setPendingCommentAt,
+    toastError,
+    actions,
+  }
+}

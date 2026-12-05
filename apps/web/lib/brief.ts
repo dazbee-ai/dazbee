@@ -1,6 +1,7 @@
 // The brand home's brief: the sizes it offers, the brief its form sends, the name of the design it opens, what it
 // says of a round that didn't start, and the blank design a size starts.
 import {
+  type AiJobRefusal,
   type AiMode,
   blankDesign,
   type DesignInput,
@@ -17,6 +18,34 @@ import type { Messages } from '@/lib/i18n/index.ts'
 export const BRIEF_SIZES = ['feed-square', 'feed-portrait', 'story', 'link-image'] as const
 
 export type BriefSize = (typeof BRIEF_SIZES)[number]
+
+/** The 8 proportional format slots shown under the Studio Home prompt frame (all AI-compatible 1:3..3:1). */
+export const STUDIO_FORMATS = [
+  { id: 'social', width: 1080, height: 1350, previewW: 54, previewH: 68 },
+  { id: 'ad', width: 1080, height: 1080, previewW: 60, previewH: 60 },
+  { id: 'video', width: 1920, height: 1080, previewW: 72, previewH: 41 },
+  { id: 'story', width: 1080, height: 1920, previewW: 36, previewH: 64 },
+  { id: 'email', width: 600, height: 900, previewW: 42, previewH: 63 },
+  { id: 'banner', width: 1200, height: 400, previewW: 76, previewH: 26 },
+  { id: 'thumbnail', width: 1280, height: 720, previewW: 68, previewH: 38 },
+  { id: 'print', width: 1240, height: 1754, previewW: 46, previewH: 65 },
+] as const
+
+export type StudioFormatId = (typeof STUDIO_FORMATS)[number]['id']
+
+/** Maps a structured API refusal code to the key `refusedWords` translates. */
+export function refusalKey(refusal: AiJobRefusal | null): string {
+  switch (refusal) {
+    case 'used-up':
+      return 'usedUp'
+    case 'stopped':
+      return 'paused'
+    case 'not-allowed':
+      return 'notAllowed'
+    case null:
+      return 'notStarted'
+  }
+}
 
 /** The longest name a brief gives its design, its first line cut short with "…". */
 const NAME_LENGTH = 60

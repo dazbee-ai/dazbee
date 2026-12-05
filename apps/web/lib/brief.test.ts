@@ -2,11 +2,11 @@
 // round didn't start.
 import { describe, expect, it } from 'vitest'
 
-import { parseDesign } from '@dazbee/schema'
+import { isAiSize, parseDesign } from '@dazbee/schema'
 
 import { en } from '@/lib/i18n/en.ts'
 
-import { briefDesign, briefFromForm, designName, refusedWords } from './brief.ts'
+import { briefDesign, briefFromForm, designName, refusalKey, refusedWords, STUDIO_FORMATS } from './brief.ts'
 
 const WHITE = [{ type: 'solid', color: '#FFFFFFFF' }]
 const named = (id: string) => `Name of ${id}`
@@ -154,5 +154,21 @@ describe('refusedWords', () => {
     expect(refusedWords('noWords', en)).toBe(en.editor.brief.noWords)
     expect(refusedWords('nope', en)).toBeNull()
     expect(refusedWords(undefined, en)).toBeNull()
+  })
+})
+
+describe('STUDIO_FORMATS and refusalKey', () => {
+  it('keeps all 8 studio home format slots inside AI ratio limits', () => {
+    expect(STUDIO_FORMATS).toHaveLength(8)
+    for (const fmt of STUDIO_FORMATS) {
+      expect(isAiSize({ width: fmt.width, height: fmt.height })).toBe(true)
+    }
+  })
+
+  it('maps API refusal codes to user-facing brief keys', () => {
+    expect(refusalKey('used-up')).toBe('usedUp')
+    expect(refusalKey('stopped')).toBe('paused')
+    expect(refusalKey('not-allowed')).toBe('notAllowed')
+    expect(refusalKey(null)).toBe('notStarted')
   })
 })

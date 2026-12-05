@@ -31,21 +31,20 @@ export default async function ProjectPage({
     canEdit ? listDesigns(workspaceId, brand.id, { drafts: true }) : Promise.resolve([]),
   ])
 
-  const [designsWithCovers, draftsWithCovers]: [ProjectDesignCard[], ProjectDesignCard[]] =
-    await Promise.all([
-      Promise.all(
-        projectDesigns.map(async (design) => ({
-          ...design,
-          cover: await designCover(workspaceId, brand.id, design.id).catch(() => null),
-        })),
-      ),
-      Promise.all(
-        draftDesignList.map(async (design) => ({
-          ...design,
-          cover: await designCover(workspaceId, brand.id, design.id).catch(() => null),
-        })),
-      ),
-    ])
+  const [designsWithCovers, draftsWithCovers]: [ProjectDesignCard[], ProjectDesignCard[]] = await Promise.all([
+    Promise.all(
+      projectDesigns.map(async (design) => ({
+        ...design,
+        cover: await designCover(workspaceId, brand.id, design.id).catch(() => null),
+      })),
+    ),
+    Promise.all(
+      draftDesignList.map(async (design) => ({
+        ...design,
+        cover: await designCover(workspaceId, brand.id, design.id).catch(() => null),
+      })),
+    ),
+  ])
 
   return (
     <LibraryShell place="project">

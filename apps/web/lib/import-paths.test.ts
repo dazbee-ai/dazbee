@@ -41,8 +41,14 @@ const ALLOWED = [
     'components/brief/hello.ts',
     ['@/components/library/tile-menu.tsx', '@/app/w/[workspaceId]/brands/[brandId]/actions.ts'],
   ],
-  ['components/projects/hello.ts', ['@/components/library/library-shell.tsx', '@/components/ui/button.tsx', '@/lib/server/api.ts']],
-  ['components/board/hello.ts', ['@/components/board/canvas.tsx', '@/components/ui/button.tsx', '@/lib/board/board-link.ts']],
+  [
+    'components/projects/hello.ts',
+    ['@/components/library/library-shell.tsx', '@/components/ui/button.tsx', '@/lib/server/api.ts'],
+  ],
+  [
+    'components/board/hello.ts',
+    ['@/components/board/canvas.tsx', '@/components/ui/button.tsx', '@/lib/board/board-link.ts'],
+  ],
   ['components/brand-kit/hello.ts', ['@/components/ui/select.tsx', '@/lib/upload-asset.ts', '@/app/actions.ts']],
   [
     'components/editor/menus/hello.ts',

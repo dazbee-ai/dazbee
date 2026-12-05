@@ -1045,6 +1045,7 @@ export const ar: Messages = {
     },
     versions: {
       title: 'سجل النسخ',
+      shortTitle: 'النسخ',
       open: 'سجل النسخ',
       save: 'حفظ نسخة',
       name: 'الاسم',

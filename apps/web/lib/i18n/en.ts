@@ -1167,6 +1167,7 @@ export const en = {
     /** The Versions card: the design's version history, and saving, renaming and deleting a version. */
     versions: {
       title: 'Version history',
+      shortTitle: 'Versions',
       /** The save status, as the button that opens the card. */
       open: 'Version history',
       save: 'Save version',

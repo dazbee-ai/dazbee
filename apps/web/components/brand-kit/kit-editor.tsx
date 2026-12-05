@@ -184,7 +184,7 @@ export function KitEditor({
   // Wide: 2-column Studio card layout (`mocks/14-brand-kit`: Logo + Colours, Fonts + Voice, plus Text styles across).
   return wide ? (
     <div className="flex flex-col gap-[14px]">
-      <div className="grid gap-[14px] md:grid-cols-2">
+      <div className="grid items-start gap-[14px] md:grid-cols-2">
         {logo}
         {colours}
         {fonts}

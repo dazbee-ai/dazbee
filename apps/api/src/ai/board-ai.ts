@@ -3,7 +3,17 @@
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 
 import { cancelJob, readJobs } from '@dazbee/ai'
-import { aiBoardRefines, aiBoardTakes, aiBriefs, aiJobs, assets, boards, type Db, peekBoardRows, type Tx } from '@dazbee/db'
+import {
+  aiBoardRefines,
+  aiBoardTakes,
+  aiBriefs,
+  aiJobs,
+  assets,
+  boards,
+  type Db,
+  peekBoardRows,
+  type Tx,
+} from '@dazbee/db'
 import { storedBoard } from '@dazbee/doc/board-sync'
 import {
   type AiBoardTakeView,

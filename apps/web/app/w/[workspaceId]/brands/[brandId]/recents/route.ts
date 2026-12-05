@@ -1,10 +1,7 @@
 // Unified Home recents feed (Designs + Boards) at /w/[workspace]/brands/[brand]/recents.
 import { apiErrorResponse, listRecents } from '@/lib/server/projects.ts'
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ workspaceId: string; brandId: string }> },
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ workspaceId: string; brandId: string }> }) {
   const { workspaceId, brandId } = await params
   const url = new URL(request.url)
   const rawKind = url.searchParams.get('kind')
@@ -13,7 +10,10 @@ export async function GET(
   const projectId = url.searchParams.get('projectId') ?? undefined
   try {
     return Response.json(
-      await listRecents(workspaceId, brandId, { kind, ...(drafts ? { drafts: true } : projectId ? { projectId } : {}) }),
+      await listRecents(workspaceId, brandId, {
+        kind,
+        ...(drafts ? { drafts: true } : projectId ? { projectId } : {}),
+      }),
       { headers: { 'cache-control': 'private, no-store' } },
     )
   } catch (e) {

@@ -10,12 +10,13 @@
   container-type: inline-size;
 }
 .masonry {
-  --masonry-gap: 1rem;
-  /* A tile's caption row: the gap between picture and caption, the caption's two lines (1.25rem and
-     1rem tall, design-masonry.tsx), the gap under the tile. */
+  --masonry-gap: 1.25rem;
+  /* A tile's vertical chrome: the dimensions eyebrow above the picture, gaps around the picture,
+     the caption's two lines (design-masonry.tsx), and the gap under the tile. */
+  --masonry-eyebrow: 1.55rem;
   --masonry-pad: 0.5rem;
-  --masonry-caption: 2.25rem;
-  --masonry-row: calc(var(--masonry-pad) + var(--masonry-caption) + var(--masonry-gap));
+  --masonry-caption: 2.55rem;
+  --masonry-row: calc(var(--masonry-eyebrow) + var(--masonry-pad) + var(--masonry-caption) + var(--masonry-gap));
   --masonry-cols: 2;
   --masonry-h: var(--masonry-h2);
   --masonry-w: calc((100cqw - (var(--masonry-cols) - 1) * var(--masonry-gap)) / var(--masonry-cols));

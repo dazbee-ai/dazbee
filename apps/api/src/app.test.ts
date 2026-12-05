@@ -68,6 +68,7 @@ const OUTSIDE_A_WORKSPACE = [
   '/me',
   '/me/*',
   '/me/deletion',
+  '/me/preferences',
   '/me/ai/jobs',
   '/access-requests',
   '/uploads/:token',

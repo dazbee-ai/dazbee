@@ -204,9 +204,11 @@ export default async function SettingsPage({
                         fromBrand={brands.find((each) => each.id === brand)?.id}
                       />
                     </section>
-                    <section className="rounded-[16px] border border-line bg-bg p-[20px] shadow-panel">
-                      <PendingInvites workspaceId={workspaceId} invites={invites} brands={brands} />
-                    </section>
+                    {invites.length > 0 && (
+                      <section className="rounded-[16px] border border-line bg-bg p-[20px] shadow-panel">
+                        <PendingInvites workspaceId={workspaceId} invites={invites} brands={brands} />
+                      </section>
+                    )}
                   </>
                 )}
               </>

@@ -36,8 +36,7 @@ import { ApiFailure, brandRoot, call } from './api.ts'
 
 /** Result of starting a Board AI job: either its id or the API's structured refusal. */
 export type BoardJobStart =
-  | { ok: true; started: AiJobStarted }
-  | { ok: false; status: number; error: string; refusal: AiJobRefusal | null }
+  { ok: true; started: AiJobStarted } | { ok: false; status: number; error: string; refusal: AiJobRefusal | null }
 
 /** Snapshot result returned by `POST .../boards/:boardId/snapshot`. */
 export const BoardSnapshotResult = z.object({
@@ -88,11 +87,7 @@ export async function openProjectBoard(workspaceId: string, brandId: string, pro
   }
 }
 
-export const listBoards = (
-  workspaceId: string,
-  brandId: string,
-  filter?: { projectId?: string; drafts?: boolean },
-) => {
+export const listBoards = (workspaceId: string, brandId: string, filter?: { projectId?: string; drafts?: boolean }) => {
   const query = new URLSearchParams()
   if (filter?.drafts) query.set('drafts', 'true')
   else if (filter?.projectId) query.set('projectId', filter.projectId)

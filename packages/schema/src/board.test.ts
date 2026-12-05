@@ -85,7 +85,14 @@ describe('parseBoardContent', () => {
         p1: { name: 'Hero', order: 'a0' },
       },
       comments: {
-        c1: { x: 10, y: 20, pageId: 'p1', author: 'Ann', text: 'Try warm light', createdAt: '2026-12-05T00:00:00.000Z' },
+        c1: {
+          x: 10,
+          y: 20,
+          pageId: 'p1',
+          author: 'Ann',
+          text: 'Try warm light',
+          createdAt: '2026-12-05T00:00:00.000Z',
+        },
         c2: {
           x: 10,
           y: 20,

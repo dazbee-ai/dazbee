@@ -32,10 +32,7 @@ export async function findMe(db: Db, userId: string): Promise<Me | null> {
 
 /** The person's saved notification preferences, or the defaults when none have been saved yet. */
 export async function findNotificationPreferences(db: Db, userId: string): Promise<NotificationPreferences | null> {
-  const [user] = await db
-    .select({ notificationPrefs: users.notificationPrefs })
-    .from(users)
-    .where(eq(users.id, userId))
+  const [user] = await db.select({ notificationPrefs: users.notificationPrefs }).from(users).where(eq(users.id, userId))
   if (!user) return null
   const parsed = NotificationPreferences.safeParse(user.notificationPrefs)
   return parsed.success ? parsed.data : { ...DEFAULT_NOTIFICATION_PREFERENCES }

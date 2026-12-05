@@ -16,14 +16,7 @@ import { briefDesign, type BriefSize } from '@/lib/brief.ts'
 import { brandPage } from '@/lib/home.ts'
 import { format } from '@/lib/i18n/index.ts'
 import { getMessages } from '@/lib/i18n/server.ts'
-import {
-  createDesign,
-  designCover,
-  getBrandKit,
-  getRole,
-  listBrands,
-  listDesigns,
-} from '@/lib/server/api.ts'
+import { createDesign, designCover, getBrandKit, getRole, listBrands, listDesigns } from '@/lib/server/api.ts'
 import { getProjects, listRecents } from '@/lib/server/projects.ts'
 import { canChange } from '@/lib/settings-rights.ts'
 
@@ -44,11 +37,7 @@ export default async function BrandPage({
   const moved = brandPage(show)
   if (moved) redirect(brandPath(workspaceId, brandId, moved))
 
-  const [t, brands, role] = await Promise.all([
-    getMessages(),
-    listBrands(workspaceId),
-    getRole(workspaceId),
-  ])
+  const [t, brands, role] = await Promise.all([getMessages(), listBrands(workspaceId), getRole(workspaceId)])
   const brand = brands.find((c) => c.id === brandId)
   if (!brand) notFound()
 
@@ -92,17 +81,12 @@ export default async function BrandPage({
     neededIds.add(item.id)
   }
   const coverEntries = await Promise.all(
-    [...neededIds].map(async (id) => [
-      id,
-      await designCover(workspaceId, brand.id, id).catch(() => null),
-    ] as const),
+    [...neededIds].map(async (id) => [id, await designCover(workspaceId, brand.id, id).catch(() => null)] as const),
   )
   const covers = new Map(coverEntries)
 
   const recents: HomeRecentEntry[] = rawRecents.map((entry) =>
-    entry.kind === 'design'
-      ? { kind: 'design', item: entry.item, cover: covers.get(entry.item.id) ?? null }
-      : entry,
+    entry.kind === 'design' ? { kind: 'design', item: entry.item, cover: covers.get(entry.item.id) ?? null } : entry,
   )
 
   const references = designs.slice(0, REFERENCES).map(({ id, name, updatedAt }) => ({

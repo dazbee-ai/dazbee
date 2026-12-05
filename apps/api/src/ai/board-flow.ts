@@ -273,8 +273,7 @@ async function tryBoardTakeAgain(
       boardId,
       async (tx) => ({
         flow,
-        rows: (job) =>
-          pointBoardTakes(tx, boardId, { userId: starter.member, workspaceId: workspace }, job, targets),
+        rows: (job) => pointBoardTakes(tx, boardId, { userId: starter.member, workspaceId: workspace }, job, targets),
       }),
       async (tx) => {
         for (const target of targets) {

@@ -156,7 +156,9 @@ export function EditorRail({
           )}
         >
           <ClockIcon size={18} weight={openPanel === 'versions' ? 'fill' : 'regular'} aria-hidden />
-          <span className="max-w-[50px] truncate text-[10px] leading-none font-medium">{t.editor.versions.title}</span>
+          <span className="max-w-[54px] truncate text-[10px] leading-none font-medium">
+            {t.editor.versions.shortTitle}
+          </span>
         </button>
       </Tooltip>
 

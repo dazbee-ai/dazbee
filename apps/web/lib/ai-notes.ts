@@ -93,7 +93,10 @@ export function closeNotes(closing: (note: AiNoteView) => boolean) {
 }
 
 /** What a note says of its design or board. */
-export function noteWords(t: Messages, note: Pick<AiNoteView, 'kind' | 'feature' | 'designName' | 'boardName'>): string {
+export function noteWords(
+  t: Messages,
+  note: Pick<AiNoteView, 'kind' | 'feature' | 'designName' | 'boardName'>,
+): string {
   const w = t.aiNote
   const made = note.feature === 'resize' ? 'sizes' : note.feature === 'refine' ? 'change' : 'drafts'
   const said: Record<NoteKind, string> = {

@@ -85,7 +85,7 @@ export function BoardPagesPill({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-e-[20px] bottom-[16px] z-20 flex flex-col items-end gap-2">
+    <div className="pointer-events-none absolute inset-e-[20px] bottom-[16px] z-30 flex flex-col items-end gap-2">
       {open && (
         <section
           aria-label={g.title}

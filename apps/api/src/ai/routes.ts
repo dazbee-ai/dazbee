@@ -136,13 +136,10 @@ export function aiRoutes({
 
   app.post(`${JOB}/cancel`, requireWriter, async (c) => {
     const { workspaceId } = c.var.membership
-    const result = await cancelBrandAiJob(
-      db,
+    const result = await cancelBrandAiJob(db, workspaceId, c.var.brand.id, c.req.param('jobId') ?? '', {
+      userId: c.var.session.userId,
       workspaceId,
-      c.var.brand.id,
-      c.req.param('jobId') ?? '',
-      { userId: c.var.session.userId, workspaceId },
-    )
+    })
     return result ? c.json(result satisfies AiJobCancelled) : c.json(error('No such job'), 404)
   })
 

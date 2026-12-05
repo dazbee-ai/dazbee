@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Dazbee, Small empty states</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}a{color:inherit;text-decoration:none}button,input,textarea{font:inherit;color:inherit}
+.root{position:relative;width:1440px;overflow:hidden;background-color:var(--bg);
+ background-image:radial-gradient(circle,var(--dot) 1px,transparent 1.3px),linear-gradient(180deg,var(--g1),var(--g2));
+ background-size:24px 24px,100% 433px;background-repeat:repeat,no-repeat;background-position:12px 12px,0 0;color:var(--ink);
+ font-family:"Instrument Sans",system-ui,sans-serif;font-size:14px;line-height:1.45;display:flex;-webkit-font-smoothing:antialiased}
+.mono{font-family:"DM Mono",ui-monospace,monospace}
+nav.side{flex:0 0 248px;background:var(--side);border-right:1px solid var(--sideEdge);box-sizing:border-box;padding:14px 12px;display:flex;flex-direction:column;gap:2px}
+nav.rail{flex:0 0 84px;background:var(--side);border-right:1px solid var(--sideEdge);box-sizing:border-box;padding:18px 0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.logo{display:flex;flex-direction:column;gap:2px;width:18px}.logo span{height:5px;border-radius:3px;background:var(--ink)}
+.navi{display:flex;align-items:center;gap:12px;padding:0 12px;height:44px;border-radius:12px;color:var(--muted)}
+.navi.cur{background:var(--cur);font-weight:600;color:var(--ink)}
+.rbtn{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;padding:8px 0;border-radius:12px;font-size:12px;color:var(--muted)}
+.rbtn.cur{background:var(--cur);color:var(--ink)}
+.iconbtn{box-sizing:border-box;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--muted)}
+.main{flex:1;min-width:0;padding:36px 40px 64px;box-sizing:border-box;position:relative}
+h1{font-size:40px;font-weight:500;letter-spacing:-.035em;margin:0;line-height:46px;font-stretch:96%}
+h2{font-size:20px;font-weight:500;letter-spacing:-.02em;margin:0}
+.meta{font-family:"DM Mono",monospace;font-size:12px;color:var(--muted)}
+.lbl{font-size:12px;color:var(--muted);margin:0 0 8px 2px}
+.lbl.sel{color:var(--accentText);font-weight:600}
+.pill{box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;font-weight:500}
+.pill.out{border:1.5px solid var(--ink);background:var(--bg);font-weight:600}
+.pill.dark{background:var(--ink);color:var(--bg);border:1.5px solid var(--ink);font-weight:600}
+.pill.soft{background:var(--surface)}
+.pill.ghost{color:var(--muted)}
+.tabs{display:flex;gap:6px;margin-top:22px}
+.tab{height:36px;padding:0 14px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+.tab.on{background:var(--surface);color:var(--ink);font-weight:500}
+.tab .n{font-family:"DM Mono",monospace;font-size:11px}
+.dash{border:1px dashed var(--lc);border-radius:20px;box-sizing:border-box}
+.ghost{background:var(--ghost)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-sizing:border-box}
+.selbox{outline:1.5px solid var(--accent);outline-offset:-1px}
+.h{position:absolute;width:7px;height:7px;background:var(--bg);border:1.5px solid var(--accent);box-sizing:border-box}
+.title{font-weight:600;font-size:15px}
+.line{color:var(--muted)}
+.link{font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.tiny{font-size:12px}
+.circ{width:48px;height:48px;border-radius:50%;border:1px solid var(--ink);display:grid;place-items:center}
+.sk{background:var(--surface);border-radius:4px}
+</style></head>
+<body><div class="root" data-mock="panels" style="--bg:#0E100F;--surface:#181B19;--hover:#1D211F;--line:#242826;--lc:#3A403C;--ink:#ECEFED;--muted:#8F9792;--accent:#4D6BFF;--onAccent:#FFFFFF;--accentText:#93A7FF;--dot:#1F2321;--side:#121413;--sideEdge:#222624;--cur:#1C201E;--artImg:#20242E;--hlc:rgba(77,107,255,.28);--g1:#141C3D;--g2:#0E100F;--sel:#151B33;--ghost:#131615;--card:#121514;height:940px"><main class="main" style="padding:48px 64px"><h1 style="font-size:36px">Small empty states</h1><div style="display:grid;grid-template-columns:repeat(4,280px);gap:28px 30px;margin-top:34px"><div><div class="lbl" style="margin-bottom:10px">Editor, Layers, empty frame</div><div class="card" style="width:280px;height:340px;padding:16px;border-radius:18px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between"><span class="title">Layers</span><span class="line">×</span></div><div style="border:1px solid var(--line);border-radius:12px;height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;margin-top:10px"><span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M15 6L9 12L15 18"/></svg></span><span style="text-align:center;line-height:1.1"><b style="font-weight:600">Square</b><br><span class="mono" style="font-size:10px;color:var(--muted)">1080×1080</span></span><span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M9 6L15 12L9 18"/></svg></span></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px"><svg width="200" height="110" viewBox="0 0 200 110" aria-hidden="true" style="display:block;overflow:visible"><path d="M100.0 29.0 l44 20 -44 20 -44 -20Z" style="fill:var(--surface);stroke:var(--lc)" stroke-width="1.2"/><path d="M100.0 45.0 l44 20 -44 20 -44 -20Z" style="fill:var(--hlc);stroke:var(--lc)" stroke-width="1.2"/><path d="M100.0 61.0 l44 20 -44 20 -44 -20Z" style="fill:var(--card);stroke:var(--lc)" stroke-width="1.2"/></svg>
+<div style="font-weight:600;margin-top:8px">Nothing on this frame</div><div class="line tiny" style="max-width:220px">Add text, a picture or a shape from the tools below.</div></div></div></div></div><div><div class="lbl" style="margin-bottom:10px">Editor, Assets</div><div class="card" style="width:280px;height:340px;padding:16px;border-radius:18px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between"><span class="title">Assets</span><span class="line">×</span></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px"><svg width="200" height="110" viewBox="0 0 200 110" aria-hidden="true" style="display:block;overflow:visible"><g transform="translate(54.0 19.0) rotate(0 46.0 36.0)">
+<rect width="92" height="72" rx="7.2" style="fill:var(--card);stroke:var(--line)" stroke-width="1.2"/>
+<rect x="7.4" y="5.8" width="77.3" height="44.6" rx="4.3" style="fill:var(--g1)"/>
+<circle cx="64.4" cy="18.7" r="5.8" style="fill:#F2C230"/>
+<path d="M7.4 50.4 L31.3 27.4 L51.5 50.4Z" style="fill:var(--hlc)"/>
+<path d="M36.8 50.4 L58.9 33.1 L84.6 50.4Z" style="fill:var(--accent);opacity:.55"/>
+<rect x="7.4" y="56.9" width="46.0" height="3.6" rx="2" style="fill:var(--lc)"/>
+</g><circle cx="144.0" cy="85.0" r="15" style="fill:var(--accent)"/><path d="M144.0 78.0 v14 M137.0 85.0 h14" style="stroke:#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+<div style="font-weight:600;margin-top:8px">No pictures yet</div><div class="line tiny" style="max-width:220px">Upload your own, or find a free photo.</div><div style="margin-top:10px"><span class="pill" style="border:1px solid var(--line);height:34px;font-size:13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 15V4 M7.5 8.5 12 4l4.5 4.5 M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/></svg>Upload</span></div></div></div></div></div><div><div class="lbl" style="margin-bottom:10px">Editor, Brand</div><div class="card" style="width:280px;height:340px;padding:16px;border-radius:18px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between"><span class="title">Brand</span><span class="line">×</span></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px"><svg width="200" height="110" viewBox="0 0 200 110" aria-hidden="true" style="display:block;overflow:visible"><rect x="44.0" y="25.0" width="36" height="52" rx="9" style="fill:#4A2412;stroke:var(--card)" stroke-width="3" transform="rotate(-12 62.0 55.0)"/><rect x="72.0" y="33.0" width="36" height="52" rx="9" style="fill:#F2C230;stroke:var(--card)" stroke-width="3" transform="rotate(-4 90.0 55.0)"/><rect x="100.0" y="25.0" width="36" height="52" rx="9" style="fill:#3C7A4A;stroke:var(--card)" stroke-width="3" transform="rotate(4 118.0 55.0)"/><rect x="128.0" y="33.0" width="36" height="52" rx="9" style="fill:#F3E6CF;stroke:var(--card)" stroke-width="3" transform="rotate(12 146.0 55.0)"/></svg>
+<div style="font-weight:600;margin-top:8px">The brand kit is empty</div><div class="line tiny" style="max-width:220px">Add colours, fonts and a logo to use them here.</div><div style="margin-top:10px"><span class="pill" style="border:1px solid var(--line);height:34px;font-size:13px">Open brand kit</span></div></div></div></div></div><div><div class="lbl" style="margin-bottom:10px">Editor, Versions</div><div class="card" style="width:280px;height:340px;padding:16px;border-radius:18px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between"><span class="title">Versions</span><span class="line">×</span></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px"><svg width="200" height="110" viewBox="0 0 200 110" aria-hidden="true" style="display:block;overflow:visible"><circle cx="100.0" cy="55.0" r="38" style="fill:var(--card);stroke:var(--lc)" stroke-width="1.4"/><path d="M100.0 33.0 v22 l14 10" fill="none" style="stroke:var(--ink)" stroke-width="3" stroke-linecap="round"/><circle cx="100.0" cy="55.0" r="3" style="fill:var(--accent)"/><path d="M144.0 19.0 L145.68 23.32 L150.0 25.0 L145.68 26.68 L144.0 31.0 L142.32 26.68 L138.0 25.0 L142.32 23.32Z" style="fill:var(--accent)"/></svg>
+<div style="font-weight:600;margin-top:8px">Only this version so far</div><div class="line tiny" style="max-width:220px">Save a version to come back to it later.</div><div style="margin-top:10px"><span class="pill" style="border:1px solid var(--line);height:34px;font-size:13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M6 12H12M18 12H12M12 12V6M12 12V18"/></svg>Save version</span></div></div></div></div></div><div><div class="lbl" style="margin-bottom:10px">Editor, Comments</div><div class="card" style="width:280px;height:340px;padding:16px;border-radius:18px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between"><span class="title">Comments</span><span class="line">×</span></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px"><svg width="200" height="110" viewBox="0 0 200 110" aria-hidden="true" style="display:block;overflow:visible"><g transform="translate(34.0 25.0) rotate(-6 38.0 32.0)">
+<rect width="76" height="64" rx="6.4" style="fill:var(--card);stroke:var(--line)" stroke-width="1.2"/>
+<rect x="6.1" y="5.1" width="63.8" height="39.7" rx="3.8" style="fill:var(--g1)"/>
+<circle cx="53.2" cy="16.6" r="5.1" style="fill:#F2C230"/>
+<path d="M6.1 44.8 L25.8 24.3 L42.6 44.8Z" style="fill:var(--hlc)"/>
+<path d="M30.4 44.8 L48.6 29.4 L69.9 44.8Z" style="fill:var(--accent);opacity:.55"/>
+<rect x="6.1" y="50.6" width="38.0" height="3.2" rx="2" style="fill:var(--lc)"/>
+</g><path d="M96.0 15.0 h64 a10 10 0 0 1 10 10 v30 a10 10 0 0 1 -10 10 h-40 l-14 12 v-12 h-10 a10 10 0 0 1 -10 -10 v-30 a10 10 0 0 1 10 -10Z" style="fill:var(--card);stroke:var(--ink)" stroke-width="2.4" stroke-linejoin="round"/><path d="M110.0 33.0 h40 M110.0 45.0 h26" style="stroke:var(--lc)" stroke-width="3" stroke-linecap="round"/><path d="M170.0 3.0 L171.68 7.32 L176.0 9.0 L171.68 10.68 L170.0 15.0 L168.32 10.68 L164.0 9.0 L168.32 7.32Z" style="fill:var(--accent)"/></svg>
+<div style="font-weight:600;margin-top:8px">No comments yet</div><div class="line tiny" style="max-width:220px">Pick Comment in the dock, then click where you want to say something.</div></div></div></div></div><div><div class="lbl" style="margin-bottom:10px">Search everything, no match</div><div class="card" style="width:280px;height:340px;padding:16px;border-radius:18px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between"><span class="title">Search</span><span class="line"></span></div><div style="border:1.5px solid var(--accent);border-radius:999px;height:40px;display:flex;align-items:center;gap:8px;padding:0 12px;margin-top:10px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M17 17L21 21 M3 11C3 15.4183 6.58172 19 11 19C13.213 19 15.2161 18.1015 16.6644 16.6493C18.1077 15.2022 19 13.2053 19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11Z"/></svg><span>bridge ride</span></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px"><svg width="200" height="110" viewBox="0 0 200 110" aria-hidden="true" style="display:block;overflow:visible"><g transform="translate(30.0 15.0) rotate(-4 42.0 42.0)">
+<rect width="84" height="84" rx="8.4" style="fill:var(--card);stroke:var(--line)" stroke-width="1.2"/>
+<rect x="6.7" y="6.7" width="70.6" height="52.1" rx="5.0" style="fill:var(--g1)"/>
+<circle cx="58.8" cy="21.8" r="6.7" style="fill:#F2C230"/>
+<path d="M6.7 58.8 L28.6 31.9 L47.0 58.8Z" style="fill:var(--hlc)"/>
+<path d="M33.6 58.8 L53.8 38.6 L77.3 58.8Z" style="fill:var(--accent);opacity:.55"/>
+<rect x="6.7" y="66.4" width="42.0" height="4.2" rx="2" style="fill:var(--lc)"/>
+</g><circle cx="122.0" cy="53.0" r="30" style="fill:var(--card);stroke:var(--ink)" stroke-width="4"/><path d="M144.0 75.0 l22 22" style="stroke:var(--ink)" stroke-width="7" stroke-linecap="round"/><path d="M110.0 45.0 q12 -10 24 0" fill="none" style="stroke:var(--lc)" stroke-width="3" stroke-linecap="round"/></svg>
+<div style="font-weight:600;margin-top:8px">Nothing called “bridge ride”</div><div class="line tiny" style="max-width:220px">Try a shorter word.</div></div></div></div></div><div><div class="lbl" style="margin-bottom:10px">Home, Recents, a tab with nothing</div><div class="card" style="width:280px;height:340px;padding:16px;border-radius:18px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between"><span class="title">Recents</span><span class="line"></span></div><div style="display:flex;gap:4px;margin-top:10px"><span class="tab tiny" style="height:30px">All</span><span class="tab tiny" style="height:30px">Designs</span><span class="tab on tiny" style="height:30px">Boards</span></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px"><svg width="200" height="110" viewBox="0 0 200 110" aria-hidden="true" style="display:block;overflow:visible"><g transform="translate(42.0 9.0) rotate(-4 27.0 21.0)">
+<rect width="54" height="42" rx="4.2" style="fill:var(--card);stroke:var(--line)" stroke-width="1.2"/>
+<rect x="4.3" y="3.4" width="45.4" height="26.0" rx="2.5" style="fill:var(--g1)"/>
+<circle cx="37.8" cy="10.9" r="3.4" style="fill:#F2C230"/>
+<path d="M4.3 29.4 L18.4 16.0 L30.2 29.4Z" style="fill:var(--hlc)"/>
+<path d="M21.6 29.4 L34.6 19.3 L49.7 29.4Z" style="fill:var(--accent);opacity:.55"/>
+<rect x="4.3" y="33.2" width="27.0" height="3.0" rx="2" style="fill:var(--lc)"/>
+</g><g transform="translate(104.0 9.0) rotate(3 27.0 21.0)">
+<rect width="54" height="42" rx="4.2" style="fill:var(--card);stroke:var(--line)" stroke-width="1.2"/>
+<rect x="4.3" y="3.4" width="45.4" height="26.0" rx="2.5" style="fill:var(--g1)"/>
+<circle cx="37.8" cy="10.9" r="3.4" style="fill:#F2C230"/>
+<path d="M4.3 29.4 L18.4 16.0 L30.2 29.4Z" style="fill:var(--hlc)"/>
+<path d="M21.6 29.4 L34.6 19.3 L49.7 29.4Z" style="fill:var(--accent);opacity:.55"/>
+<rect x="4.3" y="33.2" width="27.0" height="3.0" rx="2" style="fill:var(--lc)"/>
+</g><g transform="translate(42.0 59.0) rotate(5 27.0 21.0)">
+<rect width="54" height="42" rx="4.2" style="fill:var(--card);stroke:var(--line)" stroke-width="1.2"/>
+<rect x="4.3" y="3.4" width="45.4" height="26.0" rx="2.5" style="fill:var(--g1)"/>
+<circle cx="37.8" cy="10.9" r="3.4" style="fill:#F2C230"/>
+<path d="M4.3 29.4 L18.4 16.0 L30.2 29.4Z" style="fill:var(--hlc)"/>
+<path d="M21.6 29.4 L34.6 19.3 L49.7 29.4Z" style="fill:var(--accent);opacity:.55"/>
+<rect x="4.3" y="33.2" width="27.0" height="3.0" rx="2" style="fill:var(--lc)"/>
+</g><g transform="translate(104.0 59.0) rotate(-3 27.0 21.0)">
+<rect width="54" height="42" rx="4.2" style="fill:var(--card);stroke:var(--line)" stroke-width="1.2"/>
+<rect x="4.3" y="3.4" width="45.4" height="26.0" rx="2.5" style="fill:var(--g1)"/>
+<circle cx="37.8" cy="10.9" r="3.4" style="fill:#F2C230"/>
+<path d="M4.3 29.4 L18.4 16.0 L30.2 29.4Z" style="fill:var(--hlc)"/>
+<path d="M21.6 29.4 L34.6 19.3 L49.7 29.4Z" style="fill:var(--accent);opacity:.55"/>
+<rect x="4.3" y="33.2" width="27.0" height="3.0" rx="2" style="fill:var(--lc)"/>
+</g></svg>
+<div style="font-weight:600;margin-top:8px">No boards yet</div><div class="line tiny" style="max-width:220px">A board comes with every project.</div><div style="margin-top:10px"><span class="pill" style="border:1px solid var(--line);height:34px;font-size:13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M6 12H12M18 12H12M12 12V6M12 12V18"/></svg>New project</span></div></div></div></div></div><div><div class="lbl" style="margin-bottom:10px">Projects, Archived tab</div><div class="card" style="width:280px;height:340px;padding:16px;border-radius:18px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between"><span class="title">Projects</span><span class="line"></span></div><div style="display:flex;gap:4px;margin-top:10px"><span class="tab tiny" style="height:30px">Active <span class="n">3</span></span><span class="tab on tiny" style="height:30px">Archived <span class="n">0</span></span></div>
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px"><svg width="200" height="110" viewBox="0 0 200 110" aria-hidden="true" style="display:block;overflow:visible"><rect x="50.0" y="21.0" width="100" height="20" rx="6" style="fill:var(--surface);stroke:var(--lc)" stroke-width="1.2"/><path d="M56.0 41.0 v46 a6 6 0 0 0 6 6 h76 a6 6 0 0 0 6 -6 v-46Z" style="fill:var(--card);stroke:var(--lc)" stroke-width="1.2"/><rect x="86.0" y="55.0" width="28" height="7" rx="3.5" style="fill:var(--lc)"/></svg>
+<div style="font-weight:600;margin-top:8px">Nothing archived</div><div class="line tiny" style="max-width:220px">Projects you archive wait here, out of the way.</div></div></div></div></div></div></main></div></body></html>

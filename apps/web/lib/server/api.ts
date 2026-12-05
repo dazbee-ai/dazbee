@@ -176,10 +176,20 @@ export const listDesigns = (
   return call(DesignSummary.array(), `${brandRoot(workspaceId, brandId)}/designs${suffix}`)
 }
 
-export const createDesign = (workspaceId: string, brandId: string, name: string, content?: unknown) =>
+export const createDesign = (
+  workspaceId: string,
+  brandId: string,
+  name: string,
+  content?: unknown,
+  projectId?: string | null,
+) =>
   call(DesignSummary, `${brandRoot(workspaceId, brandId)}/designs`, {
     method: 'POST',
-    body: content === undefined ? { name } : { name, content },
+    body: {
+      name,
+      ...(content !== undefined && { content }),
+      ...(projectId !== undefined && { projectId }),
+    },
   })
 
 /** The brand and design, or null when the API has no such design for this session. */

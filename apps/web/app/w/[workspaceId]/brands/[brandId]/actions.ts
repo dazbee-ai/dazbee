@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation'
 
 import { brandPath } from '@/lib/brand-routes.ts'
 import {
+  createDesign,
   deleteDesign,
   deleteTemplate,
   duplicateDesign,
@@ -54,4 +55,16 @@ export async function renameTemplateAction(workspaceId: string, brandId: string,
 export async function deleteTemplateAction(workspaceId: string, brandId: string, templateId: string) {
   await deleteTemplate(workspaceId, brandId, templateId)
   changed(workspaceId, brandId)
+}
+
+/** Creates a blank editable design inside a project and opens it in the editor. */
+export async function createProjectDesignAction(
+  workspaceId: string,
+  brandId: string,
+  projectId: string,
+  defaultName: string,
+) {
+  const design = await createDesign(workspaceId, brandId, defaultName, undefined, projectId)
+  changed(workspaceId, brandId)
+  redirect(brandPath(workspaceId, brandId, 'designs', design.id))
 }

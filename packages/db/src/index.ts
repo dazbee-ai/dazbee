@@ -5,9 +5,11 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 
+import * as agentTables from './agent-tables.ts'
 import * as aiTables from './ai-tables.ts'
 import * as tables from './tables.ts'
 
+export * from './agent-tables.ts'
 export * from './ai-tables.ts'
 export * from './ids.ts'
 export * from './journal.ts'
@@ -15,7 +17,7 @@ export * from './tables.ts'
 export * from './versions.ts'
 
 /** Every table, as the query builder knows them. */
-const schema = { ...tables, ...aiTables }
+const schema = { ...tables, ...agentTables, ...aiTables }
 
 export type Db = NodePgDatabase<typeof schema> & { $client: pg.Pool }
 

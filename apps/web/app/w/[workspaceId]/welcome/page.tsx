@@ -19,8 +19,9 @@ import { canChange } from '@/lib/settings-rights.ts'
 
 export const dynamic = 'force-dynamic'
 
-const HEADLINE = 'text-center font-display text-display font-bold tracking-tight text-balance md:leading-tight'
-const LEAD = 'mx-auto mt-3 max-w-xl text-center text-muted text-balance'
+const HEADLINE =
+  'text-center font-display text-[28px] leading-[1.15] font-medium tracking-[-0.035em] text-balance sm:text-[36px]'
+const LEAD = 'mx-auto mt-2.5 max-w-xl text-center text-[13.5px] text-muted text-balance'
 
 export default async function WelcomePage({
   params,
@@ -47,11 +48,11 @@ export default async function WelcomePage({
   }
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip bg-bg">
+    <div className="studio-hero-bg relative isolate flex min-h-dvh flex-col overflow-x-clip">
       <LibraryHeader t={t} workspace={workspace}>
         <span className="truncate px-1.5 font-semibold text-text">{w.place}</span>
       </LibraryHeader>
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 pt-4 pb-16 md:px-8 md:pb-24">
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center px-5 pt-4 pb-14 md:px-8 md:pb-20">
         {canChange(role) ? (
           <Welcome t={t} action={startBrand} error={error === 'name' ? w.needName : null} />
         ) : (
@@ -76,11 +77,15 @@ function Welcome({
   const w = t.welcome
   return (
     <>
-      <div className="mb-4 flex flex-col items-center gap-1">
-        <Mascot pose="hello" />
-        <p className="font-display text-card font-bold text-text">{w.hello}</p>
+      <div className="mb-3 flex flex-col items-center gap-2">
+        <Mascot pose="hello" size={52} />
+        <p className="rounded-full border border-line bg-surface/90 px-3.5 py-1 text-[12.5px] font-medium text-text">
+          {w.hello}
+        </p>
       </div>
-      <h1 className={HEADLINE}>{w.websiteTitle}</h1>
+      <h1 className={HEADLINE} style={{ fontStretch: '96%' }}>
+        {w.websiteTitle}
+      </h1>
       <p className={LEAD}>{w.websiteLead}</p>
       <BrandStartForm
         action={action}

@@ -43,6 +43,20 @@ export function SnapshotPopover({
   const pickedFrameId = usePickedFrame(editor)
 
   const [open, setOpen] = useState(false)
+
+  // Auto-open Snapshot popover when navigated from Designs "Snapshot to board" (`?snapshot=1`).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('snapshot') !== '1') return
+    params.delete('snapshot')
+    const nextSearch = params.toString()
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`,
+    )
+    setOpen(true)
+  }, [])
   const [projectId, setProjectId] = useState<string | null>(initialProjectId)
   const [projectName, setProjectName] = useState<string | null>(initialProjectName)
   const [board, setBoard] = useState<OpenedBoard | null>(null)

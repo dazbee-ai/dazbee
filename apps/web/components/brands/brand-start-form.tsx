@@ -5,7 +5,7 @@
 // an address gives, with Change to type another.
 import { useState } from 'react'
 
-import { ArrowRightIcon, GlobeIcon } from '@/components/ui/icons.tsx'
+import { ArrowUpIcon, GlobeIcon } from '@/components/ui/icons.tsx'
 
 import { BrandNaming, type NamingWords } from './brand-naming.tsx'
 
@@ -21,43 +21,48 @@ export function BrandStartForm({
 }) {
   const [start, setStart] = useState('')
   return (
-    // The grid puts the button in the field's row while the naming line stays next in the tab order.
     <form
       action={action}
-      className="isolate mx-auto mt-8 grid w-full max-w-2xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2"
+      className="isolate mx-auto mt-7 grid w-full max-w-[700px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2"
     >
-      {/* The field's own ring would cut through the bar; the bar's edge shows focus instead. */}
-      <label className="peer col-start-1 row-start-1 flex min-w-0 items-center gap-3 ps-5">
-        <GlobeIcon size={20} aria-hidden className="shrink-0 text-muted" />
+      <label className="peer col-start-1 row-start-1 flex min-w-0 items-center gap-3 ps-4">
+        <GlobeIcon size={18} aria-hidden className="shrink-0 text-muted" />
         <span className="sr-only">{words.start}</span>
         <input
+          id="brand-start-input"
           name="start"
           maxLength={2048}
           autoComplete="url"
           placeholder={words.placeholder}
           value={start}
           onChange={(e) => setStart(e.target.value)}
-          className="h-16 w-full min-w-0 bg-transparent text-body text-text placeholder:text-subtle"
+          className="h-[64px] w-full min-w-0 bg-transparent text-[16px] text-text placeholder:text-subtle"
           style={{ outline: 'none' }}
           autoFocus
         />
       </label>
       <span
         aria-hidden
-        className="col-span-2 col-start-1 row-start-1 -z-10 h-16 rounded-[18px] border-[1.5px] border-line bg-surface shadow-panel transition-[border-color,box-shadow] duration-[var(--chrome-fast)] peer-hover:border-line-strong peer-focus-within:border-accent peer-focus-within:shadow-[0_0_0_4px_var(--accent-soft)]"
-      />
-      <BrandNaming start={start} words={words} size="hero" className="col-span-2 row-start-2 mt-4 min-h-5 md:mx-5" />
+        className="relative col-span-2 col-start-1 row-start-1 -z-10 h-[64px] rounded-[2px] border-[1.5px] border-accent bg-prompt-bg"
+      >
+        <span className="pointer-events-none absolute -top-[5px] -inset-s-[5px] size-[9px] border-[1.5px] border-accent bg-bg" />
+        <span className="pointer-events-none absolute -top-[5px] -inset-e-[5px] size-[9px] border-[1.5px] border-accent bg-bg" />
+        <span className="pointer-events-none absolute -bottom-[5px] -inset-s-[5px] size-[9px] border-[1.5px] border-accent bg-bg" />
+        <span className="pointer-events-none absolute -bottom-[5px] -inset-e-[5px] size-[9px] border-[1.5px] border-accent bg-accent-solid" />
+      </span>
+      <BrandNaming start={start} words={words} size="hero" className="col-span-2 row-start-2 mt-3 min-h-5 md:mx-1" />
       {error && (
-        <p role="alert" className="col-span-2 row-start-3 mt-3 text-label text-danger md:mx-5">
+        <p role="alert" className="col-span-2 row-start-3 mt-2 text-[12.5px] text-danger md:mx-1">
           {error}
         </p>
       )}
       <button
         type="submit"
-        className="ai-glow relative col-start-2 row-start-1 me-2.5 inline-flex h-11 cursor-pointer items-center gap-2 rounded-[12px] px-5 text-card font-semibold text-white shadow-panel transition-transform duration-[var(--chrome-fast)] active:scale-[0.97]"
+        aria-label={words.open}
+        title={words.open}
+        className="studio-btn col-start-2 row-start-1 me-2.5 grid size-[42px] cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent"
       >
-        {words.open}
-        <ArrowRightIcon size={16} weight="bold" aria-hidden className="rtl:-scale-x-100" />
+        <ArrowUpIcon size={18} weight="bold" aria-hidden />
       </button>
     </form>
   )

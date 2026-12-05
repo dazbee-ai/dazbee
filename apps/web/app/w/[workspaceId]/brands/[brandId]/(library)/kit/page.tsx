@@ -54,13 +54,18 @@ export default async function BrandKitPage({ params }: { params: Promise<{ works
       showBrands={showsBrandList(brands)}
       place="kit"
     >
-      <div className="flex flex-col gap-6 pt-2 md:pt-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h1 className="font-display text-title font-bold tracking-tight md:leading-tight">{t.home.brandKit}</h1>
-            <span className="text-label font-medium text-muted">{brand.name}</span>
+      <div className="flex flex-col gap-[20px]">
+        <div className="flex flex-col gap-[4px]">
+          <div className="flex flex-wrap items-baseline gap-x-[12px] gap-y-1">
+            <h1
+              className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
+              style={{ fontStretch: '96%' }}
+            >
+              {t.home.brandKit}
+            </h1>
+            <span className="font-mono text-[11.5px] text-muted">{brand.name}</span>
           </div>
-          {changes && <p className="text-label text-muted">{format(t.home.kit.panelLead, { brand: brand.name })}</p>}
+          {changes && <p className="text-[13px] text-muted">{format(t.home.kit.panelLead, { brand: brand.name })}</p>}
         </div>
         {changes ? (
           <KitPage workspaceId={workspaceId} brandId={brand.id} kit={kit} />

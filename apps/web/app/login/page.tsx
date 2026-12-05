@@ -54,24 +54,30 @@ export default async function LoginPage({
     t.signIn.inviteUnusable
   ) : null
   return (
-    <main data-theme="dark" className="relative isolate grid min-h-dvh overflow-hidden bg-bg text-text md:grid-cols-2">
-      <aside aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <AdFan sample={t.signIn.sample} />
-      </aside>
-      <section className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-[7vw]">
-        <form action={start} className="flex w-full max-w-[37rem] flex-col gap-[clamp(1rem,1.2vw,1.375rem)]">
-          <DazbeeMark size={46} />
-          <h1 className="font-display text-[clamp(2.5rem,3vw,3.5rem)] leading-[1.05] font-extrabold tracking-[-0.02em] text-balance">
-            {t.signIn.headline} <br />
-            {t.signIn.headlineEnd}
+    <main className="relative isolate grid min-h-dvh overflow-hidden bg-bg text-text md:grid-cols-2">
+      <section className="studio-board-bg flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-[7vw]">
+        <form action={start} className="flex w-full max-w-[30rem] flex-col gap-[18px]">
+          <div className="flex items-center gap-[10px]">
+            <DazbeeMark size={24} />
+            <span className="font-display text-[17px] font-semibold tracking-[-0.02em] lowercase text-text">
+              {t.app.name}
+            </span>
+          </div>
+          <h1
+            className="font-display text-[32px] leading-[1.08] font-medium tracking-[-0.035em] text-balance sm:text-[42px]"
+            style={{ fontStretch: '96%' }}
+          >
+            <span>{t.signIn.headline} </span>
+            <br />
+            <span className="text-accent-text">{t.signIn.headlineEnd}</span>
           </h1>
           {news && (
             <p
               role="status"
               data-testid="sign-in-news"
-              className="flex items-center gap-2 rounded-[10px] border border-line bg-raised px-3 py-2.5 text-label text-text"
+              className="flex items-center gap-2 rounded-[12px] border border-line-strong bg-bg px-3.5 py-2.5 text-[13px] text-text"
             >
-              <CheckIcon aria-hidden size={18} weight="bold" className="shrink-0 text-success" />
+              <CheckIcon aria-hidden size={16} weight="bold" className="shrink-0 text-success" />
               <span className="min-w-0">{news}</span>
             </p>
           )}
@@ -79,9 +85,9 @@ export default async function LoginPage({
             <p
               role="alert"
               data-testid="sign-in-notice"
-              className="flex items-center gap-2 rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2.5 text-label text-danger"
+              className="flex items-center gap-2 rounded-[12px] border border-danger/40 bg-bg px-3.5 py-2.5 text-[13px] text-danger"
             >
-              <WarningCircleIcon aria-hidden size={18} weight="bold" className="shrink-0" />
+              <WarningCircleIcon aria-hidden size={16} weight="bold" className="shrink-0" />
               <span className="min-w-0">{notice}</span>
             </p>
           )}
@@ -93,19 +99,22 @@ export default async function LoginPage({
             type="submit"
             data-testid="sign-in"
             className={cn(
-              buttonStyles({ variant: 'primary', size: 'lg' }),
-              'mt-1 h-11 w-full max-w-[22rem] rounded-[10px] text-card font-bold',
+              buttonStyles({ variant: null, size: 'lg' }),
+              'studio-btn mt-1 h-[44px] w-full max-w-[21rem] rounded-full border-[1.5px] border-text bg-text text-[14px] font-semibold text-bg',
             )}
           >
             {t.signIn.signIn}
           </button>
         </form>
         {query.error === 'early-access' && (
-          <div className="mt-4">
+          <div className="mt-4 max-w-[30rem]">
             <RequestAccess turnstileSiteKey={process.env.TURNSTILE_SITE_KEY?.trim() ?? ''} />
           </div>
         )}
       </section>
+      <aside aria-hidden className="hidden border-s border-line md:flex">
+        <AdFan sample={t.signIn.sample} />
+      </aside>
     </main>
   )
 }

@@ -24,7 +24,7 @@ export function NewBrandCard({
   useEffect(() => {
     if (open) field.current?.focus()
   }, [open])
-  const card = 'flex min-h-52 rounded-[20px] border border-dashed border-line-strong'
+  const card = 'flex min-h-[180px] rounded-[14px] border border-dashed border-line-strong bg-bg'
   if (!open) {
     return (
       <button
@@ -32,13 +32,13 @@ export function NewBrandCard({
         onClick={() => setOpen(true)}
         className={cn(
           card,
-          'w-full cursor-pointer flex-col items-center justify-center gap-2 text-label font-semibold text-muted transition-colors duration-[var(--chrome-fast)] hover:border-accent hover:text-text',
+          'studio-card-box w-full cursor-pointer flex-col items-center justify-center gap-2 text-[13.5px] font-semibold text-text hover:border-text',
         )}
       >
-        <span className="grid size-10 place-items-center rounded-full border border-line-strong">
+        <span className="grid size-[40px] place-items-center rounded-full border border-text text-text">
           <PlusIcon size={18} aria-hidden />
         </span>
-        {words.add}
+        <span>{words.add}</span>
       </button>
     )
   }

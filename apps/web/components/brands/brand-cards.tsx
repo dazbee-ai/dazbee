@@ -1,13 +1,11 @@
-// The Brands page's cards, as in the final mock: each brand on a card in its own colours,
-// with its initials large and faint behind, its latest design's picture, its name and how many
-// designs it has. The last card adds a brand.
+// Studio Brand cards (`mocks/11-brands`): clean 180px artwork box with cover or geometric Studio
+// placeholder + bottom-start monogram tile, with brand name, design count, and kit swatches underneath.
 import Link from 'next/link'
 
 import type { BrandSummary } from '@dazbee/schema'
 
 import { brandPath } from '@/lib/brand-routes.ts'
 import { initialsOf } from '@/lib/initials.ts'
-import { tileOf } from '@/lib/tile.ts'
 
 export interface BrandCardData extends BrandSummary {
   designCount: number
@@ -17,55 +15,76 @@ export interface BrandCardData extends BrandSummary {
   latest: { src: string; width: number; height: number } | null
 }
 
-/** The card's ground: the kit's first two colours, or a calm tile steady for the brand. */
-function groundOf(brand: BrandCardData) {
-  const [a, b] = brand.colors
-  if (a && b) return `linear-gradient(140deg, ${a}, ${b})`
-  if (a) return `linear-gradient(140deg, ${a}, color-mix(in oklab, ${a} 55%, black))`
-  return tileOf(brand.id)
+const BADGE_SWATCHES = [
+  { bg: '#4A2412', fg: '#F3E6CF' },
+  { bg: '#1D3557', fg: '#E8F1FA' },
+  { bg: '#1F3A2E', fg: '#E3F2EA' },
+  { bg: '#4E1D34', fg: '#F8E3EE' },
+  { bg: '#3B2F1E', fg: '#F5EBD6' },
+  { bg: '#252B48', fg: '#E7EBFD' },
+] as const
+
+function badgeOf(brand: BrandCardData) {
+  if (brand.colors[0]) return { bg: brand.colors[0], fg: '#FFFFFF' }
+  let hash = 0
+  for (let i = 0; i < brand.id.length; i += 1) hash = (hash * 31 + brand.id.charCodeAt(i)) >>> 0
+  return BADGE_SWATCHES[hash % BADGE_SWATCHES.length] ?? BADGE_SWATCHES[0]
 }
 
 export function BrandCard({ workspaceId, brand, count }: { workspaceId: string; brand: BrandCardData; count: string }) {
+  const badge = badgeOf(brand)
+  const initial = brand.name.trim().charAt(0).toUpperCase() || initialsOf(brand.name)
   return (
     <Link
       href={brandPath(workspaceId, brand.id)}
       data-brand={brand.id}
-      className="lift group relative isolate flex h-52 flex-col justify-end overflow-hidden rounded-[20px] p-5 text-white shadow-panel focus-visible:outline-offset-4"
-      style={{ backgroundImage: groundOf(brand) }}
+      className="studio-card group flex min-w-0 flex-col gap-[8px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
     >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -end-2 -top-9 -z-10 font-display text-[9rem] leading-none font-extrabold tracking-tighter opacity-20 select-none"
-      >
-        {initialsOf(brand.name)}
-      </span>
-      {brand.latest && (
-        <img
-          src={brand.latest.src}
-          alt=""
-          width={brand.latest.width}
-          height={brand.latest.height}
-          loading="lazy"
-          className="absolute end-5 top-5 -z-10 h-[56%] w-auto max-w-[42%] rotate-3 rounded-[8px] object-cover shadow-[0_14px_30px_-10px_rgb(0_0_0/0.6)] transition-transform duration-[var(--chrome)] ease-[var(--ease-out)] group-hover:rotate-0 group-hover:scale-105 rtl:-rotate-3"
-        />
-      )}
-      {/* A shade at the foot keeps the name readable on a light kit. */}
-      <span
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 -z-10 h-2/3 bg-gradient-to-t from-black/55 to-transparent"
-      />
-      <span className="truncate font-display text-heading font-extrabold tracking-tight">{brand.name}</span>
-      <span className="mt-2 flex items-center gap-2 text-tiny font-semibold">
-        <span className="rounded-full bg-black/30 px-2.5 py-0.5 tabular-nums">{count}</span>
-        {brand.colors.slice(0, 5).map((color, i) => (
-          <span
-            key={`${color}-${i}`}
-            aria-hidden
-            className="size-3.5 rounded-full ring-1 ring-white/50"
-            style={{ backgroundColor: color }}
+      <div className="studio-card-box relative h-[180px] overflow-hidden rounded-[14px] border border-line bg-surface">
+        {brand.latest ? (
+          <img
+            src={brand.latest.src}
+            alt=""
+            width={brand.latest.width}
+            height={brand.latest.height}
+            loading="lazy"
+            className="size-full object-cover"
           />
-        ))}
-      </span>
+        ) : (
+          <div aria-hidden className="grid size-full place-items-center bg-surface">
+            <div className="flex items-center gap-2.5 opacity-80">
+              <span className="size-9 rounded-[8px] bg-hlc" />
+              <span className="size-10 rounded-full border-[1.5px] border-accent bg-accent-solid" />
+              <span className="h-9 w-7 rounded-[4px] bg-line-strong/60" />
+            </div>
+          </div>
+        )}
+        <span
+          aria-hidden
+          className="absolute inset-s-[12px] bottom-[12px] grid size-[34px] place-items-center rounded-[9px] text-[13px] font-bold shadow-panel ring-1 ring-white/25"
+          style={{ backgroundColor: badge.bg, color: badge.fg }}
+        >
+          {initial}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-col gap-[2px] px-[2px] leading-[1.3]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-[14px] font-medium text-text">{brand.name}</span>
+          {brand.colors.length > 0 && (
+            <span className="flex shrink-0 items-center gap-1">
+              {brand.colors.slice(0, 4).map((color, i) => (
+                <span
+                  key={`${color}-${i}`}
+                  aria-hidden
+                  className="size-[10px] rounded-full border border-line-strong"
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </span>
+          )}
+        </div>
+        <span className="truncate font-mono text-[11.5px] text-muted tabular-nums">{count}</span>
+      </div>
     </Link>
   )
 }

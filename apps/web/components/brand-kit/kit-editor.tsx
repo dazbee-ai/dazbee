@@ -67,7 +67,7 @@ export function KitEditor({
   }, [workspaceId, brandId])
 
   const section = wide
-    ? 'flex min-w-0 flex-col gap-2.5 rounded-[16px] border border-line bg-bg/40 p-4'
+    ? 'flex min-w-0 flex-col gap-3 rounded-[16px] border border-line bg-bg p-[18px] shadow-panel'
     : 'flex flex-col gap-2.5 border-t border-line px-[18px] py-4'
   const uploadLogo = (file: File) => {
     setUpload({ progress: 0 })
@@ -181,18 +181,15 @@ export function KitEditor({
     </section>
   )
 
-  // Wide: the logo and voice beside the colours and fonts, as the mock's panel, and the text styles
-  // across under them; the flyout keeps the editor's order, colours first.
+  // Wide: 2-column Studio card layout (`mocks/14-brand-kit`: Logo + Colours, Fonts + Voice, plus Text styles across).
   return wide ? (
-    <div className="flex flex-col gap-3">
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div className="flex flex-col gap-[14px]">
+      <div className="grid gap-[14px] md:grid-cols-2">
+        {logo}
         {colours}
         {fonts}
-        <div className="flex min-w-0 flex-col gap-3">
-          {logo}
-          {voice}
-        </div>
-        {textStyles}
+        {voice}
+        <div className="md:col-span-2">{textStyles}</div>
       </div>
     </div>
   ) : (

@@ -12,7 +12,7 @@ export function FilterChips({
   chips: { label: string; href: string; on: boolean }[]
 }) {
   return (
-    <nav aria-label={label} className="flex flex-wrap gap-2">
+    <nav aria-label={label} className="inline-flex flex-wrap items-center gap-[4px]">
       {chips.map((chip) => (
         <Link
           key={chip.href}
@@ -20,10 +20,8 @@ export function FilterChips({
           scroll={false}
           aria-current={chip.on ? 'page' : undefined}
           className={cn(
-            'inline-flex h-9 items-center rounded-full border-[1.5px] px-3.5 text-small font-semibold transition-colors duration-[var(--chrome-fast)]',
-            chip.on
-              ? 'border-accent bg-accent-soft text-text'
-              : 'border-line text-muted hover:border-line-strong hover:text-text',
+            'studio-ghost inline-flex h-[32px] items-center rounded-full px-[13px] text-[12.5px] font-medium transition-colors duration-[var(--chrome-fast)]',
+            chip.on ? 'bg-text text-bg hover:bg-text hover:text-bg' : 'bg-surface/75 text-muted hover:text-text',
           )}
         >
           {chip.label}

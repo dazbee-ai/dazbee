@@ -62,10 +62,15 @@ export default async function TemplatesPage({
       showBrands={showsBrandList(brands)}
       place="templates"
     >
-      <div className="flex flex-col gap-6 pt-2 md:pt-4">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="font-display text-title font-bold tracking-tight md:leading-tight">{l.templates}</h1>
-          <span className="text-label font-medium text-muted">{format(l.templatesFor, { brand: brand.name })}</span>
+      <div className="flex flex-col gap-[20px]">
+        <div className="flex flex-wrap items-baseline gap-x-[12px] gap-y-1">
+          <h1
+            className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
+            style={{ fontStretch: '96%' }}
+          >
+            {l.templates}
+          </h1>
+          <span className="font-mono text-[11.5px] text-muted">{format(l.templatesFor, { brand: brand.name })}</span>
         </div>
         {templates.length > 0 && (
           <FilterChips
@@ -90,6 +95,7 @@ export default async function TemplatesPage({
                   src={brandPath(workspaceId, brand.id, 'templates', template.id, 'thumbnail')}
                   template={template}
                   madeFor={template.scope === 'workspace' ? words.all : brand.name}
+                  useLabel={format(l.useTemplate, { name: template.name })}
                   eager={i < 8}
                   lifts={changes}
                 />
@@ -133,28 +139,32 @@ export default async function TemplatesPage({
   )
 }
 
-/** A template's picture and name, with whom it is made for under it. */
+/** A template's picture and name, with dimensions eyebrow and hover Use pill (`mocks/13-templates`). */
 function TemplateCard({
   src,
   template,
   madeFor,
+  useLabel,
   eager,
   lifts,
 }: {
   src: string
   template: TemplateSummary
   madeFor: string
+  useLabel: string
   /** Whether the picture loads at once, for the first rows. */
   eager: boolean
   /** Whether the picture lifts under the pointer, as a card that starts a design does. */
   lifts: boolean
 }) {
+  const dims = `${template.width}×${template.height}`
   return (
     <>
+      <span className="truncate px-[2px] font-mono text-[11px] text-muted tabular-nums">{dims}</span>
       <span
         className={cn(
-          'grid aspect-[5/4] w-full place-items-center overflow-hidden rounded-[18px] border border-line bg-raised p-4 shadow-panel',
-          lifts && 'lift',
+          'relative grid aspect-[5/4] w-full place-items-center overflow-hidden rounded-[14px] border border-line bg-surface p-3',
+          lifts && 'studio-card-box',
         )}
       >
         <img
@@ -165,10 +175,18 @@ function TemplateCard({
           loading={eager ? 'eager' : 'lazy'}
           className="max-h-full max-w-full rounded-[6px] object-contain shadow-panel transition-transform duration-[var(--chrome)] ease-[var(--ease-out)] group-hover:scale-[1.03]"
         />
+        {lifts && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute bottom-3 rounded-full bg-text px-3 py-1 text-[11.5px] font-semibold text-bg opacity-0 shadow-panel transition-opacity duration-150 group-hover:opacity-100"
+          >
+            {useLabel}
+          </span>
+        )}
       </span>
-      <span className="flex min-w-0 flex-col px-1">
-        <span className="truncate font-display text-card font-bold">{template.name}</span>
-        <span className="truncate text-label text-muted">{madeFor}</span>
+      <span className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
+        <span className="truncate text-[13.5px] font-medium text-text">{template.name}</span>
+        <span className="truncate text-[12px] text-muted">{madeFor}</span>
       </span>
     </>
   )

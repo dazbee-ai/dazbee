@@ -73,32 +73,44 @@ export default async function HomePage({ params }: { params: Promise<{ workspace
 
   return (
     <LibraryShell t={t} words={words} workspace={workspace} brands={brands} place="brands">
-      <h1 className="font-display text-title font-bold tracking-tight">{words.title}</h1>
-      <p className="mt-2 text-muted">{words.lead}</p>
-      <ul aria-label={words.title} className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map((brand, i) => (
-          <li key={brand.id} className="rise min-w-0" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
-            <BrandCard workspaceId={workspaceId} brand={brand} count={count(brand.designCount)} />
-          </li>
-        ))}
-        {canAddBrand(role, limited) && (
-          <li className="rise min-w-0" style={{ animationDelay: `${Math.min(cards.length, 12) * 40}ms` }}>
-            <NewBrandCard
-              action={addBrand.bind(null, workspaceId)}
-              words={{
-                add: words.add,
-                start: t.library.start,
-                placeholder: t.library.startPlaceholder,
-                callIt: t.library.callIt,
-                change: t.library.change,
-                name: words.name,
-                create: t.library.create,
-                cancel: t.library.cancel,
-              }}
-            />
-          </li>
-        )}
-      </ul>
+      <div className="flex flex-col gap-[20px]">
+        <div className="flex flex-col gap-[4px]">
+          <div className="flex flex-wrap items-baseline gap-[12px]">
+            <h1
+              className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
+              style={{ fontStretch: '96%' }}
+            >
+              {words.title}
+            </h1>
+            <span className="font-mono text-[11.5px] text-muted tabular-nums">{brands.length}</span>
+          </div>
+          <p className="text-[13px] text-muted">{words.lead}</p>
+        </div>
+        <ul aria-label={words.title} className="grid gap-x-[16px] gap-y-[22px] sm:grid-cols-2 lg:grid-cols-3">
+          {cards.map((brand, i) => (
+            <li key={brand.id} className="rise min-w-0" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
+              <BrandCard workspaceId={workspaceId} brand={brand} count={count(brand.designCount)} />
+            </li>
+          ))}
+          {canAddBrand(role, limited) && (
+            <li className="rise min-w-0" style={{ animationDelay: `${Math.min(cards.length, 12) * 40}ms` }}>
+              <NewBrandCard
+                action={addBrand.bind(null, workspaceId)}
+                words={{
+                  add: words.add,
+                  start: t.library.start,
+                  placeholder: t.library.startPlaceholder,
+                  callIt: t.library.callIt,
+                  change: t.library.change,
+                  name: words.name,
+                  create: t.library.create,
+                  cancel: t.library.cancel,
+                }}
+              />
+            </li>
+          )}
+        </ul>
+      </div>
     </LibraryShell>
   )
 }

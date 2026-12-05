@@ -105,21 +105,22 @@ export function HomeKitPopover({
         <button
           type="button"
           data-testid="home-kit-button"
+          aria-label={t.home.studio.kitLabel}
           className={cn(
-            'studio-ghost inline-flex h-[44px] shrink-0 cursor-pointer items-center gap-[6px] rounded-full border px-[11px] text-[13px] font-medium whitespace-nowrap',
+            'studio-ghost inline-flex h-[36px] shrink-0 cursor-pointer items-center gap-[5px] rounded-full border px-[9px] text-[12.5px] font-medium whitespace-nowrap',
             useKit && !kitEmpty ? 'border-line-strong bg-bg text-text' : 'border-line bg-bg text-muted',
           )}
         >
           {ring && useKit ? (
             <span
               aria-hidden
-              className="size-3.5 shrink-0 rounded-full ring-1 ring-line-strong"
+              className="size-3 shrink-0 rounded-full ring-1 ring-line-strong"
               style={{ background: ring }}
             />
           ) : (
             <PaletteIcon size={14} aria-hidden className="text-muted" />
           )}
-          <span className="hidden sm:inline">{t.home.studio.kitLabel}</span>
+          <span className="hidden lg:inline">{t.home.studio.kitLabel}</span>
           <CaretDownIcon size={11} aria-hidden className="text-subtle" />
         </button>
       </Popover.Trigger>

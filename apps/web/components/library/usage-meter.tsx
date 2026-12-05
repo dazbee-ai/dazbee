@@ -32,9 +32,9 @@ export function UsageMeter({
         data-testid="usage-meter"
         aria-label={format(t.library.sidebar.usageAria, { n: clamped })}
         title={format(t.library.sidebar.percentUsed, { n: clamped })}
-        className="studio-ghost flex h-[60px] w-[68px] flex-col items-center justify-center gap-[4px] rounded-[14px] text-muted"
+        className="studio-ghost flex h-[48px] w-[54px] flex-col items-center justify-center gap-[3px] rounded-[11px] text-muted"
       >
-        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
+        <svg width="19" height="19" viewBox="0 0 22 22" aria-hidden>
           <circle cx="11" cy="11" r="8.5" fill="none" stroke="var(--line)" strokeWidth="3" />
           <circle
             cx="11"
@@ -48,7 +48,7 @@ export function UsageMeter({
             strokeLinecap="round"
           />
         </svg>
-        <span className="font-mono text-[10px] leading-none tabular-nums">{shortPct}</span>
+        <span className="font-mono text-[9.5px] leading-none tabular-nums">{shortPct}</span>
       </Link>
     )
   }
@@ -57,11 +57,11 @@ export function UsageMeter({
     <Link
       href={href}
       data-testid="usage-meter"
-      className="studio-ghost mx-[4px] mb-[10px] flex flex-col gap-[8px] rounded-[12px] bg-cur p-[12px] text-text"
+      className="studio-ghost mx-[2px] mb-[8px] flex flex-col gap-[6px] rounded-[10px] bg-cur p-[10px] text-text"
     >
-      <div className="flex items-center justify-between text-[13px]">
+      <div className="flex items-center justify-between text-[12px]">
         <span>{t.library.sidebar.usage}</span>
-        <span className="font-mono text-[12px] text-text tabular-nums">
+        <span className="font-mono text-[11px] text-text tabular-nums">
           {format(t.library.sidebar.percentUsed, { n: clamped })}
         </span>
       </div>

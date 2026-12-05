@@ -63,7 +63,7 @@ export function SidebarBrandSwitcher({
   const singleInitial = displayName.trim().charAt(0).toUpperCase() || initialsOf(displayName)
 
   return (
-    <div ref={menu.box} className={cn('relative', folded ? 'mt-[10px] mb-[14px]' : 'mt-[6px] mb-[10px]')}>
+    <div ref={menu.box} className={cn('relative', folded ? 'mt-[8px] mb-[10px]' : 'mt-[4px] mb-[8px]')}>
       {folded ? (
         <button
           ref={menu.button}
@@ -74,7 +74,7 @@ export function SidebarBrandSwitcher({
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
           data-testid="brand-switcher"
-          className="studio-btn grid size-[44px] cursor-pointer place-items-center rounded-[12px] text-[15px] font-bold"
+          className="studio-btn grid size-[38px] cursor-pointer place-items-center rounded-[10px] text-[14px] font-bold"
           style={{ backgroundColor: swatch.bg, color: swatch.fg }}
         >
           {singleInitial}
@@ -88,18 +88,18 @@ export function SidebarBrandSwitcher({
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
           data-testid="brand-switcher"
-          className="studio-ghost flex h-[52px] w-full cursor-pointer items-center gap-[10px] rounded-[12px] ps-[8px] pe-[10px] text-start"
+          className="studio-ghost flex h-[42px] w-full cursor-pointer items-center gap-[8px] rounded-[10px] ps-[6px] pe-[8px] text-start"
         >
           <span
             aria-hidden
-            className="grid size-[32px] shrink-0 place-items-center rounded-[8px] text-[13px] font-bold"
+            className="grid size-[28px] shrink-0 place-items-center rounded-[7px] text-[12px] font-bold"
             style={{ backgroundColor: swatch.bg, color: swatch.fg }}
           >
             {singleInitial}
           </span>
-          <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-text">{displayName}</span>
+          <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-text">{displayName}</span>
           <CaretDownIcon
-            size={16}
+            size={14}
             aria-hidden
             className={cn('shrink-0 text-muted transition-transform duration-150', open && 'rotate-180')}
           />

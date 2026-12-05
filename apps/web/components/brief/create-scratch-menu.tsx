@@ -33,9 +33,9 @@ export function CreateScratchMenu({
         <button
           type="button"
           data-testid="create-from-scratch"
-          className="studio-btn inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border-[1.5px] border-text bg-bg ps-[14px] pe-[18px] text-[14px] font-semibold whitespace-nowrap text-text"
+          className="studio-btn inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg ps-[12px] pe-[14px] text-[13px] font-semibold whitespace-nowrap text-text"
         >
-          <FrameCornersIcon size={18} aria-hidden />
+          <FrameCornersIcon size={16} aria-hidden />
           <span>{s.createFromScratch}</span>
         </button>
       </Popover.Trigger>

@@ -63,9 +63,9 @@ export function HomeAttachPopover({
           type="button"
           aria-label={s.attach}
           data-testid="home-attach-button"
-          className="studio-btn grid size-[44px] shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
+          className="studio-btn grid size-[36px] shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
         >
-          <AttachmentIcon size={18} />
+          <AttachmentIcon size={16} />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -168,15 +168,15 @@ export function HomeTargetPopover({
         <button
           type="button"
           data-testid="home-target-picker"
-          className="studio-ghost inline-flex h-[44px] max-w-[168px] cursor-pointer items-center gap-[6px] rounded-full border border-line bg-transparent ps-[12px] pe-[10px] text-[13px] font-medium whitespace-nowrap text-text"
+          className="studio-ghost inline-flex h-[36px] max-w-[184px] min-w-0 cursor-pointer items-center gap-[5px] rounded-full border border-line bg-transparent ps-[10px] pe-[8px] text-[12.5px] font-medium whitespace-nowrap text-text"
         >
           {activeProject ? (
-            <FolderIcon size={16} aria-hidden className="shrink-0 text-text" />
+            <FolderIcon size={14} aria-hidden className="shrink-0 text-text" />
           ) : (
-            <PageIcon size={16} aria-hidden className="shrink-0 text-text" />
+            <PageIcon size={14} aria-hidden className="shrink-0 text-text" />
           )}
           <span className="truncate">{activeProject ? activeProject.name : s.drafts}</span>
-          <CaretDownIcon size={14} aria-hidden className="shrink-0 text-muted" />
+          <CaretDownIcon size={12} aria-hidden className="shrink-0 text-muted" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
@@ -311,11 +311,11 @@ export function HomeSizePopover({
         <button
           type="button"
           data-testid="home-size-picker"
-          className="studio-ghost inline-flex h-[44px] cursor-pointer items-center gap-[6px] rounded-full border border-line bg-transparent ps-[12px] pe-[10px] text-[13px] font-medium whitespace-nowrap text-text"
+          className="studio-ghost inline-flex h-[36px] shrink-0 cursor-pointer items-center gap-[5px] rounded-full border border-line bg-transparent ps-[10px] pe-[8px] text-[12.5px] font-medium whitespace-nowrap text-text"
         >
-          <FrameCornersIcon size={16} aria-hidden className="shrink-0 text-text" />
+          <FrameCornersIcon size={14} aria-hidden className="shrink-0 text-text" />
           <span className="tabular-nums">{sizeButtonLabel}</span>
-          <CaretDownIcon size={14} aria-hidden className="shrink-0 text-muted" />
+          <CaretDownIcon size={12} aria-hidden className="shrink-0 text-muted" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>

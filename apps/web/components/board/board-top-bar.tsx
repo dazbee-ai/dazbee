@@ -98,20 +98,20 @@ export function BoardTopBar({
   const zoomText = `${zoomPercent(zoom)}%`
 
   return (
-    <header className="pointer-events-none absolute inset-x-4 top-[20px] z-20 flex items-center justify-between gap-3 sm:inset-x-[24px] md:inset-s-[40px] md:inset-e-[24px] md:top-[32px]">
+    <header className="pointer-events-none absolute inset-x-4 top-[16px] z-20 flex items-center justify-between gap-3 sm:inset-x-[20px] md:inset-s-[28px] md:inset-e-[20px] md:top-[20px]">
       {/* Start: Back + Breadcrumb pill */}
-      <div className="pointer-events-auto flex min-w-0 items-center gap-[8px]">
+      <div className="pointer-events-auto flex min-w-0 items-center gap-[6px]">
         <Link
           href={backHref}
           aria-label={projectId ? b.backToProject : b.backToProjects}
           data-testid="board-back-link"
-          className="studio-ghost grid size-[44px] shrink-0 place-items-center rounded-full border border-line bg-bg text-text"
+          className="studio-ghost grid size-[36px] shrink-0 place-items-center rounded-full border border-line bg-bg text-text"
         >
-          <CaretLeftIcon size={18} aria-hidden className="rtl:-scale-x-100" />
+          <CaretLeftIcon size={16} aria-hidden className="rtl:-scale-x-100" />
         </Link>
 
-        <div className="flex h-[44px] min-w-0 items-center gap-[8px] rounded-full border border-line bg-bg ps-[14px] pe-[16px] text-[13px]">
-          <FolderIcon size={16} aria-hidden className="shrink-0 text-text" />
+        <div className="flex h-[36px] min-w-0 items-center gap-[7px] rounded-full border border-line bg-bg ps-[12px] pe-[14px] text-[12.5px]">
+          <FolderIcon size={14} aria-hidden className="shrink-0 text-text" />
           {projectName ? (
             <>
               <Link
@@ -131,7 +131,7 @@ export function BoardTopBar({
           <span
             data-testid="board-sync-status"
             className={cn(
-              'ms-[6px] shrink-0 font-mono text-[11px]',
+              'ms-[5px] shrink-0 font-mono text-[10.5px]',
               status === 'reconnecting' ? 'text-danger' : 'text-muted',
             )}
           >
@@ -141,9 +141,9 @@ export function BoardTopBar({
       </div>
 
       {/* End: Collaborators + Share + Zoom pill */}
-      <div className="pointer-events-auto flex items-center gap-[8px]">
+      <div className="pointer-events-auto flex items-center gap-[6px]">
         {presences.length > 0 && (
-          <div className="flex items-center -space-x-[6px] pe-[6px]" data-testid="board-collaborators">
+          <div className="flex items-center -space-x-[5px] pe-[4px]" data-testid="board-collaborators">
             {presences.slice(0, 5).map((person) => {
               const pageName = person.presence.pageId ? pagesById.get(person.presence.pageId) : undefined
               const tip = pageName ? `${person.name} (${pageName})` : person.name
@@ -151,7 +151,7 @@ export function BoardTopBar({
                 <span
                   key={person.tabId}
                   title={tip}
-                  className="grid size-[32px] place-items-center rounded-full border border-text text-[12px] font-semibold text-white ring-2 ring-bg"
+                  className="grid size-[28px] place-items-center rounded-full border border-text text-[11px] font-semibold text-white ring-2 ring-bg"
                   style={{ backgroundColor: collaboratorColour(person.colour) }}
                 >
                   {initialsOf(person.name)}
@@ -164,9 +164,9 @@ export function BoardTopBar({
         <button
           type="button"
           onClick={() => void handleShare()}
-          className="studio-btn inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border-[1.5px] border-text bg-bg ps-[14px] pe-[18px] text-[14px] font-semibold whitespace-nowrap text-text"
+          className="studio-btn inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg ps-[12px] pe-[14px] text-[13px] font-semibold whitespace-nowrap text-text"
         >
-          {copied ? <CheckIcon size={18} aria-hidden /> : <ShareFatIcon size={18} aria-hidden />}
+          {copied ? <CheckIcon size={15} aria-hidden /> : <ShareFatIcon size={15} aria-hidden />}
           <span>{copied ? b.copied : b.share}</span>
         </button>
 
@@ -179,10 +179,10 @@ export function BoardTopBar({
             <button
               type="button"
               data-testid="board-zoom-pill"
-              className="studio-ghost inline-flex h-[44px] cursor-pointer items-center justify-center gap-[6px] rounded-full border border-line bg-bg ps-[14px] pe-[12px] font-mono text-[12px] text-text tabular-nums"
+              className="studio-ghost inline-flex h-[36px] cursor-pointer items-center justify-center gap-[5px] rounded-full border border-line bg-bg ps-[12px] pe-[10px] font-mono text-[11.5px] text-text tabular-nums"
             >
               <span>{zoomText}</span>
-              <CaretDownIcon size={14} aria-hidden className="text-muted" />
+              <CaretDownIcon size={12} aria-hidden className="text-muted" />
             </button>
           }
         >

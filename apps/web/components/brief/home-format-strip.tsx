@@ -49,36 +49,36 @@ export function HomeFormatStrip({
   }, [selectedId])
 
   return (
-    <div ref={wrapRef} className="relative mx-auto w-full max-w-[1112px] pt-[56px]">
+    <div ref={wrapRef} className="relative mx-auto w-full max-w-[960px] pt-[40px]">
       {/* Cobalt cubic bezier pointer from the prompt box's bottom handle to the active format */}
       {curve && curve.width > 0 && (
         <svg
           aria-hidden
           width={curve.width}
-          height={56}
-          viewBox={`0 0 ${curve.width} 56`}
+          height={40}
+          viewBox={`0 0 ${curve.width} 40`}
           className="pointer-events-none absolute inset-x-0 top-0 z-[3] hidden overflow-visible lg:block"
         >
           <path
-            d={`M ${curve.startX} 0 C ${curve.startX} 36, ${curve.endX} 20, ${curve.endX} 52`}
+            d={`M ${curve.startX} 0 C ${curve.startX} 26, ${curve.endX} 14, ${curve.endX} 36`}
             fill="none"
             stroke="var(--accent)"
             strokeWidth={1.5}
           />
-          <circle cx={curve.endX} cy={52} r={3.5} fill="var(--bg)" stroke="var(--accent)" strokeWidth={1.5} />
-          <circle cx={curve.startX} cy={0} r={5} fill="var(--accent)" stroke="var(--bg)" strokeWidth={2} />
+          <circle cx={curve.endX} cy={36} r={3} fill="var(--bg)" stroke="var(--accent)" strokeWidth={1.5} />
+          <circle cx={curve.startX} cy={0} r={4.5} fill="var(--accent)" stroke="var(--bg)" strokeWidth={2} />
         </svg>
       )}
 
       <div
         role="radiogroup"
         aria-label={s.sizeHeading}
-        className="grid grid-cols-2 justify-items-center gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-8 lg:justify-between"
+        className="grid grid-cols-2 justify-items-center gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-8 lg:justify-between"
       >
         {STUDIO_FORMATS.map((fmt) => {
           const active = selectedId === fmt.id
           const dimText = fmt.id === 'print' ? s.printMeta : `${fmt.width}×${fmt.height}`
-          const artHeight = Math.max(8, Math.round(fmt.previewH * 0.55))
+          const artHeight = Math.max(7, Math.round(fmt.previewH * 0.55))
           return (
             <button
               key={fmt.id}
@@ -92,8 +92,8 @@ export function HomeFormatStrip({
               onClick={() => onSelect(fmt.id)}
               className="group relative flex cursor-pointer flex-col items-center border-0 bg-transparent p-0 text-start text-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
-              <span className="flex flex-col gap-[6px]" style={{ width: fmt.previewW }}>
-                <span className="flex flex-col text-[12px] leading-[14px] whitespace-nowrap">
+              <span className="flex flex-col gap-[5px]" style={{ width: fmt.previewW }}>
+                <span className="flex flex-col text-[11px] leading-[13px] whitespace-nowrap">
                   <span
                     className={cn(
                       'transition-colors duration-150',
@@ -102,12 +102,12 @@ export function HomeFormatStrip({
                   >
                     {s.formats[fmt.id]}
                   </span>
-                  <span className="font-mono text-[10px] text-muted tabular-nums">{dimText}</span>
+                  <span className="font-mono text-[9.5px] text-muted tabular-nums">{dimText}</span>
                 </span>
 
                 <span
                   className={cn(
-                    'relative flex flex-col gap-[4px] rounded-[2px] bg-art-frame p-[5px] transition-colors duration-150',
+                    'relative flex flex-col gap-[3px] rounded-[2px] bg-art-frame p-[4px] transition-colors duration-150',
                     active ? 'border-[1.5px] border-accent' : 'border border-line-strong group-hover:border-text',
                   )}
                   style={{ width: fmt.previewW, height: fmt.previewH }}
@@ -117,7 +117,7 @@ export function HomeFormatStrip({
                     className={cn('block rounded-[1px]', active ? 'bg-hlc' : 'bg-art-img')}
                     style={{ flex: `0 0 ${artHeight}px` }}
                   />
-                  {fmt.previewH >= 38 && (
+                  {fmt.previewH >= 32 && (
                     <>
                       <span aria-hidden className="h-[2px] w-[70%] rounded-[1px] bg-line-strong" />
                       <span aria-hidden className="h-[2px] w-[45%] rounded-[1px] bg-line-strong" />

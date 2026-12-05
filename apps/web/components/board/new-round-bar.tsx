@@ -122,16 +122,16 @@ export function NewRoundBar({
     <div
       data-testid="board-new-round-bar"
       onPointerDown={(event) => event.stopPropagation()}
-      className="pointer-events-auto absolute inset-x-4 bottom-[74px] z-20 mx-auto flex w-[min(720px,calc(100%-32px))] flex-col gap-[6px] lg:bottom-[20px] lg:w-[min(720px,calc(100%-310px))]"
+      className="pointer-events-auto absolute inset-x-4 bottom-[64px] z-20 mx-auto flex w-[min(640px,calc(100%-32px))] flex-col gap-[5px] lg:bottom-[18px] lg:w-[min(640px,calc(100%-280px))]"
     >
-      <div className="flex items-baseline justify-between gap-2 px-[4px] text-[11px] leading-[14px]">
+      <div className="flex items-baseline justify-between gap-2 px-[4px] text-[10.5px] leading-[13px]">
         <span className="font-semibold text-text">{a.newRoundEyebrow}</span>
         <span className="hidden font-mono text-muted sm:inline">{a.newRoundHint}</span>
       </div>
 
       <form
         onSubmit={(event) => void handleSubmit(event)}
-        className="flex flex-col gap-[6px] rounded-[20px] border-[1.5px] border-accent bg-prompt-bg ps-[18px] pe-[10px] pt-[14px] pb-[10px]"
+        className="flex flex-col gap-[6px] rounded-[16px] border-[1.5px] border-accent bg-prompt-bg ps-[14px] pe-[8px] pt-[10px] pb-[8px]"
       >
         {uploads.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -169,7 +169,7 @@ export function NewRoundBar({
             if (error) setError(null)
           }}
           placeholder={a.newRoundPlaceholder}
-          className="h-[28px] w-full bg-transparent text-[16px] leading-[1.5] text-text placeholder:text-muted focus:outline-none"
+          className="h-[24px] w-full bg-transparent text-[14.5px] leading-[1.45] text-text placeholder:text-muted focus:outline-none"
         />
 
         <input
@@ -183,19 +183,19 @@ export function NewRoundBar({
           className="sr-only"
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-[8px]">
-          <div className="flex items-center gap-[8px]">
+        <div className="flex flex-wrap items-center justify-between gap-[6px]">
+          <div className="flex items-center gap-[6px]">
             <button
               type="button"
               disabled={uploading}
               aria-label={s.attach}
               onClick={() => fileRef.current?.click()}
-              className="studio-btn grid size-[44px] shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text disabled:opacity-50"
+              className="studio-btn grid size-[36px] shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text disabled:opacity-50"
             >
               {uploading ? (
-                <CircleNotchIcon size={18} className="animate-spin" aria-hidden />
+                <CircleNotchIcon size={16} className="animate-spin" aria-hidden />
               ) : (
-                <AttachmentIcon size={18} aria-hidden />
+                <AttachmentIcon size={16} aria-hidden />
               )}
             </button>
 
@@ -203,11 +203,11 @@ export function NewRoundBar({
               <Popover.Trigger asChild>
                 <button
                   type="button"
-                  className="studio-ghost inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border border-line bg-transparent ps-[14px] pe-[12px] text-[13px] font-medium whitespace-nowrap text-text"
+                  className="studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border border-line bg-transparent ps-[10px] pe-[8px] text-[12.5px] font-medium whitespace-nowrap text-text"
                 >
-                  <FrameCornersIcon size={16} aria-hidden />
+                  <FrameCornersIcon size={14} aria-hidden />
                   <span className="tabular-nums">{sizeLabel}</span>
-                  <CaretDownIcon size={14} aria-hidden className="text-muted" />
+                  <CaretDownIcon size={12} aria-hidden className="text-muted" />
                 </button>
               </Popover.Trigger>
               <Popover.Portal>
@@ -249,7 +249,7 @@ export function NewRoundBar({
             </Popover.Root>
           </div>
 
-          <div className="flex items-center gap-[8px]">
+          <div className="flex items-center gap-[6px]">
             <div
               role="radiogroup"
               aria-label={s.mode.label}
@@ -263,7 +263,7 @@ export function NewRoundBar({
                   aria-checked={mode === choice}
                   onClick={() => setMode(choice)}
                   className={cn(
-                    'h-[38px] cursor-pointer rounded-full px-[18px] text-[14px] font-medium transition-colors duration-150',
+                    'h-[30px] cursor-pointer rounded-full px-[12px] text-[12.5px] font-medium transition-colors duration-150',
                     mode === choice ? 'bg-text text-bg' : 'text-muted hover:text-text',
                   )}
                 >
@@ -277,12 +277,12 @@ export function NewRoundBar({
               disabled={submitting || uploading || !words.trim()}
               aria-label={a.startRound}
               data-testid="board-new-round-submit"
-              className="studio-btn grid size-[48px] shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
+              className="studio-btn grid size-[38px] shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
             >
               {submitting ? (
-                <CircleNotchIcon size={18} className="animate-spin" aria-hidden />
+                <CircleNotchIcon size={16} className="animate-spin" aria-hidden />
               ) : (
-                <ArrowUpIcon size={20} weight="bold" aria-hidden />
+                <ArrowUpIcon size={17} weight="bold" aria-hidden />
               )}
             </button>
           </div>

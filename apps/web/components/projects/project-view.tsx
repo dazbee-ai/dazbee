@@ -245,19 +245,19 @@ export function ProjectView({
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <h1
-                  className="font-display text-[32px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[40px] sm:leading-[46px]"
+                  className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
                   style={{ fontStretch: '96%' }}
                 >
                   {project.name}
                 </h1>
                 {project.archivedAt && (
-                  <span className="rounded-full border border-line-strong bg-surface px-2.5 py-0.5 font-mono text-[12px] text-muted">
+                  <span className="rounded-full border border-line-strong bg-surface px-2.5 py-0.5 font-mono text-[11px] text-muted">
                     {h.archivedBadge}
                   </span>
                 )}
               </div>
             )}
-            <p className="mt-[6px] font-mono text-[12px] text-muted tabular-nums">
+            <p className="mt-[4px] font-mono text-[11.5px] text-muted tabular-nums">
               {format(h.metaLine, {
                 designs: designCount(locale, t, designs.length),
                 boards: counted(locale, p.boardCount, project.boardId ? 1 : 0),
@@ -267,13 +267,13 @@ export function ProjectView({
             </p>
           </div>
 
-          <div className="flex items-center gap-[8px]">
+          <div className="flex items-center gap-[6px]">
             <button
               type="button"
               onClick={() => void handleShare()}
-              className="studio-ghost inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border border-line bg-transparent ps-[14px] pe-[14px] text-[13px] font-medium whitespace-nowrap text-text"
+              className="studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border border-line bg-transparent px-[12px] text-[12.5px] font-medium whitespace-nowrap text-text"
             >
-              {copied ? <CheckIcon size={16} aria-hidden /> : <ShareFatIcon size={16} aria-hidden />}
+              {copied ? <CheckIcon size={15} aria-hidden /> : <ShareFatIcon size={15} aria-hidden />}
               <span>{copied ? h.copied : h.share}</span>
             </button>
 
@@ -288,9 +288,9 @@ export function ProjectView({
                     type="button"
                     aria-label={h.more}
                     data-testid="project-more-menu"
-                    className="studio-btn grid size-[44px] cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
+                    className="studio-btn grid size-[36px] cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
                   >
-                    <DotsThreeIcon size={18} />
+                    <DotsThreeIcon size={16} />
                   </button>
                 }
               >

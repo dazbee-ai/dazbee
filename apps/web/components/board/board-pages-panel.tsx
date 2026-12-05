@@ -85,7 +85,7 @@ export function BoardPagesPill({
   }
 
   return (
-    <div className="pointer-events-none absolute inset-e-[24px] bottom-[20px] z-20 flex flex-col items-end gap-2.5">
+    <div className="pointer-events-none absolute inset-e-[20px] bottom-[16px] z-20 flex flex-col items-end gap-2">
       {open && (
         <section
           aria-label={g.title}
@@ -360,11 +360,11 @@ export function BoardPagesPill({
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          'studio-ghost pointer-events-auto inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border px-[16px] text-[13px] font-semibold tabular-nums',
+          'studio-ghost pointer-events-auto inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border px-[13px] text-[12.5px] font-semibold tabular-nums',
           open ? 'border-accent bg-accent-soft text-accent-text' : 'border-line bg-bg text-text',
         )}
       >
-        <FilesIcon size={16} aria-hidden />
+        <FilesIcon size={14} aria-hidden />
         <span>{format(g.button, counts)}</span>
       </button>
     </div>

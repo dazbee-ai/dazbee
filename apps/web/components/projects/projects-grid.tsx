@@ -91,14 +91,14 @@ export function ProjectsGrid({
     <div className="flex flex-col gap-[24px]">
       {/* Header row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-[16px]">
+        <div className="flex flex-wrap items-center gap-[12px]">
           <h1
-            className="font-display text-[32px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[40px] sm:leading-[46px]"
+            className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
             style={{ fontStretch: '96%' }}
           >
             {p.title}
           </h1>
-          <span className="mt-[6px] font-mono text-[12px] text-muted tabular-nums">
+          <span className="mt-[4px] font-mono text-[11.5px] text-muted tabular-nums">
             {format(p.summaryLine, {
               projects: counted(locale, p.projectCount, activeList.length),
               drafts: counted(locale, p.draftCount, totalDrafts),
@@ -110,9 +110,9 @@ export function ProjectsGrid({
           {searchOpen ? (
             <div className="relative flex items-center">
               <MagnifyingGlassIcon
-                size={15}
+                size={14}
                 aria-hidden
-                className="pointer-events-none absolute inset-s-3.5 text-muted"
+                className="pointer-events-none absolute inset-s-3 text-muted"
               />
               <input
                 id="projects-search"
@@ -123,7 +123,7 @@ export function ProjectsGrid({
                 placeholder={p.searchPlaceholder}
                 aria-label={p.searchAria}
                 autoFocus
-                className="h-[40px] w-52 rounded-full border border-line-strong bg-surface ps-9 pe-8 text-[13px] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
+                className="h-[34px] w-48 rounded-full border border-line-strong bg-surface ps-8 pe-7 text-[12.5px] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
               />
               <button
                 type="button"
@@ -132,7 +132,7 @@ export function ProjectsGrid({
                   setQuery('')
                   setSearchOpen(false)
                 }}
-                className="absolute inset-e-2.5 grid size-5 place-items-center rounded-full text-muted hover:text-text"
+                className="absolute inset-e-2 grid size-5 place-items-center rounded-full text-muted hover:text-text"
               >
                 <XIcon size={12} />
               </button>
@@ -142,9 +142,9 @@ export function ProjectsGrid({
               type="button"
               aria-label={p.searchAria}
               onClick={() => setSearchOpen(true)}
-              className="studio-ghost grid size-[44px] cursor-pointer place-items-center rounded-full text-muted"
+              className="studio-ghost grid size-[36px] cursor-pointer place-items-center rounded-full text-muted"
             >
-              <MagnifyingGlassIcon size={18} />
+              <MagnifyingGlassIcon size={16} />
             </button>
           )}
 
@@ -153,9 +153,9 @@ export function ProjectsGrid({
             onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
             aria-label={p.sort.label}
             title={sort === 'recent' ? p.sort.recent : p.sort.name}
-            className="studio-ghost grid size-[44px] cursor-pointer place-items-center rounded-full text-muted"
+            className="studio-ghost grid size-[36px] cursor-pointer place-items-center rounded-full text-muted"
           >
-            <ArrowsVerticalIcon size={18} aria-hidden />
+            <ArrowsVerticalIcon size={16} aria-hidden />
           </button>
 
           {canEdit && (
@@ -163,9 +163,9 @@ export function ProjectsGrid({
               type="button"
               data-testid="new-project-button"
               onClick={() => setDialogOpen(true)}
-              className="studio-btn ms-[6px] inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border-[1.5px] border-text bg-bg ps-[14px] pe-[18px] text-[14px] font-semibold whitespace-nowrap text-text"
+              className="studio-btn ms-[4px] inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg ps-[12px] pe-[14px] text-[13px] font-semibold whitespace-nowrap text-text"
             >
-              <PlusIcon size={18} aria-hidden />
+              <PlusIcon size={16} aria-hidden />
               <span>{p.newProject}</span>
             </button>
           )}
@@ -173,19 +173,19 @@ export function ProjectsGrid({
       </div>
 
       {/* Active / Archived tabs */}
-      <div role="tablist" aria-label={p.title} className="flex items-center gap-[4px]">
+      <div role="tablist" aria-label={p.title} className="flex items-center gap-[3px]">
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'active'}
           onClick={() => setTab('active')}
           className={cn(
-            'studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full px-[14px] text-[14px] font-medium',
+            'studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[12px] text-[13px] font-medium',
             tab === 'active' ? 'bg-surface text-text' : 'text-muted',
           )}
         >
           <span>{p.tabs.active}</span>
-          <span className="font-mono text-[12px] text-muted tabular-nums">{activeList.length}</span>
+          <span className="font-mono text-[11px] text-muted tabular-nums">{activeList.length}</span>
         </button>
         <button
           type="button"
@@ -193,12 +193,12 @@ export function ProjectsGrid({
           aria-selected={tab === 'archived'}
           onClick={() => setTab('archived')}
           className={cn(
-            'studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full px-[14px] text-[14px] font-medium',
+            'studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[12px] text-[13px] font-medium',
             tab === 'archived' ? 'bg-surface text-text' : 'text-muted',
           )}
         >
           <span>{p.tabs.archived}</span>
-          <span className="font-mono text-[12px] text-muted tabular-nums">{initialArchived.length}</span>
+          <span className="font-mono text-[11px] text-muted tabular-nums">{initialArchived.length}</span>
         </button>
       </div>
 
@@ -248,12 +248,12 @@ export function ProjectsGrid({
                     assetIds={project.previewAssetIds}
                     hasBoard={project.boardId !== null}
                     emptyLabel={project.boardId ? p.emptyBoardLine : p.noBoardLine}
-                    aspectClass="h-[270px]"
+                    aspectClass="h-[210px]"
                     className={cn('studio-card-box', highlight && 'border-[1.5px] border-accent')}
                   />
                   <div className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
-                    <span className="truncate text-[14px] font-medium text-text">{project.name}</span>
-                    <span className="truncate text-[13px] text-muted">
+                    <span className="truncate text-[13.5px] font-medium text-text">{project.name}</span>
+                    <span className="truncate text-[12px] text-muted">
                       {format(p.cardMeta, {
                         designs: designCount(locale, t, project.designCount),
                         when: formatRelativeTime(locale, project.updatedAt),
@@ -274,12 +274,12 @@ export function ProjectsGrid({
                 className="studio-card group flex w-full cursor-pointer flex-col gap-[6px] text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               >
                 <span className="px-[2px] text-[12px] text-muted">{p.newCardEyebrow}</span>
-                <div className="studio-card-box flex h-[270px] w-full flex-col items-center justify-center gap-[10px] rounded-[14px] border border-dashed border-line-strong bg-bg px-6 text-center text-text">
-                  <span className="grid size-[48px] place-items-center rounded-full border border-text text-text">
-                    <PlusIcon size={20} aria-hidden />
+                <div className="studio-card-box flex h-[210px] w-full flex-col items-center justify-center gap-[8px] rounded-[12px] border border-dashed border-line-strong bg-bg px-6 text-center text-text">
+                  <span className="grid size-[40px] place-items-center rounded-full border border-text text-text">
+                    <PlusIcon size={18} aria-hidden />
                   </span>
-                  <span className="text-[14px] font-semibold text-text">{p.newProject}</span>
-                  <span className="text-[13px] text-muted">{p.newCardLine}</span>
+                  <span className="text-[13.5px] font-semibold text-text">{p.newProject}</span>
+                  <span className="text-[12px] text-muted">{p.newCardLine}</span>
                 </div>
               </button>
             </li>

@@ -183,7 +183,7 @@ export function PromptFrame({
     <section aria-labelledby="studio-home-title" className="relative z-10 flex flex-col items-center">
       <h1
         id="studio-home-title"
-        className="mx-auto max-w-4xl text-center font-display text-[32px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[40px] sm:leading-[46px]"
+        className="mx-auto max-w-4xl text-center font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[34px] sm:leading-[40px]"
         style={{ fontStretch: '96%' }}
       >
         <span>{titleBefore}</span>
@@ -192,10 +192,10 @@ export function PromptFrame({
             <span>{brandName}</span>
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-[calc(100%+1px)] hidden h-[9px] border-x border-accent sm:block"
+              className="pointer-events-none absolute inset-x-0 top-[calc(100%+1px)] hidden h-[8px] border-x border-accent sm:block"
             >
-              <span className="absolute inset-x-0 top-[4px] border-t border-accent" />
-              <span className="absolute start-1/2 top-[10px] -translate-x-1/2 rounded-[3px] bg-accent-solid px-[6px] py-[1px] font-mono text-[10px] leading-[14px] font-normal tracking-normal text-on-accent">
+              <span className="absolute inset-x-0 top-[3.5px] border-t border-accent" />
+              <span className="absolute start-1/2 top-[9px] -translate-x-1/2 rounded-[3px] bg-accent-solid px-[5px] py-[1px] font-mono text-[9.5px] leading-[13px] font-normal tracking-normal text-on-accent">
                 {s.brandTag}
               </span>
             </span>
@@ -204,14 +204,14 @@ export function PromptFrame({
         </span>
       </h1>
 
-      {/* 50px architectural spacing indicator between heading and prompt box (desktop+) */}
-      <div aria-hidden className="relative hidden h-[50px] w-[9px] lg:block">
+      {/* 36px architectural spacing indicator between heading and prompt box (desktop+) */}
+      <div aria-hidden className="relative hidden h-[36px] w-[9px] lg:block">
         <span className="absolute inset-0 border-y border-accent" />
         <span className="absolute inset-y-0 start-[4px] border-s border-accent" />
       </div>
 
-      <div className="relative mt-[36px] w-full max-w-[820px] lg:mt-0">
-        <div className="mb-[4px] flex items-baseline justify-between gap-2 text-[11px] leading-[14px]">
+      <div className="relative mt-[28px] w-full max-w-[760px] lg:mt-0">
+        <div className="mb-[4px] flex items-baseline justify-between gap-2 text-[10.5px] leading-[13px]">
           <span className="truncate font-semibold text-accent-text">
             {format(s.promptEyebrow, { target: targetLabel })}
           </span>
@@ -221,7 +221,7 @@ export function PromptFrame({
         <form
           id="studio-prompt-frame"
           onSubmit={(event) => void handleSubmit(event)}
-          className="relative flex min-h-[184px] flex-col gap-[10px] rounded-[2px] border-[1.5px] border-accent bg-prompt-bg ps-[20px] pe-[12px] pt-[18px] pb-[12px]"
+          className="relative flex min-h-[152px] flex-col gap-[8px] rounded-[2px] border-[1.5px] border-accent bg-prompt-bg ps-[16px] pe-[10px] pt-[14px] pb-[10px]"
         >
           {/* 8 Studio selection handles (4 corners + 4 midpoints; bottom-end filled cobalt) */}
           <span
@@ -317,7 +317,7 @@ export function PromptFrame({
             <textarea
               id="studio-prompt-words"
               name="prompt"
-              rows={3}
+              rows={2}
               maxLength={4000}
               value={words}
               onChange={(event) => {
@@ -332,7 +332,7 @@ export function PromptFrame({
               }}
               placeholder={s.placeholder}
               data-testid="studio-prompt-input"
-              className="flex-1 resize-none bg-transparent text-[18px] leading-[1.5] text-text placeholder:text-muted focus:outline-none"
+              className="flex-1 resize-none bg-transparent text-[15.5px] leading-[1.45] text-text placeholder:text-muted focus:outline-none"
             />
 
             <input
@@ -346,8 +346,8 @@ export function PromptFrame({
               className="sr-only"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-[6px] lg:flex-nowrap">
-              <div className="flex min-w-0 flex-wrap items-center gap-[6px] lg:flex-nowrap">
+            <div className="flex flex-wrap items-center justify-between gap-[6px] sm:flex-nowrap">
+              <div className="flex min-w-0 flex-wrap items-center gap-[5px] sm:flex-nowrap">
                 <HomeAttachPopover
                   workspaceId={workspaceId}
                   brandId={brandId}
@@ -374,7 +374,7 @@ export function PromptFrame({
                 <HomeKitPopover workspaceId={workspaceId} brandId={brandId} brandName={brandName} state={kitState} />
               </div>
 
-              <div className="flex shrink-0 items-center gap-[6px]">
+              <div className="flex shrink-0 items-center gap-[5px]">
                 <Popover.Root open={modeHelpOpen} onOpenChange={setModeHelpOpen}>
                   <div className="flex items-center gap-[2px]">
                     <div
@@ -393,7 +393,7 @@ export function PromptFrame({
                             data-testid={`studio-mode-${choice}`}
                             onClick={() => setMode(choice)}
                             className={cn(
-                              'h-[38px] cursor-pointer rounded-full px-[14px] text-[13px] font-medium transition-colors duration-150',
+                              'h-[30px] cursor-pointer rounded-full px-[12px] text-[12.5px] font-medium transition-colors duration-150',
                               active ? 'bg-text text-bg' : 'text-muted hover:text-text',
                             )}
                           >
@@ -406,9 +406,9 @@ export function PromptFrame({
                       <button
                         type="button"
                         aria-label={s.mode.help}
-                        className="studio-ghost grid size-[28px] cursor-pointer place-items-center rounded-full text-muted"
+                        className="studio-ghost grid size-[26px] cursor-pointer place-items-center rounded-full text-muted"
                       >
-                        <InfoIcon size={14} />
+                        <InfoIcon size={13} />
                       </button>
                     </Popover.Trigger>
                   </div>
@@ -452,12 +452,12 @@ export function PromptFrame({
                   disabled={submitting || uploadingAny}
                   aria-label={submitting ? s.starting : s.submit}
                   data-testid="studio-prompt-submit"
-                  className="studio-btn grid size-[48px] shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
+                  className="studio-btn grid size-[38px] shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
                 >
                   {submitting ? (
-                    <CircleNotchIcon size={18} className="animate-spin" aria-hidden />
+                    <CircleNotchIcon size={16} className="animate-spin" aria-hidden />
                   ) : (
-                    <ArrowUpIcon size={20} weight="bold" aria-hidden />
+                    <ArrowUpIcon size={17} weight="bold" aria-hidden />
                   )}
                 </button>
               </div>

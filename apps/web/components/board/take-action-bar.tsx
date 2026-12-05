@@ -77,7 +77,7 @@ export function TakeActionBar({
       dir="auto"
       data-testid="board-take-action-bar"
       onPointerDown={(event) => event.stopPropagation()}
-      className="pointer-events-auto absolute bottom-[74px] start-1/2 z-20 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-[2px] rounded-full border border-line-strong bg-bg p-[4px] lg:bottom-[24px]"
+      className="pointer-events-auto absolute bottom-[64px] start-1/2 z-20 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-[2px] rounded-full border border-line-strong bg-bg p-[3px] lg:bottom-[20px]"
     >
       {hasPicture && (
         <>
@@ -86,9 +86,9 @@ export function TakeActionBar({
             disabled={busy}
             data-testid="take-action-more-like-this"
             onClick={() => onMoreLikeThis(takeId)}
-            className="studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[7px] rounded-full ps-[11px] pe-[13px] text-[13px] font-medium whitespace-nowrap text-text disabled:opacity-50"
+            className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full ps-[10px] pe-[12px] text-[12.5px] font-medium whitespace-nowrap text-text disabled:opacity-50"
           >
-            <CopyIcon size={16} aria-hidden />
+            <CopyIcon size={14} aria-hidden />
             <span>{a.moreLikeThis}</span>
           </button>
 
@@ -97,9 +97,9 @@ export function TakeActionBar({
             disabled={busy}
             data-testid="take-action-refine"
             onClick={() => onOpenRefine(takeId)}
-            className="studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[7px] rounded-full ps-[11px] pe-[13px] text-[13px] font-medium whitespace-nowrap text-text disabled:opacity-50"
+            className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full ps-[10px] pe-[12px] text-[12.5px] font-medium whitespace-nowrap text-text disabled:opacity-50"
           >
-            <MagicWandIcon size={16} aria-hidden />
+            <MagicWandIcon size={14} aria-hidden />
             <span>{a.refine}</span>
           </button>
 
@@ -108,9 +108,9 @@ export function TakeActionBar({
             disabled={busy}
             data-testid="take-action-resize"
             onClick={() => onOpenResize(takeId)}
-            className="studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[7px] rounded-full ps-[11px] pe-[13px] text-[13px] font-medium whitespace-nowrap text-text disabled:opacity-50"
+            className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full ps-[10px] pe-[12px] text-[12.5px] font-medium whitespace-nowrap text-text disabled:opacity-50"
           >
-            <CornersOutIcon size={16} aria-hidden />
+            <CornersOutIcon size={14} aria-hidden />
             <span>{a.resize}</span>
           </button>
 
@@ -119,9 +119,9 @@ export function TakeActionBar({
             disabled={busy}
             data-testid="take-action-make-editable"
             onClick={() => onMakeEditable([takeId])}
-            className="studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[7px] rounded-full ps-[11px] pe-[13px] text-[13px] font-medium whitespace-nowrap text-text disabled:opacity-50"
+            className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full ps-[10px] pe-[12px] text-[12.5px] font-medium whitespace-nowrap text-text disabled:opacity-50"
           >
-            <StackIcon size={16} aria-hidden />
+            <StackIcon size={14} aria-hidden />
             <span>{a.makeEditable}</span>
           </button>
         </>
@@ -129,17 +129,17 @@ export function TakeActionBar({
 
       {versions.length > 1 && (
         <>
-          <span aria-hidden className="mx-[4px] h-[22px] w-px bg-line" />
+          <span aria-hidden className="mx-[3px] h-[18px] w-px bg-line" />
           <Popover.Root open={versionsOpen} onOpenChange={setVersionsOpen}>
             <Popover.Trigger asChild>
               <button
                 type="button"
                 data-testid="take-action-versions"
-                className="studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-[7px] rounded-full bg-surface ps-[11px] pe-[10px] font-mono text-[12px] font-medium whitespace-nowrap text-text tabular-nums"
+                className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full bg-surface ps-[10px] pe-[8px] font-mono text-[11.5px] font-medium whitespace-nowrap text-text tabular-nums"
               >
-                <ClockIcon size={16} aria-hidden />
+                <ClockIcon size={14} aria-hidden />
                 <span>{format(a.versions, { n: shownVersionNum, total: versions.length })}</span>
-                <CaretDownIcon size={14} aria-hidden className="text-muted" />
+                <CaretDownIcon size={12} aria-hidden className="text-muted" />
               </button>
             </Popover.Trigger>
             <Popover.Portal>

@@ -92,13 +92,13 @@ export function HomeRecents({
     return (
       <section
         aria-labelledby="home-recents-heading"
-        className="mx-auto mt-[48px] w-full max-w-[1120px] 2xl:max-w-[1360px]"
+        className="mx-auto mt-[36px] w-full max-w-[1040px] 2xl:max-w-[1280px]"
       >
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 id="home-recents-heading" className="text-[20px] font-medium tracking-[-0.02em] text-text">
+          <h2 id="home-recents-heading" className="text-[18px] font-medium tracking-[-0.02em] text-text">
             {r.title}
           </h2>
-          <span className="text-[13px] text-muted">{format(r.emptyLead, { brand: brandName })}</span>
+          <span className="text-[12.5px] text-muted">{format(r.emptyLead, { brand: brandName })}</span>
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -171,14 +171,14 @@ export function HomeRecents({
   return (
     <section
       aria-labelledby="home-recents-heading"
-      className="mx-auto mt-[48px] flex w-full max-w-[1120px] flex-col gap-[14px] 2xl:max-w-[1360px]"
+      className="mx-auto mt-[36px] flex w-full max-w-[1040px] flex-col gap-[12px] 2xl:max-w-[1280px]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-[4px]">
-          <h2 id="home-recents-heading" className="me-[8px] text-[20px] font-medium tracking-[-0.02em] text-text">
+        <div className="flex flex-wrap items-center gap-[3px]">
+          <h2 id="home-recents-heading" className="me-[8px] text-[18px] font-medium tracking-[-0.02em] text-text">
             {r.title}
           </h2>
-          <div role="tablist" aria-label={r.title} className="flex flex-wrap items-center gap-[4px]">
+          <div role="tablist" aria-label={r.title} className="flex flex-wrap items-center gap-[3px]">
             {(['all', 'designs', 'boards', 'drafts'] as const).map((choice) => (
               <button
                 key={choice}
@@ -187,7 +187,7 @@ export function HomeRecents({
                 aria-selected={tab === choice}
                 onClick={() => setTab(choice)}
                 className={cn(
-                  'studio-ghost inline-flex h-[36px] cursor-pointer items-center rounded-full px-[14px] text-[14px] font-medium',
+                  'studio-ghost inline-flex h-[32px] cursor-pointer items-center rounded-full px-[12px] text-[13px] font-medium',
                   tab === choice ? 'bg-surface text-text' : 'text-muted',
                 )}
               >
@@ -201,18 +201,18 @@ export function HomeRecents({
           <Link
             href={brandPath(workspaceId, brandId, 'designs')}
             data-testid="see-all-designs-link"
-            className="studio-ghost inline-flex h-[36px] items-center gap-1 rounded-full px-[14px] text-[13px] font-medium text-muted"
+            className="studio-ghost inline-flex h-[32px] items-center gap-1 rounded-full px-[12px] text-[12.5px] font-medium text-muted"
           >
             <span>{r.seeAllDesigns}</span>
-            <CaretRightIcon size={12} weight="bold" aria-hidden className="rtl:-scale-x-100" />
+            <CaretRightIcon size={11} weight="bold" aria-hidden className="rtl:-scale-x-100" />
           </Link>
 
           {searchOpen ? (
             <div className="relative flex items-center">
               <MagnifyingGlassIcon
-                size={15}
+                size={14}
                 aria-hidden
-                className="pointer-events-none absolute inset-s-3.5 text-muted"
+                className="pointer-events-none absolute inset-s-3 text-muted"
               />
               <input
                 id="home-recents-search"
@@ -223,7 +223,7 @@ export function HomeRecents({
                 placeholder={r.searchPlaceholder}
                 aria-label={r.searchAria}
                 autoFocus
-                className="h-[40px] w-48 rounded-full border border-line-strong bg-surface ps-9 pe-8 text-[13px] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
+                className="h-[34px] w-44 rounded-full border border-line-strong bg-surface ps-8 pe-7 text-[12.5px] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
               />
               <button
                 type="button"
@@ -232,7 +232,7 @@ export function HomeRecents({
                   setQuery('')
                   setSearchOpen(false)
                 }}
-                className="absolute inset-e-2.5 grid size-5 place-items-center rounded-full text-muted hover:text-text"
+                className="absolute inset-e-2 grid size-5 place-items-center rounded-full text-muted hover:text-text"
               >
                 <XIcon size={12} />
               </button>
@@ -242,9 +242,9 @@ export function HomeRecents({
               type="button"
               aria-label={r.searchAria}
               onClick={() => setSearchOpen(true)}
-              className="studio-ghost grid size-[44px] cursor-pointer place-items-center rounded-full text-muted"
+              className="studio-ghost grid size-[36px] cursor-pointer place-items-center rounded-full text-muted"
             >
-              <MagnifyingGlassIcon size={18} />
+              <MagnifyingGlassIcon size={16} />
             </button>
           )}
 
@@ -252,9 +252,9 @@ export function HomeRecents({
             type="button"
             aria-label={t.projects.sort.label}
             onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
-            className="studio-ghost grid size-[44px] cursor-pointer place-items-center rounded-full text-muted"
+            className="studio-ghost grid size-[36px] cursor-pointer place-items-center rounded-full text-muted"
           >
-            <ArrowsVerticalIcon size={18} />
+            <ArrowsVerticalIcon size={16} />
           </button>
         </div>
       </div>
@@ -274,7 +274,7 @@ export function HomeRecents({
                     href={boardPath(workspaceId, brandId, board.id)}
                     className="studio-card group flex min-w-0 flex-col gap-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                   >
-                    <span className="truncate px-[2px] text-[12px] text-muted">{t.projects.eyebrow.board}</span>
+                    <span className="truncate px-[2px] text-[11px] text-muted">{t.projects.eyebrow.board}</span>
                     <BoardCollage
                       workspaceId={workspaceId}
                       brandId={brandId}
@@ -282,11 +282,11 @@ export function HomeRecents({
                       hasBoard
                       emptyLabel={t.projects.emptyBoardLine}
                       aspectClass="aspect-square"
-                      className="studio-card-box p-[8px]"
+                      className="studio-card-box p-[7px]"
                     />
                     <div className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
-                      <span className="truncate text-[14px] font-medium text-text">{board.name}</span>
-                      <span className="truncate text-[13px] text-muted">
+                      <span className="truncate text-[13px] font-medium text-text">{board.name}</span>
+                      <span className="truncate text-[12px] text-muted">
                         {format(r.boardMeta, {
                           when: formatRelativeTime(locale, board.updatedAt),
                         })}
@@ -306,8 +306,8 @@ export function HomeRecents({
                   prefetch={false}
                   className="studio-card group flex min-w-0 flex-col gap-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
-                  <span className="truncate px-[2px] text-[12px] text-muted">{designEyebrow(cover)}</span>
-                  <div className="studio-card-box relative aspect-square overflow-hidden rounded-[14px] border border-line bg-surface">
+                  <span className="truncate px-[2px] text-[11px] text-muted">{designEyebrow(cover)}</span>
+                  <div className="studio-card-box relative aspect-square overflow-hidden rounded-[12px] border border-line bg-surface">
                     {cover ? (
                       <img
                         src={designPictureSrc(workspaceId, brandId, design, cover)}
@@ -321,15 +321,15 @@ export function HomeRecents({
                         className="grid size-full place-items-center"
                         style={{ background: tileOf(design.id) }}
                       >
-                        <span className="font-display text-3xl font-bold text-white/90">
+                        <span className="font-display text-2xl font-bold text-white/90">
                           {design.name.trim().charAt(0).toUpperCase()}
                         </span>
                       </div>
                     )}
                   </div>
                   <div className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
-                    <span className="truncate text-[14px] font-medium text-text">{design.name}</span>
-                    <span className="truncate text-[13px] text-muted">
+                    <span className="truncate text-[13px] font-medium text-text">{design.name}</span>
+                    <span className="truncate text-[12px] text-muted">
                       {format(isDraft ? r.draftDesignMeta : r.designMeta, {
                         when: formatRelativeTime(locale, design.updatedAt),
                       })}

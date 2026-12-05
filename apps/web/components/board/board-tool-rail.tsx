@@ -51,7 +51,7 @@ export function BoardToolRail({
       aria-label={tools.bar}
       aria-orientation="vertical"
       data-testid="board-tool-rail"
-      className="pointer-events-auto absolute inset-s-4 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-[2px] rounded-full border border-line bg-bg p-[4px] md:inset-s-[40px]"
+      className="pointer-events-auto absolute inset-s-4 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-[2px] rounded-full border border-line bg-bg p-[4px] md:inset-s-[28px]"
     >
       {shown.map(({ id, icon: Glyph, keyHint }) => {
         const active = tool === id
@@ -65,11 +65,11 @@ export function BoardToolRail({
               data-testid={`board-tool-${id}`}
               onClick={() => onPick(id)}
               className={cn(
-                'grid size-[40px] cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                'grid size-[34px] cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 active ? 'bg-text text-bg' : 'studio-ghost text-muted',
               )}
             >
-              <Glyph size={18} aria-hidden />
+              <Glyph size={16} aria-hidden />
             </button>
           </Tooltip>
         )

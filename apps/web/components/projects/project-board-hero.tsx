@@ -93,7 +93,7 @@ export function ProjectBoardHero({
   return (
     <div className="flex flex-col gap-[6px]">
       <span className="px-[2px] text-[12px] font-semibold text-accent-text">{eyebrow}</span>
-      <div className="studio-board-bg relative min-h-[340px] overflow-hidden rounded-[14px] border-[1.5px] border-accent p-[20px] sm:min-h-[420px]">
+      <div className="studio-board-bg relative min-h-[260px] overflow-hidden rounded-[12px] border-[1.5px] border-accent p-[16px] sm:min-h-[330px]">
         {previews.length > 0 ? (
           <div className="grid grid-cols-1 gap-4 pb-16 sm:grid-cols-2">
             {previews.map((section) => (
@@ -125,7 +125,7 @@ export function ProjectBoardHero({
             ))}
           </div>
         ) : (
-          <div className="grid min-h-[300px] place-items-center text-center sm:min-h-[380px]">
+          <div className="grid min-h-[228px] place-items-center text-center sm:min-h-[296px]">
             <div className="flex flex-col items-center gap-2 text-muted">
               <SquaresFourIcon size={22} className="text-subtle" aria-hidden />
               <p className="max-w-xs text-[13px]">{board ? h.boardPreviewEmpty : p.noBoardLine}</p>
@@ -139,10 +139,10 @@ export function ProjectBoardHero({
             data-testid="open-board-button"
             disabled={opening}
             onClick={() => void handleOpenBoard()}
-            className="studio-btn absolute inset-e-[16px] bottom-[16px] inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full bg-text px-[18px] text-[14px] font-semibold text-bg disabled:opacity-60"
+            className="studio-btn absolute inset-e-[14px] bottom-[14px] inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full bg-text px-[14px] text-[13px] font-semibold text-bg disabled:opacity-60"
           >
             <span>{opening ? h.openingBoard : h.openBoard}</span>
-            <CaretRightIcon size={16} aria-hidden className="rtl:-scale-x-100" />
+            <CaretRightIcon size={14} aria-hidden className="rtl:-scale-x-100" />
           </button>
         )}
       </div>

@@ -3,15 +3,15 @@
 // Full-screen Board stage (`mocks/04-board`): mounts `@dazbee/editor/board` CanvasKit WebGL
 // canvas and `openBoardLink` real-time sync via `useBoardController`, rendering the top bar,
 // 7-tool rail, thin DOM overlay, bottom-end Board Pages pill/panel, and drag-drop upload zone.
-import { type DragEvent, type FormEvent, type ReactNode, useCallback, useRef, useState } from 'react'
+import { type DragEvent, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { hitTestBoard, itemsOnPage, sectionBoxes } from '@dazbee/editor/board'
 import { toWorld } from '@dazbee/editor/camera'
-import type { Access, BoardContent, Point } from '@dazbee/schema'
+import { type Access, type BoardContent, defaultBoardPageId, type Point } from '@dazbee/schema'
 
 import { AiNote } from '@/components/ui/ai-note.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { WarningCircleIcon } from '@/components/ui/icons.tsx'
+import { CameraIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
 
@@ -20,6 +20,7 @@ import { BoardPagesPill } from './board-pages-panel.tsx'
 import { BoardProgressPill } from './board-progress-pill.tsx'
 import { BoardToolRail } from './board-tool-rail.tsx'
 import { BoardTopBar } from './board-top-bar.tsx'
+import { MakeEditableDialog } from './make-editable-dialog.tsx'
 import { NewRoundBar } from './new-round-bar.tsx'
 import { RefineOverlay } from './refine-overlay.tsx'
 import { ResizePanel } from './resize-panel.tsx'
@@ -65,6 +66,9 @@ export function BoardStage({
   const [aiNotice, setAiNotice] = useState<string | null>(null)
   const [refineTakeId, setRefineTakeId] = useState<string | null>(null)
   const [resizeTakeId, setResizeTakeId] = useState<string | null>(null)
+  const [makeEditableIds, setMakeEditableIds] = useState<string[] | null>(null)
+  const [arrivedSnapshot, setArrivedSnapshot] = useState<{ takeId: string; pageId: string } | null>(null)
+  const seenSnapshotsRef = useRef<Set<string>>(new Set(Object.keys(initialContent.takes)))
 
   const handleRequestRefPicker = useCallback((world: Point) => {
     refDropWorldRef.current = world
@@ -98,6 +102,22 @@ export function BoardStage({
   const activePageItems = itemsOnPage(activeContent, engineSnap.pageId)
   const refineTake = refineTakeId ? activeContent.takes[refineTakeId] : undefined
   const resizeTake = resizeTakeId ? activeContent.takes[resizeTakeId] : undefined
+
+  // Detect live snapshots arriving from the Editor while this board is open (new ready takes linked to a design).
+  useEffect(() => {
+    for (const [id, tk] of Object.entries(linkState.content.takes)) {
+      if (seenSnapshotsRef.current.has(id)) continue
+      seenSnapshotsRef.current.add(id)
+      if (!tk.designId || tk.state !== 'ready') continue
+      const pageId = tk.pageId ?? defaultBoardPageId(linkState.content)
+      setArrivedSnapshot({ takeId: id, pageId })
+      const timer = window.setTimeout(() => {
+        setArrivedSnapshot((prev) => (prev?.takeId === id ? null : prev))
+      }, 7000)
+      return () => window.clearTimeout(timer)
+    }
+    return undefined
+  }, [linkState.content])
   const refiningActive = Boolean(
     refineTakeId &&
     ai.boardAi?.refines.some(
@@ -216,7 +236,11 @@ export function BoardStage({
             setRefineTakeId(null)
             setResizeTakeId(id)
           }}
-          onMakeEditable={() => {}}
+          onMakeEditable={(ids) => {
+            setRefineTakeId(null)
+            setResizeTakeId(null)
+            setMakeEditableIds(ids)
+          }}
           onSelectVersion={ai.handleSelectVersion}
         />
 
@@ -347,6 +371,42 @@ export function BoardStage({
             onResizeStarted={(sectionId) => ai.kick(sectionId)}
             onClose={() => setResizeTakeId(null)}
           />
+        )}
+
+        {canEdit && makeEditableIds && makeEditableIds.length > 0 && (
+          <MakeEditableDialog
+            workspaceId={workspaceId}
+            brandId={brandId}
+            boardId={boardId}
+            projectName={projectName}
+            content={activeContent}
+            takeIds={makeEditableIds}
+            onClose={() => setMakeEditableIds(null)}
+          />
+        )}
+
+        {arrivedSnapshot && (
+          <div
+            role="status"
+            data-testid="board-snapshot-arrived"
+            className="toast-in absolute inset-x-0 top-[68px] z-30 mx-auto flex w-fit items-center gap-2.5 rounded-full border border-line-strong bg-bg py-[6px] ps-[12px] pe-[6px] text-[12.5px] text-text shadow-popover"
+          >
+            <CameraIcon size={14} aria-hidden className="text-accent-text" />
+            <span>{b.makeEditable.snapshotArrived}</span>
+            <button
+              type="button"
+              onClick={() => {
+                const tk = activeContent.takes[arrivedSnapshot.takeId]
+                engineRef.current?.setPage(arrivedSnapshot.pageId)
+                engineRef.current?.setSelected([arrivedSnapshot.takeId])
+                if (tk?.sectionId) engineRef.current?.fitSection(tk.sectionId)
+                setArrivedSnapshot(null)
+              }}
+              className="studio-btn inline-flex h-[26px] cursor-pointer items-center rounded-full bg-text px-[10px] text-[11.5px] font-semibold text-bg"
+            >
+              {b.makeEditable.showSnapshot}
+            </button>
+          </div>
         )}
 
         <BoardPagesPill

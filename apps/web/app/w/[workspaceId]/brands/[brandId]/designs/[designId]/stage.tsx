@@ -1,57 +1,51 @@
 'use client'
 
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { type Editor, SHAPE_MENU_TOOLS, type ShapeMenuTool, startEditor, TabStopped, type Tool } from '@dazbee/editor'
 import { labelTextAt, sectionTitleAt } from '@dazbee/editor/dom-input'
 import { isVectorAsset, type Member } from '@dazbee/schema'
 
 import { ASSET_DRAG_TYPE, draggedAsset, VECTOR_DRAG_TYPE } from '@/components/editor/asset-drag.ts'
-import { AddFramePanel, useFrameToolCard } from '@/components/editor/edit-panel/add-frame-panel.tsx'
-import { EyedropperChrome } from '@/components/editor/edit-panel/eyedropper.tsx'
-import { EditPanel } from '@/components/editor/edit-panel/panel-cards.tsx'
+import { useFrameToolCard } from '@/components/editor/edit-panel/add-frame-panel.tsx'
 import { setOpen } from '@/components/editor/edit-store.ts'
 import { useReadOnly } from '@/components/editor/editor-hooks.ts'
-import { EmptyPageHint } from '@/components/editor/empty-page-hint.tsx'
-import { FindReplacePanel } from '@/components/editor/find-replace-panel.tsx'
 import { AssetLibrary } from '@/components/editor/flyouts/asset-library.tsx'
 import { BrandKitPanel } from '@/components/editor/flyouts/brand-kit-panel.tsx'
 import { KitVariables } from '@/components/editor/flyouts/kit-variables.tsx'
 import { LayersPanel } from '@/components/editor/flyouts/layers-panel.tsx'
 import { FrameRename } from '@/components/editor/frame-rename.tsx'
-import { HiddenShownPill } from '@/components/editor/hidden-shown-pill.tsx'
+import { FromBoardBanner, useAutoLayerFromBoard } from '@/components/editor/from-board-banner.tsx'
+import { EditorHeaderActions } from '@/components/editor/header-actions.tsx'
 import type { FrameTool } from '@/components/editor/menus/frame-menu.tsx'
 import { HistoryButtons } from '@/components/editor/menus/history-buttons.tsx'
 import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
-import { ShareMenu } from '@/components/editor/menus/share-menu.tsx'
-import { SmallMenu } from '@/components/editor/menus/small-menu.tsx'
 import { StageMenu } from '@/components/editor/menus/stage-menu.tsx'
 import { rightClickAt, type StageMenuOpen } from '@/components/editor/menus/stage-menu-at.ts'
-import { ZoomControl } from '@/components/editor/menus/zoom-control.tsx'
 import { noticePose, noticeWords } from '@/components/editor/notice-words.ts'
-import { OpenFailureState, OpeningBee } from '@/components/editor/opening-bee.tsx'
-import { PagesButton, PagesPanel } from '@/components/editor/pages-panel.tsx'
+import { OpeningBee } from '@/components/editor/opening-bee.tsx'
 import { SectionRename } from '@/components/editor/section-rename.tsx'
 import { EditorShell } from '@/components/editor/shell.tsx'
 import type { ChromeInsets } from '@/components/editor/stage-insets.ts'
 import { NoticeToast, UndoToast } from '@/components/editor/toasts.tsx'
 import { restoreNoticeAction, useShownEditor } from '@/components/editor/versions/use-versions.ts'
-import { VersionStage } from '@/components/editor/versions/version-bar.tsx'
-import { VersionsPanel } from '@/components/editor/versions/versions-panel.tsx'
 import { ViewOnlyProvider } from '@/components/editor/view-only.tsx'
 import type { MascotPose } from '@/components/ui/mascot.tsx'
+import { boardPath } from '@/lib/brand-routes.ts'
 import { editorAi } from '@/lib/editor/ai-client.ts'
 import { carriesFiles, dragFills, dropAt, isAssetFile, placeDroppedFiles } from '@/lib/editor/drop-files.ts'
 import { placeAsset } from '@/lib/editor/place-asset.ts'
 import { type Uploading, uploadNotice } from '@/lib/editor/upload-notice.ts'
-import { useValue, type ValueStore, valueStore } from '@/lib/editor/value-store.ts'
+import { valueStore } from '@/lib/editor/value-store.ts'
 import { frameName } from '@/lib/frame-name.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { layerName } from '@/lib/layer-name.ts'
 
 import { fetchSyncToken, renameFromEditor } from './actions.ts'
-import { assetBytes, editorSources, fontLoader, keepForOffline, startStageEditor } from './editor-io.ts'
+import { editorSources, keepForOffline, startStageEditor } from './editor-io.ts'
+import { PagesAndZoom, StageOverlays } from './stage-overlays.tsx'
 
 declare global {
   interface Window {
@@ -67,6 +61,10 @@ export function EditorStage({
   designName,
   brandId,
   brandName,
+  projectId = null,
+  projectName = null,
+  sourceBoardId = null,
+  sourceTakeCount = null,
   everyBrand,
   forEveryBrand,
   syncUrl,
@@ -79,6 +77,10 @@ export function EditorStage({
   member: Member
   brandId: string
   brandName: string
+  projectId?: string | null
+  projectName?: string | null
+  sourceBoardId?: string | null
+  sourceTakeCount?: number | null
   /** How the workspace says "every brand", for a template's scope (#54). */
   everyBrand: string
   /** Whether the member may save a template for every brand: not one limited to some brands. */
@@ -89,6 +91,7 @@ export function EditorStage({
 }) {
   // The member as plain values, so the editor starts again only when the person signed in changes.
   const { userId, workspaceId } = member
+  const router = useRouter()
   const canvas = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
   // The name as last saved from the crumb, so it shows at once without reloading the page.
@@ -279,6 +282,8 @@ export function EditorStage({
     }
   }, [editor, chrome, fittedTo])
 
+  useAutoLayerFromBoard(editor, editor !== null && fittedTo === editor, viewOnly)
+
   // Lets this page open again without a connection (#37): the worker keeps the page and what it
   // loaded, and the design itself is in IndexedDB.
   useEffect(() => {
@@ -375,15 +380,30 @@ export function EditorStage({
         fitted={editor !== null && fittedTo === editor}
         actions={
           editor ? (
-            <ShareMenu
+            <EditorHeaderActions
               editor={editor}
               workspaceId={workspaceId}
               brandId={brandId}
               brandName={brandName}
+              designId={designId}
               designName={name}
+              projectId={projectId}
+              projectName={projectName}
+              sourceBoardId={sourceBoardId}
               everyBrand={everyBrand}
               forEveryBrand={forEveryBrand}
               viewOnly={viewOnly}
+              viewingVersion={viewingVersion}
+              onSnapshotSent={(targetBoardId) =>
+                setNotice({
+                  text: t.editor.bridge.sent,
+                  at: Date.now(),
+                  action: {
+                    label: t.editor.bridge.openBoard,
+                    run: () => router.push(boardPath(workspaceId, brandId, targetBoardId)),
+                  },
+                })
+              }
             />
           ) : undefined
         }
@@ -406,7 +426,22 @@ export function EditorStage({
         flyouts={
           editor && shown
             ? {
-                layers: <LayersPanel key={shownKey} editor={shown} />,
+                layers: (
+                  <LayersPanel
+                    key={shownKey}
+                    editor={shown}
+                    header={
+                      sourceBoardId ? (
+                        <FromBoardBanner
+                          workspaceId={workspaceId}
+                          brandId={brandId}
+                          boardId={sourceBoardId}
+                          takeCount={sourceTakeCount}
+                        />
+                      ) : undefined
+                    }
+                  />
+                ),
                 assets: <AssetLibrary editor={editor} workspaceId={workspaceId} brandId={brandId} changed={uploaded} />,
                 brand: <BrandKitPanel editor={editor} workspaceId={workspaceId} brandId={brandId} />,
               }
@@ -493,72 +528,25 @@ export function EditorStage({
           {editor && <FrameRename editor={editor} />}
           {editor && <SectionRename editor={editor} />}
         </div>
-        {/* A design that can't be opened, or that the sync server stopped, says why over the stage, with its way on. */}
-        <OpenFailureState status={status} workspaceId={workspaceId} brandId={brandId} />
-        {editor && (
-          <VersionStage
-            {...{
-              editor,
-              workspaceId,
-              brandId,
-              designId,
-              status,
-              zoom,
-              designName: name,
-              insets: chrome,
-              onRestored: setRemoved,
-              writes: !viewOnly,
-            }}
-            loads={{
-              assetBytes: (assetId) => assetBytes(workspaceId, brandId, assetId),
-              ...fontLoader(workspaceId, brandId),
-            }}
-          />
-        )}
-        {/* The small menu and the edit panel follow the page's direction, so they mirror in Arabic. */}
-        {/* Keyed by the editor they read, so each starts afresh on its selection as a version shows and goes. */}
-        {shown && (
-          <Fragment key={shownKey}>
-            <SmallMenu editor={shown} rightClick={menuAt !== null} />
-            <EditPanel editor={shown} workspaceId={workspaceId} brandId={brandId} />
-            <AddFramePanel editor={shown} workspaceId={workspaceId} brandId={brandId} />
-            <PagesPanel editor={shown} onRemoved={setRemoved} />
-            <FindReplacePanel editor={shown} />
-            <EmptyPageHint editor={shown} />
-            <HiddenShownPill editor={shown} insets={chrome} />
-          </Fragment>
-        )}
-        {editor && (
-          <VersionsPanel
-            editor={editor}
-            workspaceId={workspaceId}
-            brandId={brandId}
-            designId={designId}
-            status={status}
-          />
-        )}
-        {editor && <EyedropperChrome editor={editor} onStart={pickingNotice} onEnd={pickingEnded} />}
+        <StageOverlays
+          editor={editor}
+          shown={shown}
+          shownKey={shownKey}
+          workspaceId={workspaceId}
+          brandId={brandId}
+          designId={designId}
+          designName={name}
+          status={status}
+          zoom={zoom}
+          chrome={chrome}
+          viewOnly={viewOnly}
+          rightClickOpen={menuAt !== null}
+          onRemoved={setRemoved}
+          onStartPicking={pickingNotice}
+          onEndPicking={pickingEnded}
+        />
       </EditorShell>
       <OpeningBee status={status} ready={editor !== null && fittedTo === editor} />
     </ViewOnlyProvider>
-  )
-}
-
-/** Pages and the zoom pill, reading the zoom from the store; on a phone (`inBar`) chips of the tab bar. */
-function PagesAndZoom({
-  editor,
-  store,
-  inBar,
-}: {
-  editor: Editor | null
-  store: ValueStore<number | null>
-  inBar: boolean
-}) {
-  const zoom = useValue(store)
-  return (
-    <>
-      <PagesButton editor={editor} inBar={inBar} />
-      <ZoomControl zoom={editor ? zoom : null} editor={editor} inBar={inBar} />
-    </>
   )
 }

@@ -39,6 +39,8 @@ import {
   Bold,
   Bookmark,
   BookmarkSolid,
+  Camera,
+  CameraSolid,
   ChatBubble,
   Check,
   Circle,
@@ -204,6 +206,7 @@ export const AttachmentIcon = make(Attachment)
 export const BellIcon = make(Bell)
 export const BookmarkSimpleIcon = make(Bookmark, BookmarkSolid)
 export const BoundingBoxIcon = make(SelectWindow)
+export const CameraIcon = make(Camera, CameraSolid)
 export const CaretDownIcon = make(NavArrowDown, NavArrowDownSolid)
 export const CaretLeftIcon = make(NavArrowLeft, NavArrowLeftSolid)
 export const CaretRightIcon = make(NavArrowRight, NavArrowRightSolid)

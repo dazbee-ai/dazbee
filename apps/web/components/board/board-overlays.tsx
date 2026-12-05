@@ -10,12 +10,12 @@ import { itemsOnPage, sectionBoxes } from '@dazbee/editor/board'
 import { type Camera, toScreen } from '@dazbee/editor/camera'
 import { type BoardAi, type BoardContent, type BoardPageId, MAX_SECTION_TITLE, orderedBoardPages } from '@dazbee/schema'
 
-import { FilesIcon, FrameCornersIcon, StackIcon, TrashIcon } from '@/components/ui/icons.tsx'
+import { CopyIcon, FilesIcon, FrameCornersIcon, StackIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuItem } from '@/components/ui/menu.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
 import { cn } from '@/lib/cn.ts'
-import { useMessages } from '@/lib/i18n/client.tsx'
-import { format } from '@/lib/i18n/index.ts'
+import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
+import { counted, format } from '@/lib/i18n/index.ts'
 
 import { BoardCommentsOverlay } from './board-comments-overlay.tsx'
 import { BoardTakeOverlays } from './board-take-overlays.tsx'
@@ -92,6 +92,7 @@ export function BoardOverlays({
   onSelectVersion: (takeId: string, assetId: string) => void
 }) {
   const t = useMessages()
+  const locale = useLocale()
   const b = t.board
   const [renamingSectionId, setRenamingSectionId] = useState<string | null>(null)
   const [moveMenuOpen, setMoveMenuOpen] = useState(false)
@@ -123,6 +124,7 @@ export function BoardOverlays({
     const tk = content.takes[id]
     return Boolean(tk && tk.state === 'ready' && tk.assetId)
   })
+  const firstReadyTakeId = selectedReadyTakeIds[0] ?? null
   const hasMovableSelection = selectedIds.some((id) =>
     Boolean(content.takes[id] || content.refs[id] || content.notes[id] || content.sections[id]),
   )
@@ -353,11 +355,15 @@ export function BoardOverlays({
             dir="auto"
             data-testid="board-selection-bar"
             onPointerDown={(event) => event.stopPropagation()}
-            className="pointer-events-auto absolute bottom-20 start-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-line-strong bg-bg/96 px-2 py-1.5 shadow-popover backdrop-blur-md"
+            className="pointer-events-auto absolute bottom-[64px] start-1/2 z-20 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-[2px] rounded-full border border-line-strong bg-bg p-[4px] shadow-popover lg:bottom-[20px]"
           >
-            <span className="px-2 font-mono text-caption text-muted tabular-nums">
-              {format(b.selection.count, { n: selectedIds.length })}
+            <span className="inline-flex h-[32px] items-center px-[10px] text-[12.5px] font-semibold whitespace-nowrap text-text tabular-nums">
+              {selectedReadyTakeIds.length > 0 && selectedReadyTakeIds.length === selectedIds.length
+                ? counted(locale, b.makeEditable.multiCount, selectedReadyTakeIds.length)
+                : format(b.selection.count, { n: selectedIds.length })}
             </span>
+
+            <span aria-hidden className="mx-[3px] h-[18px] w-px bg-line" />
 
             {selectedReadyTakeIds.length > 0 && (
               <button
@@ -365,10 +371,22 @@ export function BoardOverlays({
                 disabled={aiBusy}
                 data-testid="selection-make-editable"
                 onClick={() => onMakeEditable(selectedReadyTakeIds)}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-text hover:bg-hover disabled:opacity-50"
+                className="studio-btn inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full bg-text ps-[10px] pe-[12px] text-[12.5px] font-semibold whitespace-nowrap text-bg disabled:opacity-50"
               >
-                <StackIcon size={14} aria-hidden className="text-muted" />
+                <StackIcon size={14} aria-hidden />
                 <span>{b.ai.makeEditable}</span>
+              </button>
+            )}
+
+            {firstReadyTakeId && (
+              <button
+                type="button"
+                disabled={aiBusy}
+                onClick={() => onMoreLikeThis(firstReadyTakeId)}
+                className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-text disabled:opacity-50"
+              >
+                <CopyIcon size={14} aria-hidden />
+                <span>{b.ai.moreLikeThis}</span>
               </button>
             )}
 
@@ -376,7 +394,7 @@ export function BoardOverlays({
               <button
                 type="button"
                 onClick={onGroupInSection}
-                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-text hover:bg-hover"
+                className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-text"
               >
                 <FrameCornersIcon size={14} aria-hidden className="text-muted" />
                 <span>{b.selection.groupSection}</span>
@@ -393,7 +411,7 @@ export function BoardOverlays({
                   <button
                     type="button"
                     data-testid="board-move-to-page"
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-text hover:bg-hover"
+                    className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-text"
                   >
                     <FilesIcon size={14} aria-hidden className="text-muted" />
                     <span>{b.selection.moveToPage}</span>
@@ -413,10 +431,19 @@ export function BoardOverlays({
             <button
               type="button"
               onClick={onDeleteSelection}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-small font-medium text-danger hover:bg-hover"
+              className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-danger"
             >
               <TrashIcon size={14} aria-hidden />
               <span>{b.selection.delete}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSelectIds([])}
+              className="studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[5px] rounded-full px-[10px] text-[12.5px] font-medium whitespace-nowrap text-muted"
+            >
+              <XIcon size={13} aria-hidden />
+              <span>{b.makeEditable.clear}</span>
             </button>
           </div>
         )

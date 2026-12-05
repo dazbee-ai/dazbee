@@ -39,7 +39,7 @@ import { useTreeFocus } from './use-tree-focus.ts'
 
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 
-export function LayersPanel({ editor }: { editor: Editor }) {
+export function LayersPanel({ editor, header }: { editor: Editor; header?: React.ReactNode }) {
   const t = useMessages()
   const rtl = dirOf(useLocale()) === 'rtl'
   // The rows show no layer's place or size, so a drag's moves leave them be.
@@ -371,6 +371,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
       className="flex min-h-0 flex-1 flex-col max-sm:max-h-[calc(56dvh-3.5rem-2px)]"
       data-testid="layers"
     >
+      {header}
       {frameId === null || !frame ? (
         <p className="p-4 text-small text-muted">{t.editor.frames.noFrames}</p>
       ) : (

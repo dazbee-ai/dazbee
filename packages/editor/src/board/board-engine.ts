@@ -38,7 +38,7 @@ export interface BoardEngineOptions {
   insets?: Insets
   onDragPreview?: (ids: readonly string[], dx: number, dy: number) => void
   onDragCommit?: (ids: readonly string[], dx: number, dy: number) => void
-  onCreateNote?: (world: Point) => void
+  onCreateNote?: (world: Point, zoom: number) => void
   onCreateSection?: (world: Point, selectedIds: readonly string[]) => void
   onCreateConnector?: (fromId: string, toId: string) => void
   onCreateComment?: (world: Point) => void
@@ -184,7 +184,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       scheduleDraw()
       emit()
     },
-    onCreateNote: (world) => options.onCreateNote?.(world),
+    onCreateNote: (world) => options.onCreateNote?.(world, camera.zoom),
     onCreateSection: (world, ids) => options.onCreateSection?.(world, ids),
     onCreateConnector: (from, to) => options.onCreateConnector?.(from, to),
     onCreateComment: (world) => options.onCreateComment?.(world),

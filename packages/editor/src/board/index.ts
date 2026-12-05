@@ -39,6 +39,7 @@ export {
   connectableWorldBoxes,
   DEFAULT_EMPTY_SECTION,
   DEFAULT_NOTE_SIZE,
+  noteSizeAt,
   hitTestBoard,
   itemsInMarquee,
   itemsOnPage,

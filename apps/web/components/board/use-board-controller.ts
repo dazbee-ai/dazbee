@@ -15,9 +15,9 @@ import {
   buildMoveChanges,
   buildMovePreview,
   createBoardEngine,
-  DEFAULT_NOTE_SIZE,
   materializePagesChanges,
   nextBoardOrder,
+  noteSizeAt,
 } from '@dazbee/editor/board'
 import { isControl } from '@dazbee/editor/dom-input'
 import {
@@ -205,10 +205,11 @@ export function useBoardController({
         const changes = buildMoveChanges(content, ids, dx, dy)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },
-      onCreateNote: (world) => {
+      onCreateNote: (world, zoom) => {
         const content = linkRef.current?.state().content
         if (!content) return
         const id = crypto.randomUUID()
+        const size = noteSizeAt(zoom)
         const sent = linkRef.current?.edit([
           ...materializePagesChanges(content),
           {
@@ -216,10 +217,10 @@ export function useBoardController({
             part: 'note',
             id,
             record: {
-              x: Math.round(world.x - DEFAULT_NOTE_SIZE.width / 2),
-              y: Math.round(world.y - DEFAULT_NOTE_SIZE.height / 2),
-              width: DEFAULT_NOTE_SIZE.width,
-              height: DEFAULT_NOTE_SIZE.height,
+              x: Math.round(world.x - size.width / 2),
+              y: Math.round(world.y - size.height / 2),
+              width: size.width,
+              height: size.height,
               order: nextBoardOrder(content.notes),
               text: '',
               author: userNameRef.current,

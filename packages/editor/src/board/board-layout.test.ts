@@ -12,7 +12,15 @@ import {
   buildMoveToPageChanges,
   materializePagesChanges,
 } from './board-changes.ts'
-import { boardWorldBounds, hitTestBoard, itemsInMarquee, itemsOnPage, sectionBoxes } from './board-layout.ts'
+import {
+  boardWorldBounds,
+  DEFAULT_NOTE_SIZE,
+  hitTestBoard,
+  itemsInMarquee,
+  itemsOnPage,
+  noteSizeAt,
+  sectionBoxes,
+} from './board-layout.ts'
 
 function sampleBoard(): BoardContent {
   const base = blankBoardContent()
@@ -171,5 +179,16 @@ describe('board-layout', () => {
     const next = state.toContent()
     expect(itemsOnPage(next, 'p1').takes.map(([id]) => id)).toEqual(['t1'])
     expect(itemsOnPage(next, 'p2').takes).toEqual([])
+  })
+})
+
+describe('noteSizeAt', () => {
+  it('makes a note that shows at the default size on screen at the zoom it is made at', () => {
+    expect(noteSizeAt(1)).toEqual(DEFAULT_NOTE_SIZE)
+    expect(noteSizeAt(0.25)).toEqual({ width: 880, height: 720 })
+  })
+
+  it('never makes a note larger than the schema keeps', () => {
+    expect(noteSizeAt(0.01).width).toBe(2048)
   })
 })

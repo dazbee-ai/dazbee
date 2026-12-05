@@ -9,10 +9,15 @@ import type { BoardAi, BoardTake } from '@dazbee/schema'
 
 import { ArrowsClockwiseIcon, ArrowUpRightIcon, StarIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { takeArrivalPercent } from '@/lib/board/board-ai-poll.ts'
+import { labelFits } from '@/lib/board/world-box.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+
+/** The smallest a take may be drawn on screen and still carry its badges and states inside it. */
+const CHROME_MIN_WIDTH = 120
+const CHROME_MIN_HEIGHT = 96
 
 export function BoardTakeOverlays({
   workspaceId,
@@ -51,12 +56,16 @@ export function BoardTakeOverlays({
         const arrivalPct = takeArrivalPercent(boardAi, id)
         const arrivalText = arrivalPct !== null ? `${arrivalPct}%` : null
 
+        // A take drawn too small for its name or its badges shows the picture alone, as the canvas draws it.
+        if (!labelFits(camera, take.width)) return null
+        const roomy = sw >= CHROME_MIN_WIDTH && sh >= CHROME_MIN_HEIGHT
+
         return (
           <div
             key={id}
             style={{
               transform: `translate3d(${Math.round(tl.x)}px, ${Math.round(tl.y)}px, 0)`,
-              width: Math.max(40, Math.round(sw)),
+              width: Math.round(sw),
             }}
             className="pointer-events-none absolute inset-s-0 top-0"
           >
@@ -71,16 +80,16 @@ export function BoardTakeOverlays({
               {take.starred && <StarIcon size={11} weight="fill" aria-hidden className="shrink-0 text-accent-text" />}
             </div>
 
-            {versions.length > 1 && take.state === 'ready' && (
+            {roomy && versions.length > 1 && take.state === 'ready' && (
               <span className="absolute inset-e-2 top-2 rounded-full bg-text/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-bg">
                 {format(b.ai.versionLabel, { n: shownVer })}
               </span>
             )}
 
-            {(take.state === 'waiting' || take.state === 'running' || take.state === 'failed') && (
+            {roomy && (take.state === 'waiting' || take.state === 'running' || take.state === 'failed') && (
               <div
                 dir="auto"
-                style={{ height: Math.max(40, Math.round(sh)) }}
+                style={{ height: Math.round(sh) }}
                 className="relative grid place-items-center overflow-hidden rounded-[10px] px-3 text-center"
               >
                 {take.state === 'failed' ? (
@@ -128,11 +137,11 @@ export function BoardTakeOverlays({
               </div>
             )}
 
-            {take.designId && (
+            {roomy && take.designId && (
               <Link
                 href={brandPath(workspaceId, brandId, 'designs', take.designId)}
                 onPointerDown={(event) => event.stopPropagation()}
-                style={{ top: Math.max(8, Math.round(sh - 34)) }}
+                style={{ top: Math.round(sh - 34) }}
                 className="pointer-events-auto absolute inset-s-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-bg/92 px-2.5 py-1 text-caption font-semibold text-text shadow-panel backdrop-blur-sm transition-colors hover:bg-text hover:text-bg"
               >
                 <span>{b.items.openDesign}</span>

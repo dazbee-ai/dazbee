@@ -13,6 +13,7 @@ import { type BoardAi, type BoardContent, type BoardPageId, MAX_SECTION_TITLE, o
 import { CopyIcon, FilesIcon, FrameCornersIcon, StackIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuItem } from '@/components/ui/menu.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
+import { labelFits, noteInk, worldBoxStyle } from '@/lib/board/world-box.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
@@ -196,6 +197,7 @@ export function BoardOverlays({
       {/* Ref labels */}
       {showLabels &&
         shiftedPage.refs.map(([id, ref]) => {
+          if (!labelFits(camera, ref.width)) return null
           const tl = toScreen(camera, { x: ref.x, y: ref.y })
           const sw = ref.width * camera.zoom
           const sh = ref.height * camera.zoom
@@ -204,7 +206,7 @@ export function BoardOverlays({
               key={id}
               style={{
                 transform: `translate3d(${Math.round(tl.x)}px, ${Math.round(tl.y)}px, 0)`,
-                width: Math.max(40, Math.round(sw)),
+                width: Math.round(sw),
               }}
               className="pointer-events-none absolute inset-s-0 top-0"
             >
@@ -224,26 +226,19 @@ export function BoardOverlays({
 
       {/* Sticky notes text & inline editor */}
       {shiftedPage.notes.map(([id, note]) => {
-        const tl = toScreen(camera, { x: note.x, y: note.y })
-        const sw = Math.max(60, Math.round(note.width * camera.zoom))
-        const sh = Math.max(48, Math.round(note.height * camera.zoom))
         const isEditing = canEdit && editingNoteId === id
         return (
           <div
             key={id}
             dir="auto"
-            style={{
-              transform: `translate3d(${Math.round(tl.x)}px, ${Math.round(tl.y)}px, 0)`,
-              width: sw,
-              height: sh,
-            }}
+            style={{ ...worldBoxStyle(camera, note), ...noteInk(note.width) }}
             onDoubleClick={(event) => {
               if (!canEdit) return
               event.stopPropagation()
               onEditNote(id)
             }}
             className={cn(
-              'absolute inset-s-0 top-0 flex flex-col justify-between p-3 text-text',
+              'absolute inset-s-0 top-0 flex flex-col justify-between overflow-hidden text-text',
               isEditing ? 'pointer-events-auto z-20' : 'pointer-events-none',
             )}
           >
@@ -274,14 +269,16 @@ export function BoardOverlays({
                     onEditNote(null)
                   }
                 }}
-                className="size-full resize-none bg-transparent text-small leading-snug text-text placeholder:text-muted focus:outline-none"
+                className="size-full resize-none bg-transparent text-[1em] leading-snug text-text placeholder:text-muted focus:outline-none"
               />
             ) : (
               <>
-                <p className="line-clamp-6 overflow-hidden whitespace-pre-wrap text-small leading-snug text-text">
+                <p className="min-h-0 overflow-hidden whitespace-pre-wrap text-[1em] leading-snug text-text">
                   {note.text || b.items.newNotePlaceholder}
                 </p>
-                {note.author && <span className="truncate font-mono text-[10px] text-muted">{note.author}</span>}
+                {note.author && (
+                  <span className="shrink-0 truncate font-mono text-[0.8em] text-muted">{note.author}</span>
+                )}
               </>
             )}
           </div>

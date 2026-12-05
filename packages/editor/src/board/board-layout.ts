@@ -50,6 +50,21 @@ export const BOARD_SECTION_BOTTOM_PAD = 56
 export const COMMENT_PIN_RADIUS = 16
 export const DEFAULT_EMPTY_SECTION = { width: 420, height: 320 }
 export const DEFAULT_NOTE_SIZE = { width: 220, height: 180 }
+/** The largest a note may be stored, in world units (the schema's limit). */
+const MAX_NOTE_SIDE = 2048
+
+/**
+ * A new note's size in world units: it shows at `DEFAULT_NOTE_SIZE` on screen at the zoom it is made at,
+ * so a note made beside full-size takes is as readable as they are, and from then on it scales with the
+ * board like everything else.
+ */
+export function noteSizeAt(zoom: number): { width: number; height: number } {
+  const scale = 1 / Math.max(zoom, DEFAULT_NOTE_SIZE.width / MAX_NOTE_SIDE)
+  return {
+    width: Math.round(DEFAULT_NOTE_SIZE.width * scale),
+    height: Math.round(DEFAULT_NOTE_SIZE.height * scale),
+  }
+}
 
 /** Resolves an item's effective page id, falling back to the Board's first page for legacy records. */
 export function pageOfItem(itemPageId: BoardPageId | undefined, fallbackPageId: BoardPageId): BoardPageId {

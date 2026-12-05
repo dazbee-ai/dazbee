@@ -51,6 +51,7 @@ export function FlyoutCard({
   phone,
   rtl,
   stage,
+  topHeader,
 }: {
   flyout: Flyout | null
   title: (id: Flyout) => string
@@ -60,6 +61,8 @@ export function FlyoutCard({
   phone: boolean
   rtl: boolean
   stage: RefObject<HTMLElement | null>
+  /** Docked Studio header (Back, DesignName, SaveStatus, History) shown at the top of the left panel on desktop. */
+  topHeader?: ReactNode
 }) {
   const t = useMessages()
   const [flyoutNote, setNote] = useState<Note>(null)
@@ -72,11 +75,11 @@ export function FlyoutCard({
   const flyoutEl = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const el = flyoutEl.current
-    if (!flyout || phone || !el || !stage.current) {
+    // On desktop the left panel is docked beside the stage in flex layout, so it never overlaps the canvas.
+    if (!flyout || !phone || !el || !stage.current) {
       setFlyoutEnd(null)
       return
     }
-    // Where the flyout rests, from its layout box, which its slide in doesn't move.
     const measure = () => {
       const area = stage.current
       if (!area) return
@@ -103,24 +106,29 @@ export function FlyoutCard({
           key={flyout}
           id="editor-flyout"
           aria-label={flyoutTitle(flyout)}
-          initial={{ opacity: 0, x: rtl ? 12 : -12 }}
+          initial={{ opacity: 0, x: rtl ? 10 : -10 }}
           animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: rtl ? 12 : -12 }}
+          exit={{ opacity: 0, x: rtl ? 10 : -10 }}
           transition={chrome}
           data-testid="flyout"
-          // At the start island's inset from the stage's edge, under the islands, ending clear of
-          // the dock, and on a tablet of the zoom pill and Pages above it. On a phone, a sheet
-          // above the tab bar and under the header's islands, which end 5.5rem down.
           className={cn(
-            'absolute start-6 top-20 z-10 flex max-h-[calc(100%-5rem-var(--above-dock))] w-[21.5rem] sm:max-lg:max-h-[calc(100%-5rem-var(--above-corner))] flex-col sm:rtl:start-4 overflow-hidden rounded-[16px] surface-frost max-sm:inset-x-3 max-sm:start-3 max-sm:top-auto max-sm:bottom-(--above-tab-bar) max-sm:max-h-[calc(100%-var(--above-tab-bar)-5.5rem)] max-sm:w-auto',
+            phone
+              ? 'absolute inset-x-3 start-3 top-auto bottom-(--above-tab-bar) z-10 flex max-h-[calc(100%-var(--above-tab-bar)-5.5rem)] w-auto flex-col overflow-hidden rounded-[16px] surface-frost'
+              : 'z-15 flex h-full w-[244px] shrink-0 flex-col overflow-hidden border-e border-side-edge bg-side text-text',
             UNDER_TOOL_TRAY,
           )}
         >
-          {/* The title at the start and, as in the mock, a small grey note at the end: the brand, or the page and frame. */}
-          <div className="flex h-14 shrink-0 items-center gap-2 ps-[18px] pe-2">
+          {!phone && topHeader && (
+            <>
+              <div className="shrink-0 px-[8px] pt-[12px] pb-[8px]">{topHeader}</div>
+              <div className="mx-[10px] h-px shrink-0 bg-line" />
+            </>
+          )}
+          {/* The title at the start and a small grey note at the end: the brand, or the page and frame. */}
+          <div className="flex h-[40px] shrink-0 items-center gap-2 ps-[14px] pe-[8px]">
             <h2
               className={cn(
-                'min-w-0 flex-1 truncate font-display text-lead font-bold tracking-tight',
+                'min-w-0 flex-1 truncate font-display text-[14px] font-semibold tracking-tight',
                 flyout === 'ai' && 'text-accent-text',
               )}
             >
@@ -129,7 +137,7 @@ export function FlyoutCard({
             {(note ?? (flyout === 'assets' || flyout === 'brand' ? brandName : null)) && (
               <span
                 data-testid="flyout-note"
-                className="min-w-0 max-w-[60%] truncate text-caption font-medium text-muted"
+                className="min-w-0 max-w-[55%] truncate font-mono text-[10.5px] font-medium text-muted"
               >
                 {note ?? brandName}
               </span>
@@ -138,8 +146,7 @@ export function FlyoutCard({
               type="button"
               aria-label={t.editor.closePanel}
               onClick={() => setFlyout(null)}
-              // A finger's target on a phone or a touch screen.
-              className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-subtle hover:bg-hover hover:text-text active:bg-pressed max-sm:size-[44px] [@media(hover:none)]:size-[44px]"
+              className="studio-ghost grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-[8px] text-muted max-sm:size-[44px] [@media(hover:none)]:size-[44px]"
             >
               <XIcon size={14} aria-hidden />
             </button>

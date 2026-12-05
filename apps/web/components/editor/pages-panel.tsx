@@ -124,8 +124,7 @@ function PagesFrame({
         inBar
           ? TAB_BAR_CHIP
           : cn(
-              // Open, it keeps its glass under the pressed tint, its icon pink and its words in the text colour.
-              'absolute z-10 flex h-9 cursor-pointer items-center gap-1.5 rounded-card surface-frost px-3 text-label font-semibold text-text transition-colors hover:text-accent-text disabled:cursor-default disabled:opacity-40 aria-expanded:tint-pressed aria-expanded:text-text',
+              'studio-ghost absolute z-10 flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-bg px-3.5 text-[12.5px] font-semibold text-text shadow-panel disabled:cursor-default disabled:opacity-40 aria-expanded:border-accent aria-expanded:bg-accent-soft aria-expanded:text-accent-text',
               // Beside the zoom pill; on a narrow desktop stacked over it, clear of the dock; on a
               // tablet beside it again, the two above the dock.
               'end-[calc(1.5rem+var(--zoom-width))] bottom-4 max-xl:end-4 max-xl:bottom-[calc(1.5rem+var(--zoom-height))] max-lg:end-[calc(1.5rem+var(--zoom-width))] max-lg:bottom-(--above-dock)',

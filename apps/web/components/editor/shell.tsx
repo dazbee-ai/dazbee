@@ -22,6 +22,7 @@ import { QuickActions } from '@/components/editor/menus/quick-actions.tsx'
 import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
 import { AiNote } from '@/components/ui/ai-note.tsx'
 import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
+import { CaretLeftIcon } from '@/components/ui/icons.tsx'
 import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import type { ValueStore } from '@/lib/editor/value-store.ts'
@@ -34,6 +35,7 @@ import { useAssetsKey } from './assets-key.ts'
 import { BriefBox } from './brief-box.tsx'
 import { DesignName } from './design-name.tsx'
 import { type Flyout, isMenuSheet, isPanel, isSheet, setFlyout, setIslandsBottom, useEditState } from './edit-store.ts'
+import { EditorRail } from './editor-rail.tsx'
 import { FlyoutButtons } from './flyout-buttons.tsx'
 import { FlyoutCard } from './flyout-card.tsx'
 import { GlassBar } from './glass-bar.tsx'
@@ -141,8 +143,11 @@ export function EditorShell({
     setFlyout(null)
     setTray(false)
   }, [panelOnPhone, setTray])
-  // No flyout stays open for the next editor opened.
-  useEffect(() => () => setFlyout(null), [])
+  // Open Layers by default on wide desktop screens (matching Studio mock 16-editor), and clean up on unmount.
+  useEffect(() => {
+    if (window.innerWidth >= 1024) setFlyout('layers')
+    return () => setFlyout(null)
+  }, [])
   useAssetsKey(phone)
   const stage = useRef<HTMLElement>(null)
 
@@ -200,58 +205,58 @@ export function EditorShell({
   const cardFlyout = briefing ? null : flyout
   const flyoutButtons = <FlyoutButtons flyout={flyout} title={flyoutTitle} phone={phone} rtl={rtl} reduced={reduced} />
 
+  const dockedHeader = (
+    <div className="flex items-center gap-[4px]">
+      <Link
+        href={brandPath(workspaceId, brandId)}
+        aria-label={brandName}
+        title={brandName}
+        className="studio-ghost grid size-[30px] shrink-0 place-items-center rounded-full text-muted"
+      >
+        <CaretLeftIcon size={15} aria-hidden className="rtl:-scale-x-100" />
+      </Link>
+      <div className="flex min-w-0 flex-1 flex-col leading-[1.2]">
+        <DesignName name={designName} onRename={onRename} />
+        <div className="flex items-center gap-1">
+          <SaveStatus status={status} fitted={fitted} />
+        </div>
+      </div>
+      {history}
+    </div>
+  )
+
   return (
     <MotionConfig reducedMotion="user">
       {/* While the phone's tool tray is open, what rests above the tab bar gives way to it (UNDER_TOOL_TRAY). */}
       <div data-tray={tray.open ? '' : undefined} className="group/shell h-dvh overflow-hidden bg-bg text-text">
         <div className="relative flex h-full min-h-0">
-          {/* Two islands float over the canvas, the design's name and save state at
-              the start and Share and the account at the end, clear of the rulers when they are on (top and
-              left in either direction, so the insets swap in right-to-left). The start island sits on a
-              small frosted pill, so its words read over an ad zoomed in under it; the end island's
-              buttons are solid and need none. */}
-          <header
-            className={cn(
-              'pointer-events-none absolute start-6 end-4 rtl:start-4 rtl:end-6 top-6 z-30 flex items-center justify-between gap-3',
-              menuSheet && 'invisible',
-            )}
-          >
-            <div
-              ref={startIsland}
-              data-testid="island-start"
-              className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full surface-frost py-0.5 ps-0.5 pe-3"
-            >
-              <Link
-                href={workspacePath(workspaceId)}
-                aria-label={t.library.home}
-                className="grid size-9 shrink-0 place-items-center rounded-row hover:bg-hover active:bg-pressed"
-              >
-                <DazbeeMark size={28} />
-              </Link>
-              <nav aria-label={t.library.designs} className="flex min-w-0 items-center gap-1.5 text-small">
-                <Link
-                  href={brandPath(workspaceId, brandId)}
-                  className="truncate text-muted transition-colors hover:text-text max-sm:hidden"
-                >
-                  {brandName}
-                </Link>
-                <span aria-hidden className="text-subtle max-sm:hidden">
-                  /
-                </span>
-                <DesignName name={designName} onRename={onRename} />
-              </nav>
-              <SaveStatus status={status} fitted={fitted} />
-              {history}
-            </div>
-            <div
-              ref={endIsland}
-              data-testid="island-end"
-              className="pointer-events-auto flex shrink-0 items-center gap-2"
-            >
-              {actions}
-              {account}
-            </div>
-          </header>
+          {/* Desktop Studio left rail (`68px`) + docked left panel (`244px`, matching mocks/16-editor) */}
+          {!phone && (
+            <EditorRail
+              workspaceId={workspaceId}
+              brandId={brandId}
+              brandName={brandName}
+              flyout={flyout}
+              openPanel={edit.open}
+              rtl={rtl}
+              account={account}
+            />
+          )}
+
+          {!phone && (
+            <FlyoutCard
+              flyout={cardFlyout}
+              title={flyoutTitle}
+              brandName={brandName}
+              flyouts={flyouts}
+              chrome={chrome}
+              phone={false}
+              rtl={rtl}
+              stage={stage}
+              topHeader={dockedHeader}
+            />
+          )}
+
           {phone && (
             <nav
               ref={tabBar}
@@ -265,8 +270,6 @@ export function EditorShell({
             >
               {flyoutButtons}
               <span aria-hidden className={BAR_DIVIDER} />
-              {/* The chips sit closer together than the panels' buttons, their own padding spacing them,
-                  so the bar fits a 360 px screen. */}
               <div className="flex items-center gap-0.5">
                 <ToolButton tray={tray} tool={tool} shape={shape} />
                 {corner?.(true)}
@@ -287,7 +290,54 @@ export function EditorShell({
             />
           )}
 
-          <main ref={stage} className="group/stage canvas-dots relative min-w-0 flex-1 overflow-clip">
+          <main ref={stage} className="group/stage studio-board-bg relative min-w-0 flex-1 overflow-clip">
+            {/* Floating top header over the stage: start pill shown when left panel is closed or on phone; end island holds Snapshot, Share & Export. */}
+            <header
+              className={cn(
+                'pointer-events-none absolute start-4 end-4 top-3.5 z-30 flex items-center justify-between gap-3',
+                menuSheet && 'invisible',
+              )}
+            >
+              {phone || !cardFlyout ? (
+                <div
+                  ref={startIsland}
+                  data-testid="island-start"
+                  className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-full border border-line bg-bg py-1 ps-1.5 pe-3 shadow-panel"
+                >
+                  <Link
+                    href={workspacePath(workspaceId)}
+                    aria-label={t.library.home}
+                    className="studio-ghost grid size-8 shrink-0 place-items-center rounded-full"
+                  >
+                    <DazbeeMark size={18} />
+                  </Link>
+                  <nav aria-label={t.library.designs} className="flex min-w-0 items-center gap-1.5 text-small">
+                    <Link
+                      href={brandPath(workspaceId, brandId)}
+                      className="truncate text-muted transition-colors hover:text-text max-sm:hidden"
+                    >
+                      {brandName}
+                    </Link>
+                    <span aria-hidden className="text-subtle max-sm:hidden">
+                      /
+                    </span>
+                    <DesignName name={designName} onRename={onRename} />
+                  </nav>
+                  <SaveStatus status={status} fitted={fitted} />
+                  {history}
+                </div>
+              ) : (
+                <div ref={startIsland} />
+              )}
+              <div
+                ref={endIsland}
+                data-testid="island-end"
+                className="pointer-events-auto flex shrink-0 items-center gap-1.5"
+              >
+                {actions}
+                {phone && account}
+              </div>
+            </header>
             {children}
             {!phone && corner?.(false)}
             <ToolDock
@@ -298,7 +348,6 @@ export function EditorShell({
               selectTool={selectTool}
               sheet={sheet}
               viewOnly={viewOnly}
-              flyoutButtons={!phone && flyoutButtons}
               onPick={(id, picked) => {
                 setTool(id)
                 onToolChange?.(id, picked)
@@ -315,18 +364,6 @@ export function EditorShell({
             <AiNote openDesignId={designId} tell={tellAi} />
             <QuickActions editor={editor} tray={tray} />
           </main>
-          {!phone && (
-            <FlyoutCard
-              flyout={cardFlyout}
-              title={flyoutTitle}
-              brandName={brandName}
-              flyouts={flyouts}
-              chrome={chrome}
-              phone={phone}
-              rtl={rtl}
-              stage={stage}
-            />
-          )}
         </div>
       </div>
     </MotionConfig>

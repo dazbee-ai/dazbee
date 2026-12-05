@@ -93,23 +93,22 @@ export function ShareMenu({
   }, [open, id, asked])
 
   return (
-    <div ref={box} {...overPanelMark} className="relative">
+    <div ref={box} {...overPanelMark} className="relative flex items-center gap-[6px]">
       <Menu
         trigger={
           <Button
             ref={button}
-            variant={open === 'export' ? null : 'primary'}
+            variant={null}
             data-testid="share-open"
             className={cn(
-              'h-9 rounded-full px-4 text-label font-semibold max-sm:w-9 max-sm:px-0',
-              open === 'export' && 'surface-frost text-text tint-pressed',
+              'studio-btn inline-flex h-[34px] items-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg ps-[12px] pe-[14px] text-[12.5px] font-semibold text-text max-sm:size-[34px] max-sm:px-0',
+              open === 'menu' && 'bg-hover',
             )}
           >
             <ShareFatIcon
-              size={16}
-              weight="fill"
+              size={15}
               aria-hidden
-              className={cn('rtl:-scale-x-100', open === 'export' && 'text-accent-text')}
+              className={cn('rtl:-scale-x-100', open === 'menu' && 'text-accent-text')}
             />
             <span className="max-sm:sr-only">{t.editor.share.open}</span>
           </Button>
@@ -158,6 +157,24 @@ export function ShareMenu({
           </MenuItem>
         )}
       </Menu>
+
+      <button
+        type="button"
+        data-testid="editor-export-pill"
+        aria-expanded={open === 'export'}
+        onClick={() => {
+          opener.current = null
+          setAsked(null)
+          setOpen((was) => (was === 'export' ? null : 'export'))
+        }}
+        className={cn(
+          'studio-btn inline-flex h-[34px] cursor-pointer items-center gap-[6px] rounded-full border-[1.5px] border-text ps-[12px] pe-[14px] text-[12.5px] font-semibold max-sm:hidden',
+          open === 'export' ? 'bg-accent-solid border-accent text-on-accent' : 'bg-text text-bg',
+        )}
+      >
+        <DownloadSimpleIcon size={15} aria-hidden />
+        <span>{t.editor.exports.open}</span>
+      </button>
       {open === 'export' && (
         <ExportForm key={asked?.key ?? 0} id={id} editor={editor} design={design} asked={asked?.frameIds} />
       )}

@@ -153,7 +153,7 @@ export function ZoomControl({
       aria-label={t.editor.zoom}
       data-zoom
       // On a tablet above the dock, which is too wide to share its line.
-      className="absolute end-4 bottom-4 z-10 flex items-center max-lg:bottom-(--above-dock) gap-0.5 rounded-card surface-frost p-1"
+      className="absolute end-4 bottom-4 z-10 flex items-center gap-0.5 rounded-full border border-line bg-bg p-1 shadow-panel max-lg:bottom-(--above-dock)"
     >
       <Tooltip label={withShortcut(t.editor.actions.zoomOut, keyOf('zoomOut'))}>
         <button

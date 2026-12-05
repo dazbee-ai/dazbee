@@ -33,12 +33,12 @@ export const ASSET_TILE =
   'grid aspect-square place-items-center overflow-hidden rounded-[10px] border border-line bg-bg/40 transition-colors duration-[var(--chrome-fast)]'
 
 /** A tool dock button's shape; its width is the caller's. */
-export const DOCK_BUTTON = `grid h-10 cursor-pointer place-items-center rounded-[12px] transition-colors duration-[var(--chrome-fast)] ${FOCUS_RING}`
+export const DOCK_BUTTON = `grid h-[34px] cursor-pointer place-items-center rounded-full transition-colors duration-[var(--chrome-fast)] ${FOCUS_RING}`
 /** The dock's colours for the tool in use, and for the others. */
-export const DOCK_ON = 'bg-accent-solid text-on-accent'
+export const DOCK_ON = 'bg-text text-bg'
 export const DOCK_OFF = 'text-muted hover:bg-hover hover:text-text active:bg-pressed active:text-text'
-/** One tool's square dock button, lit while the tool is in use. */
-export const dockTool = (on: boolean) => `${DOCK_BUTTON} w-10 ${on ? DOCK_ON : DOCK_OFF}`
+/** One tool's round dock button, lit while the tool is in use. */
+export const dockTool = (on: boolean) => `${DOCK_BUTTON} w-[34px] ${on ? DOCK_ON : DOCK_OFF}`
 
 /**
  * A chip of the phone's tab bar, after the panels' buttons: the tool in use, Pages and the zoom. As
@@ -141,7 +141,7 @@ export const SELECT = 'h-8 w-full bg-field px-1.5 text-label'
  * typed in (`data-typing`) its edge is the accent, under the pointer too; while it is dragged
  * (`data-scrubbing`) the fill keeps up with the pointer. On a phone or a touch screen it is 44 px tall.
  */
-export const KNOB = `relative flex h-8 min-w-0 cursor-ew-resize touch-pan-y select-none items-center gap-2 overflow-hidden rounded-row border border-field-line bg-field px-2.5 text-label font-normal text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent ${TOUCH_FIELD} data-scrubbing:before:transition-none before:pointer-events-none before:absolute before:inset-y-0 before:start-[var(--fill-from,0%)] before:w-[var(--fill,0%)] before:bg-accent-soft before:transition-[width] before:duration-75 data-ranged:after:pointer-events-none data-ranged:after:absolute data-ranged:after:inset-y-1.5 data-ranged:after:start-[clamp(3px,var(--fill-at),calc(100%-3px))] data-ranged:after:w-0.5 data-ranged:after:-translate-x-1/2 data-ranged:after:rounded-full data-ranged:after:bg-accent data-ranged:after:shadow-[0_0_8px_rgb(255_72_176/0.7)] rtl:data-ranged:after:translate-x-1/2`
+export const KNOB = `relative flex h-8 min-w-0 cursor-ew-resize touch-pan-y select-none items-center gap-2 overflow-hidden rounded-[10px] border border-line bg-bg px-2.5 text-label font-normal text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent ${TOUCH_FIELD} data-scrubbing:before:transition-none before:pointer-events-none before:absolute before:inset-y-0 before:start-[var(--fill-from,0%)] before:w-[var(--fill,0%)] before:bg-accent-soft before:transition-[width] before:duration-75 data-ranged:after:pointer-events-none data-ranged:after:absolute data-ranged:after:inset-y-1.5 data-ranged:after:start-[clamp(3px,var(--fill-at),calc(100%-3px))] data-ranged:after:w-0.5 data-ranged:after:-translate-x-1/2 data-ranged:after:rounded-full data-ranged:after:bg-accent data-ranged:after:shadow-[0_0_8px_rgb(51_85_255/0.45)] rtl:data-ranged:after:translate-x-1/2`
 /** Knobs two to a row, 8 px apart on a phone or a touch screen; a lone last one takes the whole row. */
 export const KNOBS = `grid grid-cols-2 gap-1.5 ${TOUCH_GAP} [&>:last-child:nth-child(odd)]:col-span-2`
 
@@ -174,11 +174,11 @@ export const SECTION_TITLE = 'text-small font-bold text-text'
  * A boxed button of an edit panel that acts at once: its icon, then its words, or its icon alone,
  * 44 px tall on a phone or a touch screen. The hover and pressed tints are laid over its fill.
  */
-export const PANEL_BUTTON = `flex h-[34px] ${TOUCH_FIELD} min-w-0 cursor-pointer items-center gap-2 rounded-row border border-field-line bg-field px-2.5 text-label font-normal whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:tint-hover active:tint-pressed disabled:cursor-not-allowed disabled:opacity-45 [&>span]:truncate ${FOCUS_RING}`
+export const PANEL_BUTTON = `flex h-[34px] ${TOUCH_FIELD} min-w-0 cursor-pointer items-center gap-2 rounded-[10px] border border-line bg-bg px-2.5 text-label font-normal whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:tint-hover active:tint-pressed disabled:cursor-not-allowed disabled:opacity-45 [&>span]:truncate ${FOCUS_RING}`
 /** An edit panel's button among many that act at once, as Position's moves: unfilled, lit by the tints. */
-export const PANEL_ACTION = `flex h-[34px] min-w-0 cursor-pointer items-center gap-2 rounded-row px-2.5 text-label font-normal whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed disabled:cursor-not-allowed disabled:opacity-45 [&>span]:truncate ${FOCUS_RING}`
+export const PANEL_ACTION = `flex h-[34px] min-w-0 cursor-pointer items-center gap-2 rounded-[10px] px-2.5 text-label font-normal whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed disabled:cursor-not-allowed disabled:opacity-45 [&>span]:truncate ${FOCUS_RING}`
 /** A switch shaped as a knob, its name at the start: Lock ratio among the size fields; as tall as a knob. */
-export const KNOB_SWITCH = `group flex h-8 ${TOUCH_FIELD} min-w-0 cursor-pointer items-center justify-between gap-2 rounded-row border border-field-line bg-field px-2.5 text-label font-normal whitespace-nowrap text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong aria-checked:text-text ${FOCUS_RING}`
+export const KNOB_SWITCH = `group flex h-8 ${TOUCH_FIELD} min-w-0 cursor-pointer items-center justify-between gap-2 rounded-[10px] border border-line bg-bg px-2.5 text-label font-normal whitespace-nowrap text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong aria-checked:text-text ${FOCUS_RING}`
 
 /** On a phone, a row of bar buttons (the small menu's) makes each a 44 px target, 8 px from the next. */
 export const BAR_TOUCH =

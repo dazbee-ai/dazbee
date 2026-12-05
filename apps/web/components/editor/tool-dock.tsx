@@ -128,7 +128,7 @@ export function ToolDock({
       data-dock
       {...tray.overPanelMark}
       className={cn(
-        'absolute inset-x-0 bottom-4 z-10 mx-auto flex w-max items-center gap-1 rounded-[18px] surface-frost p-1.5 max-sm:gap-0.5',
+        'absolute inset-x-0 bottom-4 z-10 mx-auto flex w-max items-center gap-[2px] rounded-full border border-line bg-bg p-[4px] shadow-panel max-sm:gap-0.5 max-sm:surface-frost',
         // On a phone, the tray rests above the tab bar. It rises into place as it opens, and goes at
         // once as it closes, so a tool picked or a sheet opening never shows it on the way out.
         'max-sm:bottom-(--above-tab-bar)',

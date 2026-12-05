@@ -93,7 +93,7 @@ export function FrameStepper({
         event.stopPropagation()
       }}
       className={cn(
-        'flex shrink-0 items-center gap-1 border-b border-line',
+        'mx-2 my-1.5 flex shrink-0 items-center gap-1 rounded-[10px] border border-line bg-bg',
         'max-sm:gap-2 [@media(hover:none)]:gap-2',
         dropInto && 'ring-2 ring-accent ring-inset',
       )}

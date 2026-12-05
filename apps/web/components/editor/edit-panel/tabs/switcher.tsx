@@ -56,7 +56,7 @@ export function Switcher({
       aria-label={t.editor.editPanel.switcher}
       data-switcher
       onKeyDown={onKeyDown}
-      className={cn(SEGMENTS, 'mx-3 mb-2 shrink-0 auto-cols-fr')}
+      className={cn(SEGMENTS, 'mx-3 mb-2 shrink-0 auto-cols-fr rounded-full bg-surface p-[3px]')}
     >
       {switcherTabs.map((id) => (
         <button
@@ -69,7 +69,10 @@ export function Switcher({
           tabIndex={id === shown ? 0 : -1}
           data-switcher-tab={id}
           onClick={() => onPick(id)}
-          className={cn(SEGMENT, 'aria-selected:bg-chip aria-selected:text-text')}
+          className={cn(
+            SEGMENT,
+            'rounded-full aria-selected:bg-text aria-selected:text-bg hover:aria-selected:bg-text hover:aria-selected:text-bg',
+          )}
         >
           {t.editor.editPanel.switcherTabs[id]}
         </button>

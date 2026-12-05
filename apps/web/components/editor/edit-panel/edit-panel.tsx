@@ -62,8 +62,9 @@ import { typingIn } from './number-field.tsx'
 import { FRAME_SHEET, SheetHandle, useSelectionSheet, useSheetStart } from './sheet.tsx'
 import { useEditSheet } from './sheet-heights.ts'
 
-/** The edit panel's card: its glass, over the stage. */
-const CARD = 'pop-in absolute z-20 flex flex-col overflow-hidden surface-frost outline-none'
+/** The edit panel's card: crisp Studio side surface on desktop, frosted glass sheet on mobile/tablet. */
+const CARD =
+  'pop-in absolute z-20 flex flex-col overflow-hidden border border-side-edge bg-side shadow-panel outline-none max-lg:surface-frost'
 /**
  * The card at the stage's end side, EDIT_PANEL_INSET in, only as tall as what it holds, clear of the
  * zoom pill below it, and below 1280 px of Pages over the zoom pill, or of the two over the dock.

@@ -164,8 +164,17 @@ export const createBrand = (workspaceId: string, name: string, website?: string 
     body: website ? { name, website } : { name },
   })
 
-export const listDesigns = (workspaceId: string, brandId: string) =>
-  call(DesignSummary.array(), `${brandRoot(workspaceId, brandId)}/designs`)
+export const listDesigns = (
+  workspaceId: string,
+  brandId: string,
+  filter?: { projectId?: string; drafts?: boolean },
+) => {
+  const query = new URLSearchParams()
+  if (filter?.drafts) query.set('drafts', 'true')
+  else if (filter?.projectId) query.set('projectId', filter.projectId)
+  const suffix = query.size > 0 ? `?${query.toString()}` : ''
+  return call(DesignSummary.array(), `${brandRoot(workspaceId, brandId)}/designs${suffix}`)
+}
 
 export const createDesign = (workspaceId: string, brandId: string, name: string, content?: unknown) =>
   call(DesignSummary, `${brandRoot(workspaceId, brandId)}/designs`, {

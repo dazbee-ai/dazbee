@@ -16,8 +16,11 @@ vi.mock('./workspace/designs.ts', async (importOriginal) => {
   return { ...actual, createDesign: vi.fn(actual.createDesign) }
 })
 
-/** The routes that change nothing, though they are not GET: a Reviewer opens designs view-only. */
-const READ_ONLY = ['POST /workspaces/:workspaceId/brands/:brandId/designs/:designId/sync-token']
+/** The routes that change nothing, though they are not GET: a Reviewer opens designs and boards view-only. */
+const READ_ONLY = [
+  'POST /workspaces/:workspaceId/brands/:brandId/designs/:designId/sync-token',
+  'POST /workspaces/:workspaceId/brands/:brandId/boards/:boardId/sync-token',
+]
 
 /**
  * The routes any member calls on their own membership, which change nothing else: leaving, and giving or ending

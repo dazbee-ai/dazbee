@@ -11,6 +11,7 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import {
   accessRequests,
   assets,
+  boards,
   brandKits,
   brands,
   dazbeeInvites,
@@ -19,6 +20,7 @@ import {
   fontFaces,
   invites,
   memberships,
+  projects,
   templates,
   type Tx,
   users,
@@ -168,6 +170,8 @@ function splitOwned(owned: Owned[]): AccountDeletion {
 async function deleteWorkspaces(tx: Tx, ids: string[]) {
   if (ids.length === 0) return
   await tx.delete(designs).where(inArray(designs.workspaceId, ids))
+  await tx.delete(boards).where(inArray(boards.workspaceId, ids))
+  await tx.delete(projects).where(inArray(projects.workspaceId, ids))
   await tx.delete(brandKits).where(inArray(brandKits.workspaceId, ids))
   await tx.delete(templates).where(inArray(templates.workspaceId, ids))
   await tx.delete(assets).where(inArray(assets.workspaceId, ids))

@@ -1,0 +1,22 @@
+# Projects, one Board per Project, and separate Designs
+
+A brand's work separates divergent exploration from layered production by keeping **Boards** and **Designs** as distinct records inside a **Project** (or as loose **Drafts** until filed into a Project).
+
+- **Project**: one campaign folder holding a brief, attachments, at most **one Board** (enforced by a partial unique index on `boards(project_id)` where `project_id is not null`), and any number of **Designs**.
+- **Board**: the infinite moodboard holding flat **Takes** (AI-generated pictures with refine version stacks), uploaded reference pictures, sticky notes, **Sections**, **Connectors**, and comments. Its canvas renders on shared CanvasKit WebGL primitives (camera, display-copy LODs, sections, connectors, presence) with a thin frosted-glass DOM overlay for action bars and popovers.
+- **Design**: a pure editable document (`pages`, `frames`, `nodes`, `variables`, `guides`) opened in the Editor. Promoting a Take (or a size batch of Takes) with **Make editable** creates a new Design in the same Project, storing `sourceBoardId` and `sourceTakeId` on the Design and stamping `designId` on the Take.
+- **Pages**: inside a Design, Page 1 holds all linked static sizes (`4:5`, `9:16`, `1:1`, etc.) so `linkId`s stay connected across sizes (ADR-0014); extra pages hold carousels, other structures, or Variants.
+
+## Considered Options
+
+- **One unified Design document holding both Moodboard drafts and Editor pages**: rejected. Mixing flat explorations with editable frames clutters Home, Projects, Layers, Export, Undo, and Version Restore, and hides multiple ads as pages inside one file.
+- **Multiple Boards per Project**: rejected for V1. One Board per Project removes "which board should this prompt go to?" friction while Sections on the infinite Board organize separate visual directions cleanly.
+- **DOM-only Board canvas**: rejected. Boards hold 60–150+ high-res images; sharing Dazbee's CanvasKit WebGL surface, camera, and display-copy LOD worker keeps pan/zoom at 60fps with identical camera feel to the Editor.
+
+## Consequences
+
+- `projects` and `boards` join `packages/db/src/tables.ts`, and `designs` gains nullable `project_id`, `source_board_id`, and `source_take_id`.
+- `ai_briefs` accepts either `design_id` or `board_id` (enforced by check constraint), and `ai_board_takes` + `ai_board_refines` track Board AI flow jobs without altering Design AI tables; Make editable seeds `ai_frames` on the promoted Design so layering starts directly.
+- Boards sync live across multiple users on `apps/sync` (`?board=<id>`) with `board_saves`, `board_journal`, `board_journal_dead`, Board-scoped sync tokens (`POST /boards/:boardId/sync-token`), live cursors, drag previews, role enforcement, and fenced journal folding back into `boards.content`.
+- Version Restore, Undo, Export, and MCP agents on a Design remain completely insulated from Board exploration state.
+- Loose Drafts (`project_id is null`) use the exact same `boards` and `designs` tables and move into a Project without converting their content.

@@ -82,8 +82,8 @@ export const BrandFacts = z.object({
 })
 export type BrandFacts = z.infer<typeof BrandFacts>
 
-/** What every flow job is given: the brand its pictures become assets of, and the design it fills. */
-const FlowJob = z.object({ brandId: Id, designId: Id })
+/** What every flow job is given: the brand its pictures become assets of, and the design or board it fills. */
+const FlowJob = z.object({ brandId: Id, designId: Id.optional(), boardId: Id.optional() })
 
 /**
  * A round: the brief (its words, its pictures, an optional reference ad, one size and a mode), the brand's
@@ -144,6 +144,7 @@ export type ResizeInput = z.infer<typeof ResizeInput>
  * at 512 or 1024 px.
  */
 export const LayeringInput = FlowJob.extend({
+  designId: Id,
   briefId: Id.optional(),
   frames: z
     .array(z.object({ frameId: Id, pictureKey: PictureKey }))

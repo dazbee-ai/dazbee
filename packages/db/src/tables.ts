@@ -19,7 +19,14 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
-import { type BrandTextStyle, INVITE_ROLES, LIMITABLE_ROLES, MEMBER_ROLES, VersionKind } from '@dazbee/schema'
+import {
+  type BoardContent,
+  type BrandTextStyle,
+  INVITE_ROLES,
+  LIMITABLE_ROLES,
+  MEMBER_ROLES,
+  VersionKind,
+} from '@dazbee/schema'
 
 const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
   dataType: () => 'bytea',
@@ -241,6 +248,67 @@ export const membershipBrands = pgTable(
   ],
 )
 
+/**
+ * A campaign folder of a brand (ADR-0026): holds a brief, reference attachments, at most one Board,
+ * and any number of editable Designs.
+ */
+export const projects = pgTable(
+  'projects',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    brandId: text('brand_id').notNull(),
+    name: text().notNull(),
+    brief: text().notNull().default(''),
+    attachmentAssetIds: jsonb('attachment_asset_ids').$type<string[]>().notNull().default([]),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('projects_workspace_brand').on(t.workspaceId, t.brandId),
+    foreignKey({
+      name: 'projects_brand_in_workspace',
+      columns: [t.brandId, t.workspaceId],
+      foreignColumns: [brands.id, brands.workspaceId],
+    }).onDelete('cascade'),
+  ],
+)
+
+/**
+ * One infinite moodboard of a brand (ADR-0026): flat Takes, uploaded references, sticky notes,
+ * sections, connectors and comments. A Project holds at most one Board (`boards_one_per_project`);
+ * a row with `project_id` null is a loose Draft Board.
+ */
+export const boards = pgTable(
+  'boards',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    brandId: text('brand_id').notNull(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    name: text().notNull(),
+    schemaVersion: integer('schema_version').notNull().default(1),
+    content: jsonb().$type<BoardContent>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('boards_workspace_brand').on(t.workspaceId, t.brandId),
+    uniqueIndex('boards_one_per_project')
+      .on(t.projectId)
+      .where(sql`${t.projectId} is not null`),
+    foreignKey({
+      name: 'boards_brand_in_workspace',
+      columns: [t.brandId, t.workspaceId],
+      foreignColumns: [brands.id, brands.workspaceId],
+    }).onDelete('cascade'),
+  ],
+)
+
 export const designs = pgTable(
   'designs',
   {
@@ -249,6 +317,11 @@ export const designs = pgTable(
       .notNull()
       .references(() => workspaces.id),
     brandId: text('brand_id').notNull(),
+    /** The project this design lives in, or null for a loose Draft design (ADR-0026). */
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    /** The board and take that spawned this design via Make editable, if any. */
+    sourceBoardId: text('source_board_id').references(() => boards.id, { onDelete: 'set null' }),
+    sourceTakeId: text('source_take_id'),
     name: text().notNull(),
     // The schema version (@dazbee/schema's SCHEMA_VERSION) the design is at, written when it is
     // created; a sync token carries it, and the sync server refuses a tab built before it.
@@ -258,6 +331,7 @@ export const designs = pgTable(
   },
   (t) => [
     index('designs_workspace_brand').on(t.workspaceId, t.brandId),
+    index('designs_project').on(t.projectId),
     foreignKey({
       name: 'designs_brand_in_workspace',
       columns: [t.brandId, t.workspaceId],
@@ -514,4 +588,3 @@ export const fontFaces = pgTable(
     ),
   ],
 )
-

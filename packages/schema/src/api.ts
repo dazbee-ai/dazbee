@@ -69,6 +69,11 @@ export type CreateBrand = z.infer<typeof CreateBrand>
 export const DesignSummary = z.object({
   id: RecordId,
   brandId: RecordId,
+  /** The project this design belongs to, or null for a loose Draft design (ADR-0026). */
+  projectId: RecordId.nullable().optional(),
+  /** The board and take that spawned this design via Make editable, if any. */
+  sourceBoardId: RecordId.nullable().optional(),
+  sourceTakeId: z.string().min(1).max(64).nullable().optional(),
   name: z.string(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -81,6 +86,10 @@ export type OpenedDesign = z.infer<typeof OpenedDesign>
 
 export const CreateDesign = z.object({
   name: z.string().trim().min(1).max(120),
+  /** Omit or pass null for a loose Draft design. */
+  projectId: RecordId.nullable().optional(),
+  sourceBoardId: RecordId.nullable().optional(),
+  sourceTakeId: z.string().min(1).max(64).nullable().optional(),
   /**
    * The design to start from, checked with parseDesign; its meta.designId and name are replaced
    * by the new design's. Left out, the design starts as one page holding one empty 1080×1080 frame.
@@ -88,6 +97,15 @@ export const CreateDesign = z.object({
   content: z.unknown().optional(),
 })
 export type CreateDesign = z.infer<typeof CreateDesign>
+
+/** Updates a design's name or moves it into or out of a project. */
+export const UpdateDesign = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    projectId: RecordId.nullable().optional(),
+  })
+  .refine((value) => value.name !== undefined || value.projectId !== undefined, 'provide name or projectId')
+export type UpdateDesign = z.infer<typeof UpdateDesign>
 
 /** Every error the API sends: a short message a person can read. */
 export const ApiError = z.object({

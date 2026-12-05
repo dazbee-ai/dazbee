@@ -273,6 +273,8 @@ export const MyAiJob = z.object({
   brandId: Id,
   designId: Id.nullable(),
   designName: z.string().nullable(),
+  boardId: Id.nullable().optional(),
+  boardName: z.string().nullable().optional(),
   image: z.object({ words: ImageWords, ratio: ImageRatio, assetId: AssetId.nullable() }).nullable(),
   made: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
@@ -290,6 +292,115 @@ export function layeringFiles(job: Pick<AiJobView, 'calls'>): MadePicture[] {
     .sort((a, b) => a.index - b.index)
     .flatMap((call) => (call.state === 'done' && call.output.kind === 'layers' ? call.output.layers : []))
 }
+
+/** A size target on a Board: the take id to fill and its pixel dimensions (1:3 to 3:1). */
+export const BoardSizeTarget = z
+  .object({
+    takeId: Id,
+    width: z.number().int().positive().max(8192),
+    height: z.number().int().positive().max(8192),
+  })
+  .refine((s) => s.width <= s.height * 3 && s.height <= s.width * 3, {
+    message: 'the AI is offered sizes from 1:3 to 3:1',
+  })
+export type BoardSizeTarget = z.infer<typeof BoardSizeTarget>
+
+/** Shared brief fields for a Board round or more-like-this request. */
+const BoardBriefFields = {
+  sectionId: Id,
+  takeIds: z.array(Id).length(4),
+  words: z.string().trim().min(1).max(4000),
+  pictures: z.array(AssetId).max(MAX_REFERENCES),
+  size: AiSize,
+  mode: AiMode,
+  kit: KitPicks.nullable().optional(),
+}
+
+/** Starts a round of 4 Takes on a Board, with an optional reference ad. */
+export const StartBoardRound = z.object({
+  kind: z.literal('round'),
+  ...BoardBriefFields,
+  reference: BriefReference.optional(),
+})
+export type StartBoardRound = z.infer<typeof StartBoardRound>
+
+/** Starts More like this on a Board: 4 Takes planned from a liked Take's picture. */
+export const StartBoardMoreLikeThis = z.object({
+  kind: z.literal('more-like-this'),
+  ...BoardBriefFields,
+  likedAssetId: AssetId,
+})
+export type StartBoardMoreLikeThis = z.infer<typeof StartBoardMoreLikeThis>
+
+/** Retries a failed Take on a Board from its brief's stored plan (or the whole round if planning failed). */
+export const StartBoardTryAgain = z.object({ kind: z.literal('try-again'), takeId: Id })
+export type StartBoardTryAgain = z.infer<typeof StartBoardTryAgain>
+
+/** Refines a Board Take's picture with a message and optional brush marks. */
+export const StartBoardRefine = z.object({
+  kind: z.literal('refine'),
+  takeId: Id,
+  pictureAssetId: AssetId,
+  message: z.string().trim().min(1).max(4000),
+  marksAssetId: AssetId.optional(),
+  size: AiSize,
+})
+export type StartBoardRefine = z.infer<typeof StartBoardRefine>
+
+/** Redraws a Board Take's picture at 1..20 other sizes as new Takes in a new section. */
+export const StartBoardResize = z.object({
+  kind: z.literal('resize'),
+  takeId: Id,
+  pictureAssetId: AssetId,
+  sectionId: Id,
+  sizes: z.array(BoardSizeTarget).min(1).max(20),
+})
+export type StartBoardResize = z.infer<typeof StartBoardResize>
+
+/** Any AI flow job started on a Board. */
+export const StartBoardAiJob = z.discriminatedUnion('kind', [
+  StartBoardRound,
+  StartBoardMoreLikeThis,
+  StartBoardTryAgain,
+  StartBoardRefine,
+  StartBoardResize,
+])
+export type StartBoardAiJob = z.infer<typeof StartBoardAiJob>
+
+/** An AI-tracked Take on a Board, as clients poll it. */
+export const AiBoardTakeView = z.object({
+  takeId: Id,
+  briefId: Id.nullable(),
+  jobId: Id,
+  callIndex: z.number().int().nonnegative(),
+  kind: AiFrameKind,
+  state: AiFrameState,
+  assetId: AssetId.nullable(),
+  updatedAt: z.iso.datetime(),
+})
+export type AiBoardTakeView = z.infer<typeof AiBoardTakeView>
+
+/** A refine of a Board Take, linking the Take to its refine job and resulting asset. */
+export const AiBoardRefineLink = z.object({
+  id: Id,
+  takeId: Id,
+  jobId: Id,
+  resultAssetId: AssetId.nullable(),
+})
+export type AiBoardRefineLink = z.infer<typeof AiBoardRefineLink>
+
+/** A Board's AI takes, jobs, briefs and refines. */
+export const BoardAi = z.object({
+  takes: z.array(AiBoardTakeView),
+  jobs: z.array(AiJobView),
+  briefs: z.array(AiBriefView),
+  refines: z.array(AiBoardRefineLink).default([]),
+})
+export type BoardAi = z.infer<typeof BoardAi>
+
+/** A Board of the brand with AI work running on it. */
+export const BoardWorking = z.object({ boardId: Id, work: z.literal('running') })
+export type BoardWorking = z.infer<typeof BoardWorking>
 
 /** The sizes the estimate is asked about, from `1080x1080,1080x1920`; null for a list it can't read. */
 export function readSizes(text: string): { width: number; height: number }[] | null {

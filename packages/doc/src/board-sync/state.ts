@@ -1,0 +1,389 @@
+// A Board's synced state (ADR-0026): copy-on-write overlay over the six flat record maps of
+// `BoardContent` (`sections`, `takes`, `refs`, `notes`, `connectors`, `comments`), schema checks,
+// size accounting, and journal replay.
+import {
+  BOARD_SYNC_LIMITS,
+  type BoardChange,
+  BoardComment,
+  BoardConnector,
+  type BoardContent,
+  type BoardEntry,
+  BoardNote,
+  BoardPart,
+  type BoardRecords,
+  BoardRef,
+  type BoardSaved,
+  BoardSection,
+  type BoardSize,
+  BoardTake,
+  isRecord,
+  type RejectReason,
+  type SavedTab,
+} from '@dazbee/schema'
+
+import { idIssue } from '../repair.ts'
+
+/** A single Board record, treated as immutable once stored. */
+export type BoardRec = Readonly<Record<string, unknown>>
+
+/** What a Board journal load gives the server core. */
+export interface BoardLoaded {
+  saved: BoardSaved
+  journal: BoardEntry[]
+}
+
+/** A Board change set rejection: wire reason plus log words. */
+export class BoardChangeRejected extends Error {
+  readonly reason: RejectReason
+
+  constructor(reason: RejectReason, words: string) {
+    super(words)
+    this.reason = reason
+  }
+}
+
+export const BOARD_PARTS: readonly BoardPart[] = BoardPart.options
+
+export const BOARD_RECORDS_OF: Readonly<Record<BoardPart, keyof BoardContent>> = {
+  section: 'sections',
+  take: 'takes',
+  ref: 'refs',
+  note: 'notes',
+  connector: 'connectors',
+  comment: 'comments',
+}
+
+const BOARD_PARSERS = {
+  section: BoardSection,
+  take: BoardTake,
+  ref: BoardRef,
+  note: BoardNote,
+  connector: BoardConnector,
+  comment: BoardComment,
+} as const
+
+const BOARD_PART_CAPS: Readonly<Record<BoardPart, number>> = {
+  take: BOARD_SYNC_LIMITS.takes,
+  ref: BOARD_SYNC_LIMITS.refs,
+  note: BOARD_SYNC_LIMITS.notes,
+  section: BOARD_SYNC_LIMITS.sections,
+  connector: BOARD_SYNC_LIMITS.connectors,
+  comment: BOARD_SYNC_LIMITS.comments,
+}
+
+const BOARD_KEYS: Readonly<Record<BoardPart, ReadonlySet<string>>> = {
+  section: new Set(Object.keys(BoardSection.shape)),
+  take: new Set(Object.keys(BoardTake.shape)),
+  ref: new Set(Object.keys(BoardRef.shape)),
+  note: new Set(Object.keys(BoardNote.shape)),
+  connector: new Set(Object.keys(BoardConnector.shape)),
+  comment: new Set(Object.keys(BoardComment.shape)),
+}
+
+const encoder = new TextEncoder()
+
+export class BoardState {
+  readonly #base: BoardState | undefined
+  readonly #records: Record<BoardPart, Map<string, BoardRec | null>>
+  #counts: Record<BoardPart, number>
+
+  private constructor(base?: BoardState) {
+    this.#base = base
+    this.#records = {
+      section: new Map(),
+      take: new Map(),
+      ref: new Map(),
+      note: new Map(),
+      connector: new Map(),
+      comment: new Map(),
+    }
+    this.#counts = base ? { ...base.#counts } : { section: 0, take: 0, ref: 0, note: 0, connector: 0, comment: 0 }
+  }
+
+  static fromRecords(records: BoardRecords): BoardState {
+    const state = new BoardState()
+    for (const part of BOARD_PARTS) {
+      const map = records[BOARD_RECORDS_OF[part]]
+      for (const [id, rec] of Object.entries(map ?? {})) {
+        if (isRecord(rec)) {
+          state.#records[part].set(id, rec)
+          state.#counts[part] += 1
+        }
+      }
+    }
+    return state
+  }
+
+  overlay(): BoardState {
+    return new BoardState(this)
+  }
+
+  get(part: BoardPart, id: string): BoardRec | undefined {
+    const own = this.#records[part].get(id)
+    if (own !== undefined) return own ?? undefined
+    return this.#base?.get(part, id)
+  }
+
+  count(part: BoardPart): number {
+    return this.#counts[part]
+  }
+
+  ids(part: BoardPart): string[] {
+    const out = new Set<string>(this.#base ? this.#base.ids(part) : [])
+    for (const [id, rec] of this.#records[part]) {
+      if (rec === null) out.delete(id)
+      else out.add(id)
+    }
+    return [...out]
+  }
+
+  /** Applies `changes` to this overlay and returns the touched `[part, id]` keys. */
+  apply(changes: readonly BoardChange[], mode: 'strict' | 'lenient'): Map<string, { part: BoardPart; id: string }> {
+    const touched = new Map<string, { part: BoardPart; id: string }>()
+    for (const change of changes) {
+      if (change.op === 'create') {
+        const existing = this.get(change.part, change.id)
+        if (existing) {
+          if (mode === 'strict')
+            throw new BoardChangeRejected('cannotApply', `${change.part} ${change.id} already exists`)
+          continue
+        }
+        const idErr = idIssue(change.id)
+        if (idErr && mode === 'strict') throw new BoardChangeRejected('invalidRecord', idErr)
+        this.#records[change.part].set(change.id, change.record)
+        this.#counts[change.part] += 1
+        touched.set(`${change.part}/${change.id}`, { part: change.part, id: change.id })
+        continue
+      }
+      if (change.op === 'delete') {
+        const existing = this.get(change.part, change.id)
+        if (!existing) continue
+        this.#records[change.part].set(change.id, null)
+        this.#counts[change.part] -= 1
+        touched.set(`${change.part}/${change.id}`, { part: change.part, id: change.id })
+        continue
+      }
+      const { part, id, key } = change.value
+      const existing = this.get(part, id)
+      if (!existing) {
+        if (mode === 'strict') throw new BoardChangeRejected('cannotApply', `${part} ${id} does not exist`)
+        continue
+      }
+      if (!BOARD_KEYS[part].has(key)) {
+        if (mode === 'strict') throw new BoardChangeRejected('cannotApply', `${part} has no key "${key}"`)
+        continue
+      }
+      const next: Record<string, unknown> =
+        change.to === undefined
+          ? Object.fromEntries(Object.entries(existing).filter(([k]) => k !== key))
+          : { ...existing, [key]: change.to }
+      this.#records[part].set(id, next)
+      touched.set(`${part}/${id}`, { part, id })
+    }
+    return touched
+  }
+
+  /** Commits this overlay's mutations into its base state. */
+  commit(): void {
+    const base = this.#base
+    if (!base) return
+    for (const part of BOARD_PARTS) {
+      for (const [id, rec] of this.#records[part]) {
+        if (rec === null) {
+          if (base.#base === undefined) base.#records[part].delete(id)
+          else base.#records[part].set(id, null)
+        } else {
+          base.#records[part].set(id, rec)
+        }
+      }
+      this.#records[part].clear()
+    }
+    base.#counts = { ...this.#counts }
+  }
+
+  toContent(): BoardContent {
+    const out: Record<string, Record<string, BoardRec>> = {
+      sections: {},
+      takes: {},
+      refs: {},
+      notes: {},
+      connectors: {},
+      comments: {},
+    }
+    for (const part of BOARD_PARTS) {
+      const bucket = out[BOARD_RECORDS_OF[part]]
+      if (!bucket) continue
+      for (const id of this.ids(part)) {
+        const rec = this.get(part, id)
+        if (rec) bucket[id] = rec
+      }
+    }
+    return out as unknown as BoardContent
+  }
+
+  size(): BoardSize {
+    const content = this.toContent()
+    return {
+      takes: this.#counts.take,
+      refs: this.#counts.ref,
+      notes: this.#counts.note,
+      sections: this.#counts.section,
+      connectors: this.#counts.connector,
+      comments: this.#counts.comment,
+      bytes: encoder.encode(JSON.stringify(content)).byteLength,
+    }
+  }
+}
+
+/** Result of replaying a Board's saved state + journal entries. */
+export interface BoardReplayed {
+  state: BoardState
+  tabs: Map<number, SavedTab>
+  nextTabId: number
+  seq: number
+  entry: number
+  log: { changeSet: Extract<BoardEntry, { kind: 'accepted' }>['changeSet']; bytes: number }[]
+  dead?: { from: number; reason: string }
+}
+
+/** Validates touched Board records against their Zod schemas and checks Board size limits. */
+export function validateBoardChangeSet(
+  after: BoardState,
+  touched: ReadonlyMap<string, { part: BoardPart; id: string }>,
+  limits: {
+    takes: number
+    refs: number
+    notes: number
+    sections: number
+    connectors: number
+    comments: number
+    bytes: number
+  },
+): { reason: RejectReason; words: string } | undefined {
+  for (const { part, id } of touched.values()) {
+    const rec = after.get(part, id)
+    if (!rec) continue
+    const parsed = BOARD_PARSERS[part].safeParse(rec)
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]
+      const at = issue?.path.length ? `${issue.path.join('.')}: ` : ''
+      return { reason: 'invalidRecord', words: `${part} ${id}: ${at}${issue?.message ?? 'invalid'}` }
+    }
+  }
+  const size = after.size()
+  const maxes: [BoardPart, number, number][] = [
+    ['take', size.takes, limits.takes],
+    ['ref', size.refs, limits.refs],
+    ['note', size.notes, limits.notes],
+    ['section', size.sections, limits.sections],
+    ['connector', size.connectors, limits.connectors],
+    ['comment', size.comments, limits.comments],
+  ]
+  for (const [part, count, max] of maxes) {
+    if (count > max) return { reason: 'designTooBig', words: `${count} ${part}s, past ${max}` }
+  }
+  if (size.bytes > limits.bytes) return { reason: 'designTooBig', words: `${size.bytes} bytes, past ${limits.bytes}` }
+  return undefined
+}
+
+/** Checks per-change-set caps before applying changes. */
+export function boardCapIssue(
+  changes: readonly BoardChange[],
+  maxChanges: number,
+): { reason: RejectReason; words: string } | undefined {
+  if (changes.length > maxChanges) {
+    return { reason: 'tooManyChanges', words: `${changes.length} changes, past ${maxChanges}` }
+  }
+  const counts: Record<BoardPart, Set<string>> = {
+    section: new Set(),
+    take: new Set(),
+    ref: new Set(),
+    note: new Set(),
+    connector: new Set(),
+    comment: new Set(),
+  }
+  for (const change of changes) {
+    const { part, id } = change.op === 'set' ? change.value : change
+    counts[part].add(id)
+  }
+  for (const part of BOARD_PARTS) {
+    if (counts[part].size > BOARD_PART_CAPS[part]) {
+      return { reason: 'tooManyChanges', words: `${counts[part].size} ${part}s, past ${BOARD_PART_CAPS[part]}` }
+    }
+  }
+  return undefined
+}
+
+/** The initial `BoardSaved` row written when a Board is created. */
+export function firstBoardSaved(content: BoardContent, syncId: string): BoardSaved {
+  return {
+    syncId,
+    entry: 0,
+    seq: 0,
+    state: content,
+    tabs: {},
+    nextTabId: 1,
+  }
+}
+
+/** Replays a Board's saved snapshot plus journal entries, isolating any unreplayable tail. */
+export function replayBoard(loaded: BoardLoaded): BoardReplayed {
+  const state = BoardState.fromRecords(loaded.saved.state)
+  const tabs = new Map<number, SavedTab>(
+    Object.entries(loaded.saved.tabs).map(([id, tab]) => [Number(id), { ...tab, rejected: [...tab.rejected] }]),
+  )
+  let nextTabId = loaded.saved.nextTabId
+  let seq = loaded.saved.seq
+  let entry = loaded.saved.entry
+  const log: BoardReplayed['log'] = []
+
+  for (const item of loaded.journal) {
+    if (item.entry <= entry) continue
+    if (item.entry !== entry + 1) {
+      return { state, tabs, nextTabId, seq, entry, log, dead: { from: item.entry, reason: 'entry gap' } }
+    }
+    if (item.kind === 'issued') {
+      for (const dropped of item.dropped) tabs.delete(dropped)
+      tabs.set(item.tabId, {
+        member: item.member,
+        secretHash: item.secretHash,
+        lastChangeSet: 0,
+        rejected: [],
+        lastSeen: item.at,
+      })
+      nextTabId = Math.max(nextTabId, item.tabId + 1)
+      entry = item.entry
+      continue
+    }
+    if (item.kind === 'rejected') {
+      const tab = tabs.get(item.tabId)
+      if (tab) {
+        tab.lastChangeSet = Math.max(tab.lastChangeSet, item.changeSetId)
+        tab.rejected = [...tab.rejected, item.changeSetId].slice(-BOARD_SYNC_LIMITS.rejectedIds)
+      }
+      entry = item.entry
+      continue
+    }
+    const overlay = state.overlay()
+    try {
+      overlay.apply(item.changeSet.changes, 'strict')
+      overlay.commit()
+    } catch (error) {
+      return { state, tabs, nextTabId, seq, entry, log, dead: { from: item.entry, reason: String(error) } }
+    }
+    seq = item.changeSet.seq
+    entry = item.entry
+    log.push({ changeSet: item.changeSet, bytes: item.bytes })
+    if (item.changeSet.author > 0) {
+      const tab = tabs.get(item.changeSet.author)
+      if (tab) tab.lastChangeSet = Math.max(tab.lastChangeSet, item.changeSet.changeSetId)
+    }
+  }
+  return { state, tabs, nextTabId, seq, entry, log }
+}
+
+/** Replays `loaded` and returns the Board's current `BoardContent` and sync metadata. */
+export function storedBoard(loaded: BoardLoaded): { content: BoardContent; syncId: string; seq: number } {
+  const replayed = replayBoard(loaded)
+  return { content: replayed.state.toContent(), syncId: loaded.saved.syncId, seq: replayed.seq }
+}

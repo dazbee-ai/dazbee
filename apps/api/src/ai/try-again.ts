@@ -68,7 +68,13 @@ export async function tryAgain(
       const draft = frame.callIndex - ROUND_CALL.draft(0)
       const target = input.frames[draft]
       if (!target) throw new StartRefused(NOT_TRIED_AGAIN, 409)
-      const one = { brandId: input.brandId, designId: input.designId, briefId: input.briefId, draft, frame: target }
+      const one = {
+        brandId: input.brandId,
+        designId: input.designId ?? design,
+        briefId: input.briefId,
+        draft,
+        frame: target,
+      }
       return again({ kind: 'try-again', input: one }, [waiting(target.frameId, 0)])
     }
     case 'try-again':

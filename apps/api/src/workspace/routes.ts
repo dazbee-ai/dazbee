@@ -11,14 +11,16 @@ import {
   type DesignThumbnail,
   DuplicateDesign,
   type OpenedDesign,
-  Rename,
+  type RecentItem,
   type SyncToken,
   SyncTokenRequest,
+  UpdateDesign,
   UpdateWorkspace,
 } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 import { signSyncToken } from '@dazbee/sync-token'
 
+import { listBoards } from '../boards/boards.ts'
 import { designCover, ensureDesignThumbnail } from '../drawing/design-thumbnails.ts'
 import { body, type Env, error, requireManager, requireUnlimited, requireWriter } from '../http.ts'
 import { userName } from '../sign-in/session.ts'
@@ -29,8 +31,8 @@ import {
   designSchemaVersion,
   findDesign,
   listDesigns,
-  renameDesign,
   storedDesign,
+  updateDesign,
 } from './designs.ts'
 import { createBrand, findWorkspace, listBrands, markWorkspaceUsed, updateWorkspace } from './workspace.ts'
 
@@ -76,14 +78,43 @@ export function brandRoutes({ db, storage, syncSecret }: { db: Db; storage: Stor
 
   app.get('/brands/:brandId/designs', async (c) => {
     const { workspaceId } = c.var.membership
-    return c.json(await listDesigns(db, workspaceId, c.var.brand.id))
+    const drafts = c.req.query('drafts')
+    const projectId = c.req.query('projectId')
+    const filter = drafts === 'true' ? { projectId: null } : projectId ? { projectId } : {}
+    return c.json(await listDesigns(db, workspaceId, c.var.brand.id, filter))
+  })
+
+  // Unified Home recents feed: Designs and Boards sorted newest-updated first, with optional kind/project filters.
+  app.get('/brands/:brandId/recents', async (c) => {
+    const { workspaceId } = c.var.membership
+    const brandId = c.var.brand.id
+    const kind = c.req.query('kind') ?? 'all'
+    const drafts = c.req.query('drafts')
+    const projectId = c.req.query('projectId')
+    const filter = drafts === 'true' ? { projectId: null } : projectId ? { projectId } : {}
+    const [designList, boardList] = await Promise.all([
+      kind === 'boards' ? Promise.resolve([]) : listDesigns(db, workspaceId, brandId, filter),
+      kind === 'designs' ? Promise.resolve([]) : listBoards(db, workspaceId, brandId, filter),
+    ])
+    const items: RecentItem[] = [
+      ...designList.map((item) => ({ kind: 'design' as const, item })),
+      ...boardList.map((item) => ({ kind: 'board' as const, item })),
+    ].sort((a, b) => (a.item.updatedAt < b.item.updatedAt ? 1 : a.item.updatedAt > b.item.updatedAt ? -1 : 0))
+    return c.json(items)
   })
 
   app.post('/brands/:brandId/designs', requireWriter, async (c) => {
     const { workspaceId } = c.var.membership
     const input = await body(c.req.raw, CreateDesign)
     if (input instanceof Response) return input
-    return c.json(await createDesign(db, workspaceId, c.var.brand.id, input.name, input.content), 201)
+    return c.json(
+      await createDesign(db, workspaceId, c.var.brand.id, input.name, input.content, {
+        projectId: input.projectId,
+        sourceBoardId: input.sourceBoardId,
+        sourceTakeId: input.sourceTakeId,
+      }),
+      201,
+    )
   })
 
   // The design as the editor opens it, with the member asking: the editor takes up only their tab
@@ -97,17 +128,11 @@ export function brandRoutes({ db, storage, syncSecret }: { db: Db; storage: Stor
       : c.json(error('No such design'), 404)
   })
 
-  // A design's name in the library and the editor; its content is the sync server's.
+  // A design's name or project assignment; its content is the sync server's.
   app.patch('/brands/:brandId/designs/:designId', requireWriter, async (c) => {
-    const input = await body(c.req.raw, Rename)
+    const input = await body(c.req.raw, UpdateDesign)
     if (input instanceof Response) return input
-    const design = await renameDesign(
-      db,
-      c.var.membership.workspaceId,
-      c.var.brand.id,
-      c.req.param('designId'),
-      input.name,
-    )
+    const design = await updateDesign(db, c.var.membership.workspaceId, c.var.brand.id, c.req.param('designId'), input)
     return design ? c.json(design) : c.json(error('No such design'), 404)
   })
 
@@ -127,6 +152,7 @@ export function brandRoutes({ db, storage, syncSecret }: { db: Db; storage: Stor
         original.brandId,
         input.name ?? `${original.name} copy`.slice(0, 120),
         content,
+        { projectId: original.projectId },
       ),
       201,
     )

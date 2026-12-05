@@ -132,7 +132,10 @@ export async function flowWorkspace(): Promise<FlowWorkspace> {
 }
 
 /** A round of `who`'s brand, Fast and square, from a short brief with one product picture, its brief written as the API will. */
-export async function roundOf(who: FlowWorkspace, change: Partial<RoundInput> = {}): Promise<RoundInput> {
+export async function roundOf(
+  who: FlowWorkspace,
+  change: Partial<RoundInput> = {},
+): Promise<RoundInput & { designId: string }> {
   const designId = `design-${newId()}`
   await db.insert(designs).values({
     id: designId,
@@ -142,9 +145,8 @@ export async function roundOf(who: FlowWorkspace, change: Partial<RoundInput> = 
     schemaVersion: SCHEMA_VERSION,
   })
   const frame = () => ({ frameId: newId(), pictureLayerId: newId() })
-  const round: RoundInput = {
+  const round: RoundInput & { designId: string } = {
     brandId: who.brand,
-    designId,
     briefId: `brief-${newId()}`,
     sectionId: newId(),
     frames: [frame(), frame(), frame(), frame()],
@@ -154,6 +156,7 @@ export async function roundOf(who: FlowWorkspace, change: Partial<RoundInput> = 
     mode: 'fast',
     brand: { name: 'Harbour Coffee', colors: ['#14213D', '#FCA311'], fonts: ['Lora'], voice: 'Warm and plain.' },
     ...change,
+    designId: change.designId ?? designId,
   }
   await db.insert(aiBriefs).values({
     id: round.briefId,

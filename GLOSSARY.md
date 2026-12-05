@@ -45,8 +45,24 @@ A person's own records: their name and email, their memberships, invites to thei
 _Avoid_: Profile, user (a user is the person's row; the account is all that is theirs)
 
 **Brand**:
-What a workspace makes work for: a solo user's business, a company's product line or region, or an agency's client. Every design, brand kit and asset belongs to exactly one brand, and a brand is a wall: nothing crosses from one brand to another.
-_Avoid_: Client, customer, project (an agency's clients are brands too, ADR-0013)
+What a workspace makes work for: a solo user's business, a company's product line or region, or an agency's client. Every project, board, design, brand kit and asset belongs to exactly one brand, and a brand is a wall: nothing crosses from one brand to another.
+_Avoid_: Client, customer (an agency's clients are brands too, ADR-0013)
+
+**Project**:
+A campaign or creative folder inside a brand, holding a brief, reference attachments, at most one board and any number of editable designs. A project is optional: loose drafts live outside any project and can move into one later. See ADR-0026.
+_Avoid_: Campaign, workspace, folder (in code)
+
+**Board**:
+The exploration canvas where flat generated takes, reference images, sticky notes, sections and comments live before they become layered ads. A project holds at most one board; a loose board with no project is a draft. See ADR-0026.
+_Avoid_: Moodboard (in code), flow canvas, artboard
+
+**Take**:
+One flat generated image on a board, with its prompt, aspect ratio, history of versions and optional link (`designId`) to the editable design promoted from it via Make editable.
+_Avoid_: Tile, card, candidate, frame (a frame lives in an editable design)
+
+**Draft**:
+A board or design that does not belong to any project (`projectId` is null). It shows in Recents and Drafts and can be moved into a project at any time.
+_Avoid_: Scratchpad, orphan, unfiled
 
 **Brand kit**:
 A brand's logo, colours, fonts, text styles and tone of voice, applied automatically. Its colours, fonts, logo and text styles are exposed to designs as variables, `brand:<token>`: a layer's fill, text colour, font family, picture or text's look bound to one follows the brand, so changing the brand colour, logo or a text style changes every design that uses it. Its colours and fonts are its brand roles (the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body), then the brand's own.

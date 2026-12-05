@@ -6,7 +6,7 @@
 // last is never lost. A socket with more than `unsentBytes` waiting has stopped reading: it is ended
 // at once, with no close frame, which it would not read either.
 import type { VersionAnswer } from '@dazbee/doc/sync'
-import { type ServerMessage, SYNC_LIMITS } from '@dazbee/schema'
+import { type BoardServerMessage, type ServerMessage, SYNC_LIMITS } from '@dazbee/schema'
 
 import type { Data } from './outgoing.ts'
 
@@ -20,7 +20,7 @@ export interface Wire {
 }
 
 export interface Outbox {
-  send(data: Data, message: ServerMessage | VersionAnswer): void
+  send(data: Data, message: ServerMessage | BoardServerMessage | VersionAnswer): void
   /** Sends nothing more and drops what it holds. */
   end(): void
 }

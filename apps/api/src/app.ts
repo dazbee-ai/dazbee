@@ -35,6 +35,8 @@ import { AddingFromUrlBusy, FROM_URL_PER_HOUR } from './assets/from-url.ts'
 import { assetRoutes, uploadRoutes } from './assets/routes.ts'
 import { SvgBusy } from './assets/svg-assets.ts'
 import { UploadLinkRefused } from './assets/upload-links.ts'
+import { BoardRefusal } from './boards/boards.ts'
+import { boardRoutes } from './boards/routes.ts'
 import { InvalidKit } from './brand-kits/brand-kits.ts'
 import { ReadingWebsitesBusy, WEBSITES_PER_HOUR } from './brand-kits/from-website.ts'
 import { brandKitRoutes } from './brand-kits/routes.ts'
@@ -50,6 +52,8 @@ import { InvalidInvite, InviteConflict } from './members/invites.ts'
 import type { InvitesProvider, InvitesProviders } from './members/invites-provider.ts'
 import { MemberRefusal } from './members/members.ts'
 import { memberRoutes } from './members/routes.ts'
+import { ProjectRefusal } from './projects/projects.ts'
+import { projectRoutes } from './projects/routes.ts'
 import { devInviteRoutes, type DevInvitesSettings } from './sign-in/dev-invites.ts'
 import { sessionRefusal } from './sign-in/early-access.ts'
 import { signInRoutes } from './sign-in/routes.ts'
@@ -130,6 +134,8 @@ export function createApp({
   const signedIn = requireSession(sessionOf, sessionRefusal(db, admins))
   const records = new Hono<Env>()
     .route('/', brandRoutes({ db, storage, syncSecret }))
+    .route('/', projectRoutes({ db }))
+    .route('/', boardRoutes({ db, storage, syncSecret }))
     .route('/', versionRoutes({ db, storage }))
     .route('/', assetRoutes({ db, storage, outsideFetch, fromUrlPerHour }))
     .route('/', templateRoutes({ db, storage }))
@@ -161,6 +167,7 @@ export function createApp({
   // A refusal a route lets through answers 400 with its message; any other error is ours.
   app.onError((e, c) => {
     if (e instanceof MemberRefusal) return c.json(error(e.message), e.status)
+    if (e instanceof BoardRefusal || e instanceof ProjectRefusal) return c.json(error(e.message), e.status)
     if (e instanceof StockRefused || e instanceof UploadLinkRefused) return c.json(error(e.message), e.status)
     if (e instanceof InviteConflict) return c.json(error(e.message), 409)
     if (e instanceof SvgBusy) return c.json(error(e.message), 503)

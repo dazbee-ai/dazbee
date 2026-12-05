@@ -1,5 +1,5 @@
 // A brand's designs, always read and written within one workspace.
-import { and, asc, desc, eq } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull } from 'drizzle-orm'
 
 import { createDesignSave, type Db, designs, loadDesignRows, newId } from '@dazbee/db'
 import { firstSaved, storedDesign as readStoredDesign } from '@dazbee/doc/sync'
@@ -12,13 +12,30 @@ import {
   type DesignSummary,
   parseDesign,
   SCHEMA_VERSION,
+  type UpdateDesign,
 } from '@dazbee/schema'
 
+import { hasProject, ProjectRefusal } from '../projects/projects.ts'
+
 export class InvalidContent extends Error {}
+
+export interface ListDesignsFilter {
+  /** Filter to one project, or `null` for loose Draft designs; omit for every design of the brand. */
+  projectId?: string | null
+}
+
+export interface CreateDesignMeta {
+  projectId?: string | null | undefined
+  sourceBoardId?: string | null | undefined
+  sourceTakeId?: string | null | undefined
+}
 
 const summary = {
   id: designs.id,
   brandId: designs.brandId,
+  projectId: designs.projectId,
+  sourceBoardId: designs.sourceBoardId,
+  sourceTakeId: designs.sourceTakeId,
   name: designs.name,
   createdAt: designs.createdAt,
   updatedAt: designs.updatedAt,
@@ -26,6 +43,9 @@ const summary = {
 const toSummary = (row: {
   id: string
   brandId: string
+  projectId: string | null
+  sourceBoardId: string | null
+  sourceTakeId: string | null
   name: string
   createdAt: Date
   updatedAt: Date
@@ -35,11 +55,19 @@ const toSummary = (row: {
 const startingDesign = (designId: string, name: string): DesignInput =>
   blankDesign({ designId, name }, [{ name: 'Feed square', width: BLANK_SIZE.width, height: BLANK_SIZE.height }])
 
-export async function listDesigns(db: Db, workspaceId: string, brandId: string): Promise<DesignSummary[]> {
+export async function listDesigns(
+  db: Db,
+  workspaceId: string,
+  brandId: string,
+  filter: ListDesignsFilter = {},
+): Promise<DesignSummary[]> {
+  const conditions = [eq(designs.workspaceId, workspaceId), eq(designs.brandId, brandId)]
+  if (filter.projectId === null) conditions.push(isNull(designs.projectId))
+  else if (filter.projectId !== undefined) conditions.push(eq(designs.projectId, filter.projectId))
   const rows = await db
     .select(summary)
     .from(designs)
-    .where(and(eq(designs.workspaceId, workspaceId), eq(designs.brandId, brandId)))
+    .where(and(...conditions))
     .orderBy(desc(designs.updatedAt), asc(designs.id))
   return rows.map(toSummary)
 }
@@ -57,6 +85,31 @@ export async function findDesign(
   return row ? toSummary(row) : null
 }
 
+/** Updates a design's name and/or project assignment; null when there is no such design. */
+export async function updateDesign(
+  db: Db,
+  workspaceId: string,
+  brandId: string,
+  designId: string,
+  input: UpdateDesign,
+): Promise<DesignSummary | null> {
+  const patch: Partial<typeof designs.$inferInsert> = {}
+  if (input.name !== undefined) patch.name = input.name
+  if (input.projectId !== undefined) {
+    if (input.projectId !== null && !(await hasProject(db, workspaceId, brandId, input.projectId))) {
+      throw new ProjectRefusal(404, 'No such project')
+    }
+    patch.projectId = input.projectId
+    patch.updatedAt = new Date()
+  }
+  const [row] = await db
+    .update(designs)
+    .set(patch)
+    .where(and(eq(designs.id, designId), eq(designs.workspaceId, workspaceId), eq(designs.brandId, brandId)))
+    .returning(summary)
+  return row ? toSummary(row) : null
+}
+
 /** Renames a design of the brand; null when there is no such design. */
 export async function renameDesign(
   db: Db,
@@ -65,12 +118,7 @@ export async function renameDesign(
   designId: string,
   name: string,
 ): Promise<DesignSummary | null> {
-  const [row] = await db
-    .update(designs)
-    .set({ name })
-    .where(and(eq(designs.id, designId), eq(designs.workspaceId, workspaceId), eq(designs.brandId, brandId)))
-    .returning(summary)
-  return row ? toSummary(row) : null
+  return updateDesign(db, workspaceId, brandId, designId, { name })
 }
 
 /** Deletes a design of the brand and its stored state; false when there is no such design. */
@@ -94,7 +142,12 @@ export async function createDesign(
   brandId: string,
   name: string,
   content?: unknown,
+  meta: CreateDesignMeta = {},
 ): Promise<DesignSummary> {
+  const projectId = meta.projectId ?? null
+  if (projectId !== null && !(await hasProject(db, workspaceId, brandId, projectId))) {
+    throw new ProjectRefusal(404, 'No such project')
+  }
   const id = newId()
   const input = withMeta(content ?? startingDesign(id, name), id, name)
   const parsed = parseDesign(input)
@@ -103,7 +156,16 @@ export async function createDesign(
   return db.transaction(async (tx) => {
     const [row] = await tx
       .insert(designs)
-      .values({ id, workspaceId, brandId, name, schemaVersion: SCHEMA_VERSION })
+      .values({
+        id,
+        workspaceId,
+        brandId,
+        projectId,
+        sourceBoardId: meta.sourceBoardId ?? null,
+        sourceTakeId: meta.sourceTakeId ?? null,
+        name,
+        schemaVersion: SCHEMA_VERSION,
+      })
       .returning(summary)
     if (!row) throw new Error('insert returned no design')
     await createDesignSave(tx, id, saved)

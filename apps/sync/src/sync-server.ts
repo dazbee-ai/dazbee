@@ -5,6 +5,8 @@ import type { HostOptions } from '@dazbee/doc/sync'
 import { SYNC_LIMITS } from '@dazbee/schema'
 
 import { RENEWAL, type Renewal } from './access.ts'
+import { type Boards, openBoards } from './board-host.ts'
+import { type BoardWrittenListener, listenBoardWritten } from './board-written.ts'
 import { serveConnection } from './connection.ts'
 import { type Designs, openDesigns } from './design-host.ts'
 import { connectionRate, LIMITS, type Limits } from './limits.ts'
@@ -32,7 +34,9 @@ export interface OpenSyncServerOptions {
 
 export interface OpenSyncServer {
   designs: Designs
+  boards: Boards
   httpServer: ReturnType<typeof socketShell>['httpServer']
+  /** Opens the socket port, and listens for Boards changed outside the server. */
   listen(): Promise<void>
   /**
    * Takes no new socket, closes every tab (1001: it reconnects), unloads every design with a fold,
@@ -61,8 +65,10 @@ export function openSyncServer(options: OpenSyncServerOptions): OpenSyncServer {
   // One message limit feeds both the WebSocket's frame limit and the core's check.
   const messageBytes = options.host?.limits?.messageBytes ?? SYNC_LIMITS.messageBytes
   const designs = openDesigns({ db: options.db, limits, log, ...(options.host ? { host: options.host } : {}) })
+  const boards = openBoards({ db: options.db, limits, log })
   const connection = {
     designs,
+    boards,
     secret: options.secret,
     limits,
     renewal: options.renewal ?? RENEWAL,
@@ -71,16 +77,22 @@ export function openSyncServer(options: OpenSyncServerOptions): OpenSyncServer {
     open: new Map<string, number>(),
     log,
   }
+  let listener: BoardWrittenListener | undefined
   const sockets = socketShell(options.port, messageBytes + FRAME_ROOM, (socket, request) =>
     serveConnection(socket, request, connection),
   )
   return {
     designs,
+    boards,
     httpServer: sockets.httpServer,
-    listen: sockets.listen,
+    async listen() {
+      listener = await listenBoardWritten(options.db, (boardId) => boards.written(boardId), { log })
+      await sockets.listen()
+    },
     async destroy() {
       sockets.httpServer.close()
-      await designs.closeAll()
+      await listener?.close()
+      await Promise.all([designs.closeAll(), boards.closeAll()])
       sockets.close()
     },
   }

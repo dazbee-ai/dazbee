@@ -270,7 +270,7 @@ async function roundInput(
 }
 
 /** The parts of `kit` a brief uses: the whole kit when it names no picks, and none of it when its kit is off. */
-function kitParts(kit: StoredBrandKit, picks: KitPicks | null | undefined) {
+export function kitParts(kit: StoredBrandKit, picks: KitPicks | null | undefined) {
   if (picks === undefined) return { colors: kit.colors, fonts: kit.fonts, voice: kit.voice, logo: kit.logoAssetId }
   return {
     colors: kit.colors.filter((c) => picks?.colors.includes(c.token)),
@@ -281,7 +281,7 @@ function kitParts(kit: StoredBrandKit, picks: KitPicks | null | undefined) {
 }
 
 /** The brand's design `reference.designId` drawn as a picture of its cover, and the original key it is stored at. */
-async function drawReference(
+export async function drawReference(
   db: Db,
   storage: Storage,
   workspace: string,
@@ -302,7 +302,13 @@ async function drawReference(
  * The workspace originals of the brand's assets `ids`, in order. Refuses an id the brand has no asset of, or one a
  * model can't read (an SVG file); with `strict` off such an asset is left out instead.
  */
-async function pictureKeys(db: Db, workspace: string, brand: string, ids: string[], strict = true): Promise<string[]> {
+export async function pictureKeys(
+  db: Db,
+  workspace: string,
+  brand: string,
+  ids: string[],
+  strict = true,
+): Promise<string[]> {
   if (ids.length === 0) return []
   const rows = await db
     .select({ id: assets.id, sha256: assets.sha256, contentType: assets.contentType })

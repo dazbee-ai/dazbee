@@ -153,11 +153,12 @@ describe('boards and make-editable', () => {
     expect(onlyBoards[0]?.kind).toBe('board')
     expect(BoardSummary.parse(onlyBoards[0]?.item).id).toBe(board.id)
 
-    // Snapshot a Frame from an editable Design back onto the Board as a flat Take.
+    // Snapshot a Frame from an editable Design back onto the Board as a flat Take, into a new named section.
     const snapshotRes = await call('a', 'POST', `/brands/${brand.id}/boards/${board.id}/snapshot`, {
       designId: draftDesign.id,
       frameId: 'f1',
       name: 'Edited snapshot',
+      sectionTitle: 'Snapshots',
     })
     expect(snapshotRes.status).toBe(201)
     const snap = snapshotRes.json as { takeId: string; assetId: string; board: unknown }
@@ -165,6 +166,22 @@ describe('boards and make-editable', () => {
     expect(snappedBoard.content.takes[snap.takeId]?.assetId).toBe(snap.assetId)
     expect(snappedBoard.content.takes[snap.takeId]?.name).toBe('Edited snapshot')
     expect(snappedBoard.content.takes[snap.takeId]?.designId).toBe(draftDesign.id)
+    const snapSectionId = snappedBoard.content.takes[snap.takeId]?.sectionId
+    expect(snapSectionId).toBeTruthy()
+    expect(snapSectionId && snappedBoard.content.sections[snapSectionId]?.title).toBe('Snapshots')
+
+    // Snapshotting the exact same unchanged frame a second time reuses the brand asset (201, never 500) and places into the target section.
+    const snapshotRes2 = await call('a', 'POST', `/brands/${brand.id}/boards/${board.id}/snapshot`, {
+      designId: draftDesign.id,
+      frameId: 'f1',
+      name: 'Edited snapshot 2',
+      sectionId: snapSectionId,
+    })
+    expect(snapshotRes2.status).toBe(201)
+    const snap2 = snapshotRes2.json as { takeId: string; assetId: string; board: unknown }
+    expect(snap2.assetId).toBe(snap.assetId)
+    const snappedBoard2 = OpenedBoard.parse(snap2.board)
+    expect(snappedBoard2.content.takes[snap2.takeId]?.sectionId).toBe(snapSectionId)
 
     // Board sync-token is scoped strictly to the Board (passes verifyBoardSyncToken, fails design verifySyncToken).
     const syncRes = await call('a', 'POST', `/brands/${brand.id}/boards/${board.id}/sync-token`, {})

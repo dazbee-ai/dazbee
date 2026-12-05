@@ -121,6 +121,10 @@ export type StartAiJob = z.infer<typeof StartAiJob>
 export const AiJobStarted = z.object({ job: Id, briefId: Id.nullable() })
 export type AiJobStarted = z.infer<typeof AiJobStarted>
 
+/** Answer to cancelling an AI job: true if it was active and cancelled now, false if already ended. */
+export const AiJobCancelled = z.object({ cancelled: z.boolean() })
+export type AiJobCancelled = z.infer<typeof AiJobCancelled>
+
 /** A job refused before anything was held or written, with why. */
 export const AiJobRefused = ApiError.extend({ refusal: AiJobRefusal })
 export type AiJobRefused = z.infer<typeof AiJobRefused>
@@ -307,6 +311,7 @@ export type BoardSizeTarget = z.infer<typeof BoardSizeTarget>
 
 /** Shared brief fields for a Board round or more-like-this request. */
 const BoardBriefFields = {
+  pageId: Id.optional(),
   sectionId: Id,
   takeIds: z.array(Id).length(4),
   words: z.string().trim().min(1).max(4000),
@@ -344,6 +349,7 @@ export const StartBoardRefine = z.object({
   message: z.string().trim().min(1).max(4000),
   marksAssetId: AssetId.optional(),
   size: AiSize,
+  mode: AiMode.optional(),
 })
 export type StartBoardRefine = z.infer<typeof StartBoardRefine>
 
@@ -352,6 +358,7 @@ export const StartBoardResize = z.object({
   kind: z.literal('resize'),
   takeId: Id,
   pictureAssetId: AssetId,
+  pageId: Id.optional(),
   sectionId: Id,
   sizes: z.array(BoardSizeTarget).min(1).max(20),
 })

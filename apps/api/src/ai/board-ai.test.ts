@@ -168,8 +168,10 @@ describe('board AI flow and make-editable layering', () => {
 
     const afterRefine = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
     expect(afterRefine.content.takes.t1?.assetId).toBe(refinedAsset)
-    expect(afterRefine.content.takes.t1?.versions).toHaveLength(1)
+    expect(afterRefine.content.takes.t1?.versions).toHaveLength(2)
     expect(afterRefine.content.takes.t1?.versions[0]?.assetId).toBe(draftAsset)
+    expect(afterRefine.content.takes.t1?.versions[1]?.assetId).toBe(refinedAsset)
+    expect(afterRefine.content.takes.t1?.versions[1]?.message).toBe('Warmed lighting')
 
     const refines = AiRefineView.array().parse(
       (await ask(team, team.editor, 'GET', `/boards/${board.id}/ai/takes/t1/refines`)).json,
@@ -251,5 +253,144 @@ describe('board AI flow and make-editable layering', () => {
     const after = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${blank.id}`)).json)
     expect(after.content.takes.h1?.state).toBe('ready')
     expect(after.content.takes.h1?.assetId).toBe(arrivedAsset)
+  })
+
+  it('supports board page placement, cancelling an active job, and refining/resizing a non-AI snapshot take', async () => {
+    const team = await addTeam()
+    const snapAsset = await addPicture(team)
+    const boardRes = await ask(team, team.editor, 'POST', '/boards', {
+      name: 'Multi-page Board',
+      content: {
+        pages: {
+          p1: { name: 'Page 1', order: 'a0' },
+          p2: { name: 'Page 2', order: 'a1' },
+        },
+        sections: {},
+        takes: {
+          snap_1: {
+            name: 'Snapshot Take',
+            x: 0,
+            y: 0,
+            width: 1080,
+            height: 1080,
+            order: 'a0',
+            pageId: 'p2',
+            state: 'ready',
+            assetId: snapAsset,
+            versions: [],
+          },
+        },
+        refs: {},
+        notes: {},
+        connectors: {},
+        comments: {},
+      },
+    })
+    expect(boardRes.status).toBe(201)
+    const board = OpenedBoard.parse(boardRes.json)
+
+    // Start a round explicitly on page p2, then cancel it via POST /ai/jobs/:jobId/cancel.
+    const roundRes = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'round',
+      pageId: 'p2',
+      sectionId: 'sec_p2',
+      takeIds: ['p2_t1', 'p2_t2', 'p2_t3', 'p2_t4'],
+      words: 'Second page exploration',
+      pictures: [team.picture],
+      size: { width: 1080, height: 1080 },
+      mode: 'fast',
+    })
+    expect(roundRes.status).toBe(201)
+    const roundJob = AiJobStarted.parse(roundRes.json).job
+    const seeded = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    expect(seeded.content.sections.sec_p2?.pageId).toBe('p2')
+    expect(seeded.content.takes.p2_t1?.pageId).toBe('p2')
+
+    // Complete draft 0 (`p2_t1`) before cancelling: cancel must preserve completed call 0 and only fail unfinished takes.
+    const doneBeforeCancel = await addPicture(team)
+    await makeCall(roundJob, ROUND_CALL.draft(0), { output: madePicture(team, doneBeforeCancel) })
+
+    const cancelRes = await ask(team, team.editor, 'POST', `/ai/jobs/${roundJob}/cancel`)
+    expect(cancelRes.status).toBe(200)
+    expect(cancelRes.json).toEqual({ cancelled: true })
+    // Cancelling an already-cancelled job returns { cancelled: false }; missing job returns 404.
+    expect((await ask(team, team.editor, 'POST', `/ai/jobs/${roundJob}/cancel`)).json).toEqual({ cancelled: false })
+    expect((await ask(team, team.editor, 'POST', '/ai/jobs/nonexistent-job/cancel')).status).toBe(404)
+
+    const afterCancel = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    expect(afterCancel.content.takes.p2_t1?.state).toBe('waiting')
+    expect(afterCancel.content.takes.p2_t2?.state).toBe('failed')
+
+    // Draft 0 that completed before cancel can still be marked written cleanly.
+    expect(
+      (
+        await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/takes/p2_t1/written`, {
+          jobId: roundJob,
+          callIndex: ROUND_CALL.draft(0),
+        })
+      ).status,
+    ).toBe(204)
+    const afterKeepDone = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    expect(afterKeepDone.content.takes.p2_t1?.state).toBe('ready')
+    expect(afterKeepDone.content.takes.p2_t1?.assetId).toBe(doneBeforeCancel)
+
+    // Retrying a cancelled/failed take resets its board state back to 'waiting'.
+    const retryCancelled = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'try-again',
+      takeId: 'p2_t2',
+    })
+    expect(retryCancelled.status).toBe(201)
+    const afterRetry = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    expect(afterRetry.content.takes.p2_t2?.state).toBe('waiting')
+
+    // Refine the non-AI snapshot take with mode: 'precise' and mark it written cleanly.
+    const refineRes = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'refine',
+      takeId: 'snap_1',
+      pictureAssetId: snapAsset,
+      message: 'Sharper studio contrast',
+      size: { width: 1080, height: 1080 },
+      mode: 'precise',
+    })
+    expect(refineRes.status).toBe(201)
+    const refineJob = AiJobStarted.parse(refineRes.json).job
+    const refinedAsset = await addPicture(team)
+    await makeCall(refineJob, REFINE_CALL.plan, {
+      fn: 'refine-plan',
+      output: {
+        kind: 'text',
+        text: 'Sharper contrast',
+        json: { summary: 'Sharper contrast', instruction: 'Boost contrast', pinned_only: false },
+      },
+    })
+    await makeCall(refineJob, REFINE_CALL.edit, { fn: 'refine-edit', output: madePicture(team, refinedAsset) })
+    await endJob(refineJob, 'done')
+
+    expect(
+      (
+        await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/takes/snap_1/written`, {
+          jobId: refineJob,
+          callIndex: REFINE_CALL.edit,
+        })
+      ).status,
+    ).toBe(204)
+
+    const afterSnapRefine = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    expect(afterSnapRefine.content.takes.snap_1?.assetId).toBe(refinedAsset)
+    expect(afterSnapRefine.content.takes.snap_1?.versions).toHaveLength(2)
+    expect(afterSnapRefine.content.takes.snap_1?.versions[1]?.message).toBe('Sharper contrast')
+
+    // Resize the non-AI snapshot take; its resized take inherits pageId 'p2'.
+    const resizeRes = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'resize',
+      takeId: 'snap_1',
+      pictureAssetId: refinedAsset,
+      sectionId: 'sec_snap_sizes',
+      sizes: [{ takeId: 'snap_9x16', width: 1080, height: 1920 }],
+    })
+    expect(resizeRes.status).toBe(201)
+    const afterResize = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    expect(afterResize.content.takes.snap_9x16?.pageId).toBe('p2')
+    expect(afterResize.content.sections.sec_snap_sizes?.pageId).toBe('p2')
   })
 })

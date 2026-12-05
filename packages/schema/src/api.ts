@@ -37,6 +37,36 @@ export const UpdateWorkspace = z.object({
 export type UpdateWorkspace = z.infer<typeof UpdateWorkspace>
 
 /**
+ * Member-facing AI allowance summary for the sidebar usage bar and Settings → Usage: whole percent
+ * used (0..100) and when the earliest live grant resets, never exposing currency or internal costs.
+ */
+export const WorkspaceUsage = z.object({
+  percentUsed: z.number().int().min(0).max(100),
+  resetsAt: z.iso.datetime().nullable(),
+})
+export type WorkspaceUsage = z.infer<typeof WorkspaceUsage>
+
+/** A person's notification preferences, persisted on their account. */
+export const NotificationPreferences = z.object({
+  aiDone: z.boolean(),
+  comments: z.boolean(),
+  invites: z.boolean(),
+})
+export type NotificationPreferences = z.infer<typeof NotificationPreferences>
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  aiDone: true,
+  comments: true,
+  invites: true,
+}
+
+export const UpdateNotificationPreferences = NotificationPreferences.partial().refine(
+  (value) => value.aiDone !== undefined || value.comments !== undefined || value.invites !== undefined,
+  'provide at least one notification preference',
+)
+export type UpdateNotificationPreferences = z.infer<typeof UpdateNotificationPreferences>
+
+/**
  * The signed-in person: their id, name and email, the workspaces they are a member of, by name, with their role
  * in each and whether they are limited to some of its brands there, and the workspace to open: the one used
  * last, else the first joined, else null when there is none.

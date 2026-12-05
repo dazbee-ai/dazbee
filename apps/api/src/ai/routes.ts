@@ -12,6 +12,7 @@ import {
   AiEstimateQuery,
   AiFinishHolder,
   AiFrameWritten,
+  type AiJobCancelled,
   type AiJobRefusal,
   type AiJobRefused,
   type AiJobStarted,
@@ -25,7 +26,7 @@ import { findBoard } from '../boards/boards.ts'
 import { body, type Env, error, issuesOf, requireWriter } from '../http.ts'
 import { findDesign } from '../workspace/designs.ts'
 import { designAi, designsWorking, frameRefines, markWritten, type Written } from './ai-frames.ts'
-import { boardAi, boardsWorking, markTakeWritten, takeRefines } from './board-ai.ts'
+import { boardAi, boardsWorking, cancelBrandAiJob, markTakeWritten, takeRefines } from './board-ai.ts'
 import { startBoardFlowJob } from './board-flow.ts'
 import { claimFinish, endFinish, type FinishRefusal, layeringFile } from './finish-lease.ts'
 import { startFlowJob } from './flow.ts'
@@ -131,6 +132,18 @@ export function aiRoutes({
     if (input instanceof Response) return input
     const ended = await endFinish(db, jobOf(c), input.holder)
     return ended === 'ended' ? c.body(null, 204) : finishRefused(c, ended)
+  })
+
+  app.post(`${JOB}/cancel`, requireWriter, async (c) => {
+    const { workspaceId } = c.var.membership
+    const result = await cancelBrandAiJob(
+      db,
+      workspaceId,
+      c.var.brand.id,
+      c.req.param('jobId') ?? '',
+      { userId: c.var.session.userId, workspaceId },
+    )
+    return result ? c.json(result satisfies AiJobCancelled) : c.json(error('No such job'), 404)
   })
 
   app.get(`${JOB}/files/:index`, requireWriter, async (c) => {

@@ -42,6 +42,21 @@ export async function loadBoardRows(db: Db, boardId: string): Promise<BoardRows 
   return raw && parseBoardRows(raw)
 }
 
+/**
+ * Reads and parses a Board's stored sync rows on an existing `Db` or `Tx` without taking a row lock,
+ * for read-only validation inside an already-open transaction.
+ */
+export async function peekBoardRows(db: Db | Tx, boardId: string): Promise<BoardRows | null> {
+  const [save] = await db.select().from(boardSaves).where(eq(boardSaves.boardId, boardId))
+  if (!save) return null
+  const bodies = await db
+    .select({ body: boardJournal.body })
+    .from(boardJournal)
+    .where(eq(boardJournal.boardId, boardId))
+    .orderBy(boardJournal.entry)
+  return parseBoardRows({ save, bodies: bodies.map((b) => b.body) })
+}
+
 /** Reads a Board's folded save and journal in one `REPEATABLE READ` transaction. */
 export async function readBoardRows(
   db: Db,

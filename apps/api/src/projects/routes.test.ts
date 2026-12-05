@@ -1,9 +1,16 @@
 // The project routes and their 1-board-per-project lifecycle, against Postgres.
 import { describe, expect, it } from 'vitest'
 
-import { BoardSummary, DesignSummary, OpenedBoard, ProjectSummary } from '@dazbee/schema'
+import {
+  BoardSummary,
+  DesignSummary,
+  NotificationPreferences,
+  OpenedBoard,
+  ProjectSummary,
+  WorkspaceUsage,
+} from '@dazbee/schema'
 
-import { brand, call, otherBrand } from '../test-api.ts'
+import { app, brand, call, otherBrand, requestOf } from '../test-api.ts'
 
 describe('projects', () => {
   it('creates, lists, updates and deletes a project scoped to its brand', async () => {
@@ -43,11 +50,16 @@ describe('projects', () => {
     expect(updated.status).toBe(200)
     expect(ProjectSummary.parse(updated.json).brief).toBe('Updated brief')
 
-    // Opening the project's single Board lazily creates it once, and subsequent calls return the same Board.
+    // Reviewers get 404 when no Board exists yet instead of triggering a lazy Board insert.
+    expect((await call('r', 'GET', `/brands/${brand.id}/projects/${project.id}/board`)).status).toBe(404)
+
+    // Opening the project's single Board as a writer lazily creates it once, and subsequent calls return the same Board.
     const board1 = OpenedBoard.parse((await call('a', 'GET', `/brands/${brand.id}/projects/${project.id}/board`)).json)
     const board2 = OpenedBoard.parse((await call('a', 'GET', `/brands/${brand.id}/projects/${project.id}/board`)).json)
     expect(board1.id).toBe(board2.id)
     expect(board1.projectId).toBe(project.id)
+    // Once created, Reviewers can open the existing Board.
+    expect((await call('r', 'GET', `/brands/${brand.id}/projects/${project.id}/board`)).status).toBe(200)
 
     // Populating a ready Take on the project's Board surfaces its asset in ProjectSummary.previewAssetIds.
     await call('a', 'PATCH', `/brands/${brand.id}/boards/${board1.id}`, {
@@ -84,6 +96,28 @@ describe('projects', () => {
     expect(reloaded.designCount).toBe(1)
     expect(reloaded.previewAssetIds).toEqual(['asset_proj_preview'])
 
+    // Archiving hides the project from the default active list, surfaces it under ?archived=true and ?archived=all, and keeps direct GET working.
+    const archived = ProjectSummary.parse(
+      (await call('a', 'PATCH', `/brands/${brand.id}/projects/${project.id}`, { archived: true })).json,
+    )
+    expect(archived.archivedAt).not.toBeNull()
+    const activeList = ProjectSummary.array().parse((await call('a', 'GET', `/brands/${brand.id}/projects`)).json)
+    expect(activeList.some((p) => p.id === project.id)).toBe(false)
+    const archivedList = ProjectSummary.array().parse(
+      (await call('a', 'GET', `/brands/${brand.id}/projects?archived=true`)).json,
+    )
+    expect(archivedList.some((p) => p.id === project.id)).toBe(true)
+    const allList = ProjectSummary.array().parse(
+      (await call('a', 'GET', `/brands/${brand.id}/projects?archived=all`)).json,
+    )
+    expect(allList.some((p) => p.id === project.id)).toBe(true)
+    expect((await call('a', 'GET', `/brands/${brand.id}/projects/${project.id}`)).status).toBe(200)
+
+    const unarchived = ProjectSummary.parse(
+      (await call('a', 'PATCH', `/brands/${brand.id}/projects/${project.id}`, { archived: false })).json,
+    )
+    expect(unarchived.archivedAt).toBeNull()
+
     // Deleting the project leaves the board and design intact as loose drafts (`projectId: null`).
     expect((await call('a', 'DELETE', `/brands/${brand.id}/projects/${project.id}`)).status).toBe(204)
     expect((await call('a', 'GET', `/brands/${brand.id}/projects/${project.id}`)).status).toBe(404)
@@ -97,5 +131,26 @@ describe('projects', () => {
     // Clean up.
     await call('a', 'DELETE', `/brands/${brand.id}/boards/${board1.id}`)
     await call('a', 'DELETE', `/brands/${brand.id}/designs/${design.id}`)
+  })
+
+  it('serves member-facing workspace usage percentage and persists user notification preferences', async () => {
+    const usage = WorkspaceUsage.parse((await call('r', 'GET', '/usage')).json)
+    expect(usage.percentUsed).toBeGreaterThanOrEqual(0)
+    expect(usage.percentUsed).toBeLessThanOrEqual(100)
+
+    const initialPrefs = NotificationPreferences.parse((await requestOf(app, 'a', 'GET', '/me/preferences')).json)
+    expect(initialPrefs).toEqual({ aiDone: true, comments: true, invites: true })
+
+    const updatedPrefs = NotificationPreferences.parse(
+      (await requestOf(app, 'a', 'PATCH', '/me/preferences', { comments: false })).json,
+    )
+    expect(updatedPrefs).toEqual({ aiDone: true, comments: false, invites: true })
+
+    const reloadedPrefs = NotificationPreferences.parse((await requestOf(app, 'a', 'GET', '/me/preferences')).json)
+    expect(reloadedPrefs).toEqual({ aiDone: true, comments: false, invites: true })
+    expect((await requestOf(app, 'a', 'PATCH', '/me/preferences', {})).status).toBe(400)
+
+    // Restore defaults so other tests see clean state.
+    await requestOf(app, 'a', 'PATCH', '/me/preferences', { comments: true })
   })
 })

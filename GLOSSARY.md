@@ -53,8 +53,12 @@ A campaign or creative folder inside a brand, holding a brief, reference attachm
 _Avoid_: Campaign, workspace, folder (in code)
 
 **Board**:
-The exploration canvas where flat generated takes, reference images, sticky notes, sections and comments live before they become layered ads. A project holds at most one board; a loose board with no project is a draft. See ADR-0026.
+The exploration canvas organized into one or more board pages where flat generated takes, reference images, sticky notes, sections and comments live before they become layered ads. A project holds at most one board; a loose board with no project is a draft. See ADR-0026.
 _Avoid_: Moodboard (in code), flow canvas, artboard
+
+**Board page**:
+One infinite space of a board, holding its own sections, takes, reference pictures, sticky notes, connectors and comments. A board always keeps at least one page, switched from the bottom Pages pill and floating Pages panel. See ADR-0026.
+_Avoid_: Tab, sheet, sub-board
 
 **Take**:
 One flat generated image on a board, with its prompt, aspect ratio, history of versions and optional link (`designId`) to the editable design promoted from it via Make editable.

@@ -4,12 +4,14 @@
 import { z } from 'zod'
 
 import { DesignSummary, RecordId } from './api.ts'
-import { AssetId, FractionalIndex, Id } from './primitives.ts'
+import { AssetId, byCodeUnits, FractionalIndex, Id } from './primitives.ts'
 import { MAX_SECTION_TITLE } from './sections.ts'
 import { Member } from './sync.ts'
 
 export const BoardId = RecordId
 export type BoardId = z.infer<typeof BoardId>
+export const BoardPageId = Id
+export type BoardPageId = z.infer<typeof BoardPageId>
 export const TakeId = Id
 export type TakeId = z.infer<typeof TakeId>
 export const BoardRefId = Id
@@ -22,6 +24,20 @@ export const BoardConnectorId = Id
 export type BoardConnectorId = z.infer<typeof BoardConnectorId>
 export const BoardCommentId = Id
 export type BoardCommentId = z.infer<typeof BoardCommentId>
+
+/** The default page id seeded on every newly created Board. */
+export const DEFAULT_BOARD_PAGE_ID: BoardPageId = 'p1'
+
+/** One page of a Board: its name and fractional order among the Board's pages. */
+export const BoardPage = z.object({
+  name: z
+    .string()
+    .min(1)
+    .max(120)
+    .refine((name) => name === name.trim(), 'a page name has no space at either end'),
+  order: FractionalIndex,
+})
+export type BoardPage = z.infer<typeof BoardPage>
 
 /** The states a Take's generation passes through on the Board. */
 export const TAKE_STATES = ['waiting', 'running', 'ready', 'failed'] as const
@@ -44,6 +60,8 @@ export const BoardTake = z.object({
   width: z.number().int().positive().max(8192),
   height: z.number().int().positive().max(8192),
   order: FractionalIndex,
+  /** The Board page holding this Take; omitted on legacy Boards, where it defaults to the first page. */
+  pageId: BoardPageId.optional(),
   sectionId: BoardSectionId.optional(),
   state: TakeState.default('ready'),
   /** Current picture's asset id; omitted while waiting or failed. */
@@ -66,6 +84,7 @@ export const BoardRef = z.object({
   height: z.number().int().positive().max(8192),
   order: FractionalIndex,
   assetId: AssetId,
+  pageId: BoardPageId.optional(),
   sectionId: BoardSectionId.optional(),
 })
 export type BoardRef = z.infer<typeof BoardRef>
@@ -79,6 +98,7 @@ export const BoardNote = z.object({
   order: FractionalIndex,
   text: z.string().max(4000),
   author: z.string().max(120).optional(),
+  pageId: BoardPageId.optional(),
   sectionId: BoardSectionId.optional(),
 })
 export type BoardNote = z.infer<typeof BoardNote>
@@ -91,6 +111,7 @@ export const BoardSection = z.object({
     .max(MAX_SECTION_TITLE)
     .refine((title) => title === title.trim(), 'a section title has no space at either end'),
   order: FractionalIndex,
+  pageId: BoardPageId.optional(),
 })
 export type BoardSection = z.infer<typeof BoardSection>
 
@@ -99,13 +120,17 @@ export const BoardConnector = z.object({
   from: Id,
   to: Id,
   order: FractionalIndex,
+  pageId: BoardPageId.optional(),
 })
 export type BoardConnector = z.infer<typeof BoardConnector>
 
-/** A pinned comment on the Board. */
+/** A pinned comment or threaded reply on the Board. */
 export const BoardComment = z.object({
   x: z.number(),
   y: z.number(),
+  pageId: BoardPageId.optional(),
+  /** Parent comment id when this comment is a reply in a thread. */
+  parentId: BoardCommentId.optional(),
   targetId: Id.optional(),
   author: z.string().max(120),
   text: z.string().min(1).max(4000),
@@ -114,8 +139,9 @@ export const BoardComment = z.object({
 })
 export type BoardComment = z.infer<typeof BoardComment>
 
-/** Everything a Board stores: flat exploration items, sections, connectors and comments. */
+/** Everything a Board stores: pages, flat exploration items, sections, connectors and comments. */
 export const BoardContent = z.object({
+  pages: z.record(BoardPageId, BoardPage).optional().default({}),
   sections: z.record(BoardSectionId, BoardSection).default({}),
   takes: z.record(TakeId, BoardTake).default({}),
   refs: z.record(BoardRefId, BoardRef).default({}),
@@ -183,6 +209,9 @@ export const BoardSnapshotFromDesign = z.object({
   designId: RecordId,
   frameId: Id,
   name: z.string().trim().min(1).max(120).optional(),
+  pageId: BoardPageId.optional(),
+  sectionId: BoardSectionId.optional(),
+  sectionTitle: z.string().trim().min(1).max(MAX_SECTION_TITLE).optional(),
 })
 export type BoardSnapshotFromDesign = z.infer<typeof BoardSnapshotFromDesign>
 
@@ -200,9 +229,34 @@ export const RecentItem = z.discriminatedUnion('kind', [
 ])
 export type RecentItem = z.infer<typeof RecentItem>
 
-/** An empty Board document. */
+/** An empty Board document seeded with Page 1. */
 export function blankBoardContent(): BoardContent {
-  return { sections: {}, takes: {}, refs: {}, notes: {}, connectors: {}, comments: {} }
+  return {
+    pages: { [DEFAULT_BOARD_PAGE_ID]: { name: 'Page 1', order: 'a0' } },
+    sections: {},
+    takes: {},
+    refs: {},
+    notes: {},
+    connectors: {},
+    comments: {},
+  }
+}
+
+/**
+ * The Board's pages in fractional-index order (tie-broken by id). For legacy Boards with an empty
+ * `pages` map, returns a synthetic Page 1 entry so callers always have at least one page.
+ */
+export function orderedBoardPages(content: Pick<BoardContent, 'pages'>): { id: BoardPageId; page: BoardPage }[] {
+  const entries = Object.entries(content.pages ?? {})
+  if (entries.length === 0) return [{ id: DEFAULT_BOARD_PAGE_ID, page: { name: 'Page 1', order: 'a0' } }]
+  return entries
+    .sort(([idA, a], [idB, b]) => byCodeUnits(a.order, b.order) || byCodeUnits(idA, idB))
+    .map(([id, page]) => ({ id, page }))
+}
+
+/** The first ordered page id of `content`, or `DEFAULT_BOARD_PAGE_ID` when `pages` is empty. */
+export function defaultBoardPageId(content: Pick<BoardContent, 'pages'>): BoardPageId {
+  return orderedBoardPages(content)[0]?.id ?? DEFAULT_BOARD_PAGE_ID
 }
 
 /** Validates untrusted JSON as a BoardContent record. */

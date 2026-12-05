@@ -127,6 +127,7 @@ export const RefineInput = FlowJob.extend({
   message: z.string().trim().min(1).max(4000),
   marksKey: PictureKey.optional(),
   size: AiSize,
+  mode: AiMode.optional(),
 })
 export type RefineInput = z.infer<typeof RefineInput>
 

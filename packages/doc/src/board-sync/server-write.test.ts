@@ -91,4 +91,15 @@ describe('boardChanges', () => {
       { op: 'delete', part: 'section', id: 's1' },
     ])
   })
+
+  it('diffs board pages cleanly', () => {
+    const before = blankBoardContent()
+    const after: BoardContent = {
+      ...before,
+      pages: { ...before.pages, p2: { name: 'Moodboard', order: 'a1' } },
+    }
+    expect(boardChanges(before, after)).toEqual([
+      { op: 'create', part: 'page', id: 'p2', record: { name: 'Moodboard', order: 'a1' } },
+    ])
+  })
 })

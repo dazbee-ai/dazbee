@@ -1,6 +1,6 @@
-// A Board's synced state (ADR-0026): copy-on-write overlay over the six flat record maps of
-// `BoardContent` (`sections`, `takes`, `refs`, `notes`, `connectors`, `comments`), schema checks,
-// size accounting, and journal replay.
+// A Board's synced state (ADR-0026): copy-on-write overlay over the seven flat record maps of
+// `BoardContent` (`pages`, `sections`, `takes`, `refs`, `notes`, `connectors`, `comments`),
+// schema checks, size accounting, and journal replay.
 import {
   BOARD_SYNC_LIMITS,
   type BoardChange,
@@ -9,6 +9,7 @@ import {
   type BoardContent,
   type BoardEntry,
   BoardNote,
+  BoardPage,
   BoardPart,
   type BoardRecords,
   BoardRef,
@@ -45,6 +46,7 @@ export class BoardChangeRejected extends Error {
 export const BOARD_PARTS: readonly BoardPart[] = BoardPart.options
 
 export const BOARD_RECORDS_OF: Readonly<Record<BoardPart, keyof BoardContent>> = {
+  page: 'pages',
   section: 'sections',
   take: 'takes',
   ref: 'refs',
@@ -54,6 +56,7 @@ export const BOARD_RECORDS_OF: Readonly<Record<BoardPart, keyof BoardContent>> =
 }
 
 const BOARD_PARSERS = {
+  page: BoardPage,
   section: BoardSection,
   take: BoardTake,
   ref: BoardRef,
@@ -63,6 +66,7 @@ const BOARD_PARSERS = {
 } as const
 
 const BOARD_PART_CAPS: Readonly<Record<BoardPart, number>> = {
+  page: BOARD_SYNC_LIMITS.pages,
   take: BOARD_SYNC_LIMITS.takes,
   ref: BOARD_SYNC_LIMITS.refs,
   note: BOARD_SYNC_LIMITS.notes,
@@ -72,6 +76,7 @@ const BOARD_PART_CAPS: Readonly<Record<BoardPart, number>> = {
 }
 
 const BOARD_KEYS: Readonly<Record<BoardPart, ReadonlySet<string>>> = {
+  page: new Set(Object.keys(BoardPage.shape)),
   section: new Set(Object.keys(BoardSection.shape)),
   take: new Set(Object.keys(BoardTake.shape)),
   ref: new Set(Object.keys(BoardRef.shape)),
@@ -90,6 +95,7 @@ export class BoardState {
   private constructor(base?: BoardState) {
     this.#base = base
     this.#records = {
+      page: new Map(),
       section: new Map(),
       take: new Map(),
       ref: new Map(),
@@ -97,7 +103,9 @@ export class BoardState {
       connector: new Map(),
       comment: new Map(),
     }
-    this.#counts = base ? { ...base.#counts } : { section: 0, take: 0, ref: 0, note: 0, connector: 0, comment: 0 }
+    this.#counts = base
+      ? { ...base.#counts }
+      : { page: 0, section: 0, take: 0, ref: 0, note: 0, connector: 0, comment: 0 }
   }
 
   static fromRecords(records: BoardRecords): BoardState {
@@ -203,6 +211,7 @@ export class BoardState {
 
   toContent(): BoardContent {
     const out: Record<string, Record<string, BoardRec>> = {
+      pages: {},
       sections: {},
       takes: {},
       refs: {},
@@ -224,6 +233,7 @@ export class BoardState {
   size(): BoardSize {
     const content = this.toContent()
     return {
+      pages: this.#counts.page,
       takes: this.#counts.take,
       refs: this.#counts.ref,
       notes: this.#counts.note,
@@ -251,6 +261,7 @@ export function validateBoardChangeSet(
   after: BoardState,
   touched: ReadonlyMap<string, { part: BoardPart; id: string }>,
   limits: {
+    pages: number
     takes: number
     refs: number
     notes: number
@@ -260,8 +271,14 @@ export function validateBoardChangeSet(
     bytes: number
   },
 ): { reason: RejectReason; words: string } | undefined {
+  let touchedPage = false
+  const deletedPages = new Set<string>()
   for (const { part, id } of touched.values()) {
     const rec = after.get(part, id)
+    if (part === 'page') {
+      touchedPage = true
+      if (!rec) deletedPages.add(id)
+    }
     if (!rec) continue
     const parsed = BOARD_PARSERS[part].safeParse(rec)
     if (!parsed.success) {
@@ -269,9 +286,30 @@ export function validateBoardChangeSet(
       const at = issue?.path.length ? `${issue.path.join('.')}: ` : ''
       return { reason: 'invalidRecord', words: `${part} ${id}: ${at}${issue?.message ?? 'invalid'}` }
     }
+    if (part !== 'page' && after.count('page') > 0 && rec.pageId !== undefined) {
+      const pageId = String(rec.pageId)
+      if (!after.get('page', pageId)) {
+        return { reason: 'structure', words: `${part} ${id} names missing page ${pageId}` }
+      }
+    }
+  }
+  if (touchedPage && after.count('page') === 0) {
+    return { reason: 'structure', words: 'a board keeps at least one page' }
+  }
+  if (deletedPages.size > 0) {
+    for (const part of BOARD_PARTS) {
+      if (part === 'page') continue
+      for (const id of after.ids(part)) {
+        const rec = after.get(part, id)
+        if (rec?.pageId !== undefined && deletedPages.has(String(rec.pageId))) {
+          return { reason: 'structure', words: `page ${String(rec.pageId)} still holds ${part} ${id}` }
+        }
+      }
+    }
   }
   const size = after.size()
   const maxes: [BoardPart, number, number][] = [
+    ['page', size.pages, limits.pages],
     ['take', size.takes, limits.takes],
     ['ref', size.refs, limits.refs],
     ['note', size.notes, limits.notes],
@@ -295,6 +333,7 @@ export function boardCapIssue(
     return { reason: 'tooManyChanges', words: `${changes.length} changes, past ${maxChanges}` }
   }
   const counts: Record<BoardPart, Set<string>> = {
+    page: new Set(),
     section: new Set(),
     take: new Set(),
     ref: new Set(),

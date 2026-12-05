@@ -20,6 +20,7 @@ import {
   type BoardContent,
   type BoardSummary,
   type CreateBoard,
+  DEFAULT_BOARD_PAGE_ID,
   type Member,
   type OpenedBoard,
   parseBoardContent,
@@ -161,7 +162,10 @@ export async function createBoard(
   if (input.content !== undefined) {
     const parsed = parseBoardContent(input.content)
     if (!parsed.success) throw new BoardRefusal(400, parsed.errors.slice(0, 5).join('; '))
-    content = parsed.content
+    content =
+      Object.keys(parsed.content.pages).length > 0
+        ? parsed.content
+        : { ...parsed.content, pages: { [DEFAULT_BOARD_PAGE_ID]: { name: 'Page 1', order: 'a0' } } }
   }
   const id = newId()
   const saved = firstBoardSaved(content, newId())
@@ -237,7 +241,10 @@ export async function updateBoard(
       await tx.update(boards).set(patch).where(eq(boards.id, boardId))
       if (content !== undefined) {
         const replacement = content
-        await writeBoard(tx, boardId, member, () => replacement)
+        await writeBoard(tx, boardId, member, (current) => ({
+          ...replacement,
+          pages: Object.keys(replacement.pages).length > 0 ? replacement.pages : current.pages,
+        }))
       }
       return true
     })
@@ -286,7 +293,8 @@ export function toOpened(row: BoardRow): OpenedBoard {
   return { ...toSummary(row), content: row.content }
 }
 
-async function findBoardByProject(
+/** Returns the Project's single Board if it already exists, or null without creating one. */
+export async function findBoardByProject(
   db: Db,
   workspaceId: string,
   brandId: string,

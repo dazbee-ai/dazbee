@@ -3,7 +3,7 @@
 // drag previews, role enforcement, catch-up log, and fenced Postgres journaling as Designs.
 import { z } from 'zod'
 
-import type { BoardContent } from './board.ts'
+import { type BoardContent, BoardPageId } from './board.ts'
 import { isRecord } from './json.ts'
 import { Id } from './primitives.ts'
 import {
@@ -24,6 +24,7 @@ export const BOARD_PARAM = 'board'
 
 /** Record count and byte limits of one synced Board. */
 export const BOARD_SYNC_LIMITS = {
+  pages: 100,
   takes: 2_000,
   refs: 2_000,
   notes: 2_000,
@@ -48,8 +49,8 @@ export const BOARD_SYNC_LIMITS = {
   foldBytes: SYNC_LIMITS.foldBytes,
 } as const
 
-/** The six record parts of a Board: flat maps on `BoardContent`. */
-export const BoardPart = z.enum(['take', 'ref', 'note', 'section', 'connector', 'comment'])
+/** The seven record parts of a Board: flat maps on `BoardContent`. */
+export const BoardPart = z.enum(['page', 'take', 'ref', 'note', 'section', 'connector', 'comment'])
 export type BoardPart = z.infer<typeof BoardPart>
 
 /** A record's id on the wire. */
@@ -85,10 +86,11 @@ export const BoardPreviewChange = z.union([
 ])
 export type BoardPreviewChange = z.infer<typeof BoardPreviewChange>
 
-/** A tab's live pointer, selected item ids, and optional agent note on a Board. */
+/** A tab's live pointer, selected item ids, active Board page, and optional agent note on a Board. */
 export const BoardPresence = z.strictObject({
   pointer: z.tuple([z.number(), z.number()]).nullable(),
   selection: Id.array().max(PRESENCE_SELECTION),
+  pageId: BoardPageId.optional(),
   note: z.string().max(PRESENCE_NOTE).optional(),
 })
 export type BoardPresence = z.infer<typeof BoardPresence>
@@ -132,6 +134,7 @@ export type BoardAccepted = z.infer<typeof BoardAccepted>
 
 /** A Board's record counts and JSON size against its limits. */
 export interface BoardSize {
+  pages: number
   takes: number
   refs: number
   notes: number
@@ -159,6 +162,7 @@ export type BoardServerMessage =
       catchUp: BoardCatchUp
       presence: true
       presenceNote: true
+      presencePage: true
     }
   | ({ type: 'accepted'; size: BoardSize } & BoardAccepted)
   | { type: 'reject'; changeSetId: number; reason: RejectReason }
@@ -173,6 +177,7 @@ export type BoardServerMessage =
 
 /** A Board's raw records as stored in `board_saves`. */
 export const BoardRecords = z.strictObject({
+  pages: z.record(z.string(), z.unknown()).optional().default({}),
   sections: z.record(z.string(), z.unknown()),
   takes: z.record(z.string(), z.unknown()),
   refs: z.record(z.string(), z.unknown()),

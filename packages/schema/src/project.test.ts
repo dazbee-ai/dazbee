@@ -17,6 +17,7 @@ describe('ProjectSummary', () => {
     })
     expect(parsed.boardId).toBeNull()
     expect(parsed.designCount).toBe(2)
+    expect(parsed.archivedAt).toBeNull()
   })
 })
 
@@ -35,8 +36,9 @@ describe('CreateProject', () => {
 })
 
 describe('UpdateProject', () => {
-  it('requires at least one field', () => {
+  it('requires at least one field and accepts archived toggle', () => {
     expect(UpdateProject.safeParse({}).success).toBe(false)
     expect(UpdateProject.safeParse({ brief: 'Updated' }).success).toBe(true)
+    expect(UpdateProject.safeParse({ archived: true }).success).toBe(true)
   })
 })

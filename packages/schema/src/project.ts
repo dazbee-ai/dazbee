@@ -24,6 +24,8 @@ export const ProjectSummary = z.object({
   designCount: z.number().int().nonnegative(),
   /** Up to 4 preview asset ids from the project's Board for Project cards on Home. */
   previewAssetIds: z.array(AssetId).max(4).default([]),
+  /** When the project was archived, or null while active. */
+  archivedAt: z.iso.datetime().nullable().default(null),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 })
@@ -41,9 +43,14 @@ export const UpdateProject = z
     name: z.string().trim().min(1).max(120).optional(),
     brief: z.string().max(MAX_PROJECT_BRIEF).optional(),
     attachmentAssetIds: z.array(AssetId).max(MAX_PROJECT_ATTACHMENTS).optional(),
+    archived: z.boolean().optional(),
   })
   .refine(
-    (value) => value.name !== undefined || value.brief !== undefined || value.attachmentAssetIds !== undefined,
+    (value) =>
+      value.name !== undefined ||
+      value.brief !== undefined ||
+      value.attachmentAssetIds !== undefined ||
+      value.archived !== undefined,
     'provide at least one field to update',
   )
 export type UpdateProject = z.infer<typeof UpdateProject>

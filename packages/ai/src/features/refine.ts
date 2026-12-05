@@ -37,6 +37,7 @@ export const refine: AiFeatureDef<RefineInput, { marked: string | undefined }> =
       },
     ],
   ],
+  mode: (_db, _workspace, input) => input.mode ?? null,
   async load(on, input) {
     if (!input.marksKey) return { loaded: { marked: undefined } }
     const marked = await drawMarks(await on.files.read(input.pictureKey), await on.files.read(input.marksKey))

@@ -2,17 +2,20 @@
 // refine history, marking arrived pictures written into `boards.content`, and shared take-state guards.
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 
-import { readJobs } from '@dazbee/ai'
-import { aiBoardRefines, aiBoardTakes, aiBriefs, aiJobs, assets, boards, type Db, type Tx } from '@dazbee/db'
+import { cancelJob, readJobs } from '@dazbee/ai'
+import { aiBoardRefines, aiBoardTakes, aiBriefs, aiJobs, assets, boards, type Db, peekBoardRows, type Tx } from '@dazbee/db'
+import { storedBoard } from '@dazbee/doc/board-sync'
 import {
   type AiBoardTakeView,
   type AiBriefView,
   type AiCallView,
   type AiFrameState,
   type AiFrameWritten,
+  type AiJobCancelled,
   type AiJobView,
   type AiRefineView,
   type BoardAi,
+  type BoardContent,
   type BoardWorking,
   briefTitle,
   type Member,
@@ -139,7 +142,7 @@ export async function takeRefines(
 export async function markTakeWritten(
   db: Db,
   workspace: string,
-  brand: string,
+  _brand: string,
   boardId: string,
   takeId: string,
   member: Member,
@@ -151,9 +154,8 @@ export async function markTakeWritten(
       .from(aiBoardTakes)
       .where(and(eq(aiBoardTakes.boardId, boardId), eq(aiBoardTakes.takeId, takeId)))
       .for('update')
-    if (!row) return 'no-frame'
     const [job] = await readJobs(tx, workspace, [written.jobId])
-    if (row.jobId === written.jobId && row.callIndex === written.callIndex) {
+    if (row && row.jobId === written.jobId && row.callIndex === written.callIndex) {
       if (row.state !== 'waiting') return 'written'
       const asset = job && madePicture(job.calls, written.callIndex)
       if (!asset) return 'not-made'
@@ -174,19 +176,91 @@ export async function markTakeWritten(
           eq(aiBoardRefines.jobId, written.jobId),
         ),
       )
-    if (!refine || !job || written.callIndex !== REFINE_CALL.edit) return 'not-its-call'
+      .for('update')
+    if (!refine) return row ? 'not-its-call' : 'no-frame'
+    if (!job || written.callIndex !== REFINE_CALL.edit) return 'not-its-call'
     if (refine.resultAssetId) return 'written'
     const asset = madePicture(job.calls, REFINE_CALL.edit)
     if (!asset) return 'not-made'
     const summary = refineSummary(job)
     await tx.update(aiBoardRefines).set({ resultAssetId: asset, summary }).where(eq(aiBoardRefines.id, refine.id))
-    await tx
-      .update(aiBoardTakes)
-      .set({ assetId: asset, updatedAt: new Date() })
-      .where(and(eq(aiBoardTakes.boardId, boardId), eq(aiBoardTakes.takeId, takeId)))
+    if (row) {
+      await tx
+        .update(aiBoardTakes)
+        .set({ assetId: asset, updatedAt: new Date() })
+        .where(and(eq(aiBoardTakes.boardId, boardId), eq(aiBoardTakes.takeId, takeId)))
+    }
     await stampBoardTakeAsset(tx, boardId, member, { takeId, assetId: asset, isRefine: true, summary })
     return 'written'
   })
+}
+
+/**
+ * Cancels an active AI job belonging to `(workspace, brand)` and marks any unfinished waiting
+ * Board takes of that job as failed so the Board stops showing spinners (preserving calls whose
+ * pictures already completed in `callOutputs`); returns null if no such job exists in that brand.
+ */
+export async function cancelBrandAiJob(
+  db: Db,
+  workspace: string,
+  brand: string,
+  jobId: string,
+  member: Member,
+): Promise<AiJobCancelled | null> {
+  const [row] = await db
+    .select({ id: aiJobs.id, input: aiJobs.input, state: aiJobs.state })
+    .from(aiJobs)
+    .where(and(eq(aiJobs.id, jobId), eq(aiJobs.workspaceId, workspace)))
+    .limit(1)
+  const inputBrand = (row?.input as { brandId?: unknown } | null | undefined)?.brandId
+  if (!row || inputBrand !== brand) return null
+
+  const cancelled = await cancelJob(db, workspace, jobId)
+  // Reconcile pending takes both when just cancelled and when retrying after a prior cancelled job.
+  if (!cancelled && row.state !== 'cancelled') return { cancelled: false }
+
+  await db.transaction(async (tx) => {
+    const [jobRow] = await tx
+      .select({ callOutputs: aiJobs.callOutputs })
+      .from(aiJobs)
+      .where(and(eq(aiJobs.id, jobId), eq(aiJobs.workspaceId, workspace)))
+      .limit(1)
+    const doneOutputs = jobRow?.callOutputs ?? {}
+    const waitingTakes = await tx
+      .select({ boardId: aiBoardTakes.boardId, takeId: aiBoardTakes.takeId, callIndex: aiBoardTakes.callIndex })
+      .from(aiBoardTakes)
+      .where(and(eq(aiBoardTakes.jobId, jobId), eq(aiBoardTakes.state, 'waiting')))
+      .for('update')
+    // Preserve any take whose AI call already completed (and was charged) so it can still arrive.
+    const unfinished = waitingTakes.filter((item) => doneOutputs[String(item.callIndex)] === undefined)
+    if (unfinished.length === 0) return
+
+    const byBoard = new Map<string, string[]>()
+    for (const item of unfinished) {
+      await tx
+        .update(aiBoardTakes)
+        .set({ state: 'failed', updatedAt: new Date() })
+        .where(and(eq(aiBoardTakes.boardId, item.boardId), eq(aiBoardTakes.takeId, item.takeId)))
+      const list = byBoard.get(item.boardId) ?? []
+      list.push(item.takeId)
+      byBoard.set(item.boardId, list)
+    }
+    for (const [boardId, takeIds] of byBoard) {
+      await writeBoard(tx, boardId, member, (content) => {
+        const takes = { ...content.takes }
+        let changed = false
+        for (const takeId of takeIds) {
+          const take = takes[takeId]
+          if (!take || (take.state !== 'waiting' && take.state !== 'running')) continue
+          takes[takeId] = { ...take, state: 'failed' }
+          changed = true
+        }
+        return changed ? { ...content, takes } : null
+      })
+    }
+  })
+
+  return { cancelled }
 }
 
 /** One AI-tracked Take on a Board, refusing a Take that isn't tracked. */
@@ -206,23 +280,6 @@ export async function boardAiTake(
   return takeView(row, job)
 }
 
-/** Reads AI Takes on a Board, refusing any that are missing, duplicated, or currently working. */
-export async function idleTakes(
-  db: Db | Tx,
-  workspace: string,
-  boardId: string,
-  takeIds: string[],
-): Promise<AiBoardTakeView[]> {
-  if (new Set(takeIds).size !== takeIds.length) throw new StartRefused('Name each take once', 400)
-  const found: AiBoardTakeView[] = []
-  for (const takeId of takeIds) {
-    const each = await boardAiTake(db, workspace, boardId, takeId)
-    if (await takeBusy(db, workspace, boardId, each)) throw new StartRefused('That take is working', 409)
-    found.push(each)
-  }
-  return found
-}
-
 /** Refuses Board Takes that already exist in `ai_board_takes` or are named twice. */
 export async function refuseTakenTakes(tx: Tx, boardId: string, takeIds: string[]): Promise<void> {
   if (new Set(takeIds).size !== takeIds.length) throw new StartRefused('Name each take once', 400)
@@ -234,8 +291,51 @@ export async function refuseTakenTakes(tx: Tx, boardId: string, takeIds: string[
   if (taken) throw new StartRefused('Those takes are AI takes already', 409)
 }
 
+/**
+ * Checks that `takeId` on `boardId` is idle and ready for Refine or Resize — accepting both AI
+ * takes tracked in `ai_board_takes` and non-AI takes on the Board (e.g. Snapshots or duplicated
+ * versions) while still guarding against concurrent refine jobs on `(boardId, takeId)`.
+ */
+export async function readyTakeForFlow(
+  db: Db | Tx,
+  workspace: string,
+  boardId: string,
+  takeId: string,
+  content?: Pick<BoardContent, 'takes'>,
+): Promise<{ takeId: string; briefId: string | null; pageId?: string }> {
+  const [aiRow] = await db
+    .select()
+    .from(aiBoardTakes)
+    .where(and(eq(aiBoardTakes.boardId, boardId), eq(aiBoardTakes.takeId, takeId)))
+  if (aiRow) {
+    const [job] = await readJobs(db, workspace, [aiRow.jobId])
+    const view = takeView(aiRow, job)
+    if (await takeBusy(db, workspace, boardId, view)) throw new StartRefused('That take is working', 409)
+    const boardTake = content?.takes[takeId]
+    return {
+      takeId,
+      briefId: view.briefId,
+      ...(boardTake?.pageId !== undefined ? { pageId: boardTake.pageId } : {}),
+    }
+  }
+  const boardTake =
+    content?.takes[takeId] ??
+    (await (async () => {
+      const rows = await peekBoardRows(db, boardId)
+      return rows ? storedBoard(rows).content.takes[takeId] : undefined
+    })())
+  if (!boardTake) throw new StartRefused('No such take on this board', 404)
+  if (boardTake.state !== 'ready' || !boardTake.assetId) throw new StartRefused('That take is working', 409)
+  if (await takeRefining(db, workspace, boardId, takeId)) throw new StartRefused('That take is working', 409)
+  return { takeId, briefId: null, ...(boardTake.pageId !== undefined ? { pageId: boardTake.pageId } : {}) }
+}
+
 async function takeBusy(db: Db | Tx, workspace: string, boardId: string, take: AiBoardTakeView): Promise<boolean> {
   if (take.state === 'waiting' || take.state === 'layering') return true
+  return takeRefining(db, workspace, boardId, take.takeId)
+}
+
+async function takeRefining(db: Db | Tx, workspace: string, boardId: string, takeId: string): Promise<boolean> {
   const [refining] = await db
     .select({ id: aiBoardRefines.id })
     .from(aiBoardRefines)
@@ -243,7 +343,7 @@ async function takeBusy(db: Db | Tx, workspace: string, boardId: string, take: A
     .where(
       and(
         eq(aiBoardRefines.boardId, boardId),
-        eq(aiBoardRefines.takeId, take.takeId),
+        eq(aiBoardRefines.takeId, takeId),
         eq(aiJobs.workspaceId, workspace),
         isNull(aiJobs.endedAt),
       ),
@@ -262,13 +362,17 @@ async function stampBoardTakeAsset(
   await writeBoard(tx, boardId, member, (content) => {
     const existing = content.takes[takeId]
     if (!existing) return null
-    const versions =
-      isRefine && existing.assetId && existing.assetId !== assetId
-        ? [
-            ...existing.versions,
-            { assetId: existing.assetId, createdAt: new Date().toISOString(), ...(summary ? { summary } : {}) },
-          ]
-        : existing.versions
+    let versions = existing.versions
+    if (isRefine) {
+      const now = new Date().toISOString()
+      const alreadyTracked = existing.assetId ? versions.some((v) => v.assetId === existing.assetId) : true
+      const seeded =
+        existing.assetId && existing.assetId !== assetId && !alreadyTracked
+          ? [...versions, { assetId: existing.assetId, createdAt: now }]
+          : versions
+      const message = summary ? summary.slice(0, 4000) : undefined
+      versions = [...seeded, { assetId, createdAt: now, ...(message ? { message } : {}) }].slice(-40)
+    }
     return { ...content, takes: { ...content.takes, [takeId]: { ...existing, state: 'ready', assetId, versions } } }
   })
 }

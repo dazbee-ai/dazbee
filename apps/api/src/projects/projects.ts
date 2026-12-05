@@ -1,6 +1,6 @@
 // A brand's projects (ADR-0026): campaign folders holding a brief, attachments, at most one Board,
 // and any number of Designs.
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 
 import { assets, boards, type Db, designs, newId, projects } from '@dazbee/db'
 import { type CreateProject, type ProjectSummary, summarizeBoardContent, type UpdateProject } from '@dazbee/schema'
@@ -14,12 +14,18 @@ export class ProjectRefusal extends Error {
   }
 }
 
+export interface ListProjectsFilter {
+  /** `'false'` (default) returns active projects, `'true'` archived projects, `'all'` both. */
+  archived?: 'false' | 'true' | 'all'
+}
+
 interface ProjectRow {
   id: string
   brandId: string
   name: string
   brief: string
   attachmentAssetIds: string[]
+  archivedAt: Date | null
   createdAt: Date
   updatedAt: Date
 }
@@ -30,16 +36,26 @@ const projectCols = {
   name: projects.name,
   brief: projects.brief,
   attachmentAssetIds: projects.attachmentAssetIds,
+  archivedAt: projects.archivedAt,
   createdAt: projects.createdAt,
   updatedAt: projects.updatedAt,
 }
 
-/** Lists every project of a brand, newest updated first, with its single board id and design count. */
-export async function listProjects(db: Db, workspaceId: string, brandId: string): Promise<ProjectSummary[]> {
+/** Lists projects of a brand, newest updated first, filtered by archive state (active by default). */
+export async function listProjects(
+  db: Db,
+  workspaceId: string,
+  brandId: string,
+  filter: ListProjectsFilter = {},
+): Promise<ProjectSummary[]> {
+  const conditions = [eq(projects.workspaceId, workspaceId), eq(projects.brandId, brandId)]
+  const archived = filter.archived ?? 'false'
+  if (archived === 'true') conditions.push(isNotNull(projects.archivedAt))
+  else if (archived === 'false') conditions.push(isNull(projects.archivedAt))
   const rows = await db
     .select(projectCols)
     .from(projects)
-    .where(and(eq(projects.workspaceId, workspaceId), eq(projects.brandId, brandId)))
+    .where(and(...conditions))
     .orderBy(desc(projects.updatedAt), asc(projects.id))
   return attachSummaries(db, workspaceId, brandId, rows)
 }
@@ -104,10 +120,13 @@ export async function updateProject(
   if (input.attachmentAssetIds !== undefined) {
     await assertBrandAssets(db, workspaceId, brandId, input.attachmentAssetIds)
   }
-  const patch: Partial<typeof projects.$inferInsert> = { updatedAt: new Date() }
+  const patch: Record<string, unknown> = { updatedAt: new Date() }
   if (input.name !== undefined) patch.name = input.name
   if (input.brief !== undefined) patch.brief = input.brief
   if (input.attachmentAssetIds !== undefined) patch.attachmentAssetIds = input.attachmentAssetIds
+  if (input.archived !== undefined) {
+    patch.archivedAt = input.archived ? sql`coalesce(${projects.archivedAt}, now())` : null
+  }
   const [row] = await db
     .update(projects)
     .set(patch)
@@ -195,6 +214,7 @@ function toSummary(
     boardId,
     designCount,
     previewAssetIds,
+    archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }

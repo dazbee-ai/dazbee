@@ -3,9 +3,9 @@
 A brand's work separates divergent exploration from layered production by keeping **Boards** and **Designs** as distinct records inside a **Project** (or as loose **Drafts** until filed into a Project).
 
 - **Project**: one campaign folder holding a brief, attachments, at most **one Board** (enforced by a partial unique index on `boards(project_id)` where `project_id is not null`), and any number of **Designs**.
-- **Board**: the infinite moodboard holding flat **Takes** (AI-generated pictures with refine version stacks), uploaded reference pictures, sticky notes, **Sections**, **Connectors**, and comments. Its canvas renders on shared CanvasKit WebGL primitives (camera, display-copy LODs, sections, connectors, presence) with a thin frosted-glass DOM overlay for action bars and popovers.
+- **Board**: the infinite moodboard organized into one or more **Board pages**, holding flat **Takes** (AI-generated pictures with refine version stacks), uploaded reference pictures, sticky notes, **Sections**, **Connectors**, and comments (with optional threaded replies). Its canvas renders on shared CanvasKit WebGL primitives (camera, display-copy LODs, sections, connectors, presence) with a thin frosted-glass DOM overlay for action bars, the bottom `Pages` pill/panel, and popovers.
 - **Design**: a pure editable document (`pages`, `frames`, `nodes`, `variables`, `guides`) opened in the Editor. Promoting a Take (or a size batch of Takes) with **Make editable** creates a new Design in the same Project, storing `sourceBoardId` and `sourceTakeId` on the Design and stamping `designId` on the Take.
-- **Pages**: inside a Design, Page 1 holds all linked static sizes (`4:5`, `9:16`, `1:1`, etc.) so `linkId`s stay connected across sizes (ADR-0014); extra pages hold carousels, other structures, or Variants.
+- **Pages**: inside a Design, Page 1 holds all linked static sizes (`4:5`, `9:16`, `1:1`, etc.) so `linkId`s stay connected across sizes (ADR-0014); extra pages hold carousels, other structures, or Variants. Inside a Board, **Board pages** (`pages` map on `BoardContent`, optional `pageId` on every board item and on `BoardPresence`) let a team separate exploration rounds, campaigns, or concepts without leaving the Project's single Board.
 
 ## Considered Options
 

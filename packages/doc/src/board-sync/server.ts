@@ -9,6 +9,7 @@ import {
   type BoardAccepted,
   type BoardCatchUp,
   type BoardEntry,
+  type BoardPart,
   type BoardPresence,
   type BoardSaved,
   type BoardServerMessage,
@@ -232,6 +233,7 @@ export function openBoardServer(loaded: BoardLoaded, options: BoardServerOptions
           catchUp: catchUpFor(resumeSeq, hello.waiting),
           presence: true,
           presenceNote: true,
+          presencePage: true,
         },
       },
       { to: 'all', except: tabId, message: { type: 'joined', tabId, name: displayName } },
@@ -307,6 +309,7 @@ export function openBoardServer(loaded: BoardLoaded, options: BoardServerOptions
         const presence: BoardPresence = {
           pointer: msg.pointer,
           selection: msg.selection,
+          ...(msg.pageId !== undefined ? { pageId: msg.pageId } : {}),
           ...(note ? { note } : {}),
         }
         conn.presence = presence
@@ -367,7 +370,7 @@ export function openBoardServer(loaded: BoardLoaded, options: BoardServerOptions
     if (cap) return reject(cap.reason, cap.words)
 
     const overlay = state.overlay()
-    let touched: Map<string, { part: 'take' | 'ref' | 'note' | 'section' | 'connector' | 'comment'; id: string }>
+    let touched: Map<string, { part: BoardPart; id: string }>
     try {
       touched = overlay.apply(msg.changes, 'strict')
     } catch (error) {
@@ -425,6 +428,7 @@ export function openBoardServer(loaded: BoardLoaded, options: BoardServerOptions
 function nearLimit(size: BoardSize, limits: BoardServerLimits): boolean {
   const warn = limits.warnAt
   return (
+    size.pages >= limits.pages * warn ||
     size.takes >= limits.takes * warn ||
     size.refs >= limits.refs * warn ||
     size.notes >= limits.notes * warn ||

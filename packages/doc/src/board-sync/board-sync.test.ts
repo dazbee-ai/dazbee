@@ -115,13 +115,14 @@ describe('board sync core', () => {
     expect(rejectedForR).toEqual(['viewOnly'])
     expect(server.state().get('take', 't1')).toBeTruthy()
 
-    // Live presence & drag preview from A reach B with distinct colour.
-    clientA.setPresence({ pointer: [420, 310], selection: ['t1'] })
+    // Live presence (including active Board pageId) & drag preview from A reach B with distinct colour.
+    clientA.setPresence({ pointer: [420, 310], selection: ['t1'], pageId: 'p1' })
     clientA.preview([['s', 'take', 't1', 'x', 240]])
     for (const msg of outA.splice(0)) deliver(server.receive(joinA.tabId, msg, 120))
 
     expect(clientB.presences()).toHaveLength(1)
     expect(clientB.presences()[0]?.presence.pointer).toEqual([420, 310])
+    expect(clientB.presences()[0]?.presence.pageId).toBe('p1')
     expect(clientB.presences()[0]?.name).toBe('Ann')
     expect(previewsForB).toEqual([[['s', 'take', 't1', 'x', 240]]])
 
@@ -150,5 +151,62 @@ describe('board sync core', () => {
     expect(replayed.seq).toBe(3)
     expect(replayed.state.toContent().takes.t1?.x).toBe(500)
     expect(replayed.state.toContent().notes.n1?.text).toBe('Use warmer lighting')
+  })
+
+  it('syncs board pages and refuses deleting the last remaining page', () => {
+    const saved = firstBoardSaved(blankBoardContent(), 'sync-pages')
+    const server = openBoardServer({ saved, journal: [] }, { hashSecret })
+    const out: BoardTabMessage[] = []
+    const rejected: string[] = []
+    const client = openBoardClient(blankBoardContent(), {
+      send: (m) => out.push(m),
+      onRejected: (_id, reason) => rejected.push(reason),
+    })
+    const who = { member: { userId: 'u1', workspaceId: 'w1' }, name: 'Ann', access: 'edit' as const }
+    const joined = server.join(client.hello('tok'), who)
+    if ('close' in joined) throw new Error(joined.reason)
+    for (const item of joined.out) if (item.to === joined.tabId) client.receive(item.message)
+
+    // Deleting the sole page p1 is refused with 'structure'.
+    client.edit([{ op: 'delete', part: 'page', id: 'p1' }])
+    for (const msg of out.splice(0)) {
+      const res = server.receive(joined.tabId, msg, 120)
+      if ('close' in res) throw new Error(res.reason)
+      for (const item of res) client.receive(item.message)
+    }
+    expect(rejected).toEqual(['structure'])
+    expect(client.content().pages.p1?.name).toBe('Page 1')
+
+    // Adding p2 and a note on p1, then trying to delete p1 while it still holds that note is refused with 'structure'.
+    client.edit([{ op: 'create', part: 'page', id: 'p2', record: { name: 'Exploration', order: 'a1' } }])
+    client.edit([
+      {
+        op: 'create',
+        part: 'note',
+        id: 'n_p1',
+        record: { x: 0, y: 0, width: 200, height: 120, order: 'a0', pageId: 'p1', text: 'On page 1' },
+      },
+    ])
+    client.edit([{ op: 'delete', part: 'page', id: 'p1' }])
+    for (const msg of out.splice(0)) {
+      const res = server.receive(joined.tabId, msg, 120)
+      if ('close' in res) throw new Error(res.reason)
+      for (const item of res) client.receive(item.message)
+    }
+    expect(rejected).toEqual(['structure', 'structure'])
+    expect(client.content().pages.p1?.name).toBe('Page 1')
+
+    // Deleting the note and p1 together in one change set succeeds cleanly.
+    client.edit([
+      { op: 'delete', part: 'note', id: 'n_p1' },
+      { op: 'delete', part: 'page', id: 'p1' },
+    ])
+    for (const msg of out.splice(0)) {
+      const res = server.receive(joined.tabId, msg, 120)
+      if ('close' in res) throw new Error(res.reason)
+      for (const item of res) client.receive(item.message)
+    }
+    expect(Object.keys(client.content().pages)).toEqual(['p2'])
+    expect(server.size().pages).toBe(1)
   })
 })

@@ -25,6 +25,7 @@ import {
   INVITE_ROLES,
   LIMITABLE_ROLES,
   MEMBER_ROLES,
+  type NotificationPreferences,
   VersionKind,
 } from '@dazbee/schema'
 
@@ -53,6 +54,8 @@ export const users = pgTable('users', {
   workosUserId: text('workos_user_id').notNull().unique(),
   email: text().notNull(),
   name: text().notNull().default(''),
+  /** Notification preferences; null until explicitly updated (defaults to all enabled). */
+  notificationPrefs: jsonb('notification_prefs').$type<NotificationPreferences>(),
   createdAt: createdAt(),
 })
 
@@ -263,6 +266,7 @@ export const projects = pgTable(
     name: text().notNull(),
     brief: text().notNull().default(''),
     attachmentAssetIds: jsonb('attachment_asset_ids').$type<string[]>().notNull().default([]),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

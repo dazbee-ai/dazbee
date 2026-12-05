@@ -2,18 +2,20 @@
 import { Hono } from 'hono'
 
 import type { Db } from '@dazbee/db'
-import { CreateProject, UpdateProject } from '@dazbee/schema'
+import { CreateProject, roleWrites, UpdateProject } from '@dazbee/schema'
 
-import { ensureProjectBoard } from '../boards/boards.ts'
+import { ensureProjectBoard, findBoardByProject } from '../boards/boards.ts'
 import { body, type Env, error, requireWriter } from '../http.ts'
-import { createProject, deleteProject, findProject, listProjects, updateProject } from './projects.ts'
+import { createProject, deleteProject, findProject, hasProject, listProjects, updateProject } from './projects.ts'
 
 /** Project routes mounted under `/workspaces/:workspaceId`. */
 export function projectRoutes({ db }: { db: Db }): Hono<Env> {
   const app = new Hono<Env>()
 
   app.get('/brands/:brandId/projects', async (c) => {
-    return c.json(await listProjects(db, c.var.membership.workspaceId, c.var.brand.id))
+    const raw = c.req.query('archived')
+    const archived = raw === 'true' || raw === 'all' ? raw : 'false'
+    return c.json(await listProjects(db, c.var.membership.workspaceId, c.var.brand.id, { archived }))
   })
 
   app.post('/brands/:brandId/projects', requireWriter, async (c) => {
@@ -45,10 +47,21 @@ export function projectRoutes({ db }: { db: Db }): Hono<Env> {
     return deleted ? c.body(null, 204) : c.json(error('No such project'), 404)
   })
 
-  // Gets the project's single Board, creating it on first open (ADR-0026).
+  // Gets the project's single Board; writers create it on first open (ADR-0026), while Reviewers
+  // receive 404 when no Board exists yet instead of triggering a write.
   app.get('/brands/:brandId/projects/:projectId/board', async (c) => {
-    const { workspaceId } = c.var.membership
-    const board = await ensureProjectBoard(db, workspaceId, c.var.brand.id, c.req.param('projectId'))
+    const { workspaceId, role } = c.var.membership
+    const projectId = c.req.param('projectId')
+    if (!roleWrites(role)) {
+      if (!(await hasProject(db, workspaceId, c.var.brand.id, projectId))) {
+        return c.json(error('No such project'), 404)
+      }
+      const board = await findBoardByProject(db, workspaceId, c.var.brand.id, projectId)
+      return board
+        ? c.json({ ...board, member: { userId: c.var.session.userId, workspaceId } })
+        : c.json(error('No board yet'), 404)
+    }
+    const board = await ensureProjectBoard(db, workspaceId, c.var.brand.id, projectId)
     return board
       ? c.json({ ...board, member: { userId: c.var.session.userId, workspaceId } })
       : c.json(error('No such project'), 404)

@@ -15,6 +15,7 @@ import {
   type BoardMakeEditable,
   type BoardSnapshotFromDesign,
   type BoardTake,
+  defaultBoardPageId,
   designRecords,
   type DesignSummary,
   FRAME_GAP,
@@ -182,40 +183,90 @@ export async function snapshotDesignToBoard(
   const key = originalKey(workspaceId, sha256)
   if (!(await storage.exists(key))) await storage.put(key, png, 'image/png')
 
-  const assetId = newId()
   const takeId = newId()
   const takeName = input.name ?? `${designSummary.name} · ${frame.name}`.slice(0, 120)
-  const placeTake = (content: BoardContent): BoardContent => {
-    const spot = nextTakeSpot(content)
-    const take: BoardTake = {
-      name: takeName,
-      x: spot.x,
-      y: spot.y,
-      width: frame.width,
-      height: frame.height,
-      order: nextOrder(Object.values(content.takes).map((t) => t.order)),
-      state: 'ready',
-      assetId,
-      versions: [],
-      designId: designSummary.id,
-    }
-    return { ...content, takes: { ...content.takes, [takeId]: take } }
-  }
 
-  await db.transaction(async (tx) => {
-    await tx.insert(assets).values({
-      id: assetId,
-      workspaceId,
-      brandId,
-      sha256,
-      contentType: 'image/png',
-      byteSize: png.byteLength,
-      width: frame.width,
-      height: frame.height,
-      name: takeName,
-      tags: ['board-snapshot'],
+  const assetId = await db.transaction(async (tx) => {
+    let resolvedAssetId: string
+    const [existing] = await tx
+      .select({ id: assets.id, deletedAt: assets.deletedAt })
+      .from(assets)
+      .where(and(eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId), eq(assets.sha256, sha256)))
+      .limit(1)
+    if (existing) {
+      resolvedAssetId = existing.id
+      if (existing.deletedAt) {
+        await tx.update(assets).set({ deletedAt: null }).where(eq(assets.id, existing.id))
+      }
+    } else {
+      const candidateId = newId()
+      await tx
+        .insert(assets)
+        .values({
+          id: candidateId,
+          workspaceId,
+          brandId,
+          sha256,
+          contentType: 'image/png',
+          byteSize: png.byteLength,
+          width: frame.width,
+          height: frame.height,
+          name: takeName,
+          tags: ['board-snapshot'],
+        })
+        .onConflictDoNothing({ target: [assets.brandId, assets.sha256] })
+      const [stored] = await tx
+        .select({ id: assets.id, deletedAt: assets.deletedAt })
+        .from(assets)
+        .where(and(eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId), eq(assets.sha256, sha256)))
+        .limit(1)
+      if (!stored) throw new Error('snapshot asset insert returned no row')
+      resolvedAssetId = stored.id
+      if (stored.deletedAt) {
+        await tx.update(assets).set({ deletedAt: null }).where(eq(assets.id, stored.id))
+      }
+    }
+
+    await writeBoard(tx, board.id, member, (content) => {
+      const fallbackPageId = defaultBoardPageId(content)
+      const sections = { ...content.sections }
+      let targetSectionId: string | undefined
+      let targetPageId: string
+
+      const existingSection = input.sectionId ? content.sections[input.sectionId] : undefined
+      if (existingSection && input.sectionId) {
+        targetSectionId = input.sectionId
+        targetPageId = existingSection.pageId ?? fallbackPageId
+      } else {
+        targetPageId = input.pageId && content.pages[input.pageId] ? input.pageId : fallbackPageId
+        if (input.sectionTitle) {
+          targetSectionId = newId()
+          sections[targetSectionId] = {
+            title: input.sectionTitle,
+            order: nextOrder(Object.values(sections).map((s) => s.order)),
+            pageId: targetPageId,
+          }
+        }
+      }
+
+      const spot = nextTakeSpot(content, targetPageId, fallbackPageId, targetSectionId)
+      const take: BoardTake = {
+        name: takeName,
+        x: spot.x,
+        y: spot.y,
+        width: frame.width,
+        height: frame.height,
+        order: nextOrder(Object.values(content.takes).map((t) => t.order)),
+        pageId: targetPageId,
+        ...(targetSectionId ? { sectionId: targetSectionId } : {}),
+        state: 'ready',
+        assetId: resolvedAssetId,
+        versions: [],
+        designId: designSummary.id,
+      }
+      return { ...content, sections, takes: { ...content.takes, [takeId]: take } }
     })
-    await writeBoard(tx, board.id, member, placeTake)
+    return resolvedAssetId
   })
   const updatedBoard = await findBoard(db, workspaceId, brandId, boardId)
   if (!updatedBoard) throw new BoardRefusal(404, 'No such board')
@@ -270,14 +321,39 @@ function buildDesignFromTakes(designId: string, name: string, selected: [string,
   return { ...base, nodes }
 }
 
-function nextTakeSpot(content: BoardContent): { x: number; y: number } {
-  let right = 0
+function nextTakeSpot(
+  content: BoardContent,
+  pageId: string,
+  fallbackPageId: string,
+  sectionId?: string,
+): { x: number; y: number } {
+  if (sectionId) {
+    let right = -Infinity
+    let top = Infinity
+    let any = false
+    for (const take of Object.values(content.takes)) {
+      if (take.sectionId !== sectionId || (take.pageId ?? fallbackPageId) !== pageId) continue
+      right = Math.max(right, take.x + take.width)
+      top = Math.min(top, take.y)
+      any = true
+    }
+    for (const ref of Object.values(content.refs)) {
+      if (ref.sectionId !== sectionId || (ref.pageId ?? fallbackPageId) !== pageId) continue
+      right = Math.max(right, ref.x + ref.width)
+      top = Math.min(top, ref.y)
+      any = true
+    }
+    if (any) return { x: right + FRAME_GAP, y: Number.isFinite(top) ? top : 0 }
+  }
+  let right = -Infinity
   let any = false
   for (const take of Object.values(content.takes)) {
+    if ((take.pageId ?? fallbackPageId) !== pageId) continue
     right = Math.max(right, take.x + take.width)
     any = true
   }
   for (const ref of Object.values(content.refs)) {
+    if ((ref.pageId ?? fallbackPageId) !== pageId) continue
     right = Math.max(right, ref.x + ref.width)
     any = true
   }

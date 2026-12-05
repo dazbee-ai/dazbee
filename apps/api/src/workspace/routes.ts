@@ -3,6 +3,7 @@
 // the sync server. Each is mounted under the workspace it is for.
 import { Hono } from 'hono'
 
+import { grantsOf } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import {
   CreateBrand,
@@ -16,6 +17,7 @@ import {
   SyncTokenRequest,
   UpdateDesign,
   UpdateWorkspace,
+  type WorkspaceUsage,
 } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 import { signSyncToken } from '@dazbee/sync-token'
@@ -56,6 +58,22 @@ export function workspaceRoutes({ db }: { db: Db }): Hono<Env> {
     if (input instanceof Response) return input
     const workspace = await updateWorkspace(db, c.var.membership.workspaceId, input)
     return workspace ? c.json(workspace) : c.json(error('No such workspace'), 404)
+  })
+
+  // Member-facing AI allowance summary for the sidebar usage meter and Settings → Usage (percent only).
+  app.get('/usage', async (c) => {
+    const grants = await grantsOf(db, c.var.membership.workspaceId)
+    const live = grants.filter((g) => g.live)
+    const given = live.reduce((sum, g) => sum + g.amount, 0n)
+    if (live.length === 0 || given <= 0n) {
+      return c.json({ percentUsed: 0, resetsAt: null } satisfies WorkspaceUsage)
+    }
+    const remaining = live.reduce((sum, g) => sum + g.left, 0n)
+    const share = Math.min(1, Math.max(0, 1 - Number(remaining > 0n ? remaining : 0n) / Number(given)))
+    return c.json({
+      percentUsed: Math.round(share * 100),
+      resetsAt: live[0]?.expiresAt.toISOString() ?? null,
+    } satisfies WorkspaceUsage)
   })
 
   return app

@@ -14,6 +14,7 @@ import {
   type BoardTake,
   type BrandFacts,
   briefTitle,
+  defaultBoardPageId,
   FRAME_GAP,
   type Member,
   parseFeatureJob,
@@ -27,7 +28,7 @@ import type { Storage } from '@dazbee/storage'
 
 import { findBoard, writeBoard } from '../boards/boards.ts'
 import { getBrandKit } from '../brand-kits/brand-kits.ts'
-import { boardAiTake, idleTakes, refuseTakenTakes } from './board-ai.ts'
+import { boardAiTake, readyTakeForFlow, refuseTakenTakes } from './board-ai.ts'
 import { drawReference, kitParts, pictureKeys } from './flow.ts'
 import { type Started, type Starter, StartRefused } from './start-job.ts'
 
@@ -61,7 +62,8 @@ export async function startBoardFlowJob(
   request: StartBoardAiJob,
 ): Promise<Started> {
   const { workspace, brand } = starter
-  if (!(await findBoard(db, workspace, brand.id, boardId))) throw new StartRefused('No such board', 404)
+  const board = await findBoard(db, workspace, brand.id, boardId)
+  if (!board) throw new StartRefused('No such board', 404)
   const deps = { db, boss, queue, starter }
   const keys = (ids: string[]) => pictureKeys(db, workspace, brand.id, ids)
 
@@ -114,6 +116,7 @@ export async function startBoardFlowJob(
               boardId,
               { userId: starter.member, workspaceId: workspace },
               {
+                ...(request.pageId ? { pageId: request.pageId } : {}),
                 sectionId: input.sectionId,
                 sectionTitle: briefTitle(input.words),
                 prompt: input.words,
@@ -136,12 +139,12 @@ export async function startBoardFlowJob(
       return tryBoardTakeAgain(deps, starter, boardId, request.takeId)
 
     case 'refine': {
-      const [take] = await idleTakes(db, workspace, boardId, [request.takeId])
+      const take = await readyTakeForFlow(db, workspace, boardId, request.takeId, board.content)
       const [pictureKey, marksKey] = await keys([
         request.pictureAssetId,
         ...(request.marksAssetId ? [request.marksAssetId] : []),
       ])
-      if (!take || !pictureKey) throw new StartRefused('No such picture', 400)
+      if (!pictureKey) throw new StartRefused('No such picture', 400)
       const input = {
         brandId: brand.id,
         boardId,
@@ -151,6 +154,7 @@ export async function startBoardFlowJob(
         message: request.message,
         ...(marksKey ? { marksKey } : {}),
         size: request.size,
+        ...(request.mode ? { mode: request.mode } : {}),
       }
       return saveBoardFlow(
         deps,
@@ -180,15 +184,16 @@ export async function startBoardFlowJob(
             })
           },
         }),
-        (tx) => idleTakes(tx, workspace, boardId, [request.takeId]),
+        (tx) => readyTakeForFlow(tx, workspace, boardId, request.takeId),
       )
     }
 
     case 'resize': {
-      const [take] = await idleTakes(db, workspace, boardId, [request.takeId])
+      const take = await readyTakeForFlow(db, workspace, boardId, request.takeId, board.content)
       const [pictureKey] = await keys([request.pictureAssetId])
-      if (!take || !pictureKey) throw new StartRefused('No such picture', 400)
+      if (!pictureKey) throw new StartRefused('No such picture', 400)
       const targetTakeIds = request.sizes.map((s) => s.takeId)
+      const targetPageId = request.pageId ?? take.pageId
       const input = {
         brandId: brand.id,
         boardId,
@@ -223,6 +228,7 @@ export async function startBoardFlowJob(
               boardId,
               { userId: starter.member, workspaceId: workspace },
               {
+                ...(targetPageId ? { pageId: targetPageId } : {}),
                 sectionId: request.sectionId,
                 sectionTitle: 'Other sizes',
                 takes: request.sizes.map((size) => ({
@@ -236,7 +242,7 @@ export async function startBoardFlowJob(
           },
         }),
         async (tx) => {
-          await idleTakes(tx, workspace, boardId, [request.takeId])
+          await readyTakeForFlow(tx, workspace, boardId, request.takeId)
           await refuseTakenTakes(tx, boardId, targetTakeIds)
         },
       )
@@ -265,7 +271,11 @@ async function tryBoardTakeAgain(
     saveBoardFlow(
       deps,
       boardId,
-      async (tx) => ({ flow, rows: (job) => pointBoardTakes(tx, boardId, job, targets) }),
+      async (tx) => ({
+        flow,
+        rows: (job) =>
+          pointBoardTakes(tx, boardId, { userId: starter.member, workspaceId: workspace }, job, targets),
+      }),
       async (tx) => {
         for (const target of targets) {
           const now = await boardAiTake(tx, workspace, boardId, target.takeId)
@@ -372,13 +382,24 @@ async function boardRoundInput(
   return { input, drawn }
 }
 
-async function pointBoardTakes(tx: Tx, boardId: string, job: string, targets: TakeCall[]) {
+async function pointBoardTakes(tx: Tx, boardId: string, member: Member, job: string, targets: TakeCall[]) {
   for (const { takeId, callIndex, state } of targets) {
     await tx
       .update(aiBoardTakes)
       .set({ jobId: job, callIndex, state, updatedAt: new Date() })
       .where(and(eq(aiBoardTakes.boardId, boardId), eq(aiBoardTakes.takeId, takeId)))
   }
+  await writeBoard(tx, boardId, member, (content) => {
+    const takes = { ...content.takes }
+    let changed = false
+    for (const { takeId } of targets) {
+      const existing = takes[takeId]
+      if (!existing || existing.state !== 'failed') continue
+      takes[takeId] = { ...existing, state: 'waiting' }
+      changed = true
+    }
+    return changed ? { ...content, takes } : null
+  })
 }
 
 /**
@@ -390,6 +411,7 @@ async function seedWaitingTakes(
   boardId: string,
   member: Member,
   seed: {
+    pageId?: string
     sectionId: string
     sectionTitle: string
     prompt?: string
@@ -401,16 +423,25 @@ async function seedWaitingTakes(
     const missingTakes = seed.takes.filter((t) => !content.takes[t.takeId])
     if (!missingSection && missingTakes.length === 0) return null
 
+    const fallbackPageId = defaultBoardPageId(content)
+    const existingSection = content.sections[seed.sectionId]
+    const targetPageId = existingSection
+      ? (existingSection.pageId ?? fallbackPageId)
+      : seed.pageId && content.pages[seed.pageId]
+        ? seed.pageId
+        : fallbackPageId
+
     const sections = { ...content.sections }
     if (missingSection) {
       sections[seed.sectionId] = {
         title: seed.sectionTitle,
         order: nextOrder(Object.values(sections).map((s) => s.order)),
+        pageId: targetPageId,
       }
     }
 
     const takes: Record<string, BoardTake> = { ...content.takes }
-    let cursorX = nextRightEdge(content)
+    let cursorX = nextRightEdge(content, targetPageId, fallbackPageId)
     let order = nextOrder(Object.values(takes).map((t) => t.order))
     for (const item of missingTakes) {
       takes[item.takeId] = {
@@ -420,6 +451,7 @@ async function seedWaitingTakes(
         width: item.width,
         height: item.height,
         order,
+        pageId: targetPageId,
         sectionId: seed.sectionId,
         state: 'waiting',
         ...(seed.prompt ? { prompt: seed.prompt } : {}),
@@ -432,14 +464,16 @@ async function seedWaitingTakes(
   })
 }
 
-function nextRightEdge(content: BoardContent): number {
-  let right = 0
+function nextRightEdge(content: BoardContent, pageId: string, fallbackPageId: string): number {
+  let right = -Infinity
   let any = false
   for (const take of Object.values(content.takes)) {
+    if ((take.pageId ?? fallbackPageId) !== pageId) continue
     right = Math.max(right, take.x + take.width)
     any = true
   }
   for (const ref of Object.values(content.refs)) {
+    if ((ref.pageId ?? fallbackPageId) !== pageId) continue
     right = Math.max(right, ref.x + ref.width)
     any = true
   }

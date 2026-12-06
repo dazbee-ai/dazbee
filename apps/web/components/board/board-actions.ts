@@ -20,7 +20,7 @@ import {
   sectionSizeAt,
 } from '@dazbee/editor/board'
 import { toWorld } from '@dazbee/editor/camera'
-import { type BoardChange, type BoardPageId, orderedBoardPages, type Point } from '@dazbee/schema'
+import { type BoardChange, type BoardPageId, orderedBoardPages, type Point, sectionTitle } from '@dazbee/schema'
 
 import type { BoardLink } from '@/lib/board/board-link.ts'
 import { format, type Messages } from '@/lib/i18n/index.ts'
@@ -57,7 +57,9 @@ export function createBoardActions({
     edit: (changes: BoardChange[]) => linkRef.current?.edit(changes),
 
     renameSection: (sectionId: string, title: string) =>
-      linkRef.current?.edit([{ op: 'set', value: { part: 'section', id: sectionId, key: 'title' }, to: title }]),
+      linkRef.current?.edit([
+        { op: 'set', value: { part: 'section', id: sectionId, key: 'title' }, to: sectionTitle(title) },
+      ]),
 
     postComment: (at: Point, text: string) => {
       const content = linkRef.current?.state().content

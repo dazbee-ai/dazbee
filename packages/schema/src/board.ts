@@ -28,6 +28,19 @@ export const DEFAULT_BOARD_PAGE_ID: BoardPageId = 'p1'
 /** The longest section title, as a frame's name. */
 export const MAX_SECTION_TITLE = 120
 
+/**
+ * A section title as stored: trimmed, and when longer than `MAX_SECTION_TITLE` cut at the last
+ * word that fits and ended with "…", so a long name never stops mid-word.
+ */
+export function sectionTitle(typed: string): string {
+  const title = typed.trim()
+  if (title.length <= MAX_SECTION_TITLE) return title
+  const room = title.slice(0, MAX_SECTION_TITLE - 1)
+  const lastSpace = room.lastIndexOf(' ')
+  const cut = lastSpace > MAX_SECTION_TITLE / 2 ? room.slice(0, lastSpace) : room
+  return `${cut.trimEnd()}…`
+}
+
 /** The Board's fixed colours, which sticky notes and sections are drawn in (sections faintly). */
 export const BOARD_COLOURS = ['yellow', 'pink', 'green', 'blue', 'purple', 'grey'] as const
 export const BoardColour = z.enum(BOARD_COLOURS)

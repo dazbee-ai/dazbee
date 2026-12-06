@@ -10,7 +10,7 @@ export default function PageError({ retry }: { error: unknown; retry: () => void
   return (
     <main className="grid min-h-dvh place-items-center bg-bg">
       <EmptyState
-        pose="dizzy"
+        art="error"
         titleAs="h1"
         title={words.title}
         line={words.line}

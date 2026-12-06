@@ -165,7 +165,7 @@ export function OpenFailureState({
   const t = useMessages()
   const failure = useOpenFailure(status)
   if (!failure) return null
-  const { pose, then } = FAILURE_LOOK[failure]
+  const { art, then } = FAILURE_LOOK[failure]
   const words = failureWords(t, failure)
   const looks = buttonStyles({ variant: 'primary', size: 'lg' })
   return (
@@ -175,7 +175,7 @@ export function OpenFailureState({
       role="alert"
     >
       <EmptyState
-        pose={pose}
+        art={art}
         title={words.title}
         line={words.line}
         action={

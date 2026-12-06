@@ -189,14 +189,9 @@ export function ProjectDesignsSection({
         </div>
 
         {designs.length === 0 ? (
-          <EmptyState
-            pose="create"
-            size={84}
-            title={h.noDesigns}
-            line={canEdit ? h.noDesignsLine : h.reviewerNoDesignsLine}
-          />
+          <EmptyState art="pictures" title={h.noDesigns} line={canEdit ? h.noDesignsLine : h.reviewerNoDesignsLine} />
         ) : shownDesigns.length === 0 ? (
-          <EmptyState pose="shrug" size={84} title={t.library.noShape.title} line={t.library.noShape.line} />
+          <EmptyState art="find" title={t.library.noShape.title} line={t.library.noShape.line} />
         ) : (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {shownDesigns.map((design) => (

@@ -46,7 +46,7 @@ export function BoardProgressPill({
     <div
       role="status"
       data-testid="board-progress-pill"
-      className="pointer-events-auto absolute inset-x-0 top-4 z-30 mx-auto flex h-9 w-fit items-center gap-3 rounded-full bg-text px-4 text-small text-bg shadow-popover"
+      className="pointer-events-auto absolute inset-x-0 top-4 z-30 mx-auto flex h-9 w-fit items-center gap-3 rounded-full bg-text px-4 text-small text-bg"
     >
       <span aria-hidden className="flex items-center gap-1">
         <span className="size-1.5 animate-pulse rounded-full bg-bg/80" />

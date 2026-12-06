@@ -417,7 +417,7 @@ export function PromptFrame({
                       side="bottom"
                       align="end"
                       sideOffset={10}
-                      className="pop-in z-40 w-80 rounded-[1rem] border border-line-strong bg-bg p-3.5 shadow-popover outline-none"
+                      className="pop-in z-40 w-80 rounded-[1rem] border border-line-strong bg-bg p-3.5 outline-none"
                     >
                       <div className="flex flex-col gap-3">
                         <div className="flex items-start gap-2.5">

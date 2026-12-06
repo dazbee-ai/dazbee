@@ -258,7 +258,7 @@ export function HomeRecents({
 
       {filtered.length === 0 ? (
         <div className="mt-4">
-          <EmptyState pose="shrug" size={84} title={r.emptyFilter} line={r.emptyFilterLine} />
+          <EmptyState art="pictures" title={r.emptyFilter} line={r.emptyFilterLine} />
         </div>
       ) : (
         <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">

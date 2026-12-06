@@ -14,17 +14,16 @@ import { designPictureSrc } from '@/lib/design-picture.ts'
 import { needsWelcome, openingBrand } from '@/lib/home.ts'
 import { brandWords, designCount } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
-import { designCover, getAccess, getBrandKit, getWorkspace, listBrands, listDesigns } from '@/lib/server/api.ts'
+import { designCover, getAccess, getBrandKit, listBrands, listDesigns } from '@/lib/server/api.ts'
 import { canAddBrand } from '@/lib/settings-rights.ts'
 
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params
-  const [t, locale, workspace, brands, { role, limited }] = await Promise.all([
+  const [t, locale, brands, { role, limited }] = await Promise.all([
     getMessages(),
     getLocale(),
-    getWorkspace(workspaceId),
     listBrands(workspaceId),
     getAccess(workspaceId),
   ])
@@ -60,9 +59,9 @@ export default async function HomePage({ params }: { params: Promise<{ workspace
 
   if (brands.length === 0)
     return (
-      <LibraryShell t={t} words={words} workspace={workspace} brands={brands} showBrands={false} place="brands">
+      <LibraryShell>
         <EmptyState
-          pose="shrug"
+          art="cards"
           titleAs="h1"
           title={t.library.noBrands.title}
           line={t.library.noBrands.line}
@@ -72,7 +71,7 @@ export default async function HomePage({ params }: { params: Promise<{ workspace
     )
 
   return (
-    <LibraryShell t={t} words={words} workspace={workspace} brands={brands} place="brands">
+    <LibraryShell>
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-baseline gap-3">

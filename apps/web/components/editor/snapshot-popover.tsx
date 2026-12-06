@@ -213,7 +213,7 @@ export function SnapshotPopover({
           align="end"
           sideOffset={8}
           data-testid="editor-snapshot-popover"
-          className="pop-in z-50 flex w-[min(340px,calc(100vw-24px))] flex-col gap-1 rounded-[1rem] border border-line-strong bg-bg p-2 text-text shadow-popover outline-none"
+          className="pop-in z-50 flex w-[min(340px,calc(100vw-24px))] flex-col gap-1 rounded-[1rem] border border-line-strong bg-bg p-2 text-text outline-none"
         >
           {!projectId ? (
             <div className="flex flex-col gap-2.5 p-1.5">

@@ -241,6 +241,8 @@
   --ease-pop: var(--ease-out);
   /* A starred frame's star, by its name on the stage and on its row in Export, in either theme. */
   --star: #e0a400;
+  /* The sun in an empty state's drawing of a picture, in either theme. */
+  --art-sun: #f2c230;
 }
 
 @theme inline {
@@ -284,6 +286,7 @@
   --color-text-selected: var(--text-selected);
   --color-accent-2: var(--accent-2);
   --color-star: var(--star);
+  --color-art-sun: var(--art-sun);
   --color-danger: var(--danger);
   --color-danger-solid: var(--danger-solid);
   --color-danger-solid-hover: var(--danger-solid-hover);

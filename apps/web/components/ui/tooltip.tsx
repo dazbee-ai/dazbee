@@ -5,10 +5,11 @@ import type { FocusEvent, ReactNode } from 'react'
 
 /**
  * A tooltip's look, for a caller that measures one before it shows: one line, wrapping only where
- * it would be wider than the window less the 8 px it keeps from each side.
+ * it would be wider than the window less the 8 px it keeps from each side. It is drawn as the mocks'
+ * pop-ups are: solid card, a strong hairline and no shadow.
  */
 export const TOOLTIP =
-  'z-50 max-w-[calc(100vw-16px)] rounded-md border border-line bg-raised px-2 py-1 text-tiny font-medium text-text shadow-panel data-[state=delayed-open]:animate-[tooltip-in_var(--chrome-fast)_var(--ease-out)]'
+  'z-50 max-w-[calc(100vw-16px)] rounded-lg border border-line-strong bg-card px-2 py-1 text-tiny font-medium text-text data-[state=delayed-open]:animate-[tooltip-in_var(--chrome-fast)_var(--ease-out)]'
 
 /** A tooltip's words for a control with a shortcut: its name, then its key, as the tool dock and the small menu show them. */
 export const withShortcut = (label: string, key: string) => `${label} · ${key}`

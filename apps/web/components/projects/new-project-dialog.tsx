@@ -9,6 +9,7 @@ import { ProjectSummary } from '@dazbee/schema'
 
 import { Button } from '@/components/ui/button.tsx'
 import { PlusIcon, XIcon } from '@/components/ui/icons.tsx'
+import { DIALOG_BACKDROP } from '@/components/ui/looks.ts'
 import { brandPath, projectPath, readJson } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { sendAsset } from '@/lib/upload-asset.ts'
@@ -116,7 +117,7 @@ export function NewProjectDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-scrim/60 p-4 backdrop-blur-[2px]"
+      className={`fixed inset-0 z-50 grid place-items-center p-4 ${DIALOG_BACKDROP}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !saving) onClose()
       }}
@@ -126,7 +127,7 @@ export function NewProjectDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         data-testid="new-project-dialog"
-        className="w-full max-w-[32rem] rounded-[1.25rem] border border-line-strong bg-bg p-6 shadow-popover"
+        className="w-full max-w-[32rem] rounded-[1.25rem] border border-line-strong bg-bg p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">

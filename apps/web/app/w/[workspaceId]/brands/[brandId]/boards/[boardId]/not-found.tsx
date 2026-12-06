@@ -11,7 +11,7 @@ export default async function BoardNotFound() {
   return (
     <main className="grid min-h-dvh place-items-center bg-bg p-6 text-text">
       <EmptyState
-        pose="shrug"
+        art="missing"
         titleAs="h1"
         title={nf.title}
         line={nf.line}

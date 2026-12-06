@@ -352,7 +352,7 @@ export function BoardOverlays({
             dir="auto"
             data-testid="board-selection-bar"
             onPointerDown={(event) => event.stopPropagation()}
-            className="pointer-events-auto absolute bottom-16 start-1/2 z-20 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-full border border-line-strong bg-bg p-1 shadow-popover lg:bottom-5"
+            className="pointer-events-auto absolute bottom-16 start-1/2 z-20 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-full border border-line-strong bg-bg p-1 lg:bottom-5"
           >
             <span className="inline-flex h-8 items-center px-2.5 text-[0.78125rem] font-semibold whitespace-nowrap text-text tabular-nums">
               {selectedReadyTakeIds.length > 0 && selectedReadyTakeIds.length === selectedIds.length

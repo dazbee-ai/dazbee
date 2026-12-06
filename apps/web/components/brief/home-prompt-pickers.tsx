@@ -73,7 +73,7 @@ export function HomeAttachPopover({
           side="bottom"
           align="start"
           sideOffset={8}
-          className="pop-in z-40 w-64 rounded-[1rem] border border-line-strong bg-bg p-2 shadow-popover outline-none"
+          className="pop-in z-40 w-64 rounded-[1rem] border border-line-strong bg-bg p-2 outline-none"
         >
           {tab === 'menu' ? (
             <div className="flex flex-col gap-0.5">
@@ -184,7 +184,7 @@ export function HomeTargetPopover({
           side="bottom"
           align="start"
           sideOffset={8}
-          className="pop-in z-40 w-72 rounded-[1rem] border border-line-strong bg-bg p-2 shadow-popover outline-none"
+          className="pop-in z-40 w-72 rounded-[1rem] border border-line-strong bg-bg p-2 outline-none"
         >
           <p className="px-2.5 pt-1 pb-1 font-mono text-caption text-subtle">{s.saveTo}</p>
           <button
@@ -323,7 +323,7 @@ export function HomeSizePopover({
           side="bottom"
           align="start"
           sideOffset={8}
-          className="pop-in z-40 w-64 rounded-[1rem] border border-line-strong bg-bg p-2 shadow-popover outline-none"
+          className="pop-in z-40 w-64 rounded-[1rem] border border-line-strong bg-bg p-2 outline-none"
         >
           <p className="px-2.5 pt-1 pb-1 font-mono text-caption text-subtle">{s.sizeHeading}</p>
           <div className="flex flex-col gap-0.5">

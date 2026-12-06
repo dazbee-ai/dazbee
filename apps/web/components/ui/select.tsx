@@ -1,7 +1,7 @@
 'use client'
 
-// A dropdown in the app's own look, in place of the browser's: a field that opens a frosted list
-// of options under it, as the final mock's menus are. The list is drawn over the page, so a card
+// A dropdown in the app's own look, in place of the browser's: a field that opens a list of options
+// under it in the one popover look the menus share. The list is drawn over the page, so a card
 // that clips its content never cuts it off. It works by keyboard as a listbox does: the arrows,
 // Home and End move, Enter or Space picks, Esc closes, and typing jumps to an option. Greyed, it
 // shows its value and opens nothing, saying why.
@@ -12,7 +12,7 @@ import { CaretDownIcon, CheckIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
 
 import { GreyedButton } from './greyed.tsx'
-import { TOUCH_FIELD, TOUCH_ROW } from './looks.ts'
+import { POPOVER, TOUCH_FIELD, TOUCH_ROW } from './looks.ts'
 import { useOverlayScroll } from './overlay-scroll.ts'
 
 export interface SelectOption {
@@ -247,7 +247,8 @@ export function Select({
             // outside them, so it doesn't reach their close-on-outside-press listeners.
             onPointerDown={(event) => event.stopPropagation()}
             className={cn(
-              'pop-in fixed z-[60] max-h-72 overflow-y-auto overscroll-contain rounded-[0.75rem] surface-frost p-1',
+              POPOVER,
+              'fixed z-[60] max-h-72 overflow-y-auto overscroll-contain p-1.5',
               place?.up && 'origin-bottom',
             )}
           >
@@ -264,11 +265,11 @@ export function Select({
                 onPointerDown={(event) => event.preventDefault()}
                 onClick={() => pick(i)}
                 className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-[0.5rem] px-2.5 text-label text-text',
-                  option.hint ? 'py-1.5' : 'h-8',
+                  'flex cursor-pointer items-center gap-2.5 rounded-[0.5625rem] px-2.5 text-body text-text',
+                  option.hint ? 'py-1.5' : 'h-8.5',
                   TOUCH_ROW,
+                  i === picked && 'bg-surface font-medium',
                   i === active && 'bg-hover lit',
-                  i === picked && 'font-semibold text-accent-text',
                   option.disabled && 'cursor-default opacity-40',
                 )}
               >
@@ -280,7 +281,7 @@ export function Select({
                 ) : (
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                 )}
-                {i === picked && <CheckIcon size={13} weight="bold" aria-hidden className="shrink-0" />}
+                {i === picked && <CheckIcon size={14} aria-hidden className="shrink-0 text-muted" />}
               </li>
             ))}
           </ul>,

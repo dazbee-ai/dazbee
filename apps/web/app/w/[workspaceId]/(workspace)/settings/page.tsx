@@ -19,8 +19,7 @@ import { YouPanel } from '@/components/settings/you-panel.tsx'
 import { CheckIcon } from '@/components/ui/icons.tsx'
 import { workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
-import { showsBrandList } from '@/lib/home.ts'
-import { brandWords, type Messages } from '@/lib/i18n/index.ts'
+import type { Messages } from '@/lib/i18n/index.ts'
 import { getMessages } from '@/lib/i18n/server.ts'
 import { mcpAddress } from '@/lib/mcp-address.ts'
 import { getAccountDeletion } from '@/lib/server/account.ts'
@@ -88,18 +87,8 @@ export default async function SettingsPage({
     redirect(`${here}?tab=workspace&saved=name`)
   }
 
-  const activeBrandId = brands.find((each) => each.id === brand)?.id
-
   return (
-    <LibraryShell
-      t={t}
-      words={brandWords(t)}
-      workspace={workspace}
-      brands={brands}
-      {...(activeBrandId ? { activeBrandId } : {})}
-      showBrands={showsBrandList(brands)}
-      place="settings"
-    >
+    <LibraryShell>
       <div className="mx-auto flex w-full max-w-245 flex-col gap-5">
         <h1
           className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"

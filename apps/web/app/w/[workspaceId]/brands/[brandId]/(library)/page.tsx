@@ -44,10 +44,10 @@ export default async function BrandPage({
   if (!canChange(role)) {
     const words = t.library.review.home
     return (
-      <LibraryShell place="home">
+      <LibraryShell>
         <div className="pt-[8vh] md:pt-[14vh]">
           <EmptyState
-            pose="hello"
+            art="board"
             titleAs="h1"
             title={format(words.title, { brand: brand.name })}
             line={words.line}

@@ -372,6 +372,17 @@ body {
 [dir='rtl'] .pop-in-end {
   transform-origin: top left;
 }
+/* A Radix menu or popover that closes fades back towards the corner it hangs from, quicker than it
+   came; Radix keeps it on the page until the fade ends. */
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+.pop-in[data-state='closed'] {
+  animation: pop-out var(--chrome-fast) var(--ease-out) forwards;
+}
 
 /* Dialogs rise and settle (modalin): the Share menu's Export and Save as template forms. */
 @keyframes modal-in {

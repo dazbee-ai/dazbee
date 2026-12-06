@@ -213,7 +213,7 @@ function VersionList({
       {versions === null ? (
         !failed && <p className="text-label text-subtle">{words.loading}</p>
       ) : versions.length === 0 ? (
-        <EmptyState pose="clock" tight {...words.empty} />
+        <EmptyState art="clock" tight {...words.empty} />
       ) : (
         <ol aria-label={words.title} className="flex flex-col gap-0.5" data-testid="versions">
           {versions.map((version) => (

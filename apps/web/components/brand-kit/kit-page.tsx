@@ -46,7 +46,7 @@ export function KitPage({
       <div className="flex flex-col gap-3">
         {notice}
         <EmptyState
-          pose="palette"
+          art="kit"
           title={words.title}
           line={words.line}
           action={

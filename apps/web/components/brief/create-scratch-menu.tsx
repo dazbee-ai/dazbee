@@ -44,7 +44,7 @@ export function CreateScratchMenu({
           side="bottom"
           align="end"
           sideOffset={8}
-          className="pop-in z-40 w-66 rounded-[1rem] border border-line-strong bg-bg p-2 shadow-popover outline-none"
+          className="pop-in z-40 w-66 rounded-[1rem] border border-line-strong bg-bg p-2 outline-none"
         >
           <p className="px-2.5 pt-1.5 pb-1 font-mono text-[0.6875rem] text-subtle">{s.createScratchHeading}</p>
           <div className="flex flex-col gap-0.5">

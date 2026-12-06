@@ -205,8 +205,7 @@ export function ProjectsGrid({
       {/* Project cards grid */}
       {visible.length === 0 && (trimmedQuery || tab === 'archived' || !canEdit) ? (
         <EmptyState
-          pose={trimmedQuery ? 'shrug' : 'create'}
-          size={96}
+          art={trimmedQuery ? 'find' : tab === 'archived' ? 'archive' : 'folder'}
           title={trimmedQuery ? p.emptySearch.title : tab === 'archived' ? p.emptyArchived.title : p.emptyActive.title}
           line={
             trimmedQuery ? p.emptySearch.line : tab === 'archived' ? p.emptyArchived.line : p.emptyActive.reviewerLine

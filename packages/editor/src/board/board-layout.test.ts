@@ -18,8 +18,13 @@ import {
   hitTestBoard,
   itemsInMarquee,
   itemsOnPage,
+  nameScreenSize,
   noteSizeAt,
+  PICKED_NAME_SIZE,
+  SECTION_NAME_SIZE,
   sectionBoxes,
+  sectionNameAt,
+  sectionNameBox,
 } from './board-layout.ts'
 
 function sampleBoard(): BoardContent {
@@ -179,6 +184,45 @@ describe('board-layout', () => {
     const next = state.toContent()
     expect(itemsOnPage(next, 'p1').takes.map(([id]) => id)).toEqual(['t1'])
     expect(itemsOnPage(next, 'p2').takes).toEqual([])
+  })
+})
+
+describe('nameScreenSize', () => {
+  it('keeps a section name between 11 and 20 px on screen at 10%, 100% and 400%, growing with zoom between', () => {
+    expect(nameScreenSize(SECTION_NAME_SIZE, 0.1)).toBe(11)
+    expect(nameScreenSize(SECTION_NAME_SIZE, 1)).toBe(16)
+    expect(nameScreenSize(SECTION_NAME_SIZE, 4)).toBe(20)
+    expect(nameScreenSize(SECTION_NAME_SIZE, 0.75)).toBe(12)
+  })
+
+  it('keeps the picked name between 10 and 16 px on screen at 10%, 100% and 400%', () => {
+    expect(nameScreenSize(PICKED_NAME_SIZE, 0.1)).toBe(10)
+    expect(nameScreenSize(PICKED_NAME_SIZE, 1)).toBe(12)
+    expect(nameScreenSize(PICKED_NAME_SIZE, 4)).toBe(16)
+  })
+
+  it('never hides a name, however far out the board is zoomed', () => {
+    expect(nameScreenSize(SECTION_NAME_SIZE, 0.001)).toBeGreaterThan(0)
+    expect(nameScreenSize(PICKED_NAME_SIZE, 0)).toBe(10)
+  })
+})
+
+describe('sectionNameAt', () => {
+  it('finds the section whose name, above it, is under the point, at its clamped size', () => {
+    const page = itemsOnPage(sampleBoard(), 'p1')
+    const sections = sectionBoxes(page)
+    const rect = sections[0]?.rect
+    if (!rect) throw new Error('no section')
+    const camera = { x: 0, y: 0, zoom: 0.1 }
+    const box = sectionNameBox(rect, camera)
+    expect(box.height).toBeCloseTo(11 * 1.3)
+    expect(box.y + box.height).toBeLessThan(rect.y * 0.1)
+    expect(sectionNameAt(sections, camera, { x: box.x + 1, y: box.y + box.height / 2 })).toBe('s1')
+    expect(sectionNameAt(sections, camera, { x: box.x + 1, y: box.y - 2 })).toBeNull()
+    expect(hitTestBoard(page, { x: 0, y: 0 }, { x: box.x + 1, y: box.y + 2 }, camera, sections)).toEqual({
+      kind: 'section',
+      id: 's1',
+    })
   })
 })
 

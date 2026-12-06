@@ -47,4 +47,6 @@ export {
   type PageItems,
   pageOfItem,
   sectionBoxes,
+  sectionNameAt,
+  sectionNameBox,
 } from './board-layout.ts'

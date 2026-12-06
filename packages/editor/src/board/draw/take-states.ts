@@ -1,0 +1,193 @@
+// What a take shows on its picture, on screen at a fixed size: waiting, arriving with its percent,
+// failed with Try again, its version badge, its star and Open design. A take drawn too small shows
+// its picture alone.
+import type { BoardTake, Rect } from '@dazbee/schema'
+
+import type { PageItems } from '../board-layout.ts'
+import { hexColour } from '../board-text.ts'
+import { CHIP_HEIGHT, CHIP_ICON, CHIP_TEXT_SIZE, type TakeChip, takeChips, takeRoomy } from '../take-chips.ts'
+import { type DrawKit, fillRound, screenRect, strokeRound } from './kit.ts'
+
+/** The words a take's states and chips say, in the person's language. */
+export interface TakeWords {
+  waiting: string
+  failed: string
+  tryAgain: string
+  retrying: string
+  openDesign: string
+  /** A version badge's words for version `n`. */
+  version: (n: number) => string
+}
+
+interface TakeStatesInput {
+  page: PageItems
+  words: TakeWords
+  /** Each arriving take's percent, by take id. */
+  arrivals: ReadonlyMap<string, number>
+  retryingTakeId: string | null
+  canEdit: boolean
+}
+
+/** A badge's height and its words' size, in screen pixels. */
+const BADGE_HEIGHT = 18
+const BADGE_TEXT = 11
+const INSET = 8
+const STATE_TEXT = 12
+
+/** Draws every take's states, badges and chips on screen, and gives the chips drawn, which a press can run. */
+export function drawTakeStates(kit: DrawKit, input: TakeStatesInput): TakeChip[] {
+  const chips: TakeChip[] = []
+  for (const [id, take] of input.page.takes) {
+    const rect = screenRect(kit.camera, take)
+    if (!takeRoomy(rect)) continue
+    drawState(kit, id, take, rect, input)
+    drawBadges(kit, take, rect, input.words)
+    const retrying = input.retryingTakeId === id
+    const shown = takeChips(id, take, rect, {
+      canEdit: input.canEdit,
+      retrying,
+      wordsWidth: (kind) => chipWordsWidth(kit, chipWords(kind, retrying, input.words)),
+    })
+    for (const chip of shown) drawChip(kit, chip, chipWords(chip.kind, retrying, input.words))
+    chips.push(...shown)
+  }
+  return chips
+}
+
+function drawState(kit: DrawKit, id: string, take: BoardTake, rect: Rect, input: TakeStatesInput) {
+  if (take.state !== 'waiting' && take.state !== 'running' && take.state !== 'failed') return
+  const { c, colours, text } = kit
+  const middle = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+  const muted = hexColour(colours.muted)
+  if (take.state === 'failed') {
+    drawWarning(kit, middle.x, middle.y - 26)
+    const words = text.layout({
+      text: input.words.failed,
+      size: STATE_TEXT,
+      colour: muted,
+      width: Math.max(1, rect.width - 24),
+      lines: 2,
+      align: 'center',
+    })
+    if (words) text.draw(c, words, rect.x + 12, middle.y - 12)
+    return
+  }
+  const arrival = input.arrivals.get(id)
+  if (arrival !== undefined) {
+    c.save()
+    c.clipRect(kit.ck.XYWHRect(rect.x, rect.y, rect.width, rect.height), kit.ck.ClipOp.Intersect, true)
+    const filled = (rect.height * arrival) / 100
+    fillRound(kit, { x: rect.x, y: rect.y, width: rect.width, height: filled }, 0, colours.accent, 0.15)
+    fillRound(kit, { x: rect.x, y: rect.y + filled - 1, width: rect.width, height: 1 }, 0, colours.accent)
+    c.restore()
+    drawPill(kit, `${arrival}%`, middle.x, middle.y, 'centre')
+    return
+  }
+  kit.fill.setColor(colours.muted)
+  for (const dx of [-8, 0, 8]) kit.c.drawCircle(middle.x + dx, middle.y - 10, 3, kit.fill)
+  const words = text.layout({ text: input.words.waiting, size: STATE_TEXT, colour: muted })
+  if (words) text.draw(c, words, middle.x - words.width / 2, middle.y)
+}
+
+function drawBadges(kit: DrawKit, take: BoardTake, rect: Rect, words: TakeWords) {
+  const versions = take.versions
+  if (versions.length > 1 && take.state === 'ready') {
+    const index = versions.findIndex((v) => v.assetId === take.assetId)
+    drawPill(
+      kit,
+      words.version(index >= 0 ? index + 1 : versions.length),
+      rect.x + rect.width - INSET,
+      rect.y + INSET,
+      'end',
+    )
+  }
+  if (take.starred) drawStar(kit, rect.x + INSET + 7, rect.y + INSET + 7, 7)
+}
+
+/** A dark pill with light words, as a badge: its top-right at (x, y), or its middle there. */
+function drawPill(kit: DrawKit, words: string, x: number, y: number, at: 'end' | 'centre') {
+  const { colours, text, c } = kit
+  const laid = text.layout({ text: words, size: BADGE_TEXT, colour: hexColour(colours.bg), weight: 600 })
+  const width = (laid?.width ?? words.length * 6) + 12
+  const box =
+    at === 'end'
+      ? { x: x - width, y, width, height: BADGE_HEIGHT }
+      : { x: x - width / 2, y: y - BADGE_HEIGHT / 2, width, height: BADGE_HEIGHT }
+  fillRound(kit, box, BADGE_HEIGHT / 2, colours.text, 0.85)
+  if (laid) text.draw(c, laid, box.x + 6, box.y + (BADGE_HEIGHT - laid.height) / 2)
+}
+
+function drawChip(kit: DrawKit, chip: TakeChip, words: string) {
+  const { c, colours, text } = kit
+  const { rect } = chip
+  fillRound(kit, rect, CHIP_HEIGHT / 2, colours.bg, chip.disabled ? 0.5 : 0.94)
+  strokeRound(kit, rect, CHIP_HEIGHT / 2, colours.line, 1)
+  const laid = text.layout({ text: words, size: CHIP_TEXT_SIZE, colour: hexColour(colours.text), weight: 600 })
+  const wordsWidth = laid?.width ?? chipWordsWidth(kit, words)
+  const left = rect.x + (rect.width - wordsWidth - CHIP_ICON) / 2
+  const iconX = chip.kind === 'tryAgain' ? left + 5 : left + wordsWidth + CHIP_ICON - 5
+  const wordsX = chip.kind === 'tryAgain' ? left + CHIP_ICON : left
+  if (laid) text.draw(c, laid, wordsX, rect.y + (rect.height - laid.height) / 2)
+  if (chip.kind === 'tryAgain') drawRetryIcon(kit, iconX, rect.y + rect.height / 2)
+  else drawArrowIcon(kit, iconX, rect.y + rect.height / 2)
+}
+
+function chipWords(kind: TakeChip['kind'], retrying: boolean, words: TakeWords) {
+  if (kind === 'openDesign') return words.openDesign
+  return retrying ? words.retrying : words.tryAgain
+}
+
+function chipWordsWidth(kit: DrawKit, words: string) {
+  const laid = kit.text.layout({ text: words, size: CHIP_TEXT_SIZE, colour: '#000000FF', weight: 600 })
+  return laid?.width ?? words.length * 6.5
+}
+
+/** A circle with "!" in it, centred at (x, y). */
+function drawWarning(kit: DrawKit, x: number, y: number) {
+  const { c, stroke, fill, colours } = kit
+  stroke.setColor(colours.muted)
+  stroke.setStrokeWidth(1.5)
+  c.drawCircle(x, y, 8, stroke)
+  c.drawLine(x, y - 4, x, y + 1, stroke)
+  fill.setColor(colours.muted)
+  c.drawCircle(x, y + 4, 1, fill)
+}
+
+/** A circling arrow, 10 px across, centred at (x, y). */
+function drawRetryIcon(kit: DrawKit, x: number, y: number) {
+  const { ck, c, stroke, colours } = kit
+  stroke.setColor(colours.text)
+  stroke.setStrokeWidth(1.5)
+  c.drawArc(ck.XYWHRect(x - 5, y - 5, 10, 10), -60, 300, false, stroke)
+  c.drawLine(x + 2.5, y - 4.3, x + 5, y - 4.3, stroke)
+  c.drawLine(x + 5, y - 4.3, x + 5, y - 1.8, stroke)
+}
+
+/** An arrow up and to the end, 8 px across, centred at (x, y). */
+function drawArrowIcon(kit: DrawKit, x: number, y: number) {
+  const { c, stroke, colours } = kit
+  stroke.setColor(colours.text)
+  stroke.setStrokeWidth(1.5)
+  c.drawLine(x - 4, y + 4, x + 4, y - 4, stroke)
+  c.drawLine(x - 1, y - 4, x + 4, y - 4, stroke)
+  c.drawLine(x + 4, y - 4, x + 4, y + 1, stroke)
+}
+
+/** A five-pointed star filled in the accent colour, centred at (x, y), `r` from its middle to a point. */
+function drawStar(kit: DrawKit, x: number, y: number, r: number) {
+  const { ck, c, fill, colours } = kit
+  const builder = new ck.PathBuilder()
+  for (let i = 0; i < 10; i += 1) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5
+    const reach = i % 2 === 0 ? r : r * 0.45
+    const px = x + Math.cos(angle) * reach
+    const py = y + Math.sin(angle) * reach
+    if (i === 0) builder.moveTo(px, py)
+    else builder.lineTo(px, py)
+  }
+  builder.close()
+  const path = builder.detachAndDelete()
+  fill.setColor(colours.accent)
+  c.drawPath(path, fill)
+  path.delete()
+}

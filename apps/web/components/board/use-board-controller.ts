@@ -31,6 +31,7 @@ import {
   SyncToken,
 } from '@dazbee/schema'
 
+import { fontLoader } from '@/components/brand-kit/font-loader.ts'
 import { type BoardLink, type BoardLinkState, openBoardLink } from '@/lib/board/board-link.ts'
 import { boardPath, brandPath, readJson } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -66,6 +67,8 @@ export function useBoardController({
   initialSectionId,
   canvasRef,
   onRequestRefPicker,
+  onTryAgain,
+  onOpenDesign,
 }: {
   workspaceId: string
   brandId: string
@@ -77,6 +80,10 @@ export function useBoardController({
   initialSectionId?: string | undefined
   canvasRef: RefObject<HTMLCanvasElement | null>
   onRequestRefPicker: (world: Point) => void
+  /** A press on a failed take's Try again chip on the canvas. */
+  onTryAgain: (takeId: string) => void
+  /** A press on a take's Open design chip on the canvas, with the take's design. */
+  onOpenDesign: (designId: string) => void
 }) {
   const t = useMessages()
   const b = t.board
@@ -111,6 +118,7 @@ export function useBoardController({
   })
 
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
+  const [renamingSectionId, setRenamingSectionId] = useState<string | null>(null)
   const [openCommentId, setOpenCommentId] = useState<string | null>(null)
   const [pendingCommentAt, setPendingCommentAt] = useState<Point | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
@@ -124,6 +132,10 @@ export function useBoardController({
   userNameRef.current = userName
   const onRequestRefPickerRef = useRef(onRequestRefPicker)
   onRequestRefPickerRef.current = onRequestRefPicker
+  const onTryAgainRef = useRef(onTryAgain)
+  onTryAgainRef.current = onTryAgain
+  const onOpenDesignRef = useRef(onOpenDesign)
+  onOpenDesignRef.current = onOpenDesign
   const newSectionNameRef = useRef(b.items.newSectionName)
   newSectionNameRef.current = b.items.newSectionName
 
@@ -131,6 +143,7 @@ export function useBoardController({
   useEffect(() => {
     if (canEdit) return
     setEditingNoteId(null)
+    setRenamingSectionId(null)
     setPendingCommentAt(null)
     engineRef.current?.setTool('select')
   }, [canEdit])
@@ -194,6 +207,12 @@ export function useBoardController({
       initialSectionId: startSectionId,
       canEdit: () => accessRef.current === 'edit',
       assetUrl: (assetId) => brandPath(workspaceId, brandId, 'assets', assetId),
+      fontSources: fontLoader(workspaceId, brandId),
+      onTryAgain: (takeId) => onTryAgainRef.current(takeId),
+      onOpenDesign: (takeId) => {
+        const designId = linkRef.current?.state().content.takes[takeId]?.designId
+        if (designId) onOpenDesignRef.current(designId)
+      },
       onDragPreview: (ids, dx, dy) => {
         const content = linkRef.current?.state().content
         if (!content) return
@@ -270,7 +289,7 @@ export function useBoardController({
       },
       onPickComment: (commentId) => {
         setPendingCommentAt(null)
-        setOpenCommentId(commentId)
+        setOpenCommentId((open) => (open === commentId ? null : commentId))
       },
       onRequestRefUpload: (world) => onRequestRefPickerRef.current(world),
       onPointerWorld: (world) => {
@@ -284,6 +303,7 @@ export function useBoardController({
       onPageChange: (pageId) => {
         pageIdRef.current = pageId
         setEditingNoteId(null)
+        setRenamingSectionId(null)
         setOpenCommentId(null)
         setPendingCommentAt(null)
         pushPresence()
@@ -399,6 +419,8 @@ export function useBoardController({
     canEdit,
     editingNoteId,
     setEditingNoteId,
+    renamingSectionId,
+    setRenamingSectionId,
     openCommentId,
     setOpenCommentId,
     pendingCommentAt,

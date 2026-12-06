@@ -9,7 +9,6 @@
 @import 'overlayscrollbars/overlayscrollbars.css' layer(components);
 @import './styles/tokens.css';
 @import './styles/stage-overlay.css';
-@import './styles/sign-in.css';
 @import './styles/masonry.css';
 @import './styles/mascot.css';
 

@@ -1,8 +1,8 @@
 // The worker running saved flow jobs from a real pg-boss in the test database, with a test seller and storage
 // from Docker Compose: each case on its own queue and workspace.
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ensureQueue, readJob, saveJob, sweepJobs, useSeller } from '@dazbee/ai'
@@ -177,5 +177,25 @@ describe('startFlowWorker', () => {
     expect((await waitForJob(job, 'failed')).error).toBe('its worker was lost')
     await expectSettled(job, who.workspace)
     await boss.stop({ graceful: false })
+  })
+
+  it('fails a stored legacy image job row cleanly without crashing or retrying', async () => {
+    const queue = newQueue()
+    const who = await brandOf()
+    const boss = await newBoss()
+    await ensureQueue(boss, queue)
+    const job = newId()
+    const queueJobId = randomUUID()
+    await db.execute(
+      sql`insert into ai_jobs (id, workspace_id, member_id, kind, state, input, queue, queue_job_id)
+          values (${job}, ${who.workspace}, ${who.member}, 'image', 'waiting', ${JSON.stringify({ brandId: who.brand, words: 'A sunrise over hills', ratio: 'wide' })}::jsonb, ${queue}, ${queueJobId})`,
+    )
+    await boss.send(queue, { job }, { id: queueJobId })
+    const flow = await startFlowWorker({ db, boss, storage, queue, callLimit: 8 })
+    const ended = await waitForJob(job, 'failed')
+    expect(ended.error).toContain('unknown job kind image')
+    const [queued] = await boss.findJobs(queue, { id: queueJobId })
+    expect(queued?.retryCount).toBe(0)
+    await flow.stop('graceful', 1000)
   })
 })

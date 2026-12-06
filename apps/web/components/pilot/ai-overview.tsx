@@ -24,7 +24,7 @@ import {
   OTHER,
   overviewFigures,
 } from '@/components/pilot/ai-overview-data.ts'
-import { SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -56,6 +56,7 @@ export function AiOverview({
   checks,
   unknownCalls,
   outOfMoney,
+  access,
   from,
   to,
 }: {
@@ -66,6 +67,8 @@ export function AiOverview({
   checks: DailyCheck[]
   unknownCalls: UnknownCalls[]
   outOfMoney: OutOfMoney[]
+  /** Early access counts shown alongside the AI stat tiles in the 4-column grid. */
+  access: { waiting: number; pending: number; joined: number }
   from: string
   to: string
 }) {
@@ -78,21 +81,22 @@ export function AiOverview({
   const money = (value: number, digits = 2) => format(w.money, { amount: amount(value, digits) })
   const share =
     settings.spendingStop > 0 ? settings.spentToday / settings.spendingStop : settings.spentToday > 0 ? 1 : 0
+  const counts = [
+    { key: 'waiting', label: w.tiles.waiting, value: access.waiting },
+    { key: 'pending', label: w.tiles.pending, value: access.pending },
+    { key: 'joined', label: w.tiles.joined, value: access.joined },
+  ]
   return (
-    <div data-testid="ai-overview" className="flex flex-col gap-5">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <div className="col-span-2 md:col-span-1">
-          <StatTile
-            testId="tile-spent"
-            label={w.tiles.spent}
-            value={money(settings.spentToday)}
-            meter={share}
-            warn={settings.stopped}
-            detail={
-              settings.stopped ? w.tiles.stopped : format(w.tiles.spentOf, { stop: amount(settings.spendingStop) })
-            }
-          />
-        </div>
+    <div data-testid="ai-overview" className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatTile
+          testId="tile-spent"
+          label={w.tiles.spent}
+          value={money(settings.spentToday)}
+          meter={share}
+          warn={settings.stopped}
+          detail={settings.stopped ? w.tiles.stopped : format(w.tiles.spentOf, { stop: amount(settings.spendingStop) })}
+        />
         <StatTile
           testId="tile-calls"
           label={w.tiles.calls}
@@ -124,12 +128,21 @@ export function AiOverview({
               : w.tiles.outOfMoneyNone
           }
         />
+        {counts.map((count) => (
+          <StatTile
+            key={count.key}
+            testId={`tile-${count.key}`}
+            label={count.label}
+            value={amount(count.value, 0)}
+            href="/access"
+          />
+        ))}
       </div>
-      <div className="grid min-w-0 gap-5 xl:grid-cols-3">
-        <CostCard costs={costs} days={days} points={points} />
+      <CostCard costs={costs} days={days} points={points} />
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <LayerSplitCard costs={costs} days={days} points={points} />
+        <ChecksCard checks={checks} days={days} points={points} />
       </div>
-      <ChecksCard checks={checks} days={days} points={points} />
     </div>
   )
 }
@@ -152,9 +165,12 @@ function CostCard({ costs, days, points }: { costs: AiCostRow[]; days: string[];
       id="ai-cost-chart-title"
       title={w.costs.title}
       testId="ai-cost-chart"
-      className="xl:col-span-2"
       controls={
-        <div role="group" aria-label={w.costs.split} className={SEGMENTS}>
+        <div
+          role="group"
+          aria-label={w.costs.split}
+          className="grid w-56 grid-cols-2 gap-0.5 rounded-xl bg-surface p-0.75"
+        >
           {SPLITS.map((each) => (
             <button
               key={each}
@@ -162,7 +178,10 @@ function CostCard({ costs, days, points }: { costs: AiCostRow[]; days: string[];
               aria-pressed={split === each}
               data-split={each}
               onClick={() => setSplit(each)}
-              className={SEGMENT}
+              className={cn(
+                'h-8 cursor-pointer rounded-[0.5625rem] px-3 text-body font-medium text-muted transition-colors duration-[var(--chrome-fast)] hovered:text-text aria-pressed:bg-card aria-pressed:text-text aria-pressed:ring-1 aria-pressed:ring-line',
+                FOCUS_RING,
+              )}
             >
               {each === 'seller' ? w.costs.bySeller : w.costs.byFunction}
             </button>
@@ -273,7 +292,7 @@ function Card({
   return (
     <section aria-labelledby={id} data-testid={testId} className={cn(CARD, className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="text-body font-semibold">
+        <h2 id={id} className="text-[1.0625rem] font-semibold">
           {title}
         </h2>
         {controls}

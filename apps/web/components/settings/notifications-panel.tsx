@@ -1,7 +1,6 @@
 'use client'
 
-// Settings' Notifications panel (`mocks/15-settings`): persisted switches backed by
-// `GET/PATCH /me/preferences` for AI completions, board comments, and workspace invites.
+// Settings → Notifications: shows only the Invites switch, saving through PATCH /me/preferences.
 import { useState } from 'react'
 
 import { NotificationPreferences } from '@dazbee/schema'
@@ -10,93 +9,71 @@ import { readJson } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-type PrefKey = keyof NotificationPreferences
-
 export function NotificationsPanel({ initial }: { initial: NotificationPreferences }) {
-  const t = useMessages()
-  const n = t.settings.notificationsPanel
-  const [prefs, setPrefs] = useState<NotificationPreferences>(initial)
+  const n = useMessages().settings.notificationsPanel
+  const [invites, setInvites] = useState(initial.invites)
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
-  const toggle = async (key: PrefKey) => {
-    const nextValue = !prefs[key]
-    const prev = prefs
-    setPrefs({ ...prefs, [key]: nextValue })
+  const toggleInvites = async () => {
+    const nextValue = !invites
+    const prev = invites
+    setInvites(nextValue)
     setStatus('saving')
     try {
       const response = await fetch('/me/preferences', {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ [key]: nextValue }),
+        body: JSON.stringify({ invites: nextValue }),
       })
       const saved = NotificationPreferences.parse(await readJson(response))
-      setPrefs(saved)
+      setInvites(saved.invites)
       setStatus('saved')
     } catch {
-      setPrefs(prev)
+      setInvites(prev)
       setStatus('error')
     }
   }
-
-  const rows: { key: PrefKey; title: string; line: string }[] = [
-    { key: 'aiDone', title: n.aiDoneTitle, line: n.aiDoneLine },
-    { key: 'comments', title: n.commentsTitle, line: n.commentsLine },
-    { key: 'invites', title: n.invitesTitle, line: n.invitesLine },
-  ]
 
   return (
     <section
       aria-labelledby="notifications-panel-title"
       data-testid="notifications-panel"
-      className="flex flex-col gap-3.5 rounded-[1rem] border border-line bg-bg p-5 shadow-panel"
+      className="rounded-[1.25rem] border border-line bg-card p-5"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex flex-col gap-0.5">
-          <h2 id="notifications-panel-title" className="text-[1rem] font-semibold tracking-[-0.015em] text-text">
-            {n.title}
-          </h2>
-          <p className="text-[0.8125rem] text-muted">{n.lead}</p>
-        </div>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="notifications-panel-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+          {n.title}
+        </h2>
         {status === 'saving' && <span className="font-mono text-[0.6875rem] text-muted">{n.saving}</span>}
         {status === 'saved' && <span className="font-mono text-[0.6875rem] text-success">{n.saved}</span>}
       </div>
 
-      <div className="flex flex-col divide-y divide-line">
-        {rows.map((row) => {
-          const checked = prefs[row.key]
-          return (
-            <div key={row.key} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-              <div className="min-w-0 flex-1">
-                <p className="text-[0.84375rem] font-medium text-text">{row.title}</p>
-                <p className="text-[0.78125rem] text-muted">{row.line}</p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={checked}
-                aria-label={row.title}
-                data-testid={`pref-${row.key}`}
-                onClick={() => void toggle(row.key)}
-                className={cn(
-                  'relative h-5.5 w-9.5 shrink-0 cursor-pointer rounded-full transition-colors duration-150',
-                  checked ? 'bg-accent-solid' : 'bg-line-strong',
-                )}
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    'absolute top-0.75 size-4 rounded-full bg-on-accent transition-transform duration-150',
-                    checked ? 'inset-s-4.75' : 'inset-s-0.75',
-                  )}
-                />
-              </button>
-            </div>
-          )
-        })}
+      <div className="mt-1 flex items-center justify-between gap-4 pt-3.5">
+        <span className="text-[0.875rem] text-text">{n.invitesTitle}</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={invites}
+          aria-label={n.invitesTitle}
+          data-testid="pref-invites"
+          onClick={() => void toggleInvites()}
+          className={cn(
+            'relative h-6 w-10.5 shrink-0 cursor-pointer rounded-full transition-colors duration-[var(--chrome-fast)]',
+            invites ? 'bg-accent-solid' : 'bg-line-strong',
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              'absolute top-0.75 size-4.5 rounded-full bg-on-accent transition-[inset-inline-start] duration-[var(--chrome-fast)]',
+              invites ? 'inset-s-5.25' : 'inset-s-0.75',
+            )}
+          />
+        </button>
       </div>
 
       {status === 'error' && (
-        <p role="alert" className="text-[0.75rem] text-danger">
+        <p role="alert" className="mt-2.5 text-[0.8125rem] text-danger">
           {n.failed}
         </p>
       )}

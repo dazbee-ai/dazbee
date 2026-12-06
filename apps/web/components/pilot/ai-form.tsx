@@ -17,15 +17,21 @@ export interface ChangeNote {
 }
 
 /** A table's header cell and body cell. */
-export const HEAD = 'px-2 py-2 text-start align-bottom text-caption font-medium whitespace-nowrap text-muted'
-export const CELL = 'px-2 py-1.5 text-start align-middle whitespace-nowrap'
+export const HEAD = 'px-2.5 py-2 text-start align-bottom text-caption font-medium whitespace-nowrap text-muted'
+export const CELL = 'px-2.5 py-2.5 text-start align-middle whitespace-nowrap'
 
 /** A text or number field in a table or a small form. */
-export const FIELD = `h-8 ${TOUCH_FIELD} min-w-0 rounded-row border border-line bg-bg px-2 text-small outline-none hover:border-line-strong focus:border-accent`
+export const FIELD = `h-9.5 ${TOUCH_FIELD} min-w-0 rounded-[0.625rem] border border-line bg-card px-3 text-body outline-none hover:border-line-strong focus:border-accent`
 
 /** A row's small button, and the same in the danger colour. */
-export const ROW_BUTTON = cn(buttonStyles({ variant: 'ghost', size: 'md' }), `h-8 ${TOUCH_FIELD} px-2 text-label`)
-export const SAVE_BUTTON = cn(buttonStyles({ variant: 'secondary', size: 'md' }), `h-8 ${TOUCH_FIELD} px-3 text-label`)
+export const ROW_BUTTON = cn(
+  buttonStyles({ variant: 'ghost', size: 'sm' }),
+  `h-8 ${TOUCH_FIELD} px-2 text-caption font-semibold`,
+)
+export const SAVE_BUTTON = cn(
+  buttonStyles({ variant: 'secondary', size: 'sm' }),
+  `h-8 ${TOUCH_FIELD} px-3 text-caption font-semibold`,
+)
 
 /** A section's main button. */
 export const MAIN_BUTTON = cn(buttonStyles({ variant: 'primary', size: 'md' }), `h-9 ${TOUCH_FIELD} px-4 font-semibold`)
@@ -86,7 +92,7 @@ export function useChange() {
 export function AiHeading({ id, title, hint }: { id: string; title: string; hint?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <h2 id={id} className="text-body font-semibold">
+      <h2 id={id} className="text-[1.0625rem] font-semibold">
         {title}
       </h2>
       {hint && <p className="text-caption text-muted">{hint}</p>}
@@ -100,10 +106,10 @@ export function AiHeading({ id, title, hint }: { id: string; title: string; hint
  */
 export function AiTable({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="-mx-2 max-h-[34rem] overflow-auto [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-[1] [&_thead]:bg-surface">
+    <div className="-mx-2.5 max-h-[34rem] overflow-auto [&_thead]:sticky [&_thead]:top-0 [&_thead]:z-[1] [&_thead]:bg-card">
       <table
         aria-label={label}
-        className="w-full border-collapse text-small tabular-nums [&_tbody_tr]:border-b [&_tbody_tr]:border-line [&_tbody_tr:last-child]:border-b-0 [&_thead_tr]:border-b [&_thead_tr]:border-line-strong"
+        className="w-full border-collapse text-small tabular-nums [&_tbody_tr]:border-b [&_tbody_tr]:border-line [&_tbody_tr:last-child]:border-b-0 [&_thead_tr]:border-b [&_thead_tr]:border-line"
       >
         {children}
       </table>

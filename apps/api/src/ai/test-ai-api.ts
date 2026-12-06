@@ -9,8 +9,8 @@ import { PgBoss } from 'pg-boss'
 import { afterAll } from 'vitest'
 
 import { ensureQueue, giveGrant } from '@dazbee/ai'
-import { aiCalls, aiJobs, assets, brands, newId } from '@dazbee/db'
-import type { CallOutput, LayerSplitSize } from '@dazbee/schema'
+import { aiBriefs, aiCalls, aiFrames, aiJobs, assets, brands, newId } from '@dazbee/db'
+import type { AiFrameTarget, CallOutput, LayerSplitSize } from '@dazbee/schema'
 import { originalKey } from '@dazbee/storage'
 
 import { createApp } from '../app.ts'
@@ -92,22 +92,68 @@ export async function keyOf(team: Team, id: string): Promise<string> {
 }
 
 /** Four new frames, each with its picture layer. */
-export const fourFrames = () =>
+export const fourFrames = (): AiFrameTarget[] =>
   Array.from({ length: 4 }, () => ({ frameId: `frame-${newId()}`, pictureLayerId: `layer-${newId()}` }))
 
-/** A Fast square round of the team's design from a short brief with its picture. */
-export function roundRequest(team: Team, change: Record<string, unknown> = {}) {
-  return {
+/**
+ * Seeds an existing design AI round (job, brief and waiting AI frames) directly in the database, as
+ * Board promotion or legacy designs leave in Postgres before layering starts.
+ */
+export async function seedDesignRound(
+  team: Team,
+  opts: { designId?: string; sectionId?: string; frames?: AiFrameTarget[]; memberId?: string } = {},
+): Promise<{ job: string; briefId: string; frames: AiFrameTarget[] }> {
+  const designId = opts.designId ?? team.design
+  const sectionId = opts.sectionId ?? `section-${newId()}`
+  const frames = opts.frames ?? fourFrames()
+  const briefId = newId()
+  const job = newId()
+  const memberId = opts.memberId ?? team.editor
+  const pictureKey = await keyOf(team, team.picture)
+  await db.insert(aiJobs).values({
+    id: job,
+    workspaceId: team.workspace,
+    memberId,
     kind: 'round',
-    designId: team.design,
-    sectionId: `section-${newId()}`,
-    frames: fourFrames(),
+    state: 'waiting',
+    input: {
+      brandId: team.brand,
+      designId,
+      briefId,
+      sectionId,
+      frames,
+      words: 'Harbour Coffee, fresh every morning\nShow the cup.',
+      pictures: [pictureKey],
+      size: { width: 1080, height: 1080 },
+      mode: 'fast',
+      brand: { name: 'Harbour Coffee', colors: [], fonts: [], voice: '' },
+    },
+    queue: QUEUE,
+  })
+  await db.insert(aiBriefs).values({
+    id: briefId,
+    workspaceId: team.workspace,
+    brandId: team.brand,
+    designId,
+    sectionId,
     words: 'Harbour Coffee, fresh every morning\nShow the cup.',
-    pictures: [team.picture],
-    size: { width: 1080, height: 1080 },
+    pictureKeys: [pictureKey],
+    width: 1080,
+    height: 1080,
     mode: 'fast',
-    ...change,
-  }
+    createdBy: memberId,
+  })
+  await db.insert(aiFrames).values(
+    frames.map((frame, n) => ({
+      designId,
+      frameId: frame.frameId,
+      briefId,
+      jobId: job,
+      callIndex: n + 1,
+      kind: 'draft' as const,
+    })),
+  )
+  return { job, briefId, frames }
 }
 
 /** Starts `body` as the team's Editor; the job's id. */

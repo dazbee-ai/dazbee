@@ -36,13 +36,27 @@ export const UpdateWorkspace = z.object({
 })
 export type UpdateWorkspace = z.infer<typeof UpdateWorkspace>
 
+/** Member-facing usage breakdown buckets, never exposing currency or seller costs. */
+export const USAGE_ACTIONS = ['rounds', 'refine', 'resize', 'layering'] as const
+export const UsageAction = z.enum(USAGE_ACTIONS)
+export type UsageAction = z.infer<typeof UsageAction>
+
 /**
  * Member-facing AI allowance summary for the sidebar usage bar and Settings → Usage: whole percent
- * used (0..100) and when the earliest live grant resets, never exposing currency or internal costs.
+ * used (0..100), optional per-action share percentages, and when the earliest live grant resets,
+ * never exposing currency or internal costs.
  */
 export const WorkspaceUsage = z.object({
   percentUsed: z.number().int().min(0).max(100),
   resetsAt: z.iso.datetime().nullable(),
+  byAction: z
+    .array(
+      z.object({
+        action: UsageAction,
+        percentUsed: z.number().int().min(0).max(100),
+      }),
+    )
+    .optional(),
 })
 export type WorkspaceUsage = z.infer<typeof WorkspaceUsage>
 

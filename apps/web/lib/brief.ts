@@ -2,16 +2,12 @@
 // says of a round that didn't start, and the blank design a size starts.
 import {
   type AiJobRefusal,
-  type AiMode,
   blankDesign,
   type DesignInput,
   isAiSize,
-  type KitPicks,
-  MAX_REFERENCES,
   SIZE_LIMITS,
   SIZE_PRESETS,
   type SizePreset,
-  type StartRound,
 } from '@dazbee/schema'
 
 import type { Messages } from '@/lib/i18n/index.ts'
@@ -85,38 +81,6 @@ export function briefDesign(name: string, sizeIds: string[], sizeName: (id: Size
     { designId: 'replaced-by-the-api', name },
     presets.map((preset) => ({ name: sizeName(preset.id), width: preset.width, height: preset.height })),
   )
-}
-
-/**
- * The brief a brand home's form sends: its words, pictures, reference design, one size, a speed, and the brand kit's
- * parts it uses, none when its kit is off.
- */
-export function briefFromForm(
-  form: FormData,
-): Pick<StartRound, 'words' | 'pictures' | 'size' | 'mode' | 'reference' | 'kit'> {
-  const preset =
-    SIZE_PRESETS.find((p) => p.id === form.get('size') && (BRIEF_SIZES as readonly string[]).includes(p.id)) ??
-    SIZE_PRESETS.find((p) => p.id === BRIEF_SIZES[0])
-  const reference = String(form.get('reference') ?? '')
-  const mode: AiMode = form.get('mode') === 'precise' ? 'precise' : 'fast'
-  return {
-    words: String(form.get('brief') ?? '').trim(),
-    pictures: form.getAll('image').map(String).slice(0, MAX_REFERENCES),
-    size: { width: preset?.width ?? 1080, height: preset?.height ?? 1080 },
-    mode,
-    ...(reference ? { reference: { designId: reference } } : {}),
-    kit: form.get('kit') === 'on' ? kitPicksOf(form) : null,
-  }
-}
-
-/** The kit's colours and fonts a form picked, by token, and whether it uses the kit's logo and voice. */
-function kitPicksOf(form: FormData): KitPicks {
-  return {
-    colors: form.getAll('kitColor').map(String),
-    fonts: form.getAll('kitFont').map(String),
-    logo: form.get('kitLogo') !== null,
-    voice: form.get('kitVoice') === 'on',
-  }
 }
 
 /** The name of a brief's design: its first line, cut to 60 characters with "…"; empty for no words. */

@@ -51,7 +51,7 @@ const MENU_WIDTH: Record<StageMenuOpen['on'], string> = {
   section: 'min-w-56',
   connector: 'min-w-52',
   canvas: 'min-w-52',
-  layer: 'w-80',
+  layer: 'w-64',
 }
 
 /**

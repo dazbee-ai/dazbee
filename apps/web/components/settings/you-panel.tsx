@@ -1,16 +1,15 @@
-// Settings' You part: what belongs to the person in every workspace. The language and the theme,
-// each switched at once, and the workspaces they are in, each with its name, their role there and Leave;
-// on the workspace they own, a note to hand over Owner first instead. Delete account sits at the bottom.
+// Settings' You tab: identity card, Look and language card, Your workspaces card with Leave,
+// dashed Delete account card opening its confirmation modal, and third-party notices link.
 import Link from 'next/link'
 
 import type { AccountDeletion, Me } from '@dazbee/schema'
 
 import { LocaleSwitch } from '@/components/library/locale-switch.tsx'
 import { ThemeSwitch } from '@/components/library/theme-switch.tsx'
-import { TOUCH_ROW } from '@/components/ui/looks.ts'
 import { workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
-import type { Messages } from '@/lib/i18n/index.ts'
+import { format, type Messages } from '@/lib/i18n/index.ts'
+import { initialsOf } from '@/lib/initials.ts'
 import { canLeave } from '@/lib/settings-rights.ts'
 
 import { DeleteAccount } from './delete-account.tsx'
@@ -18,77 +17,123 @@ import { LeaveWorkspace } from './leave-workspace.tsx'
 
 export function YouPanel({
   t,
+  name,
+  email,
   workspaces,
   currentId,
-  email,
   deletion,
 }: {
   t: Messages
-  /** The person's workspaces, by name, with their role in each. */
-  workspaces: Me['workspaces']
-  /** The workspace Settings was opened in. */
-  currentId: string
-  /** The person's email, which they type to delete their account. */
+  name: string
   email: string
-  /** What deleting their account would delete, and the workspaces to hand over first. */
+  workspaces: Me['workspaces']
+  currentId: string
   deletion: AccountDeletion
 }) {
   const s = t.settings
+  const displayName = name || email
+  const countLabel =
+    workspaces.length === 1 ? s.workspaceCountOne : format(s.workspaceCountMany, { n: workspaces.length })
+
   return (
-    <section
-      aria-labelledby="you-title"
-      data-testid="you-panel"
-      className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel"
-    >
-      <h2 id="you-title" className="text-[1rem] font-semibold tracking-[-0.015em] text-text">
-        {s.you}
-      </h2>
-      <div className="mt-5 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <span className="text-label font-medium">{t.language.label}</span>
-          <LocaleSwitch />
+    <div data-testid="you-panel" className="flex flex-col gap-4">
+      <section className="flex items-center gap-3.5 rounded-[1.25rem] border border-line bg-card p-5">
+        <span
+          aria-hidden
+          className="grid size-13 shrink-0 place-items-center rounded-full bg-accent text-[0.9375rem] font-semibold text-on-accent"
+        >
+          {initialsOf(displayName)}
+        </span>
+        <div className="min-w-0 flex-1 leading-snug">
+          <p className="truncate text-[0.9375rem] font-medium text-text">{displayName}</p>
+          {name && <p className="truncate text-[0.8125rem] text-muted">{email}</p>}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <span className="text-label font-medium">{t.theme.label}</span>
-          <ThemeSwitch />
+      </section>
+
+      <section aria-labelledby="look-language-title" className="rounded-[1.25rem] border border-line bg-card p-5">
+        <h2 id="look-language-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+          {s.lookAndLanguage}
+        </h2>
+        <div className="mt-1 flex flex-col divide-y divide-line">
+          <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+            <span className="text-[0.875rem] text-text">{t.language.label}</span>
+            <LocaleSwitch />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5">
+            <span className="text-[0.875rem] text-text">{t.theme.label}</span>
+            <ThemeSwitch />
+          </div>
         </div>
-      </div>
-      <h3 id="your-workspaces" className="mt-7 text-label font-medium">
-        {s.yourWorkspaces}
-      </h3>
-      <ul aria-labelledby="your-workspaces" className="-mx-2 mt-2 flex flex-col gap-0.5">
-        {workspaces.map((workspace) => {
-          const on = workspace.id === currentId.toLowerCase()
-          return (
-            <li key={workspace.id} className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
-              <Link
-                href={workspacePath(workspace.id)}
-                aria-current={on ? 'true' : undefined}
-                data-workspace={workspace.id}
-                className={cn(
-                  'flex h-10 min-w-0 flex-1 basis-48 items-center justify-between gap-3 rounded-row px-2 text-small transition-colors duration-[var(--chrome-fast)] hover:bg-hover',
-                  on ? 'font-semibold text-text' : 'text-muted hover:text-text',
-                  TOUCH_ROW,
+      </section>
+
+      <section aria-labelledby="your-workspaces" className="rounded-[1.25rem] border border-line bg-card p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="your-workspaces" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+            {s.yourWorkspaces}
+          </h2>
+          <span className="font-mono text-[0.75rem] text-muted tabular-nums">{countLabel}</span>
+        </div>
+        <ul aria-labelledby="your-workspaces" className="mt-1 flex flex-col divide-y divide-line">
+          {workspaces.map((workspace) => {
+            const on = workspace.id === currentId.toLowerCase()
+            const leavable = canLeave(workspace.role)
+            const initial = (workspace.name.trim()[0] ?? 'W').toUpperCase()
+            return (
+              <li key={workspace.id} className="flex flex-wrap items-center gap-3 py-3.5 last:pb-0">
+                <span
+                  aria-hidden
+                  className="grid size-9 shrink-0 place-items-center rounded-[0.5625rem] bg-text text-[0.8125rem] font-bold text-bg"
+                >
+                  {initial}
+                </span>
+                <Link
+                  href={workspacePath(workspace.id)}
+                  aria-current={on ? 'true' : undefined}
+                  data-workspace={workspace.id}
+                  className="group min-w-0 flex-1 leading-snug"
+                >
+                  <span
+                    className={cn(
+                      'block truncate text-[0.875rem] text-text group-hover:underline',
+                      on ? 'font-semibold' : 'font-medium',
+                    )}
+                  >
+                    {workspace.name}
+                  </span>
+                  <span className="block truncate text-[0.8125rem] text-muted">
+                    {s.roles[workspace.role]}
+                    {!leavable && ` · ${s.leave.ownerNote}`}
+                  </span>
+                </Link>
+                {leavable ? (
+                  <LeaveWorkspace workspace={workspace} />
+                ) : (
+                  <span
+                    aria-disabled="true"
+                    className="inline-flex h-8.5 shrink-0 items-center rounded-full border border-line px-3.5 text-[0.8125rem] font-medium text-muted opacity-50 select-none"
+                  >
+                    {s.leave.leave}
+                  </span>
                 )}
-              >
-                <span className="min-w-0 truncate">{workspace.name}</span>
-                <span className="shrink-0 text-label font-medium text-muted">{s.roles[workspace.role]}</span>
-              </Link>
-              {canLeave(workspace.role) ? (
-                <LeaveWorkspace workspace={workspace} />
-              ) : (
-                <span className="shrink-0 px-2.5 text-caption text-subtle">{s.leave.ownerNote}</span>
-              )}
-            </li>
-          )
-        })}
-      </ul>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
       <DeleteAccount
         workspaceId={currentId}
         email={email}
         deletion={deletion}
         elsewhere={workspaces.some((workspace) => !deletion.deletes.some((deleted) => deleted.id === workspace.id))}
       />
-    </section>
+
+      <p className="px-1 text-[0.8125rem] text-muted">
+        {s.notices}{' '}
+        <Link href="/notices" className="font-medium text-text hover:underline">
+          {s.noticesOpen}
+        </Link>
+      </p>
+    </div>
   )
 }

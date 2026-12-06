@@ -34,7 +34,15 @@ import { stageHasKeys } from '@dazbee/editor/dom-input'
 
 import { useWhyTip } from '@/components/ui/greyed.tsx'
 import { CaretLeftIcon, CaretRightIcon } from '@/components/ui/icons.tsx'
-import { MENU, MENU_DIVIDER, MENU_HEADING, MENU_ITEM, MENU_ITEM_GREYED, MENU_KEY } from '@/components/ui/looks.ts'
+import {
+  MENU,
+  MENU_DIVIDER,
+  MENU_HEADING,
+  MENU_ITEM,
+  MENU_ITEM_GREYED,
+  MENU_KEY,
+  MENU_VALUE,
+} from '@/components/ui/looks.ts'
 import { useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { fadedEdges, linedEdges, useScrollEdges } from '@/components/ui/scroll-edges.ts'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
@@ -508,6 +516,7 @@ export function MenuSub({
   heading,
   wide = false,
   icon,
+  value,
   children,
 }: {
   label: string
@@ -518,6 +527,8 @@ export function MenuSub({
   wide?: boolean
   /** An icon before its words, as the rows around it show. */
   icon?: ReactNode
+  /** A short current value shown before the caret, as Safe zones' Off. */
+  value?: string
   children: ReactNode
 }) {
   const { parts, sheet, back, inset, placed } = useShared()
@@ -556,7 +567,7 @@ export function MenuSub({
   }, [inPlace])
   if (sheet || inPlace)
     return (
-      <SubInPlace label={label} testId={testId} row={row} icon={icon}>
+      <SubInPlace label={label} testId={testId} row={row} icon={icon} value={value}>
         {rows}
       </SubInPlace>
     )
@@ -571,7 +582,10 @@ export function MenuSub({
           className={cn(MENU_ITEM, 'data-[state=open]:bg-hover data-[state=open]:lit')}
         >
           <RowWords label={label} icon={icon} />
-          {caret}
+          <span className="ms-auto flex shrink-0 items-center gap-1">
+            {value && <span className={MENU_VALUE}>{value}</span>}
+            {caret}
+          </span>
         </button>
       </parts.SubTrigger>
       <parts.Portal>
@@ -728,6 +742,7 @@ function SubInPlace({
   testId,
   row,
   icon,
+  value,
   children,
 }: {
   label: string
@@ -735,6 +750,7 @@ function SubInPlace({
   /** The row's element, which `MenuSub` keeps the focus on as the row changes. */
   row: RefObject<HTMLButtonElement | null>
   icon: ReactNode
+  value?: string | undefined
   children: ReactNode
 }) {
   const t = useMessages()
@@ -787,7 +803,10 @@ function SubInPlace({
           className={MENU_ITEM}
         >
           <RowWords label={label} icon={icon} />
-          {caret}
+          <span className="ms-auto flex shrink-0 items-center gap-1">
+            {value && <span className={MENU_VALUE}>{value}</span>}
+            {caret}
+          </span>
         </button>
       </parts.Item>
     )

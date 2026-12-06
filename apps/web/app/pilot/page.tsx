@@ -1,11 +1,10 @@
 // The admin pages' overview, served at the pilot host's `/` (pilot.dazbee.com, or PILOT_HOST for a local run)
 // and not found on any other host. It needs Dazbee's own sign-in, and is not found for anyone the API doesn't
-// take for an admin. It holds AI's figures and charts over the days the address names, and early access's
-// counts, each leading to its page.
+// take for an admin. It holds AI's figures and early access's counts in one 4-column tile grid, followed by
+// the cost, layer-split and daily-check charts over the days the address names.
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 
-import { StatTile } from '@/components/charts/stat-tile.tsx'
 import { AdminShell } from '@/components/pilot/admin-shell.tsx'
 import { AiRange } from '@/components/pilot/ai-costs.tsx'
 import { AiOverview } from '@/components/pilot/ai-overview.tsx'
@@ -39,12 +38,6 @@ export default async function PilotOverviewPage({ searchParams }: { searchParams
   const today = utcToday()
   const [t, access, ai] = await Promise.all([getMessages(), findAdminPage(), findAiOverview(from, to, today)])
   if (!access || !ai) notFound()
-  const w = t.pilotAdmin.tiles
-  const counts = [
-    { key: 'waiting', label: w.waiting, value: access.requests.length },
-    { key: 'pending', label: w.pending, value: access.invites.pending.length },
-    { key: 'joined', label: w.joined, value: access.invites.joined.length },
-  ]
   return (
     <AdminShell
       page="overview"
@@ -59,25 +52,14 @@ export default async function PilotOverviewPage({ searchParams }: { searchParams
         checks={ai.checks}
         unknownCalls={ai.unknownCalls}
         outOfMoney={ai.outOfMoney}
+        access={{
+          waiting: access.requests.length,
+          pending: access.invites.pending.length,
+          joined: access.invites.joined.length,
+        }}
         from={from}
         to={to}
       />
-      <section aria-labelledby="overview-access-title" className="flex flex-col gap-3">
-        <h2 id="overview-access-title" className="text-body font-semibold">
-          {t.pilotAdmin.pages.access}
-        </h2>
-        <div className="grid grid-cols-3 gap-3 xl:grid-cols-5">
-          {counts.map((count) => (
-            <StatTile
-              key={count.key}
-              testId={`tile-${count.key}`}
-              label={count.label}
-              value={String(count.value)}
-              href="/access"
-            />
-          ))}
-        </div>
-      </section>
     </AdminShell>
   )
 }

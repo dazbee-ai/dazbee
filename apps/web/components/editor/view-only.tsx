@@ -9,6 +9,7 @@ import { createContext, type ReactNode, useContext } from 'react'
 import { cn } from '@/lib/cn.ts'
 
 const ViewOnlyContext = createContext(false)
+const DimmedContext = createContext(false)
 
 /** Hands the tab's view-only answer down to the editor's page. */
 export const ViewOnlyProvider = ViewOnlyContext.Provider
@@ -34,16 +35,24 @@ export function ViewOnlyFieldset({
   children: ReactNode
 }) {
   const viewOnly = useViewOnly() || off
+  const alreadyDimmed = useContext(DimmedContext)
+  const dim = viewOnly && !alreadyDimmed
   return (
     <ViewOnlyProvider value={viewOnly}>
-      {/* A control turned off takes no hover or press, so it neither tints nor shows a hand. */}
-      <fieldset
-        disabled={viewOnly}
-        data-view-only={viewOnly || undefined}
-        className={cn('contents [&_:disabled]:pointer-events-none [&_:disabled]:cursor-default', className)}
-      >
-        {children}
-      </fieldset>
+      <DimmedContext.Provider value={alreadyDimmed || dim}>
+        {/* A control turned off takes no hover or press, so it neither tints nor shows a hand. */}
+        <fieldset
+          disabled={viewOnly}
+          data-view-only={viewOnly || undefined}
+          className={cn(
+            'contents [&_:disabled]:pointer-events-none [&_:disabled]:cursor-default',
+            dim && '[&>*]:opacity-45',
+            className,
+          )}
+        >
+          {children}
+        </fieldset>
+      </DimmedContext.Provider>
     </ViewOnlyProvider>
   )
 }

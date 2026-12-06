@@ -17,14 +17,9 @@ describe('editorArrivals', () => {
     ai.make('job1', 0, 'pic1')
     await pollAll(a)
     // A refine started before the editor stopped starting them.
-    await ai.start({
-      kind: 'refine',
-      designId: 'd',
+    await ai.seedRefine({
       frameId: 'ann-1',
       pictureLayerId: 'ann-1-picture',
-      pictureAssetId: 'pic1',
-      message: 'Make the price bigger',
-      size: { width: 1080, height: 1080 },
     })
     await pollAll(a)
     expect(a.arrivals.waiting()).toContain('ann-1')

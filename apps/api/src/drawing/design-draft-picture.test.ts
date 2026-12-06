@@ -11,14 +11,13 @@ import {
   keyOf,
   madePicture,
   makeCall,
-  roundRequest,
-  start,
+  seedDesignRound,
   type Team,
 } from '../ai/test-ai-api.ts'
 import { storage } from '../test-api.ts'
 import { png } from '../test-files.ts'
 
-/** A design of the team holding one brief, as the brand home makes it, with its round started: the design, its frames and the job. */
+/** A design of the team holding one brief, with its round seeded: the design, its frames and the job. */
 async function briefed(team: Team) {
   let made = 0
   const plan = planRound(() => `f${++made}-${team.design}`)
@@ -28,10 +27,7 @@ async function briefed(team: Team) {
   )
   const { json } = await ask(team, team.editor, 'POST', '/designs', { name: 'Coffee', content })
   const design = DesignSummary.parse(json).id
-  const job = await start(
-    team,
-    roundRequest(team, { designId: design, sectionId: plan.sectionId, frames: plan.frames }),
-  )
+  const { job } = await seedDesignRound(team, { designId: design, sectionId: plan.sectionId, frames: plan.frames })
   return { design, frames: plan.frames.map((frame) => frame.frameId), job }
 }
 
@@ -91,7 +87,7 @@ describe('a design’s picture while a draft waits for a tab', { timeout: 30_000
 
   it('shows no draft in a design whose cover frame is no AI frame', async () => {
     const team = await addTeam()
-    const job = await start(team, roundRequest(team))
+    const { job } = await seedDesignRound(team)
     await makeCall(job, 1, { output: madePicture(team, await storedPicture(team, 'draft-1')) })
     // The team's design has a blank frame of its own, which is its cover.
     expect((await coverOf(team, team.design)).draftAssetId).toBeUndefined()

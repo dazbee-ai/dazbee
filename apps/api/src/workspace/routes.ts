@@ -1,10 +1,11 @@
 // The routes of a workspace, its brands and their designs: the workspace's summary and name, renaming,
 // copying and deleting a design, its picture and size for the library, and the token that opens it on
 // the sync server. Each is mounted under the workspace it is for.
+import { eq, inArray, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 
 import { grantsOf } from '@dazbee/ai'
-import type { Db } from '@dazbee/db'
+import { aiJobs, aiLedger, type Db } from '@dazbee/db'
 import {
   CreateBrand,
   CreateDesign,
@@ -17,6 +18,8 @@ import {
   SyncTokenRequest,
   UpdateDesign,
   UpdateWorkspace,
+  USAGE_ACTIONS,
+  type UsageAction,
   type WorkspaceUsage,
 } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
@@ -65,18 +68,52 @@ export function workspaceRoutes({ db }: { db: Db }): Hono<Env> {
     const grants = await grantsOf(db, c.var.membership.workspaceId)
     const live = grants.filter((g) => g.live)
     const given = live.reduce((sum, g) => sum + g.amount, 0n)
+    const emptyActions = USAGE_ACTIONS.map((action) => ({ action, percentUsed: 0 }))
     if (live.length === 0 || given <= 0n) {
-      return c.json({ percentUsed: 0, resetsAt: null } satisfies WorkspaceUsage)
+      return c.json({ percentUsed: 0, resetsAt: null, byAction: emptyActions } satisfies WorkspaceUsage)
     }
     const remaining = live.reduce((sum, g) => sum + g.left, 0n)
     const share = Math.min(1, Math.max(0, 1 - Number(remaining > 0n ? remaining : 0n) / Number(given)))
+    const liveIds = live.map((g) => g.id)
+    const rows = await db
+      .select({
+        kind: aiJobs.kind,
+        net: sql<string>`coalesce(sum(${aiLedger.amount}), 0)`,
+      })
+      .from(aiLedger)
+      .innerJoin(aiJobs, eq(aiJobs.id, aiLedger.jobId))
+      .where(inArray(aiLedger.grantId, liveIds))
+      .groupBy(aiJobs.kind)
+    const spentByAction: Record<UsageAction, bigint> = {
+      rounds: 0n,
+      refine: 0n,
+      resize: 0n,
+      layering: 0n,
+    }
+    for (const row of rows) {
+      const spent = -BigInt(row.net)
+      if (spent <= 0n) continue
+      const bucket = usageActionOf(row.kind)
+      if (bucket) spentByAction[bucket] += spent
+    }
+    const byAction = USAGE_ACTIONS.map((action) => ({
+      action,
+      percentUsed: Math.min(100, Math.max(0, Math.round((Number(spentByAction[action]) / Number(given)) * 100))),
+    }))
     return c.json({
       percentUsed: Math.round(share * 100),
       resetsAt: live[0]?.expiresAt.toISOString() ?? null,
+      byAction,
     } satisfies WorkspaceUsage)
   })
 
   return app
+}
+
+function usageActionOf(kind: string): UsageAction | null {
+  if (kind === 'round' || kind === 'more-like-this' || kind === 'try-again') return 'rounds'
+  if (kind === 'refine' || kind === 'resize' || kind === 'layering') return kind
+  return null
 }
 
 /** The workspace's brands and their designs, below the path the workspace is mounted at. */

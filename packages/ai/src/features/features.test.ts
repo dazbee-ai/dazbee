@@ -112,9 +112,6 @@ const SAMPLES: Record<AiFeature, (who: FlowWorkspace) => Promise<Sample>> = {
       },
     }
   },
-  image: async (who) => ({
-    flow: { kind: 'image', input: { brandId: who.brand, words: 'A soft sunrise sky over hills', ratio: 'wide' } },
-  }),
 }
 
 describe('FEATURES', () => {

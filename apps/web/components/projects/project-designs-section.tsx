@@ -1,34 +1,30 @@
 'use client'
 
-// Designs grid (with shape filters, search, sort, and `+ New design`) plus the
-// "Drafts you can move in" shelf for the Project hub page (`mocks/03-project-page`).
-import Link from 'next/link'
+// The project page's designs (`mocks/03-projects` project): Designs with All and a filter for each
+// kind of size the project holds (Social, Story, Ad, Banner), search, sort and New design; the
+// designs six across, each labelled with its kind and size; with none yet, a dashed card with the
+// picture-cards drawing. Below, the brand's drafts that can be moved in.
 import { useMemo, useState, useTransition } from 'react'
 
-import { type DesignCover, type DesignSummary, shapeOf } from '@dazbee/schema'
+import type { DesignCover, DesignSummary } from '@dazbee/schema'
 
 import { createProjectDesignAction } from '@/app/w/[workspaceId]/brands/[brandId]/actions.ts'
+import { Button } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
+import { Field } from '@/components/ui/field.tsx'
 import { ArrowsVerticalIcon, FolderIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
+import { Pill } from '@/components/ui/pill.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
-import { cn } from '@/lib/cn.ts'
-import { designPictureSrc } from '@/lib/design-picture.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
-import { tileOf } from '@/lib/tile.ts'
+
+import { useSizeLabel } from './drafts-shelf.tsx'
+import { kindsIn, type SizeKind, sizeKindOf } from './project-cards.ts'
+import { DesignPicture, ProjectTile } from './project-tile.tsx'
 
 export interface ProjectDesignCard extends DesignSummary {
   cover: DesignCover | null
-}
-
-const SHAPES = ['portrait', 'story', 'square', 'landscape'] as const
-type Shape = (typeof SHAPES)[number]
-
-function chipOf(cover: DesignCover | null): Shape | null {
-  if (!cover) return null
-  const shape = shapeOf(cover.width, cover.height)
-  return shape === 'tall' ? 'story' : shape === 'wide' ? 'landscape' : shape
 }
 
 export function ProjectDesignsSection({
@@ -54,181 +50,151 @@ export function ProjectDesignsSection({
   const locale = useLocale()
   const p = t.projects
   const h = p.hub
+  const sizeLabel = useSizeLabel()
 
-  const [shapeFilter, setShapeFilter] = useState<Shape | null>(null)
-  const [designQuery, setDesignQuery] = useState('')
-  const [designSearchOpen, setDesignSearchOpen] = useState(false)
-  const [designSort, setDesignSort] = useState<'recent' | 'name'>('recent')
-  const [creatingDesign, startCreateDesign] = useTransition()
+  const [kind, setKind] = useState<SizeKind | null>(null)
+  const [query, setQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [sort, setSort] = useState<'recent' | 'name'>('recent')
+  const [creating, startCreate] = useTransition()
 
-  const shownDesigns = useMemo(() => {
-    const q = designQuery.trim().toLowerCase()
-    const filtered = designs.filter((item) => {
-      if (shapeFilter && chipOf(item.cover) !== shapeFilter) return false
-      if (q && !item.name.toLowerCase().includes(q)) return false
-      return true
-    })
-    return [...filtered].sort((a, b) =>
-      designSort === 'name' ? a.name.localeCompare(b.name, locale) : Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+  const kinds = useMemo(() => kindsIn(designs.map((design) => design.cover)), [designs])
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const found = designs.filter(
+      (design) =>
+        (!kind || (design.cover && sizeKindOf(design.cover.width, design.cover.height) === kind)) &&
+        (!q || design.name.toLowerCase().includes(q)),
     )
-  }, [designs, shapeFilter, designQuery, designSort, locale])
+    return [...found].sort((a, b) =>
+      sort === 'name' ? a.name.localeCompare(b.name, locale) : Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
+    )
+  }, [designs, kind, query, sort, locale])
 
-  const eyebrowOf = (cover: DesignCover | null) => {
-    const chip = chipOf(cover)
-    if (!cover || !chip) return t.library.designs
-    return format(h.designSize, {
-      shape: t.library.shapes[chip],
-      w: cover.width,
-      h: cover.height,
-    })
+  const closeSearch = () => {
+    setQuery('')
+    setSearchOpen(false)
   }
+
+  const newDesign = canEdit && (
+    <Button
+      variant={designs.length === 0 ? 'outline' : 'secondary'}
+      size="lg"
+      disabled={creating}
+      data-testid="project-new-design-button"
+      onClick={() => startCreate(() => createProjectDesignAction(workspaceId, brandId, projectId, t.library.untitled))}
+      className="ps-3.5 pe-3 text-ctl-sm"
+    >
+      <PlusIcon aria-hidden className="size-4" />
+      {creating ? h.creatingDesign : h.newDesign}
+    </Button>
+  )
 
   return (
     <>
-      <section aria-labelledby="project-designs-heading" className="mt-4 flex flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1">
-            <h2 id="project-designs-heading" className="me-2 text-[1.25rem] font-medium tracking-[-0.02em] text-text">
-              {h.designs}
-            </h2>
+      <section aria-labelledby="project-designs-heading" className="mt-10 flex flex-col gap-3.5">
+        <div className="flex flex-wrap items-center gap-1">
+          <h2 id="project-designs-heading" className="me-2 text-xl font-medium tracking-[-0.02em] text-text">
+            {h.designs}
+          </h2>
+          {designs.length > 0 && (
             <div className="flex flex-wrap items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setShapeFilter(null)}
-                className={cn(
-                  'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[0.875rem] font-medium',
-                  shapeFilter === null ? 'bg-surface text-text' : 'text-muted',
-                )}
-              >
-                <span>{format(t.library.filterAll, { n: designs.length })}</span>
-              </button>
-              {SHAPES.map((shape) => (
-                <button
-                  key={shape}
-                  type="button"
-                  onClick={() => setShapeFilter(shape)}
-                  className={cn(
-                    'studio-ghost inline-flex h-9 cursor-pointer items-center rounded-full px-3.5 text-[0.875rem] font-medium',
-                    shapeFilter === shape ? 'bg-surface text-text' : 'text-muted',
-                  )}
-                >
-                  {t.library.shapes[shape]}
-                </button>
+              <Pill on={kind === null} onClick={() => setKind(null)}>
+                {t.library.scopes.all}
+                <span className="font-mono text-label text-muted tabular-nums">{designs.length}</span>
+              </Pill>
+              {kinds.map((key) => (
+                <Pill key={key} on={kind === key} onClick={() => setKind(key)}>
+                  {h.kinds[key]}
+                </Pill>
               ))}
             </div>
-          </div>
-
-          <div className="flex items-center gap-1">
-            {designSearchOpen ? (
+          )}
+          <div className="flex-1" />
+          {designs.length > 0 &&
+            (searchOpen ? (
               <div className="relative flex items-center">
                 <MagnifyingGlassIcon
-                  size={15}
                   aria-hidden
-                  className="pointer-events-none absolute inset-s-3.5 text-muted"
+                  className="pointer-events-none absolute inset-s-3.5 size-4 text-muted"
                 />
-                <input
-                  id="project-designs-search"
+                <Field
                   name="project-designs-search"
                   type="search"
-                  value={designQuery}
-                  onChange={(event) => setDesignQuery(event.target.value)}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') closeSearch()
+                  }}
                   placeholder={p.searchDesignsPlaceholder}
                   aria-label={p.searchDesignsAria}
                   autoFocus
-                  className="h-10 w-48 rounded-full border border-line-strong bg-surface ps-9 pe-8 text-[0.8125rem] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
+                  className="w-56 rounded-full ps-10 pe-10 text-ctl-sm"
                 />
-                <button
-                  type="button"
-                  aria-label={p.dialog.close}
-                  onClick={() => {
-                    setDesignQuery('')
-                    setDesignSearchOpen(false)
-                  }}
-                  className="absolute inset-e-2.5 grid size-5 place-items-center rounded-full text-muted hover:text-text"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={p.clearSearch}
+                  onClick={closeSearch}
+                  className="absolute inset-e-1.5 size-8 px-0"
                 >
-                  <XIcon size={12} />
-                </button>
+                  <XIcon aria-hidden className="size-3.5" />
+                </Button>
               </div>
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon"
                 aria-label={p.searchDesignsAria}
-                onClick={() => setDesignSearchOpen(true)}
-                className="studio-ghost grid size-11 cursor-pointer place-items-center rounded-full text-muted"
+                onClick={() => setSearchOpen(true)}
+                className="size-11"
               >
-                <MagnifyingGlassIcon size={18} />
-              </button>
-            )}
-
-            <button
-              type="button"
-              aria-label={p.sort.label}
-              onClick={() => setDesignSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
-              className="studio-ghost grid size-11 cursor-pointer place-items-center rounded-full text-muted"
+                <MagnifyingGlassIcon aria-hidden className="size-4.5" />
+              </Button>
+            ))}
+          {designs.length > 0 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`${p.sort.label}: ${sort === 'recent' ? p.sort.recent : p.sort.name}`}
+              title={sort === 'recent' ? p.sort.recent : p.sort.name}
+              onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
+              className="size-11"
             >
-              <ArrowsVerticalIcon size={18} />
-            </button>
-
-            {canEdit && (
-              <button
-                type="button"
-                disabled={creatingDesign}
-                data-testid="project-new-design-button"
-                onClick={() =>
-                  startCreateDesign(() =>
-                    createProjectDesignAction(workspaceId, brandId, projectId, t.library.untitled),
-                  )
-                }
-                className="studio-ghost ms-1 inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-transparent ps-3.5 pe-3.5 text-[0.8125rem] font-medium whitespace-nowrap text-text disabled:opacity-60"
-              >
-                <PlusIcon size={16} aria-hidden />
-                <span>{creatingDesign ? h.creatingDesign : h.newDesign}</span>
-              </button>
-            )}
-          </div>
+              <ArrowsVerticalIcon aria-hidden className="size-4.5" />
+            </Button>
+          )}
+          {newDesign && <span className="ms-1">{newDesign}</span>}
         </div>
 
         {designs.length === 0 ? (
-          <EmptyState art="pictures" title={h.noDesigns} line={canEdit ? h.noDesignsLine : h.reviewerNoDesignsLine} />
-        ) : shownDesigns.length === 0 ? (
-          <EmptyState art="find" title={t.library.noShape.title} line={t.library.noShape.line} />
+          <EmptyState
+            row
+            art="designs"
+            title={h.noDesigns}
+            line={canEdit ? h.noDesignsLine : h.reviewerNoDesignsLine}
+            className="rounded-[1.25rem] border border-dashed border-line-strong bg-bg px-6.5 py-4.5 [&_h2]:text-ctl-lg"
+          />
+        ) : shown.length === 0 ? (
+          <EmptyState art="find" title={h.noKind.title} line={h.noKind.line} />
         ) : (
           <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {shownDesigns.map((design) => (
-              <li key={design.id} data-testid={`project-design-${design.id}`}>
-                <Link
+            {shown.map((design) => (
+              <li key={design.id}>
+                <ProjectTile
                   href={brandPath(workspaceId, brandId, 'designs', design.id)}
-                  prefetch={false}
-                  className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  eyebrow={sizeLabel(design.cover) ?? t.library.designs}
+                  name={design.name}
+                  meta={format(h.designMeta, { when: formatRelativeTime(locale, design.updatedAt) })}
+                  testId={`project-design-${design.id}`}
                 >
-                  <span className="truncate px-0.5 text-[0.75rem] text-muted">{eyebrowOf(design.cover)}</span>
-                  <div className="studio-card-box relative aspect-square overflow-hidden rounded-[0.875rem] border border-line bg-surface">
-                    {design.cover ? (
-                      <img
-                        src={designPictureSrc(workspaceId, brandId, design, design.cover)}
-                        alt=""
-                        loading="lazy"
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <div
-                        aria-hidden
-                        className="grid size-full place-items-center"
-                        style={{ background: tileOf(design.id) }}
-                      >
-                        <span className="font-display text-3xl font-bold text-white/90">
-                          {design.name.trim().charAt(0).toUpperCase()}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
-                    <span className="truncate text-[0.875rem] font-medium text-text">{design.name}</span>
-                    <span className="truncate text-[0.8125rem] text-muted">
-                      {format(h.designMeta, { when: formatRelativeTime(locale, design.updatedAt) })}
-                    </span>
-                  </div>
-                </Link>
+                  <DesignPicture
+                    workspaceId={workspaceId}
+                    brandId={brandId}
+                    design={design}
+                    draftAssetId={design.cover?.draftAssetId}
+                  />
+                </ProjectTile>
               </li>
             ))}
           </ul>
@@ -236,62 +202,40 @@ export function ProjectDesignsSection({
       </section>
 
       {canEdit && drafts.length > 0 && (
-        <section aria-labelledby="move-drafts-heading" className="mt-4 flex flex-col gap-3.5">
+        <section aria-labelledby="move-drafts-heading" className="mt-10 flex flex-col gap-3.5">
           <div className="flex flex-wrap items-baseline gap-3">
-            <h2 id="move-drafts-heading" className="text-[1.25rem] font-medium tracking-[-0.02em] text-text">
+            <h2 id="move-drafts-heading" className="text-xl font-medium tracking-[-0.02em] text-text">
               {p.drafts.moveTitle}
             </h2>
-            <span className="text-[0.8125rem] text-muted">{p.drafts.moveSubtitle}</span>
+            <span className="text-ctl-sm text-muted">{p.drafts.moveSubtitle}</span>
           </div>
-
           <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {drafts.map((draft) => (
               <li key={draft.id} className="flex flex-col gap-2">
-                <Link
+                <ProjectTile
                   href={brandPath(workspaceId, brandId, 'designs', draft.id)}
-                  prefetch={false}
-                  className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  eyebrow={sizeLabel(draft.cover) ?? t.library.designs}
+                  name={draft.name}
+                  meta={format(p.drafts.designMeta, { when: formatRelativeTime(locale, draft.updatedAt) })}
                 >
-                  <span className="truncate px-0.5 text-[0.75rem] text-muted">{eyebrowOf(draft.cover)}</span>
-                  <div className="studio-card-box relative aspect-square overflow-hidden rounded-[0.875rem] border border-line bg-surface">
-                    {draft.cover ? (
-                      <img
-                        src={designPictureSrc(workspaceId, brandId, draft, draft.cover)}
-                        alt=""
-                        loading="lazy"
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <div
-                        aria-hidden
-                        className="grid size-full place-items-center"
-                        style={{ background: tileOf(draft.id) }}
-                      >
-                        <span className="font-display text-3xl font-bold text-white/90">
-                          {draft.name.trim().charAt(0).toUpperCase()}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
-                    <span className="truncate text-[0.875rem] font-medium text-text">{draft.name}</span>
-                    <span className="truncate text-[0.8125rem] text-muted">
-                      {format(p.drafts.designMeta, {
-                        when: formatRelativeTime(locale, draft.updatedAt),
-                      })}
-                    </span>
-                  </div>
-                </Link>
-                <button
-                  type="button"
+                  <DesignPicture
+                    workspaceId={workspaceId}
+                    brandId={brandId}
+                    design={draft}
+                    draftAssetId={draft.cover?.draftAssetId}
+                  />
+                </ProjectTile>
+                <Button
+                  variant="outline"
+                  size="md"
                   disabled={movingId === draft.id}
                   data-testid={`move-draft-${draft.id}`}
                   onClick={() => onMoveDraftIn(draft)}
-                  className="studio-btn inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border-[1.5px] border-text bg-bg text-[0.8125rem] font-semibold text-text disabled:opacity-60"
+                  className="w-full"
                 >
-                  <FolderIcon size={15} aria-hidden />
-                  <span>{movingId === draft.id ? p.drafts.moving : p.drafts.moveIn}</span>
-                </button>
+                  <FolderIcon aria-hidden className="size-3.5" />
+                  {movingId === draft.id ? p.drafts.moving : p.drafts.moveIn}
+                </Button>
               </li>
             ))}
           </ul>

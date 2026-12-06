@@ -1,10 +1,16 @@
 'use client'
 
-// Reusable 2×2 collage frame for Board previews (`mocks/01-home`, `02-projects`, `03-project-page`):
-// 14px outer radius, 10px padding, 4px grid gap, 6px inner tile radius, and dashed empty state.
+// The 2×2 collage of a board's or a project's pictures (`mocks/02-home`, `03-projects`): up to four
+// pictures 4 apart, each rounded 6, inside a grey box rounded 14; a board with no pictures shows a
+// dashed frame and one line instead.
+import type { ReactNode } from 'react'
+
 import { SquaresFourIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
+
+/** The most pictures a collage shows. */
+export const COLLAGE_PICTURES = 4
 
 export function BoardCollage({
   workspaceId,
@@ -23,7 +29,7 @@ export function BoardCollage({
   aspectClass?: string
   className?: string
 }) {
-  const shown = assetIds.slice(0, 4)
+  const shown = assetIds.slice(0, COLLAGE_PICTURES)
 
   if (!hasBoard || shown.length === 0) {
     return (
@@ -35,8 +41,8 @@ export function BoardCollage({
         )}
       >
         <div className="flex flex-col items-center gap-2 text-muted">
-          <SquaresFourIcon size={22} aria-hidden />
-          <span className="max-w-[16rem] text-[0.8125rem] leading-snug">{emptyLabel}</span>
+          <SquaresFourIcon aria-hidden className="size-5.5" />
+          <span className="max-w-64 text-ctl-sm leading-snug">{emptyLabel}</span>
         </div>
       </div>
     )
@@ -45,29 +51,42 @@ export function BoardCollage({
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-[0.875rem] border border-surface bg-surface p-2.5',
+        'relative overflow-hidden rounded-[0.875rem] border border-surface bg-surface',
         aspectClass,
         className,
       )}
     >
-      <div
-        className={cn(
-          'grid size-full gap-1',
-          shown.length === 1 ? 'grid-cols-1 grid-rows-1' : 'grid-cols-2',
-          shown.length > 2 && 'grid-rows-2',
-        )}
-      >
+      <CollageGrid>
         {shown.map((assetId) => (
-          <div key={assetId} className="relative min-h-0 overflow-hidden rounded-[0.375rem] bg-raised">
-            <img
-              src={brandPath(workspaceId, brandId, 'assets', assetId, 'thumbnail')}
-              alt=""
-              loading="lazy"
-              className="size-full object-cover"
-            />
-          </div>
+          <img
+            key={assetId}
+            src={brandPath(workspaceId, brandId, 'assets', assetId, 'thumbnail')}
+            alt=""
+            loading="lazy"
+            className="block size-full min-h-0 object-cover"
+          />
         ))}
-      </div>
+      </CollageGrid>
     </div>
+  )
+}
+
+/**
+ * Up to four pictures filling their box as a 2×2 grid, `inset` in from its edges (the mocks' 10, or
+ * 8 on a small card); one picture fills it, two sit side by side.
+ */
+export function CollageGrid({ inset = 'p-2.5', children }: { inset?: string; children: ReactNode[] }) {
+  const count = children.length
+  return (
+    <span
+      className={cn(
+        'absolute inset-0 grid gap-1 [&>*]:overflow-hidden [&>*]:rounded-md',
+        count === 1 ? 'grid-cols-1 grid-rows-1' : 'grid-cols-2',
+        count > 2 ? 'grid-rows-2' : 'grid-rows-1',
+        inset,
+      )}
+    >
+      {children}
+    </span>
   )
 }

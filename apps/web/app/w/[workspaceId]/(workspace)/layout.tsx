@@ -1,5 +1,5 @@
-// The workspace's pages outside the editor (the Brands page and Settings) share one frame, so its
-// capsule stays as they change.
+// The workspace's pages outside the editor (the Brands page and Settings) share one frame, so the
+// sidebar stays as they change.
 import type { ReactNode } from 'react'
 
 import { LibraryFrame } from '@/components/library/library-shell.tsx'
@@ -15,7 +15,7 @@ export default async function WorkspaceLayout({
 }) {
   const [{ workspaceId }, t] = await Promise.all([params, getMessages()])
   return (
-    <LibraryFrame t={t} words={brandWords(t)} workspaceId={workspaceId}>
+    <LibraryFrame words={brandWords(t)} workspaceId={workspaceId}>
       {children}
     </LibraryFrame>
   )

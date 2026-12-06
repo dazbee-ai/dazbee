@@ -2,10 +2,8 @@
 // its styles, its file's source, SHA-256, size and drawn size, as `write-artwork.ts` wrote them in `artwork.json`. The
 // files sit in Dazbee's storage under `bundled/<sha256>`, stored by the API's `artwork:upload`, and placing one adds
 // the stored file to the brand's asset library.
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
 import type { ArtworkSetId } from './artwork-sets.ts'
+import { readPackageJson } from './bundled.ts'
 
 /** One style's file of a graphic, as the manifest lists it. */
 export interface ArtworkFile {
@@ -64,10 +62,7 @@ export function artworkFiles(): ArtworkStyleFile[] {
 /** The manifest's graphics, by id. */
 function all(): ReadonlyMap<string, Artwork> {
   if (!listed) {
-    const entries = JSON.parse(readFileSync(join(import.meta.dirname, 'artwork.json'), 'utf8')) as Record<
-      string,
-      ArtworkEntry
-    >
+    const entries = readPackageJson('src', 'artwork.json') as Record<string, ArtworkEntry>
     listed = new Map(
       Object.entries(entries).map(([id, entry]) => {
         const at = id.indexOf('/')

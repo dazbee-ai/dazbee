@@ -2,9 +2,7 @@
 // search tags and topics, as `write-illustrations.ts` wrote them in `illustrations.json`. The files sit in Dazbee's storage under
 // `bundled/<sha256>`, stored by the API's `illustrations:upload`, and placing one adds the stored file to the brand's
 // asset library and places it as layers.
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
+import { readPackageJson } from './bundled.ts'
 import type { IllustrationSetId } from './sets.ts'
 
 /** An illustration's file as the manifest lists it. */
@@ -44,10 +42,7 @@ export function illustrationOf(set: IllustrationSetId, name: string): Illustrati
 /** The manifest's illustrations, by id. */
 function all(): ReadonlyMap<string, Illustration> {
   if (!listed) {
-    const files = JSON.parse(readFileSync(join(import.meta.dirname, 'illustrations.json'), 'utf8')) as Record<
-      string,
-      IllustrationFile
-    >
+    const files = readPackageJson('src', 'illustrations.json') as Record<string, IllustrationFile>
     listed = new Map(
       Object.entries(files).map(([id, file]) => {
         const at = id.indexOf('/')

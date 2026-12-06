@@ -1587,8 +1587,6 @@ export const ar: Messages = {
       tabs: 'ما يُعرض',
       graphics: 'رسومات',
       freePhotos: 'صور مجانية',
-      graphicsSoon: { title: 'الرسومات قادمة', line: 'ستظهر هنا الأيقونات والملصقات والأشكال لتضعها في التصميم.' },
-      freePhotosSoon: { title: 'الصور المجانية قادمة', line: 'ابحث هنا عن صور مجانية وأضفها إلى صور العلامة.' },
       delete: 'حذف',
       deleteConfirm: 'حذف «{name}» نهائيًا؟ لا يمكن التراجع عن ذلك.',
       keep: 'إبقاء',

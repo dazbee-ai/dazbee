@@ -1744,14 +1744,6 @@ export const en = {
       tabs: 'What to show',
       graphics: 'Graphics',
       freePhotos: 'Free photos',
-      graphicsSoon: {
-        title: 'Graphics are on their way',
-        line: 'Icons, stickers and shapes will show here to place on the design.',
-      },
-      freePhotosSoon: {
-        title: 'Free photos are on their way',
-        line: 'Search free stock photos here and add them to the brand’s images.',
-      },
       delete: 'Delete',
       deleteConfirm: 'Delete “{name}” for good? This can’t be undone.',
       keep: 'Keep',

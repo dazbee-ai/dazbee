@@ -74,10 +74,15 @@ export function AssetDetails({
   const [blockedUses, setBlockedUses] = useState<string[] | null>(null)
   const [addingTag, setAddingTag] = useState(false)
   const [name, setName] = useState(asset.name)
+  const [tags, setTags] = useState(asset.tags)
   const [tag, setTag] = useState('')
   const deleteButton = useRef<HTMLButtonElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
   const tagField = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    setTags(asset.tags)
+  }, [asset.tags])
 
   useLayoutEffect(() => {
     beside.measure(anchor)
@@ -168,11 +173,23 @@ export function AssetDetails({
     else setName(asset.name)
   }
 
+  const saveTags = (next: string[]) => {
+    const prev = tags
+    setTags(next)
+    setError(null)
+    save(workspaceId, brandId, asset.id, { tags: next })
+      .then(onSaved)
+      .catch((e: unknown) => {
+        setTags(prev)
+        setError(e instanceof Error ? e.message : String(e))
+      })
+  }
+
   const submitTag = () => {
     const word = tag.trim().toLowerCase()
     setTag('')
     setAddingTag(false)
-    if (word && !asset.tags.includes(word)) commit({ tags: [...asset.tags, word] })
+    if (word && !tags.includes(word)) saveTags([...tags, word])
   }
 
   const onTagKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -187,7 +204,7 @@ export function AssetDetails({
     const word = tag.trim().toLowerCase()
     if (!word) return
     setTag('')
-    if (!asset.tags.includes(word)) commit({ tags: [...asset.tags, word] })
+    if (!tags.includes(word)) saveTags([...tags, word])
   }
 
   const virtualRef = useRef<{ getBoundingClientRect: () => DOMRect }>({
@@ -227,15 +244,15 @@ export function AssetDetails({
         >
           <div
             className={cn(
-              'grid h-34 w-full place-items-center overflow-hidden rounded-[0.625rem] border border-line',
-              cutout ? 'checker p-2' : 'bg-surface',
+              'flex h-34 w-full items-center justify-center overflow-hidden rounded-[0.625rem] border border-line',
+              cutout ? 'checker p-3' : 'bg-surface',
             )}
           >
             <img
               src={brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')}
               alt=""
               draggable={false}
-              className={cn('size-full', cutout ? 'object-contain' : 'object-cover')}
+              className={cn(cutout ? 'max-h-full max-w-full object-contain' : 'size-full object-cover')}
             />
           </div>
 
@@ -260,7 +277,7 @@ export function AssetDetails({
               {t.tags}
             </span>
             <div aria-labelledby={`tags-${asset.id}`} className="flex flex-wrap items-center gap-1.5">
-              {asset.tags.map((x) => (
+              {tags.map((x) => (
                 <span
                   key={x}
                   className="inline-flex h-6.5 items-center gap-1 rounded-full border border-line bg-surface ps-2.5 pe-1 text-tiny text-text"
@@ -269,7 +286,7 @@ export function AssetDetails({
                   <button
                     type="button"
                     aria-label={format(t.removeTag, { tag: x })}
-                    onClick={() => commit({ tags: asset.tags.filter((y) => y !== x) })}
+                    onClick={() => saveTags(tags.filter((y) => y !== x))}
                     className="grid size-4.5 cursor-pointer place-items-center rounded-full text-muted hover:bg-hover hover:text-text"
                   >
                     <XIcon size={10} aria-hidden />

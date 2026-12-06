@@ -340,6 +340,7 @@ export function PromptFrame({
               id="studio-prompt-files"
               name="studio-prompt-files"
               type="file"
+              tabIndex={-1}
               accept={IMAGE_ACCEPT}
               multiple
               onChange={(event) => handleUploadFiles(event.target.files)}

@@ -4,7 +4,14 @@ import type { ProjectSummary } from '@dazbee/schema'
 
 import { en } from '@/lib/i18n/en.ts'
 
-import { askNewProject, projectMetaLine, uploadEach, visibleProjects, withoutNewProject } from './project-flows.ts'
+import {
+  askNewProject,
+  projectMetaLine,
+  projectsEmpty,
+  uploadEach,
+  visibleProjects,
+  withoutNewProject,
+} from './project-flows.ts'
 
 const project = (id: string, name: string, day: number, extra: Partial<ProjectSummary> = {}): ProjectSummary => ({
   id,
@@ -73,15 +80,15 @@ describe('visibleProjects', () => {
 })
 
 describe('uploadEach', () => {
-  it('keeps the pictures that went up before one failed, and says one failed', async () => {
+  it('skips a picture that fails, still uploads the rest, and says one failed', async () => {
     const told: string[] = []
     const upload = (f: File) =>
       f.name === 'bad.png' ? Promise.reject(new Error('no')) : Promise.resolve({ id: f.name })
     const result = await uploadEach([file('a.png'), file('b.png'), file('bad.png'), file('c.png')], 10, upload, (id) =>
       told.push(id),
     )
-    expect(result).toEqual({ added: ['a.png', 'b.png'], failed: true })
-    expect(told).toEqual(['a.png', 'b.png'])
+    expect(result).toEqual({ added: ['a.png', 'b.png', 'c.png'], failed: true })
+    expect(told).toEqual(['a.png', 'b.png', 'c.png'])
   })
 
   it('uploads at most the room left', async () => {
@@ -94,5 +101,21 @@ describe('projectMetaLine', () => {
   it('writes designs, boards and references, with no time', () => {
     const line = projectMetaLine('en', en, { boardId: 'board_1', attachmentAssetIds: ['a', 'b', 'c'] }, 24)
     expect(line).toBe('24 designs · 1 board · 3 references')
+  })
+})
+
+describe('projectsEmpty', () => {
+  it('says every project is archived, not first-run, when only archived projects are left', () => {
+    expect(projectsEmpty('active', { active: 0, archived: 2 }, false, true)).toBe('allArchived')
+  })
+
+  it('shows the first-run screen only to an editor of a brand with no project at all', () => {
+    expect(projectsEmpty('active', { active: 0, archived: 0 }, false, true)).toBe('first')
+    expect(projectsEmpty('active', { active: 0, archived: 0 }, false, false)).toBe('active')
+  })
+
+  it('puts a search and the Archived tab before both', () => {
+    expect(projectsEmpty('active', { active: 0, archived: 2 }, true, true)).toBe('search')
+    expect(projectsEmpty('archived', { active: 3, archived: 0 }, false, true)).toBe('archived')
   })
 })

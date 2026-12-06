@@ -55,8 +55,8 @@ export function visibleProjects(
 
 /**
  * Uploads `files` one at a time, at most `room` of them, telling `onAdded` of each picture as it
- * lands, so a failure part way keeps the ones already up. Gives back the ids that landed and whether
- * one failed.
+ * lands. A picture that fails is skipped and the rest still go up. Gives back the ids that landed
+ * and whether any failed.
  */
 export async function uploadEach(
   files: readonly File[],
@@ -65,16 +65,34 @@ export async function uploadEach(
   onAdded: (id: string) => void = () => {},
 ): Promise<{ added: string[]; failed: boolean }> {
   const added: string[] = []
+  let failed = false
   for (const file of files.slice(0, Math.max(0, room))) {
     try {
       const { id } = await upload(file)
       added.push(id)
       onAdded(id)
     } catch {
-      return { added, failed: true }
+      failed = true
     }
   }
-  return { added, failed: false }
+  return { added, failed }
+}
+
+/**
+ * What the Projects page shows in place of an empty tab: the first-run screen only for a brand with
+ * no project at all, a word that every project is archived when only archived ones are left, else
+ * the tab's own empty line (or the search's).
+ */
+export function projectsEmpty(
+  tab: 'active' | 'archived',
+  counts: { active: number; archived: number },
+  searching: boolean,
+  canEdit: boolean,
+): 'first' | 'search' | 'archived' | 'allArchived' | 'active' {
+  if (searching) return 'search'
+  if (tab === 'archived') return 'archived'
+  if (counts.archived > 0) return 'allArchived'
+  return canEdit ? 'first' : 'active'
 }
 
 /** The project page's counts line under its name: designs, boards and reference pictures, as the mock writes it. */

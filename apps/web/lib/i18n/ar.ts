@@ -2248,6 +2248,8 @@ export const ar: Messages = {
     emptyActive: {
       title: 'لا توجد مشاريع بعد',
       reviewerLine: 'تظهر المشاريع المنشأة لهذه العلامة هنا.',
+      allArchivedTitle: 'كل المشاريع مؤرشفة',
+      allArchivedLine: 'أعد مشروعًا من الأرشيف، أو ابدأ مشروعًا جديدًا.',
     },
     emptyArchived: {
       title: 'لا توجد مشاريع مؤرشفة',

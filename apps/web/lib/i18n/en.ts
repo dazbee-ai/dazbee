@@ -2483,6 +2483,8 @@ export const en = {
     emptyActive: {
       title: 'No projects yet',
       reviewerLine: 'Projects created for this brand show here.',
+      allArchivedTitle: 'Every project is archived',
+      allArchivedLine: 'Bring one back from Archived, or start a new one.',
     },
     emptyArchived: {
       title: 'No archived projects',

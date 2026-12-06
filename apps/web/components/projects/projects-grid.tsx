@@ -26,7 +26,13 @@ import { CollageGrid } from './board-collage.tsx'
 import { type DraftDesignCard, DraftsShelf } from './drafts-shelf.tsx'
 import { FirstProject } from './first-project.tsx'
 import { NewProjectDialog } from './new-project-dialog.tsx'
-import { askNewProject, type NewProjectAsk, visibleProjects, withoutNewProject } from './project-flows.ts'
+import {
+  askNewProject,
+  type NewProjectAsk,
+  projectsEmpty,
+  visibleProjects,
+  withoutNewProject,
+} from './project-flows.ts'
 import { DesignPicture, ProjectTile } from './project-tile.tsx'
 
 export type { DraftDesignCard }
@@ -81,7 +87,9 @@ export function ProjectsGrid({
 
   const totalDrafts = draftDesigns.length + draftBoards.length
   const firstTime = active.length === 0 && archived.length === 0 && totalDrafts === 0
-  const showFirst = tab === 'active' && active.length === 0 && canEdit && !trimmedQuery
+  const empty = projectsEmpty(tab, { active: active.length, archived: archived.length }, !!trimmedQuery, canEdit)
+  const showFirst = visible.length === 0 && empty === 'first'
+  const allArchived = empty === 'allArchived'
 
   const closeDialog = () => {
     setAsk((prev) => ({ ...prev, open: false }))
@@ -205,9 +213,23 @@ export function ProjectsGrid({
       ) : visible.length === 0 ? (
         <EmptyState
           art={trimmedQuery ? 'find' : tab === 'archived' ? 'archive' : 'folder'}
-          title={trimmedQuery ? p.emptySearch.title : tab === 'archived' ? p.emptyArchived.title : p.emptyActive.title}
+          title={
+            trimmedQuery
+              ? p.emptySearch.title
+              : tab === 'archived'
+                ? p.emptyArchived.title
+                : allArchived
+                  ? p.emptyActive.allArchivedTitle
+                  : p.emptyActive.title
+          }
           line={
-            trimmedQuery ? p.emptySearch.line : tab === 'archived' ? p.emptyArchived.line : p.emptyActive.reviewerLine
+            trimmedQuery
+              ? p.emptySearch.line
+              : tab === 'archived'
+                ? p.emptyArchived.line
+                : allArchived
+                  ? p.emptyActive.allArchivedLine
+                  : p.emptyActive.reviewerLine
           }
           className="mt-6"
         />

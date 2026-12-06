@@ -16,6 +16,7 @@ import {
 import {
   boardWorldBounds,
   DEFAULT_NOTE_SIZE,
+  dotGrid,
   hitTestBoard,
   itemsInMarquee,
   itemsOnPage,
@@ -206,6 +207,21 @@ describe('nameScreenSize', () => {
   it('never hides a name, however far out the board is zoomed', () => {
     expect(nameScreenSize(SECTION_NAME_SIZE, 0.001)).toBeGreaterThan(0)
     expect(nameScreenSize(PICKED_NAME_SIZE, 0)).toBe(10)
+  })
+})
+
+describe('dotGrid', () => {
+  it('puts a dot every 28 world units, the first at the camera offset within a step', () => {
+    expect(dotGrid({ x: 0, y: 0, zoom: 1 })).toEqual({ step: 28, x: 0, y: 0 })
+    const grid = dotGrid({ x: -30, y: 10, zoom: 2 })
+    expect(grid?.step).toBe(56)
+    expect(grid?.x).toBeCloseTo(26)
+    expect(grid?.y).toBeCloseTo(10)
+  })
+
+  it('draws no dots when they would sit closer than 10 pixels', () => {
+    expect(dotGrid({ x: 0, y: 0, zoom: 0.35 })).toBeNull()
+    expect(dotGrid({ x: 0, y: 0, zoom: 0.36 })).not.toBeNull()
   })
 })
 

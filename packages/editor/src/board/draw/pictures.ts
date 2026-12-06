@@ -1,5 +1,5 @@
-// The Board's pictures: takes and reference pictures as rounded cards in world units, each clipped
-// to its card, and a take with versions on a card behind it.
+// The Board's pictures: takes and reference pictures as rounded cards in world units, each filling
+// its card, and a take with versions on a card behind it.
 import type { Image as CkImage, Paint } from '@dazbee/canvaskit'
 import type { BoardRef, BoardTake, Rect } from '@dazbee/schema'
 
@@ -40,12 +40,20 @@ function drawCard(kit: DrawKit, rect: Rect, img: CkImage | null, imagePaint: Pai
   c.drawRRect(cardRr, fill)
 
   if (img) {
-    c.save()
-    c.clipRRect(cardRr, ck.ClipOp.Intersect, true)
-    const src = ck.XYWHRect(0, 0, img.width(), img.height())
-    const dst = ck.XYWHRect(rect.x, rect.y, rect.width, rect.height)
-    c.drawImageRectOptions(img, src, dst, ck.FilterMode.Linear, ck.MipmapMode.Linear, imagePaint)
-    c.restore()
+    // The picture fills its rounded card as the card's paint, stretched to it, so no clip is needed.
+    const sx = rect.width / img.width()
+    const sy = rect.height / img.height()
+    const shader = img.makeShaderOptions(
+      ck.TileMode.Clamp,
+      ck.TileMode.Clamp,
+      ck.FilterMode.Linear,
+      ck.MipmapMode.Linear,
+      [sx, 0, rect.x, 0, sy, rect.y, 0, 0, 1],
+    )
+    imagePaint.setShader(shader)
+    c.drawRRect(cardRr, imagePaint)
+    imagePaint.setShader(null)
+    shader.delete()
   }
 
   stroke.setColor(colours.line)

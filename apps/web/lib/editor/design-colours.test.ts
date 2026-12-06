@@ -67,7 +67,8 @@ describe('designColourUsages, designGradientUsages, and countSwapImpact', () => 
         fills: [
           {
             type: 'linear',
-            angle: 135,
+            from: { x: 0, y: 0 },
+            to: { x: 1, y: 1 },
             stops: [
               { offset: 0, color: '#1B3B2BFF' },
               { offset: 1, color: '#3C7A4AFF' },

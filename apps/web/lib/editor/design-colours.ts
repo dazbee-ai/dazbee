@@ -5,8 +5,16 @@ import { type BrandColor, type BrandRole, brandRoleOf } from '@dazbee/schema'
 
 import { hexOf } from '@/lib/colour.ts'
 
+type PointShape = { x: number; y: number }
 type Stop = { offset?: number; color?: string }
-type Paint = { type: string; color?: string; stops?: readonly Stop[]; angle?: number }
+type Paint = {
+  type: string
+  color?: string
+  stops?: readonly Stop[]
+  angle?: number
+  from?: PointShape
+  to?: PointShape
+}
 type NodeShape = {
   parentId?: string | undefined
   lock?: { style?: boolean | undefined } | undefined
@@ -218,13 +226,17 @@ function gradientFrom(paint: Paint): Omit<DesignGradientUsage, 'layerCount'> | n
     })
     .filter((s): s is string => s !== null)
     .join(', ')
-  const angle = Math.round(paint.angle ?? 135)
+  const linearAngle =
+    paint.from && paint.to
+      ? Math.round(((Math.atan2(paint.to.y - paint.from.y, paint.to.x - paint.from.x) * 180) / Math.PI + 90 + 360) % 360)
+      : Math.round(paint.angle ?? 135)
+  const angle = Math.round(paint.angle ?? 0)
   const css =
     paint.type === 'radial'
       ? `radial-gradient(circle, ${cssStops})`
       : paint.type === 'angular'
         ? `conic-gradient(from ${angle}deg, ${cssStops})`
-        : `linear-gradient(${angle}deg, ${cssStops})`
+        : `linear-gradient(${linearAngle}deg, ${cssStops})`
   return {
     key: `${paint.type}:${stops.join(',')}`,
     type: paint.type,

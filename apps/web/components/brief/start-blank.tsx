@@ -15,9 +15,9 @@ import { format, type Messages } from '@/lib/i18n/index.ts'
 const OUTLINE = 64
 
 const TILE =
-  'group flex cursor-pointer flex-col items-center gap-2 rounded-[14px] p-1.5 sm:p-2 text-label font-semibold text-muted transition-colors duration-[var(--chrome-fast)] hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+  'group flex cursor-pointer flex-col items-center gap-2 rounded-[0.875rem] p-1.5 sm:p-2 text-label font-semibold text-muted transition-colors duration-[var(--chrome-fast)] hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 const SHAPE =
-  'block rounded-[8px] border-[1.5px] border-line-strong bg-surface/60 shadow-panel transition-[border-color,transform,box-shadow] duration-[var(--chrome)] ease-[var(--ease-out)] group-hover:-translate-y-0.5 group-hover:border-accent group-hover:shadow-[0_0_0_4px_var(--accent-soft)]'
+  'block rounded-[0.5rem] border-[1.5px] border-line-strong bg-surface/60 shadow-panel transition-[border-color,transform,box-shadow] duration-[var(--chrome)] ease-[var(--ease-out)] group-hover:-translate-y-0.5 group-hover:border-accent group-hover:shadow-[0_0_0_4px_var(--accent-soft)]'
 
 export function StartBlank({
   t,

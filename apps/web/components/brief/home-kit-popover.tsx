@@ -107,7 +107,7 @@ export function HomeKitPopover({
           data-testid="home-kit-button"
           aria-label={t.home.studio.kitLabel}
           className={cn(
-            'studio-ghost inline-flex h-[36px] shrink-0 cursor-pointer items-center gap-[5px] rounded-full border px-[9px] text-[12.5px] font-medium whitespace-nowrap',
+            'studio-ghost inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.25 rounded-full border px-2.25 text-[0.78125rem] font-medium whitespace-nowrap',
             useKit && !kitEmpty ? 'border-line-strong bg-bg text-text' : 'border-line bg-bg text-muted',
           )}
         >
@@ -129,7 +129,7 @@ export function HomeKitPopover({
           side="bottom"
           align="start"
           sideOffset={8}
-          className="pop-in z-40 max-h-[min(26rem,calc(100dvh-6rem))] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-[16px] border border-line-strong bg-bg p-2.5 shadow-popover outline-none"
+          className="pop-in z-40 max-h-[min(26rem,calc(100dvh-6rem))] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-[1rem] border border-line-strong bg-bg p-2.5 shadow-popover outline-none"
         >
           {kitEmpty ? (
             <div className="flex flex-col gap-2.5 p-1">

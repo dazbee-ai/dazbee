@@ -138,7 +138,7 @@ function FindReplace({ editor }: { editor: Editor }) {
       )}
       <p
         aria-live="polite"
-        className={cn('min-h-[18px] text-label text-muted', noMatch && 'sr-only')}
+        className={cn('min-h-4.5 text-label text-muted', noMatch && 'sr-only')}
         data-testid="find-status"
       >
         {status}

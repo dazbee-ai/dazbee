@@ -160,7 +160,7 @@ function TextBoxCard({ target, p }: { target: Target; p: P }) {
           options={BOX_MODES}
           value={mode}
           onPick={(to) => target.editor.setSizing(target.ids, boxModeSizing(to))}
-          className="grid grid-cols-3 gap-[7px]"
+          className="grid grid-cols-3 gap-1.75"
         >
           {BOX_MODES.map((to) => (
             <Radio key={to} value={to} data-value={to} className={TILE}>

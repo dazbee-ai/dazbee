@@ -183,7 +183,7 @@ export function PromptFrame({
     <section aria-labelledby="studio-home-title" className="relative z-10 flex flex-col items-center">
       <h1
         id="studio-home-title"
-        className="mx-auto max-w-4xl text-center font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[34px] sm:leading-[40px]"
+        className="mx-auto max-w-4xl text-center font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2.125rem] sm:leading-[2.5rem]"
         style={{ fontStretch: '96%' }}
       >
         <span>{titleBefore}</span>
@@ -192,10 +192,10 @@ export function PromptFrame({
             <span>{brandName}</span>
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-[calc(100%+1px)] hidden h-[8px] border-x border-accent sm:block"
+              className="pointer-events-none absolute inset-x-0 top-[calc(100%+1px)] hidden h-2 border-x border-accent sm:block"
             >
-              <span className="absolute inset-x-0 top-[3.5px] border-t border-accent" />
-              <span className="absolute start-1/2 top-[9px] -translate-x-1/2 rounded-[3px] bg-accent-solid px-[5px] py-[1px] font-mono text-[9.5px] leading-[13px] font-normal tracking-normal text-on-accent">
+              <span className="absolute inset-x-0 top-[0.21875rem] border-t border-accent" />
+              <span className="absolute start-1/2 top-2.25 -translate-x-1/2 rounded-[0.1875rem] bg-accent-solid px-1.25 py-0.25 font-mono text-[0.59375rem] leading-[0.8125rem] font-normal tracking-normal text-on-accent">
                 {s.brandTag}
               </span>
             </span>
@@ -205,13 +205,13 @@ export function PromptFrame({
       </h1>
 
       {/* 36px architectural spacing indicator between heading and prompt box (desktop+) */}
-      <div aria-hidden className="relative hidden h-[36px] w-[9px] lg:block">
+      <div aria-hidden className="relative hidden h-9 w-2.25 lg:block">
         <span className="absolute inset-0 border-y border-accent" />
-        <span className="absolute inset-y-0 start-[4px] border-s border-accent" />
+        <span className="absolute inset-y-0 start-1 border-s border-accent" />
       </div>
 
-      <div className="relative mt-[28px] w-full max-w-[760px] lg:mt-0">
-        <div className="mb-[4px] flex items-baseline justify-between gap-2 text-[10.5px] leading-[13px]">
+      <div className="relative mt-7 w-full max-w-190 lg:mt-0">
+        <div className="mb-1 flex items-baseline justify-between gap-2 text-[0.65625rem] leading-[0.8125rem]">
           <span className="truncate font-semibold text-accent-text">
             {format(s.promptEyebrow, { target: targetLabel })}
           </span>
@@ -221,48 +221,48 @@ export function PromptFrame({
         <form
           id="studio-prompt-frame"
           onSubmit={(event) => void handleSubmit(event)}
-          className="relative flex min-h-[152px] flex-col gap-[8px] rounded-[2px] border-[1.5px] border-accent bg-prompt-bg ps-[16px] pe-[10px] pt-[14px] pb-[10px]"
+          className="relative flex min-h-38 flex-col gap-2 rounded-[0.125rem] border-[1.5px] border-accent bg-prompt-bg ps-4 pe-2.5 pt-3.5 pb-2.5"
         >
           {/* 8 Studio selection handles (4 corners + 4 midpoints; bottom-end filled cobalt) */}
           <span
             aria-hidden
-            className="pointer-events-none absolute -top-[6px] -inset-s-[6px] z-[3] size-[10px] rounded-[1px] border-[1.5px] border-accent bg-bg"
+            className="pointer-events-none absolute -top-1.5 -inset-s-1.5 z-[3] size-2.5 rounded-[0.0625rem] border-[1.5px] border-accent bg-bg"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute -top-[6px] start-[calc(50%-5px)] z-[3] size-[10px] rounded-[1px] border-[1.5px] border-accent bg-bg"
+            className="pointer-events-none absolute -top-1.5 start-[calc(50%-5px)] z-[3] size-2.5 rounded-[0.0625rem] border-[1.5px] border-accent bg-bg"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute -top-[6px] -inset-e-[6px] z-[3] size-[10px] rounded-[1px] border-[1.5px] border-accent bg-bg"
+            className="pointer-events-none absolute -top-1.5 -inset-e-1.5 z-[3] size-2.5 rounded-[0.0625rem] border-[1.5px] border-accent bg-bg"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute top-[calc(50%-5px)] -inset-s-[6px] z-[3] size-[10px] rounded-[1px] border-[1.5px] border-accent bg-bg"
+            className="pointer-events-none absolute top-[calc(50%-5px)] -inset-s-1.5 z-[3] size-2.5 rounded-[0.0625rem] border-[1.5px] border-accent bg-bg"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute top-[calc(50%-5px)] -inset-e-[6px] z-[3] size-[10px] rounded-[1px] border-[1.5px] border-accent bg-bg"
+            className="pointer-events-none absolute top-[calc(50%-5px)] -inset-e-1.5 z-[3] size-2.5 rounded-[0.0625rem] border-[1.5px] border-accent bg-bg"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute -bottom-[6px] -inset-s-[6px] z-[3] size-[10px] rounded-[1px] border-[1.5px] border-accent bg-bg"
+            className="pointer-events-none absolute -bottom-1.5 -inset-s-1.5 z-[3] size-2.5 rounded-[0.0625rem] border-[1.5px] border-accent bg-bg"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute -bottom-[6px] start-[calc(50%-5px)] z-[3] size-[10px] rounded-[1px] border-[1.5px] border-accent bg-bg"
+            className="pointer-events-none absolute -bottom-1.5 start-[calc(50%-5px)] z-[3] size-2.5 rounded-[0.0625rem] border-[1.5px] border-accent bg-bg"
           />
           <span
             aria-hidden
-            className="pointer-events-none absolute -bottom-[6px] -inset-e-[6px] z-[3] size-[10px] rounded-[1px] border-[1.5px] border-accent bg-accent-solid"
+            className="pointer-events-none absolute -bottom-1.5 -inset-e-1.5 z-[3] size-2.5 rounded-[0.0625rem] border-[1.5px] border-accent bg-accent-solid"
           />
 
-          <div className="flex flex-1 flex-col gap-[10px]">
+          <div className="flex flex-1 flex-col gap-2.5">
             {hasAttachments && (
               <ul aria-label={t.home.attachments} className="mb-3 flex flex-wrap gap-2" data-testid="home-attachments">
                 {reference && (
-                  <li className="group relative flex items-center gap-2 rounded-[10px] border border-line-strong bg-surface py-1 ps-1.5 pe-7">
-                    <span className="size-8 overflow-hidden rounded-[6px] bg-raised">
+                  <li className="group relative flex items-center gap-2 rounded-[0.625rem] border border-line-strong bg-surface py-1 ps-1.5 pe-7">
+                    <span className="size-8 overflow-hidden rounded-[0.375rem] bg-raised">
                       {reference.cover && (
                         <img
                           src={designPictureSrc(workspaceId, brandId, reference, reference.cover)}
@@ -286,7 +286,7 @@ export function PromptFrame({
                   <li
                     key={item.key}
                     className={cn(
-                      'group relative size-11 overflow-hidden rounded-[8px] border bg-raised',
+                      'group relative size-11 overflow-hidden rounded-[0.5rem] border bg-raised',
                       item.error ? 'border-danger' : 'border-line-strong',
                     )}
                   >
@@ -332,7 +332,7 @@ export function PromptFrame({
               }}
               placeholder={s.placeholder}
               data-testid="studio-prompt-input"
-              className="flex-1 resize-none bg-transparent text-[15.5px] leading-[1.45] text-text placeholder:text-muted focus:outline-none"
+              className="flex-1 resize-none bg-transparent text-[0.96875rem] leading-[1.45] text-text placeholder:text-muted focus:outline-none"
             />
 
             <input
@@ -346,8 +346,8 @@ export function PromptFrame({
               className="sr-only"
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-[6px] sm:flex-nowrap">
-              <div className="flex min-w-0 flex-wrap items-center gap-[5px] sm:flex-nowrap">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 sm:flex-nowrap">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.25 sm:flex-nowrap">
                 <HomeAttachPopover
                   workspaceId={workspaceId}
                   brandId={brandId}
@@ -374,13 +374,13 @@ export function PromptFrame({
                 <HomeKitPopover workspaceId={workspaceId} brandId={brandId} brandName={brandName} state={kitState} />
               </div>
 
-              <div className="flex shrink-0 items-center gap-[5px]">
+              <div className="flex shrink-0 items-center gap-1.25">
                 <Popover.Root open={modeHelpOpen} onOpenChange={setModeHelpOpen}>
-                  <div className="flex items-center gap-[2px]">
+                  <div className="flex items-center gap-0.5">
                     <div
                       role="radiogroup"
                       aria-label={s.mode.label}
-                      className="inline-flex items-center gap-[2px] rounded-full bg-surface p-[3px]"
+                      className="inline-flex items-center gap-0.5 rounded-full bg-surface p-0.75"
                     >
                       {(['fast', 'precise'] as const).map((choice) => {
                         const active = mode === choice
@@ -393,7 +393,7 @@ export function PromptFrame({
                             data-testid={`studio-mode-${choice}`}
                             onClick={() => setMode(choice)}
                             className={cn(
-                              'h-[30px] cursor-pointer rounded-full px-[12px] text-[12.5px] font-medium transition-colors duration-150',
+                              'h-7.5 cursor-pointer rounded-full px-3 text-[0.78125rem] font-medium transition-colors duration-150',
                               active ? 'bg-text text-bg' : 'text-muted hover:text-text',
                             )}
                           >
@@ -406,7 +406,7 @@ export function PromptFrame({
                       <button
                         type="button"
                         aria-label={s.mode.help}
-                        className="studio-ghost grid size-[26px] cursor-pointer place-items-center rounded-full text-muted"
+                        className="studio-ghost grid size-6.5 cursor-pointer place-items-center rounded-full text-muted"
                       >
                         <InfoIcon size={13} />
                       </button>
@@ -417,7 +417,7 @@ export function PromptFrame({
                       side="bottom"
                       align="end"
                       sideOffset={10}
-                      className="pop-in z-40 w-80 rounded-[16px] border border-line-strong bg-bg p-3.5 shadow-popover outline-none"
+                      className="pop-in z-40 w-80 rounded-[1rem] border border-line-strong bg-bg p-3.5 shadow-popover outline-none"
                     >
                       <div className="flex flex-col gap-3">
                         <div className="flex items-start gap-2.5">
@@ -452,7 +452,7 @@ export function PromptFrame({
                   disabled={submitting || uploadingAny}
                   aria-label={submitting ? s.starting : s.submit}
                   data-testid="studio-prompt-submit"
-                  className="studio-btn grid size-[38px] shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
+                  className="studio-btn grid size-9.5 shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
                 >
                   {submitting ? (
                     <CircleNotchIcon size={16} className="animate-spin" aria-hidden />

@@ -174,8 +174,8 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
     const line = themeColour('--line-strong', isDark ? '#2c303a' : '#d5d9e2')
     const surfaceCol = themeColour('--surface', isDark ? '#16181d' : '#f7f8fb')
     const cardBg = themeColour('--raised', isDark ? '#1d2028' : '#eef0f5')
-    const noteBg = ck.parseColorString(isDark ? '#252c4e' : '#d6dcff')
-    const noteBorder = ck.parseColorString(isDark ? '#3a467a' : '#b7c2ff')
+    const noteBg = themeColour('--note-fill', isDark ? '#202a52' : '#d3dbff')
+    const noteBorder = themeColour('--note-line', isDark ? '#3a467a' : '#b7c2ff')
     const connectorCol = themeColour('--stage-connector', isDark ? '#6f7787' : '#959dad')
 
     // Apply local drag offset in O(N) for smooth 60fps dragging

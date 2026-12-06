@@ -27,7 +27,7 @@ import { field, heading, iconButton, type KitBinding } from './kit-parts.ts'
 type Row = { role: BrandRole; entry: BrandColor | undefined } | { role?: undefined; entry: BrandColor; n: number }
 
 const SWATCH =
-  'h-16 w-12 shrink-0 cursor-pointer rounded-[12px] border border-line-strong bg-transparent p-0 [&::-webkit-color-swatch]:rounded-[11px] [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-moz-color-swatch]:rounded-[11px] [&::-moz-color-swatch]:border-0'
+  'h-16 w-12 shrink-0 cursor-pointer rounded-[0.75rem] border border-line-strong bg-transparent p-0 [&::-webkit-color-swatch]:rounded-[0.6875rem] [&::-webkit-color-swatch]:border-0 [&::-webkit-color-swatch-wrapper]:p-0 [&::-moz-color-swatch]:rounded-[0.6875rem] [&::-moz-color-swatch]:border-0'
 /**
  * The colour an unset role's picker opens on: a grey, so picking black or white, as a Text or
  * Background role often is, is a change the picker reports.

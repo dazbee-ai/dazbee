@@ -113,22 +113,22 @@ export function FlyoutCard({
           data-testid="flyout"
           className={cn(
             phone
-              ? 'absolute inset-x-3 start-3 top-auto bottom-(--above-tab-bar) z-10 flex max-h-[calc(100%-var(--above-tab-bar)-5.5rem)] w-auto flex-col overflow-hidden rounded-[16px] surface-frost'
-              : 'z-15 flex h-full w-[244px] shrink-0 flex-col overflow-hidden border-e border-side-edge bg-side text-text',
+              ? 'absolute inset-x-3 start-3 top-auto bottom-(--above-tab-bar) z-10 flex max-h-[calc(100%-var(--above-tab-bar)-5.5rem)] w-auto flex-col overflow-hidden rounded-[1rem] surface-frost'
+              : 'z-15 flex h-full w-61 shrink-0 flex-col overflow-hidden border-e border-side-edge bg-side text-text',
             UNDER_TOOL_TRAY,
           )}
         >
           {!phone && topHeader && (
             <>
-              <div className="shrink-0 px-[8px] pt-[12px] pb-[8px]">{topHeader}</div>
-              <div className="mx-[10px] h-px shrink-0 bg-line" />
+              <div className="shrink-0 px-2 pt-3 pb-2">{topHeader}</div>
+              <div className="mx-2.5 h-px shrink-0 bg-line" />
             </>
           )}
           {/* The title at the start and a small grey note at the end: the brand, or the page and frame. */}
-          <div className="flex h-[40px] shrink-0 items-center gap-2 ps-[14px] pe-[8px]">
+          <div className="flex h-10 shrink-0 items-center gap-2 ps-3.5 pe-2">
             <h2
               className={cn(
-                'min-w-0 flex-1 truncate font-display text-[14px] font-semibold tracking-tight',
+                'min-w-0 flex-1 truncate font-display text-[0.875rem] font-semibold tracking-tight',
                 flyout === 'ai' && 'text-accent-text',
               )}
             >
@@ -137,7 +137,7 @@ export function FlyoutCard({
             {(note ?? (flyout === 'assets' || flyout === 'brand' ? brandName : null)) && (
               <span
                 data-testid="flyout-note"
-                className="min-w-0 max-w-[55%] truncate font-mono text-[10.5px] font-medium text-muted"
+                className="min-w-0 max-w-[55%] truncate font-mono text-[0.65625rem] font-medium text-muted"
               >
                 {note ?? brandName}
               </span>
@@ -146,7 +146,7 @@ export function FlyoutCard({
               type="button"
               aria-label={t.editor.closePanel}
               onClick={() => setFlyout(null)}
-              className="studio-ghost grid size-[30px] shrink-0 cursor-pointer place-items-center rounded-[8px] text-muted max-sm:size-[44px] [@media(hover:none)]:size-[44px]"
+              className="studio-ghost grid size-7.5 shrink-0 cursor-pointer place-items-center rounded-[0.5rem] text-muted max-sm:size-[44px] [@media(hover:none)]:size-[44px]"
             >
               <XIcon size={14} aria-hidden />
             </button>
@@ -156,7 +156,7 @@ export function FlyoutCard({
               (flyout === 'ai' ? (
                 <EmptyState pose="build" tight {...t.editor.aiEmpty} />
               ) : (
-                <p className="px-[18px] pb-4 text-small text-muted">{flyoutEmpty[flyout]}</p>
+                <p className="px-4.5 pb-4 text-small text-muted">{flyoutEmpty[flyout]}</p>
               ))}
           </FlyoutNote.Provider>
         </motion.section>

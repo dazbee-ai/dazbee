@@ -108,7 +108,7 @@ export function TileMenu({
             type="button"
             aria-label={format(t.moreFor, { name })}
             className={cn(
-              'studio-ghost grid size-[32px] cursor-pointer place-items-center rounded-full border border-line bg-bg/92 text-text shadow-panel transition-opacity duration-[var(--chrome-fast)]',
+              'studio-ghost grid size-8 cursor-pointer place-items-center rounded-full border border-line bg-bg/92 text-text shadow-panel transition-opacity duration-[var(--chrome-fast)]',
               step
                 ? 'opacity-100'
                 : 'opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100 max-md:opacity-100',
@@ -154,21 +154,21 @@ export function TileMenu({
       {statusNote && (
         <div
           role="status"
-          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 w-52 rounded-[10px] border border-line-strong bg-bg px-3 py-2 text-[12px] text-text shadow-popover"
+          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 w-52 rounded-[0.625rem] border border-line-strong bg-bg px-3 py-2 text-[0.75rem] text-text shadow-popover"
         >
           {statusNote}
         </div>
       )}
 
       {step === 'move' && designExtras && (
-        <div className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-60 flex-col gap-1 rounded-[14px] border border-line-strong bg-bg p-2 shadow-popover">
-          <p className="px-2 py-1 font-mono text-[11px] text-subtle">{t.moveToProject}</p>
+        <div className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-60 flex-col gap-1 rounded-[0.875rem] border border-line-strong bg-bg p-2 shadow-popover">
+          <p className="px-2 py-1 font-mono text-[0.6875rem] text-subtle">{t.moveToProject}</p>
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleMoveProject(null)}
             className={cn(
-              'studio-ghost flex h-8 w-full cursor-pointer items-center justify-between rounded-[8px] px-2 text-start text-[12.5px] text-text',
+              'studio-ghost flex h-8 w-full cursor-pointer items-center justify-between rounded-[0.5rem] px-2 text-start text-[0.78125rem] text-text',
               designExtras.projectId === null && 'bg-surface font-semibold',
             )}
           >
@@ -184,7 +184,7 @@ export function TileMenu({
                 disabled={busy}
                 onClick={() => void handleMoveProject(proj.id)}
                 className={cn(
-                  'studio-ghost flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2 text-start text-[12.5px] text-text',
+                  'studio-ghost flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[0.5rem] px-2 text-start text-[0.78125rem] text-text',
                   current && 'bg-surface font-semibold',
                 )}
               >
@@ -202,7 +202,7 @@ export function TileMenu({
             await rename(form)
             setStep(null)
           }}
-          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-2 rounded-[14px] border border-line-strong bg-bg p-3 shadow-popover"
+          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-2 rounded-[0.875rem] border border-line-strong bg-bg p-3 shadow-popover"
         >
           <label htmlFor="tile-rename" className="text-tiny font-semibold text-muted">
             {t.newName}
@@ -233,7 +233,7 @@ export function TileMenu({
       {step === 'delete' && (
         <form
           action={remove}
-          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-3 rounded-[14px] border border-line-strong bg-bg p-3 shadow-popover"
+          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-3 rounded-[0.875rem] border border-line-strong bg-bg p-3 shadow-popover"
         >
           <p className="text-small leading-snug">{format(t.deleteConfirm, { name })}</p>
           <div className="flex justify-end gap-2">

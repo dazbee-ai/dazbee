@@ -106,10 +106,10 @@ export function MakeEditableDialog({
         aria-labelledby="make-editable-title"
         data-testid="make-editable-dialog"
         onSubmit={(event) => void handleSubmit(event)}
-        className="modal-in flex w-[min(520px,calc(100vw-32px))] flex-col gap-[14px] rounded-[18px] border border-line-strong bg-bg p-[20px] text-text shadow-popover"
+        className="modal-in flex w-[min(520px,calc(100vw-32px))] flex-col gap-3.5 rounded-[1.125rem] border border-line-strong bg-bg p-5 text-text shadow-popover"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 id="make-editable-title" className="text-[18px] font-medium tracking-[-0.02em] text-text">
+          <h2 id="make-editable-title" className="text-[1.125rem] font-medium tracking-[-0.02em] text-text">
             {takes.length === 1 ? m.titleSingle : m.titleMulti}
           </h2>
           <button
@@ -117,24 +117,24 @@ export function MakeEditableDialog({
             disabled={submitting}
             aria-label={t.board.items.close}
             onClick={onClose}
-            className="studio-ghost grid size-[34px] shrink-0 cursor-pointer place-items-center rounded-full text-text disabled:opacity-50"
+            className="studio-ghost grid size-8.5 shrink-0 cursor-pointer place-items-center rounded-full text-text disabled:opacity-50"
           >
             <XIcon size={16} />
           </button>
         </div>
 
         {/* Proportional take thumbnail strip */}
-        <div className="flex items-end gap-[10px] overflow-x-auto rounded-[12px] bg-surface p-[12px]">
+        <div className="flex items-end gap-2.5 overflow-x-auto rounded-[0.75rem] bg-surface p-3">
           {takes.map(({ id, take }) => {
             const thumbH = 74
             const aspect = take.width > 0 && take.height > 0 ? take.width / take.height : 1
             const thumbW = Math.max(38, Math.min(140, Math.round(thumbH * aspect)))
             const dims = `${take.width}×${take.height}`
             return (
-              <div key={id} className="flex shrink-0 flex-col gap-[4px]">
-                <span className="font-mono text-[10px] text-muted tabular-nums">{dims}</span>
+              <div key={id} className="flex shrink-0 flex-col gap-1">
+                <span className="font-mono text-[0.625rem] text-muted tabular-nums">{dims}</span>
                 <span
-                  className="block overflow-hidden rounded-[7px] border border-line bg-bg"
+                  className="block overflow-hidden rounded-[0.4375rem] border border-line bg-bg"
                   style={{ width: thumbW, height: thumbH }}
                 >
                   {take.assetId && (
@@ -151,14 +151,14 @@ export function MakeEditableDialog({
         </div>
 
         {mixedSections && (
-          <div className="flex items-start gap-2 rounded-[10px] border border-line-strong bg-surface/60 px-3 py-2 text-[12px] text-muted">
+          <div className="flex items-start gap-2 rounded-[0.625rem] border border-line-strong bg-surface/60 px-3 py-2 text-[0.75rem] text-muted">
             <WarningCircleIcon size={15} aria-hidden className="mt-0.5 shrink-0 text-accent-text" />
             <span>{m.mixedSections}</span>
           </div>
         )}
 
-        <label htmlFor="make-editable-name" className="flex flex-col gap-[6px]">
-          <span className="text-[12.5px] font-semibold text-text">{m.nameLabel}</span>
+        <label htmlFor="make-editable-name" className="flex flex-col gap-1.5">
+          <span className="text-[0.78125rem] font-semibold text-text">{m.nameLabel}</span>
           <input
             id="make-editable-name"
             name="design-name"
@@ -168,42 +168,42 @@ export function MakeEditableDialog({
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder={m.namePlaceholder}
-            className="h-[38px] rounded-[10px] border border-line bg-prompt-bg px-[12px] text-[14px] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
+            className="h-9.5 rounded-[0.625rem] border border-line bg-prompt-bg px-3 text-[0.875rem] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
           />
         </label>
 
-        <div className="flex items-center gap-[8px] text-[12.5px] text-muted">
+        <div className="flex items-center gap-2 text-[0.78125rem] text-muted">
           <FolderIcon size={15} aria-hidden className="shrink-0 text-text" />
           <span>{projectName ? format(m.goesIntoProject, { project: projectName }) : m.goesIntoDrafts}</span>
         </div>
 
-        <ul className="flex flex-col gap-[7px] text-[12.5px] leading-[1.4] text-text">
-          <li className="flex items-start gap-[8px]">
-            <StackIcon size={15} aria-hidden className="mt-[2px] shrink-0 text-muted" />
+        <ul className="flex flex-col gap-1.75 text-[0.78125rem] leading-[1.4] text-text">
+          <li className="flex items-start gap-2">
+            <StackIcon size={15} aria-hidden className="mt-0.5 shrink-0 text-muted" />
             <span>{m.bulletSplit}</span>
           </li>
-          <li className="flex items-start gap-[8px]">
-            <FrameCornersIcon size={15} aria-hidden className="mt-[2px] shrink-0 text-muted" />
+          <li className="flex items-start gap-2">
+            <FrameCornersIcon size={15} aria-hidden className="mt-0.5 shrink-0 text-muted" />
             <span>{m.bulletFrames}</span>
           </li>
-          <li className="flex items-start gap-[8px]">
-            <ArrowUpRightIcon size={15} aria-hidden className="mt-[2px] shrink-0 text-muted" />
+          <li className="flex items-start gap-2">
+            <ArrowUpRightIcon size={15} aria-hidden className="mt-0.5 shrink-0 text-muted" />
             <span>{m.bulletLink}</span>
           </li>
         </ul>
 
         {error && (
-          <p role="alert" className="text-[12px] text-danger">
+          <p role="alert" className="text-[0.75rem] text-danger">
             {error}
           </p>
         )}
 
-        <div className="flex items-center justify-end gap-[8px] border-t border-line pt-[12px]">
+        <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
           <button
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="studio-ghost inline-flex h-[36px] cursor-pointer items-center rounded-full border border-line px-[14px] text-[13px] font-medium text-text disabled:opacity-50"
+            className="studio-ghost inline-flex h-9 cursor-pointer items-center rounded-full border border-line px-3.5 text-[0.8125rem] font-medium text-text disabled:opacity-50"
           >
             {m.cancel}
           </button>
@@ -211,7 +211,7 @@ export function MakeEditableDialog({
             type="submit"
             disabled={submitting}
             data-testid="make-editable-confirm"
-            className="studio-btn inline-flex h-[36px] cursor-pointer items-center gap-[7px] rounded-full border-[1.5px] border-text bg-text px-[16px] text-[13px] font-semibold text-bg disabled:opacity-60"
+            className="studio-btn inline-flex h-9 cursor-pointer items-center gap-1.75 rounded-full border-[1.5px] border-text bg-text px-4 text-[0.8125rem] font-semibold text-bg disabled:opacity-60"
           >
             {submitting && <CircleNotchIcon size={14} className="animate-spin" aria-hidden />}
             <span>{submitting ? m.making : m.confirm}</span>

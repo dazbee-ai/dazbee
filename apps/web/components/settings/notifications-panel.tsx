@@ -48,27 +48,27 @@ export function NotificationsPanel({ initial }: { initial: NotificationPreferenc
     <section
       aria-labelledby="notifications-panel-title"
       data-testid="notifications-panel"
-      className="flex flex-col gap-[14px] rounded-[16px] border border-line bg-bg p-[20px] shadow-panel"
+      className="flex flex-col gap-3.5 rounded-[1rem] border border-line bg-bg p-5 shadow-panel"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex flex-col gap-[2px]">
-          <h2 id="notifications-panel-title" className="text-[16px] font-semibold tracking-[-0.015em] text-text">
+        <div className="flex flex-col gap-0.5">
+          <h2 id="notifications-panel-title" className="text-[1rem] font-semibold tracking-[-0.015em] text-text">
             {n.title}
           </h2>
-          <p className="text-[13px] text-muted">{n.lead}</p>
+          <p className="text-[0.8125rem] text-muted">{n.lead}</p>
         </div>
-        {status === 'saving' && <span className="font-mono text-[11px] text-muted">{n.saving}</span>}
-        {status === 'saved' && <span className="font-mono text-[11px] text-success">{n.saved}</span>}
+        {status === 'saving' && <span className="font-mono text-[0.6875rem] text-muted">{n.saving}</span>}
+        {status === 'saved' && <span className="font-mono text-[0.6875rem] text-success">{n.saved}</span>}
       </div>
 
       <div className="flex flex-col divide-y divide-line">
         {rows.map((row) => {
           const checked = prefs[row.key]
           return (
-            <div key={row.key} className="flex items-center justify-between gap-4 py-[12px] first:pt-0 last:pb-0">
+            <div key={row.key} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
               <div className="min-w-0 flex-1">
-                <p className="text-[13.5px] font-medium text-text">{row.title}</p>
-                <p className="text-[12.5px] text-muted">{row.line}</p>
+                <p className="text-[0.84375rem] font-medium text-text">{row.title}</p>
+                <p className="text-[0.78125rem] text-muted">{row.line}</p>
               </div>
               <button
                 type="button"
@@ -78,15 +78,15 @@ export function NotificationsPanel({ initial }: { initial: NotificationPreferenc
                 data-testid={`pref-${row.key}`}
                 onClick={() => void toggle(row.key)}
                 className={cn(
-                  'relative h-[22px] w-[38px] shrink-0 cursor-pointer rounded-full transition-colors duration-150',
+                  'relative h-5.5 w-9.5 shrink-0 cursor-pointer rounded-full transition-colors duration-150',
                   checked ? 'bg-accent-solid' : 'bg-line-strong',
                 )}
               >
                 <span
                   aria-hidden
                   className={cn(
-                    'absolute top-[3px] size-[16px] rounded-full bg-on-accent transition-transform duration-150',
-                    checked ? 'inset-s-[19px]' : 'inset-s-[3px]',
+                    'absolute top-0.75 size-4 rounded-full bg-on-accent transition-transform duration-150',
+                    checked ? 'inset-s-4.75' : 'inset-s-0.75',
                   )}
                 />
               </button>
@@ -96,7 +96,7 @@ export function NotificationsPanel({ initial }: { initial: NotificationPreferenc
       </div>
 
       {status === 'error' && (
-        <p role="alert" className="text-[12px] text-danger">
+        <p role="alert" className="text-[0.75rem] text-danger">
           {n.failed}
         </p>
       )}

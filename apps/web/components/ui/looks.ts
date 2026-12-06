@@ -26,14 +26,14 @@ export const LIT_ROW = 'hovered:bg-hover hovered:lit active:bg-pressed active:li
  * words need, sharing what is left, and TOUCH_GAP apart on a phone or a touch screen. Muted text in
  * the well takes the well's shade.
  */
-export const SEGMENTS = `grid auto-cols-auto grid-flow-col gap-0.5 ${TOUCH_GAP} rounded-[10px] bg-well p-[3px] [--text-muted:var(--glass-well-muted)] [&>*]:min-w-max`
+export const SEGMENTS = `grid auto-cols-auto grid-flow-col gap-0.5 ${TOUCH_GAP} rounded-[0.625rem] bg-well p-0.75 [--text-muted:var(--glass-well-muted)] [&>*]:min-w-max`
 /**
  * One choice of SEGMENTS, lit by the tints under the pointer and while pressed, and aria-checked (or
  * aria-pressed) while it is the one: on a chip, in the text colour, which the tints leave be. On a
  * phone or a touch screen it is 44 px tall, with less room beside its words, so a row of them fits
  * with TOUCH_GAP between.
  */
-export const SEGMENT = `h-7 ${TOUCH_FIELD} min-w-0 cursor-pointer truncate rounded-[7px] px-2 max-sm:px-1.5 [@media(hover:none)]:px-1.5 text-label font-semibold text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} aria-checked:bg-chip aria-checked:text-text aria-pressed:bg-chip aria-pressed:text-text ${FOCUS_RING}`
+export const SEGMENT = `h-7 ${TOUCH_FIELD} min-w-0 cursor-pointer truncate rounded-[0.4375rem] px-2 max-sm:px-1.5 [@media(hover:none)]:px-1.5 text-label font-semibold text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} aria-checked:bg-chip aria-checked:text-text aria-pressed:bg-chip aria-pressed:text-text ${FOCUS_RING}`
 
 /**
  * A button that confirms a delete: solid red under white words, which read whatever lies behind the
@@ -46,7 +46,7 @@ export const DANGER_SOLID =
  * A dashed button that adds something or takes an upload: Upload, a kit's Add; 44 px tall on a phone
  * or a touch screen.
  */
-export const DASHED_BUTTON = `flex h-8 ${TOUCH_FIELD} cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-line-strong text-tiny font-semibold text-muted transition-colors duration-[var(--chrome-fast)] hover:border-accent hover:text-text focus-within:border-accent focus-within:text-text ${FOCUS_RING}`
+export const DASHED_BUTTON = `flex h-8 ${TOUCH_FIELD} cursor-pointer items-center justify-center gap-1.5 rounded-[0.625rem] border border-dashed border-line-strong text-tiny font-semibold text-muted transition-colors duration-[var(--chrome-fast)] hover:border-accent hover:text-text focus-within:border-accent focus-within:text-text ${FOCUS_RING}`
 
 /** A disabled control: faded and not clickable. */
 export const DISABLED = 'disabled:pointer-events-none disabled:opacity-40'

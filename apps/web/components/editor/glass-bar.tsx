@@ -405,7 +405,7 @@ function FrameBar({
           <p
             role="status"
             data-testid="glass-said"
-            className="flex max-w-80 items-center gap-1.5 rounded-[12px] surface-frost px-3 py-1.5 text-small text-muted"
+            className="flex max-w-80 items-center gap-1.5 rounded-[0.75rem] surface-frost px-3 py-1.5 text-small text-muted"
           >
             <WarningCircleIcon size={14} aria-hidden className="shrink-0" />
             {said}

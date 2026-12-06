@@ -11,7 +11,7 @@
   --bg: #0e100f;
   --surface: #181b19;
   --raised: #1c201e;
-  --hover: #212623;
+  --hover: #1d211f;
   --pressed: #2a302c;
   --line: #242826;
   --line-strong: #3a403c;
@@ -19,13 +19,20 @@
   --side: #121413;
   --side-edge: #222624;
   --cur: #1c201e;
+  /* A card on a page (a project, a section, a settings sheet), and the faint fill of a quiet tile. */
+  --card: #121514;
+  --ghost: #131615;
   --prompt-bg: #121514;
   --art-frame: #0e100f;
   --art-img: #20242e;
   --sel: #151b33;
   --hero-top: #141c3d;
-  --ruler-bg: rgb(14 16 15 / 0.65);
+  --hero-bottom: #0e100f;
+  --ruler-bg: rgb(14 16 15 / 0.6);
   --highlight-cell: rgb(77 107 255 / 0.28);
+  /* A sticky note on the Board: the highlight-cell blue laid solid over the page, and its edge. Solid because the Board's canvas reads it. */
+  --note-fill: #202a52;
+  --note-line: #3a467a;
   /* A field: solid on a page; on glass the frost makes it a well (globals.css, surface-frost). */
   --field: var(--surface);
   --field-line: var(--line);
@@ -34,10 +41,12 @@
   --canvas: #0b0d0c;
   --canvas-dot: #1f2321;
   --text: #ecefed;
-  --text-muted: #98a09b;
+  --text-muted: #8f9792;
   --text-subtle: #8f9792;
   --accent: #4d6bff;
   --accent-text: #93a7ff;
+  /* The deep cobalt of an accent's shadow side: a pressed accent, a guide's end. */
+  --accent-deep: #2b45e0;
   --accent-solid: #3355ff;
   --accent-solid-hover: #2b45e0;
   --on-accent: #ffffff;
@@ -118,23 +127,29 @@
   --side: #f7f9f8;
   --side-edge: #e4e7e5;
   --cur: #ffffff;
+  --card: #ffffff;
+  --ghost: #f7f8f8;
   --prompt-bg: #ffffff;
   --art-frame: #ffffff;
   --art-img: #eef1ef;
   --sel: #eef1ff;
   --hero-top: #e2e8ff;
-  --ruler-bg: rgb(255 255 255 / 0.65);
+  --hero-bottom: #ffffff;
+  --ruler-bg: rgb(255 255 255 / 0.55);
   --highlight-cell: #d3dbff;
+  --note-fill: #d3dbff;
+  --note-line: #b7c2ff;
   --field: var(--surface);
   --field-line: var(--line);
   --swatch-ring: #c3c8c5;
   --canvas: #f7f9f8;
   --canvas-dot: #d5dad7;
   --text: #1b1e1c;
-  --text-muted: #5a615d;
+  --text-muted: #636a66;
   --text-subtle: #636a66;
   --accent: #3355ff;
   --accent-text: #2440e0;
+  --accent-deep: #16247a;
   --accent-solid: #3355ff;
   --accent-solid-hover: #2440e0;
   --on-accent: #ffffff;
@@ -203,12 +218,15 @@
   --ai-1: #ff48b0;
   --ai-2: #3355ff;
   --ai-gradient: linear-gradient(115deg, var(--ai-1), var(--ai-2) 55%, var(--ai-3));
-  --row: 32px;
+  /* How big the app draws the mocks: 1 mock px is this many screen px. The rem is 16 mock px, so
+     Tailwind's spacing scale and every rem size read in mock px (h-11 is the mocks' 44 px). */
+  --density: 0.85;
+  --row: 2rem;
   --radius: 8px;
   --radius-card: 12px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --chrome-fast: 120ms;
-  --chrome: 180ms;
+  --chrome-fast: 160ms;
+  --chrome: 200ms;
   /* On a phone, how far up from the stage's bottom what opens above the tab bar rests: the tool tray, a flyout, Pages. */
   --above-tab-bar: 5rem;
   /* Off a phone, how far up from the stage's bottom what rests above the tool dock starts: a flyout's
@@ -217,10 +235,10 @@
   /* On a tablet, how far up what rests above the zoom pill and Pages starts: the edit panel's sheet, the version bar and a
      flyout's end. Below 1280 px the edit panel's side card also ends there, clear of Pages over the zoom pill. */
   --above-corner: 8.25rem;
-  /* Entrances (menus, cards, toasts): a little longer than chrome, still under 260 ms. */
-  --enter: 220ms;
-  /* The final mock's pop: a slight overshoot as a menu or a toast lands. */
-  --ease-pop: cubic-bezier(0.2, 1.4, 0.4, 1);
+  /* Entrances (menus, cards, toasts, panels): as long as chrome, never past 200 ms. */
+  --enter: 200ms;
+  /* How a menu, a card or a toast lands: the same ease-out as the chrome, with no overshoot. */
+  --ease-pop: var(--ease-out);
   /* A starred frame's star, by its name on the stage and on its row in Export, in either theme. */
   --star: #e0a400;
 }
@@ -236,6 +254,10 @@
   --color-side: var(--side);
   --color-side-edge: var(--side-edge);
   --color-cur: var(--cur);
+  --color-card: var(--card);
+  --color-ghost: var(--ghost);
+  --color-hero-top: var(--hero-top);
+  --color-hero-bottom: var(--hero-bottom);
   --color-prompt-bg: var(--prompt-bg);
   --color-art-frame: var(--art-frame);
   --color-art-img: var(--art-img);
@@ -251,6 +273,7 @@
   --color-subtle: var(--text-subtle);
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
+  --color-accent-deep: var(--accent-deep);
   --color-accent-solid: var(--accent-solid);
   --color-accent-solid-hover: var(--accent-solid-hover);
   --color-on-accent: var(--on-accent);
@@ -280,26 +303,30 @@
 
 /*
  * The app's text sizes, each by name (`text-label`, `text-title`), so a size changes here for every
- * place that uses it. A size with no line height keeps the line height of the text around it. Title
+ * place that uses it. Each is in rem, the mocks' px over 16, so it follows the density. A size with no line height keeps the line height of the text around it. Title
  * and Display grow on wider screens.
  */
 @theme static {
-  --text-micro: 11px;
-  --text-tiny: 12px;
+  --text-micro: 0.6875rem;
+  --text-tiny: 0.75rem;
   --text-tiny--line-height: 1.3333;
-  --text-caption: 12px;
-  --text-label: 12px;
-  --text-small: 12.5px;
-  --text-body: 14px;
-  --text-card: 14px;
-  --text-lead: 17px;
-  --text-heading: 22px;
+  --text-caption: 0.75rem;
+  --text-label: 0.75rem;
+  --text-small: 0.78125rem;
+  --text-body: 0.875rem;
+  --text-lead: 1.0625rem;
+  --text-heading: 1.375rem;
   --text-heading--line-height: 1.3333;
-  --text-heading-lg: 24px;
-  --text-title: 28px;
+  --text-heading-lg: 1.5rem;
+  --text-title: 1.75rem;
   --text-title--line-height: 1.2;
-  --text-display: 34px;
+  --text-display: 2.125rem;
   --text-display--line-height: 1.2;
+  /* Control labels: a large button's, a button's, a quiet button's and a small chip's. */
+  --text-ctl-lg: 1rem;
+  --text-ctl: 0.9375rem;
+  --text-ctl-sm: 0.8125rem;
+  --text-ctl-xs: 0.75rem;
   /* Bold reads as semibold and extrabold as bold, so headings stay firm without shouting. */
   --font-weight-bold: 600;
   --font-weight-extrabold: 700;
@@ -307,7 +334,7 @@
 
 @media (width >= 48rem) {
   :root {
-    --text-title: 32px;
-    --text-display: 44px;
+    --text-title: 2rem;
+    --text-display: 2.75rem;
   }
 }

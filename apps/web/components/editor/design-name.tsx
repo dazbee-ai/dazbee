@@ -33,7 +33,7 @@ export function DesignName({
           type="button"
           title={format(t.library.renameDesign, { name })}
           onClick={() => setEditing(true)}
-          className="max-w-full cursor-text truncate rounded-[6px] px-1 hover:bg-hover active:bg-pressed"
+          className="max-w-full cursor-text truncate rounded-[0.375rem] px-1 hover:bg-hover active:bg-pressed"
         >
           {name}
         </button>
@@ -46,7 +46,7 @@ export function DesignName({
       label={format(t.library.renameDesign, { name })}
       inputName="design-name"
       maxLength={120}
-      className="h-7 w-48 min-w-0 rounded-[6px] border border-accent bg-bg px-1.5 font-display text-label font-semibold tracking-tight outline-none"
+      className="h-7 w-48 min-w-0 rounded-[0.375rem] border border-accent bg-bg px-1.5 font-display text-label font-semibold tracking-tight outline-none"
       onDone={(next, byKey) => {
         if (byKey) focusBack.mark('name')
         setEditing(false)

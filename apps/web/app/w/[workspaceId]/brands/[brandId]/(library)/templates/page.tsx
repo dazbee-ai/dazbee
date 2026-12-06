@@ -62,15 +62,17 @@ export default async function TemplatesPage({
       showBrands={showsBrandList(brands)}
       place="templates"
     >
-      <div className="flex flex-col gap-[20px]">
-        <div className="flex flex-wrap items-baseline gap-x-[12px] gap-y-1">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1
-            className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
+            className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"
             style={{ fontStretch: '96%' }}
           >
             {l.templates}
           </h1>
-          <span className="font-mono text-[11.5px] text-muted">{format(l.templatesFor, { brand: brand.name })}</span>
+          <span className="font-mono text-[0.71875rem] text-muted">
+            {format(l.templatesFor, { brand: brand.name })}
+          </span>
         </div>
         {templates.length > 0 && (
           <FilterChips
@@ -160,10 +162,10 @@ function TemplateCard({
   const dims = `${template.width}×${template.height}`
   return (
     <>
-      <span className="truncate px-[2px] font-mono text-[11px] text-muted tabular-nums">{dims}</span>
+      <span className="truncate px-0.5 font-mono text-[0.6875rem] text-muted tabular-nums">{dims}</span>
       <span
         className={cn(
-          'relative grid aspect-[5/4] w-full place-items-center overflow-hidden rounded-[14px] border border-line bg-surface p-3',
+          'relative grid aspect-[5/4] w-full place-items-center overflow-hidden rounded-[0.875rem] border border-line bg-surface p-3',
           lifts && 'studio-card-box',
         )}
       >
@@ -173,20 +175,20 @@ function TemplateCard({
           width={template.width}
           height={template.height}
           loading={eager ? 'eager' : 'lazy'}
-          className="max-h-full max-w-full rounded-[6px] object-contain shadow-panel transition-transform duration-[var(--chrome)] ease-[var(--ease-out)] group-hover:scale-[1.03]"
+          className="max-h-full max-w-full rounded-[0.375rem] object-contain shadow-panel transition-transform duration-[var(--chrome)] ease-[var(--ease-out)] group-hover:scale-[1.03]"
         />
         {lifts && (
           <span
             aria-hidden
-            className="pointer-events-none absolute bottom-3 rounded-full bg-text px-3 py-1 text-[11.5px] font-semibold text-bg opacity-0 shadow-panel transition-opacity duration-150 group-hover:opacity-100"
+            className="pointer-events-none absolute bottom-3 rounded-full bg-text px-3 py-1 text-[0.71875rem] font-semibold text-bg opacity-0 shadow-panel transition-opacity duration-150 group-hover:opacity-100"
           >
             {useLabel}
           </span>
         )}
       </span>
-      <span className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
-        <span className="truncate text-[13.5px] font-medium text-text">{template.name}</span>
-        <span className="truncate text-[12px] text-muted">{madeFor}</span>
+      <span className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
+        <span className="truncate text-[0.84375rem] font-medium text-text">{template.name}</span>
+        <span className="truncate text-[0.75rem] text-muted">{madeFor}</span>
       </span>
     </>
   )

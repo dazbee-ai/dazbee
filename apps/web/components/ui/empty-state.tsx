@@ -50,7 +50,7 @@ export function EmptyState({
       <Title
         className={cn(
           'max-w-full font-display font-bold tracking-tight text-text [overflow-wrap:anywhere]',
-          tight ? 'text-card' : 'text-heading',
+          tight ? 'text-body' : 'text-heading',
         )}
       >
         {title}

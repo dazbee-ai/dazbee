@@ -27,7 +27,7 @@ import { LAYER_ROW, PICTURE, ROW_INSET, ROW_LABEL, ROW_SELECTED } from './tree-r
 const ARROW = 28
 const ROOMY_ARROW = 44
 /** The arrows' look: a quiet icon that lights under the pointer and presses in. */
-const ARROW_LOOK = `grid shrink-0 cursor-pointer place-items-center rounded-[8px] text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${FOCUS_RING}`
+const ARROW_LOOK = `grid shrink-0 cursor-pointer place-items-center rounded-[0.5rem] text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${FOCUS_RING}`
 
 /** The frame stepper. `onStep` shows the frame before (-1) or after (1) the shown one. */
 export function FrameStepper({
@@ -93,7 +93,7 @@ export function FrameStepper({
         event.stopPropagation()
       }}
       className={cn(
-        'mx-2 my-1.5 flex shrink-0 items-center gap-1 rounded-[10px] border border-line bg-bg',
+        'mx-2 my-1.5 flex shrink-0 items-center gap-1 rounded-[0.625rem] border border-line bg-bg',
         'max-sm:gap-2 [@media(hover:none)]:gap-2',
         dropInto && 'ring-2 ring-accent ring-inset',
       )}
@@ -122,7 +122,7 @@ export function FrameStepper({
           onDoubleClick={onRename}
           onKeyDown={onNameKey}
           className={cn(
-            'flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-1.5 text-small transition-colors duration-[var(--chrome-fast)]',
+            'flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[0.5rem] px-1.5 text-small transition-colors duration-[var(--chrome-fast)]',
             FOCUS_RING,
             picked ? ROW_SELECTED : LIT_ROW,
           )}
@@ -132,7 +132,7 @@ export function FrameStepper({
           <span
             aria-hidden
             data-testid="frame-swatch"
-            className="checker relative shrink-0 overflow-hidden rounded-[5px] border border-line"
+            className="checker relative shrink-0 overflow-hidden rounded-[0.3125rem] border border-line"
             style={{ width: PICTURE - 4, height: PICTURE - 4 }}
           >
             <span

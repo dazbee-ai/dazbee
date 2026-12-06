@@ -1,7 +1,6 @@
 'use client'
 
-import { SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
-import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
+import { SegmentedControl } from '@/components/ui/radio-group.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { type ThemePick, THEMES } from '@/lib/theme.ts'
 import { useThemePick } from '@/lib/theme-pick.tsx'
@@ -25,12 +24,13 @@ export function ThemeSwitch() {
   }
 
   return (
-    <RadioGroup label={t.label} options={THEMES} value={pick} onPick={choose} className={SEGMENTS}>
-      {THEMES.map((theme) => (
-        <Radio key={theme} value={theme} className={SEGMENT}>
-          {t[theme]}
-        </Radio>
-      ))}
-    </RadioGroup>
+    <SegmentedControl
+      look="track"
+      label={t.label}
+      options={THEMES}
+      value={pick}
+      onPick={choose}
+      labels={{ system: t.system, light: t.light, dark: t.dark }}
+    />
   )
 }

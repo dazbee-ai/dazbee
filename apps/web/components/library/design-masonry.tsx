@@ -87,13 +87,13 @@ export function DesignMasonry({
               <Link
                 href={brandPath(workspaceId, brandId, 'designs', design.id)}
                 prefetch={false}
-                className="group flex flex-col gap-[6px] rounded-[14px] focus-visible:outline-offset-4"
+                className="group flex flex-col gap-1.5 rounded-[0.875rem] focus-visible:outline-offset-4"
               >
-                <span className="truncate px-[2px] font-mono text-[10.5px] text-muted tabular-nums">
+                <span className="truncate px-0.5 font-mono text-[0.65625rem] text-muted tabular-nums">
                   {eyebrowOf(design.cover)}
                 </span>
                 <span
-                  className="studio-card-box relative block overflow-hidden rounded-[14px] border border-line bg-surface"
+                  className="studio-card-box relative block overflow-hidden rounded-[0.875rem] border border-line bg-surface"
                   style={{ aspectRatio: design.cover ? `${design.cover.width} / ${design.cover.height}` : '1 / 1' }}
                 >
                   {design.cover ? (
@@ -117,7 +117,7 @@ export function DesignMasonry({
                     </span>
                   )}
                 </span>
-                <span className="flex h-(--masonry-caption) min-w-0 flex-col px-[2px]">
+                <span className="flex h-(--masonry-caption) min-w-0 flex-col px-0.5">
                   <span className="flex min-w-0 items-center gap-1.5">
                     {working[design.id] === 'running' && (
                       <span
@@ -128,11 +128,11 @@ export function DesignMasonry({
                         className="size-2 shrink-0 animate-pulse rounded-full bg-accent"
                       />
                     )}
-                    <span className="truncate text-[13px] leading-5 font-medium text-text">{design.name}</span>
+                    <span className="truncate text-[0.8125rem] leading-5 font-medium text-text">{design.name}</span>
                   </span>
                   <span
                     className={cn(
-                      'truncate text-[12px] leading-4',
+                      'truncate text-[0.75rem] leading-4',
                       working[design.id] === 'finishing' ? 'font-semibold text-accent-text' : 'text-muted',
                     )}
                   >

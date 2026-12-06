@@ -20,8 +20,8 @@ import { canChange } from '@/lib/settings-rights.ts'
 export const dynamic = 'force-dynamic'
 
 const HEADLINE =
-  'text-center font-display text-[28px] leading-[1.15] font-medium tracking-[-0.035em] text-balance sm:text-[36px]'
-const LEAD = 'mx-auto mt-2.5 max-w-xl text-center text-[13.5px] text-muted text-balance'
+  'text-center font-display text-[1.75rem] leading-[1.15] font-medium tracking-[-0.035em] text-balance sm:text-[2.25rem]'
+const LEAD = 'mx-auto mt-2.5 max-w-xl text-center text-[0.84375rem] text-muted text-balance'
 
 export default async function WelcomePage({
   params,
@@ -79,7 +79,7 @@ function Welcome({
     <>
       <div className="mb-3 flex flex-col items-center gap-2">
         <Mascot pose="hello" size={52} />
-        <p className="rounded-full border border-line bg-surface/90 px-3.5 py-1 text-[12.5px] font-medium text-text">
+        <p className="rounded-full border border-line bg-surface/90 px-3.5 py-1 text-[0.78125rem] font-medium text-text">
           {w.hello}
         </p>
       </div>

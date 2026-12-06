@@ -49,7 +49,7 @@ export function SelectTools({
       role="group"
       aria-label={words.menu}
       className={cn(
-        'flex items-center rounded-[12px] transition-colors duration-[var(--chrome-fast)]',
+        'flex items-center rounded-[0.75rem] transition-colors duration-[var(--chrome-fast)]',
         active && DOCK_ON,
       )}
     >

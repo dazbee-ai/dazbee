@@ -195,7 +195,7 @@ export function ColourChoices({
           ))}
         </div>
         {picking && (
-          <div className="rounded-[12px] border border-line" data-testid="colour-picker">
+          <div className="rounded-[0.75rem] border border-line" data-testid="colour-picker">
             {picker}
           </div>
         )}

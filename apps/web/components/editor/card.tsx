@@ -20,7 +20,7 @@ export interface CardMenuItem {
 }
 
 /** A size's or a page's card in its panel's list. */
-export const CARD_ROW = 'flex items-center gap-2.5 rounded-[10px] border border-line bg-surface p-2'
+export const CARD_ROW = 'flex items-center gap-2.5 rounded-[0.625rem] border border-line bg-surface p-2'
 
 /** A size's or a page's menu behind ⋯ on its card; a line goes before the item that removes it. */
 export function CardMenu({ label, items }: { label: string; items: CardMenuItem[] }) {

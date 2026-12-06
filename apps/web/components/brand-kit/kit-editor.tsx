@@ -67,8 +67,8 @@ export function KitEditor({
   }, [workspaceId, brandId])
 
   const section = wide
-    ? 'flex min-w-0 flex-col gap-3 rounded-[16px] border border-line bg-bg p-[18px] shadow-panel'
-    : 'flex flex-col gap-2.5 border-t border-line px-[18px] py-4'
+    ? 'flex min-w-0 flex-col gap-3 rounded-[1rem] border border-line bg-bg p-4.5 shadow-panel'
+    : 'flex flex-col gap-2.5 border-t border-line px-4.5 py-4'
   const uploadLogo = (file: File) => {
     setUpload({ progress: 0 })
     sendAsset(workspaceId, brandId, file, (progress) => setUpload({ progress }))
@@ -109,7 +109,7 @@ export function KitEditor({
         {t.logo}
       </h3>
       <div className="flex items-center gap-2">
-        <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[12px] border border-line bg-bg/40">
+        <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[0.75rem] border border-line bg-bg/40">
           {kit.logoAssetId && (
             <img
               src={brandPath(workspaceId, brandId, 'assets', kit.logoAssetId, 'thumbnail')}
@@ -176,15 +176,15 @@ export function KitEditor({
         maxLength={2000}
         rows={3}
         onBlur={(e) => e.target.value !== kit.voice && change({ ...kit, voice: e.target.value })}
-        className="resize-y rounded-[8px] border border-line bg-bg/40 px-2 py-1.5 text-small placeholder:text-subtle hover:border-line-strong focus:border-accent focus:outline-none"
+        className="resize-y rounded-[0.5rem] border border-line bg-bg/40 px-2 py-1.5 text-small placeholder:text-subtle hover:border-line-strong focus:border-accent focus:outline-none"
       />
     </section>
   )
 
   // Wide: 2-column Studio card layout (`mocks/14-brand-kit`: Logo + Colours, Fonts + Voice, plus Text styles across).
   return wide ? (
-    <div className="flex flex-col gap-[14px]">
-      <div className="grid items-start gap-[14px] md:grid-cols-2">
+    <div className="flex flex-col gap-3.5">
+      <div className="grid items-start gap-3.5 md:grid-cols-2">
         {logo}
         {colours}
         {fonts}

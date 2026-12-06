@@ -73,20 +73,20 @@ export default async function HomePage({ params }: { params: Promise<{ workspace
 
   return (
     <LibraryShell t={t} words={words} workspace={workspace} brands={brands} place="brands">
-      <div className="flex flex-col gap-[20px]">
-        <div className="flex flex-col gap-[4px]">
-          <div className="flex flex-wrap items-baseline gap-[12px]">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-baseline gap-3">
             <h1
-              className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
+              className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"
               style={{ fontStretch: '96%' }}
             >
               {words.title}
             </h1>
-            <span className="font-mono text-[11.5px] text-muted tabular-nums">{brands.length}</span>
+            <span className="font-mono text-[0.71875rem] text-muted tabular-nums">{brands.length}</span>
           </div>
-          <p className="text-[13px] text-muted">{words.lead}</p>
+          <p className="text-[0.8125rem] text-muted">{words.lead}</p>
         </div>
-        <ul aria-label={words.title} className="grid gap-x-[16px] gap-y-[22px] sm:grid-cols-2 lg:grid-cols-3">
+        <ul aria-label={words.title} className="grid gap-x-4 gap-y-5.5 sm:grid-cols-2 lg:grid-cols-3">
           {cards.map((brand, i) => (
             <li key={brand.id} className="rise min-w-0" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
               <BrandCard workspaceId={workspaceId} brand={brand} count={count(brand.designCount)} />

@@ -51,7 +51,7 @@ export function StudioHome({
     <div ref={hostRef} className="studio-hero-bg relative min-h-dvh w-full overflow-x-clip">
       <HomeRulers hostRef={hostRef} />
 
-      <div className="relative z-[5] mx-auto flex w-full max-w-[1360px] flex-col px-5 pt-6 pb-12 sm:px-7 md:px-[32px] md:pt-[26px] md:pb-[40px]">
+      <div className="relative z-[5] mx-auto flex w-full max-w-340 flex-col px-5 pt-6 pb-12 sm:px-7 md:px-8 md:pt-6.5 md:pb-10">
         {/* Top-end Create from scratch button */}
         <div className="flex justify-end pb-2">
           <CreateScratchMenu workspaceId={workspaceId} brandId={brandId} startBlank={startBlank} />

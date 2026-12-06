@@ -11,7 +11,7 @@ export function Tick({ on }: { on: boolean | 'mixed' }) {
     <span
       aria-hidden
       className={cn(
-        'grid size-4 shrink-0 place-items-center rounded-[4px] border-[1.5px]',
+        'grid size-4 shrink-0 place-items-center rounded-[0.25rem] border-[1.5px]',
         on
           ? 'border-accent-solid bg-accent-solid text-on-accent'
           : 'border-line-strong in-[.surface-frost]:border-muted',

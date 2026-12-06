@@ -93,7 +93,7 @@ export function ShareMenu({
   }, [open, id, asked])
 
   return (
-    <div ref={box} {...overPanelMark} className="relative flex items-center gap-[6px]">
+    <div ref={box} {...overPanelMark} className="relative flex items-center gap-1.5">
       <Menu
         trigger={
           <Button
@@ -101,7 +101,7 @@ export function ShareMenu({
             variant={null}
             data-testid="share-open"
             className={cn(
-              'studio-btn inline-flex h-[34px] items-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg ps-[12px] pe-[14px] text-[12.5px] font-semibold text-text max-sm:size-[34px] max-sm:px-0',
+              'studio-btn inline-flex h-8.5 items-center gap-1.5 rounded-full border-[1.5px] border-text bg-bg ps-3 pe-3.5 text-[0.78125rem] font-semibold text-text max-sm:size-[34px] max-sm:px-0',
               open === 'menu' && 'bg-hover',
             )}
           >
@@ -128,7 +128,7 @@ export function ShareMenu({
       >
         {/* "Share" and the design's name, then each item. */}
         <MenuHeading className="flex items-baseline justify-between gap-3 px-3 pt-2 pb-2.5">
-          <span className="font-display text-card font-bold tracking-tight">{t.editor.share.open}</span>
+          <span className="font-display text-body font-bold tracking-tight">{t.editor.share.open}</span>
           <span className="min-w-0 truncate text-caption font-medium text-muted">{designName}</span>
         </MenuHeading>
         <MenuItem
@@ -168,7 +168,7 @@ export function ShareMenu({
           setOpen((was) => (was === 'export' ? null : 'export'))
         }}
         className={cn(
-          'studio-btn inline-flex h-[34px] cursor-pointer items-center gap-[6px] rounded-full border-[1.5px] border-text ps-[12px] pe-[14px] text-[12.5px] font-semibold max-sm:hidden',
+          'studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-text ps-3 pe-3.5 text-[0.78125rem] font-semibold max-sm:hidden',
           open === 'export' ? 'bg-accent-solid border-accent text-on-accent' : 'bg-text text-bg',
         )}
       >

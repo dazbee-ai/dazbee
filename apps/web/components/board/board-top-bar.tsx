@@ -98,19 +98,19 @@ export function BoardTopBar({
   const zoomText = `${zoomPercent(zoom)}%`
 
   return (
-    <header className="pointer-events-none absolute inset-x-4 top-[16px] z-20 flex items-center justify-between gap-3 sm:inset-x-[20px] md:inset-s-[28px] md:inset-e-[20px] md:top-[20px]">
+    <header className="pointer-events-none absolute inset-x-4 top-4 z-20 flex items-center justify-between gap-3 sm:inset-x-5 md:inset-s-7 md:inset-e-5 md:top-5">
       {/* Start: Back + Breadcrumb pill */}
-      <div className="pointer-events-auto flex min-w-0 items-center gap-[6px]">
+      <div className="pointer-events-auto flex min-w-0 items-center gap-1.5">
         <Link
           href={backHref}
           aria-label={projectId ? b.backToProject : b.backToProjects}
           data-testid="board-back-link"
-          className="studio-ghost grid size-[36px] shrink-0 place-items-center rounded-full border border-line bg-bg text-text"
+          className="studio-ghost grid size-9 shrink-0 place-items-center rounded-full border border-line bg-bg text-text"
         >
           <CaretLeftIcon size={16} aria-hidden className="rtl:-scale-x-100" />
         </Link>
 
-        <div className="flex h-[36px] min-w-0 items-center gap-[7px] rounded-full border border-line bg-bg ps-[12px] pe-[14px] text-[12.5px]">
+        <div className="flex h-9 min-w-0 items-center gap-1.75 rounded-full border border-line bg-bg ps-3 pe-3.5 text-[0.78125rem]">
           <FolderIcon size={14} aria-hidden className="shrink-0 text-text" />
           {projectName ? (
             <>
@@ -131,7 +131,7 @@ export function BoardTopBar({
           <span
             data-testid="board-sync-status"
             className={cn(
-              'ms-[5px] shrink-0 font-mono text-[10.5px]',
+              'ms-1.25 shrink-0 font-mono text-[0.65625rem]',
               status === 'reconnecting' ? 'text-danger' : 'text-muted',
             )}
           >
@@ -141,9 +141,9 @@ export function BoardTopBar({
       </div>
 
       {/* End: Collaborators + Share + Zoom pill */}
-      <div className="pointer-events-auto flex items-center gap-[6px]">
+      <div className="pointer-events-auto flex items-center gap-1.5">
         {presences.length > 0 && (
-          <div className="flex items-center -space-x-[5px] pe-[4px]" data-testid="board-collaborators">
+          <div className="flex items-center -space-x-1.25 pe-1" data-testid="board-collaborators">
             {presences.slice(0, 5).map((person) => {
               const pageName = person.presence.pageId ? pagesById.get(person.presence.pageId) : undefined
               const tip = pageName ? `${person.name} (${pageName})` : person.name
@@ -151,7 +151,7 @@ export function BoardTopBar({
                 <span
                   key={person.tabId}
                   title={tip}
-                  className="grid size-[28px] place-items-center rounded-full border border-text text-[11px] font-semibold text-white ring-2 ring-bg"
+                  className="grid size-7 place-items-center rounded-full border border-text text-[0.6875rem] font-semibold text-white ring-2 ring-bg"
                   style={{ backgroundColor: collaboratorColour(person.colour) }}
                 >
                   {initialsOf(person.name)}
@@ -164,7 +164,7 @@ export function BoardTopBar({
         <button
           type="button"
           onClick={() => void handleShare()}
-          className="studio-btn inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg ps-[12px] pe-[14px] text-[13px] font-semibold whitespace-nowrap text-text"
+          className="studio-btn inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-text bg-bg ps-3 pe-3.5 text-[0.8125rem] font-semibold whitespace-nowrap text-text"
         >
           {copied ? <CheckIcon size={15} aria-hidden /> : <ShareFatIcon size={15} aria-hidden />}
           <span>{copied ? b.copied : b.share}</span>
@@ -179,7 +179,7 @@ export function BoardTopBar({
             <button
               type="button"
               data-testid="board-zoom-pill"
-              className="studio-ghost inline-flex h-[36px] cursor-pointer items-center justify-center gap-[5px] rounded-full border border-line bg-bg ps-[12px] pe-[10px] font-mono text-[11.5px] text-text tabular-nums"
+              className="studio-ghost inline-flex h-9 cursor-pointer items-center justify-center gap-1.25 rounded-full border border-line bg-bg ps-3 pe-2.5 font-mono text-[0.71875rem] text-text tabular-nums"
             >
               <span>{zoomText}</span>
               <CaretDownIcon size={12} aria-hidden className="text-muted" />

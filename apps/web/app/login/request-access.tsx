@@ -22,7 +22,7 @@ interface Turnstile {
 const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
 const FIELD =
-  'h-11 w-full min-w-0 rounded-row border border-line bg-bg px-3 text-card outline-none hover:border-line-strong focus:border-accent'
+  'h-11 w-full min-w-0 rounded-row border border-line bg-bg px-3 text-body outline-none hover:border-line-strong focus:border-accent'
 
 /** Turnstile's script, loaded once for the page. */
 let turnstileLoading: Promise<Turnstile> | null = null
@@ -77,7 +77,7 @@ export function RequestAccess({ turnstileSiteKey }: { turnstileSiteKey: string }
         onClick={() => setOpen(true)}
         className={cn(
           buttonStyles({ variant: 'secondary', size: 'lg' }),
-          'h-11 w-full max-w-[22rem] rounded-[10px] text-card font-semibold',
+          'h-11 w-full max-w-[22rem] rounded-[0.625rem] text-body font-semibold',
         )}
       >
         {t.requestAccess}
@@ -170,7 +170,7 @@ function TurnstileCheck({ siteKey, onToken }: { siteKey: string; onToken: (token
       if (id) void loadTurnstile().then((turnstile) => id && turnstile.remove(id))
     }
   }, [siteKey, onToken])
-  return <div ref={box} className="min-h-[65px]" />
+  return <div ref={box} className="min-h-16.25" />
 }
 
 /** A field with its name shown above it. */

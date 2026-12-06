@@ -88,7 +88,7 @@ export function InviteForm({
           autoComplete="off"
           aria-invalid={emailRefused || undefined}
           aria-describedby={shown && (emailRefused || !('error' in shown)) ? 'invite-answer' : undefined}
-          className="h-11 min-w-0 flex-1 basis-64 rounded-row border border-line bg-bg px-3 text-card outline-none hover:border-line-strong focus:border-accent"
+          className="h-11 min-w-0 flex-1 basis-64 rounded-row border border-line bg-bg px-3 text-body outline-none hover:border-line-strong focus:border-accent"
         />
         <input type="hidden" name="role" value={role} />
         <RadioGroup label={w.role} options={INVITE_ROLES} value={role} onPick={setRole} className={SEGMENTS}>

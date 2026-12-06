@@ -9,12 +9,15 @@ export const TEXT_SIZES = [
   'label',
   'small',
   'body',
-  'card',
   'lead',
   'heading',
   'heading-lg',
   'title',
   'display',
+  'ctl-lg',
+  'ctl',
+  'ctl-sm',
+  'ctl-xs',
 ] as const
 
 const merge = extendTailwindMerge({ extend: { theme: { text: [...TEXT_SIZES] } } })

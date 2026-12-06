@@ -248,7 +248,7 @@ export function QuickActions({ editor, tray }: { editor: Editor | null; tray: Tr
             {keysOf(key, mac).map((cap, i) => (
               <kbd
                 key={i}
-                className="min-w-6 rounded-[6px] bg-well px-1.5 py-0.5 text-center font-mono text-caption text-muted [--text-muted:var(--glass-well-muted)]"
+                className="min-w-6 rounded-[0.375rem] bg-well px-1.5 py-0.5 text-center font-mono text-caption text-muted [--text-muted:var(--glass-well-muted)]"
               >
                 {cap}
               </kbd>
@@ -274,7 +274,7 @@ export function QuickActions({ editor, tray }: { editor: Editor | null; tray: Tr
       // A press on a row, a heading or the status line leaves the focus in the search, so the arrows,
       // typing and Ctrl+K go on working there.
       onPointerDown={(e) => e.target !== search.current && e.preventDefault()}
-      className="visible mx-auto mt-[5.5rem] mb-auto w-[min(36rem,100vw-24px)] overflow-hidden rounded-[20px] surface-frost p-0 text-text"
+      className="visible mx-auto mt-[5.5rem] mb-auto w-[min(36rem,100vw-24px)] overflow-hidden rounded-[1.25rem] surface-frost p-0 text-text"
     >
       <div className="flex max-h-[min(32rem,calc(100dvh-7rem))] flex-col">
         <div className="flex h-12 shrink-0 items-center gap-2.5 border-b border-line px-4 max-sm:h-13">
@@ -298,7 +298,7 @@ export function QuickActions({ editor, tray }: { editor: Editor | null; tray: Tr
               setActive(0)
             }}
             onKeyDown={onKey}
-            className="h-full min-w-0 flex-1 bg-transparent text-card outline-none placeholder:text-subtle focus-visible:outline-none! [&::-webkit-search-cancel-button]:hidden"
+            className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-subtle focus-visible:outline-none! [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
         <div

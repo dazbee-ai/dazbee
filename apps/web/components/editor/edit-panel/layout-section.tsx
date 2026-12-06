@@ -247,14 +247,14 @@ function LineUpPad({
       role="group"
       aria-labelledby="box-line-up-label"
       dir="ltr"
-      className="grid min-h-[96px] flex-1 grid-cols-3 gap-[3px] rounded-[10px] bg-well p-[5px]"
+      className="grid min-h-24 flex-1 grid-cols-3 gap-0.75 rounded-[0.625rem] bg-well p-1.25"
     >
       {PLACES.map((y) =>
         PLACES.map((x) => {
           const [along, across] = direction === 'column' ? [y, x] : [x, y]
           const pressed = align === across && (justify === along || justify === AUTO)
           const look = cn(
-            'grid min-h-6 place-items-center rounded-[5px] after:size-1 after:rounded-full after:bg-subtle aria-pressed:after:h-1.5 aria-pressed:after:w-4 aria-pressed:after:rounded-[2px] aria-pressed:after:bg-accent',
+            'grid min-h-6 place-items-center rounded-[0.3125rem] after:size-1 after:rounded-full after:bg-subtle aria-pressed:after:h-1.5 aria-pressed:after:w-4 aria-pressed:after:rounded-[0.125rem] aria-pressed:after:bg-accent',
             FOCUS_RING,
           )
           const props = {

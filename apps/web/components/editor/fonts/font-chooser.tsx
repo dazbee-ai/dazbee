@@ -287,7 +287,7 @@ function FontList({
   const activeAt = rows.findIndex((row) => row.key === active)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="font-list">
-      <div className="flex h-[34px] items-center gap-2 rounded-row border border-field-line bg-field px-2.5 focus-within:border-accent">
+      <div className="flex h-8.5 items-center gap-2 rounded-row border border-field-line bg-field px-2.5 focus-within:border-accent">
         <MagnifyingGlassIcon size={14} aria-hidden className="shrink-0 text-subtle" />
         <input
           name="font-search"

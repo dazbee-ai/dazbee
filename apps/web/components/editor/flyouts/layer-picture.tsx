@@ -28,8 +28,8 @@ const DARK_CLOSE = 0.069
 const LIGHT_CLOSE = 0.475
 /** A picture's backdrop in the theme its colour is close to: the text colour, inset round it. */
 const BACKDROP = {
-  dark: 'dark:bg-text dark:p-[3px]',
-  light: '[[data-theme=light]_&]:bg-text [[data-theme=light]_&]:p-[3px]',
+  dark: 'dark:bg-text dark:p-0.75',
+  light: '[[data-theme=light]_&]:bg-text [[data-theme=light]_&]:p-0.75',
 }
 
 /** The thumbnail's size asked of the editor for a picture: the tile's, at twice its pixels. */
@@ -88,7 +88,7 @@ export function LayerPicture({ node, picture, selected }: { node: Layer; picture
       data-testid="layer-picture"
       style={{ width: PICTURE, height: PICTURE }}
       className={cn(
-        'grid shrink-0 place-items-center overflow-hidden rounded-[5px] transition-colors duration-[var(--chrome-fast)]',
+        'grid shrink-0 place-items-center overflow-hidden rounded-[0.3125rem] transition-colors duration-[var(--chrome-fast)]',
         // A picture is bare, as in the mock; a text's icon sits on an outlined tile, solid pink
         // while selected, and any other icon, a mask's among them, is bare until its picture is drawn.
         (mask || !drawn) && !selected && 'text-muted',
@@ -104,7 +104,7 @@ export function LayerPicture({ node, picture, selected }: { node: Layer; picture
           alt=""
           draggable={false}
           onLoad={(event) => setRead({ src: drawn, look: readPicture(event.currentTarget) })}
-          className="size-full max-h-[20px] max-w-[20px] object-contain"
+          className="size-full max-h-5 max-w-5 object-contain"
         />
       ) : (
         <LayerIcon size={13} weight={selected ? 'bold' : 'regular'} />

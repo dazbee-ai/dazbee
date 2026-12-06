@@ -54,18 +54,20 @@ export default async function BrandKitPage({ params }: { params: Promise<{ works
       showBrands={showsBrandList(brands)}
       place="kit"
     >
-      <div className="flex flex-col gap-[20px]">
-        <div className="flex flex-col gap-[4px]">
-          <div className="flex flex-wrap items-baseline gap-x-[12px] gap-y-1">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1
-              className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
+              className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"
               style={{ fontStretch: '96%' }}
             >
               {t.home.brandKit}
             </h1>
-            <span className="font-mono text-[11.5px] text-muted">{brand.name}</span>
+            <span className="font-mono text-[0.71875rem] text-muted">{brand.name}</span>
           </div>
-          {changes && <p className="text-[13px] text-muted">{format(t.home.kit.panelLead, { brand: brand.name })}</p>}
+          {changes && (
+            <p className="text-[0.8125rem] text-muted">{format(t.home.kit.panelLead, { brand: brand.name })}</p>
+          )}
         </div>
         {changes ? (
           <KitPage workspaceId={workspaceId} brandId={brand.id} kit={kit} />
@@ -88,7 +90,7 @@ export default async function BrandKitPage({ params }: { params: Promise<{ works
                     href={brandPath(workspaceId, brand.id, 'designs', design.id)}
                     prefetch={false}
                     title={design.name}
-                    className="lift block h-28 overflow-hidden rounded-[12px] bg-raised shadow-panel"
+                    className="lift block h-28 overflow-hidden rounded-[0.75rem] bg-raised shadow-panel"
                   >
                     <img
                       src={designPictureSrc(workspaceId, brand.id, design, design.cover)}

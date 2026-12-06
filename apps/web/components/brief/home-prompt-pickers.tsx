@@ -63,7 +63,7 @@ export function HomeAttachPopover({
           type="button"
           aria-label={s.attach}
           data-testid="home-attach-button"
-          className="studio-btn grid size-[36px] shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
+          className="studio-btn grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
         >
           <AttachmentIcon size={16} />
         </button>
@@ -73,7 +73,7 @@ export function HomeAttachPopover({
           side="bottom"
           align="start"
           sideOffset={8}
-          className="pop-in z-40 w-64 rounded-[16px] border border-line-strong bg-bg p-2 shadow-popover outline-none"
+          className="pop-in z-40 w-64 rounded-[1rem] border border-line-strong bg-bg p-2 shadow-popover outline-none"
         >
           {tab === 'menu' ? (
             <div className="flex flex-col gap-0.5">
@@ -121,7 +121,7 @@ export function HomeAttachPopover({
                       }}
                       className="flex w-full cursor-pointer items-center gap-2.5 rounded-row px-2 py-1.5 text-start text-small text-text hover:bg-hover"
                     >
-                      <span className="size-7 shrink-0 overflow-hidden rounded-[5px] bg-raised">
+                      <span className="size-7 shrink-0 overflow-hidden rounded-[0.3125rem] bg-raised">
                         {item.cover && (
                           <img
                             src={designPictureSrc(workspaceId, brandId, item, item.cover)}
@@ -168,7 +168,7 @@ export function HomeTargetPopover({
         <button
           type="button"
           data-testid="home-target-picker"
-          className="studio-ghost inline-flex h-[36px] max-w-[184px] min-w-0 cursor-pointer items-center gap-[5px] rounded-full border border-line bg-transparent ps-[10px] pe-[8px] text-[12.5px] font-medium whitespace-nowrap text-text"
+          className="studio-ghost inline-flex h-9 max-w-46 min-w-0 cursor-pointer items-center gap-1.25 rounded-full border border-line bg-transparent ps-2.5 pe-2 text-[0.78125rem] font-medium whitespace-nowrap text-text"
         >
           {activeProject ? (
             <FolderIcon size={14} aria-hidden className="shrink-0 text-text" />
@@ -184,7 +184,7 @@ export function HomeTargetPopover({
           side="bottom"
           align="start"
           sideOffset={8}
-          className="pop-in z-40 w-72 rounded-[16px] border border-line-strong bg-bg p-2 shadow-popover outline-none"
+          className="pop-in z-40 w-72 rounded-[1rem] border border-line-strong bg-bg p-2 shadow-popover outline-none"
         >
           <p className="px-2.5 pt-1 pb-1 font-mono text-caption text-subtle">{s.saveTo}</p>
           <button
@@ -311,7 +311,7 @@ export function HomeSizePopover({
         <button
           type="button"
           data-testid="home-size-picker"
-          className="studio-ghost inline-flex h-[36px] shrink-0 cursor-pointer items-center gap-[5px] rounded-full border border-line bg-transparent ps-[10px] pe-[8px] text-[12.5px] font-medium whitespace-nowrap text-text"
+          className="studio-ghost inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.25 rounded-full border border-line bg-transparent ps-2.5 pe-2 text-[0.78125rem] font-medium whitespace-nowrap text-text"
         >
           <FrameCornersIcon size={14} aria-hidden className="shrink-0 text-text" />
           <span className="tabular-nums">{sizeButtonLabel}</span>
@@ -323,7 +323,7 @@ export function HomeSizePopover({
           side="bottom"
           align="start"
           sideOffset={8}
-          className="pop-in z-40 w-64 rounded-[16px] border border-line-strong bg-bg p-2 shadow-popover outline-none"
+          className="pop-in z-40 w-64 rounded-[1rem] border border-line-strong bg-bg p-2 shadow-popover outline-none"
         >
           <p className="px-2.5 pt-1 pb-1 font-mono text-caption text-subtle">{s.sizeHeading}</p>
           <div className="flex flex-col gap-0.5">
@@ -371,7 +371,7 @@ export function HomeSizePopover({
                   value={customW}
                   onChange={(event) => setCustomW(event.target.value)}
                   aria-label={s.customWidth}
-                  className="h-8 rounded-[8px] border border-line-strong bg-surface px-2 font-mono text-small text-text focus:border-accent focus:outline-none"
+                  className="h-8 rounded-[0.5rem] border border-line-strong bg-surface px-2 font-mono text-small text-text focus:border-accent focus:outline-none"
                 />
                 <input
                   id="studio-custom-h"
@@ -382,7 +382,7 @@ export function HomeSizePopover({
                   value={customH}
                   onChange={(event) => setCustomH(event.target.value)}
                   aria-label={s.customHeight}
-                  className="h-8 rounded-[8px] border border-line-strong bg-surface px-2 font-mono text-small text-text focus:border-accent focus:outline-none"
+                  className="h-8 rounded-[0.5rem] border border-line-strong bg-surface px-2 font-mono text-small text-text focus:border-accent focus:outline-none"
                 />
               </div>
               {sizeError && <p className="text-caption text-danger">{sizeError}</p>}

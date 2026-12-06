@@ -53,7 +53,7 @@ export const ROW_GAP = 6
 export const PICTURE = 22
 /** A row's look: a pill, its focus ring inset; its place, inset, gap and start padding are in `rowPlace`. */
 export const ROW_LOOK =
-  'group absolute flex cursor-default items-center rounded-[8px] pe-1 text-small outline-none select-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset'
+  'group absolute flex cursor-default items-center rounded-[0.5rem] pe-1 text-small outline-none select-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset'
 /** A selected layer's row, and the picked frame's name in the stepper, outlined in Studio cobalt (`mocks/16-editor`). */
 export const ROW_SELECTED = 'bg-cur text-text shadow-[inset_0_0_0_1.5px_var(--accent)] font-semibold lit'
 /** A row's end label in mono, at the row's end: Mask, a box's kind, "only here"; and the stepper's frame size. */

@@ -63,7 +63,7 @@ export function HomeRulers({ hostRef }: { hostRef: RefObject<HTMLDivElement | nu
     <div dir="ltr" aria-hidden className="pointer-events-none absolute inset-0 hidden overflow-hidden md:block">
       {/* Top horizontal ruler */}
       <svg
-        className="absolute inset-x-0 top-0 z-[8] h-[20px] w-full border-b border-side-edge"
+        className="absolute inset-x-0 top-0 z-[8] h-5 w-full border-b border-side-edge"
         style={{ background: 'var(--ruler-bg)' }}
       >
         <defs>
@@ -109,7 +109,7 @@ export function HomeRulers({ hostRef }: { hostRef: RefObject<HTMLDivElement | nu
 
       {/* Start vertical ruler */}
       <svg
-        className="absolute inset-y-0 inset-s-0 z-[8] h-full w-[20px] border-e border-side-edge"
+        className="absolute inset-y-0 inset-s-0 z-[8] h-full w-5 border-e border-side-edge"
         style={{ background: 'var(--ruler-bg)' }}
       >
         <defs>
@@ -151,25 +151,25 @@ export function HomeRulers({ hostRef }: { hostRef: RefObject<HTMLDivElement | nu
       </svg>
 
       {/* Top-start 20×20 origin box */}
-      <span className="absolute inset-s-0 top-0 z-[9] grid size-[20px] place-items-center border-e border-b border-side-edge bg-bg">
-        <span className="size-[6px] rounded-[1px] border border-accent" />
+      <span className="absolute inset-s-0 top-0 z-[9] grid size-5 place-items-center border-e border-b border-side-edge bg-bg">
+        <span className="size-1.5 rounded-[0.0625rem] border border-accent" />
       </span>
 
       {/* Dashed cobalt alignment guides locked to the prompt box */}
       <span
-        className="absolute top-[20px] z-[1] border-s border-dashed border-accent opacity-50"
+        className="absolute top-5 z-[1] border-s border-dashed border-accent opacity-50"
         style={{ insetInlineStart: geo.boxLeft, height: guideBottomH }}
       />
       <span
-        className="absolute top-[20px] z-[1] border-s border-dashed border-accent opacity-50"
+        className="absolute top-5 z-[1] border-s border-dashed border-accent opacity-50"
         style={{ insetInlineStart: geo.boxLeft + geo.boxW, height: guideBottomH }}
       />
       <span
-        className="absolute inset-e-0 inset-s-[20px] z-[1] border-t border-dashed border-accent opacity-50"
+        className="absolute inset-e-0 inset-s-5 z-[1] border-t border-dashed border-accent opacity-50"
         style={{ top: geo.boxTop }}
       />
       <span
-        className="absolute inset-e-0 inset-s-[20px] z-[1] border-t border-dashed border-accent opacity-50"
+        className="absolute inset-e-0 inset-s-5 z-[1] border-t border-dashed border-accent opacity-50"
         style={{ top: geo.boxTop + geo.boxH }}
       />
     </div>

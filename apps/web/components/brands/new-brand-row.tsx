@@ -33,7 +33,7 @@ export function NewBrandRow({
         data-testid="new-brand-row"
         className="flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-row px-2 text-start text-small font-semibold text-accent-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover"
       >
-        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-accent-soft">
+        <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-[0.4375rem] bg-accent-soft">
           <PlusIcon size={14} weight="bold" />
         </span>
         {words.add}

@@ -137,7 +137,7 @@ export function RefineOverlay({
     >
       {/* Top heading */}
       <div className="flex items-baseline gap-2.5 ps-4 pt-2">
-        <h2 className="text-[18px] font-semibold tracking-tight text-text">{r.title}</h2>
+        <h2 className="text-[1.125rem] font-semibold tracking-tight text-text">{r.title}</h2>
         <span className="truncate text-small text-muted">{take.name}</span>
       </div>
 
@@ -165,7 +165,7 @@ export function RefineOverlay({
 
       {/* Bottom cobalt Message composer */}
       <div className="mx-auto w-full max-w-[36rem]">
-        <div className="mb-1 flex items-center justify-between gap-2 px-1 font-mono text-[11px]">
+        <div className="mb-1 flex items-center justify-between gap-2 px-1 font-mono text-[0.6875rem]">
           <span className="flex items-center gap-1.5 font-semibold text-text">
             <MagicWandIcon size={12} aria-hidden className="text-muted" />
             <span>{r.messageLabel}</span>
@@ -175,7 +175,7 @@ export function RefineOverlay({
 
         <form
           onSubmit={(event) => void handleSubmit(event)}
-          className="flex flex-col gap-[8px] rounded-[20px] border-[1.5px] border-accent bg-prompt-bg ps-[18px] pe-[10px] pt-[14px] pb-[10px]"
+          className="flex flex-col gap-2 rounded-[1.25rem] border-[1.5px] border-accent bg-prompt-bg ps-4.5 pe-2.5 pt-3.5 pb-2.5"
         >
           <textarea
             id="board-refine-message"
@@ -194,20 +194,20 @@ export function RefineOverlay({
               }
             }}
             placeholder={r.placeholder}
-            className="w-full resize-none bg-transparent text-[16px] leading-[1.5] text-text placeholder:text-muted focus:outline-none"
+            className="w-full resize-none bg-transparent text-[1rem] leading-[1.5] text-text placeholder:text-muted focus:outline-none"
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-[8px]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               {markCount > 0 && (
-                <span className="inline-flex h-[36px] items-center gap-[6px] rounded-full bg-hlc ps-[12px] pe-[8px] text-[13px] font-medium text-text">
+                <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-hlc ps-3 pe-2 text-[0.8125rem] font-medium text-text">
                   <MagicWandIcon size={15} aria-hidden />
                   <span>{counted(locale, r.markCount, markCount)}</span>
                   <button
                     type="button"
                     aria-label={r.clearMarks}
                     onClick={() => setStrokes([])}
-                    className="studio-ghost grid size-[26px] cursor-pointer place-items-center rounded-full"
+                    className="studio-ghost grid size-6.5 cursor-pointer place-items-center rounded-full"
                   >
                     <XIcon size={13} />
                   </button>
@@ -215,11 +215,11 @@ export function RefineOverlay({
               )}
             </div>
 
-            <div className="flex items-center gap-[8px]">
+            <div className="flex items-center gap-2">
               <div
                 role="radiogroup"
                 aria-label={s.mode.label}
-                className="inline-flex items-center gap-[2px] rounded-full bg-surface p-[3px]"
+                className="inline-flex items-center gap-0.5 rounded-full bg-surface p-0.75"
               >
                 {(['fast', 'precise'] as const).map((choice) => (
                   <button
@@ -229,7 +229,7 @@ export function RefineOverlay({
                     aria-checked={mode === choice}
                     onClick={() => setMode(choice)}
                     className={cn(
-                      'h-[38px] cursor-pointer rounded-full px-[18px] text-[14px] font-medium transition-colors duration-150',
+                      'h-9.5 cursor-pointer rounded-full px-4.5 text-[0.875rem] font-medium transition-colors duration-150',
                       mode === choice ? 'bg-text text-bg' : 'text-muted hover:text-text',
                     )}
                   >
@@ -243,7 +243,7 @@ export function RefineOverlay({
                 disabled={sending || !message.trim()}
                 aria-label={sending ? r.sending : r.send}
                 data-testid="refine-submit"
-                className="studio-btn grid size-[48px] shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
+                className="studio-btn grid size-12 shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
               >
                 {sending ? (
                   <CircleNotchIcon size={18} className="animate-spin" aria-hidden />

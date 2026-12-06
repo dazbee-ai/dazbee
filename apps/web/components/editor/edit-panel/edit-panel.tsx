@@ -70,7 +70,7 @@ const CARD =
  * zoom pill below it, and below 1280 px of Pages over the zoom pill, or of the two over the dock.
  */
 const SIDE_CARD = cn(
-  'end-(--edit-panel-inset) w-(--edit-panel-width) rounded-[16px]',
+  'end-(--edit-panel-inset) w-(--edit-panel-width) rounded-[1rem]',
   'max-h-[calc(100%-var(--panel-top)-4.5rem)] sm:max-xl:max-h-[calc(100%-var(--panel-top)-var(--above-corner))]',
 )
 /** A card in the edit panel's place: at the side, and on a phone across the screen. */
@@ -294,7 +294,7 @@ export function PanelFrame({
           ref={heading}
           id="edit-panel-title"
           title={titleCut ? title : undefined}
-          className="line-clamp-2 min-w-0 flex-1 font-display text-card leading-[1.3] font-bold tracking-tight break-words"
+          className="line-clamp-2 min-w-0 flex-1 font-display text-body leading-[1.3] font-bold tracking-tight break-words"
         >
           {title}
         </h2>

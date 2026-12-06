@@ -49,7 +49,7 @@ export function PilotInviteForm() {
           placeholder={w.emailPlaceholder}
           autoComplete="off"
           aria-invalid={(shown !== null && 'error' in shown) || undefined}
-          className="h-11 min-w-0 flex-1 basis-64 rounded-row border border-line bg-bg px-3 text-card outline-none hover:border-line-strong focus:border-accent"
+          className="h-11 min-w-0 flex-1 basis-64 rounded-row border border-line bg-bg px-3 text-body outline-none hover:border-line-strong focus:border-accent"
         />
         <button
           type="submit"

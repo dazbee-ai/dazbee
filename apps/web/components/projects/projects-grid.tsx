@@ -88,17 +88,17 @@ export function ProjectsGrid({
   }
 
   return (
-    <div className="flex flex-col gap-[24px]">
+    <div className="flex flex-col gap-6">
       {/* Header row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-[12px]">
+        <div className="flex flex-wrap items-center gap-3">
           <h1
-            className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
+            className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"
             style={{ fontStretch: '96%' }}
           >
             {p.title}
           </h1>
-          <span className="mt-[4px] font-mono text-[11.5px] text-muted tabular-nums">
+          <span className="mt-1 font-mono text-[0.71875rem] text-muted tabular-nums">
             {format(p.summaryLine, {
               projects: counted(locale, p.projectCount, activeList.length),
               drafts: counted(locale, p.draftCount, totalDrafts),
@@ -106,7 +106,7 @@ export function ProjectsGrid({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-[4px]">
+        <div className="flex flex-wrap items-center gap-1">
           {searchOpen ? (
             <div className="relative flex items-center">
               <MagnifyingGlassIcon
@@ -123,7 +123,7 @@ export function ProjectsGrid({
                 placeholder={p.searchPlaceholder}
                 aria-label={p.searchAria}
                 autoFocus
-                className="h-[34px] w-48 rounded-full border border-line-strong bg-surface ps-8 pe-7 text-[12.5px] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
+                className="h-8.5 w-48 rounded-full border border-line-strong bg-surface ps-8 pe-7 text-[0.78125rem] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
               />
               <button
                 type="button"
@@ -142,7 +142,7 @@ export function ProjectsGrid({
               type="button"
               aria-label={p.searchAria}
               onClick={() => setSearchOpen(true)}
-              className="studio-ghost grid size-[36px] cursor-pointer place-items-center rounded-full text-muted"
+              className="studio-ghost grid size-9 cursor-pointer place-items-center rounded-full text-muted"
             >
               <MagnifyingGlassIcon size={16} />
             </button>
@@ -153,7 +153,7 @@ export function ProjectsGrid({
             onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
             aria-label={p.sort.label}
             title={sort === 'recent' ? p.sort.recent : p.sort.name}
-            className="studio-ghost grid size-[36px] cursor-pointer place-items-center rounded-full text-muted"
+            className="studio-ghost grid size-9 cursor-pointer place-items-center rounded-full text-muted"
           >
             <ArrowsVerticalIcon size={16} aria-hidden />
           </button>
@@ -163,7 +163,7 @@ export function ProjectsGrid({
               type="button"
               data-testid="new-project-button"
               onClick={() => setDialogOpen(true)}
-              className="studio-btn ms-[4px] inline-flex h-[36px] cursor-pointer items-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg ps-[12px] pe-[14px] text-[13px] font-semibold whitespace-nowrap text-text"
+              className="studio-btn ms-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-text bg-bg ps-3 pe-3.5 text-[0.8125rem] font-semibold whitespace-nowrap text-text"
             >
               <PlusIcon size={16} aria-hidden />
               <span>{p.newProject}</span>
@@ -173,19 +173,19 @@ export function ProjectsGrid({
       </div>
 
       {/* Active / Archived tabs */}
-      <div role="tablist" aria-label={p.title} className="flex items-center gap-[3px]">
+      <div role="tablist" aria-label={p.title} className="flex items-center gap-0.75">
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'active'}
           onClick={() => setTab('active')}
           className={cn(
-            'studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[12px] text-[13px] font-medium',
+            'studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium',
             tab === 'active' ? 'bg-surface text-text' : 'text-muted',
           )}
         >
           <span>{p.tabs.active}</span>
-          <span className="font-mono text-[11px] text-muted tabular-nums">{activeList.length}</span>
+          <span className="font-mono text-[0.6875rem] text-muted tabular-nums">{activeList.length}</span>
         </button>
         <button
           type="button"
@@ -193,12 +193,12 @@ export function ProjectsGrid({
           aria-selected={tab === 'archived'}
           onClick={() => setTab('archived')}
           className={cn(
-            'studio-ghost inline-flex h-[32px] cursor-pointer items-center gap-[6px] rounded-full px-[12px] text-[13px] font-medium',
+            'studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium',
             tab === 'archived' ? 'bg-surface text-text' : 'text-muted',
           )}
         >
           <span>{p.tabs.archived}</span>
-          <span className="font-mono text-[11px] text-muted tabular-nums">{initialArchived.length}</span>
+          <span className="font-mono text-[0.6875rem] text-muted tabular-nums">{initialArchived.length}</span>
         </button>
       </div>
 
@@ -213,10 +213,7 @@ export function ProjectsGrid({
           }
         />
       ) : (
-        <ul
-          data-testid="projects-grid"
-          className="grid grid-cols-1 gap-x-[16px] gap-y-[20px] sm:grid-cols-2 lg:grid-cols-3"
-        >
+        <ul data-testid="projects-grid" className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((project, idx) => {
             const sections = project.boardId ? (sectionCounts[project.boardId] ?? 0) : 0
             const eyebrow = !project.boardId
@@ -232,11 +229,11 @@ export function ProjectsGrid({
               <li key={project.id} data-testid={`project-card-${project.id}`}>
                 <Link
                   href={projectPath(workspaceId, brandId, project.id)}
-                  className="studio-card group flex min-w-0 flex-col gap-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
                   <span
                     className={cn(
-                      'truncate px-[2px] text-[12px] transition-colors',
+                      'truncate px-0.5 text-[0.75rem] transition-colors',
                       highlight ? 'font-semibold text-accent-text' : 'text-muted group-hover:text-accent-text',
                     )}
                   >
@@ -248,12 +245,12 @@ export function ProjectsGrid({
                     assetIds={project.previewAssetIds}
                     hasBoard={project.boardId !== null}
                     emptyLabel={project.boardId ? p.emptyBoardLine : p.noBoardLine}
-                    aspectClass="h-[210px]"
+                    aspectClass="h-52.5"
                     className={cn('studio-card-box', highlight && 'border-[1.5px] border-accent')}
                   />
-                  <div className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
-                    <span className="truncate text-[13.5px] font-medium text-text">{project.name}</span>
-                    <span className="truncate text-[12px] text-muted">
+                  <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
+                    <span className="truncate text-[0.84375rem] font-medium text-text">{project.name}</span>
+                    <span className="truncate text-[0.75rem] text-muted">
                       {format(p.cardMeta, {
                         designs: designCount(locale, t, project.designCount),
                         when: formatRelativeTime(locale, project.updatedAt),
@@ -271,15 +268,15 @@ export function ProjectsGrid({
                 type="button"
                 onClick={() => setDialogOpen(true)}
                 data-testid="new-project-card"
-                className="studio-card group flex w-full cursor-pointer flex-col gap-[6px] text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                className="studio-card group flex w-full cursor-pointer flex-col gap-1.5 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               >
-                <span className="px-[2px] text-[12px] text-muted">{p.newCardEyebrow}</span>
-                <div className="studio-card-box flex h-[210px] w-full flex-col items-center justify-center gap-[8px] rounded-[12px] border border-dashed border-line-strong bg-bg px-6 text-center text-text">
-                  <span className="grid size-[40px] place-items-center rounded-full border border-text text-text">
+                <span className="px-0.5 text-[0.75rem] text-muted">{p.newCardEyebrow}</span>
+                <div className="studio-card-box flex h-52.5 w-full flex-col items-center justify-center gap-2 rounded-[0.75rem] border border-dashed border-line-strong bg-bg px-6 text-center text-text">
+                  <span className="grid size-10 place-items-center rounded-full border border-text text-text">
                     <PlusIcon size={18} aria-hidden />
                   </span>
-                  <span className="text-[13.5px] font-semibold text-text">{p.newProject}</span>
-                  <span className="text-[12px] text-muted">{p.newCardLine}</span>
+                  <span className="text-[0.84375rem] font-semibold text-text">{p.newProject}</span>
+                  <span className="text-[0.75rem] text-muted">{p.newCardLine}</span>
                 </div>
               </button>
             </li>
@@ -289,15 +286,15 @@ export function ProjectsGrid({
 
       {/* Drafts shelf */}
       {totalDrafts > 0 && (
-        <section aria-labelledby="projects-drafts-heading" className="mt-[16px] flex flex-col gap-[14px]">
-          <div className="flex flex-wrap items-baseline gap-[12px]">
-            <h2 id="projects-drafts-heading" className="text-[20px] font-medium tracking-[-0.02em] text-text">
+        <section aria-labelledby="projects-drafts-heading" className="mt-4 flex flex-col gap-3.5">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <h2 id="projects-drafts-heading" className="text-[1.25rem] font-medium tracking-[-0.02em] text-text">
               {p.drafts.title}
             </h2>
-            <span className="text-[13px] text-muted">{p.drafts.subtitle}</span>
+            <span className="text-[0.8125rem] text-muted">{p.drafts.subtitle}</span>
           </div>
 
-          <ul className="grid grid-cols-2 gap-x-[16px] gap-y-[20px] sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {draftDesigns.map((design) => {
               const eyebrow = shapeLabel(design.cover)
               return (
@@ -305,10 +302,10 @@ export function ProjectsGrid({
                   <Link
                     href={brandPath(workspaceId, brandId, 'designs', design.id)}
                     prefetch={false}
-                    className="studio-card group flex min-w-0 flex-col gap-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                    className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                   >
-                    <span className="truncate px-[2px] text-[12px] text-muted">{eyebrow ?? t.library.designs}</span>
-                    <div className="studio-card-box relative aspect-square overflow-hidden rounded-[14px] border border-line bg-surface">
+                    <span className="truncate px-0.5 text-[0.75rem] text-muted">{eyebrow ?? t.library.designs}</span>
+                    <div className="studio-card-box relative aspect-square overflow-hidden rounded-[0.875rem] border border-line bg-surface">
                       {design.cover ? (
                         <img
                           src={designPictureSrc(workspaceId, brandId, design, design.cover)}
@@ -328,9 +325,9 @@ export function ProjectsGrid({
                         </div>
                       )}
                     </div>
-                    <div className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
-                      <span className="truncate text-[14px] font-medium text-text">{design.name}</span>
-                      <span className="truncate text-[13px] text-muted">
+                    <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
+                      <span className="truncate text-[0.875rem] font-medium text-text">{design.name}</span>
+                      <span className="truncate text-[0.8125rem] text-muted">
                         {format(p.drafts.designMeta, {
                           when: formatRelativeTime(locale, design.updatedAt),
                         })}
@@ -345,9 +342,9 @@ export function ProjectsGrid({
               <li key={`board-${board.id}`}>
                 <Link
                   href={boardPath(workspaceId, brandId, board.id)}
-                  className="studio-card group flex min-w-0 flex-col gap-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
-                  <span className="truncate px-[2px] text-[12px] text-muted">{p.eyebrow.board}</span>
+                  <span className="truncate px-0.5 text-[0.75rem] text-muted">{p.eyebrow.board}</span>
                   <BoardCollage
                     workspaceId={workspaceId}
                     brandId={brandId}
@@ -355,11 +352,11 @@ export function ProjectsGrid({
                     hasBoard
                     emptyLabel={p.emptyBoardLine}
                     aspectClass="aspect-square"
-                    className="studio-card-box p-[8px]"
+                    className="studio-card-box p-2"
                   />
-                  <div className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
-                    <span className="truncate text-[14px] font-medium text-text">{board.name}</span>
-                    <span className="truncate text-[13px] text-muted">
+                  <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
+                    <span className="truncate text-[0.875rem] font-medium text-text">{board.name}</span>
+                    <span className="truncate text-[0.8125rem] text-muted">
                       {format(p.drafts.boardMeta, {
                         when: formatRelativeTime(locale, board.updatedAt),
                       })}

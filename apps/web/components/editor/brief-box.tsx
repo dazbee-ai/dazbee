@@ -148,7 +148,7 @@ export function BriefBox({
       <section
         aria-label={b.label}
         data-testid="brief-box"
-        className="absolute start-1/2 bottom-(--above-dock) z-20 flex w-[min(40rem,calc(100%-2rem))] -translate-x-1/2 flex-col gap-3 rounded-[24px] surface-frost px-4 pt-4 pb-2.5 font-sans max-sm:bottom-(--above-tab-bar) rtl:translate-x-1/2"
+        className="absolute start-1/2 bottom-(--above-dock) z-20 flex w-[min(40rem,calc(100%-2rem))] -translate-x-1/2 flex-col gap-3 rounded-[1.5rem] surface-frost px-4 pt-4 pb-2.5 font-sans max-sm:bottom-(--above-tab-bar) rtl:translate-x-1/2"
       >
         <Tooltip plain label={b.close}>
           <button
@@ -189,7 +189,7 @@ export function BriefBox({
           placeholder={b.placeholder}
           maxLength={4000}
           // It sits in the glass with no edge of its own, even while typed in, and its scrollbar clear of the close button.
-          className="w-[calc(100%-2rem)] resize-none border-0 bg-transparent text-[17px] leading-[1.45] text-text outline-none placeholder:text-subtle focus-visible:outline-none"
+          className="w-[calc(100%-2rem)] resize-none border-0 bg-transparent text-[1.0625rem] leading-[1.45] text-text outline-none placeholder:text-subtle focus-visible:outline-none"
         />
         {note && (
           <p role="status" data-testid="brief-said" className="flex items-center gap-1.5 text-small text-muted">
@@ -282,7 +282,7 @@ function Thumbnail({
   const label = note ? format(note, { name: picture.name }) : picture.name
   return (
     <li className="group relative size-14 shrink-0" title={label}>
-      <span className="grid size-full place-items-center overflow-hidden rounded-[12px] bg-hover text-subtle">
+      <span className="grid size-full place-items-center overflow-hidden rounded-[0.75rem] bg-hover text-subtle">
         {src ? (
           <img src={src} alt={picture.name} className="size-full object-cover" />
         ) : picture.failed ? (
@@ -331,7 +331,7 @@ function SizePicker({ size, onPick }: { size: SizePreset; onPick: (size: SizePre
           sideOffset={8}
           collisionPadding={16}
           aria-label={b.sizes}
-          className="pop-in z-40 flex max-h-[min(24rem,60vh)] w-64 flex-col overflow-y-auto rounded-[16px] surface-frost p-1.5 outline-none"
+          className="pop-in z-40 flex max-h-[min(24rem,60vh)] w-64 flex-col overflow-y-auto rounded-[1rem] surface-frost p-1.5 outline-none"
         >
           {AI_SIZE_PRESETS.map((preset) => (
             <button
@@ -366,5 +366,7 @@ function SizePicker({ size, onPick }: { size: SizePreset; onPick: (size: SizePre
 
 /** A size's shape as a small outlined rectangle that fits a `box`-pixel square. */
 function Shape({ size, box }: { size: { width: number; height: number }; box: number }) {
-  return <span aria-hidden className="block rounded-[2px] border-[1.5px] border-current" style={shapeIn(size, box)} />
+  return (
+    <span aria-hidden className="block rounded-[0.125rem] border-[1.5px] border-current" style={shapeIn(size, box)} />
+  )
 }

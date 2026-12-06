@@ -111,14 +111,14 @@ export function RefineCanvas({
   return (
     <div className="relative flex items-center justify-center gap-4">
       {/* Vertical floating Brush / Eraser / 3 sizes / Undo pill */}
-      <div className="flex flex-col items-center gap-[2px] rounded-full border border-line bg-bg p-[4px]">
+      <div className="flex flex-col items-center gap-0.5 rounded-full border border-line bg-bg p-1">
         <button
           type="button"
           aria-label={r.brush}
           aria-pressed={mode === 'brush'}
           onClick={() => setMode('brush')}
           className={cn(
-            'grid size-[40px] cursor-pointer place-items-center rounded-full',
+            'grid size-10 cursor-pointer place-items-center rounded-full',
             mode === 'brush' ? 'bg-text text-bg' : 'studio-ghost text-muted',
           )}
         >
@@ -131,14 +131,14 @@ export function RefineCanvas({
           aria-pressed={mode === 'eraser'}
           onClick={() => setMode('eraser')}
           className={cn(
-            'grid size-[40px] cursor-pointer place-items-center rounded-full',
+            'grid size-10 cursor-pointer place-items-center rounded-full',
             mode === 'eraser' ? 'bg-text text-bg' : 'studio-ghost text-muted',
           )}
         >
           <MinusIcon size={18} aria-hidden />
         </button>
 
-        <span aria-hidden className="my-[4px] h-px w-[22px] bg-line" />
+        <span aria-hidden className="my-1 h-px w-5.5 bg-line" />
 
         {BRUSH_SIZES.map((spec, idx) => (
           <button
@@ -148,7 +148,7 @@ export function RefineCanvas({
             aria-pressed={brushIdx === idx}
             onClick={() => setBrushIdx(idx)}
             className={cn(
-              'studio-ghost grid h-[32px] w-[40px] cursor-pointer place-items-center rounded-full text-text',
+              'studio-ghost grid h-8 w-10 cursor-pointer place-items-center rounded-full text-text',
               brushIdx === idx ? 'bg-surface' : 'bg-transparent',
             )}
           >
@@ -156,14 +156,14 @@ export function RefineCanvas({
           </button>
         ))}
 
-        <span aria-hidden className="my-[4px] h-px w-[22px] bg-line" />
+        <span aria-hidden className="my-1 h-px w-5.5 bg-line" />
 
         <button
           type="button"
           aria-label={r.undoMark}
           disabled={strokes.length === 0}
           onClick={() => onStrokesChange(strokes.slice(0, -1))}
-          className="studio-ghost grid size-[40px] cursor-pointer place-items-center rounded-full text-muted disabled:opacity-35"
+          className="studio-ghost grid size-10 cursor-pointer place-items-center rounded-full text-muted disabled:opacity-35"
         >
           <ArrowArcLeftIcon size={18} aria-hidden />
         </button>
@@ -177,7 +177,7 @@ export function RefineCanvas({
         </div>
 
         <div
-          className="relative overflow-hidden rounded-[14px] border-[1.5px] border-accent bg-raised"
+          className="relative overflow-hidden rounded-[0.875rem] border-[1.5px] border-accent bg-raised"
           style={{
             aspectRatio: `${width} / ${height}`,
             height: 'min(56vh, 550px)',
@@ -204,7 +204,7 @@ export function RefineCanvas({
                 insetInlineStart: `${badge.x * 100}%`,
                 top: `${badge.y * 100}%`,
               }}
-              className="pointer-events-none absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-accent-solid font-mono text-[11px] font-bold text-on-accent shadow-sm"
+              className="pointer-events-none absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-accent-solid font-mono text-[0.6875rem] font-bold text-on-accent shadow-sm"
             >
               {badge.number}
             </span>

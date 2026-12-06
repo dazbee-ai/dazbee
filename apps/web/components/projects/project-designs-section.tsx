@@ -85,18 +85,18 @@ export function ProjectDesignsSection({
 
   return (
     <>
-      <section aria-labelledby="project-designs-heading" className="mt-[16px] flex flex-col gap-[14px]">
+      <section aria-labelledby="project-designs-heading" className="mt-4 flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-[4px]">
-            <h2 id="project-designs-heading" className="me-[8px] text-[20px] font-medium tracking-[-0.02em] text-text">
+          <div className="flex flex-wrap items-center gap-1">
+            <h2 id="project-designs-heading" className="me-2 text-[1.25rem] font-medium tracking-[-0.02em] text-text">
               {h.designs}
             </h2>
-            <div className="flex flex-wrap items-center gap-[4px]">
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 onClick={() => setShapeFilter(null)}
                 className={cn(
-                  'studio-ghost inline-flex h-[36px] cursor-pointer items-center gap-1.5 rounded-full px-[14px] text-[14px] font-medium',
+                  'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[0.875rem] font-medium',
                   shapeFilter === null ? 'bg-surface text-text' : 'text-muted',
                 )}
               >
@@ -108,7 +108,7 @@ export function ProjectDesignsSection({
                   type="button"
                   onClick={() => setShapeFilter(shape)}
                   className={cn(
-                    'studio-ghost inline-flex h-[36px] cursor-pointer items-center rounded-full px-[14px] text-[14px] font-medium',
+                    'studio-ghost inline-flex h-9 cursor-pointer items-center rounded-full px-3.5 text-[0.875rem] font-medium',
                     shapeFilter === shape ? 'bg-surface text-text' : 'text-muted',
                   )}
                 >
@@ -118,7 +118,7 @@ export function ProjectDesignsSection({
             </div>
           </div>
 
-          <div className="flex items-center gap-[4px]">
+          <div className="flex items-center gap-1">
             {designSearchOpen ? (
               <div className="relative flex items-center">
                 <MagnifyingGlassIcon
@@ -135,7 +135,7 @@ export function ProjectDesignsSection({
                   placeholder={p.searchDesignsPlaceholder}
                   aria-label={p.searchDesignsAria}
                   autoFocus
-                  className="h-[40px] w-48 rounded-full border border-line-strong bg-surface ps-9 pe-8 text-[13px] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
+                  className="h-10 w-48 rounded-full border border-line-strong bg-surface ps-9 pe-8 text-[0.8125rem] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
                 />
                 <button
                   type="button"
@@ -154,7 +154,7 @@ export function ProjectDesignsSection({
                 type="button"
                 aria-label={p.searchDesignsAria}
                 onClick={() => setDesignSearchOpen(true)}
-                className="studio-ghost grid size-[44px] cursor-pointer place-items-center rounded-full text-muted"
+                className="studio-ghost grid size-11 cursor-pointer place-items-center rounded-full text-muted"
               >
                 <MagnifyingGlassIcon size={18} />
               </button>
@@ -164,7 +164,7 @@ export function ProjectDesignsSection({
               type="button"
               aria-label={p.sort.label}
               onClick={() => setDesignSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
-              className="studio-ghost grid size-[44px] cursor-pointer place-items-center rounded-full text-muted"
+              className="studio-ghost grid size-11 cursor-pointer place-items-center rounded-full text-muted"
             >
               <ArrowsVerticalIcon size={18} />
             </button>
@@ -179,7 +179,7 @@ export function ProjectDesignsSection({
                     createProjectDesignAction(workspaceId, brandId, projectId, t.library.untitled),
                   )
                 }
-                className="studio-ghost ms-[4px] inline-flex h-[44px] cursor-pointer items-center gap-[8px] rounded-full border border-line bg-transparent ps-[14px] pe-[14px] text-[13px] font-medium whitespace-nowrap text-text disabled:opacity-60"
+                className="studio-ghost ms-1 inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-transparent ps-3.5 pe-3.5 text-[0.8125rem] font-medium whitespace-nowrap text-text disabled:opacity-60"
               >
                 <PlusIcon size={16} aria-hidden />
                 <span>{creatingDesign ? h.creatingDesign : h.newDesign}</span>
@@ -198,16 +198,16 @@ export function ProjectDesignsSection({
         ) : shownDesigns.length === 0 ? (
           <EmptyState pose="shrug" size={84} title={t.library.noShape.title} line={t.library.noShape.line} />
         ) : (
-          <ul className="grid grid-cols-2 gap-x-[16px] gap-y-[20px] sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {shownDesigns.map((design) => (
               <li key={design.id} data-testid={`project-design-${design.id}`}>
                 <Link
                   href={brandPath(workspaceId, brandId, 'designs', design.id)}
                   prefetch={false}
-                  className="studio-card group flex min-w-0 flex-col gap-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
-                  <span className="truncate px-[2px] text-[12px] text-muted">{eyebrowOf(design.cover)}</span>
-                  <div className="studio-card-box relative aspect-square overflow-hidden rounded-[14px] border border-line bg-surface">
+                  <span className="truncate px-0.5 text-[0.75rem] text-muted">{eyebrowOf(design.cover)}</span>
+                  <div className="studio-card-box relative aspect-square overflow-hidden rounded-[0.875rem] border border-line bg-surface">
                     {design.cover ? (
                       <img
                         src={designPictureSrc(workspaceId, brandId, design, design.cover)}
@@ -227,9 +227,9 @@ export function ProjectDesignsSection({
                       </div>
                     )}
                   </div>
-                  <div className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
-                    <span className="truncate text-[14px] font-medium text-text">{design.name}</span>
-                    <span className="truncate text-[13px] text-muted">
+                  <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
+                    <span className="truncate text-[0.875rem] font-medium text-text">{design.name}</span>
+                    <span className="truncate text-[0.8125rem] text-muted">
                       {format(h.designMeta, { when: formatRelativeTime(locale, design.updatedAt) })}
                     </span>
                   </div>
@@ -241,24 +241,24 @@ export function ProjectDesignsSection({
       </section>
 
       {canEdit && drafts.length > 0 && (
-        <section aria-labelledby="move-drafts-heading" className="mt-[16px] flex flex-col gap-[14px]">
-          <div className="flex flex-wrap items-baseline gap-[12px]">
-            <h2 id="move-drafts-heading" className="text-[20px] font-medium tracking-[-0.02em] text-text">
+        <section aria-labelledby="move-drafts-heading" className="mt-4 flex flex-col gap-3.5">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <h2 id="move-drafts-heading" className="text-[1.25rem] font-medium tracking-[-0.02em] text-text">
               {p.drafts.moveTitle}
             </h2>
-            <span className="text-[13px] text-muted">{p.drafts.moveSubtitle}</span>
+            <span className="text-[0.8125rem] text-muted">{p.drafts.moveSubtitle}</span>
           </div>
 
-          <ul className="grid grid-cols-2 gap-x-[16px] gap-y-[20px] sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
             {drafts.map((draft) => (
-              <li key={draft.id} className="flex flex-col gap-[8px]">
+              <li key={draft.id} className="flex flex-col gap-2">
                 <Link
                   href={brandPath(workspaceId, brandId, 'designs', draft.id)}
                   prefetch={false}
-                  className="studio-card group flex min-w-0 flex-col gap-[6px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
-                  <span className="truncate px-[2px] text-[12px] text-muted">{eyebrowOf(draft.cover)}</span>
-                  <div className="studio-card-box relative aspect-square overflow-hidden rounded-[14px] border border-line bg-surface">
+                  <span className="truncate px-0.5 text-[0.75rem] text-muted">{eyebrowOf(draft.cover)}</span>
+                  <div className="studio-card-box relative aspect-square overflow-hidden rounded-[0.875rem] border border-line bg-surface">
                     {draft.cover ? (
                       <img
                         src={designPictureSrc(workspaceId, brandId, draft, draft.cover)}
@@ -278,9 +278,9 @@ export function ProjectDesignsSection({
                       </div>
                     )}
                   </div>
-                  <div className="flex min-w-0 flex-col px-[2px] leading-[1.3]">
-                    <span className="truncate text-[14px] font-medium text-text">{draft.name}</span>
-                    <span className="truncate text-[13px] text-muted">
+                  <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
+                    <span className="truncate text-[0.875rem] font-medium text-text">{draft.name}</span>
+                    <span className="truncate text-[0.8125rem] text-muted">
                       {format(p.drafts.designMeta, {
                         when: formatRelativeTime(locale, draft.updatedAt),
                       })}
@@ -292,7 +292,7 @@ export function ProjectDesignsSection({
                   disabled={movingId === draft.id}
                   data-testid={`move-draft-${draft.id}`}
                   onClick={() => onMoveDraftIn(draft)}
-                  className="studio-btn inline-flex h-[36px] w-full cursor-pointer items-center justify-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg text-[13px] font-semibold text-text disabled:opacity-60"
+                  className="studio-btn inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border-[1.5px] border-text bg-bg text-[0.8125rem] font-semibold text-text disabled:opacity-60"
                 >
                   <FolderIcon size={15} aria-hidden />
                   <span>{movingId === draft.id ? p.drafts.moving : p.drafts.moveIn}</span>

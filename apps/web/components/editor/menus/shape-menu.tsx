@@ -62,7 +62,7 @@ export function ShapeTools({
       role="group"
       aria-label={t.editor.shapes.menu}
       className={cn(
-        'flex items-center rounded-[12px] transition-colors duration-[var(--chrome-fast)]',
+        'flex items-center rounded-[0.75rem] transition-colors duration-[var(--chrome-fast)]',
         active && DOCK_ON,
       )}
     >

@@ -99,16 +99,16 @@ export default async function DesignsPage({
       showBrands={showsBrandList(brands)}
       place="designs"
     >
-      <div className="flex flex-col gap-[20px]">
+      <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-baseline gap-x-[12px] gap-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1
-              className="font-display text-[26px] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[32px] sm:leading-[38px]"
+              className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"
               style={{ fontStretch: '96%' }}
             >
               {l.designs}
             </h1>
-            <span className="font-mono text-[11.5px] text-muted tabular-nums">
+            <span className="font-mono text-[0.71875rem] text-muted tabular-nums">
               {format(t.projects.summaryLine, {
                 projects: designCount(locale, t, designs.length),
                 drafts: counted(locale, t.projects.draftCount, draftTotal),
@@ -119,9 +119,9 @@ export default async function DesignsPage({
           {changes && (
             <Link
               href={brandPath(workspaceId, brand.id)}
-              className="studio-btn inline-flex h-[36px] items-center gap-[6px] rounded-full border-[1.5px] border-text bg-bg ps-[12px] pe-[14px] text-[13px] font-semibold whitespace-nowrap text-text"
+              className={buttonStyles({ variant: 'outline', size: 'lg', className: 'ps-3.5' })}
             >
-              <PlusIcon size={16} aria-hidden />
+              <PlusIcon size={18} aria-hidden />
               <span>{l.newDesign}</span>
             </Link>
           )}
@@ -145,12 +145,12 @@ export default async function DesignsPage({
               ]}
             />
 
-            <nav aria-label={l.projectFilter} className="flex flex-wrap items-center gap-[4px]">
+            <nav aria-label={l.projectFilter} className="flex flex-wrap items-center gap-1">
               <Link
                 href={filterUrl(pickedShape, null)}
                 scroll={false}
                 className={cn(
-                  'studio-ghost inline-flex h-[32px] items-center rounded-full border px-[12px] text-[12px] font-medium',
+                  'studio-ghost inline-flex h-8 items-center rounded-full border px-3 text-[0.75rem] font-medium',
                   pickedProject === null ? 'border-text bg-bg text-text' : 'border-line bg-bg text-muted',
                 )}
               >
@@ -160,7 +160,7 @@ export default async function DesignsPage({
                 href={filterUrl(pickedShape, 'drafts')}
                 scroll={false}
                 className={cn(
-                  'studio-ghost inline-flex h-[32px] items-center rounded-full border px-[12px] text-[12px] font-medium',
+                  'studio-ghost inline-flex h-8 items-center rounded-full border px-3 text-[0.75rem] font-medium',
                   pickedProject === 'drafts' ? 'border-text bg-bg text-text' : 'border-line bg-bg text-muted',
                 )}
               >
@@ -172,7 +172,7 @@ export default async function DesignsPage({
                   href={filterUrl(pickedShape, proj.id)}
                   scroll={false}
                   className={cn(
-                    'studio-ghost inline-flex h-[32px] max-w-[150px] items-center rounded-full border px-[12px] text-[12px] font-medium',
+                    'studio-ghost inline-flex h-8 max-w-37.5 items-center rounded-full border px-3 text-[0.75rem] font-medium',
                     pickedProject === proj.id ? 'border-text bg-bg text-text' : 'border-line bg-bg text-muted',
                   )}
                 >

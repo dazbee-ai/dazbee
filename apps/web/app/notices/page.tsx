@@ -30,14 +30,14 @@ export default async function NoticesPage() {
         </Link>
         <header className="flex flex-col gap-2">
           <h1 className="font-display text-title font-bold tracking-tight md:leading-tight">{words.title}</h1>
-          <p className="text-card text-muted">{words.line}</p>
+          <p className="text-body text-muted">{words.line}</p>
         </header>
         {SET_NOTICES.map((notice, i) => (
           <section
             key={notice.title}
             aria-labelledby={`notice-${i}`}
             data-testid="notice"
-            className="rounded-[20px] border border-line bg-surface p-5 shadow-panel md:p-7"
+            className="rounded-[1.25rem] border border-line bg-surface p-5 shadow-panel md:p-7"
           >
             <h2 id={`notice-${i}`} className="font-display text-heading font-bold tracking-tight md:leading-tight">
               <a

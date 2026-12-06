@@ -22,7 +22,7 @@ import { LOW_SHARE, useEditSheet, useSheetDrag } from './sheet-heights.ts'
  * and full.
  */
 const SHEET_CARD = cn(
-  'inset-x-2 rounded-[22px] sm:start-(--sheet-start) sm:end-(--edit-panel-inset)',
+  'inset-x-2 rounded-[1.375rem] sm:start-(--sheet-start) sm:end-(--edit-panel-inset)',
   'transition-[max-height,bottom] duration-[var(--chrome)] ease-(--ease-out) motion-reduce:transition-none',
 )
 /** Low, above the phone's tab bar, or the tablet's zoom pill and Pages, at most LOW_SHARE of the stage tall. */
@@ -35,7 +35,7 @@ const FULL_SHEET =
  * place, and on a tablet where the edit panel's sheet rests, at most 46 % of the stage tall.
  */
 export const FRAME_SHEET =
-  'top-auto bottom-2 max-h-[46%] rounded-[22px] sm:bottom-(--above-corner) sm:start-(--sheet-start) sm:end-(--edit-panel-inset) sm:w-auto sm:max-lg:max-h-[46%]'
+  'top-auto bottom-2 max-h-[46%] rounded-[1.375rem] sm:bottom-(--above-corner) sm:start-(--sheet-start) sm:end-(--edit-panel-inset) sm:w-auto sm:max-lg:max-h-[46%]'
 
 /**
  * The edit panel as a sheet, while the stage is narrower than EDIT_SHEET_WIDTH (`on`): whether it
@@ -107,7 +107,7 @@ export function SheetHandle({ full, handle }: { full: boolean; handle: ReturnTyp
         data-testid="sheet-handle"
         {...handle}
         className={cn(
-          'group/handle absolute start-1/2 top-0 z-10 flex h-[44px] w-24 -translate-x-1/2 cursor-grab touch-none justify-center rounded-full active:cursor-grabbing rtl:translate-x-1/2',
+          'group/handle absolute start-1/2 top-0 z-10 flex h-11 w-24 -translate-x-1/2 cursor-grab touch-none justify-center rounded-full active:cursor-grabbing rtl:translate-x-1/2',
           FOCUS_RING,
         )}
       >

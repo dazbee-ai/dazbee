@@ -2,8 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 
-import { SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
-import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
+import { SegmentedControl } from '@/components/ui/radio-group.tsx'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { type Locale, LOCALE_NAMES, LOCALES } from '@/lib/i18n/index.ts'
 
@@ -17,12 +16,14 @@ export function LocaleSwitch() {
     router.refresh()
   }
   return (
-    <RadioGroup label={t.label} options={LOCALES} value={locale} onPick={choose} className={SEGMENTS}>
-      {LOCALES.map((l) => (
-        <Radio key={l} value={l} lang={l} className={SEGMENT}>
-          {LOCALE_NAMES[l]}
-        </Radio>
-      ))}
-    </RadioGroup>
+    <SegmentedControl
+      look="track"
+      label={t.label}
+      options={LOCALES}
+      value={locale}
+      onPick={choose}
+      labels={LOCALE_NAMES}
+      optionProps={(l) => ({ lang: l })}
+    />
   )
 }

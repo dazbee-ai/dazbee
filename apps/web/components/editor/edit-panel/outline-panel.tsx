@@ -115,7 +115,7 @@ export function StrokePanel({ target, workspaceId, brandId }: PanelProps) {
         >
           {STROKE_LOOKS.map((to) => (
             <Radio key={to} value={to} data-value={to} className={ICON_CHIP}>
-              <span aria-hidden className={cn('size-3.5 shrink-0 rounded-[3px]', STROKE_FACE[to])} />
+              <span aria-hidden className={cn('size-3.5 shrink-0 rounded-[0.1875rem]', STROKE_FACE[to])} />
               <span className="min-w-0 truncate">{b.strokeLook[to]}</span>
             </Radio>
           ))}

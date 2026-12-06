@@ -38,7 +38,7 @@ export async function LibraryShell({
 }) {
   return (
     <div className="studio-hero-bg min-h-dvh w-full">
-      <main className="mx-auto w-full min-w-0 max-w-[1440px] px-5 pt-7 pb-12 sm:px-8 md:px-[40px] md:pt-[36px] md:pb-[48px]">
+      <main className="mx-auto w-full min-w-0 max-w-360 px-5 pt-7 pb-12 sm:px-8 md:px-10 md:pt-9 md:pb-12">
         {children}
       </main>
     </div>
@@ -119,7 +119,7 @@ export async function LibraryHeader({
         className="flex h-9 shrink-0 items-center gap-2.5 rounded-row px-1.5 hover:bg-hover"
       >
         <DazbeeMark size={18} />
-        <span className="text-[17px] font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
+        <span className="text-[1.0625rem] font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
       </Link>
       <div className="flex min-w-0 items-center gap-1 text-small">
         {showsWorkspaceList(me.workspaces) && (

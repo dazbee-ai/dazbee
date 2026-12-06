@@ -1,6 +1,6 @@
 'use client'
 
-// Welcome's "Paste your website" form (#109, #203), drawn as a selected frame on a canvas: the field
+// Welcome's "Paste your website" form, drawn as a selected frame on a canvas: the field
 // with its name above it, its handles and Open it at its end; the line under it naming the brand an
 // address gives, with Change to type another; and the four things Dazbee reads for the brand, with a
 // line from the field to the first, the logo. On a wide screen rulers run along the page's top and
@@ -14,11 +14,11 @@ import { useState } from 'react'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import {
   ArrowUpIcon,
-  ChatBubbleIcon,
+  FrameCornersIcon,
   type Icon,
   ImageIcon,
+  MessageIcon,
   PaletteIcon,
-  SelectionIcon,
   TextTIcon,
 } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -60,7 +60,7 @@ export function BrandStartForm({
     { label: words.slots.logo, note: words.slots.fromSite, icon: ImageIcon },
     { label: words.slots.colours, note: words.slots.fromSite, icon: PaletteIcon },
     { label: words.slots.fonts, note: words.slots.fromSite, icon: TextTIcon },
-    { label: words.slots.voice, note: words.slots.youAdd, icon: ChatBubbleIcon },
+    { label: words.slots.voice, note: words.slots.youAdd, icon: MessageIcon },
   ]
   return (
     <>
@@ -68,7 +68,7 @@ export function BrandStartForm({
       <form action={action} className="relative mx-auto mt-30 w-full max-w-205">
         <p className="mb-4.5 flex justify-center">
           <span className="inline-flex h-8 items-center gap-2 rounded-full bg-surface px-3.5 text-[0.8125rem] font-medium">
-            <ChatBubbleIcon aria-hidden size={15} className="shrink-0" />
+            <MessageIcon aria-hidden size={15} className="shrink-0" />
             {words.hello}
           </span>
         </p>
@@ -84,7 +84,7 @@ export function BrandStartForm({
           htmlFor="brand-start-input"
           className="mt-5.5 flex items-center gap-1.5 px-0.5 pb-1.5 text-[0.6875rem] leading-[0.875rem] font-semibold text-accent-text"
         >
-          <SelectionIcon aria-hidden size={12} className="shrink-0" />
+          <FrameCornersIcon aria-hidden size={12} className="shrink-0" />
           {words.frame}
         </label>
         <div className="relative flex h-21 items-center gap-3 rounded-[0.125rem] border-[1.5px] border-accent bg-prompt-bg ps-5 pe-3">
@@ -110,43 +110,46 @@ export function BrandStartForm({
             <ArrowUpIcon size={20} aria-hidden />
           </button>
         </div>
-        <BrandNaming start={start} words={words} size="hero" className="mt-3.5 min-h-7" />
+        <BrandNaming start={start} words={words} size="hero" className="relative z-2 mt-3.5 min-h-7" />
         {error && (
           <p role="alert" className="mt-2 text-small text-danger">
             {error}
           </p>
         )}
         <h2 className="sr-only">{words.reads}</h2>
-        <ul className="mt-14 flex flex-wrap justify-center gap-10">
-          {slots.map(({ label, note, icon: SlotIcon }, i) => (
-            <li key={label} className="flex w-37.5 flex-col gap-1.5">
-              <span className="flex flex-col text-[0.75rem] leading-[0.875rem]">
-                <span className={i === 0 ? 'font-semibold text-accent-text' : 'font-medium'}>{label}</span>
-                <span className="font-mono text-[0.625rem] text-muted">{note}</span>
-              </span>
-              <span
-                aria-hidden
-                className={cn(
-                  'relative grid h-24 place-items-center rounded-[0.125rem]',
-                  i === 0
-                    ? 'border-[1.5px] border-accent bg-hlc text-accent-text'
-                    : 'border border-dashed border-line-strong bg-art-frame text-muted',
-                )}
-              >
-                <SlotIcon size={20} />
-                {i === 0 && <Handles size="slot" />}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <svg
-          aria-hidden
-          viewBox="0 0 820 120"
-          className="pointer-events-none absolute top-62.5 left-0 z-5 hidden h-30 w-205 overflow-visible lg:block"
-        >
-          <path d="M410 6 C410 70, 125 40, 125 100" fill="none" stroke="var(--accent)" strokeWidth="1.2" />
-          <circle cx="125" cy="102" r="3.5" fill="var(--bg)" stroke="var(--accent)" strokeWidth="1.2" />
-        </svg>
+        <div className="relative mt-14">
+          {/* The line from the field to the Logo slot, ending on its frame's top edge; the name field, when open, covers its start. */}
+          <svg
+            aria-hidden
+            viewBox="0 0 820 120"
+            className="pointer-events-none absolute -top-17.5 left-0 z-1 hidden h-30 w-205 overflow-visible lg:block"
+          >
+            <path d="M410 6 C410 70, 125 40, 125 100" fill="none" stroke="var(--accent)" strokeWidth="1.2" />
+            <circle cx="125" cy="102" r="3.5" fill="var(--bg)" stroke="var(--accent)" strokeWidth="1.2" />
+          </svg>
+          <ul className="flex flex-wrap justify-center gap-10">
+            {slots.map(({ label, note, icon: SlotIcon }, i) => (
+              <li key={label} className="flex w-37.5 flex-col gap-1.5">
+                <span className="flex flex-col text-[0.75rem] leading-[0.875rem]">
+                  <span className={i === 0 ? 'font-semibold text-accent-text' : 'font-medium'}>{label}</span>
+                  <span className="font-mono text-[0.625rem] text-muted">{note}</span>
+                </span>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'relative grid h-24 place-items-center rounded-[0.125rem]',
+                    i === 0
+                      ? 'border-[1.5px] border-accent bg-hlc text-accent-text'
+                      : 'border border-dashed border-line-strong bg-art-frame text-muted',
+                  )}
+                >
+                  <SlotIcon size={20} />
+                  {i === 0 && <Handles size="slot" />}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </form>
     </>
   )

@@ -1,5 +1,5 @@
-// Onboarding (#109, ADR-0013): "Paste your website" for the first brand, where an address names it
-// and is kept as its website, or a plain name is typed (#203). The app opens here until the
+// Onboarding (ADR-0013): "Paste your website" for the first brand, where an address names it
+// and is kept as its website, or a plain name is typed. The app opens here until the
 // workspace has a brand. It sits beside the sidebar, which shows the workspace with only Home and
 // Settings, on a canvas: Daz's hello, the headline, the field as a selected frame, the name it gives,
 // and the four things Dazbee reads. A Reviewer, who can't add a brand, is told there are none yet

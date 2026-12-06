@@ -1,10 +1,11 @@
 'use client'
 
-// Under a brand's start field (#203): when an address was typed, the name it gives the brand, with
+// Under a brand's start field: when an address was typed, the name it gives the brand, with
 // Change to type another; a plain name needs no line. Change opens the form's `name` field, filled
 // with that name. On Welcome (`hero`) the line leads with the brand's square and its first letter.
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
+import { Avatar } from '@/components/ui/avatar.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import { readBrandStart } from '@/lib/brand-start.ts'
 import { cn } from '@/lib/cn.ts'
@@ -25,20 +26,16 @@ export function BrandNaming({
 }) {
   const read = readBrandStart(start)
   const [naming, setNaming] = useState(false)
-  const field = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (naming) field.current?.focus()
-  }, [naming])
   const hero = size === 'hero'
-  const [before, after = ''] = words.callIt.split('{name}')
+  const [before = '', after = ''] = words.callIt.split('{name}')
   return (
     <div aria-live="polite" className={cn(hero ? 'text-body' : 'text-label text-muted', className)}>
       {naming ? (
         <label className={cn('flex flex-col gap-1.5 font-medium', hero ? 'text-small' : 'text-label')}>
           {words.name}
           <Field
-            ref={field}
             name="name"
+            autoFocus
             required
             maxLength={120}
             defaultValue={read?.name ?? ''}
@@ -49,18 +46,12 @@ export function BrandNaming({
       ) : (
         read?.website && (
           <p className={cn('[overflow-wrap:anywhere]', hero && 'flex flex-wrap items-center gap-x-2.5')}>
-            {hero && (
-              <span
-                aria-hidden
-                className="grid size-7 shrink-0 place-items-center rounded-[0.4375rem] bg-text text-[0.75rem] font-bold text-bg uppercase"
-              >
-                {Array.from(read.name)[0]}
-              </span>
-            )}
-            <span>
-              {before}
+            {hero && <Avatar name={read.name} shape="square" size="sm" />}
+            {/* On Welcome the words, the name and Change stand apart. */}
+            <span className={cn(hero && 'flex flex-wrap items-center gap-x-2.5')}>
+              {hero ? before.trim() : before}
               <b className="font-semibold text-text">{read.name}</b>
-              {after}
+              {hero ? after.trim() : after}
             </span>
             {!hero && <span aria-hidden> · </span>}
             <button

@@ -1,28 +1,26 @@
 'use client'
 
-// The bee over a design while it opens, and the bee and words of a design that can't be opened, or
-// that the sync server stopped while it was open.
+// A design while it opens: grey stand-ins for its frames on the canvas and for the Layers rows, under a dark pill
+// naming the design; and the drawing and words of a design that can't be opened, or that the sync server stopped
+// while it was open.
 import Link from 'next/link'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
-import { Mascot } from '@/components/ui/mascot.tsx'
+import { CircleNotchIcon } from '@/components/ui/icons.tsx'
+import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { useValue, type ValueStore } from '@/lib/editor/value-store.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
-import type { Messages } from '@/lib/i18n/index.ts'
+import { format, type Messages } from '@/lib/i18n/index.ts'
 
-import {
-  BEE_GONE_BY_MS,
-  beeAfter,
-  type BeePhase,
-  FAILURE_LOOK,
-  failureOf,
-  leaveWait,
-  OFFLINE_GRACE_MS,
-  type OpenFailure,
-} from './design-opening.ts'
+import { FAILURE_LOOK, failureOf, OFFLINE_GRACE_MS, type OpenFailure } from './design-opening.ts'
+
+/** The stand-in frames on the canvas, as the loading mock draws them: a square, a story and a landscape. */
+const FRAMES = ['aspect-square h-[38%]', 'aspect-[9/16] h-[52%]', 'aspect-[1.91/1] h-[26%]']
+/** The widths of the stand-in Layers rows, as the loading mock draws them. */
+const ROWS = ['w-[70%]', 'w-[85%]', 'w-[55%]', 'w-[40%]', 'w-[50%]', 'w-[60%]']
 
 /** The title and line each failure shows. */
 const failureWords = (t: Messages, failure: OpenFailure): { title: string; line: string } => {
@@ -80,71 +78,60 @@ function useOpenFailure(status: ValueStore<string>) {
 }
 
 /**
- * The bee's phase over an opening design: it shows at once, starts to fly off at 800 ms or once the
- * design is ready, and is gone when its flight ends (`flown`), or at once when the design fails.
+ * Over the stage while the design opens: grey frames on the dotted canvas, each with two grey lines where its name
+ * and size go, and the dark pill naming the design at the top; gone once the design is ready, or when it fails, for
+ * its failure to show. Without `status` it is the page's loading screen, before the editor starts.
  */
-function useBeePhase(ready: boolean, failed: boolean): { phase: BeePhase; flown: () => void } {
-  const [shownAt] = useState(() => performance.now())
-  const [readyAt, setReadyAt] = useState<number | null>(null)
-  const [phase, setPhase] = useState<BeePhase>('shown')
-  const flown = useCallback(() => setPhase((now) => beeAfter(now, 'flown')), [])
-  useEffect(() => {
-    if (ready) setReadyAt((at) => at ?? performance.now())
-  }, [ready])
-  useEffect(() => {
-    if (failed) setPhase((now) => beeAfter(now, 'failed'))
-  }, [failed])
-  useEffect(() => {
-    if (phase !== 'shown') return
-    const wait = leaveWait({ shownAt, readyAt }, performance.now())
-    if (wait === null) return
-    const timer = setTimeout(() => setPhase((now) => beeAfter(now, 'leave')), wait)
-    return () => clearTimeout(timer)
-  }, [phase, shownAt, readyAt])
-  useEffect(() => {
-    if (phase !== 'leaving') return
-    const timer = setTimeout(flown, BEE_GONE_BY_MS)
-    return () => clearTimeout(timer)
-  }, [phase, flown])
-  return { phase, flown }
+export function OpeningSkeleton({
+  status,
+  ready = false,
+  name,
+}: {
+  status?: ValueStore<string>
+  ready?: boolean
+  /** The design's name, once the page knows it. */
+  name?: string
+}) {
+  if (ready) return null
+  return status ? <Watched status={status} name={name} /> : <Shown name={name} />
 }
 
-/**
- * The flying bee over the whole editor as a design opens: it stays at least 800 ms, or until the
- * design is ready, then flies off while the editor fades in under it. A design that fails to open
- * takes it away at once, for its failure to show.
- */
-export function OpeningBee({ status, ready }: { status: ValueStore<string>; ready: boolean }) {
-  const failed = useOpenFailure(status) !== null
-  const { phase, flown } = useBeePhase(ready, failed)
-  if (phase === 'gone') return null
-  return <FlyingIn phase={phase} onFlown={flown} />
+function Watched({ status, name }: { status: ValueStore<string>; name: string | undefined }) {
+  if (useOpenFailure(status)) return null
+  return <Shown name={name} />
 }
 
-/** How the bee over an opening design looks, in its phase: also the design page's loading screen. */
-export function FlyingIn({ phase, onFlown }: { phase: Exclude<BeePhase, 'gone'>; onFlown?: () => void }) {
-  const t = useMessages()
+function Shown({ name }: { name: string | undefined }) {
+  const words = useMessages().editor.notices.opening
   return (
-    <div
-      role="status"
-      data-phase={phase}
-      // Every part's leaving animation ends together, at the end of the flight.
-      onAnimationEnd={(e) => {
-        if (e.animationName.startsWith('opening-')) onFlown?.()
-      }}
-      data-testid="opening-bee"
-      className="opening-bee fixed inset-0 z-[70] grid place-items-center"
-    >
-      <div aria-hidden className="opening-bee-fades absolute inset-0 bg-bg" />
-      <div className="relative flex flex-col items-center gap-3 px-6 text-center">
-        <div className="opening-bee-flies">
-          {/* It faces the way it flies off: to the end side, so left in Arabic. */}
-          <Mascot pose="fly" className="rtl:-scale-x-100" />
-        </div>
-        <p className="opening-bee-fades font-display text-heading font-bold tracking-tight text-text">
-          {t.editor.notices.opening.flying}
-        </p>
+    <div data-testid="opening" className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
+      <div aria-hidden className="absolute inset-0 flex items-center justify-center gap-[6%] px-[8%]">
+        {FRAMES.map((frame) => (
+          <span key={frame} className={`studio-shim relative block shrink-0 rounded-sm bg-surface ${frame}`}>
+            <span className="absolute start-[7%] top-[8%] h-[10%] w-[55%] rounded-sm bg-bg/70" />
+            <span className="absolute start-[7%] top-[22%] h-[4%] w-[35%] rounded-sm bg-bg/70" />
+          </span>
+        ))}
       </div>
+      <p
+        role="status"
+        className="absolute start-1/2 top-5.5 flex h-9.5 -translate-x-1/2 items-center gap-2.5 rounded-full bg-text px-4 font-sans text-[0.8125rem] whitespace-nowrap text-bg rtl:translate-x-1/2"
+      >
+        <CircleNotchIcon size={14} aria-hidden className="animate-spin motion-reduce:animate-none" />
+        {name ? format(words.named, { name }) : words.plain}
+      </p>
+    </div>
+  )
+}
+
+/** The Layers panel while the design opens: the empty frame stepper's box, then grey rows. */
+export function LayersSkeleton() {
+  return (
+    <div aria-hidden data-testid="layers-opening" className="flex flex-col gap-2 px-1">
+      <span className="mx-1 mt-0.5 mb-2.5 block h-12 rounded-xl border border-line bg-bg" />
+      {ROWS.map((width) => (
+        <Skeleton key={width} className={`ms-2 h-3.5 ${width}`} />
+      ))}
     </div>
   )
 }

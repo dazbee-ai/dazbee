@@ -1,4 +1,4 @@
-// The arrivals' tests' tabs: members, a brief, and tabs on a sync server in memory, each with its arrivals on a fake
+// The arrivals' tests' tabs: members, and tabs on a sync server in memory, each with its arrivals on a fake
 // of the API's AI flow, its clock and its visibility, which the tests move; and what lets their writes land.
 import { type Design, type DesignInput, type Member, pictureLayerOf, type RestoreMark } from '@dazbee/schema'
 
@@ -7,7 +7,7 @@ import { openTab } from '../open-tab.ts'
 import { WORDS } from '../test-actions.ts'
 import { type TestEditor, testEditor } from '../test-editor.ts'
 import { type MemorySync, memorySync } from '../test-link.ts'
-import { type BriefRequest, type EditorArrivals, editorArrivals } from './arrivals.ts'
+import { type EditorArrivals, editorArrivals } from './arrivals.ts'
 import type { FakeAi } from './test-ai.ts'
 
 export const ANN: Member = { userId: 'ann', workspaceId: 'w1' }
@@ -15,19 +15,12 @@ export const BOB: Member = { userId: 'bob', workspaceId: 'w1' }
 export const VIC: Member = { userId: 'vic', workspaceId: 'w1' }
 export const MARK: RestoreMark = { versionId: 'v1', kind: 'named', name: 'Kept', takenAt: '2026-11-27T09:00:00.000Z' }
 
-export const BRIEF: BriefRequest = {
-  pageId: 'p1',
-  words: '  Diwali serum sale\nwarm lights, gold tones',
-  pictures: [],
-  size: { width: 1080, height: 1080 },
-  mode: 'fast',
-  draftName: (n) => `Draft ${n + 1}`,
-}
-
 /** A tab of a test: its editor, its arrivals, and its clock and visibility, which the test moves. */
 export interface Tab {
   editor: TestEditor
   arrivals: EditorArrivals
+  /** Makes the ids of what the test places for its AI flow, as `${token}-1`, `${token}-2`, … */
+  newId: () => string
   /** The read waiting to run, and after how long; null when none waits. */
   timer(): { ms: number; run: () => void } | null
   /** Shows or hides the tab. */
@@ -54,8 +47,7 @@ export async function endTabs() {
 }
 
 /**
- * A tab on the server in memory, as `token`'s member, with its arrivals on `ai`; seen at 100 % and getting
- * pictures ready through its editor unless `link` says otherwise.
+ * A tab on the server in memory, as `token`'s member, with its arrivals on `ai`; getting pictures ready through its editor unless `link` says otherwise.
  */
 export async function tabOn(
   ai: FakeAi,
@@ -64,7 +56,6 @@ export async function tabOn(
   link: {
     connected?: () => boolean
     synced?: () => boolean
-    zoom?: number
     readyPictures?: (ids: readonly string[]) => Promise<void>
   } = {},
 ): Promise<Tab> {
@@ -87,7 +78,6 @@ export async function tabOn(
     session: editor.session,
     ai,
     designId: 'd',
-    newId: () => `${token}-${++made}`,
     after: (ms, run) => {
       const waiting = { ms, run }
       timer = waiting
@@ -104,7 +94,6 @@ export async function tabOn(
     },
     connected: link.connected ?? (() => opened.link.status() === 'connected'),
     synced: link.synced ?? opened.synced,
-    zoomFor: () => link.zoom ?? 1,
     readyPictures: link.readyPictures ?? editor.modules.resources.prepareImages,
     signal: stop.signal,
   })
@@ -113,6 +102,7 @@ export async function tabOn(
   return {
     editor,
     arrivals,
+    newId: () => `${token}-${++made}`,
     timer: () => timer,
     show: (next) => {
       shown = next

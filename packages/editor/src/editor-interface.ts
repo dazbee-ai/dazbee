@@ -4,15 +4,7 @@ import type { ReadVersion } from '@dazbee/doc'
 import type { ExportedFile } from '@dazbee/export'
 import type { Design, DesignAi, ExportRequestInput, Member, Point, Rect, SyncToken, Variables } from '@dazbee/schema'
 
-import type {
-  AiStart,
-  BriefRequest,
-  BriefStarted,
-  EditorAi,
-  MoreLikeRequest,
-  RefineRequest,
-  SizesRequest,
-} from './ai/arrivals.ts'
+import type { AiStart, EditorAi } from './ai/arrivals.ts'
 import type { MatchSources } from './ai/piece-matcher.ts'
 import type { Spot } from './canvas/view.ts'
 import type { CoreOptions, EditorBase } from './core-interface.ts'
@@ -49,7 +41,7 @@ export interface EditorOptions extends CoreOptions {
   variables?: Variables
   /** Aborting it while the editor is still connecting stops it, freeing what it made. */
   signal?: AbortSignal
-  /** The AI flow's routes: without them, no brief starts and no AI result arrives. */
+  /** The AI flow's routes: without them, no layering starts and no AI result arrives. */
   ai?: EditorAi
   /**
    * What the matchers work with, the brand kit and the font catalog, asked for each time Make editable's finish has
@@ -160,30 +152,9 @@ export interface Editor extends EditorBase {
    */
   pauseInput(): () => void
   /**
-   * Starts a round from a brief on a page: the job first, with the ids the editor made, then, once it is saved, the
-   * brief's section and four waiting frames below everything on the page, as an arrival no undo takes back; the
-   * drafts' pictures arrive as they are made. A refused job places nothing and gives why; so does an editor
-   * given no AI routes.
+   * Makes AI frames editable together, each by a layer plan of its own picture, their layers linked; on a frame made
+   * editable before, retries its layers, made again from the same picture and swapped in as one undo step.
    */
-  startBrief(request: BriefRequest): Promise<BriefStarted>
-  /**
-   * Starts more like an AI frame of a brief: the job first, then, once it is saved, a section of four waiting frames
-   * right of the frame's section, joined to the frame by a connector, as an arrival no undo takes back. A frame of no
-   * brief or showing no picture, a refused job, and an editor given no AI routes start nothing and give why.
-   */
-  moreLikeThis(request: MoreLikeRequest): Promise<BriefStarted>
-  /**
-   * Refines the picture a picture layer of an AI frame shows: its new version arrives in that layer, as an arrival no
-   * undo takes back. A layer that shows no picture, a refusal, or an editor given no AI routes starts nothing and
-   * gives why.
-   */
-  refine(request: RefineRequest): Promise<AiStart>
-  /**
-   * Redraws an AI frame's picture at each size given: the job first, then, once it is saved, a section of waiting
-   * frames right of the frame's section, joined to it by a connector, as an arrival no undo takes back.
-   */
-  otherSizes(request: SizesRequest): Promise<BriefStarted>
-  /** Makes AI frames editable together, each by a layer plan of its own picture, their layers linked. */
   makeAllEditable(frameIds: readonly string[]): Promise<AiStart>
   /**
    * Makes an AI frame editable: starts a layering job for the picture it shows, whose layers arrive in the frame
@@ -191,8 +162,6 @@ export interface Editor extends EditorBase {
    * given no AI routes starts nothing and gives why.
    */
   makeEditable(frameId: string): Promise<AiStart>
-  /** Tries a failed AI frame again into the same frame; a refusal, or an editor given no AI routes, gives why. */
-  tryAgain(frameId: string): Promise<AiStart>
   /** The design's AI frames, jobs and briefs as last read from the API; null before the first read, or with no AI routes. */
   designAi(): DesignAi | null
   /** Calls back after each read of the design's AI frames, and as a frame's picture is marked written. */

@@ -14,8 +14,6 @@ import {
 
 import { loadedCatalog, sharedCatalogRead } from '@/components/brand-kit/font-catalog.ts'
 import { kitVariables } from '@/components/brand-kit/kit-logo.ts'
-import { OPENING_POSES } from '@/components/editor/design-opening.ts'
-import { mascotSrc } from '@/components/ui/mascot.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { sharedAsks } from '@/lib/shared-asks.ts'
 import { sendAsset } from '@/lib/upload-asset.ts'
@@ -155,16 +153,11 @@ export async function matchSources(workspaceId: string, brandId: string): Promis
 }
 
 /**
- * Asks the offline worker to keep this page, everything it has loaded so far, and the pictures of the
- * bee a design opening shows, so a design that can't be opened offline still shows its bee.
+ * Asks the offline worker to keep this page and everything it has loaded so far.
  */
 export async function keepForOffline() {
   if (!('serviceWorker' in navigator)) return
   const registration = await navigator.serviceWorker.ready
-  const urls = [
-    location.href,
-    ...performance.getEntriesByType('resource').map((entry) => entry.name),
-    ...OPENING_POSES.map(mascotSrc),
-  ]
+  const urls = [location.href, ...performance.getEntriesByType('resource').map((entry) => entry.name)]
   registration.active?.postMessage({ type: 'keep', urls })
 }

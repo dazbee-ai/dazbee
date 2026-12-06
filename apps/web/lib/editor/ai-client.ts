@@ -1,19 +1,15 @@
-// The AI flow's routes as the editor calls them from the browser: the design's AI frames, a frame's refines, starting
-// a job, marking a call written into the design, a layering finish's lease, end, split layers and parts, the estimate an AI action shows on hover, and the person's own jobs on the brand.
+// The AI flow's routes as the editor calls them from the browser: the design's AI frames, starting a job, marking a
+// call written into the design, and a layering finish's lease, end, split layers and parts.
 // A job the API refuses comes back as its answer, never thrown.
 import { z } from 'zod'
 
 import type { AiStart, EditorAi } from '@dazbee/editor'
 import {
-  AiEstimate,
-  type AiEstimateQuery,
   type AiFrameWritten,
   AiJobRefused,
   AiJobStarted,
-  AiRefineView,
   AssetSummary,
   DesignAi,
-  MyAiJob,
   type StartAiJob,
 } from '@dazbee/schema'
 
@@ -55,48 +51,11 @@ export function editorAi(workspaceId: string, brandId: string, designId: string,
   }
 }
 
-/** The refines of AI frame `frameId` of design `designId`, oldest first. */
-export async function aiRefines(
-  workspaceId: string,
-  brandId: string,
-  designId: string,
-  frameId: string,
-): Promise<AiRefineView[]> {
-  const path = brandPath(workspaceId, brandId, 'designs', designId, 'ai', 'frames', frameId, 'refines')
-  return AiRefineView.array().parse(await readJson(await fetch(path, { cache: 'no-store' })))
-}
-
 /** Starts `job` on the brand; how it came out, a refusal as the answer. */
 export async function startAiJob(workspaceId: string, brandId: string, job: StartAiJob): Promise<AiStart> {
   const response = await fetch(brandPath(workspaceId, brandId, 'ai', 'jobs'), post(job))
   if (response.ok) aiJobStarted()
   return startAnswer(response.status, await response.json().catch(() => null))
-}
-
-/** How much of the workspace's AI the action `query` names takes, and about how long. */
-export async function aiEstimate(
-  workspaceId: string,
-  brandId: string,
-  query: Pick<AiEstimateQuery, 'action'> & Partial<Pick<AiEstimateQuery, 'mode' | 'reference' | 'sizes'>>,
-): Promise<AiEstimate> {
-  const asked = new URLSearchParams(
-    Object.entries(query).map(([name, value]) => [
-      name,
-      name === 'sizes'
-        ? (value as AiEstimateQuery['sizes']).map((s) => `${s.width}x${s.height}`).join(',')
-        : String(value),
-    ]),
-  )
-  const response = await fetch(`${brandPath(workspaceId, brandId, 'ai', 'estimate')}?${asked.toString()}`, {
-    cache: 'no-store',
-  })
-  return AiEstimate.parse(await readJson(response))
-}
-
-/** The person's own AI jobs on the brand, running or just ended, newest first. */
-export async function myAiJobs(workspaceId: string, brandId: string): Promise<MyAiJob[]> {
-  const response = await fetch(brandPath(workspaceId, brandId, 'ai', 'my-jobs'), { cache: 'no-store' })
-  return MyAiJob.array().parse(await readJson(response))
 }
 
 /** A POST of `body` as JSON. */

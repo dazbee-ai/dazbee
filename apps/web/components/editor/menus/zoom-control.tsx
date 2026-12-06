@@ -1,6 +1,6 @@
 'use client'
 
-// The zoom pill at the stage's bottom corner: out, the zoom, in, and the keyboard shortcuts.
+// The zoom at the tool dock's end, as a percent in mono.
 // The zoom opens a menu with every zoom and how the stage is shown: rulers, snapping and which platform's
 // safe zones, if any. The same zooms are on Ctrl/Cmd+=, Ctrl/Cmd+-, Shift+1, Shift+2 and Ctrl/Cmd+0, the
 // rulers on Shift+R. On a phone the zoom alone is a chip of the tab bar, opening the same menu.
@@ -10,18 +10,13 @@ import { type Editor, zoomPercent } from '@dazbee/editor'
 import { ALL_PLATFORMS, SAFE_ZONES, type SafeZoneChoice } from '@dazbee/schema'
 
 import { SWITCH, TAB_BAR_CHIP } from '@/components/editor/styles.ts'
-import { CheckIcon, MinusIcon, PlusIcon } from '@/components/ui/icons.tsx'
+import { CheckIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuCheck, MenuDivider, MenuHeading, MenuItem, MenuRadio, MenuRadios } from '@/components/ui/menu.tsx'
-import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 
 import { ShortcutsButton } from './shortcuts-dialog.tsx'
-
-/** One button of the pill. */
-const BUTTON =
-  'grid h-8 min-w-8 cursor-pointer place-items-center rounded-row px-1.5 text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed disabled:cursor-default disabled:opacity-40'
 
 /** The safe zones' menu row that hides them, beside `ALL_PLATFORMS` and the platforms' names. */
 const SAFE_ZONES_OFF = 'off'
@@ -46,7 +41,7 @@ function useView(editor: Editor | null) {
   return view
 }
 
-/** The zoom pill, or on a phone (`inBar`) the zoom chip of the tab bar. */
+/** The zoom at the dock's end, or on a phone (`inBar`) the zoom chip of the tab bar. */
 export function ZoomControl({
   zoom,
   editor,
@@ -148,37 +143,12 @@ export function ZoomControl({
       </>
     )
   return (
-    <div
-      role="group"
-      aria-label={t.editor.zoom}
-      data-zoom
-      // On a tablet above the dock, which is too wide to share its line.
-      className="absolute end-4 bottom-4 z-10 flex items-center gap-0.5 rounded-full border border-line bg-bg p-1 shadow-panel max-lg:bottom-(--above-dock)"
-    >
-      <Tooltip label={withShortcut(t.editor.actions.zoomOut, keyOf('zoomOut'))}>
-        <button
-          type="button"
-          aria-label={t.editor.actions.zoomOut}
-          disabled={off}
-          onClick={() => editor?.zoomOut()}
-          className={BUTTON}
-        >
-          <MinusIcon size={16} aria-hidden />
-        </button>
-      </Tooltip>
-      {menu(`${BUTTON} w-14 font-mono text-tiny tabular-nums text-text`)}
-      <Tooltip label={withShortcut(t.editor.actions.zoomIn, keyOf('zoomIn'))}>
-        <button
-          type="button"
-          aria-label={t.editor.actions.zoomIn}
-          disabled={off}
-          onClick={() => editor?.zoomIn()}
-          className={BUTTON}
-        >
-          <PlusIcon size={16} aria-hidden />
-        </button>
-      </Tooltip>
-      <ShortcutsButton className={BUTTON} />
-    </div>
+    <span data-zoom className="contents">
+      {menu(
+        'flex h-10 min-w-14 cursor-pointer items-center justify-center rounded-full px-3 font-mono text-[0.75rem] text-text tabular-nums transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover active:bg-pressed disabled:cursor-default disabled:opacity-40',
+      )}
+      {/* The list of shortcuts opens on ? and from the menus; its button stays out of the dock. */}
+      <ShortcutsButton className="hidden" />
+    </span>
   )
 }

@@ -9,7 +9,9 @@
 // frame it downloads each split layer, crops it to what it shows, scaled to the frame, and uploads the crops as
 // hidden parts of the brand, a picture layer per split layer. Either way the layers are placed in the frame
 // (`place-layers.ts`) as one arrival no undo takes back: the picture layer hidden at the bottom, then the layers,
-// bottom first, in the split's order reversed. Layer ids come from the job, so a second finish places nothing new.
+// bottom first, in the split's order reversed. Layer ids come from the job, so a second finish places nothing new. A
+// frame layered again to retry its layers has the layers its earlier layering placed swapped for the new ones, as
+// one undo step of the finishing tab's rather than an arrival, so undo brings the earlier layers back.
 // A rebuilt piece whose layers would give the frame more than Back to picture takes stays a picture. A frame whose
 // picture changed or went meanwhile gets no layers, and offers Make editable again; so does a frame whose picture
 // layer no longer fills it as drawn, and a split that shows nothing. Another tab holding the lease is waited for; a
@@ -68,6 +70,8 @@ export interface LayeringFinishDeps {
   fitText: (id: string) => void
   /** Runs `steps` as one arrival; resolves whether the server stored it. */
   arrive: (steps: () => void) => Promise<'saved' | 'none'>
+  /** Runs `steps` as one undo step of this tab's, as a retry of a frame's layers swaps them in; resolves as `arrive` does. */
+  arriveTracked: (steps: () => void) => Promise<'saved' | 'none'>
   /** Reads the design's AI frames again. */
   poll: () => Promise<void>
   /** Aborted when the editor ends: no claim, download or write starts after it. */
@@ -113,7 +117,7 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
   const uploaded = new Map<string, string>()
   /** The matchers' rebuild of a frame's pieces, which holds the frames lifting meanwhile. */
   const rebuild = pieceRebuild(deps)
-  const { fits, place } = placeLayers(deps)
+  const { fits, place, retries } = placeLayers(deps)
 
   function look() {
     const now = read()
@@ -210,12 +214,14 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
   }
 
   /**
-   * Places each frame's layers as one arrival; whether the server stored it. On the `last` try, an arrival holding
-   * rebuilt layers that the design refuses is placed again with every piece a picture.
+   * Places each frame's layers as one arrival; whether the server stored it. A retry of a frame's layers, swapping
+   * out those an earlier layering placed, is one undo step instead, which brings the earlier ones back. On the `last`
+   * try, an arrival holding rebuilt layers that the design refuses is placed again with every piece a picture.
    */
   async function landed(placing: readonly [AiFrameView, PlacedLayer[]][], last: boolean) {
+    const arrive = placing.some(([frame]) => retries(frame)) ? deps.arriveTracked : deps.arrive
     const land = (pictures: boolean) =>
-      deps.arrive(() => {
+      arrive(() => {
         for (const [frame, layers] of placing) if (fits(frame)) place(frame, pictures ? layers.map(asPicture) : layers)
       })
     try {

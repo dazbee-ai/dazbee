@@ -21,19 +21,20 @@ import { ARROW_KEYS } from '@/lib/editor/frame-stepper.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
-import { LAYER_ROW, PICTURE, ROW_INSET, ROW_LABEL, ROW_SELECTED } from './tree-row.tsx'
+import { LAYER_ROW, PICTURE, ROW_INSET, ROW_SELECTED } from './tree-row.tsx'
 
-/** An arrow's square, as drawn; on a phone or a touch screen, a 44 px target a finger can hit. */
-const ARROW = 28
+/** An arrow's circle, as drawn; on a phone or a touch screen, a 44 px target a finger can hit. */
+const ARROW = 32
 const ROOMY_ARROW = 44
 /** The arrows' look: a quiet icon that lights under the pointer and presses in. */
-const ARROW_LOOK = `grid shrink-0 cursor-pointer place-items-center rounded-[0.5rem] text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${FOCUS_RING}`
+const ARROW_LOOK = `grid shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${FOCUS_RING}`
 
 /** The frame stepper. `onStep` shows the frame before (-1) or after (1) the shown one. */
 export function FrameStepper({
   frameId,
   frame,
   steps,
+  place,
   picked,
   renaming,
   dropInto,
@@ -53,6 +54,8 @@ export function FrameStepper({
   frame: Frame
   /** The page has another frame to step to: the arrows show. */
   steps: boolean
+  /** Where the frame is among the page's frames: the nth of how many. */
+  place: { n: number; total: number }
   picked: boolean
   renaming: boolean
   /** A layer dragged over the row would go to the frame's top. */
@@ -93,11 +96,11 @@ export function FrameStepper({
         event.stopPropagation()
       }}
       className={cn(
-        'mx-2 my-1.5 flex shrink-0 items-center gap-1 rounded-[0.625rem] border border-line bg-bg',
+        'mx-1 mt-0.5 mb-2.5 flex shrink-0 items-center gap-1 rounded-xl border border-line bg-bg',
         'max-sm:gap-2 [@media(hover:none)]:gap-2',
         dropInto && 'ring-2 ring-accent ring-inset',
       )}
-      style={{ height: pitch, paddingInline: ROW_INSET + 6 }}
+      style={{ height: Math.max(48, pitch), paddingInline: ROW_INSET + 2 }}
     >
       <StepArrow shown={steps} label={t.editor.layersPanel.previousFrame} size={arrow} onClick={() => onStep(-1)}>
         <CaretLeftIcon size={13} weight="bold" aria-hidden className="rtl:-scale-x-100" />
@@ -122,11 +125,11 @@ export function FrameStepper({
           onDoubleClick={onRename}
           onKeyDown={onNameKey}
           className={cn(
-            'flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[0.5rem] px-1.5 text-small transition-colors duration-[var(--chrome-fast)]',
+            'flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[0.5rem] px-1.5 transition-colors duration-[var(--chrome-fast)]',
             FOCUS_RING,
             picked ? ROW_SELECTED : LIT_ROW,
           )}
-          style={{ height: arrow }}
+          style={{ height: Math.max(40, arrow) }}
         >
           {/* Over a checkerboard, so a see-through background shows as one; its edge stays neutral when picked. */}
           <span
@@ -141,10 +144,16 @@ export function FrameStepper({
             />
           </span>
           {/* Its own direction, so a name in another script is cut at its end. */}
-          <span dir="auto" className="min-w-0 truncate font-bold">
-            {frame.name}
+          <span className="flex min-w-0 flex-col items-center leading-[1.2]">
+            <span dir="auto" className="max-w-full truncate text-[0.8125rem] font-semibold">
+              {frame.name}
+            </span>
+            <span className="flex items-center gap-1 font-mono text-[0.625rem] text-muted">
+              <SizeText size={frame} short />
+              <span aria-hidden>·</span>
+              <span>{format(t.editor.layersPanel.place, place)}</span>
+            </span>
           </span>
-          <SizeText size={frame} short className={ROW_LABEL} />
         </button>
       )}
       <StepArrow shown={steps} label={t.editor.layersPanel.nextFrame} size={arrow} onClick={() => onStep(1)}>

@@ -1,7 +1,7 @@
 'use client'
 
-// The Versions card: the design's version history, opened from the save status or Quick actions, in
-// the Pages card's look. It lists the versions newest first, each with the picture of its first
+// The Versions panel: the design's version history in the left panel, opened from its rail button, the save status or
+// Quick actions. It lists the versions newest first, each with the picture of its first
 // frame, its title, who named it or Automatic, when, and its description on one line. A member whose
 // role writes saves a version (Save version, or Ctrl+Alt+S), and renames or deletes one from its ⋯;
 // a Reviewer only looks. A click on a version views it on the canvas, and its row shows selected
@@ -18,14 +18,13 @@ import {
   versionsOf,
 } from '@/app/w/[workspaceId]/brands/[brandId]/designs/[designId]/actions.ts'
 import { CardMenu } from '@/components/editor/card.tsx'
-import { PanelFrame } from '@/components/editor/edit-panel/edit-panel.tsx'
-import { setOpen, useEditState } from '@/components/editor/edit-store.ts'
-import { PANEL_BUTTON, RENAME_IN_ROW } from '@/components/editor/styles.ts'
+import { setFlyout } from '@/components/editor/edit-store.ts'
+import { RENAME_IN_ROW } from '@/components/editor/styles.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { PlusIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { DASHED_BUTTON, FOCUS_RING } from '@/components/ui/looks.ts'
 import { RenameField } from '@/components/ui/rename-field.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -80,6 +79,12 @@ function useVersionList(editor: Editor, workspaceId: string, brandId: string, de
   return { versions, failed, setFailed, reload }
 }
 
+/** Holds Ctrl+Alt+S, Save version, which opens the Versions panel with its form, while the editor runs. */
+export function SaveVersionKey({ editor }: { editor: Editor }) {
+  useSaveVersionKey(editor)
+  return null
+}
+
 export function VersionsPanel({
   editor,
   workspaceId,
@@ -94,18 +99,11 @@ export function VersionsPanel({
   /** The tab's save state: Save version is off while Offline, and waits until Saved. */
   status: ValueStore<string>
 }) {
-  const t = useMessages()
-  const { open } = useEditState()
   const asked = useValue(saveAsked)
-  useSaveVersionKey(editor)
-  // The save form goes with the card.
-  useEffect(() => {
-    if (open !== 'versions') saveAsked.set(0)
-  }, [open])
-  if (open !== 'versions') return null
+  // The save form goes with the panel.
+  useEffect(() => () => saveAsked.set(0), [])
   return (
-    // Opened for its form, the card leaves the focus to the form's name field.
-    <PanelFrame id="versions" title={t.editor.versions.title} focus={asked === 0}>
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1 pb-2">
       <VersionList
         editor={editor}
         workspaceId={workspaceId}
@@ -114,7 +112,7 @@ export function VersionsPanel({
         status={status}
         asked={asked}
       />
-    </PanelFrame>
+    </div>
   )
 }
 
@@ -150,8 +148,8 @@ function VersionList({
     if (outcome === 'failed') setViewNote({ text: words.notOpened, forId: null })
     else if (outcome.leftOut > 0)
       setViewNote({ text: counted(locale, t.notices.layersLeftOut, outcome.leftOut), forId: version.id })
-    // On a phone the card covers the bar: it gives way once the version shows, unless it has more to say.
-    else if (phone) setOpen(null)
+    // On a phone the panel covers the bar: it gives way once the version shows, unless it has more to say.
+    else if (phone) setFlyout(null)
   }
   // A Reviewer's tab, or one whose link ended, only looks.
   const items = versionItems(!useViewOnly())
@@ -177,9 +175,9 @@ function VersionList({
             disabled={blocked !== null}
             onClick={() => saveAsked.set(1)}
             data-testid="save-version-open"
-            className={cn(PANEL_BUTTON, 'justify-center')}
+            className={cn(DASHED_BUTTON, 'h-10 rounded-xl bg-bg text-[0.8125rem] text-text')}
           >
-            <PlusIcon size={14} aria-hidden className="shrink-0" />
+            <PlusIcon size={16} aria-hidden className="shrink-0" />
             <span>{words.save}</span>
           </button>
           {blocked && <p className="text-caption text-subtle">{words[blocked]}</p>}

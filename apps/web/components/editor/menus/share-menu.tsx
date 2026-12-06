@@ -98,15 +98,15 @@ export function ShareMenu({
         trigger={
           <Button
             ref={button}
-            variant={null}
+            variant="outline"
             data-testid="share-open"
             className={cn(
-              'studio-btn inline-flex h-8.5 items-center gap-1.5 rounded-full border-[1.5px] border-text bg-bg ps-3 pe-3.5 text-[0.78125rem] font-semibold text-text max-sm:size-[34px] max-sm:px-0',
+              'h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:size-[34px] max-sm:px-0',
               open === 'menu' && 'bg-hover',
             )}
           >
             <ShareFatIcon
-              size={15}
+              size={18}
               aria-hidden
               className={cn('rtl:-scale-x-100', open === 'menu' && 'text-accent-text')}
             />
@@ -158,8 +158,8 @@ export function ShareMenu({
         )}
       </Menu>
 
-      <button
-        type="button"
+      <Button
+        variant={open === 'export' ? 'accent' : 'primary'}
         data-testid="editor-export-pill"
         aria-expanded={open === 'export'}
         onClick={() => {
@@ -167,14 +167,11 @@ export function ShareMenu({
           setAsked(null)
           setOpen((was) => (was === 'export' ? null : 'export'))
         }}
-        className={cn(
-          'studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-text ps-3 pe-3.5 text-[0.78125rem] font-semibold max-sm:hidden',
-          open === 'export' ? 'bg-accent-solid border-accent text-on-accent' : 'bg-text text-bg',
-        )}
+        className="h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:hidden"
       >
-        <DownloadSimpleIcon size={15} aria-hidden />
+        <DownloadSimpleIcon size={18} aria-hidden />
         <span>{t.editor.exports.open}</span>
-      </button>
+      </Button>
       {open === 'export' && (
         <ExportForm key={asked?.key ?? 0} id={id} editor={editor} design={design} asked={asked?.frameIds} />
       )}

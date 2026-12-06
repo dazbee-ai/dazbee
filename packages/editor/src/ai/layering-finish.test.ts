@@ -6,7 +6,7 @@ import { pictureLayerOf } from '@dazbee/schema'
 import { WORDS } from '../test-actions.ts'
 import { fakeAi } from './test-ai.ts'
 import { endTabs, pollAll, serve } from './test-arrivals.ts'
-import { finishing, madeEditable, PLAN, settleAll, splitLayer } from './test-layering-finish.ts'
+import { finished, finishing, madeEditable, PLAN, settleAll, splitLayer } from './test-layering-finish.ts'
 
 afterEach(endTabs)
 
@@ -52,6 +52,39 @@ describe('editorLayeringFinish', () => {
     }
     expect(a.tab.editor.core.canUndo()).toBe(false)
     expect(a.tab.arrivals.read()?.frames.find((f) => f.frameId === 'ann-1')?.state).toBe('editable')
+  })
+
+  it('retries a frame’s layers from the same picture, swapping out the earlier ones as one undo step that brings them back', async () => {
+    serve(WORDS)
+    const ai = fakeAi()
+    const a = await finishing(ai)
+    await madeEditable(ai, a)
+    ai.split('job2', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+    const session = a.tab.editor.session
+    // A layer the person added keeps its place.
+    session.run('node.create', {
+      id: 'mine',
+      parentId: 'ann-1',
+      layer: { type: 'graphic', name: 'Mine', props: { x: 0, y: 0, width: 10, height: 10, shape: { kind: 'rect' } } },
+    })
+
+    expect((await a.tab.arrivals.makeAllEditable(['ann-1'])).ok).toBe(true)
+    expect(ai.started[2]).toEqual({
+      kind: 'layering',
+      designId: 'd',
+      frames: [{ frameId: 'ann-1', pictureAssetId: 'pic1' }],
+    })
+    ai.split('job3', 0, [splitLayer(100, 50, 200, 100), splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+
+    const ids = () => childrenOf(session.design(), 'ann-1').map(([id]) => id)
+    expect(ids()).toEqual([pictureLayerOf('ann-1'), 'mine', 'job3-ann-1-1', 'job3-ann-1-0'])
+    expect(session.design().nodes[pictureLayerOf('ann-1')]?.props.visible).toBe(false)
+    expect(a.tab.editor.core.undoName()).toBe('retryLayers')
+    a.tab.editor.core.perform('undo')
+    await settleAll(a)
+    expect(ids()).toEqual([pictureLayerOf('ann-1'), 'job2-ann-1-0', 'mine'])
   })
 
   it('waits while another tab holds the lease, and finishes once it lapses', async () => {

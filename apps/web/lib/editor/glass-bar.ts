@@ -1,33 +1,14 @@
-// What the glass bar above a picked AI frame shows: whether the frame is one, what it can do now (its brief's AI
-// actions, or "Working…" while it waits, is refined or is being made editable), where the bar sits over the stage, what a hover
-// on an AI action says it takes, and each estimate asked once per action and mode while a design is open.
-import {
-  type AiEstimate,
-  type AiFeature,
-  type AiFrameView,
-  type AiJobView,
-  type AiMode,
-  type DesignAi,
-  frameIdOf,
-  pictureLayerOf,
-} from '@dazbee/schema'
+// What the glass bar above a picked AI frame shows: what the frame can do now (Retry layers on one made editable,
+// "Working…" while it waits or its layers are made), where the bar sits over the stage, which frames' layers didn't
+// finish, for the notice that tries them again, and what a layering that didn't start says.
+import { layeringJobOf } from '@dazbee/editor'
+import { type AiFrameView, type AiJobRefusal, type AiJobView, type DesignAi, frameIdOf } from '@dazbee/schema'
 
-import { format, type Messages } from '@/lib/i18n/index.ts'
-
-import { refining } from './refine.ts'
-
-/** A picked AI frame as the bar shows it: its frame as last read, its brief's mode, and whether it is working. */
-export interface GlassFrame {
-  frame: AiFrameView
-  /** The mode of the frame's brief, which its AI actions run in; Fast for a frame of no brief. */
-  mode: AiMode
-  /** Whether More like this is offered: the frame is a draft of a brief and shows its picture. */
-  moreLike: boolean
-  /** Whether Refine with AI is offered: the frame shows its picture or is editable. */
-  refine: boolean
-  /** While it waits for its picture, is refined or is being made editable, its AI actions are off. */
-  working: boolean
-}
+/**
+ * What the bar offers on an AI frame: "Working…" while it waits for its picture or its layers (`working`), Retry
+ * layers once its layers are made (`retry`), or Try again on one whose layers didn't finish (`unfinished`).
+ */
+export type FrameOffer = 'working' | 'retry' | 'unfinished'
 
 /** Where the bar goes on the stage, its top start corner in pixels from the stage's. */
 export interface GlassPlace {
@@ -35,19 +16,14 @@ export interface GlassPlace {
   top: number
 }
 
-/** The estimates asked for while a design is open, by its editor, then action and mode: each is asked once. */
-export interface Estimates {
-  /** The estimate of `action` in `mode` for `holder`: asked with `ask` the first time, then the same promise. */
-  get(holder: object, action: AiFeature, mode: AiMode, ask: () => Promise<AiEstimate>): Promise<AiEstimate>
-}
+/** Why a layering didn't start, in the words the notice and the bar say it: a refusal, none given, or a lost answer. */
+export type StartSaid = 'usedUp' | 'paused' | 'notAllowed' | 'notStarted' | 'unknown'
 
-/**
- * What Make editable offers on a frame: to start it on a picture (`make`), Back to picture on one showing its layers
- * (`back`), or to show its layers again over a picture it was made from (`again`, with those layers); null while it
- * works or on a frame with no picture.
- */
-export type EditableAction =
-  { kind: 'make' } | { kind: 'back'; layerIds: string[] } | { kind: 'again'; layerIds: string[] }
+/** The design as these read it: its frames, and its layers with where each sits. */
+type Placed = {
+  frames: Readonly<Record<string, unknown>>
+  nodes: Readonly<Record<string, { parentId: string }>>
+}
 
 /** How long the layer split may take before the bar says it is warming up, in ms: its cold start is 50–55 s. */
 export const WARMING_MS = 25_000
@@ -55,18 +31,37 @@ export const WARMING_MS = 25_000
 /** Pixels the bar keeps from the frame's label, and from the stage's edges and the top islands. */
 const GAP = 8
 
-/** The picked frame `frameId` as the bar shows it; null when it isn't an AI frame of the design, as a copy isn't. */
-export function glassFrame(ai: DesignAi | null, frameId: string | null): GlassFrame | null {
+/**
+ * What the bar offers on AI frame `frameId` of `design`, as `ai` last read it; null for a frame that isn't one of the
+ * design's AI frames, as a copy isn't, and for one that only shows its picture.
+ */
+export function frameOffer(ai: DesignAi | null, design: Placed, frameId: string | null): FrameOffer | null {
   const frame = frameId === null ? undefined : ai?.frames.find((f) => f.frameId === frameId)
-  if (!ai || !frame) return null
-  const brief = ai.briefs.find((b) => b.id === frame.briefId)
-  const working = frame.state === 'waiting' || frame.state === 'layering' || refining(ai, frame.frameId)
-  return {
-    frame,
-    mode: brief?.mode ?? 'fast',
-    moreLike: Boolean(brief) && !working && frame.state !== 'failed',
-    refine: !working && (frame.state === 'arrived' || frame.state === 'editable'),
-    working,
+  if (!ai || !frame || !design.frames[frame.frameId]) return null
+  if (frame.state === 'waiting' || frame.state === 'layering') return 'working'
+  if (didntFinish(ai, frame, layered(design))) return 'unfinished'
+  return frame.state === 'editable' ? 'retry' : null
+}
+
+/** The design's AI frames whose layers didn't finish, as `ai` last read them, in the order read. */
+export function unfinishedFrames(ai: DesignAi | null, design: Placed): string[] {
+  if (!ai) return []
+  const holding = layered(design)
+  return ai.frames.filter((f) => design.frames[f.frameId] && didntFinish(ai, f, holding)).map((f) => f.frameId)
+}
+
+/** What a layering that didn't start says: why it was refused, that it wasn't with no reason, or that its answer was lost. */
+export function startSaid({ refusal, unknown }: { refusal: AiJobRefusal | null; unknown?: true }): StartSaid {
+  if (unknown) return 'unknown'
+  switch (refusal) {
+    case 'used-up':
+      return 'usedUp'
+    case 'stopped':
+      return 'paused'
+    case 'not-allowed':
+      return 'notAllowed'
+    case null:
+      return 'notStarted'
   }
 }
 
@@ -110,75 +105,6 @@ export function glassPlace({
   return { left, top: Math.round(Math.max(top, under + GAP)) }
 }
 
-/**
- * What a hover on an AI action says: its share of the workspace's AI and about how long it takes, the time alone for
- * a workspace with no allowance; the action's name while neither is known.
- */
-export function estimateWords(estimate: AiEstimate | null, name: string, t: Messages['editor']['glass']): string {
-  if (!estimate) return name
-  const time =
-    estimate.seconds < 90
-      ? format(t.seconds, { n: estimate.seconds })
-      : format(t.minutes, { n: Math.round(estimate.seconds / 60) })
-  const { share } = estimate
-  if (share === null) return format(t.estimateTime, { name, time })
-  return share === 'under-1'
-    ? format(t.estimateUnder, { name, time })
-    : format(t.estimate, { name, percent: share, time })
-}
-
-export function estimates(): Estimates {
-  const kept = new WeakMap<object, Map<string, Promise<AiEstimate>>>()
-  return {
-    get(holder, action, mode, ask) {
-      const own = kept.get(holder) ?? new Map<string, Promise<AiEstimate>>()
-      kept.set(holder, own)
-      const key = `${action}/${mode}`
-      const asked =
-        own.get(key) ??
-        ask().catch((error: unknown) => {
-          // A failed ask is asked again next time.
-          own.delete(key)
-          throw error
-        })
-      own.set(key, asked)
-      return asked
-    },
-  }
-}
-
-/** The app's estimates of AI actions. */
-export const ESTIMATES = estimates()
-
-/**
- * What Make editable offers on AI frame `frame` of `design`: the layers made from its picture are the frame's layers
- * whose ids come from its layering job; Back to picture while its picture is hidden, Make editable again over them
- * while it shows, else Make editable on a frame that shows its picture.
- */
-export function editableAction(
-  frame: Pick<AiFrameView, 'frameId' | 'state' | 'jobId' | 'assetId'>,
-  design: {
-    frames: Readonly<Record<string, unknown>>
-    nodes: Readonly<Record<string, { parentId: string; props: { visible?: boolean; fills?: unknown } }>>
-  },
-): EditableAction | null {
-  if (frame.state !== 'arrived' && frame.state !== 'editable') return null
-  const picture = design.nodes[pictureLayerOf(frame.frameId)]
-  if (!picture) return null
-  const layerIds =
-    frame.state === 'editable'
-      ? Object.keys(design.nodes).filter(
-          (id) => id.startsWith(`${frame.jobId}-`) && frameIdOf(design, id) === frame.frameId,
-        )
-      : []
-  if (layerIds.length === 0) return { kind: 'make' }
-  if (picture.props.visible === false) return { kind: 'back', layerIds }
-  // The layers come back only over the picture they were made from; over another, it is made editable anew.
-  const fills = (picture.props.fills ?? []) as { type: string; assetId?: string }[]
-  const shows = fills.find((fill) => fill.type === 'image')?.assetId
-  return shows === frame.assetId ? { kind: 'again', layerIds } : { kind: 'make' }
-}
-
 /** Whether a layering job's split is warming up: it has run `WARMING_MS` and made no layers yet. */
 export function warmingUp(
   job: Pick<AiJobView, 'kind' | 'state' | 'calls' | 'createdAt'> | undefined,
@@ -187,4 +113,24 @@ export function warmingUp(
   if (job?.kind !== 'layering' || (job.state !== 'running' && job.state !== 'waiting')) return false
   const split = job.calls.some((c) => c.function === 'layer-split' && c.state === 'done')
   return !split && now - Date.parse(job.createdAt) >= WARMING_MS
+}
+
+/** The frames of the design holding a layer or group a layering placed in them. */
+function layered(design: Placed): Set<string> {
+  const frames = new Set<string>()
+  for (const id of Object.keys(design.nodes)) {
+    const frameId = frameIdOf(design, id)
+    if (frameId !== undefined && layeringJobOf(id, frameId) !== null) frames.add(frameId)
+  }
+  return frames
+}
+
+/**
+ * Whether AI frame `frame`'s layering didn't finish: it failed or ended with its picture back (`arrived` after a
+ * layering job), or it ended editable with no layer of any layering in the frame (none of the frames `layered`), as a
+ * finish that gave up does.
+ */
+function didntFinish(ai: DesignAi, frame: AiFrameView, layered: ReadonlySet<string>): boolean {
+  if (frame.state === 'arrived') return ai.jobs.find((j) => j.id === frame.jobId)?.kind === 'layering'
+  return frame.state === 'editable' && !layered.has(frame.frameId)
 }

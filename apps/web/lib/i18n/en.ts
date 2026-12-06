@@ -492,12 +492,11 @@ export const en = {
     status: 'Connection',
     layers: 'Layers',
     assets: 'Assets',
-    ai: 'AI',
+    image: 'Image',
     brand: 'Brand',
     closePanel: 'Close panel',
     layersEmpty: 'Layers of this page will show here.',
     assetsEmpty: 'Uploaded images will show here.',
-    aiEmpty: { title: 'Still building this', line: 'Drafts, rewrites and new sizes are on the way.' },
     /** The brief box above the dock: a few words, pictures, one size and a mode become four drafts on the page. */
     brief: {
       label: 'Brief',
@@ -539,83 +538,25 @@ export const en = {
       },
       notTried: 'It didn’t start. Try again in a moment.',
     },
-    /** Refine with AI on a picked AI frame: its box under the frame, the marks over it and its versions beside it. */
-    refine: {
-      action: 'Refine with AI',
-      label: 'Refine with AI',
-      placeholder: 'What should change?',
-      close: 'Close',
-      /** The tools a press over the frame draws with: none, a box or a brush. */
-      tools: { none: 'Pick in the frame', box: 'Mark with a box', brush: 'Mark with a brush' },
-      clear: 'Clear marks ({n})',
-      send: 'Send',
-      working: 'Working…',
-      earlier: 'Earlier ({n})',
-      failed: 'That didn’t work · Nothing was charged',
-      retry: 'Retry',
-      selectPicture: 'Select a picture in the frame',
-      notStarted: 'It didn’t start. Try again in a moment.',
-      versions: 'Versions',
-      first: 'First version',
-      version: 'Version {n}',
-    },
-    /** An AI frame's Add size card: the sizes the AI redraws it at. */
-    aiSizes: {
-      note: 'Pick sizes to redraw {name} at with AI, each as a new picture.',
-      redraw: { one: 'Redraw {n} size with AI', other: 'Redraw {n} sizes with AI' } as Counted,
-      redrawWithAi: 'Redraw with AI instead',
-      title: '{name} sizes',
-      notStarted: 'It didn’t start. Try again in a moment.',
-    },
-    /** The glass bar above a picked AI frame: its AI actions with what each takes, and the star. */
+    /** The glass bar above a picked AI frame: Retry layers, Try again on layers that didn't finish, and the star. */
     glass: {
-      label: 'AI actions',
-      moreLikeThis: 'More like this',
-      /** The title of more like this's new section, after the draft's name. */
-      moreLikeTitle: 'More like {name}',
-      otherSizes: 'Other sizes',
-      makeAllEditable: 'Make all editable',
-      makeEditable: 'Make editable',
-      backToPicture: 'Back to picture',
-      /** Said the first time a person goes back to the picture. */
-      backKept: 'Your layer edits are kept: Make editable brings them back.',
-      /** Said the first time a person makes a picture editable. */
-      textHint: 'Text can be fixed after Make editable.',
+      label: 'AI frame',
+      retryLayers: 'Retry layers',
+      /** The notice pill over the stage while a frame's layers failed or were interrupted. */
+      unfinished: 'Layers didn’t finish',
+      tryAgain: 'Try again',
       /** While the layer split's first call wakes the GPU up. */
       warmingUp: 'Warming up, about a minute',
       /** A layer Make editable makes that the layer plan names nothing in, before its number. */
       layerWord: 'Layer',
-      /** Shown in place of the AI actions while the frame waits for its picture, is refined or is being made editable. */
+      /** Shown in place of Retry layers while the frame waits for its picture or its layers are made. */
       working: 'Working…',
-      /** An AI action's tooltip: its name, its share of the workspace's AI and about how long it takes. */
-      estimate: '{name}: about {percent}% of your AI · about {time}',
-      estimateUnder: '{name}: under 1% of your AI · about {time}',
-      estimateTime: '{name}: about {time}',
-      seconds: '{n} s',
-      minutes: '{n} min',
-      notStarted: 'More like this didn’t start. Try again.',
-      unknown: 'We couldn’t tell whether it started. Look for its drafts in a minute before trying again.',
-    },
-    /** Make an image, in Assets: a few words and a ratio become an AI image among the brand's images. */
-    makeImage: {
-      label: 'Make an image',
-      placeholder: 'A background or a picture, in a few words',
-      ratios: 'Ratio',
-      square: 'Square',
-      wide: 'Wide',
-      tall: 'Tall',
-      make: 'Make an image',
-      starting: 'Starting…',
-      /** The button's tooltip: the image's share of the workspace's AI, and about how long it takes. */
-      estimate: 'About {percent}% of this month’s AI, about {seconds} s',
-      estimateUnder: 'Under 1% of this month’s AI, about {seconds} s',
-      estimateTime: 'About {seconds} s',
-      /** A tile of an image being made, and of one that didn't come out: what happened first, then its words. */
-      working: 'Making “{words}”',
-      failed: 'Didn’t come out, and you weren’t charged: “{words}”',
-      tryAgain: 'Try again',
-      notStarted: 'This image didn’t start. Try again.',
-      unknown: 'We couldn’t tell whether this image started. Look for it here in a minute before trying again.',
+      usedUp: 'This month’s AI is used up.',
+      paused: 'AI is paused for today. Try again tomorrow.',
+      notAllowed: 'Only an Owner, Admin or Editor can use AI.',
+      notStarted: 'The layers didn’t start again. Try again.',
+      unknown:
+        'We couldn’t tell whether the layers started again. Look for new layers in a minute before trying again.',
     },
     /** A search that finds nothing: images, fonts, actions, or text on the page. */
     noMatch: { title: 'Nothing matches “{query}”', line: 'Try a shorter word.' },
@@ -740,6 +681,7 @@ export const en = {
     } satisfies Partial<Record<ShortcutAction, string>>,
     /** Each undo step by its name, as it reads after Undo and Redo. */
     steps: {
+      retryLayers: 'retry layers',
       add: 'add layer',
       edit: 'edit',
       move: 'move',
@@ -840,7 +782,8 @@ export const en = {
       backToDesigns: 'Back to designs',
       /** Over the stage while a design opens, and when it cannot be opened. */
       opening: {
-        flying: 'Flying your design in',
+        named: 'Opening {name}',
+        plain: 'Opening your design',
         outOfReach: 'This design is out of reach',
         offline: { title: "Can't reach Dazbee", line: 'You may be offline. Check your connection, then try again.' },
       },
@@ -1612,6 +1555,8 @@ export const en = {
     },
     layersPanel: {
       tree: 'Layers of {frame}',
+      /** The frame stepper's place of the shown frame on its page, after its size. */
+      place: '{n} of {total}',
       empty: { title: 'This frame is empty', line: 'Draw a shape or add text to start.' },
       /** The frame stepper: the row at the panel's top naming the frame whose layers it lists. */
       stepper: 'Frame shown',
@@ -1913,9 +1858,6 @@ export const en = {
       ungroup: 'Ungroup',
       duplicate: 'Duplicate',
       deleteWithFrames: 'Delete section and frames',
-      /** A brief's section: opens the brief box filled with its brief, to run it changed as a new section. */
-      editBrief: 'Edit brief',
-      makeAllEditable: 'Make all editable',
       nameOf: 'Name of {name}',
       /** The Pages card's list of the shown page's sections, and each row's name for a screen reader. */
       list: 'Sections',

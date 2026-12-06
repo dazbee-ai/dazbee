@@ -415,6 +415,11 @@ function nextTakeSpot(
     right = Math.max(right, ref.x + ref.width)
     any = true
   }
+  for (const note of Object.values(content.notes)) {
+    if ((note.pageId ?? fallbackPageId) !== pageId) continue
+    right = Math.max(right, note.x + note.width)
+    any = true
+  }
   return { x: any ? right + FRAME_GAP : 0, y: 0 }
 }
 

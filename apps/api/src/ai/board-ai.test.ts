@@ -393,4 +393,30 @@ describe('board AI flow and make-editable layering', () => {
     expect(afterResize.content.takes.snap_9x16?.pageId).toBe('p2')
     expect(afterResize.content.sections.sec_snap_sizes?.pageId).toBe('p2')
   })
+
+  it('places a new round to the right of the notes already on the page, so it covers none of them', async () => {
+    const team = await addTeam()
+    const note = { x: 0, y: 0, width: 900, height: 700, order: 'a0', text: 'Keep me in sight', pageId: 'p1' }
+    const boardRes = await ask(team, team.editor, 'POST', '/boards', {
+      name: 'Notes first',
+      content: { sections: {}, takes: {}, refs: {}, notes: { n1: note }, connectors: {}, comments: {} },
+    })
+    const board = OpenedBoard.parse(boardRes.json)
+
+    const started = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'round',
+      sectionId: 'sec_new',
+      takeIds: ['t1', 't2', 't3', 't4'],
+      words: 'Harbour Coffee summer iced latte campaign',
+      pictures: [team.picture],
+      size: { width: 1080, height: 1080 },
+      mode: 'fast',
+    })
+    expect(started.status).toBe(201)
+
+    const after = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    const takes = Object.values(after.content.takes)
+    expect(takes).toHaveLength(4)
+    for (const take of takes) expect(take.x).toBeGreaterThan(note.x + note.width)
+  })
 })

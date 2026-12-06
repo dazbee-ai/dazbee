@@ -249,7 +249,7 @@ function styleSectionsOf({ kind, facts }: Selected): StyleSectionId[] {
     mask: facts.masks,
     colour: kind === 'text' || (shapesOrBoxes && !facts.lines),
     corners: (kind === 'photo' || kind === 'shape') && !facts.boxes && facts.ownShape === 'rect',
-    outline: kind === 'photo' || shapesOrBoxes,
+    outline: kind === 'text' || kind === 'photo' || shapesOrBoxes,
     transparency: true,
     effects: true,
   }

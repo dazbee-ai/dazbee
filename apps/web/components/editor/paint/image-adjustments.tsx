@@ -6,11 +6,10 @@ import type { Editor } from '@dazbee/editor'
 import { type ImageAdjust, ImageFilter, type ImagePaint } from '@dazbee/schema'
 
 import { PanelPart } from '@/components/editor/edit-panel/fields.tsx'
-import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
+import { clamp } from '@/components/editor/edit-panel/number-field.tsx'
+import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
 import type { P } from '@/components/editor/edit-panel/target.ts'
-import { TOUCH_GAP } from '@/components/ui/looks.ts'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
-import { cn } from '@/lib/cn.ts'
 import { tidy } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
@@ -42,18 +41,20 @@ export function ImageAdjustments({
   editor,
   p,
   paint,
+  showOpacity = true,
   onChange,
 }: {
   picture: string
   editor: Editor
   p: P
   paint: Adjustable
+  showOpacity?: boolean
   onChange: ChangeImage
 }) {
   return (
     <>
       <FilterTiles picture={picture} p={p} paint={paint} onChange={onChange} />
-      <AdjustFields editor={editor} p={p} paint={paint} onChange={onChange} />
+      <AdjustFields editor={editor} p={p} paint={paint} showOpacity={showOpacity} onChange={onChange} />
     </>
   )
 }
@@ -113,11 +114,13 @@ function AdjustFields({
   editor,
   p,
   paint,
+  showOpacity,
   onChange,
 }: {
   editor: Editor
   p: P
   paint: Adjustable
+  showOpacity: boolean
   onChange: ChangeImage
 }) {
   const setAdjust = (key: keyof ImageAdjust, to: (n: number) => number) =>
@@ -127,32 +130,37 @@ function AdjustFields({
     })
   return (
     <PanelPart id="adjust-card" title={p.adjustTitle}>
-      <div className={cn('grid gap-1.5', TOUCH_GAP)}>
+      <div className="flex flex-col gap-1.5">
         {ADJUSTMENTS.map((key) => (
-          <NumberField
+          <SliderField
             key={key}
             label={p.adjust[key]}
             name={p.adjust[key]}
             value={paint.adjust?.[key] ?? 0}
             min={-100}
             max={100}
+            centered
+            plainValue
             editor={editor}
             onSet={(v) => setAdjust(key, () => v)}
             onEach={(change) => setAdjust(key, change)}
           />
         ))}
-        <NumberField
-          label={p.imageOpacity}
-          unit="%"
-          name={p.imageOpacity}
-          value={paint.opacity}
-          scale={100}
-          min={0}
-          max={1}
-          editor={editor}
-          onSet={(v) => onChange(() => ({ opacity: tidy(v) }))}
-          onEach={(change) => onChange((now) => ({ opacity: tidy(clamp(change(now.opacity), 0, 1)) }))}
-        />
+        {showOpacity && (
+          <SliderField
+            label={p.imageOpacity}
+            name={p.imageOpacity}
+            value={paint.opacity}
+            scale={100}
+            min={0}
+            max={1}
+            unit="%"
+            plainValue
+            editor={editor}
+            onSet={(v) => onChange(() => ({ opacity: tidy(v) }))}
+            onEach={(change) => onChange((now) => ({ opacity: tidy(clamp(change(now.opacity), 0, 1)) }))}
+          />
+        )}
       </div>
     </PanelPart>
   )

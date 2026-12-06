@@ -1,28 +1,24 @@
 'use client'
 
-// The pill at the top of the stage while the hidden layers show: it says so, and Hide them stops
-// showing them, leaving them hidden. It sits under the islands, between the open flyout and the edit
-// panel's place, and gives way to a phone's sheet that reaches up to it.
+// The pill at the top of the stage while hidden layers are shown: an open eye icon, "Hidden layers
+// shown", and a soft "Hide them" pill button.
 import { useLayoutEffect, useRef, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
 
-import { Button } from '@/components/ui/button.tsx'
-import { EyeSlashIcon } from '@/components/ui/icons.tsx'
-import { TOUCH_FIELD } from '@/components/ui/looks.ts'
+import { EyeIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, TOUCH_FIELD } from '@/components/ui/looks.ts'
 import { sheetTopIn, useSheetTop } from '@/components/ui/sheet-top.ts'
+import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { dirOf } from '@/lib/i18n/index.ts'
 
 import { useEditState } from './edit-store.ts'
 import { useHiddenShown } from './editor-hooks.ts'
 import type { ChromeInsets } from './stage-insets.ts'
-import { TOAST } from './styles.ts'
 
-/** The pill's height, and the room it keeps from a sheet below it, in pixels. */
 const PILL_ROOM = 56
 
-/** The pill while the editor's stage shows the hidden layers; `insets`, the stage's edges the chrome covers. */
 export function HiddenShownPill({ editor, insets }: { editor: Editor; insets: ChromeInsets | null }) {
   const t = useMessages().editor.view
   const rtl = dirOf(useLocale()) === 'rtl'
@@ -31,7 +27,6 @@ export function HiddenShownPill({ editor, insets }: { editor: Editor; insets: Ch
   const row = useRef<HTMLDivElement>(null)
   const sheetTop = useSheetTop()
   const [underSheet, setUnderSheet] = useState(false)
-  // Measured once the pill is on the page, and again as a sheet opens, grows or closes.
   useLayoutEffect(() => {
     const sheet = shown && row.current ? sheetTopIn(row.current) : null
     setUnderSheet(sheet !== null && sheet < PILL_ROOM)
@@ -49,19 +44,24 @@ export function HiddenShownPill({ editor, insets }: { editor: Editor; insets: Ch
         visibility: underSheet ? 'hidden' : undefined,
       }}
     >
-      <div role="status" data-testid="hidden-shown" className={TOAST}>
-        <EyeSlashIcon size={14} aria-hidden className="shrink-0 text-subtle" />
-        <span>{t.hiddenShown}</span>
-        <span aria-hidden className="text-subtle">
-          ·
-        </span>
-        <Button
-          variant="ghost"
-          className={`h-7 ${TOUCH_FIELD} shrink-0 px-2.5 text-tiny font-semibold text-accent-text`}
+      <div
+        role="status"
+        data-testid="hidden-shown"
+        className="pop-in pointer-events-auto flex h-9.5 items-center gap-2.5 rounded-full border border-line bg-bg ps-3.5 pe-1.5 text-small text-text shadow-panel"
+      >
+        <EyeIcon size={15} aria-hidden className="shrink-0 text-text" />
+        <span className="whitespace-nowrap">{t.hiddenShown}</span>
+        <button
+          type="button"
           onClick={() => editor.setHiddenShown(false)}
+          className={cn(
+            'inline-flex h-7 shrink-0 cursor-pointer items-center rounded-full bg-surface px-3 text-caption font-medium text-text hover:bg-hover',
+            TOUCH_FIELD,
+            FOCUS_RING,
+          )}
         >
           {t.hideHidden}
-        </Button>
+        </button>
       </div>
     </div>
   )

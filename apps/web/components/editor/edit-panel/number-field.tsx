@@ -82,6 +82,7 @@ export function NumberField({
   max: most,
   fillRange,
   line = true,
+  showFill = true,
   scale = 1,
   unit = '',
   placeholder,
@@ -107,6 +108,8 @@ export function NumberField({
   fillRange?: readonly [number, number]
   /** Whether a line marks the value at the fill's end; a field too narrow for it beside its digits has none. */
   line?: boolean
+  /** Whether the field paints an inline progress wash behind the digits. */
+  showFill?: boolean
   /** Shown as the value times this, such as 100 for a percentage. */
   scale?: number
   /** Shown after the value: %, ° or px. */
@@ -158,7 +161,7 @@ export function NumberField({
   const hasEnds =
     least !== undefined && most !== undefined && Number.isFinite(least) && Number.isFinite(most) && most > least
   const range = fillRange ?? (least !== undefined && most !== undefined ? ([least, most] as const) : undefined)
-  const fill = fillOf(value, range)
+  const fill = showFill ? fillOf(value, range) : { from: 0, width: 0, at: null }
   const entry = useNumberInput({
     editor,
     scrub: {

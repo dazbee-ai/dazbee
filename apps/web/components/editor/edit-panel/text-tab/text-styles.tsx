@@ -54,9 +54,12 @@ export function TextStyles({ target }: { target: Target }) {
             disabled={disabled}
             onClick={onToggle}
             data-testid={`text-${id}`}
-            className={cn(BAR_TOGGLE, 'h-8 border border-line aria-pressed:border-text max-sm:h-[44px]')}
+            className={cn(
+              BAR_TOGGLE,
+              'h-8 rounded-[0.625rem] border border-line bg-bg text-text aria-pressed:border-text aria-pressed:bg-surface max-sm:h-[44px]',
+            )}
           >
-            <Icon size={16} weight="bold" aria-hidden />
+            <Icon size={15} weight="bold" aria-hidden />
           </button>
         )
       })}

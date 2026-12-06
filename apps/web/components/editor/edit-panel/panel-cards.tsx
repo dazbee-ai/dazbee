@@ -30,6 +30,7 @@ import {
 import { TEXT_SECTIONS } from '@/components/editor/edit-panel/text-tab/text-tab.tsx'
 import {
   FONT_CHOOSER,
+  OUTLINE_PANEL,
   panelFor,
   selectionPanelShows,
   useEditState,
@@ -44,6 +45,7 @@ import { format, type Messages } from '@/lib/i18n/index.ts'
 
 import { closePanel, PanelFrame, SelectionPanel } from './edit-panel.tsx'
 import { LayoutSection } from './layout-section.tsx'
+import { StrokePanel } from './outline-panel.tsx'
 import { CombineSection, CombineShapesSection, ShapeSection } from './shape-sections.tsx'
 import { usePressWatch, useSheetClear } from './sheet-clear.ts'
 import { useEditSheet } from './sheet-heights.ts'
@@ -103,6 +105,8 @@ export function EditPanel({ editor, workspaceId, brandId }: { editor: Editor; wo
   const { target, design } = selected
   if (open === FONT_CHOOSER)
     return <FontPanel target={target} design={design} workspaceId={workspaceId} brandId={brandId} />
+  if (open === OUTLINE_PANEL)
+    return <OutlinePanel target={target} design={design} workspaceId={workspaceId} brandId={brandId} />
   const facts = factsOf(target, design)
   const layout = panelOf({ kind: kindOf(target), facts, several: target.ids.length > 1, viewOnly })
   if (!selectionPanelShows(open, layout.switcherTabs.length > 0)) return null
@@ -169,6 +173,17 @@ function FontPanel({ target, workspaceId, brandId }: PanelProps) {
           refresh={refresh}
           onDone={() => closePanel(FONT_CHOOSER, true)}
         />
+      </ViewOnlyFieldset>
+    </PanelFrame>
+  )
+}
+
+function OutlinePanel(props: PanelProps) {
+  const { bar, editPanel } = useMessages().editor
+  return (
+    <PanelFrame id={OUTLINE_PANEL} title={bar.panels.outline} back={editPanel.backToStyle}>
+      <ViewOnlyFieldset>
+        <StrokePanel {...props} />
       </ViewOnlyFieldset>
     </PanelFrame>
   )

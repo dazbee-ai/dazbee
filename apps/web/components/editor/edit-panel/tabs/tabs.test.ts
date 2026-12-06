@@ -421,8 +421,8 @@ describe('panelOf', () => {
 describe('panelOf’s Style', () => {
   // One case per line of the spec's Style table, then a mask's and a rectangle's own lines.
   it.each([
-    ['a text', of('text'), ['colour', 'transparency', 'effects']],
-    ['a masking text', of('text', { masks: true }), ['mask', 'colour', 'transparency', 'effects']],
+    ['a text', of('text'), ['colour', 'outline', 'transparency', 'effects']],
+    ['a masking text', of('text', { masks: true }), ['mask', 'colour', 'outline', 'transparency', 'effects']],
     ['a photo in a rectangle', of('photo', { ownShape: 'rect' }), ['corners', 'outline', 'transparency', 'effects']],
     ['a photo in an ellipse', of('photo'), ['outline', 'transparency', 'effects']],
     ['a photo in a box', of('photo', { boxes: true }), ['outline', 'transparency', 'effects']],

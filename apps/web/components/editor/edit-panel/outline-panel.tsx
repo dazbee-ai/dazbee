@@ -1,26 +1,31 @@
 'use client'
 
-// The Outline panel: the strokes' look and width, then under Outlines each stroke's paint, width,
-// place, dashes, ends and corners.
+// The Outline section (in Style) and the < Outline sub-panel (in the edit panel's own place):
+// supports both text outlines (`style.outline` with Over/Under) and shape/box/photo strokes
+// (`strokes` with None/Solid/Dashed, colour, width slider, align, dashes, and Add another).
+import * as Popover from '@radix-ui/react-popover'
 import { useState } from 'react'
 
-import { type Editor } from '@dazbee/editor'
-import { type Paint } from '@dazbee/schema'
+import { alphaOf, type Paint, type TextStyle } from '@dazbee/schema'
 
-import { PaintRow } from '@/components/editor/paint/paint-stack.tsx'
+import { useBesidePanel } from '@/components/editor/beside-panel.ts'
+import { OUTLINE_PANEL, setOpen } from '@/components/editor/edit-store.ts'
+import { PaintEditor, PaintRow, PaintSwatch } from '@/components/editor/paint/paint-stack.tsx'
+import { usePopoverFocus } from '@/components/editor/popover-focus.tsx'
 import { ListBody } from '@/components/editor/reorder-list.tsx'
-import { FIELD, ICON_CHIP, KNOBS, PANEL_PART } from '@/components/editor/styles.ts'
-import { TOUCH_GAP } from '@/components/ui/looks.ts'
-import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
+import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
+import { PlusIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
-import { LIMITS } from '@/lib/editor/limits.ts'
+import { hexOf } from '@/lib/colour.ts'
 import { tidy } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
-import { Choice, PanelPart } from './fields.tsx'
-import { clamp, NumberField } from './number-field.tsx'
-import { type P, type PanelProps, set, shared, type Target } from './target.ts'
+import { Choice, Segments } from './fields.tsx'
+import { clamp } from './number-field.tsx'
+import { SliderField } from './slider-field.tsx'
+import { kindOf, type PanelProps, set, shared, type Style, type Target } from './target.ts'
 
 type Stroke = {
   paint: Paint
@@ -32,25 +37,16 @@ type Stroke = {
   join?: 'miter' | 'round' | 'bevel'
 }
 
+type TextOutline = NonNullable<TextStyle['outline']>
 type StrokeLook = 'none' | 'solid' | 'dashed'
 
-const NEW_STROKE = { paint: { type: 'solid', color: '#1A1420FF' } as Paint, width: 2, align: 'center' as const }
-
-const STROKE_LOOKS: StrokeLook[] = ['none', 'solid', 'dashed']
-
-/** How each of the Outline panel's tiles draws its stroke: a faint square for none, a solid or a dashed one. */
-/** Each look's icon: a small square drawn with no outline, a solid one or a dashed one. */
-const STROKE_FACE: Record<StrokeLook, string> = {
-  none: 'border-[1.5px] border-line-strong',
-  solid: 'border-2 border-current',
-  dashed: 'border-2 border-dashed border-current',
-}
-
+const NEW_STROKE: Stroke = { paint: { type: 'solid', color: '#1B1E1CFF' }, width: 2, align: 'center' }
+const NEW_TEXT_OUTLINE: TextOutline = { width: 2, color: '#1B1E1CFF' }
 const DASHES = [8, 4]
+const STROKE_LOOKS: readonly StrokeLook[] = ['none', 'solid', 'dashed']
 
 const dashed = (stroke: Stroke) => (stroke.dashes?.length ?? 0) > 0
 
-/** A stroke drawn solid: its dashes and their offset gone. */
 function solidOf(stroke: Stroke): Stroke {
   const next = { ...stroke }
   delete next.dashes
@@ -58,24 +54,253 @@ function solidOf(stroke: Stroke): Stroke {
   return next
 }
 
-/** Dash and gap lengths as typed, "8 4", or null when they aren't a pattern; nothing typed is solid. */
-function parseDashes(text: string): number[] | null {
-  const parts = text.split(/[\s,]+/).filter(Boolean)
-  const lengths = parts.map((part) => Number.parseFloat(part))
-  if (lengths.some((n) => !Number.isFinite(n) || n < 0 || n > LIMITS.any)) return null
-  if (lengths.length > 0 && !lengths.some((n) => n > 0)) return null
-  return lengths.map(tidy)
+/** Adds a default outline if none is set yet, then opens the `< Outline` sub-panel. */
+export function openOutlinePanel(target: Target) {
+  if (kindOf(target) === 'text') {
+    const hasOutline = target.props.some(
+      (pr) => (((pr.style as Style).outline as TextOutline | undefined)?.width ?? 0) > 0,
+    )
+    if (!hasOutline) {
+      set(target, (now) => ({ style: { ...(now.style as Style), outline: NEW_TEXT_OUTLINE } }))
+    }
+  } else {
+    const hasStroke = target.props.some((pr) => ((pr.strokes ?? []) as Stroke[]).length > 0)
+    if (!hasStroke) {
+      set(target, () => ({ strokes: [NEW_STROKE] }))
+    }
+  }
+  setOpen(OUTLINE_PANEL)
 }
 
-/**
- * The Outline panel: the strokes' look as three tiles, none, solid or dashed, and the width of every
- * stroke, then each stroke's own settings under Outlines. Picking solid or dashed gives a layer
- * without a stroke a new one.
- */
+/** Compact summary row inside Style's Outline section; clicking opens `< Outline`. */
+export function OutlineSummary({ target, workspaceId, brandId }: PanelProps) {
+  const t = useMessages().editor
+  const isText = kindOf(target) === 'text'
+  if (isText) {
+    const first = (target.props[0].style as Style).outline as TextOutline | undefined
+    if (!first || first.width <= 0) return null
+    const paint: Paint = { type: 'solid', color: first.color }
+    const hex = hexOf(first.color).replace(/^#/, '').toUpperCase()
+    return (
+      <button
+        type="button"
+        data-opens={OUTLINE_PANEL}
+        data-testid="outline-row"
+        onClick={() => setOpen(OUTLINE_PANEL)}
+        className={cn(
+          'flex h-9 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] border border-line bg-bg px-3 text-small font-medium text-text hover:border-line-strong',
+          FOCUS_RING,
+        )}
+      >
+        <PaintSwatch paint={paint} workspaceId={workspaceId} brandId={brandId} className="size-5 shrink-0" />
+        <span className="min-w-0 flex-1 truncate text-start font-mono">{hex}</span>
+        <span className="shrink-0 font-mono text-caption text-muted tabular-nums">{tidy(first.width)}</span>
+      </button>
+    )
+  }
+
+  const strokes = (target.props[0].strokes ?? []) as Stroke[]
+  const first = strokes[0]
+  if (!first) return null
+  const label =
+    first.paint.type === 'solid'
+      ? hexOf(first.paint.color).replace(/^#/, '').toUpperCase()
+      : t.props.paintShort[first.paint.type]
+  return (
+    <button
+      type="button"
+      data-opens={OUTLINE_PANEL}
+      data-testid="outline-row"
+      onClick={() => setOpen(OUTLINE_PANEL)}
+      className={cn(
+        'flex h-9 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] border border-line bg-bg px-3 text-small font-medium text-text hover:border-line-strong',
+        FOCUS_RING,
+      )}
+    >
+      <PaintSwatch paint={first.paint} workspaceId={workspaceId} brandId={brandId} className="size-5 shrink-0" />
+      <span className={cn('min-w-0 flex-1 truncate text-start', first.paint.type === 'solid' && 'font-mono')}>
+        {label}
+      </span>
+      <span className="shrink-0 font-mono text-caption text-muted tabular-nums">{tidy(first.width)}</span>
+    </button>
+  )
+}
+
+/** The `< Outline` sub-panel rendered in the edit panel's own place. */
 export function StrokePanel({ target, workspaceId, brandId }: PanelProps) {
-  const t = useMessages()
-  const p = t.editor.props
-  const b = t.editor.bar
+  if (kindOf(target) === 'text') {
+    return <TextOutlineSubPanel target={target} workspaceId={workspaceId} brandId={brandId} />
+  }
+  return <ShapeOutlineSubPanel target={target} workspaceId={workspaceId} brandId={brandId} />
+}
+
+function TextOutlineSubPanel({
+  target,
+  workspaceId,
+  brandId,
+}: {
+  target: Target
+  workspaceId: string
+  brandId: string
+}) {
+  const t = useMessages().editor
+  const b = t.bar.strokeLook
+  const p = t.props
+  const [open, setPickerOpen] = useState(false)
+  const beside = useBesidePanel()
+  const focus = usePopoverFocus()
+
+  const outlines = target.props.map((pr) => (pr.style as Style).outline as TextOutline | undefined)
+  const first = outlines[0]
+  const look: StrokeLook | 'mixed' = outlines.every((o) => !o || o.width <= 0)
+    ? 'none'
+    : outlines.every((o) => o && o.width > 0)
+      ? 'solid'
+      : 'mixed'
+
+  const writeOutline = (to: (now: TextOutline | undefined) => TextOutline | undefined) =>
+    set(target, (now) => ({
+      style: { ...(now.style as Style), outline: to((now.style as Style).outline as TextOutline | undefined) },
+    }))
+
+  const activePaint: Paint = { type: 'solid', color: first?.color ?? NEW_TEXT_OUTLINE.color }
+  const hex = hexOf(activePaint.color).replace(/^#/, '').toUpperCase()
+  const opacityPct = `${Math.round(alphaOf(activePaint.color) * 100)}%`
+  const drawn = shared(outlines.map((o) => (o?.under ? 'under' : 'over'))) as 'over' | 'under' | 'mixed'
+  const width = shared(outlines.map((o) => o?.width ?? 0))
+
+  return (
+    <div className="flex flex-col gap-3.5" data-testid="outline-panel">
+      <Segments
+        name={b.title}
+        value={look}
+        options={STROKE_LOOKS}
+        labels={{ none: b.none, solid: b.solid, dashed: b.dashed }}
+        offChoices={['dashed']}
+        onSet={(next) => {
+          if (next === 'none') writeOutline(() => undefined)
+          else writeOutline((now) => (now && now.width > 0 ? now : NEW_TEXT_OUTLINE))
+        }}
+      />
+
+      {look !== 'none' && (
+        <>
+          <Popover.Root
+            open={open}
+            onOpenChange={(next) => {
+              if (next) beside.measure(focus.button.current)
+              setPickerOpen(next)
+            }}
+          >
+            <Popover.Trigger asChild>
+              <button
+                ref={focus.button}
+                type="button"
+                aria-label={format(p.strokeColour, { n: 1 })}
+                data-testid="outline-colour"
+                className={cn(
+                  'flex h-9 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] border bg-bg px-3 text-small font-medium text-text hover:border-line-strong',
+                  FOCUS_RING,
+                  open ? 'border-transparent outline-[1.5px] outline-accent' : 'border-line',
+                )}
+              >
+                <PaintSwatch
+                  paint={activePaint}
+                  workspaceId={workspaceId}
+                  brandId={brandId}
+                  className="size-5 shrink-0"
+                />
+                <span className="min-w-0 flex-1 truncate text-start font-mono">{hex}</span>
+                <span className="shrink-0 font-mono text-caption text-muted tabular-nums">{opacityPct}</span>
+              </button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                side={beside.side}
+                align="start"
+                sideOffset={beside.sideOffset}
+                collisionPadding={12}
+                aria-label={format(p.strokeColour, { n: 1 })}
+                {...focus.content}
+                className={cn(POPOVER, 'w-80 rounded-2xl border-line-strong bg-bg shadow-panel')}
+              >
+                {focus.back}
+                <ViewOnlyFieldset>
+                  <PaintEditor
+                    paint={activePaint}
+                    workspaceId={workspaceId}
+                    brandId={brandId}
+                    editor={target.editor}
+                    p={p}
+                    onSet={(to) =>
+                      writeOutline((now) => {
+                        const cur = now ?? NEW_TEXT_OUTLINE
+                        const next = to({ type: 'solid', color: cur.color })
+                        return next.type === 'solid' ? { ...cur, color: next.color } : cur
+                      })
+                    }
+                  />
+                </ViewOnlyFieldset>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+
+          <SliderField
+            label={b.width}
+            name={b.widthName}
+            value={width}
+            min={0.5}
+            max={24}
+            step={0.5}
+            editor={target.editor}
+            onSet={(v) => writeOutline((now) => ({ ...(now ?? NEW_TEXT_OUTLINE), width: tidy(clamp(v, 0.5, 24)) }))}
+            onEach={(change) =>
+              writeOutline((now) => {
+                const cur = now ?? NEW_TEXT_OUTLINE
+                return { ...cur, width: tidy(clamp(change(cur.width), 0.5, 24)) }
+              })
+            }
+          />
+
+          <div className="flex items-center gap-2">
+            <span className="w-[4.25rem] shrink-0 text-caption text-muted">{b.drawn}</span>
+            <div className="min-w-0 flex-1">
+              <Segments
+                name={b.drawn}
+                value={drawn}
+                options={['over', 'under'] as const}
+                labels={{ over: b.over, under: b.under }}
+                onSet={(place) =>
+                  writeOutline((now) => {
+                    const cur = now ?? NEW_TEXT_OUTLINE
+                    return place === 'under' ? { ...cur, under: true } : { width: cur.width, color: cur.color }
+                  })
+                }
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function ShapeOutlineSubPanel({
+  target,
+  workspaceId,
+  brandId,
+}: {
+  target: Target
+  workspaceId: string
+  brandId: string
+}) {
+  const t = useMessages().editor
+  const b = t.bar.strokeLook
+  const p = t.props
+  const [open, setPickerOpen] = useState(false)
+  const beside = useBesidePanel()
+  const focus = usePopoverFocus()
+
   const lists = target.props.map((pr) => (pr.strokes ?? []) as Stroke[])
   const look: StrokeLook | 'mixed' = lists.every((l) => l.length === 0)
     ? 'none'
@@ -84,7 +309,8 @@ export function StrokePanel({ target, workspaceId, brandId }: PanelProps) {
       : lists.every((l) => l.length > 0 && !l.some(dashed))
         ? 'solid'
         : 'mixed'
-  const pick = (to: StrokeLook) =>
+
+  const pickLook = (to: StrokeLook) =>
     set(target, (now) => {
       const strokes = (now.strokes ?? []) as Stroke[]
       if (to === 'none') return { strokes: [] }
@@ -95,7 +321,10 @@ export function StrokePanel({ target, workspaceId, brandId }: PanelProps) {
         ),
       }
     })
+
+  const first = lists[0]?.[0] ?? NEW_STROKE
   const widths = shared(lists.flatMap((l) => l.map((stroke) => stroke.width)))
+  const aligns = shared(lists.flatMap((l) => l.map((stroke) => stroke.align)))
   const setWidths = (to: (now: number) => number) =>
     set(target, (now) => ({
       strokes: ((now.strokes ?? []) as Stroke[]).map((stroke) => ({
@@ -103,194 +332,153 @@ export function StrokePanel({ target, workspaceId, brandId }: PanelProps) {
         width: tidy(clamp(to(stroke.width), 0.5)),
       })),
     }))
+  const setFirstPaint = (to: (now: Paint) => Paint) =>
+    set(target, (now) => {
+      const strokes = (now.strokes ?? []) as Stroke[]
+      if (strokes.length === 0) return { strokes: [{ ...NEW_STROKE, paint: to(NEW_STROKE.paint) }] }
+      return { strokes: strokes.map((s, i) => (i === 0 ? { ...s, paint: to(s.paint) } : s)) }
+    })
+
+  const paintLabel =
+    first.paint.type === 'solid'
+      ? hexOf(first.paint.color).replace(/^#/, '').toUpperCase()
+      : p.paintShort[first.paint.type]
+  const opacityPct = `${Math.round((first.paint.type === 'solid' ? alphaOf(first.paint.color) : (first.paint.opacity ?? 1)) * 100)}%`
+
   return (
-    <>
-      <PanelPart id="stroke-look" title={b.strokeLook.title}>
-        <RadioGroup
-          label={b.strokeLook.title}
-          options={STROKE_LOOKS}
-          value={look}
-          onPick={pick}
-          className={cn('grid grid-cols-3 gap-1', TOUCH_GAP)}
-        >
-          {STROKE_LOOKS.map((to) => (
-            <Radio key={to} value={to} data-value={to} className={ICON_CHIP}>
-              <span aria-hidden className={cn('size-3.5 shrink-0 rounded-[0.1875rem]', STROKE_FACE[to])} />
-              <span className="min-w-0 truncate">{b.strokeLook[to]}</span>
-            </Radio>
-          ))}
-        </RadioGroup>
-        {look !== 'none' && (
-          <NumberField
-            label={b.strokeLook.width}
-            name={b.strokeLook.widthName}
+    <div className="flex flex-col gap-3.5" data-testid="outline-panel">
+      <Segments
+        name={b.title}
+        value={look}
+        options={STROKE_LOOKS}
+        labels={{ none: b.none, solid: b.solid, dashed: b.dashed }}
+        onSet={pickLook}
+      />
+
+      {look !== 'none' && (
+        <>
+          <Popover.Root
+            open={open}
+            onOpenChange={(next) => {
+              if (next) beside.measure(focus.button.current)
+              setPickerOpen(next)
+            }}
+          >
+            <Popover.Trigger asChild>
+              <button
+                ref={focus.button}
+                type="button"
+                aria-label={format(p.strokeColour, { n: 1 })}
+                data-testid="outline-colour"
+                className={cn(
+                  'flex h-9 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] border bg-bg px-3 text-small font-medium text-text hover:border-line-strong',
+                  FOCUS_RING,
+                  open ? 'border-transparent outline-[1.5px] outline-accent' : 'border-line',
+                )}
+              >
+                <PaintSwatch
+                  paint={first.paint}
+                  workspaceId={workspaceId}
+                  brandId={brandId}
+                  className="size-5 shrink-0"
+                />
+                <span className={cn('min-w-0 flex-1 truncate text-start', first.paint.type === 'solid' && 'font-mono')}>
+                  {paintLabel}
+                </span>
+                <span className="shrink-0 font-mono text-caption text-muted tabular-nums">{opacityPct}</span>
+              </button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                side={beside.side}
+                align="start"
+                sideOffset={beside.sideOffset}
+                collisionPadding={12}
+                aria-label={format(p.strokeColour, { n: 1 })}
+                {...focus.content}
+                className={cn(POPOVER, 'w-80 rounded-2xl border-line-strong bg-bg shadow-panel')}
+              >
+                {focus.back}
+                <ViewOnlyFieldset>
+                  <PaintEditor
+                    paint={first.paint}
+                    workspaceId={workspaceId}
+                    brandId={brandId}
+                    editor={target.editor}
+                    p={p}
+                    onSet={setFirstPaint}
+                  />
+                </ViewOnlyFieldset>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
+
+          <SliderField
+            label={b.width}
+            name={b.widthName}
             value={widths}
             min={0.5}
+            max={24}
             step={0.5}
-            fillRange={[0, 24]}
             editor={target.editor}
             onSet={(v) => setWidths(() => v)}
             onEach={(change) => setWidths(change)}
           />
-        )}
-      </PanelPart>
-      <div className={PANEL_PART} data-testid="stroke-card">
-        <StrokeBody target={target} workspaceId={workspaceId} brandId={brandId} p={p} title={b.strokeLook.outlines} />
-      </div>
-    </>
-  )
-}
 
-/**
- * The strokes, each with its paint, width, place, dashes, ends and corners, under a heading with +.
- */
-function StrokeBody({
-  target,
-  workspaceId,
-  brandId,
-  p,
-  title,
-}: {
-  target: Target
-  workspaceId: string
-  brandId: string
-  p: P
-  title: string
-}) {
-  return (
-    <ListBody<Stroke>
-      title={title}
-      p={p}
-      target={target}
-      field="strokes"
-      fresh={NEW_STROKE}
-      topFirst
-      item={p.stroke}
-      testId="stroke-list"
-      render={(stroke, n, change) => (
-        <StrokeRow
-          stroke={stroke}
-          place={n}
-          workspaceId={workspaceId}
-          brandId={brandId}
-          p={p}
-          editor={target.editor}
-          onSet={change}
-        />
+          <div className="flex items-center gap-2">
+            <span className="w-[4.25rem] shrink-0 text-caption text-muted">{b.position}</span>
+            <div className="min-w-0 flex-1">
+              <Choice
+                name={format(p.strokeAlign, { n: 1 })}
+                value={aligns}
+                options={['inside', 'center', 'outside'] as const}
+                labels={p.aligns}
+                onSet={(align) =>
+                  set(target, (now) => ({
+                    strokes: ((now.strokes ?? []) as Stroke[]).map((s) => ({ ...s, align })),
+                  }))
+                }
+              />
+            </div>
+          </div>
+
+          <div className="border-t border-line pt-3">
+            {lists[0] && lists[0].length > 1 ? (
+              <ListBody<Stroke>
+                title={b.outlines}
+                p={p}
+                target={target}
+                field="strokes"
+                fresh={NEW_STROKE}
+                topFirst
+                item={p.stroke}
+                testId="stroke-list"
+                render={(stroke, n, change) => (
+                  <PaintRow
+                    paint={stroke.paint}
+                    name={format(p.strokeColour, { n })}
+                    workspaceId={workspaceId}
+                    brandId={brandId}
+                    editor={target.editor}
+                    p={p}
+                    onSet={(to) => change((now) => ({ ...now, paint: to(now.paint) }))}
+                  />
+                )}
+              />
+            ) : (
+              <button
+                type="button"
+                data-testid="add-outline"
+                onClick={() => set(target, (now) => ({ strokes: [...((now.strokes ?? []) as Stroke[]), NEW_STROKE] }))}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-caption font-medium text-muted hover:text-text"
+              >
+                <PlusIcon size={14} aria-hidden />
+                {t.bar.addAnother}
+              </button>
+            )}
+          </div>
+        </>
       )}
-    />
-  )
-}
-
-/** One stroke: its colour, width and position, then its dashes and the look of its ends and corners (#152). */
-function StrokeRow({
-  stroke,
-  place,
-  workspaceId,
-  brandId,
-  p,
-  editor,
-  onSet,
-}: {
-  stroke: Stroke
-  place: number
-  workspaceId: string
-  brandId: string
-  p: P
-  editor: Editor
-  onSet: (to: (now: Stroke) => Stroke) => void
-}) {
-  const n = { n: place }
-  return (
-    <div className={cn('flex min-w-0 flex-1 flex-col gap-1', TOUCH_GAP)}>
-      <PaintRow
-        paint={stroke.paint}
-        name={format(p.strokeColour, n)}
-        workspaceId={workspaceId}
-        brandId={brandId}
-        editor={editor}
-        p={p}
-        onSet={(to) => onSet((now) => ({ ...now, paint: to(now.paint) }))}
-      />
-      <div className={KNOBS}>
-        <NumberField
-          label="W"
-          name={format(p.strokeWidth, n)}
-          value={stroke.width}
-          min={0.5}
-          step={0.5}
-          editor={editor}
-          onSet={(width) => onSet((now) => ({ ...now, width }))}
-          onEach={(change) => onSet((now) => ({ ...now, width: tidy(clamp(change(now.width), 0.5)) }))}
-        />
-        <Choice
-          name={format(p.strokeAlign, n)}
-          value={stroke.align}
-          options={['inside', 'center', 'outside'] as const}
-          labels={p.aligns}
-          onSet={(align) => onSet((now) => ({ ...now, align }))}
-        />
-        <DashField
-          name={format(p.strokeDashes, n)}
-          value={stroke.dashes ?? []}
-          onSet={(dashes) => onSet((now) => ({ ...now, dashes }))}
-        />
-        <NumberField
-          label="⇥"
-          name={format(p.strokeDashOffset, n)}
-          value={stroke.dashOffset ?? 0}
-          editor={editor}
-          onSet={(dashOffset) => onSet((now) => ({ ...now, dashOffset }))}
-          onEach={(change) => onSet((now) => ({ ...now, dashOffset: tidy(change(now.dashOffset ?? 0)) }))}
-        />
-        <Choice
-          name={format(p.strokeCap, n)}
-          value={stroke.cap ?? 'butt'}
-          options={['butt', 'round', 'square'] as const}
-          labels={p.caps}
-          onSet={(cap) => onSet((now) => ({ ...now, cap }))}
-        />
-        <Choice
-          name={format(p.strokeJoin, n)}
-          value={stroke.join ?? 'miter'}
-          options={['miter', 'round', 'bevel'] as const}
-          labels={p.joins}
-          onSet={(join) => onSet((now) => ({ ...now, join }))}
-        />
-      </div>
     </div>
-  )
-}
-
-/** A stroke's dash pattern, typed as lengths: dash, gap, dash and so on. */
-function DashField({ name, value, onSet }: { name: string; value: number[]; onSet: (dashes: number[]) => void }) {
-  const t = useMessages()
-  const shown = value.join(' ')
-  const [draft, setDraft] = useState<string | null>(null)
-  const commit = (text: string) => {
-    setDraft(null)
-    const dashes = parseDashes(text)
-    if (dashes && dashes.join(' ') !== shown) onSet(dashes)
-  }
-  return (
-    <input
-      name="dashes"
-      aria-label={name}
-      title={t.editor.props.dashesHint}
-      value={draft ?? shown}
-      placeholder={t.editor.props.solid}
-      spellCheck={false}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={(event) => draft !== null && commit(event.target.value)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') commit(event.currentTarget.value)
-        else if (event.key === 'Escape') {
-          setDraft(null)
-          event.currentTarget.blur()
-        }
-        event.stopPropagation()
-      }}
-      className={FIELD}
-    />
   )
 }

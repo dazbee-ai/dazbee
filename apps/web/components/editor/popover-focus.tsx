@@ -33,6 +33,14 @@ export function usePopoverFocus() {
     onInteractOutside: () => {
       outside.current = true
     },
+    // Stop Escape from bubbling up React's portal tree to the edit panel (which deselects) or
+    // reaching window stage shortcuts while the popover itself closes.
+    onKeyDown: (event: { key: string; stopPropagation: () => void }) => {
+      if (event.key === 'Escape') event.stopPropagation()
+    },
+    onEscapeKeyDown: (event: KeyboardEvent) => {
+      event.stopPropagation()
+    },
     onCloseAutoFocus: (event: Event) => {
       if (!stageHasKeys(document.activeElement)) event.preventDefault()
     },

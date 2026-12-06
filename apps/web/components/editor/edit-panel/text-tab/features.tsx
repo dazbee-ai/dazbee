@@ -9,7 +9,8 @@
 import type { TextProps } from '@dazbee/schema'
 
 import { SwitchRow } from '@/components/editor/edit-panel/fields.tsx'
-import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
+import { clamp } from '@/components/editor/edit-panel/number-field.tsx'
+import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
 import { type P, set, shared, type Target, textStyle } from '@/components/editor/edit-panel/target.ts'
 import { useFontArrivals } from '@/components/editor/editor-hooks.ts'
 import { featureOn, shownFeatures, textWithFeature, turnedFeatures } from '@/lib/editor/font-features.ts'
@@ -65,13 +66,14 @@ export function RaiseField({ target }: { target: Target }) {
   const p = t.editor.props
   const value = target.range ? shared(target.range.map((style) => style.raise ?? 0)) : sharedRaise(target.props)
   return (
-    <NumberField
+    <SliderField
       label={p.raise}
       name={p.raise}
       value={value}
       unit="%"
       min={-LIMITS.raise}
       max={LIMITS.raise}
+      centered
       editor={target.editor}
       onSet={(v) => changeRaise(target, () => v)}
       onEach={(change) => changeRaise(target, change)}

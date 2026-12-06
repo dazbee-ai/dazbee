@@ -972,6 +972,8 @@ export const en = {
       fontIs: 'Font: {font}',
       /** The font chooser's back arrow, which returns to the Text switcher tab. */
       backToText: 'Back to Text',
+      /** The outline sub-panel's back arrow, which returns to the Style switcher tab. */
+      backToStyle: 'Back to Style',
       /** The label over Style's corner fields, under the Corners title. */
       radius: 'Radius',
       /** The header's lock while the layer is locked: the name of the button that unlocks it, and what a tab that may only view sees. */
@@ -1074,12 +1076,31 @@ export const en = {
       filters: 'Filters',
       addAnother: 'Add another',
       colourPanel: {
+        brand: 'Brand',
         brandKit: 'Brand kit',
         inDesign: 'In this design',
         /** The colours last picked or typed for the brand on this device. */
         recent: 'Recent',
         pick: 'Pick any colour or gradient',
         fills: 'Fills',
+        gradient: 'Gradient',
+        addToKit: 'Add to kit',
+        addedToKit: 'In kit',
+        colourArea: 'Colour saturation and brightness',
+        hue: 'Hue',
+        format: 'Colour format',
+        formats: { hex: 'Hex', rgb: 'RGB', hsl: 'HSL' },
+        contrastGood: '{name} text on this reads well',
+        contrastOk: '{name} text reads at large sizes',
+        contrastPoor: '{name} text is hard to read on this',
+        white: 'White',
+        ink: 'Ink',
+        stopsTitle: 'Stops',
+        addStop: 'Add',
+        reverseGradient: 'Reverse gradient',
+        angle: 'Angle',
+        stopsSummary: '{kind}, {n} stops',
+        chooseImage: 'Choose image',
       },
       strokeLook: {
         title: 'Look',
@@ -1089,6 +1110,10 @@ export const en = {
         width: 'Width',
         widthName: 'Outline width',
         outlines: 'Outlines',
+        drawn: 'Drawn',
+        over: 'Over',
+        under: 'Under',
+        position: 'Position',
       },
       placing: {
         lineUpFrame: 'Line up with the frame',
@@ -1108,6 +1133,7 @@ export const en = {
       bigger: 'Bigger',
       panels: {
         font: 'Font',
+        outline: 'Outline',
       },
     },
     /** The Select button's menu in the tool dock: Select and Hand, by `actions.toolSelect` and `actions.toolHand`. */
@@ -1476,7 +1502,7 @@ export const en = {
       textFit: 'Text fit',
       spacing: 'Spacing',
       boxMode: 'Box',
-      boxModes: { autoWidth: 'Auto width', autoHeight: 'Auto height', fixed: 'Fixed size' },
+      boxModes: { autoWidth: 'Auto width', autoHeight: 'Auto height', fixed: 'Fixed' },
       list: 'List',
       lists: { none: 'No list', bullet: 'Bullets', number: 'Numbers' },
       maxLines: 'Max lines',
@@ -1840,6 +1866,7 @@ export const en = {
       all: 'All fonts',
       categories: {
         label: 'Kinds of font',
+        all: 'All',
         'sans-serif': 'Sans',
         serif: 'Serif',
         display: 'Display',
@@ -1850,7 +1877,7 @@ export const en = {
         label: 'Script',
         any: 'Any script',
       },
-      upload: 'Upload a font (.ttf, .otf)',
+      upload: 'Upload a font',
       uploading: 'Uploading…',
       uploadFailed: 'Upload failed: {reason}',
       mixed: 'Mixed',

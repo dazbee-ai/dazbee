@@ -32,26 +32,20 @@ export function BackgroundSection({ editor, design, frameId, workspaceId, brandI
   const paint = (hex: string) => writeFills((now) => changeFill(now, boundFillIndex(now), paintColour(hex), NEW_FILL))
   const pickFill = (to: (now: Paint) => Paint) =>
     writeFills((now) => changeFill(now, showingFillIndex(now), to, NEW_FILL))
+  const top = fills[showingFillIndex(fills)] ?? NEW_FILL
   return (
     <>
       <ColourChoices
         editor={editor}
-        design={design}
         workspaceId={workspaceId}
         brandId={brandId}
         p={p}
         b={b}
         current={bound?.type === 'solid' ? bound.color : undefined}
+        activePaint={top}
         paint={paint}
         picker={
-          <PaintEditor
-            paint={fills[showingFillIndex(fills)] ?? NEW_FILL}
-            workspaceId={workspaceId}
-            brandId={brandId}
-            editor={editor}
-            p={p}
-            onSet={pickFill}
-          />
+          <PaintEditor paint={top} workspaceId={workspaceId} brandId={brandId} editor={editor} p={p} onSet={pickFill} />
         }
       />
       <PanelPart

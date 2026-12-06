@@ -67,8 +67,8 @@ export function ImagePickerButton({
           collisionPadding={12}
           aria-label={title}
           data-testid={`${testId}-picker`}
-          onKeyDown={(e) => e.stopPropagation()}
           {...focus.content}
+          onKeyDown={(e) => e.stopPropagation()}
           className={PANEL}
         >
           {focus.back}

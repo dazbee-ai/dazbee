@@ -1,8 +1,10 @@
 // The picked items on screen: each one's outline in the accent colour, the one picked item's corner
-// handles, and a picked picture's name above it, in full on up to 2 lines at the picked name's size.
+// handles, a picked picture's name above it, in full on up to 2 lines at the picked name's size, and
+// the snap lines of a move or resize.
 import type { Rect } from '@dazbee/schema'
 
 import { type BoardSectionBox, NAME_GAP, nameScreenSize, type PageItems, PICKED_NAME_SIZE } from '../board-layout.ts'
+import type { SnapLine } from '../board-snap.ts'
 import { hexColour } from '../board-text.ts'
 import { type DrawKit, screenRect, strokeRound } from './kit.ts'
 
@@ -66,4 +68,20 @@ function drawPickedName(kit: DrawKit, rect: Rect, title: string) {
   c.scale(name.scale, name.scale)
   text.draw(c, name.laid, 0, 0)
   c.restore()
+}
+
+/** Draws the lines a move or resize snapped to, thin in the accent colour, across the boxes that met them. */
+export function drawSnapLines(kit: DrawKit, lines: readonly SnapLine[]) {
+  if (lines.length === 0) return
+  const { c, camera, stroke, colours } = kit
+  stroke.setColor(colours.accent)
+  stroke.setStrokeWidth(1)
+  for (const line of lines) {
+    const along = (v: number) => (line.axis === 'x' ? v * camera.zoom + camera.y : v * camera.zoom + camera.x)
+    const at = line.axis === 'x' ? line.at * camera.zoom + camera.x : line.at * camera.zoom + camera.y
+    const from = along(line.from)
+    const to = along(line.to)
+    if (line.axis === 'x') c.drawLine(at, from, at, to, stroke)
+    else c.drawLine(from, at, to, at, stroke)
+  }
 }

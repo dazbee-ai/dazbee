@@ -1,17 +1,27 @@
 // Pure gesture state machine for the Board canvas (ADR-0026): handles pan, zoom, select, Shift
-// multi-select, marquee selection, item dragging with live preview deltas, connector creation, and
-// one-click creation for sticky notes, sections, and comment pins.
-import type { BoardContent, BoardPageId, Point, Rect } from '@dazbee/schema'
+// multi-select, marquee selection, item dragging with live preview deltas (snapped to the items
+// round them, Shift in a straight line, Alt to copy), resizing the one picked item from its corner
+// handles, connector creation, and one-click creation for sticky notes, sections, and comment pins.
+import { type BoardContent, type BoardPageId, boxAround, type Point, type Rect } from '@dazbee/schema'
 
-import { type Camera, toWorld, zoomAt } from '../canvas/camera.ts'
+import { type Camera, toWorld, type Viewport, visibleRect, zoomAt } from '../canvas/camera.ts'
+import type { Targets } from '../layers/snap.ts'
+import type { Handle } from '../layers/transform.ts'
 import {
   type BoardHit,
+  type BoardSectionBox,
   type BoardTool,
   hitTestBoard,
   itemsInMarquee,
   itemsOnPage,
+  type PageItems,
   sectionBoxes,
 } from './board-layout.ts'
+import { movableTargets } from './board-moves.ts'
+import { boardSnapTargets, cornerAt, resizeBoardBox, snapBoardMove, type SnapLine } from './board-snap.ts'
+
+/** A part of the board that resizes from its corner handles. */
+export type ResizablePart = 'picture' | 'note' | 'section'
 
 export type GestureMode =
   | { kind: 'idle' }
@@ -24,6 +34,25 @@ export type GestureMode =
       clickedId: string
       shiftKey: boolean
       moved: boolean
+      /** The move so far, snapped. */
+      dx: number
+      dy: number
+      /** Alt is held: the drop copies what moves. */
+      copy: boolean
+      /** The box round everything the drag moves, where it started. */
+      box: Rect
+      targets: Targets
+      snapLines: SnapLine[]
+    }
+  | {
+      kind: 'resize'
+      part: ResizablePart
+      id: string
+      handle: Handle
+      start: Rect
+      rect: Rect
+      targets: Targets
+      snapLines: SnapLine[]
     }
   | {
       kind: 'marquee'
@@ -39,20 +68,32 @@ export interface BoardPointerEvent {
   button: number
   shiftKey: boolean
   spaceKey: boolean
+  altKey?: boolean
+}
+
+/** The keys held as the pointer moves or lifts. */
+export interface HeldKeys {
+  shiftKey: boolean
+  altKey: boolean
 }
 
 export interface GestureCallbacks {
   content(): BoardContent
   pageId(): BoardPageId
   camera(): Camera
+  viewport(): Viewport
   tool(): BoardTool
   selected(): readonly string[]
   canEdit(): boolean
   setCamera(camera: Camera): void
   setSelected(ids: string[]): void
   setTool(tool: BoardTool): void
-  onDragPreview(ids: readonly string[], dx: number, dy: number): void
-  onDragCommit(ids: readonly string[], dx: number, dy: number): void
+  /** The picked items moving by `(dx, dy)`, or with `copy` a copy of them; no ids when the drag ends. */
+  onDragPreview(ids: readonly string[], dx: number, dy: number, copy: boolean): void
+  onDragCommit(ids: readonly string[], dx: number, dy: number, copy: boolean): void
+  /** An item resizing to `rect`; null when the resize ends. */
+  onResizePreview(part: ResizablePart, id: string, rect: Rect | null): void
+  onResizeCommit(part: ResizablePart, id: string, rect: Rect): void
   onCreateNote(world: Point): void
   onCreateSection(world: Point, selectedIds: readonly string[]): void
   onCreateConnector(fromId: string, toId: string): void
@@ -63,6 +104,7 @@ export interface GestureCallbacks {
 }
 
 const DRAG_THRESHOLD_WORLD = 3
+const NO_KEYS: HeldKeys = { shiftKey: false, altKey: false }
 
 export function createBoardGestures(cb: GestureCallbacks) {
   let mode: GestureMode = { kind: 'idle' }
@@ -125,6 +167,21 @@ export function createBoardGestures(cb: GestureCallbacks) {
       return
     }
 
+    // The one picked item's corner handle resizes it
+    const resizing = cb.canEdit() ? handleUnder(page, sections, cb.selected(), camera, event.screen) : null
+    if (resizing) {
+      const view = visibleRect(camera, cb.viewport())
+      mode = {
+        kind: 'resize',
+        ...resizing,
+        rect: resizing.start,
+        targets: boardSnapTargets(page, sections, new Set([resizing.id]), view),
+        snapLines: [],
+      }
+      cb.onGestureVisualChange()
+      return
+    }
+
     // Select / multi-select / drag / marquee
     if (hit) {
       const current = cb.selected()
@@ -140,6 +197,7 @@ export function createBoardGestures(cb: GestureCallbacks) {
       }
 
       if (cb.canEdit() && hit.kind !== 'connector' && nextSelected.length > 0) {
+        const moving = movableTargets(content, nextSelected)
         mode = {
           kind: 'drag',
           startWorld: world,
@@ -148,6 +206,17 @@ export function createBoardGestures(cb: GestureCallbacks) {
           clickedId: hit.id,
           shiftKey: event.shiftKey,
           moved: false,
+          dx: 0,
+          dy: 0,
+          copy: event.altKey === true,
+          box: boxAround(moving) ?? { x: world.x, y: world.y, width: 0, height: 0 },
+          targets: boardSnapTargets(
+            page,
+            sections,
+            new Set(moving.map((item) => item.id)),
+            visibleRect(camera, cb.viewport()),
+          ),
+          snapLines: [],
         }
         cb.onGestureVisualChange()
       }
@@ -167,7 +236,7 @@ export function createBoardGestures(cb: GestureCallbacks) {
     cb.onGestureVisualChange()
   }
 
-  function pointerMove(screen: Point): void {
+  function pointerMove(screen: Point, keys: HeldKeys = NO_KEYS): void {
     if (mode.kind === 'idle') return
     const camera = cb.camera()
 
@@ -182,11 +251,23 @@ export function createBoardGestures(cb: GestureCallbacks) {
 
     if (mode.kind === 'drag') {
       const world = toWorld(camera, screen)
-      const dx = world.x - mode.startWorld.x
-      const dy = world.y - mode.startWorld.y
-      const moved = mode.moved || Math.hypot(dx, dy) >= DRAG_THRESHOLD_WORLD / Math.max(camera.zoom, 0.1)
-      mode = { ...mode, currentWorld: world, moved }
-      if (moved) cb.onDragPreview(mode.ids, dx, dy)
+      mode = dragTo(mode, world, camera, keys)
+      if (mode.moved) cb.onDragPreview(mode.ids, mode.dx, mode.dy, mode.copy)
+      cb.onGestureVisualChange()
+      return
+    }
+
+    if (mode.kind === 'resize') {
+      const sized = resizeBoardBox(
+        mode.start,
+        mode.handle,
+        toWorld(camera, screen),
+        mode.part === 'picture',
+        mode.targets,
+        camera.zoom,
+      )
+      mode = { ...mode, rect: sized.rect, snapLines: sized.snapLines }
+      cb.onResizePreview(mode.part, mode.id, sized.rect)
       cb.onGestureVisualChange()
       return
     }
@@ -208,20 +289,25 @@ export function createBoardGestures(cb: GestureCallbacks) {
     }
   }
 
-  function pointerUp(screen: Point): void {
+  function pointerUp(screen: Point, keys: HeldKeys = NO_KEYS): void {
     const active = mode
     mode = { kind: 'idle' }
 
     if (active.kind === 'drag') {
-      const world = toWorld(cb.camera(), screen)
-      const dx = world.x - active.startWorld.x
-      const dy = world.y - active.startWorld.y
-      if (active.moved && (dx !== 0 || dy !== 0)) {
-        cb.onDragCommit(active.ids, dx, dy)
-      } else if (!active.moved && !active.shiftKey && active.ids.length > 1) {
-        cb.setSelected([active.clickedId])
+      const camera = cb.camera()
+      const done = active.moved ? dragTo(active, toWorld(camera, screen), camera, keys) : active
+      if (done.moved && (done.dx !== 0 || done.dy !== 0)) {
+        cb.onDragCommit(done.ids, done.dx, done.dy, done.copy)
+      } else if (!done.moved && !done.shiftKey && done.ids.length > 1) {
+        cb.setSelected([done.clickedId])
       }
-      cb.onDragPreview([], 0, 0)
+      cb.onDragPreview([], 0, 0, false)
+    } else if (active.kind === 'resize') {
+      const { start, rect } = active
+      const same =
+        rect.x === start.x && rect.y === start.y && rect.width === start.width && rect.height === start.height
+      if (!same) cb.onResizeCommit(active.part, active.id, rect)
+      cb.onResizePreview(active.part, active.id, null)
     } else if (active.kind === 'connect') {
       const camera = cb.camera()
       const world = toWorld(camera, screen)
@@ -251,7 +337,8 @@ export function createBoardGestures(cb: GestureCallbacks) {
   }
 
   function cancel(): void {
-    if (mode.kind === 'drag') cb.onDragPreview([], 0, 0)
+    if (mode.kind === 'drag') cb.onDragPreview([], 0, 0, false)
+    if (mode.kind === 'resize') cb.onResizePreview(mode.part, mode.id, null)
     mode = { kind: 'idle' }
     cb.onGestureVisualChange()
   }
@@ -264,6 +351,54 @@ export function createBoardGestures(cb: GestureCallbacks) {
     wheel,
     cancel,
   }
+}
+
+type DragMode = Extract<GestureMode, { kind: 'drag' }>
+
+/**
+ * A drag with the pointer at `world`: moved once past the threshold, its move snapped to the items
+ * round it, kept to one axis while Shift is held, and copying while Alt is.
+ */
+function dragTo(mode: DragMode, world: Point, camera: Camera, keys: HeldKeys): DragMode {
+  const rawX = world.x - mode.startWorld.x
+  const rawY = world.y - mode.startWorld.y
+  const moved = mode.moved || Math.hypot(rawX, rawY) >= DRAG_THRESHOLD_WORLD / Math.max(camera.zoom, 0.1)
+  if (!moved) return { ...mode, currentWorld: world }
+  const snapped = snapBoardMove(mode.box, rawX, rawY, mode.targets, camera.zoom, keys.shiftKey)
+  return {
+    ...mode,
+    currentWorld: world,
+    moved,
+    dx: snapped.dx,
+    dy: snapped.dy,
+    snapLines: snapped.snapLines,
+    copy: keys.altKey,
+  }
+}
+
+/** The corner handle of the one picked, unlocked picture, note or section under a point on screen; null when none. */
+function handleUnder(
+  page: PageItems,
+  sections: readonly BoardSectionBox[],
+  selected: readonly string[],
+  camera: Camera,
+  screen: Point,
+): { part: ResizablePart; id: string; handle: Handle; start: Rect } | null {
+  const [id] = selected
+  if (id === undefined || selected.length !== 1) return null
+  const item =
+    sections.find((sec) => sec.id === id)?.section ??
+    page.pictures.find(([pid]) => pid === id)?.[1] ??
+    page.notes.find(([nid]) => nid === id)?.[1]
+  if (!item || item.locked) return null
+  const part: ResizablePart = sections.some((sec) => sec.id === id)
+    ? 'section'
+    : page.pictures.some(([pid]) => pid === id)
+      ? 'picture'
+      : 'note'
+  const start = { x: item.x, y: item.y, width: item.width, height: item.height }
+  const handle = cornerAt(start, camera, screen)
+  return handle ? { part, id, handle, start } : null
 }
 
 /** Normalizes two corner points into a non-negative width/height rect. */

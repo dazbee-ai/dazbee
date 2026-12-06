@@ -7,11 +7,15 @@ import {
   CreateBoard,
   DEFAULT_BOARD_PAGE_ID,
   defaultBoardPageId,
+  MAX_SECTION_TITLE,
   orderedBoardPages,
   parseBoardContent,
+  sectionTitle,
   summarizeBoardContent,
   UpdateBoard,
 } from './board.ts'
+import { grownToFit, rowInSection } from './board-place.ts'
+import type { Rect } from './primitives.ts'
 
 const sampleContent = () => ({
   pages: { p1: { name: 'Page 1', order: 'a0' } },
@@ -186,5 +190,52 @@ describe('BoardMakeEditable & BoardSnapshotFromDesign', () => {
         sectionTitle: 'Snapshots',
       }).success,
     ).toBe(true)
+  })
+})
+
+describe('sectionTitle', () => {
+  it('keeps a title that fits, trimmed', () => {
+    expect(sectionTitle('  Summer picnic  ')).toBe('Summer picnic')
+  })
+
+  it('ends a title too long to keep with "…" after the last whole word that fits', () => {
+    const long = `${'Latte art close up on a wooden table '.repeat(4)}with morning light`
+    const title = sectionTitle(long)
+    expect(title.length).toBeLessThanOrEqual(MAX_SECTION_TITLE)
+    expect(title.endsWith('…')).toBe(true)
+    expect(long.startsWith(title.slice(0, -1))).toBe(true)
+    expect(long[title.length - 1]).toBe(' ')
+  })
+})
+
+describe('rowInSection', () => {
+  const size = { width: 200, height: 200 }
+  /** Section s1 at (0, 0) 600×400 holding picture a; picture b sits just below it, outside. */
+  function content() {
+    return {
+      ...blankBoardContent(),
+      sections: { s1: { title: 'Picnic', x: 0, y: 0, width: 600, height: 400, order: 'a0', pageId: 'p1' } },
+      pictures: {
+        a: { name: 'A', x: 32, y: 64, width: 200, height: 200, order: 'a0', pageId: 'p1', sectionId: 's1' },
+        b: { name: 'B', x: 0, y: 450, width: 200, height: 200, order: 'a1', pageId: 'p1' },
+      },
+    }
+  }
+  const overlaps = (a: Rect, b: Rect) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+  it('lays a new row where the grown section covers no item outside it', () => {
+    const board = content()
+    const section = board.sections.s1
+    const rects = rowInSection(board, section, 's1', [size, size])
+    const grown = grownToFit(section, rects)
+    expect(overlaps(grown, board.pictures.b)).toBe(false)
+    for (const rect of rects) expect(overlaps(rect, board.pictures.a)).toBe(false)
+  })
+
+  it('lays the row below what the section holds when nothing is in the way', () => {
+    const board = content()
+    board.pictures.b.x = 2000
+    expect(rowInSection(board, board.sections.s1, 's1', [size])).toEqual([{ x: 32, y: 64 + 200 + 48, ...size }])
   })
 })

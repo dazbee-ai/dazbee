@@ -8,7 +8,6 @@ import {
   buildDeleteChanges,
   buildDeletePageChanges,
   buildDuplicatePageChanges,
-  buildMoveChanges,
   buildMoveToPageChanges,
   materializePagesChanges,
   nextStackOrder,
@@ -29,6 +28,7 @@ import {
   sectionNameBox,
   stackOf,
 } from './board-layout.ts'
+import { buildMoveChanges } from './board-moves.ts'
 
 function sampleBoard(): BoardContent {
   const base = blankBoardContent()

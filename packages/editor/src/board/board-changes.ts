@@ -1,12 +1,11 @@
-// Pure atomic `BoardChange[]` and `BoardPreviewChange[]` builders for Board edits and Board Pages
-// (ADR-0026). Zero browser globals; compiles cleanly under `tsconfig.core.json`.
+// Pure atomic `BoardChange[]` builders for Board edits and Board Pages (ADR-0026); moving, copying
+// and resizing are in `board-moves.ts`. Zero browser globals; compiles cleanly under `tsconfig.core.json`.
 import { boardOrderBetween } from '@dazbee/doc/board-sync'
 import {
   type BoardChange,
   type BoardContent,
   type BoardPageId,
   type BoardPart,
-  type BoardPreviewChange,
   byCodeUnits,
   defaultBoardPageId,
   orderedBoardPages,
@@ -15,112 +14,7 @@ import {
   sectionBoxAround,
 } from '@dazbee/schema'
 
-import {
-  commentPlace,
-  connectableWorldBoxes,
-  itemsOnPage,
-  pageOfItem,
-  sectionAt,
-  sectionBoxes,
-} from './board-layout.ts'
-
-/** A picture, note or section a drag moves, where it was before the drag. */
-export interface MovableTarget extends Rect {
-  part: 'picture' | 'note' | 'section'
-  id: string
-  /** The section a section being dragged carries it with. */
-  carriedBy?: string
-}
-
-/**
- * The items dragging the picked ones moves: each picked picture, note and section, and every
- * picture and note a picked section holds; a locked item stays put, and so does what a locked
- * section holds unless it is picked itself.
- */
-export function movableTargets(content: BoardContent, selectedIds: readonly string[]): MovableTarget[] {
-  const targets = new Map<string, MovableTarget>()
-  const add = (part: MovableTarget['part'], id: string, item: Rect & { locked?: true | undefined }, by?: string) => {
-    if (item.locked || targets.has(id)) return
-    const { x, y, width, height } = item
-    targets.set(id, { part, id, x, y, width, height, ...(by ? { carriedBy: by } : {}) })
-  }
-  for (const id of selectedIds) {
-    const section = content.sections[id]
-    if (!section || section.locked) continue
-    add('section', id, section)
-    for (const [pid, picture] of Object.entries(content.pictures))
-      if (picture.sectionId === id) add('picture', pid, picture, id)
-    for (const [nid, note] of Object.entries(content.notes)) if (note.sectionId === id) add('note', nid, note, id)
-  }
-  for (const id of selectedIds) {
-    const picture = content.pictures[id]
-    if (picture) add('picture', id, picture)
-    const note = content.notes[id]
-    if (note) add('note', id, note)
-  }
-  return [...targets.values()]
-}
-
-/**
- * Builds atomic changes moving the picked items by `(dx, dy)`: each one's place, and for a picture
- * or note no picked section carries, the section its centre lands in (or none), since what is
- * dropped inside a section belongs to it.
- */
-export function buildMoveChanges(
-  content: BoardContent,
-  selectedIds: readonly string[],
-  dx: number,
-  dy: number,
-): BoardChange[] {
-  if (dx === 0 && dy === 0) return []
-  const targets = movableTargets(content, selectedIds)
-  const changes: BoardChange[] = []
-  for (const item of targets) {
-    changes.push(
-      { op: 'set', value: { part: item.part, id: item.id, key: 'x' }, to: Math.round(item.x + dx) },
-      { op: 'set', value: { part: item.part, id: item.id, key: 'y' }, to: Math.round(item.y + dy) },
-    )
-  }
-  const fallback = defaultBoardPageId(content)
-  const movedSections = new Set(targets.filter((t) => t.part === 'section').map((t) => t.id))
-  // An item dropped into a section goes on top of the stack, so it shows over what the section holds.
-  let top: string | null = null
-  for (const item of targets) {
-    if (item.part === 'section' || item.carriedBy) continue
-    const record = item.part === 'picture' ? content.pictures[item.id] : content.notes[item.id]
-    if (!record) continue
-    const page = itemsOnPage(content, pageOfItem(record.pageId, fallback))
-    const boxes = sectionBoxes(page).map((sec) =>
-      movedSections.has(sec.id) ? { ...sec, rect: { ...sec.rect, x: sec.rect.x + dx, y: sec.rect.y + dy } } : sec,
-    )
-    const into = sectionAt(boxes, { ...item, x: item.x + dx, y: item.y + dy })
-    if ((into ?? undefined) !== record.sectionId) {
-      changes.push({ op: 'set', value: { part: item.part, id: item.id, key: 'sectionId' }, to: into ?? undefined })
-      if (into) {
-        top = top === null ? nextStackOrder(content) : boardOrderBetween(top, null)
-        changes.push({ op: 'set', value: { part: item.part, id: item.id, key: 'order' }, to: top })
-      }
-    }
-  }
-  return changes
-}
-
-/** Builds lightweight live preview changes while dragging selected items. */
-export function buildMovePreview(
-  content: BoardContent,
-  selectedIds: readonly string[],
-  dx: number,
-  dy: number,
-): BoardPreviewChange[] {
-  const preview: BoardPreviewChange[] = []
-  for (const item of movableTargets(content, selectedIds)) {
-    preview.push(
-      ['s', item.part, item.id, 'x', Math.round(item.x + dx)],
-      ['s', item.part, item.id, 'y', Math.round(item.y + dy)],
-    )
-  }
-  return preview
-}
+import { commentPlace, connectableWorldBoxes, itemsOnPage, pageOfItem } from './board-layout.ts'
 
 /**
  * Deletes the picked items plus their dangling connectors and replies. What a deleted section held

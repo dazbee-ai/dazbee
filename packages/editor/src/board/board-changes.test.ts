@@ -7,11 +7,10 @@ import {
   buildCreateSectionChanges,
   buildDeleteChanges,
   buildDuplicatePageChanges,
-  buildMoveChanges,
   buildMoveToPageChanges,
-  movableTargets,
 } from './board-changes.ts'
 import { commentPlace, connectableWorldBoxes, itemsOnPage, stackOf } from './board-layout.ts'
+import { buildCopyChanges, buildMoveChanges, buildResizeChanges, movableTargets } from './board-moves.ts'
 
 /** Section s1 at (0, 0) 600×400 holding picture a; picture b and note n outside it, to its right. */
 function board(): BoardContent {
@@ -178,5 +177,68 @@ describe('buildDuplicatePageChanges', () => {
     const copy = itemsOnPage(next, 'p2').pictures.find(([, p]) => p.name === 'A')?.[1]
     expect(copy).toMatchObject({ assetId: 'x', sectionId: 'c1' })
     expect(copy?.ai).toBeUndefined()
+  })
+})
+
+describe('moving into a section grows it', () => {
+  it('grows a section to hold an item moved so its centre stays inside but it pokes out', () => {
+    // a's centre lands at (550, 180), inside s1, while its right edge reaches 650, past s1's 600.
+    const next = applied(board(), buildMoveChanges(board(), ['a'], 400, 0))
+    expect(next.pictures.a).toMatchObject({ x: 450, sectionId: 's1' })
+    expect(next.sections.s1).toMatchObject({ x: 0, y: 0, width: 650 + 32 })
+  })
+
+  it("leaves a section's box as it is when what moves in it stays inside", () => {
+    const changes = buildMoveChanges(board(), ['a'], 10, 0)
+    expect(changes.some((c) => c.op === 'set' && c.value.part === 'section')).toBe(false)
+  })
+})
+
+describe('buildCopyChanges', () => {
+  it('copies a picked section with what it holds, moved, leaving the originals', () => {
+    let n = 0
+    const made = buildCopyChanges(board(), ['s1'], 0, 600, () => `copy${(n += 1)}`)
+    const next = applied(board(), made.changes)
+    const sectionCopy = made.copies.get('s1') ?? ''
+    const pictureCopy = made.copies.get('a') ?? ''
+    expect(next.sections[sectionCopy]).toMatchObject({ x: 0, y: 600, width: 600, title: 'Picnic' })
+    expect(next.pictures[pictureCopy]).toMatchObject({ x: 50, y: 680, sectionId: sectionCopy })
+    expect(next.pictures.a).toMatchObject({ x: 50, y: 80, sectionId: 's1' })
+  })
+
+  it('copies an AI picture as a plain picture of its current version, into the section it lands in', () => {
+    const content = board()
+    if (content.pictures.b)
+      content.pictures.b = { ...content.pictures.b, ai: { state: 'ready', versions: [], prompt: 'Picnic' } }
+    let n = 0
+    const made = buildCopyChanges(content, ['b'], -700, 0, () => `copy${(n += 1)}`)
+    const next = applied(content, made.changes)
+    const copy = next.pictures[made.copies.get('b') ?? '']
+    expect(copy).toMatchObject({ x: 100, assetId: 'y', sectionId: 's1' })
+    expect(copy?.ai).toBeUndefined()
+  })
+})
+
+describe('buildResizeChanges', () => {
+  it('lets a resized section hold what its box now covers by centre, and let go of what it no longer does', () => {
+    const content = board()
+    // s1 grows right over b's centre (900, 180) and shrinks below a's centre (150, 180) from the left.
+    const next = applied(
+      content,
+      buildResizeChanges(content, 'section', 's1', { x: 200, y: 0, width: 800, height: 400 }),
+    )
+    expect(next.sections.s1).toMatchObject({ x: 200, width: 800 })
+    expect(next.pictures.b?.sectionId).toBe('s1')
+    expect(next.pictures.a?.sectionId).toBeUndefined()
+  })
+
+  it('grows the section a resized picture is in to hold it whole', () => {
+    const content = board()
+    const next = applied(
+      content,
+      buildResizeChanges(content, 'picture', 'a', { x: 50, y: 80, width: 400, height: 400 }),
+    )
+    expect(next.pictures.a).toMatchObject({ width: 400, height: 400, sectionId: 's1' })
+    expect(next.sections.s1).toMatchObject({ height: 80 + 400 + 56 })
   })
 })

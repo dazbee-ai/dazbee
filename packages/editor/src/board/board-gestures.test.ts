@@ -51,6 +51,7 @@ describe('board-gestures', () => {
       content: () => content,
       pageId: () => 'p1',
       camera: () => camera,
+      viewport: () => ({ width: 1200, height: 800 }),
       tool: () => tool,
       selected: () => selected,
       canEdit: () => canEdit,
@@ -65,6 +66,8 @@ describe('board-gestures', () => {
       },
       onDragPreview: () => {},
       onDragCommit,
+      onResizePreview: () => {},
+      onResizeCommit: () => {},
       onCreateNote,
       onCreateSection: () => {},
       onCreateConnector,
@@ -79,7 +82,7 @@ describe('board-gestures', () => {
     expect(selected).toEqual(['t1'])
     g.pointerMove({ x: 200, y: 170 })
     g.pointerUp({ x: 200, y: 170 })
-    expect(onDragCommit).toHaveBeenCalledWith(['t1'], 50, 20)
+    expect(onDragCommit).toHaveBeenCalledWith(['t1'], 50, 20, false)
 
     // Shift-click adds t2
     g.pointerDown({ screen: { x: 450, y: 150 }, button: 0, shiftKey: true, spaceKey: false })
@@ -106,5 +109,115 @@ describe('board-gestures', () => {
     tool = 'note'
     g.pointerDown({ screen: { x: 200, y: 200 }, button: 0, shiftKey: false, spaceKey: false })
     expect(onCreateNote).not.toHaveBeenCalled()
+  })
+})
+
+/** Gestures over `content` at zoom 1 with t1 picked, recording what they commit. */
+function picked(content: BoardContent, selected: string[] = ['t1']) {
+  const calls = {
+    drag: vi.fn<(ids: readonly string[], dx: number, dy: number, copy: boolean) => void>(),
+    resize: vi.fn<(part: string, id: string, rect: { x: number; y: number; width: number; height: number }) => void>(),
+  }
+  const g = createBoardGestures({
+    content: () => content,
+    pageId: () => 'p1',
+    camera: () => ({ x: 0, y: 0, zoom: 1 }),
+    viewport: () => ({ width: 1200, height: 800 }),
+    tool: () => 'select',
+    selected: () => selected,
+    canEdit: () => true,
+    setCamera: () => {},
+    setSelected: (next) => {
+      selected = next
+    },
+    setTool: () => {},
+    onDragPreview: () => {},
+    onDragCommit: calls.drag,
+    onResizePreview: () => {},
+    onResizeCommit: calls.resize,
+    onCreateNote: () => {},
+    onCreateSection: () => {},
+    onCreateConnector: () => {},
+    onCreateComment: () => {},
+    onPickComment: () => {},
+    onRequestPictureUpload: () => {},
+    onGestureVisualChange: () => {},
+  })
+  return { g, calls }
+}
+
+const press = (x: number, y: number, keys: { shiftKey?: boolean; altKey?: boolean } = {}) => ({
+  screen: { x, y },
+  button: 0,
+  shiftKey: keys.shiftKey ?? false,
+  spaceKey: false,
+  altKey: keys.altKey ?? false,
+})
+const held = (keys: { shiftKey?: boolean; altKey?: boolean } = {}) => ({
+  shiftKey: keys.shiftKey ?? false,
+  altKey: keys.altKey ?? false,
+})
+
+describe('board-gestures moving and resizing', () => {
+  it("snaps a moving item's edge to a nearby item's edge and shows the line", () => {
+    const { g, calls } = picked(fixture())
+    g.pointerDown(press(150, 150))
+    // t1's top would land at 103, 3 from t2's top at 100: it snaps there.
+    g.pointerMove({ x: 160, y: 153 }, held())
+    const mode = g.mode()
+    expect(mode.kind === 'drag' && mode.snapLines.some((line) => line.axis === 'y' && line.at === 100)).toBe(true)
+    g.pointerUp({ x: 160, y: 153 }, held())
+    expect(calls.drag).toHaveBeenCalledWith(['t1'], 10, 0, false)
+  })
+
+  it('keeps a Shift-drag in a straight line along the axis it went furthest', () => {
+    const { g, calls } = picked(fixture())
+    g.pointerDown(press(150, 150))
+    g.pointerMove({ x: 150, y: 260 }, held({ shiftKey: true }))
+    g.pointerUp({ x: 170, y: 260 }, held({ shiftKey: true }))
+    expect(calls.drag).toHaveBeenCalledWith(['t1'], 0, 110, false)
+  })
+
+  it('copies on an Alt-drag', () => {
+    const { g, calls } = picked(fixture())
+    g.pointerDown(press(150, 150, { altKey: true }))
+    g.pointerMove({ x: 150, y: 450 }, held({ altKey: true }))
+    g.pointerUp({ x: 150, y: 450 }, held({ altKey: true }))
+    expect(calls.drag).toHaveBeenCalledWith(['t1'], 0, 300, true)
+  })
+
+  it('resizes the picked picture from its corner, keeping its shape and the opposite corner', () => {
+    const content = fixture()
+    if (content.pictures.t1) content.pictures.t1 = { ...content.pictures.t1, height: 100 }
+    const { g, calls } = picked(content)
+    // t1 is 200 by 100 at (100, 100); its south-east corner is at (300, 200).
+    g.pointerDown(press(300, 200))
+    expect(g.mode().kind).toBe('resize')
+    g.pointerMove({ x: 340, y: 210 }, held())
+    g.pointerUp({ x: 340, y: 210 }, held())
+    expect(calls.resize).toHaveBeenCalledWith('picture', 't1', { x: 100, y: 100, width: 240, height: 120 })
+    expect(calls.drag).not.toHaveBeenCalled()
+  })
+
+  it("resizes a section's box freely from its corner", () => {
+    const content: BoardContent = {
+      ...fixture(),
+      sections: { s1: { title: 'Picnic', x: 0, y: 0, width: 700, height: 400, order: 'a0', pageId: 'p1' } },
+    }
+    const { g, calls } = picked(content, ['s1'])
+    g.pointerDown(press(0, 0))
+    g.pointerMove({ x: 50, y: -30 }, held())
+    g.pointerUp({ x: 50, y: -30 }, held())
+    expect(calls.resize).toHaveBeenCalledWith('section', 's1', { x: 50, y: -30, width: 650, height: 430 })
+  })
+
+  it("doesn't resize a locked item", () => {
+    const content = fixture()
+    if (content.pictures.t1) content.pictures.t1 = { ...content.pictures.t1, locked: true }
+    const { g, calls } = picked(content)
+    g.pointerDown(press(300, 300))
+    g.pointerMove({ x: 340, y: 340 }, held())
+    g.pointerUp({ x: 340, y: 340 }, held())
+    expect(calls.resize).not.toHaveBeenCalled()
   })
 })

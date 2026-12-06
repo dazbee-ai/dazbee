@@ -4,7 +4,7 @@
 // picked frame: rulers along the top and start edges counted in mock px from the prompt box's corner,
 // the box's span lit on each, dashed guides along its edges, its size under it ("820 × 184, hug"),
 // and spacing marks between parts. The rulers measure `#studio-prompt-frame` inside their host.
-import { type RefObject, useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -51,21 +51,24 @@ export function rulerGeometry(
   }
 }
 
-export function HomeRulers({ hostRef }: { hostRef: RefObject<HTMLDivElement | null> }) {
+/**
+ * `host` is the element itself, kept in its parent's state by a callback ref: a ref object is still
+ * empty while this child's layout effect runs, since React attaches a parent's ref after its children's effects.
+ */
+export function HomeRulers({ host }: { host: HTMLDivElement | null }) {
   const hug = useMessages().home.studio.hugSize
   const [geo, setGeo] = useState<RulerGeometry | null>(null)
 
   // The prompt box may not be in the host yet as this first runs, or may come and go: each change
   // to the host's size or children measures again, finding the box afresh.
   useLayoutEffect(() => {
-    const root = hostRef.current
-    if (!root) return
-    const host: HTMLDivElement = root
+    if (!host) return
+    const root: HTMLDivElement = host
     let watched: Element | null = null
     const resize = new ResizeObserver(measure)
     function measure() {
-      const next = rulerGeometry(host, Number.parseFloat(getComputedStyle(document.documentElement).fontSize))
-      const box = host.querySelector(PROMPT_BOX)
+      const next = rulerGeometry(root, Number.parseFloat(getComputedStyle(document.documentElement).fontSize))
+      const box = root.querySelector(PROMPT_BOX)
       if (box && box !== watched) {
         if (watched) resize.unobserve(watched)
         resize.observe(box)
@@ -74,14 +77,14 @@ export function HomeRulers({ hostRef }: { hostRef: RefObject<HTMLDivElement | nu
       setGeo((prev) => (sameGeometry(prev, next) ? prev : next))
     }
     const children = new MutationObserver(measure)
-    resize.observe(host)
-    children.observe(host, { childList: true, subtree: true })
+    resize.observe(root)
+    children.observe(root, { childList: true, subtree: true })
     measure()
     return () => {
       resize.disconnect()
       children.disconnect()
     }
-  }, [hostRef])
+  }, [host])
 
   if (!geo || geo.hostW < 640) return null
 

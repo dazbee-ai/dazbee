@@ -2,7 +2,7 @@
 
 // A brand's Home (`mocks/02-home`): the dotted backdrop with its rulers and guides, Create from scratch
 // at the top end, the brief, and Recents once anything is made. A new brand goes straight to the brief.
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 
 import type { ProjectSummary, StoredBrandKit } from '@dazbee/schema'
 
@@ -33,14 +33,14 @@ export function StudioHome({
   recents: HomeRecentEntry[]
   startBlank: (sizeId: BriefSize) => Promise<void>
 }) {
-  const hostRef = useRef<HTMLDivElement>(null)
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [projects, setProjects] = useState(initialProjects)
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(initialProjects[0]?.id ?? null)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
 
   return (
-    <div ref={hostRef} className="studio-hero-bg relative min-h-dvh w-full overflow-x-clip">
-      <HomeRulers hostRef={hostRef} />
+    <div ref={setHost} className="studio-hero-bg relative min-h-dvh w-full overflow-x-clip">
+      <HomeRulers host={host} />
 
       <div className="relative z-[5] mx-auto flex w-full flex-col px-5 pt-6 pb-12 sm:px-7 md:px-10 md:pt-9">
         <div className="flex justify-end">

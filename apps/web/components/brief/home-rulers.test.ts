@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import { rulerGeometry } from './home-rulers.tsx'
@@ -26,5 +29,14 @@ describe('rulerGeometry', () => {
       boxH: 156,
       scale: 0.85,
     })
+  })
+})
+
+describe('Home', () => {
+  it('hands the rulers the host element from a callback ref, which is set by the time their effect runs', () => {
+    const home = readFileSync(join(import.meta.dirname, 'studio-home.tsx'), 'utf8')
+    expect(home).toMatch(/ref=\{setHost\}/)
+    expect(home).toMatch(/<HomeRulers host=\{host\} \/>/)
+    expect(home).not.toMatch(/useRef/)
   })
 })

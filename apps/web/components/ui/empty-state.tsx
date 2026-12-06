@@ -2,7 +2,8 @@
 // what will go there in the theme's colours (never a mascot), a title saying what goes here, one line
 // on how it gets made, then one filled button for the next step and at most one outlined one beside
 // it. Every such place in the app draws it, so they all look alike; a panel draws it tight, with a
-// smaller drawing, smaller words and one quiet button.
+// smaller drawing, smaller words and one quiet button, and a page whose controls stay over it can
+// draw it as a card, the drawing at the start and the words beside it.
 import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn.ts'
@@ -18,6 +19,7 @@ export function EmptyState({
   action,
   secondary,
   tight = false,
+  card = false,
   titleAs = tight ? 'p' : 'h2',
   className,
 }: {
@@ -33,9 +35,35 @@ export function EmptyState({
   titleAs?: 'h1' | 'h2' | 'p'
   /** A panel's layout: less room round it, smaller words, the title a paragraph under the panel's heading. */
   tight?: boolean
+  /** A card: the drawing at the start, the words and buttons beside it, on the card colour with a hairline. */
+  card?: boolean
   className?: string | undefined
 }) {
   const Title = titleAs
+  if (card)
+    return (
+      <div
+        data-empty-state={art}
+        className={cn(
+          'flex min-w-0 items-center gap-10 rounded-3xl border border-line bg-card py-7 ps-7 pe-10 text-start max-sm:flex-col max-sm:gap-5 max-sm:px-6 max-sm:text-center',
+          className,
+        )}
+      >
+        <EmptyArt kind={art} className="h-48.5 w-75" />
+        <div className="flex max-w-105 min-w-0 flex-col max-sm:items-center">
+          <Title className="text-heading-lg leading-[1.15] font-semibold tracking-[-0.025em] text-text [overflow-wrap:anywhere]">
+            {title}
+          </Title>
+          {line && <p className="mt-2 text-ctl text-muted [overflow-wrap:anywhere]">{line}</p>}
+          {(action || secondary) && (
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 max-sm:justify-center">
+              {action}
+              {secondary}
+            </div>
+          )}
+        </div>
+      </div>
+    )
   return (
     <div
       data-empty-state={art}

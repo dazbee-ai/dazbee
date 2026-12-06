@@ -112,6 +112,72 @@ export const en = {
     /** Over the brand home once, right after the brand is made. */
     made: { title: '{brand} is ready', line: 'Start from a template, or write a brief.' },
     useTemplate: 'Use {name}',
+    /** The Library pages' Sort menu. */
+    sort: { label: 'Sort', latest: 'Latest first', name: 'Name' },
+    brandCount: { one: '{n} brand', other: '{n} brands' } as Counted,
+    /** Under a brand's card: its designs and projects. */
+    brandStats: '{designs} · {projects}',
+    /** A brand card with nothing made yet. */
+    brandNothingMade: 'Nothing made yet',
+    makeFirstAd: 'Make the first ad',
+    newBrandLine: 'From a website or a name',
+    /** The Designs page with no designs at all, and with a filter that holds none. */
+    designsEmpty: {
+      title: 'Nothing made yet',
+      line: 'Designs show here once you make one, or once a take on a board is made editable.',
+      action: 'Start from scratch',
+      secondary: 'Go to projects',
+    },
+    noMatch: {
+      shapeIn: 'No {shape} designs in {project}',
+      shape: 'No {shape} designs yet',
+      project: 'No designs in {project}',
+      line: 'Try another size, or look in every project.',
+      allSizes: 'Show all sizes',
+      templates: 'No {shape} templates yet',
+    },
+    templateCount: { one: '{n} template', other: '{n} templates' } as Counted,
+    templatesScope: 'Templates for',
+    /** The line under the templates, and the page with none for this brand. */
+    templatesHint: 'Templates are saved from the editor: open a design and pick Save as template from Share.',
+    templatesEmpty: {
+      title: 'Keep a design to reuse',
+      line: 'Open any design and pick Save as template from its menu. It shows here for {brand}.',
+      action: 'Open designs',
+      secondary: 'See every brand’s templates',
+      where: 'Where to find it',
+      export: 'Export',
+      saveAsTemplate: 'Save as template',
+    },
+    /** Snapshot to board from a design's ⋯ menu: its cover frame onto its project's board. */
+    snapshot: {
+      update: 'Update in its section',
+      newSection: 'New section',
+      sectionTitle: 'Snapshots',
+      moveFirst: 'Move into a project first',
+      openBoard: 'Open board',
+    },
+    /** The Brand kit page's own words; the kit's form shares the editor's (editor.brandKit). */
+    kitPage: {
+      readSite: 'Read from website',
+      siteLabel: 'The brand’s website',
+      sitePlaceholder: 'harbourcoffee.com',
+      readLine: 'Fills the logo, colours and fonts again from the site.',
+      read: 'Read',
+      reading: 'Reading…',
+      readFailed: 'Couldn’t read it: {reason}',
+      empty: {
+        title: 'Set up how {brand} looks',
+        line: 'Read the logo, colours and fonts from the website in a minute, or add them by hand below.',
+        secondary: 'Add by hand',
+      },
+      replace: 'Replace',
+      uploadFile: 'Upload a file',
+      dropLogo: 'Drop your logo here',
+      upload: 'Upload',
+      coloursLine: 'Main colour first, then the ones that go with it.',
+      columns: { name: 'Name', font: 'Font', weight: 'Weight', line: 'Line', letters: 'Letters', textCase: 'Case' },
+    },
     /** A Reviewer's pages, which show the brand's work and nothing that changes it. */
     review: {
       home: {

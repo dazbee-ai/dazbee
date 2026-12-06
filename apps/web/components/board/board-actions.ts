@@ -52,9 +52,6 @@ export function createBoardActions({
   return {
     edit: (changes: BoardChange[]) => linkRef.current?.edit(changes),
 
-    updateNoteText: (noteId: string, text: string) =>
-      linkRef.current?.edit([{ op: 'set', value: { part: 'note', id: noteId, key: 'text' }, to: text }]),
-
     renameSection: (sectionId: string, title: string) =>
       linkRef.current?.edit([{ op: 'set', value: { part: 'section', id: sectionId, key: 'title' }, to: title }]),
 

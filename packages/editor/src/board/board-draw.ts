@@ -10,6 +10,7 @@ import type { BoardContent, BoardPageId, Point } from '@dazbee/schema'
 import { type Camera, toScreen, type Viewport } from '../canvas/camera.ts'
 import type { GestureMode } from './board-gestures.ts'
 import { itemsOnPage, sectionBoxes, stackOf } from './board-layout.ts'
+import type { NoteTyping } from './board-note-field.ts'
 import { boardText } from './board-text.ts'
 import { drawBoardConnectors } from './draw/connectors.ts'
 import { drawCursors } from './draw/cursors.ts'
@@ -43,8 +44,6 @@ export interface BoardShown {
   arrivals: ReadonlyMap<string, number>
   retryingTakeId: string | null
   openCommentId: string | null
-  /** The note being typed in, whose words its typing field draws. */
-  editingNoteId: string | null
   canEdit: boolean
   words: BoardMessages
 }
@@ -59,6 +58,8 @@ export interface BoardPaintInput {
   dragOffset: { ids: ReadonlySet<string>; dx: number; dy: number } | null
   gesture: GestureMode
   shown: BoardShown
+  /** The note being typed in, and what is typed; null when none is. */
+  typing: NoteTyping | null
 }
 
 const MAX_CACHED_IMAGES = 160
@@ -170,7 +171,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
 
   function paint(input: BoardPaintInput): boolean {
     if (!surface || destroyed) return false
-    const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, gesture, shown } = input
+    const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, gesture, shown, typing } = input
     const c = surface.getCanvas()
     c.clear(ck.TRANSPARENT)
     c.save()
@@ -240,7 +241,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     for (const item of stackOf(page)) {
       if (item.kind === 'take') drawTake(kit, item.value, ensureImage, imgPaint)
       else if (item.kind === 'ref') drawRef(kit, item.value, ensureImage, imgPaint)
-      else drawNote(kit, item.id, item.value, shown.editingNoteId, shown.words.newNote)
+      else drawNote(kit, item.value, typing?.noteId === item.id ? typing : null, shown.words.newNote)
     }
     c.restore()
 
@@ -315,5 +316,5 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     gl.delete()
   }
 
-  return { resize, paint, chipUnder, destroy }
+  return { resize, paint, chipUnder, layout: text.layout, destroy }
 }

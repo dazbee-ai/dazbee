@@ -118,7 +118,6 @@ export function useBoardController({
     dragOffset: null,
   })
 
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [renamingSectionId, setRenamingSectionId] = useState<string | null>(null)
   const [openCommentId, setOpenCommentId] = useState<string | null>(null)
   const [pendingCommentAt, setPendingCommentAt] = useState<Point | null>(null)
@@ -139,11 +138,13 @@ export function useBoardController({
   onOpenDesignRef.current = onOpenDesign
   const newSectionNameRef = useRef(b.items.newSectionName)
   newSectionNameRef.current = b.items.newSectionName
+  const noteFieldLabelRef = useRef(b.items.newNotePlaceholder)
+  noteFieldLabelRef.current = b.items.newNotePlaceholder
 
   // Live role downgrade (Editor -> Reviewer): reset tool & close active inline editors cleanly.
   useEffect(() => {
     if (canEdit) return
-    setEditingNoteId(null)
+    engineRef.current?.editNote(null)
     setRenamingSectionId(null)
     setPendingCommentAt(null)
     engineRef.current?.setTool('select')
@@ -209,6 +210,9 @@ export function useBoardController({
       canEdit: () => accessRef.current === 'edit',
       assetUrl: (assetId) => brandPath(workspaceId, brandId, 'assets', assetId),
       fontSources: fontLoader(workspaceId, brandId),
+      noteFieldLabel: noteFieldLabelRef.current,
+      onNoteTyped: (noteId, text) =>
+        linkRef.current?.edit([{ op: 'set', value: { part: 'note', id: noteId, key: 'text' }, to: text }]),
       onTryAgain: (takeId) => onTryAgainRef.current(takeId),
       onOpenDesign: (takeId) => {
         const designId = linkRef.current?.state().content.takes[takeId]?.designId
@@ -250,8 +254,8 @@ export function useBoardController({
         ])
         if (sent === null || sent === undefined) return
         engine.setSelected([id])
-        // Defer focus past canvas pointerUp so the inline textarea immediately keeps keyboard focus.
-        requestAnimationFrame(() => setEditingNoteId(id))
+        // Typing starts once the press that made the note has ended.
+        requestAnimationFrame(() => engine.editNote(id))
       },
       onCreateSection: (_world, selected) => {
         const content = linkRef.current?.state().content
@@ -303,7 +307,6 @@ export function useBoardController({
       },
       onPageChange: (pageId) => {
         pageIdRef.current = pageId
-        setEditingNoteId(null)
         setRenamingSectionId(null)
         setOpenCommentId(null)
         setPendingCommentAt(null)
@@ -336,7 +339,6 @@ export function useBoardController({
         return
       }
       if (event.key === 'Escape') {
-        setEditingNoteId(null)
         setOpenCommentId(null)
         setPendingCommentAt(null)
         engineRef.current?.setTool('select')
@@ -418,8 +420,6 @@ export function useBoardController({
     linkState,
     engineSnap,
     canEdit,
-    editingNoteId,
-    setEditingNoteId,
     renamingSectionId,
     setRenamingSectionId,
     openCommentId,

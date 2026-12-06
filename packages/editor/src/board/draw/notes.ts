@@ -1,41 +1,70 @@
 // The Board's sticky notes in world units: the note, its words wrapped inside its inset and its
-// author at its foot, all scaling with the camera as one.
+// author at its foot, all scaling with the camera as one. The note being typed in shows the words as
+// typed, with the selected range, what an input method composes underlined, and the caret.
+import { caretPosition, compositionLines, selectionBoxes } from '@dazbee/renderer'
 import type { BoardNote } from '@dazbee/schema'
 
 import { DEFAULT_NOTE_SIZE } from '../board-layout.ts'
+import type { NoteTyping } from '../board-note-field.ts'
 import { hexColour, noteAuthorWords, noteInk, noteWords } from '../board-text.ts'
 import type { DrawKit } from './kit.ts'
 
 const NOTE_RADIUS = 8
+/** The caret's width and a composition's underline, in screen pixels. */
+const CARET_WIDTH = 1.5
+/** How strongly the selected range is tinted with the accent colour. */
+const SELECTION_ALPHA = 0.28
 
 /**
- * Draws one note, in world units: the canvas is already moved and scaled by the camera. The note
- * being typed in shows no words, since its typing field draws them.
+ * Draws one note, in world units: the canvas is already moved and scaled by the camera. `typing` is
+ * the session typing in it, if one is.
  */
-export function drawNote(kit: DrawKit, id: string, note: BoardNote, editingNoteId: string | null, placeholder: string) {
+export function drawNote(kit: DrawKit, note: BoardNote, typing: NoteTyping | null, placeholder: string) {
   const { ck, c, fill, stroke, colours, camera, text } = kit
   const ink = hexColour(colours.text)
   const muted = hexColour(colours.muted)
-  {
-    // The corners scale with the note, as its words do, so a note keeps its shape at every zoom.
-    const r = (NOTE_RADIUS * note.width) / DEFAULT_NOTE_SIZE.width
-    const box = ck.XYWHRect(note.x, note.y, note.width, note.height)
-    const rr = ck.RRectXY(box, r, r)
-    fill.setColor(colours.noteFill)
-    c.drawRRect(rr, fill)
-    stroke.setColor(colours.noteLine)
-    stroke.setStrokeWidth(1 / camera.zoom)
-    c.drawRRect(rr, stroke)
-    if (id === editingNoteId) return
+  // The corners scale with the note, as its words do, so a note keeps its shape at every zoom.
+  const r = (NOTE_RADIUS * note.width) / DEFAULT_NOTE_SIZE.width
+  const box = ck.XYWHRect(note.x, note.y, note.width, note.height)
+  const rr = ck.RRectXY(box, r, r)
+  fill.setColor(colours.noteFill)
+  c.drawRRect(rr, fill)
+  stroke.setColor(colours.noteLine)
+  stroke.setStrokeWidth(1 / camera.zoom)
+  c.drawRRect(rr, stroke)
 
-    const { padding } = noteInk(note.width)
-    const words = text.layout(noteWords({ ...note, text: note.text || placeholder }, note.text ? ink : muted))
-    const author = note.author ? text.layout(noteAuthorWords(note, note.author, muted)) : null
-    if (!words && !author) return
-    c.save()
-    c.clipRect(box, ck.ClipOp.Intersect, true)
-    if (words) text.draw(c, words, note.x + padding, note.y + padding)
-    if (author) text.draw(c, author, note.x + padding, note.y + note.height - padding - author.height)
-    c.restore()
+  const { padding } = noteInk(note.width)
+  const said = typing ? typing.text : note.text
+  const typed = typing ? text.layout(noteWords({ ...note, text: said }, ink)) : null
+  // An empty note shows its placeholder, also while typed in, behind the caret.
+  const words =
+    said && typed ? typed : text.layout(noteWords({ ...note, text: said || placeholder }, said ? ink : muted))
+  const author = note.author ? text.layout(noteAuthorWords(note, note.author, muted)) : null
+  const x = note.x + padding
+  const y = note.y + padding
+  c.save()
+  c.clipRect(box, ck.ClipOp.Intersect, true)
+  if (typing && typed && typing.start < typing.end) {
+    fill.setColor(colours.accent)
+    fill.setAlphaf(SELECTION_ALPHA)
+    for (const s of selectionBoxes(ck, typed, typing.start, typing.end))
+      c.drawRect(ck.XYWHRect(x + s.x, y + typed.dy + s.y, s.width, s.height), fill)
+    fill.setAlphaf(1)
   }
+  if (words) text.draw(c, words, x, y)
+  if (author) text.draw(c, author, x, note.y + note.height - padding - author.height)
+  if (typing && typed) {
+    const width = CARET_WIDTH / camera.zoom
+    fill.setColor(colours.text)
+    if (typing.composing) {
+      for (const line of compositionLines(ck, typed, typing.composing.start, typing.composing.end))
+        c.drawRect(ck.XYWHRect(x + line.x, y + typed.dy + line.y, line.width, width), fill)
+    }
+    if (typing.start === typing.end) {
+      const caret = caretPosition(ck, typed, typing.backward ? typing.start : typing.end)
+      fill.setColor(colours.accent)
+      c.drawRect(ck.XYWHRect(x + caret.x - width / 2, y + typed.dy + caret.y, width, caret.height), fill)
+    }
+  }
+  c.restore()
 }

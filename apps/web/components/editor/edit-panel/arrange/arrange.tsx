@@ -11,7 +11,7 @@ import { useEffect } from 'react'
 import { type ShortcutAction, stackEnds } from '@dazbee/editor'
 import { type Constraints } from '@dazbee/schema'
 
-import { ALIGN } from '@/components/editor/arrange-actions.ts'
+import { ALIGN, DISTRIBUTE } from '@/components/editor/arrange-actions.ts'
 import { Choice, PanelTitle, SwitchRow } from '@/components/editor/edit-panel/fields.tsx'
 import type { SectionProps } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import {
@@ -34,11 +34,11 @@ import { LineUpEachOther } from './line-up.tsx'
 import { PanelAction } from './panel-action.tsx'
 import { PlaceCard } from './place-card.tsx'
 
-/** The four moves along the stack, two to a row: a step forward and back, then all the way. */
+/** The four moves along the stack, in one bar: front, forward, backward, back. */
 const MOVES = [
+  { action: 'bringToFront', icon: ArrowLineUpIcon, front: true },
   { action: 'bringForward', icon: ArrowUpIcon, front: true },
   { action: 'sendBackward', icon: ArrowDownIcon, front: false },
-  { action: 'bringToFront', icon: ArrowLineUpIcon, front: true },
   { action: 'sendToBack', icon: ArrowLineDownIcon, front: false },
 ] as const satisfies readonly { action: ShortcutAction; icon: Icon; front: boolean }[]
 
@@ -93,7 +93,7 @@ export function OrderSection({ target, design }: SectionProps) {
   return (
     <section aria-labelledby="order-part-title" className={PANEL_PART} data-testid="order-part">
       <PanelTitle id="order-part-title">{b.order}</PanelTitle>
-      <div className="grid grid-cols-2 gap-1.5 max-sm:gap-[8px]">
+      <div className="grid grid-cols-4 gap-0.5 rounded-[0.625rem] bg-surface p-0.5">
         {MOVES.map(({ action, icon, front }) => (
           <PanelAction
             key={action}
@@ -102,6 +102,7 @@ export function OrderSection({ target, design }: SectionProps) {
             name={t.editor.shortActions[action]}
             icon={icon}
             why={front ? (ends.front ? b.atFront : null) : ends.back ? b.atBack : null}
+            bar
           />
         ))}
       </div>
@@ -110,28 +111,70 @@ export function OrderSection({ target, design }: SectionProps) {
 }
 
 /**
- * Line up: one layer with its frame (`line-up-frame`), greyed while its box's layout places it, or
- * several with each other, then spread (`line-up`).
+ * Line up: one layer with its frame (`line-up-frame`) plus Spread shown disabled with its reason,
+ * or several layers with each other and Spread (`line-up`).
  */
 export function LineUpSection({ target, design, controls }: SectionProps) {
   const t = useMessages()
   const { lock, placedWhy } = offWhys(factsOf(target, design), t)
   const frame = controls.includes('line-up-frame')
+  const horizontal = ALIGN.slice(0, 3)
+  const vertical = ALIGN.slice(3, 6)
   return (
     <section aria-labelledby="line-up-part-title" className={PANEL_PART} data-testid="line-up-part">
-      <PanelTitle id="line-up-part-title">{frame ? t.editor.bar.placing.lineUpFrame : t.editor.bar.lineUp}</PanelTitle>
+      {frame ? (
+        <h3 id="line-up-part-title" className="flex items-baseline gap-1.5 text-small font-semibold text-text">
+          <span>{t.editor.bar.lineUp}</span>
+          <span className="text-caption font-normal text-muted">{t.editor.bar.placing.withFrame}</span>
+        </h3>
+      ) : (
+        <PanelTitle id="line-up-part-title">{t.editor.bar.lineUp}</PanelTitle>
+      )}
       {frame && (
-        <div dir="ltr" className="grid grid-cols-3 gap-1.5 max-sm:gap-[8px]">
-          {ALIGN.map(({ action, icon }) => (
-            <PanelAction
-              key={action}
-              target={target}
-              action={action}
-              name={t.editor.shortActions[action]}
-              icon={icon}
-              why={placedWhy}
-            />
-          ))}
+        <div className="flex flex-col gap-1.5">
+          <div dir="ltr" className="grid grid-cols-3 gap-0.5 rounded-[0.625rem] bg-surface p-0.5">
+            {horizontal.map(({ action, icon }) => (
+              <PanelAction
+                key={action}
+                target={target}
+                action={action}
+                name={t.editor.shortActions[action]}
+                icon={icon}
+                why={placedWhy}
+                bar
+              />
+            ))}
+          </div>
+          <div dir="ltr" className="grid grid-cols-3 gap-0.5 rounded-[0.625rem] bg-surface p-0.5">
+            {vertical.map(({ action, icon }) => (
+              <PanelAction
+                key={action}
+                target={target}
+                action={action}
+                name={t.editor.shortActions[action]}
+                icon={icon}
+                why={placedWhy}
+                bar
+              />
+            ))}
+          </div>
+          <div
+            dir="ltr"
+            data-testid="spread-bar"
+            className="grid grid-cols-2 gap-0.5 rounded-[0.625rem] bg-surface p-0.5 opacity-55"
+          >
+            {DISTRIBUTE.map(({ action, icon }) => (
+              <PanelAction
+                key={action}
+                target={target}
+                action={action}
+                name={t.editor.shortActions[action]}
+                icon={icon}
+                why={t.editor.bar.needsThree}
+                bar
+              />
+            ))}
+          </div>
         </div>
       )}
       {controls.includes('line-up') && <LineUpEachOther target={target} why={lock} />}

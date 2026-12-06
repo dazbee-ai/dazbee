@@ -71,6 +71,9 @@ export function ShapeSection({ target, design }: SectionProps) {
         max={max}
         scale={scale}
         unit={unit}
+        line={false}
+        showFill={false}
+        className="h-9 bg-bg"
         editor={target.editor}
         onSet={(n) => setShape(() => ({ [key]: to(n) }))}
         onEach={(change) => setShape((now) => ({ [key]: to(change((now[key] as number | undefined) ?? min)) }))}

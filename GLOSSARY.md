@@ -202,6 +202,10 @@ The edit panel's switcher tab for how the selection looks: its colour (a text's,
 The edit panel's switcher tab for how the selection sits: its size and place, rotation and the flips, constraints where they apply, its order, and lining up, with the frame for one layer and with each other for several, which also have Group and Box. A picked frame's Arrange holds its size and place.
 _Avoid_: Position (as the tab's name), transform
 
+**Spread** (in Arrange):
+Spacing three or more selected layers evenly across or down between the two at the ends, from Arrange's Line up buttons; shown turned off with the reason while fewer than three layers are selected. Distinct from a shadow's or glow's spread, which widens or narrows its silhouette.
+_Avoid_: Distribute (in UI copy)
+
 **Find and replace**:
 The card in the edit panel, opened with Ctrl+F (⌘F) or from Quick actions, that finds the shown page's texts holding what is typed, whatever its case, and counts the matches as it is typed. Select matches selects those texts; Replace all replaces every match in them as one undo step, each replacement taking the style of the first character it replaces. Texts locked against content changes are found but left as they are. It stays open as what it selects changes.
 _Avoid_: Search, search and replace
@@ -332,6 +336,14 @@ _Avoid_: Baseline shift, offset, superscript (a font feature)
 A text's 3D sides: its letters carried back along one angle to a depth, a share of its font size, and drawn behind them in a darker shade of their own paint or in a chosen colour. No light, bevel or perspective.
 Shown as: 3D
 _Avoid_: Shadow (a shadow is blurred and offset), depth effect, 3D text (in code and docs)
+
+**Echo**:
+An effect preset that draws stepped, sharp-edged shadow copies offset behind a layer (stored as stacked zero-blur drop shadows) so a headline or graphic repeats cleanly along a diagonal.
+_Avoid_: Offset copy, duplicate trail
+
+**Lift**:
+An effect preset that places a soft, wide ambient shadow behind a layer (stored as a centred, wide-blur drop shadow) so text or cards separate cleanly from busy photography without a hard cast edge.
+_Avoid_: Soft shadow, elevation, backdrop shadow
 
 **Wrap style**:
 Where a text's lines break when a paragraph wraps onto more than one line. Auto fits as many words on each line as fit; Balance breaks each paragraph at the narrowest width that adds no line, so a headline's lines come out near even; Pretty keeps the lines full but leaves no one word alone on a paragraph's last line. Set in the Text tab, below the case. Justified text, and a paragraph that the most lines cut off, break as Auto does.

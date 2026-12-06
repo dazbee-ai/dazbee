@@ -20,6 +20,7 @@ export const PANEL_HEADER_ID = 'edit-panel-title'
 export function PanelHeader({
   editor,
   name,
+  subtitle,
   controls,
   locked = [],
   children,
@@ -27,6 +28,8 @@ export function PanelHeader({
   editor: Editor
   /** What is selected: the layer's name, how many layers, or the picked frame's name. */
   name: string
+  /** Optional secondary mono readout beside the name, such as a picked frame's dimensions. */
+  subtitle?: ReactNode
   controls: Control[]
   /** The selected layers that are locked, which the lock unlocks. */
   locked?: string[]
@@ -36,13 +39,16 @@ export function PanelHeader({
   const t = useMessages()
   return (
     <div className="flex min-h-12 shrink-0 items-center gap-2 py-1.5 ps-4 pe-2">
-      <h2
-        id={PANEL_HEADER_ID}
-        title={name}
-        className="min-w-0 flex-1 truncate font-display text-body leading-[1.3] font-bold tracking-tight"
-      >
-        {name}
-      </h2>
+      <div className="flex min-w-0 flex-1 items-baseline gap-2">
+        <h2
+          id={PANEL_HEADER_ID}
+          title={name}
+          className="min-w-0 truncate font-display text-body leading-[1.3] font-bold tracking-tight"
+        >
+          {name}
+        </h2>
+        {subtitle}
+      </div>
       {controls.includes('unlock') && (
         <Tooltip label={t.editor.editPanel.unlock}>
           <button

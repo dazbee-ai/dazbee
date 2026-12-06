@@ -10,8 +10,10 @@
 // hidden parts of the brand, a picture layer per split layer. Either way the layers are placed in the frame
 // (`place-layers.ts`) as one arrival no undo takes back: the picture layer hidden at the bottom, then the layers,
 // bottom first, in the split's order reversed. Layer ids come from the job, so a second finish places nothing new. A
-// frame layered again to retry its layers has the layers its earlier layering placed swapped for the new ones, as
-// one undo step of the finishing tab's rather than an arrival, so undo brings the earlier layers back.
+// frame layered again to retry its layers has the layers its earlier layering placed swapped for the new ones. In the
+// tab that asked for the retry that swap is one undo step of its own, so its undo brings the earlier layers back,
+// while frames layered for the first time in the same job still arrive as before. Other tabs leave a retry's finish
+// to the tab that asked for it for a lease's length, then finish it themselves as an arrival, as when that tab closed.
 // A rebuilt piece whose layers would give the frame more than Back to picture takes stays a picture. A frame whose
 // picture changed or went meanwhile gets no layers, and offers Make editable again; so does a frame whose picture
 // layer no longer fills it as drawn, and a split that shows nothing. Another tab holding the lease is waited for; a
@@ -72,6 +74,8 @@ export interface LayeringFinishDeps {
   arrive: (steps: () => void) => Promise<'saved' | 'none'>
   /** Runs `steps` as one undo step of this tab's, as a retry of a frame's layers swaps them in; resolves as `arrive` does. */
   arriveTracked: (steps: () => void) => Promise<'saved' | 'none'>
+  /** Whether this tab started layering job `jobId`, so it asked for any retry of layers the job makes. */
+  started: (jobId: string) => boolean
   /** Reads the design's AI frames again. */
   poll: () => Promise<void>
   /** Aborted when the editor ends: no claim, download or write starts after it. */
@@ -105,6 +109,8 @@ export const RENEW_MS = 60_000
 export const RETRY_MS = 60_000
 /** How many times a tab tries a finish before ending it with nothing placed. */
 export const TRIES = 3
+/** How long a tab that didn't ask for a retry of layers leaves its finish to the tab that did: a lease's length. */
+export const REQUESTER_WAIT_MS = 120_000
 
 export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFinish {
   const { session, ai, ck, holder, read, onRead, after, signal } = deps
@@ -113,6 +119,9 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
   /** How many times each job's finish failed in this tab, and the jobs waiting a minute before the next try. */
   const failures = new Map<string, number>()
   const resting = new Set<string>()
+  /** The retries of other tabs' this tab waits on, and those it waited out, by job. */
+  const deferring = new Set<string>()
+  const waitedOut = new Set<string>()
   /** The parts uploaded, by job, frame and split layer, so a finish tried again uploads none twice. */
   const uploaded = new Map<string, string>()
   /** The matchers' rebuild of a frame's pieces, which holds the frames lifting meanwhile. */
@@ -126,6 +135,7 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
       const frames = now.frames.filter((f) => f.jobId === job.id && f.state === 'layering')
       const key = job.id
       if (frames.length === 0 || job.state !== 'done' || running.has(key) || resting.has(key)) continue
+      if (leftToRequester(key, frames)) continue
       const done = finish(frames, job)
         .catch(() => {
           // Refused, offline or a picture that wouldn't draw: tried again after a minute, ended after three tries.
@@ -141,6 +151,23 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
         .finally(() => running.delete(key))
       running.set(key, done)
     }
+  }
+
+  /**
+   * Whether job `jobId`, retrying the layers of some of `frames`, is left to the tab that asked for it: one this tab
+   * didn't start waits a lease's length first, so the asking tab lands it as its own undo step while it is open.
+   */
+  function leftToRequester(jobId: string, frames: readonly AiFrameView[]): boolean {
+    if (deps.started(jobId) || waitedOut.has(jobId) || !frames.some(retries)) return false
+    if (!deferring.has(jobId)) {
+      deferring.add(jobId)
+      after(REQUESTER_WAIT_MS, () => {
+        deferring.delete(jobId)
+        waitedOut.add(jobId)
+        look()
+      })
+    }
+    return true
   }
 
   /** Ends a finish that kept failing, nothing placed, so its frames offer Make editable again. */
@@ -214,12 +241,29 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
   }
 
   /**
-   * Places each frame's layers as one arrival; whether the server stored it. A retry of a frame's layers, swapping
-   * out those an earlier layering placed, is one undo step instead, which brings the earlier ones back. On the `last`
-   * try, an arrival holding rebuilt layers that the design refuses is placed again with every piece a picture.
+   * Places each frame's layers as one arrival; whether the server stored both. In the tab that asked for a retry of
+   * layers, the frames retried, swapping out those an earlier layering placed, are one undo step after it instead,
+   * which brings the earlier ones back; frames layered for the first time stay in the arrival, so undo never takes
+   * back first work.
    */
   async function landed(placing: readonly [AiFrameView, PlacedLayer[]][], last: boolean) {
-    const arrive = placing.some(([frame]) => retries(frame)) ? deps.arriveTracked : deps.arrive
+    const tracked = (frame: AiFrameView) => deps.started(frame.jobId) && retries(frame)
+    const first = placing.filter(([frame]) => !tracked(frame))
+    const again = placing.filter(([frame]) => tracked(frame))
+    if (first.length > 0 && (await landEach(first, deps.arrive, last)) !== 'saved') return 'none'
+    if (again.length > 0) return landEach(again, deps.arriveTracked, last)
+    return 'saved'
+  }
+
+  /**
+   * Places `placing` by `arrive`; whether the server stored it. On the `last` try, layers holding rebuilt layers that
+   * the design refuses are placed again with every piece a picture.
+   */
+  async function landEach(
+    placing: readonly [AiFrameView, PlacedLayer[]][],
+    arrive: LayeringFinishDeps['arrive'],
+    last: boolean,
+  ) {
     const land = (pictures: boolean) =>
       arrive(() => {
         for (const [frame, layers] of placing) if (fits(frame)) place(frame, pictures ? layers.map(asPicture) : layers)

@@ -223,6 +223,7 @@ function live(
           fitText: typing.fitText,
           arrive: arrivals.land,
           arriveTracked: arrivals.landTracked,
+          started: arrivals.started,
           poll: arrivals.poll,
           signal,
         })

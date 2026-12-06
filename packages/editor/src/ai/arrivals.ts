@@ -1,6 +1,7 @@
 // AI results arriving in the design (ADR-0004): each picture made for an AI frame that waits for it, written into its
-// frame's picture layer, as an arrival: commands run untracked, one change set that no undo of any tab takes back, so
-// Ctrl+Z never removes paid work. Every open tab reads the design's AI frames as it opens, then every 10 s while it
+// frame's picture layer, and each new version a refine already running made, written into the layer it changes, as an
+// arrival: commands run untracked, one change set that no undo of any tab takes back, so Ctrl+Z never removes paid
+// work. Every open tab reads the design's AI frames as it opens, then every 10 s while it
 // is shown, or every 3 s while a frame of the design waits for its picture or its layers. Once a picture's arrival is
 // stored, the tab marks its call written in the API, and a call marked written is never written again: a version put
 // back over it, or a picture dropped on it, stays. The one AI job a tab starts on a design is layering, which makes
@@ -10,9 +11,12 @@ import {
   type AiFrameView,
   type AiFrameWritten,
   type AiJobRefusal,
+  type AiRefineLink,
   type DesignAi,
+  jobRunning,
   madeCallPicture,
   pictureLayerOf,
+  REFINE_CALL,
   type StartAiJob,
 } from '@dazbee/schema'
 
@@ -94,6 +98,8 @@ export interface EditorArrivals {
   waiting(): string[]
   /** The AI frames made editable, as last read, whose picture layer the design has hidden. */
   editable(): Set<string>
+  /** Whether this tab started layering job `jobId`: only the tab that asked for a retry of layers can undo it. */
+  started(jobId: string): boolean
   /** Settles once every arrival of a picture started so far is stored and marked written, or given up. */
   settled(): Promise<void>
   /**
@@ -138,19 +144,26 @@ export function editorArrivals({
   const refused = new Set<string>()
   /** What hears each read. */
   const readers = new Set<() => void>()
+  /** The layering jobs this tab started. */
+  const mine = new Set<string>()
 
   /**
-   * The AI frames the design has that wait, as last read, with their picture layer: for their picture, or for their
-   * layers while they are made editable.
+   * The AI frames the design has that wait, as last read: for their picture, or for their layers while they are made
+   * editable, with their picture layer; or for a refine's new version, with the layer it changes.
    */
   function waiting(): string[] {
     const { nodes } = session.design()
-    return (read?.frames ?? [])
-      .filter(
-        (f) =>
-          (f.state === 'waiting' || f.state === 'layering') && nodes[pictureLayerOf(f.frameId)]?.parentId === f.frameId,
-      )
-      .map((f) => f.frameId)
+    const drafts = (read?.frames ?? []).filter(
+      (f) =>
+        (f.state === 'waiting' || f.state === 'layering') && nodes[pictureLayerOf(f.frameId)]?.parentId === f.frameId,
+    )
+    const refines = (read?.refines ?? []).filter(
+      (r) =>
+        r.resultAssetId === null &&
+        jobRunning(read?.jobs.find((j) => j.id === r.jobId)) &&
+        nodes[r.pictureLayerId]?.parentId === r.frameId,
+    )
+    return [...new Set([...drafts, ...refines].map((f) => f.frameId))]
   }
 
   function editable(): Set<string> {
@@ -181,7 +194,10 @@ export function editorArrivals({
     if (frames.length !== frameIds.length || frames.length === 0)
       return { ok: false, refusal: null, message: 'a frame shows no picture' }
     const started = await ai.start({ kind: 'layering', designId, frames })
-    if (started.ok) await poll()
+    if (started.ok) {
+      mine.add(started.job)
+      await poll()
+    }
     return started
   }
 
@@ -190,7 +206,10 @@ export function editorArrivals({
     const picture = layer && shownPicture(layer)
     if (!picture) return { ok: false, refusal: null, message: 'that frame shows no picture' }
     const started = await ai.start({ kind: 'layering', designId, frames: [{ frameId, pictureAssetId: picture }] })
-    if (started.ok) await poll()
+    if (started.ok) {
+      mine.add(started.job)
+      await poll()
+    }
     return started
   }
 
@@ -206,6 +225,7 @@ export function editorArrivals({
         if (signal.aborted) return
         read = now
         for (const frame of now.frames) writePicture(now, frame)
+        for (const change of now.refines) writeVersion(now, change)
         told()
       } catch {
         // Offline, or the API is away: the next read tries again.
@@ -244,6 +264,28 @@ export function editorArrivals({
       marked: (was) => ({
         ...was,
         frames: was.frames.map((f) => (f === frame ? { ...f, state: 'arrived', assetId: asset } : f)),
+      }),
+    })
+  }
+
+  /**
+   * Writes a refine's new version into the picture layer it changes, once its edit has made it and until it is marked
+   * written, whatever the layer shows meanwhile, since the person asked for the change; then marks it written. No tab
+   * starts a refine; one running when this tab opened still lands, so its paid picture isn't lost.
+   */
+  function writeVersion(now: DesignAi, change: AiRefineLink) {
+    if (change.resultAssetId !== null) return
+    const asset = madeCallPicture(now.jobs, change.jobId, REFINE_CALL.edit)
+    if (!asset) return
+    writeCall({
+      frameId: change.frameId,
+      layerId: change.pictureLayerId,
+      call: { jobId: change.jobId, callIndex: REFINE_CALL.edit },
+      asset,
+      replaces: (holds) => holds !== 'shows',
+      marked: (was) => ({
+        ...was,
+        refines: was.refines.map((r) => (r === change ? { ...r, resultAssetId: asset } : r)),
       }),
     })
   }
@@ -348,6 +390,7 @@ export function editorArrivals({
     poll,
     waiting,
     editable,
+    started: (jobId) => mine.has(jobId),
     settled,
     land: (steps) => arrive(session, signal, steps, false),
     landTracked: (steps) => arrive(session, signal, steps, true),
@@ -357,7 +400,8 @@ export function editorArrivals({
 /**
  * Runs `steps` as one arrival: their commands as one gesture, untracked, so no undo of any tab takes them back; or,
  * `tracked`, as one undo step of this tab's. After a gesture of the tab's own still open, it runs once that ends, as
- * `untracked` does. Resolves 'saved' once the sync server has stored it, at once when it changed nothing; 'none' when
+ * `untracked` does; tracked, it runs as a step of its own only once no gesture is open at all, waiting again for any
+ * gesture opened before its turn came, so it never joins one. Resolves 'saved' once the sync server has stored it, at once when it changed nothing; 'none' when
  * it ran nothing, in a tab that may only view the design, or once `signal` aborts first. Fails with what `steps`
  * threw, its commands' writes put back, and with `NotSaved` when the server didn't store it.
  */
@@ -369,6 +413,7 @@ function arrive(session: Session, signal: AbortSignal, steps: () => void, tracke
     const run = () => {
       signal.removeEventListener('abort', ended)
       if (signal.aborted) return
+      if (session.readOnly()) return resolve('none')
       const step = session.beginGesture(tracked ? 'retryLayers' : null)
       try {
         steps()
@@ -386,7 +431,25 @@ function arrive(session: Session, signal: AbortSignal, steps: () => void, tracke
         reject(error)
       }
     }
-    // Untracked, the gesture is run inside `untracked`; tracked, just after it, outside it, so it is an undo step.
-    session.untracked(() => (tracked ? queueMicrotask(run) : run()))
+    if (!tracked) {
+      session.untracked(run)
+      return
+    }
+    // Tracked, outside `untracked`, so it is an undo step: once no gesture is open. One of the tab's own, tracked, is
+    // waited for by `untracked`, which runs its callback as it ends; one untracked, which `untracked` doesn't wait for,
+    // ends within the task it began in, so the next task finds none.
+    const attempt = () => {
+      if (signal.aborted) return
+      if (session.readOnly()) {
+        signal.removeEventListener('abort', ended)
+        resolve('none')
+        return
+      }
+      if (!session.inGesture()) return run()
+      let now = true
+      session.untracked(() => (now ? setTimeout(attempt, 0) : queueMicrotask(attempt)))
+      now = false
+    }
+    queueMicrotask(attempt)
   })
 }

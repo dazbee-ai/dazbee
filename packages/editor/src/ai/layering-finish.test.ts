@@ -87,6 +87,113 @@ describe('editorLayeringFinish', () => {
     expect(ids()).toEqual([pictureLayerOf('ann-1'), 'job2-ann-1-0', 'mine'])
   })
 
+  it('leaves a retry to the tab that asked for it, which alone can undo it', async () => {
+    serve(WORDS)
+    const ai = fakeAi()
+    const a = await finishing(ai, 'ann')
+    const b = await finishing(ai, 'bob')
+    await madeEditable(ai, a, b.tab)
+    ai.split('job2', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+    expect((await a.tab.arrivals.makeAllEditable(['ann-1'])).ok).toBe(true)
+    ai.split('job3', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+
+    // The other tab reads the retry first, and leaves it.
+    await pollAll(b.tab)
+    await settleAll(b)
+    expect(ai.finishes).toEqual(['job2'])
+    await finished(a)
+    await pollAll(b.tab)
+    await settleAll(b)
+
+    expect(ai.finishes).toEqual(['job2', 'job3'])
+    expect(ai.claims.at(-1)).toBe('ann-holder')
+    expect(a.tab.editor.core.undoName()).toBe('retryLayers')
+    expect(b.tab.editor.core.undoName()).not.toBe('retryLayers')
+    expect(b.tab.editor.session.design().nodes['job3-ann-1-0']).toBeDefined()
+  })
+
+  it('finishes a retry as an arrival once the tab that asked for it is gone', async () => {
+    serve(WORDS)
+    const ai = fakeAi()
+    const a = await finishing(ai, 'ann')
+    const b = await finishing(ai, 'bob')
+    await madeEditable(ai, a, b.tab)
+    ai.split('job2', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+    expect((await a.tab.arrivals.makeAllEditable(['ann-1'])).ok).toBe(true)
+    a.end()
+    ai.split('job3', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+
+    await pollAll(b.tab)
+    await settleAll(b)
+    expect(ai.finishes).toEqual(['job2'])
+    // A lease's length later, the other tab finishes it, as no undo step of its own.
+    for (const run of b.timers.splice(0)) run()
+    await settleAll(b)
+    await pollAll(b.tab)
+
+    expect(ai.finishes).toEqual(['job2', 'job3'])
+    const design = b.tab.editor.session.design()
+    expect(design.nodes['job3-ann-1-0']).toBeDefined()
+    expect(design.nodes['job2-ann-1-0']).toBeUndefined()
+    expect(b.tab.editor.core.undoName()).not.toBe('retryLayers')
+  })
+
+  it('undoes only the frames retried, leaving a frame layered for the first time in the same job', async () => {
+    serve(WORDS)
+    const ai = fakeAi()
+    const a = await finishing(ai)
+    await madeEditable(ai, a)
+    ai.split('job2', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+    ai.make('job1', 1, 'pic2')
+    await pollAll(a.tab)
+
+    expect((await a.tab.arrivals.makeAllEditable(['ann-1', 'ann-2'])).ok).toBe(true)
+    ai.split('job3', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    ai.split('job3', 1, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+    const nodes = () => a.tab.editor.session.design().nodes
+    expect(nodes()['job3-ann-1-0']).toBeDefined()
+    expect(nodes()['job3-ann-2-0']).toBeDefined()
+
+    expect(a.tab.editor.core.undoName()).toBe('retryLayers')
+    a.tab.editor.core.perform('undo')
+    await settleAll(a)
+    expect(nodes()['job2-ann-1-0']).toBeDefined()
+    expect(nodes()['job3-ann-1-0']).toBeUndefined()
+    // The first layering of the other frame is paid work no undo takes back.
+    expect(nodes()['job3-ann-2-0']).toBeDefined()
+  })
+
+  it('keeps a layer the person moved into an earlier layering’s group, where the group was', async () => {
+    serve(WORDS)
+    const ai = fakeAi()
+    const a = await finishing(ai)
+    await madeEditable(ai, a)
+    ai.split('job2', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+    const session = a.tab.editor.session
+    session.run('node.create', {
+      id: 'mine',
+      parentId: 'ann-1',
+      layer: { type: 'graphic', name: 'Mine', props: { x: 0, y: 0, width: 10, height: 10, shape: { kind: 'rect' } } },
+    })
+    // The earlier layering's group, holding its layer and the person's.
+    session.run('node.group', { ids: ['job2-ann-1-0', 'mine'], id: 'job2-ann-1-0_group', name: 'Headline' })
+
+    expect((await a.tab.arrivals.makeAllEditable(['ann-1'])).ok).toBe(true)
+    ai.split('job3', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+
+    const design = session.design()
+    expect(design.nodes['job2-ann-1-0_group']).toBeUndefined()
+    expect(design.nodes['job2-ann-1-0']).toBeUndefined()
+    expect(design.nodes['mine']?.parentId).toBe('ann-1')
+    expect(design.nodes['job3-ann-1-0']).toBeDefined()
+  })
+
   it('waits while another tab holds the lease, and finishes once it lapses', async () => {
     serve(WORDS)
     const ai = fakeAi()

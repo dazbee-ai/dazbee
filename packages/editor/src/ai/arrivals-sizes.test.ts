@@ -53,6 +53,7 @@ describe('editorArrivals', () => {
         fitText: a.editor.modules.typing.fitText,
         arrive: a.arrivals.land,
         arriveTracked: a.arrivals.landTracked,
+        started: a.arrivals.started,
         poll: a.arrivals.poll,
         signal: stop.signal,
       })
@@ -114,6 +115,7 @@ describe('editorArrivals', () => {
         fitText: a.editor.modules.typing.fitText,
         arrive: a.arrivals.land,
         arriveTracked: a.arrivals.landTracked,
+        started: a.arrivals.started,
         poll: a.arrivals.poll,
         signal: new AbortController().signal,
       })
@@ -166,6 +168,7 @@ describe('editorArrivals', () => {
         fitText: a.editor.modules.typing.fitText,
         arrive: a.arrivals.land,
         arriveTracked: a.arrivals.landTracked,
+        started: a.arrivals.started,
         poll: a.arrivals.poll,
         signal: new AbortController().signal,
       })

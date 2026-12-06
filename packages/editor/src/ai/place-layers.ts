@@ -1,11 +1,11 @@
 // Placing Make editable's layers in a frame: whether the frame's picture layer still shows the picture made editable
 // as the split saw it, whether an earlier finish placed the job's layers in it already, whether an earlier layering
-// of the frame left layers its retry swaps out, and the commands that delete those, hide the picture layer and place
-// the layers over it, bottom first: a picture layer for a split piece or a split layer,
+// of the frame left layers its retry swaps out, and the commands that take those out, keeping any layer the person
+// added among them, hide the picture layer and place the layers over it, bottom first: a picture layer for a split piece or a split layer,
 // and for a piece a matcher rebuilt its live layers, bound to the brand kit as the matcher bound them, a text
 // fitted to its words, and several layers of one piece in a group named after the piece; and which rebuilt pieces
 // stay pictures so that a frame gets no more layers than Back to picture takes.
-import { ancestorsOf, CommandError, type Session } from '@dazbee/doc'
+import { CommandError, type Session } from '@dazbee/doc'
 import type { FontUse } from '@dazbee/fonts'
 import {
   type AiFrameView,
@@ -87,14 +87,13 @@ export function placeLayers({ session, fitText }: PlaceLayersDeps): PlaceLayers 
   }
 
   /**
-   * Deletes the layers an earlier layering of the frame placed, hides its picture layer and places the layers over
+   * Takes out the layers an earlier layering of the frame placed, hides its picture layer and places the layers over
    * it, bottom first, each with its link id when it has one and the frame doesn't hold it already. A frame that holds a layer of this job already gets nothing: an
    * earlier finish placed them, whether from split pieces or from split layers, whose layers share their ids.
    */
   function place(frame: AiFrameView, layers: readonly PlacedLayer[]): void {
     if (placedBefore(frame)) return
-    const earlier = earlierLayers(frame)
-    if (earlier.length > 0) session.run('node.delete', { ids: earlier })
+    swapOut(earlierLayers(frame))
     const pictureId = pictureLayerOf(frame.frameId)
     session.run('node.update', { ids: [pictureId], patch: { visible: false } })
     for (const layer of [...layers].reverse()) {
@@ -171,19 +170,26 @@ export function placeLayers({ session, fitText }: PlaceLayersDeps): PlaceLayers 
     return false
   }
 
-  /**
-   * The layers and groups an earlier layering of frame `frame` placed in it, which a retry of its layers swaps out:
-   * each one outermost, none inside another of them, so deleting them deletes each once.
-   */
+  /** The layers and groups an earlier layering of frame `frame` placed in it, which a retry of its layers swaps out. */
   function earlierLayers(frame: AiFrameView): string[] {
     const design = session.design()
-    const earlier = (id: string) => {
+    return Object.keys(design.nodes).filter((id) => {
       const job = layeringJobOf(id, frame.frameId)
       return job !== null && job !== frame.jobId && frameIdOf(design, id) === frame.frameId
-    }
-    return Object.keys(design.nodes).filter(
-      (id) => earlier(id) && !ancestorsOf(design, design.nodes[id]?.parentId ?? '').some(earlier),
-    )
+    })
+  }
+
+  /**
+   * Takes out the layers and groups `earlier`: a group first lets go of what it holds, nothing moving, so a layer the
+   * person added to it or moved into it stays where the group was; then the layers the earlier layering made go.
+   */
+  function swapOut(earlier: readonly string[]) {
+    if (earlier.length === 0) return
+    const { nodes } = session.design()
+    const groups = earlier.filter((id) => nodes[id]?.type === 'group')
+    if (groups.length > 0) session.run('node.ungroup', { ids: groups })
+    const left = earlier.filter((id) => session.design().nodes[id])
+    if (left.length > 0) session.run('node.delete', { ids: left })
   }
 
   /** Whether frame `frameId` holds a layer of link id `link` already, as a pasted copy can. */

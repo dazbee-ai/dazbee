@@ -204,6 +204,7 @@ export async function finishing(
     fitText: tab.editor.modules.typing.fitText,
     arrive: arrive ?? tab.arrivals.land,
     arriveTracked: arrive ?? tab.arrivals.landTracked,
+    started: tab.arrivals.started,
     poll: tab.arrivals.poll,
     signal: stop.signal,
   })

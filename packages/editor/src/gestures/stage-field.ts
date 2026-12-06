@@ -14,6 +14,11 @@ import { inField, STAGE_FIELD_MARK } from './dom-input.ts'
 export interface StageFieldDeps {
   /** The stage's overlay: the field goes after it in the page, and stands at the caret it draws. */
   overlay: HTMLElement
+  /**
+   * Where the caret is drawn, in client pixels, for a stage that draws it on its canvas rather than
+   * in the overlay; null when none is drawn. Without it, the field reads the overlay's caret.
+   */
+  caret?: () => FieldCaret | null
   input: Pick<EditorInput, 'deleteBackward' | 'fieldText' | 'fieldChanged'>
   /** The text being edited now, by its layer and its frame; null when none is. */
   editing: () => Readonly<Picked> | null
@@ -23,6 +28,13 @@ export interface StageFieldDeps {
   label: string
   /** Removes the field and its listeners once it aborts. */
   signal: AbortSignal
+}
+
+/** A caret as drawn, in client pixels: its centre across, its top, and its length. */
+export interface FieldCaret {
+  x: number
+  top: number
+  height: number
 }
 
 export interface StageField {
@@ -54,6 +66,7 @@ const UNZOOMED_FONT = 16
 
 export function editorStageField({
   overlay,
+  caret,
   input,
   editing,
   onTextSelection,
@@ -191,17 +204,26 @@ export function editorStageField({
     reopened = null
     send(null)
   }
-  /** Moves the field to the overlay's caret, or the end of its range, as last drawn, inside the stage. */
-  function place() {
+  /** The overlay's caret, or the end of its range, as last drawn. */
+  function overlayCaret(): FieldCaret | null {
     const shownCaret = overlay.querySelector<HTMLElement>('.caret')
-    const caret = shownCaret?.getBoundingClientRect()
+    const box = shownCaret?.getBoundingClientRect()
     const range = [...overlay.querySelectorAll<HTMLElement>('.text-selection')].at(-1)?.getBoundingClientRect()
-    const at = caret ?? range
-    if (at) {
+    const at = box ?? range
+    if (!at) return null
+    return {
       // The caret is drawn centred on its place; a range ends at its last box's end.
-      const x = caret ? (caret.left + caret.right) / 2 : at.right
+      x: box ? (box.left + box.right) / 2 : at.right,
+      top: at.top,
       // A caret turned on a curved text takes a wider, lower box on screen; its own height is its length.
-      const height = shownCaret?.style.transform ? shownCaret.offsetHeight : at.height
+      height: shownCaret?.style.transform ? shownCaret.offsetHeight : at.height,
+    }
+  }
+  /** Moves the field to the caret, or the end of its range, as last drawn, inside the stage. */
+  function place() {
+    const at = (caret ?? overlayCaret)()
+    if (at) {
+      const { x, height } = at
       // Kept inside the stage, so focusing and composing never scroll anything to show it.
       const stage = overlay.getBoundingClientRect()
       field.style.left = `${Math.min(Math.max(x, stage.left), stage.right - 1)}px`

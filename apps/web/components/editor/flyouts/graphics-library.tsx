@@ -246,7 +246,7 @@ function GraphicTile({
       title={item.name}
       onClick={onPlace}
       className={cn(
-        'grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-[0.625rem] border border-line bg-bg p-2.5 transition-colors duration-[var(--chrome-fast)] hover:border-accent disabled:cursor-default disabled:opacity-60',
+        'grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-[0.625rem] border border-transparent bg-surface p-2.5 transition-colors duration-[var(--chrome-fast)] hover:border-accent disabled:cursor-default disabled:opacity-60',
         busy && 'border-accent bg-accent-soft',
       )}
     >

@@ -76,7 +76,7 @@ function toItem(found: FoundGraphic, section: GraphicSectionKey, bundledAvailabl
           source: 'svg',
           format: 'svg',
           tags: found.tags,
-          monochrome: false,
+          monochrome: found.set === 'open-doodles',
         }
       }
       if (!bundledAvailable) return null

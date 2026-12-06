@@ -6,14 +6,14 @@
 import { useRef, useState } from 'react'
 
 import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
-import { itemsOnPage, sectionBoxes } from '@dazbee/editor/board'
+import { itemsOnPage, noteInk, sectionBoxes } from '@dazbee/editor/board'
 import { type Camera, toScreen } from '@dazbee/editor/camera'
 import { type BoardAi, type BoardContent, type BoardPageId, MAX_SECTION_TITLE, orderedBoardPages } from '@dazbee/schema'
 
 import { CopyIcon, FilesIcon, FrameCornersIcon, StackIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuItem } from '@/components/ui/menu.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
-import { labelFits, noteInk, worldBoxStyle } from '@/lib/board/world-box.ts'
+import { labelFits, worldBoxStyle } from '@/lib/board/world-box.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'

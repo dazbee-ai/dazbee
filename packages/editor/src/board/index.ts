@@ -12,6 +12,7 @@ export {
   orderForMove,
 } from './board-changes.ts'
 export { createBoardPainter } from './board-draw.ts'
+export { noteInk } from './board-text.ts'
 export {
   type BoardEngine,
   type BoardEngineOptions,

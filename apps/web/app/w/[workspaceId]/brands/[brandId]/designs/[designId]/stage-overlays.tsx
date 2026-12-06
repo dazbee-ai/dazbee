@@ -5,6 +5,7 @@ import { Fragment } from 'react'
 
 import type { Editor } from '@dazbee/editor'
 
+import { fontLoader } from '@/components/brand-kit/font-loader.ts'
 import { AddFramePanel } from '@/components/editor/edit-panel/add-frame-panel.tsx'
 import { EyedropperChrome } from '@/components/editor/edit-panel/eyedropper.tsx'
 import { EditPanel } from '@/components/editor/edit-panel/panel-cards.tsx'
@@ -20,7 +21,7 @@ import { VersionStage } from '@/components/editor/versions/version-bar.tsx'
 import { SaveVersionKey } from '@/components/editor/versions/versions-panel.tsx'
 import { useValue, type ValueStore } from '@/lib/editor/value-store.ts'
 
-import { assetBytes, fontLoader } from './editor-io.ts'
+import { assetBytes } from './editor-io.ts'
 
 export function StageOverlays({
   editor,

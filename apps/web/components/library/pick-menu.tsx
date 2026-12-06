@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { type ReactElement, useState } from 'react'
 
 import { buttonStyles } from '@/components/ui/button.tsx'
-import { CaretDownIcon, CheckIcon, FolderIcon, SortIcon } from '@/components/ui/icons.tsx'
+import { CaretDownIcon, CheckIcon, FolderIcon, SortListIcon } from '@/components/ui/icons.tsx'
 import { MENU_ITEM } from '@/components/ui/looks.ts'
 import { Menu, MenuRadio, MenuRadios } from '@/components/ui/menu.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -28,7 +28,7 @@ export function SortMenu({ label, picked, orders }: { label: string; picked: str
         aria-label={label}
         className={cn(buttonStyles({ variant: 'ghost', size: 'icon' }), 'size-11')}
       >
-        <SortIcon size={18} aria-hidden />
+        <SortListIcon size={18} aria-hidden />
       </button>
     </PickMenu>
   )

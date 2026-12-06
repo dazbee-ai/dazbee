@@ -1,13 +1,27 @@
 'use client'
 
-// The 8 proportional format slots rendered underneath the Studio Home prompt frame (`mocks/01-home`):
-// exact mock frame sizes (80×100, 100×100, 116×65, 56×100, 56×100, 116×38, 116×65, 71×100),
-// 4 corner handles on active frame, inner art-block + skeleton text bars, and live cobalt bezier curve.
+// The round's sizes as slots under the Home prompt box (`mocks/02-home`): each a small frame of its
+// shape with its name and size over it, the picked one in cobalt with handles at its corners, a
+// cobalt curve from the box's bottom handle to it, and the 60 px spacing mark beside the gap.
 import { useLayoutEffect, useRef, useState } from 'react'
 
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { STUDIO_FORMATS, type StudioFormatId } from '@/lib/brief.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
+
+import { SpaceMark } from './home-rulers.tsx'
+
+/** Where the picked slot's four handles sit. */
+const CORNERS = [
+  '-top-1.25 -inset-s-1.25',
+  '-top-1.25 -inset-e-1.25',
+  '-bottom-1.25 -inset-s-1.25',
+  '-bottom-1.25 -inset-e-1.25',
+] as const
+
+/** A length in mock px as rem, so it follows the density. */
+const rem = (px: number) => `${px / 16}rem`
 
 export function HomeFormatStrip({
   selectedId,
@@ -19,14 +33,15 @@ export function HomeFormatStrip({
   const t = useMessages()
   const s = t.home.studio
   const wrapRef = useRef<HTMLDivElement>(null)
-  const slotRefs = useRef<Record<string, HTMLButtonElement | null>>({})
-  const [curve, setCurve] = useState<{ startX: number; endX: number; width: number } | null>(null)
+  const slotRefs = useRef<Partial<Record<StudioFormatId, HTMLButtonElement | null>>>({})
+  const [curve, setCurve] = useState<{ startX: number; endX: number; endY: number; width: number } | null>(null)
 
   useLayoutEffect(() => {
+    const wrap = wrapRef.current
+    if (!wrap) return
     const measure = () => {
-      const wrap = wrapRef.current
       const slot = selectedId === 'custom' ? null : slotRefs.current[selectedId]
-      if (!wrap || !slot) {
+      if (!slot) {
         setCurve(null)
         return
       }
@@ -35,115 +50,105 @@ export function HomeFormatStrip({
       setCurve({
         startX: wr.width / 2,
         endX: sr.left - wr.left + sr.width / 2,
+        endY: sr.top - wr.top - 4,
         width: wr.width,
       })
     }
     measure()
     const observer = new ResizeObserver(measure)
-    if (wrapRef.current) observer.observe(wrapRef.current)
-    window.addEventListener('resize', measure)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', measure)
-    }
+    observer.observe(wrap)
+    return () => observer.disconnect()
   }, [selectedId])
 
   return (
-    <div ref={wrapRef} className="relative mx-auto w-full max-w-240 pt-10">
-      {/* Cobalt cubic bezier pointer from the prompt box's bottom handle to the active format */}
+    <div ref={wrapRef} className="relative mx-auto w-full max-w-278 pt-10 lg:pt-15">
+      <SpaceMark label="60" className="absolute end-6 top-0 hidden h-15 lg:block" />
+
       {curve && curve.width > 0 && (
         <svg
           aria-hidden
           width={curve.width}
-          height={40}
-          viewBox={`0 0 ${curve.width} 40`}
+          height={curve.endY + 4}
           className="pointer-events-none absolute inset-x-0 top-0 z-[3] hidden overflow-visible lg:block"
         >
           <path
-            d={`M ${curve.startX} 0 C ${curve.startX} 26, ${curve.endX} 14, ${curve.endX} 36`}
+            d={`M ${curve.startX} 0 C ${curve.startX} ${curve.endY * 0.6}, ${curve.endX} ${curve.endY * 0.3}, ${curve.endX} ${curve.endY}`}
             fill="none"
             stroke="var(--accent)"
             strokeWidth={1.5}
           />
-          <circle cx={curve.endX} cy={36} r={3} fill="var(--bg)" stroke="var(--accent)" strokeWidth={1.5} />
-          <circle cx={curve.startX} cy={0} r={4.5} fill="var(--accent)" stroke="var(--bg)" strokeWidth={2} />
+          <circle cx={curve.endX} cy={curve.endY} r={3} fill="var(--bg)" stroke="var(--accent)" strokeWidth={1.5} />
+          <circle cx={curve.startX} cy={0} r={4.25} fill="var(--accent)" stroke="var(--bg)" strokeWidth={2} />
         </svg>
       )}
 
       <div
         role="radiogroup"
         aria-label={s.sizeHeading}
-        className="grid grid-cols-2 justify-items-center gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-8 lg:justify-between"
+        className="grid grid-cols-2 justify-items-center gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-[repeat(8,7.75rem)] lg:justify-between"
       >
-        {STUDIO_FORMATS.map((fmt) => {
-          const active = selectedId === fmt.id
-          const dimText = fmt.id === 'print' ? s.printMeta : `${fmt.width}×${fmt.height}`
-          const artHeight = Math.max(7, Math.round(fmt.previewH * 0.55))
+        {STUDIO_FORMATS.map((preset) => {
+          const active = selectedId === preset.id
           return (
             <button
-              key={fmt.id}
+              key={preset.id}
               ref={(el) => {
-                slotRefs.current[fmt.id] = el
+                slotRefs.current[preset.id] = el
               }}
               type="button"
               role="radio"
               aria-checked={active}
-              data-testid={`studio-format-${fmt.id}`}
-              onClick={() => onSelect(fmt.id)}
-              className="group relative flex cursor-pointer flex-col items-center border-0 bg-transparent p-0 text-start text-text focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              data-testid={`studio-format-${preset.id}`}
+              onClick={() => onSelect(preset.id)}
+              className={cn(
+                'group relative flex cursor-pointer flex-col items-center text-start text-text',
+                FOCUS_RING,
+              )}
             >
-              <span className="flex flex-col gap-1.25" style={{ width: fmt.previewW }}>
-                <span className="flex flex-col text-[0.6875rem] leading-[0.8125rem] whitespace-nowrap">
+              <span className="flex flex-col gap-1.5" style={{ width: rem(preset.previewW) }}>
+                <span className="flex flex-col text-label leading-[0.875rem] whitespace-nowrap">
                   <span
                     className={cn(
-                      'transition-colors duration-150',
-                      active ? 'font-semibold text-accent-text' : 'font-medium text-text group-hover:text-accent-text',
+                      'transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
+                      active ? 'font-semibold text-accent-text' : 'font-medium group-hover:text-accent-text',
                     )}
                   >
-                    {s.formats[fmt.id]}
+                    {s.formats[preset.id]}
                   </span>
-                  <span className="font-mono text-[0.59375rem] text-muted tabular-nums">{dimText}</span>
+                  <span className="font-mono text-[0.625rem] text-muted tabular-nums">
+                    {preset.id === 'print' ? s.printMeta : `${preset.width}×${preset.height}`}
+                  </span>
                 </span>
 
                 <span
                   className={cn(
-                    'relative flex flex-col gap-0.75 rounded-[0.125rem] bg-art-frame p-1 transition-colors duration-150',
+                    'relative flex flex-col gap-1 rounded-[0.125rem] bg-art-frame p-1.25 transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
                     active ? 'border-[1.5px] border-accent' : 'border border-line-strong group-hover:border-text',
                   )}
-                  style={{ width: fmt.previewW, height: fmt.previewH }}
+                  style={{ width: rem(preset.previewW), height: rem(preset.previewH) }}
                 >
                   <span
                     aria-hidden
                     className={cn('block rounded-[0.0625rem]', active ? 'bg-hlc' : 'bg-art-img')}
-                    style={{ flex: `0 0 ${artHeight}px` }}
+                    style={{ flex: `0 0 ${rem(Math.round(preset.previewH * 0.55))}` }}
                   />
-                  {fmt.previewH >= 32 && (
+                  {preset.previewH >= 32 && (
                     <>
                       <span aria-hidden className="h-0.5 w-[70%] rounded-[0.0625rem] bg-line-strong" />
                       <span aria-hidden className="h-0.5 w-[45%] rounded-[0.0625rem] bg-line-strong" />
                     </>
                   )}
-
-                  {active && (
-                    <>
+                  {active &&
+                    CORNERS.map((place) => (
                       <span
+                        key={place}
                         aria-hidden
-                        className="pointer-events-none absolute -top-1.25 -inset-s-1.25 z-[3] size-2 border-[1.5px] border-accent bg-bg"
+                        className={cn(
+                          'pointer-events-none absolute z-[3] size-2 border-[1.5px] border-accent bg-bg',
+                          place,
+                        )}
                       />
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute -top-1.25 -inset-e-1.25 z-[3] size-2 border-[1.5px] border-accent bg-bg"
-                      />
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute -bottom-1.25 -inset-s-1.25 z-[3] size-2 border-[1.5px] border-accent bg-bg"
-                      />
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute -bottom-1.25 -inset-e-1.25 z-[3] size-2 border-[1.5px] border-accent bg-bg"
-                      />
-                    </>
-                  )}
+                    ))}
                 </span>
               </span>
             </button>

@@ -1,7 +1,6 @@
-// A brand's Studio Home (`mocks/01-home`): architectural hero prompt frame that starts a Board
-// round (on the chosen Project's board or a new Draft board), Create from scratch blank-size menu,
-// and unified Recents (`All / Designs / Boards / Drafts`) with a link to all designs.
-// Preserves Reviewer empty state, `?made=1` celebration banner, and legacy `?show=` redirects.
+// A brand's Home (`mocks/02-home`): the brief that starts a round on the picked project's board (or a
+// new draft board), Create from scratch's blank sizes, and Recents. A reviewer, who can't make
+// anything, gets an empty state pointing to the designs; the old `?show=` links redirect.
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 
@@ -11,7 +10,6 @@ import { LibraryShell } from '@/components/library/library-shell.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
-import { justMade } from '@/lib/brand-start.ts'
 import { briefDesign, type BriefSize } from '@/lib/brief.ts'
 import { brandPage } from '@/lib/home.ts'
 import { format } from '@/lib/i18n/index.ts'
@@ -30,9 +28,9 @@ export default async function BrandPage({
   searchParams,
 }: {
   params: Promise<{ workspaceId: string; brandId: string }>
-  searchParams: Promise<{ show?: string; made?: string }>
+  searchParams: Promise<{ show?: string }>
 }) {
-  const [{ workspaceId, brandId }, { show, made }] = await Promise.all([params, searchParams])
+  const [{ workspaceId, brandId }, { show }] = await Promise.all([params, searchParams])
   // The panels these pages replaced were linked as ?show=recent, ?show=templates and ?show=kit.
   const moved = brandPage(show)
   if (moved) redirect(brandPath(workspaceId, brandId, moved))
@@ -121,7 +119,6 @@ export default async function BrandPage({
         kit={kit}
         references={references}
         recents={recents}
-        justMade={justMade(made)}
         startBlank={startBlank}
       />
     </main>

@@ -290,9 +290,9 @@ function TemplatesEmpty({
   return (
     <>
       <EmptyState
-        card
+        row
         art="template"
-        className="mt-7.5"
+        className="mt-7.5 rounded-3xl border border-line bg-card"
         title={e.title}
         line={changes ? format(e.line, { brand: brandName }) : t.library.review.noTemplates}
         action={

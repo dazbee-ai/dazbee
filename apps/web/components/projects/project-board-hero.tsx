@@ -1,82 +1,50 @@
 'use client'
 
-// Cobalt-framed Board mini-preview on the Project hub page (`mocks/03-project-page`).
-// Displays real sections and take thumbnails from the project's Board on a dotted studio surface,
-// with the floating "Open board" pill in the bottom-end corner.
+// The project page's board (`mocks/03-projects` project): a cobalt-edged card on the dot grid
+// drawing a mini view of the board's first page (each section's title over its card, the takes and
+// reference pictures in it, sticky notes in the pale selection blue) with Open board at its end
+// corner; a board with nothing on it yet shows the board drawing and Your first ideas land here.
 import { useRouter } from 'next/navigation'
-import { useMemo, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
-import type { BoardTake, OpenedBoard } from '@dazbee/schema'
-import { byCodeUnits } from '@dazbee/schema'
-
-import { CaretRightIcon, SquaresFourIcon } from '@/components/ui/icons.tsx'
+import { Button } from '@/components/ui/button.tsx'
+import { EmptyState } from '@/components/ui/empty-state.tsx'
+import { CaretRightIcon } from '@/components/ui/icons.tsx'
 import { boardPath, brandPath, projectPath, readJson } from '@/lib/brand-routes.ts'
-import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
-import { counted, format } from '@/lib/i18n/index.ts'
-import { formatRelativeTime } from '@/lib/relative-time.ts'
+import { cn } from '@/lib/cn.ts'
+import { useMessages } from '@/lib/i18n/client.tsx'
+import { format } from '@/lib/i18n/index.ts'
 
-interface SectionPreview {
-  id: string
-  title: string
-  takes: { id: string; take: BoardTake }[]
-}
+import { type BoardMiniView, miniViewScale } from './board-mini-view.ts'
+
+/** The room round the mini view, and above it for the first section's title, in px at the app's density. */
+const INSET = 24
+const TITLE_ROOM = 16
 
 export function ProjectBoardHero({
   workspaceId,
   brandId,
   projectId,
-  board,
+  boardId,
+  view,
   canEdit,
 }: {
   workspaceId: string
   brandId: string
   projectId: string
-  board: OpenedBoard | null
+  boardId: string | null
+  /** The board's first page, or null when the project has no board or it is empty. */
+  view: BoardMiniView | null
   canEdit: boolean
 }) {
   const t = useMessages()
-  const locale = useLocale()
-  const p = t.projects
-  const h = p.hub
+  const h = t.projects.hub
   const router = useRouter()
   const [opening, setOpening] = useState(false)
 
-  const previews = useMemo<SectionPreview[]>(() => {
-    if (!board) return []
-    const sections = Object.entries(board.content.sections)
-      .sort(([idA, a], [idB, b]) => byCodeUnits(a.order, b.order) || byCodeUnits(idA, idB))
-      .slice(0, 4)
-    const takes = Object.entries(board.content.takes).sort(
-      ([idA, a], [idB, b]) => byCodeUnits(a.order, b.order) || byCodeUnits(idA, idB),
-    )
-    const grouped: SectionPreview[] = sections.map(([id, sec]) => ({
-      id,
-      title: sec.title,
-      takes: takes
-        .filter(([, take]) => take.sectionId === id && Boolean(take.assetId))
-        .slice(0, 4)
-        .map(([tid, take]) => ({ id: tid, take })),
-    }))
-    const loose = takes
-      .filter(([, take]) => !take.sectionId && Boolean(take.assetId))
-      .slice(0, 4)
-      .map(([tid, take]) => ({ id: tid, take }))
-    if (loose.length > 0 && grouped.length < 4) {
-      grouped.push({ id: '__loose__', title: h.looseItems, takes: loose })
-    }
-    return grouped
-  }, [board, h.looseItems])
-
-  const eyebrow = !board
-    ? p.eyebrow.noBoard
-    : format(p.eyebrow.boardSummary, {
-        sections: counted(locale, p.sectionCount, board.sectionCount),
-        takes: counted(locale, p.takeCount, board.takeCount),
-      })
-
-  const handleOpenBoard = async () => {
-    if (board) {
-      router.push(boardPath(workspaceId, brandId, board.id))
+  const openBoard = async () => {
+    if (boardId) {
+      router.push(boardPath(workspaceId, brandId, boardId))
       return
     }
     if (!canEdit || opening) return
@@ -90,68 +58,95 @@ export function ProjectBoardHero({
     }
   }
 
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="px-0.5 text-[0.75rem] font-semibold text-accent-text">{eyebrow}</span>
-      <div className="studio-board-bg relative min-h-65 overflow-hidden rounded-[0.75rem] border-[1.5px] border-accent p-4 sm:min-h-82.5">
-        {previews.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 pb-16 sm:grid-cols-2">
-            {previews.map((section) => (
-              <div key={section.id} className="flex flex-col gap-1.5">
-                <span className="truncate text-[0.6875rem] font-semibold text-text">
-                  {format(h.sectionPrefix, { title: section.title })}
-                </span>
-                <div className="rounded-[0.75rem] border border-line-strong bg-bg p-2.5">
-                  {section.takes.length > 0 ? (
-                    <div className="grid grid-cols-4 gap-2">
-                      {section.takes.map(({ id, take }) => (
-                        <div key={id} className="aspect-[4/5] overflow-hidden rounded-[0.375rem] bg-surface">
-                          {take.assetId && (
-                            <img
-                              src={brandPath(workspaceId, brandId, 'assets', take.assetId, 'thumbnail')}
-                              alt=""
-                              loading="lazy"
-                              className="size-full object-cover"
-                            />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="h-19.5 rounded-[0.375rem] border border-dashed border-line" />
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="grid min-h-57 place-items-center text-center sm:min-h-74">
-            <div className="flex flex-col items-center gap-2 text-muted">
-              <SquaresFourIcon size={22} className="text-subtle" aria-hidden />
-              <p className="max-w-xs text-[0.8125rem]">{board ? h.boardPreviewEmpty : p.noBoardLine}</p>
-            </div>
-          </div>
-        )}
+  const canOpen = boardId !== null || canEdit
+  const openButton = canOpen && (
+    <Button
+      variant="primary"
+      size="lg"
+      data-testid="open-board-button"
+      disabled={opening}
+      onClick={() => void openBoard()}
+      className="pe-4"
+    >
+      {opening ? h.openingBoard : h.openBoard}
+      <CaretRightIcon aria-hidden className="size-3.5 rtl:-scale-x-100" />
+    </Button>
+  )
 
-        {(board || canEdit) && (
-          <button
-            type="button"
-            data-testid="open-board-button"
-            disabled={opening}
-            onClick={() => void handleOpenBoard()}
-            className="studio-btn absolute inset-e-3.5 bottom-3.5 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-text px-3.5 text-[0.8125rem] font-semibold text-bg disabled:opacity-60"
-          >
-            <span>{opening ? h.openingBoard : h.openBoard}</span>
-            <CaretRightIcon size={14} aria-hidden className="rtl:-scale-x-100" />
-          </button>
-        )}
+  if (!view)
+    return (
+      <div className="studio-board-bg grid min-h-87.5 place-items-center rounded-[1.25rem] border-[1.5px] border-accent">
+        <EmptyState
+          row
+          art="board"
+          title={h.firstIdeas.title}
+          line={h.firstIdeas.line}
+          action={openButton || undefined}
+          className="py-10"
+        />
       </div>
+    )
 
-      <div className="flex flex-col px-0.5 leading-[1.3]">
-        <span className="text-[0.875rem] font-medium text-text">{h.boardLabel}</span>
-        <span className="text-[0.8125rem] text-muted">
-          {board ? format(h.boardChanged, { when: formatRelativeTime(locale, board.updatedAt) }) : p.eyebrow.noBoard}
-        </span>
+  return (
+    <section
+      aria-label={h.boardView}
+      className="studio-board-bg relative h-105 overflow-hidden rounded-[0.875rem] border-[1.5px] border-accent"
+    >
+      <MiniView workspaceId={workspaceId} brandId={brandId} view={view} />
+      {openButton && <div className="absolute inset-e-4 bottom-4">{openButton}</div>}
+    </section>
+  )
+}
+
+/** The board's first page drawn to fit its card, measured once and again only when the card resizes. */
+function MiniView({ workspaceId, brandId, view }: { workspaceId: string; brandId: string; view: BoardMiniView }) {
+  const t = useMessages()
+  const box = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0)
+  useLayoutEffect(() => {
+    const element = box.current
+    if (!element) return
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
+    const measure = () =>
+      setScale(miniViewScale(view, element.clientWidth, element.clientHeight, INSET * rem, TITLE_ROOM * rem))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [view])
+
+  const at = (item: { x: number; y: number; width: number; height: number }) => ({
+    insetInlineStart: item.x * scale,
+    top: item.y * scale,
+    width: item.width * scale,
+    height: item.height * scale,
+  })
+
+  return (
+    <div ref={box} aria-hidden className="absolute inset-0">
+      <div className={cn('absolute inset-s-6 top-10', scale === 0 && 'invisible')}>
+        {view.sections.map((section) => (
+          <span key={section.id} className="absolute rounded-xl border border-line-strong bg-bg" style={at(section)}>
+            <span className="absolute inset-s-0 -top-4 block max-w-full truncate text-micro leading-none font-semibold whitespace-nowrap text-text">
+              {format(t.projects.hub.sectionPrefix, { title: section.title })}
+            </span>
+          </span>
+        ))}
+        {view.notes.map((note) => (
+          <span key={note.id} className="absolute rounded-[0.1875rem] bg-hlc" style={at(note)} />
+        ))}
+        {view.pictures.map((picture) => (
+          <span key={picture.id} className="absolute overflow-hidden rounded-md bg-surface" style={at(picture)}>
+            {picture.assetId && (
+              <img
+                src={brandPath(workspaceId, brandId, 'assets', picture.assetId, 'thumbnail')}
+                alt=""
+                loading="lazy"
+                className="block size-full object-cover"
+              />
+            )}
+          </span>
+        ))}
       </div>
     </div>
   )

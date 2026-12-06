@@ -180,7 +180,8 @@ export default async function DesignsPage({
           />
           <div className="absolute inset-x-0 top-20 flex justify-center px-4">
             <EmptyState
-              card
+              row
+              className="rounded-3xl border border-line bg-card"
               art="cards"
               title={l.designsEmpty.title}
               line={changes ? l.designsEmpty.line : l.review.emptyRecent}

@@ -49,7 +49,8 @@ export function KitPage({
       <KitTroubleNotice brandId={brandId} card />
       {kitIsEmpty(kit) && (
         <EmptyState
-          card
+          row
+          className="rounded-3xl border border-line bg-card"
           art="kit"
           title={format(t.empty.title, { brand: brandName })}
           line={t.empty.line}

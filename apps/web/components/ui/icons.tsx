@@ -120,7 +120,7 @@ import {
   Shuffle,
   SidebarCollapse,
   SidebarExpand,
-  SortDown,
+  Sort,
   Spark,
   Sparks,
   SparksSolid,
@@ -277,7 +277,7 @@ export const ShuffleIcon = make(Shuffle)
 export const SidebarCollapseIcon = make(SidebarCollapse)
 export const SidebarExpandIcon = make(SidebarExpand)
 export const SignOutIcon = make(LogOut)
-export const SortIcon = make(SortDown)
+export const SortListIcon = make(Sort)
 export const SparkIcon = make(Spark)
 export const SparkleIcon = make(Sparks, SparksSolid)
 export const SquareIcon = make(Square)

@@ -17,6 +17,7 @@ import {
   createBoardEngine,
   materializePagesChanges,
   nextBoardOrder,
+  nextStackOrder,
   noteSizeAt,
 } from '@dazbee/editor/board'
 import { isControl } from '@dazbee/editor/dom-input'
@@ -240,7 +241,7 @@ export function useBoardController({
               y: Math.round(world.y - size.height / 2),
               width: size.width,
               height: size.height,
-              order: nextBoardOrder(content.notes),
+              order: nextStackOrder(content),
               text: '',
               author: userNameRef.current,
               pageId: pageIdRef.current,

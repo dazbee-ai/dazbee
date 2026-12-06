@@ -144,6 +144,15 @@ export function nextBoardOrder(record: Readonly<Record<string, { order: string }
   return boardOrderBetween(last ?? null, null)
 }
 
+/**
+ * Next order for a new picture or note: after every picture and note in `content`, since they stack
+ * together, so the new item sits on top of all of them.
+ */
+export function nextStackOrder(content: Pick<BoardContent, 'takes' | 'refs' | 'notes'>): string {
+  const orders = [content.takes, content.refs, content.notes].flatMap((kind) => Object.values(kind))
+  return nextBoardOrder(Object.fromEntries(orders.map((item, i) => [String(i), item])))
+}
+
 /** Computes a fractional order string placing `movingId` directly before `beforeId` (or at the end when null). */
 export function orderForMove(
   ordered: readonly { id: string; order: string }[],

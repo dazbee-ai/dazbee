@@ -13,6 +13,7 @@ import {
   buildMoveToPageChanges,
   materializePagesChanges,
   nextBoardOrder,
+  nextStackOrder,
   orderForMove,
 } from '@dazbee/editor/board'
 import { type BoardChange, type BoardPageId, orderedBoardPages, type Point } from '@dazbee/schema'
@@ -165,7 +166,7 @@ export function createBoardActions({
             y: Math.round(source.y),
             width: source.width,
             height: source.height,
-            order: nextBoardOrder(content.takes),
+            order: nextStackOrder(content),
             pageId: source.pageId ?? pageIdRef.current,
             ...(source.sectionId ? { sectionId: source.sectionId } : {}),
             state: 'ready',
@@ -289,7 +290,7 @@ export function createBoardActions({
                 y: Math.round(startWorld.y + offset),
                 width: w,
                 height: h,
-                order: nextBoardOrder(content.refs),
+                order: nextStackOrder(content),
                 assetId: asset.id,
                 pageId: pageIdRef.current,
               },

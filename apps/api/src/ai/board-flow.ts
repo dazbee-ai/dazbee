@@ -441,7 +441,7 @@ async function seedWaitingTakes(
 
     const takes: Record<string, BoardTake> = { ...content.takes }
     let cursorX = nextRightEdge(content, targetPageId, fallbackPageId)
-    let order = nextOrder(Object.values(takes).map((t) => t.order))
+    let order = nextOrder(stackOrders(content))
     for (const item of missingTakes) {
       takes[item.takeId] = {
         name: item.name,
@@ -477,6 +477,11 @@ function nextRightEdge(content: BoardContent, pageId: string, fallbackPageId: st
     any = true
   }
   return any ? right + FRAME_GAP : 0
+}
+
+/** Every picture's and note's order: they stack together, so a new one goes after all of them. */
+function stackOrders(content: Pick<BoardContent, 'takes' | 'refs' | 'notes'>): string[] {
+  return [content.takes, content.refs, content.notes].flatMap((kind) => Object.values(kind).map((item) => item.order))
 }
 
 function nextOrder(existing: string[]): string {

@@ -9,6 +9,7 @@ export {
   materializePagesChanges,
   movableTargets,
   nextBoardOrder,
+  nextStackOrder,
   orderForMove,
 } from './board-changes.ts'
 export { createBoardPainter } from './board-draw.ts'

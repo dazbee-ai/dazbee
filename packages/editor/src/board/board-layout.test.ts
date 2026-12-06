@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { BoardState, validateBoardChangeSet } from '@dazbee/doc/board-sync'
-import { blankBoardContent, BOARD_SYNC_LIMITS, type BoardContent } from '@dazbee/schema'
+import { blankBoardContent, BOARD_SYNC_LIMITS, type BoardContent, byCodeUnits } from '@dazbee/schema'
 
 import {
   buildCreateSectionChanges,
@@ -11,6 +11,7 @@ import {
   buildMoveChanges,
   buildMoveToPageChanges,
   materializePagesChanges,
+  nextStackOrder,
 } from './board-changes.ts'
 import {
   boardWorldBounds,
@@ -251,5 +252,16 @@ describe('stackOf', () => {
       kind: 'ref',
       id: 'r1',
     })
+  })
+})
+
+describe('nextStackOrder', () => {
+  it('puts a new picture after an older note, so it stacks on top of it', () => {
+    const board = sampleBoard()
+    board.notes = { n9: { x: 400, y: 200, width: 180, height: 140, order: 'a5', text: 'Old', pageId: 'p1' } }
+    const order = nextStackOrder(board)
+    expect(byCodeUnits(order, 'a5')).toBe(1)
+    board.refs = { r1: { name: 'Ref', x: 0, y: 0, width: 10, height: 10, order, assetId: 'asset-3', pageId: 'p1' } }
+    expect(stackOf(itemsOnPage(board, 'p1')).at(-1)?.id).toBe('r1')
   })
 })

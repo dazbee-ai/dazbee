@@ -271,7 +271,7 @@ export async function snapshotDesignToBoard(
         y: spot.y,
         width: frame.width,
         height: frame.height,
-        order: nextOrder(Object.values(content.takes).map((t) => t.order)),
+        order: nextOrder(stackOrders(content)),
         pageId: targetPageId,
         ...(targetSectionId ? { sectionId: targetSectionId } : {}),
         state: 'ready',
@@ -416,6 +416,11 @@ function nextTakeSpot(
     any = true
   }
   return { x: any ? right + FRAME_GAP : 0, y: 0 }
+}
+
+/** Every picture's and note's order: they stack together, so a new one goes after all of them. */
+function stackOrders(content: Pick<BoardContent, 'takes' | 'refs' | 'notes'>): string[] {
+  return [content.takes, content.refs, content.notes].flatMap((kind) => Object.values(kind).map((item) => item.order))
 }
 
 function nextOrder(existing: string[]): string {

@@ -1,6 +1,7 @@
 // A fake of the API's AI flow for the arrivals' tests, shared by every tab of a test as the API is: rounds, more
 // like this, other sizes, refines, layering and try again it starts or refuses, with their briefs and refines; a layering job's
-// split layers, its split pieces, its one plan or a plan per frame, and its finish's lease; the pictures their drafts
+// split layers, its split pieces, its one plan or a plan per frame, the tab that asked for it, its finish's lease,
+// which only that tab holds before the job is done, and the versions kept before a swap; the pictures their drafts
 // make and the drafts that fail; the frames' states as the API reads them; and the calls marked written, as
 // `markWritten` marks them.
 import {
@@ -53,8 +54,12 @@ export interface FakeAi extends EditorAi {
     plan?: unknown,
     more?: { pieces?: MadePieces; ownPlan?: boolean; reading?: unknown },
   ): void
-  /** The finish's lease lapses, as when the tab holding it closes. */
+  /** Every finish's lease lapses, as when the tab holding it closes. */
   lapse(): void
+  /** The next end of a finish fails, as with the network down, and ends nothing. */
+  failNextFinished(): void
+  /** The jobs a version of the design was kept for before a swap, in order. */
+  readonly versions: string[]
   /** The holders whose claims were granted, in order, and the finishes ended. */
   readonly claims: string[]
   readonly finishes: string[]
@@ -84,7 +89,10 @@ export function fakeAi(): FakeAi {
   const finishes: string[] = []
   const parts: Uint8Array[] = []
   const fileReads: number[] = []
-  let lease: string | null = null
+  const versions: string[] = []
+  /** Each job's finish's holder, by job. */
+  const leases = new Map<string, string>()
+  let finishedFails = false
   let reads = 0
   let refusal: AiJobRefusal | null = null
   let markFails = false
@@ -223,6 +231,7 @@ export function fakeAi(): FakeAi {
       error: null,
       createdAt: AT,
       endedAt: null,
+      ...(job.requester ? { requester: job.requester } : {}),
     })
     job.frames.forEach(({ frameId }, n) => {
       const frame = frames.find((f) => f.frameId === frameId)
@@ -330,19 +339,33 @@ export function fakeAi(): FakeAi {
     finishes,
     parts,
     fileReads,
+    versions,
     split,
-    lapse: () => {
-      lease = null
+    lapse: () => leases.clear(),
+    failNextFinished: () => {
+      finishedFails = true
     },
-    claim: (_jobId, holder) => {
-      if (lease !== null && lease !== holder) return Promise.resolve(false)
-      lease = holder
+    claim: (jobId, holder) => {
+      const job = jobs.find((j) => j.id === jobId)
+      if (job?.state !== 'done' && job?.requester !== holder) return Promise.resolve(false)
+      const lease = leases.get(jobId)
+      if (lease !== undefined && lease !== holder) return Promise.resolve(false)
+      leases.set(jobId, holder)
       claims.push(holder)
       return Promise.resolve(true)
     },
+    keepVersion: (jobId, holder) => {
+      if (leases.get(jobId) !== holder) return Promise.reject(new Error('another tab holds the finish'))
+      versions.push(jobId)
+      return Promise.resolve()
+    },
     finished: (jobId, holder) => {
-      if (lease !== holder) return Promise.reject(new Error('another tab holds the finish'))
-      lease = null
+      if (leases.get(jobId) !== holder) return Promise.reject(new Error('another tab holds the finish'))
+      if (finishedFails) {
+        finishedFails = false
+        return Promise.reject(new Error('the network is down'))
+      }
+      leases.delete(jobId)
       finishes.push(jobId)
       for (const frame of frames) if (frame.jobId === jobId && frame.state === 'layering') frame.state = 'editable'
       return Promise.resolve()

@@ -1,5 +1,6 @@
 // The AI flow's routes as the editor calls them from the browser: the design's AI frames, starting a job, marking a
-// call written into the design, and a layering finish's lease, end, split layers and parts.
+// call written into the design, and a layering finish's lease, version, end, split layers and parts; and the id a
+// tab holds finishes' leases by.
 // A job the API refuses comes back as its answer, never thrown.
 import { z } from 'zod'
 
@@ -10,6 +11,7 @@ import {
   AiJobStarted,
   AssetSummary,
   DesignAi,
+  FinishHolderId,
   type StartAiJob,
 } from '@dazbee/schema'
 
@@ -35,6 +37,9 @@ export function editorAi(workspaceId: string, brandId: string, designId: string,
     finished: async (jobId: string, holder: string) => {
       await readJson(await fetch(`${job(jobId)}/finished`, post({ holder })))
     },
+    keepVersion: async (jobId: string, holder: string) => {
+      await readJson(await fetch(`${job(jobId)}/version`, post({ holder })))
+    },
     file: async (jobId: string, index: number) => {
       const response = await fetch(`${job(jobId)}/files/${index}`)
       if (!response.ok) await readJson(response)
@@ -49,6 +54,27 @@ export function editorAi(workspaceId: string, brandId: string, designId: string,
       return AssetSummary.parse(await readJson(response)).id
     },
   }
+}
+
+/** Where a tab keeps the id it holds finishes' leases by while it reloads. */
+const HOLDER_KEY = 'dazbee.finish-holder'
+/** The id this page holds finishes' leases by, once read. */
+let pageHolder: string | undefined
+
+/**
+ * The id this tab holds layering finishes' leases by: the one it left as it last unloaded, so a reload keeps it, else
+ * a new one. It is taken out of the tab's session storage as it is read, and put back only as the page goes, so a
+ * duplicated tab, which copies that storage, never shares it.
+ */
+export function tabHolder(): string {
+  if (pageHolder !== undefined) return pageHolder
+  const left = FinishHolderId.safeParse(sessionStorage.getItem(HOLDER_KEY))
+  sessionStorage.removeItem(HOLDER_KEY)
+  const holder = left.success ? left.data : crypto.randomUUID()
+  window.addEventListener('pagehide', () => sessionStorage.setItem(HOLDER_KEY, holder))
+  window.addEventListener('pageshow', () => sessionStorage.removeItem(HOLDER_KEY))
+  pageHolder = holder
+  return holder
 }
 
 /** Starts `job` on the brand; how it came out, a refusal as the answer. */

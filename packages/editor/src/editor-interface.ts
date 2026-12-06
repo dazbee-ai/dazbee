@@ -44,6 +44,11 @@ export interface EditorOptions extends CoreOptions {
   /** The AI flow's routes: without them, no layering starts and no AI result arrives. */
   ai?: EditorAi
   /**
+   * The id the tab holds layering finishes' leases by, the same across its reloads, so a retry of layers it asked for
+   * stays its to finish; a new one for each editor without it.
+   */
+  holder?: string
+  /**
    * What the matchers work with, the brand kit and the font catalog, asked for each time Make editable's finish has
    * split pieces to rebuild as live text and shapes; without it, every split piece stays a picture.
    */

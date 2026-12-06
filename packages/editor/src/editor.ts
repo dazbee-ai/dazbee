@@ -190,11 +190,13 @@ function live(
     throw error
   }
   const exportingFiles = editorExportFiles({ session: core.session, resources, exporter, pngCopy })
+  const holder = options.holder ?? crypto.randomUUID()
   const arrivals: EditorArrivals | null = options.ai
     ? editorArrivals({
         session,
         ai: options.ai,
         designId: options.designId,
+        holder,
         after,
         shown: pageShown(signal),
         connected: () => tab.link.status() === 'connected',
@@ -212,7 +214,7 @@ function live(
           session,
           ai: options.ai,
           ck,
-          holder: crypto.randomUUID(),
+          holder,
           read: arrivals.read,
           onRead: arrivals.onRead,
           after,

@@ -35,7 +35,7 @@ import { VersionsPanel } from '@/components/editor/versions/versions-panel.tsx'
 import { ViewOnlyProvider } from '@/components/editor/view-only.tsx'
 import type { MascotPose } from '@/components/ui/mascot.tsx'
 import { boardPath } from '@/lib/brand-routes.ts'
-import { editorAi } from '@/lib/editor/ai-client.ts'
+import { editorAi, tabHolder } from '@/lib/editor/ai-client.ts'
 import { carriesFiles, dragFills, dropAt, isAssetFile, placeDroppedFiles } from '@/lib/editor/drop-files.ts'
 import { placeAsset } from '@/lib/editor/place-asset.ts'
 import { type Uploading, uploadNotice } from '@/lib/editor/upload-notice.ts'
@@ -320,6 +320,7 @@ export function EditorStage({
         syncToken: () => fetchSyncToken(workspaceId, brandId, designId),
         ...editorSources(workspaceId, brandId),
         ai: editorAi(workspaceId, brandId, designId, t.editor.glass.layerWord),
+        holder: tabHolder(),
         ...(variables ? { variables } : {}),
         onStatus: status.set,
         onZoom: zoom.set,

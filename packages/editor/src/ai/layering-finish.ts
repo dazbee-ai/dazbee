@@ -12,8 +12,11 @@
 // bottom first, in the split's order reversed. Layer ids come from the job, so a second finish places nothing new. A
 // frame layered again to retry its layers has the layers its earlier layering placed swapped for the new ones. In the
 // tab that asked for the retry that swap is one undo step of its own, so its undo brings the earlier layers back,
-// while frames layered for the first time in the same job still arrive as before. Other tabs leave a retry's finish
-// to the tab that asked for it for a lease's length, then finish it themselves as an arrival, as when that tab closed.
+// while frames layered for the first time in the same job still arrive as before. That tab, known by the id the job
+// names across its reloads, holds the retry's lease from the start, renewing it while the layers are made and between
+// tries, so other tabs leave the finish to it while it is open; once its lease lapses, as when it closed, another tab
+// finishes the retry as an arrival, after the API keeps a version of the design to go back to. Once a finish's layers
+// are stored, a later try only ends it, so an undo after a failed end is never placed over again.
 // A rebuilt piece whose layers would give the frame more than Back to picture takes stays a picture. A frame whose
 // picture changed or went meanwhile gets no layers, and offers Make editable again; so does a frame whose picture
 // layer no longer fills it as drawn, and a split that shows nothing. Another tab holding the lease is waited for; a
@@ -109,8 +112,6 @@ export const RENEW_MS = 60_000
 export const RETRY_MS = 60_000
 /** How many times a tab tries a finish before ending it with nothing placed. */
 export const TRIES = 3
-/** How long a tab that didn't ask for a retry of layers leaves its finish to the tab that did: a lease's length. */
-export const REQUESTER_WAIT_MS = 120_000
 
 export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFinish {
   const { session, ai, ck, holder, read, onRead, after, signal } = deps
@@ -119,9 +120,10 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
   /** How many times each job's finish failed in this tab, and the jobs waiting a minute before the next try. */
   const failures = new Map<string, number>()
   const resting = new Set<string>()
-  /** The retries of other tabs' this tab waits on, and those it waited out, by job. */
-  const deferring = new Set<string>()
-  const waitedOut = new Set<string>()
+  /** The retries of layers this tab asked for whose lease it holds while no finish of theirs runs, by job. */
+  const holding = new Set<string>()
+  /** The jobs whose layers this tab stored, so a later try only ends their finish. */
+  const landedJobs = new Set<string>()
   /** The parts uploaded, by job, frame and split layer, so a finish tried again uploads none twice. */
   const uploaded = new Map<string, string>()
   /** The matchers' rebuild of a frame's pieces, which holds the frames lifting meanwhile. */
@@ -134,8 +136,11 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
     for (const job of now.jobs) {
       const frames = now.frames.filter((f) => f.jobId === job.id && f.state === 'layering')
       const key = job.id
+      if (holds(key, frames) && !holding.has(key)) {
+        holding.add(key)
+        void hold(key)
+      }
       if (frames.length === 0 || job.state !== 'done' || running.has(key) || resting.has(key)) continue
-      if (leftToRequester(key, frames)) continue
       const done = finish(frames, job)
         .catch(() => {
           // Refused, offline or a picture that wouldn't draw: tried again after a minute, ended after three tries.
@@ -154,20 +159,27 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
   }
 
   /**
-   * Whether job `jobId`, retrying the layers of some of `frames`, is left to the tab that asked for it: one this tab
-   * didn't start waits a lease's length first, so the asking tab lands it as its own undo step while it is open.
+   * Whether this tab holds job `jobId`'s lease while no finish of it runs: a retry of the layers of some of `frames`
+   * that this tab asked for, so other tabs leave its finish to it.
    */
-  function leftToRequester(jobId: string, frames: readonly AiFrameView[]): boolean {
-    if (deps.started(jobId) || waitedOut.has(jobId) || !frames.some(retries)) return false
-    if (!deferring.has(jobId)) {
-      deferring.add(jobId)
-      after(REQUESTER_WAIT_MS, () => {
-        deferring.delete(jobId)
-        waitedOut.add(jobId)
-        look()
-      })
+  function holds(jobId: string, frames: readonly AiFrameView[]): boolean {
+    return deps.started(jobId) && !running.has(jobId) && frames.some(retries)
+  }
+
+  /** Claims job `jobId`'s lease now and every RENEW_MS while this tab holds it between finishes. */
+  async function hold(jobId: string) {
+    const now = read()
+    const frames = (now?.frames ?? []).filter((f) => f.jobId === jobId && f.state === 'layering')
+    if (signal.aborted || session.readOnly() || !holds(jobId, frames)) {
+      holding.delete(jobId)
+      return
     }
-    return true
+    try {
+      await ai.claim(jobId, holder)
+    } catch {
+      // Offline: claimed again at the next renewal.
+    }
+    after(RENEW_MS, () => void hold(jobId))
   }
 
   /** Ends a finish that kept failing, nothing placed, so its frames offer Make editable again. */
@@ -190,6 +202,11 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
    */
   async function finish(frames: readonly AiFrameView[], job: AiJobView) {
     if (!(await ai.claim(job.id, holder))) return
+    if (landedJobs.has(job.id)) {
+      await ai.finished(job.id, holder)
+      await deps.poll()
+      return
+    }
     let lost = false
     let renewing = after(RENEW_MS, renew)
     function renew() {
@@ -231,6 +248,7 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
         const outcome = await landed(placing, last)
         // Nothing ran, as when the editor ended or turned view-only: the finish is left for a later try.
         if (outcome !== 'saved') return
+        landedJobs.add(job.id)
       }
       await ai.finished(job.id, holder)
       await deps.poll()
@@ -244,12 +262,15 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
    * Places each frame's layers as one arrival; whether the server stored both. In the tab that asked for a retry of
    * layers, the frames retried, swapping out those an earlier layering placed, are one undo step after it instead,
    * which brings the earlier ones back; frames layered for the first time stay in the arrival, so undo never takes
-   * back first work.
+   * back first work. Another tab's retry lands in the arrival once the API kept a version of the design as stored
+   * before it, and not at all when it kept none.
    */
   async function landed(placing: readonly [AiFrameView, PlacedLayer[]][], last: boolean) {
     const tracked = (frame: AiFrameView) => deps.started(frame.jobId) && retries(frame)
     const first = placing.filter(([frame]) => !tracked(frame))
     const again = placing.filter(([frame]) => tracked(frame))
+    const swapped = first.find(([frame]) => retries(frame))
+    if (swapped) await ai.keepVersion(swapped[0].jobId, holder)
     if (first.length > 0 && (await landEach(first, deps.arrive, last)) !== 'saved') return 'none'
     if (again.length > 0) return landEach(again, deps.arriveTracked, last)
     return 'saved'

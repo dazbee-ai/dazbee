@@ -1,7 +1,7 @@
 // Placing Make editable's layers in a frame: whether the frame's picture layer still shows the picture made editable
 // as the split saw it, whether an earlier finish placed the job's layers in it already, whether an earlier layering
 // of the frame left layers its retry swaps out, and the commands that take those out, keeping any layer the person
-// added among them, hide the picture layer and place the layers over it, bottom first: a picture layer for a split piece or a split layer,
+// added among them and any the person locked, hide the picture layer and place the layers over it, bottom first: a picture layer for a split piece or a split layer,
 // and for a piece a matcher rebuilt its live layers, bound to the brand kit as the matcher bound them, a text
 // fitted to its words, and several layers of one piece in a group named after the piece; and which rebuilt pieces
 // stay pictures so that a frame gets no more layers than Back to picture takes.
@@ -181,15 +181,48 @@ export function placeLayers({ session, fitText }: PlaceLayersDeps): PlaceLayers 
 
   /**
    * Takes out the layers and groups `earlier`: a group first lets go of what it holds, nothing moving, so a layer the
-   * person added to it or moved into it stays where the group was; then the layers the earlier layering made go.
+   * person added to it or moved into it stays where the group was; then the layers the earlier layering made go. What
+   * the person locked stays, as their own layers do: a group locked against deleting, or holding a mask whose style
+   * is locked, with all it holds, and a layer locked against deleting or holding one that is.
    */
   function swapOut(earlier: readonly string[]) {
     if (earlier.length === 0) return
-    const { nodes } = session.design()
-    const groups = earlier.filter((id) => nodes[id]?.type === 'group')
+    const before = session.design()
+    const kept = new Set<string>()
+    const groups: string[] = []
+    for (const id of earlier) {
+      if (before.nodes[id]?.type !== 'group') continue
+      if (lockedGroup(id)) for (const inner of [id, ...descendants(id)]) kept.add(inner)
+      else groups.push(id)
+    }
     if (groups.length > 0) session.run('node.ungroup', { ids: groups })
-    const left = earlier.filter((id) => session.design().nodes[id])
+    const { nodes } = session.design()
+    const left = earlier.filter(
+      (id) => nodes[id] && !kept.has(id) && ![id, ...descendants(id)].some((inner) => nodes[inner]?.lock?.delete),
+    )
     if (left.length > 0) session.run('node.delete', { ids: left })
+  }
+
+  /** Whether group `id` refuses to let go of what it holds: locked against deleting, or holding a mask whose style is locked. */
+  function lockedGroup(id: string): boolean {
+    const { nodes } = session.design()
+    if (nodes[id]?.lock?.delete) return true
+    return Object.values(nodes).some((node) => node.parentId === id && node.props.mask && node.lock?.style)
+  }
+
+  /** The layers under layer `id`, at any depth. */
+  function descendants(id: string): string[] {
+    const { nodes } = session.design()
+    const under: string[] = []
+    const visit = (parent: string) => {
+      for (const [child, node] of Object.entries(nodes)) {
+        if (node.parentId !== parent) continue
+        under.push(child)
+        visit(child)
+      }
+    }
+    visit(id)
+    return under
   }
 
   /** Whether frame `frameId` holds a layer of link id `link` already, as a pasted copy can. */

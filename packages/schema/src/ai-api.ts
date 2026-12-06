@@ -5,7 +5,16 @@
 import { z } from 'zod'
 
 import { AiFeature, AiJobKind, AiJobRefusal, AiJobState, AiJobView, AiMode, MadePicture, MAX_REFERENCES } from './ai.ts'
-import { AiFrameKind, AiFrameState, AiFrameTarget, AiSize, AiSizeTarget, ImageRatio, ImageWords } from './ai-flow.ts'
+import {
+  AiFrameKind,
+  AiFrameState,
+  AiFrameTarget,
+  AiSize,
+  AiSizeTarget,
+  FinishHolderId,
+  ImageRatio,
+  ImageWords,
+} from './ai-flow.ts'
 import { ApiError } from './api.ts'
 import { AssetId, Id } from './primitives.ts'
 import { BrandToken } from './variables.ts'
@@ -98,6 +107,8 @@ export const StartLayering = OnDesign.extend({
     .array(z.object({ frameId: Id, pictureAssetId: AssetId }))
     .min(1)
     .max(20),
+  /** The tab asking, by the id that holds its finishes' leases, so a retry of layers is left to it while it is open. */
+  requester: FinishHolderId.optional(),
 })
 export type StartLayering = z.infer<typeof StartLayering>
 
@@ -224,7 +235,7 @@ export const AiFrameWritten = z.object({ jobId: Id, callIndex: z.number().int().
 export type AiFrameWritten = z.infer<typeof AiFrameWritten>
 
 /** The tab that claims, renews or ends a layering finish: an id it made for itself. */
-export const AiFinishHolder = z.object({ holder: z.string().regex(/^[\w-]{8,64}$/) })
+export const AiFinishHolder = z.object({ holder: FinishHolderId })
 export type AiFinishHolder = z.infer<typeof AiFinishHolder>
 
 /** A layering finish's lease: its holder, and until when it holds it unless renewed. */

@@ -75,6 +75,7 @@ describe('editorArrivals', () => {
           { frameId: 'ann-6', pictureAssetId: 'tall' },
           { frameId: 'ann-7', pictureAssetId: 'wide' },
         ],
+        requester: 'ann-holder',
       })
       ai.split('job3', 0, [splitLayer(), splitLayer()])
       ai.split('job3', 1, [splitLayer(), splitLayer()])

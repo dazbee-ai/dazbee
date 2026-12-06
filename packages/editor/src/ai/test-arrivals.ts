@@ -78,6 +78,7 @@ export async function tabOn(
     session: editor.session,
     ai,
     designId: 'd',
+    holder: `${token}-holder`,
     after: (ms, run) => {
       const waiting = { ms, run }
       timer = waiting

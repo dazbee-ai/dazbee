@@ -43,6 +43,11 @@ export interface EditorAi {
   claim(jobId: string, holder: string): Promise<boolean>
   /** Ends layering job `jobId`'s finish held by `holder`: its frames become editable. */
   finished(jobId: string, holder: string): Promise<void>
+  /**
+   * Keeps a version of the design, as stored now, for layering job `jobId`'s finish held by `holder`, before it swaps
+   * an earlier layering's layers out as an arrival; throws when none was kept.
+   */
+  keepVersion(jobId: string, holder: string): Promise<void>
   /** Split layer `index` of layering job `jobId`, as PNG bytes. */
   file(jobId: string, index: number): Promise<Uint8Array>
   /** Uploads a PNG as a hidden part of the brand, as a piece of a layered picture; its asset's id. */
@@ -53,6 +58,11 @@ export interface ArrivalsDeps {
   session: Session
   ai: EditorAi
   designId: string
+  /**
+   * The id this tab holds layering finishes' leases by, kept across its reloads: a layering it starts names it, so a
+   * retry of layers is the tab's to finish while it is open.
+   */
+  holder: string
   /** Runs `run` after `ms`, giving what cancels it. */
   after: (ms: number, run: () => void) => () => void
   /** Whether the tab is shown now, and when that changes. */
@@ -98,7 +108,10 @@ export interface EditorArrivals {
   waiting(): string[]
   /** The AI frames made editable, as last read, whose picture layer the design has hidden. */
   editable(): Set<string>
-  /** Whether this tab started layering job `jobId`: only the tab that asked for a retry of layers can undo it. */
+  /**
+   * Whether this tab started layering job `jobId`, before a reload too, as the job names it: only the tab that asked
+   * for a retry of layers can undo it.
+   */
   started(jobId: string): boolean
   /** Settles once every arrival of a picture started so far is stored and marked written, or given up. */
   settled(): Promise<void>
@@ -123,6 +136,7 @@ export function editorArrivals({
   session,
   ai,
   designId,
+  holder,
   after,
   shown,
   connected,
@@ -144,7 +158,7 @@ export function editorArrivals({
   const refused = new Set<string>()
   /** What hears each read. */
   const readers = new Set<() => void>()
-  /** The layering jobs this tab started. */
+  /** The layering jobs this tab started since it opened. */
   const mine = new Set<string>()
 
   /**
@@ -193,7 +207,7 @@ export function editorArrivals({
     })
     if (frames.length !== frameIds.length || frames.length === 0)
       return { ok: false, refusal: null, message: 'a frame shows no picture' }
-    const started = await ai.start({ kind: 'layering', designId, frames })
+    const started = await ai.start({ kind: 'layering', designId, frames, requester: holder })
     if (started.ok) {
       mine.add(started.job)
       await poll()
@@ -205,7 +219,12 @@ export function editorArrivals({
     const layer = layerIn(pictureLayerOf(frameId), frameId)
     const picture = layer && shownPicture(layer)
     if (!picture) return { ok: false, refusal: null, message: 'that frame shows no picture' }
-    const started = await ai.start({ kind: 'layering', designId, frames: [{ frameId, pictureAssetId: picture }] })
+    const started = await ai.start({
+      kind: 'layering',
+      designId,
+      frames: [{ frameId, pictureAssetId: picture }],
+      requester: holder,
+    })
     if (started.ok) {
       mine.add(started.job)
       await poll()
@@ -390,7 +409,7 @@ export function editorArrivals({
     poll,
     waiting,
     editable,
-    started: (jobId) => mine.has(jobId),
+    started: (jobId) => mine.has(jobId) || read?.jobs.find((job) => job.id === jobId)?.requester === holder,
     settled,
     land: (steps) => arrive(session, signal, steps, false),
     landTracked: (steps) => arrive(session, signal, steps, true),

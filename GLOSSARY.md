@@ -705,7 +705,7 @@ CPU renders of the same design in the browser and in Node being pixel-identical 
 ## AI flow
 
 **Brief**:
-What starts a round: a few words, the pictures to work from (a product, a logo, an ad whose style is wanted) and one size. On the brand home it opens a new design; inside a design it adds a section to the page.
+What starts a round on a board: a few words, the pictures to work from (a product, a logo, an ad whose style is wanted) and one size. On the brand home it opens a board in a project or draft; inside a board it adds a new section of takes to the page.
 
 **Tree**:
 Everything grown from one brief: its round, the sections made from its drafts with More like this and Other sizes, and the connectors between them.
@@ -730,27 +730,23 @@ An AI result a tab writes into a design: a brief's section and frames placed, or
 _Avoid_: Insert, AI edit, generation result
 
 **Glass bar**:
-The small frosted bar above a picked AI frame that holds its AI actions (More like this, Other sizes, Refine with AI, Make editable or Back to picture) and the star. A Reviewer gets none.
+The small floating action bar above a selected take on a board that holds its AI actions (More like this, Other sizes, Refine, Make editable) and the star. A Reviewer gets none.
 _Avoid_: AI toolbar, mini bar (that is the small menu by the selection)
 
 **Picture version**:
-One picture an AI frame's picture layer has shown: the picture its call made, then each refine's new version. They sit beside the picked frame, and a click puts one back. Not a Version of the design.
-_Avoid_: Version (that is a saved design), revision, take
+One picture a board take has shown: the picture its initial call made, then each refine's new version, switched from the take's version history on the board. Not a Version of an editable design.
+_Avoid_: Version (that is a saved design), revision
 
 **Make all editable**:
 Make editable on a section of AI sizes at once: a layer plan and a split per size, each from the size's own picture, and the layers of the same planned part linked across the sizes.
 _Avoid_: Batch layering, editable all
 
 **Make editable**:
-The glass bar's action that runs layering on an AI frame, turning its picture into real layers in the same frame with the picture kept hidden; Back to picture brings the picture back. A text piece becomes a live text, and a shape piece, a graphic piece and the backdrop become graphics, where the matchers rebuild them; a piece rebuilt as several graphics is one group of them, named after its planned part. A photo or shaded art among them stays a picture layer, as every other split piece does, and so does a text in custom lettering, and a text that doesn't look the same whose piece holds more than its planned part.
+The board take action that promotes a flat generated take into an editable design and runs layering on it, turning its picture into real layers in the design's frame with the picture kept hidden (so Back to picture can bring it back). A text piece becomes a live text, and a shape piece, a graphic piece and the backdrop become graphics, where the matchers rebuild them; a piece rebuilt as several graphics is one group of them, named after its planned part. A photo or shaded art among them stays a picture layer, as every other split piece does, and so does a text in custom lettering, and a text that doesn't look the same whose piece holds more than its planned part.
 _Avoid_: Layerize, convert, decompose
 
-**AI image**:
-A picture made from a person's own words and one of three ratios (square, wide or tall) with Make an image, in Assets. It is an image of the brand's asset library, placed as a layer or a fill like any other; it is on no design and is no draft.
-_Avoid_: Generated image, AI asset, background (that is one use of it)
-
 **Layering**:
-The AI job that turns a draft's picture into real layers in the same frame: the layer plan, the layer split with its split pieces, reading, live text (the text matcher), vectorise (the shape matcher), backdrop, place. The picture is kept, hidden, so Back to picture can bring it back.
+The AI job started on a design that turns a take's or AI frame's picture into real layers in the same frame: the layer plan, the layer split with its split pieces, reading, live text (the text matcher), vectorise (the shape matcher), backdrop, place. The picture is kept, hidden, so Back to picture can bring it back.
 _Avoid_: Decompose, editable-ize, convert
 
 **Mode**:
@@ -762,7 +758,7 @@ The shape of an AI call: text, picture (from 0 to 16 reference pictures) or laye
 _Avoid_: Block (that is the renderer's laid-out paragraph), type, modality
 
 **AI feature**:
-What a person asks the AI for in one go: a round, more like this, try again, a refine, other sizes, make editable or Make an image. Each is a short list of AI functions run in stages, and an AI job is one run of one.
+What a person asks the AI for in one go: a round, more like this, try again, a refine or other sizes on a board, or layering on a design. Each is a short list of AI functions run in stages, and an AI job is one run of one.
 _Avoid_: Job kind, action, feature alone (that is what a plan unlocks)
 
 **AI function**:

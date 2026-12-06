@@ -8,7 +8,6 @@ import { en } from '@/lib/i18n/en.ts'
 
 import {
   briefDesign,
-  briefFromForm,
   customAiSize,
   designName,
   refusalKey,
@@ -76,76 +75,6 @@ describe('briefDesign', () => {
         fills: WHITE,
         order: 'a0',
       },
-    })
-  })
-})
-
-describe('briefFromForm', () => {
-  const form = (fields: [string, string][]) => {
-    const data = new FormData()
-    for (const [name, value] of fields) data.append(name, value)
-    return data
-  }
-
-  it('reads the words, pictures, reference design, one size and the speed', () => {
-    const brief = briefFromForm(
-      form([
-        ['brief', '  Diwali serum sale\n'],
-        ['image', 'a1'],
-        ['image', 'a2'],
-        ['reference', 'd9'],
-        ['size', 'story'],
-        ['mode', 'precise'],
-      ]),
-    )
-    expect(brief).toEqual({
-      words: 'Diwali serum sale',
-      pictures: ['a1', 'a2'],
-      size: { width: 1080, height: 1920 },
-      mode: 'precise',
-      reference: { designId: 'd9' },
-      kit: null,
-    })
-  })
-
-  it('reads the kit’s colours and fonts it picked, and whether it uses the logo and the voice, while its kit is on', () => {
-    const fields: [string, string][] = [
-      ['brief', 'Sale'],
-      ['kit', 'on'],
-      ['kitColor', 'primary'],
-      ['kitColor', 'accent'],
-      ['kitFont', 'heading'],
-      ['kitLogo', 'logo-asset'],
-    ]
-    expect(briefFromForm(form(fields)).kit).toEqual({
-      colors: ['primary', 'accent'],
-      fonts: ['heading'],
-      logo: true,
-      voice: false,
-    })
-    expect(
-      briefFromForm(
-        form([
-          ['brief', 'Sale'],
-          ['kit', 'on'],
-          ['kitVoice', 'on'],
-        ]),
-      ).kit,
-    ).toEqual({
-      colors: [],
-      fonts: [],
-      logo: false,
-      voice: true,
-    })
-  })
-
-  it('makes a Fast square with no reference and no kit when the form names neither size, speed nor kit', () => {
-    expect(briefFromForm(form([['brief', 'Sale']]))).toEqual({
-      words: 'Sale',
-      pictures: [],
-      size: { width: 1080, height: 1080 },
-      mode: 'fast',
-      kit: null,
     })
   })
 })

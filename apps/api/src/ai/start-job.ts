@@ -1,8 +1,7 @@
-// Saving a flow job a tab starts: the job, its hold and its pg-boss job, then the brief, AI frame and refine rows it
-// fills, in one transaction that holds the design's lock, so two jobs started at once on one design never both act
-// on one frame, and a refused job writes nothing. A job on a brand and no design is saved with its hold alone. Also
-// the checks a job's frames pass in that transaction.
-import { and, eq, inArray, sql } from 'drizzle-orm'
+// Saving a layering job on a design: the job, its hold and its pg-boss job, then the AI frame rows it
+// fills, in one transaction that holds the design's lock so two jobs started at once never both act on
+// one frame, and a refused job writes nothing.
+import { and, eq, sql } from 'drizzle-orm'
 import type { PgBoss } from 'pg-boss'
 
 import { saveJob } from '@dazbee/ai'
@@ -86,25 +85,6 @@ export async function saveFlow(
   }
 }
 
-/**
- * Saves `flow`, a job on the starter's brand and no design, with its hold and its pg-boss job on `queue`, in one
- * transaction. It takes no design's lock and writes no AI frame. A refused save writes nothing.
- */
-export async function saveOnBrand(
-  { db, boss, queue, starter }: { db: Db; boss: PgBoss; queue: string; starter: Starter },
-  flow: AiFeatureInput,
-): Promise<Started> {
-  const saved = await db.transaction((tx) =>
-    saveJob(tx, boss, { workspace: starter.workspace, member: starter.member, queue, ...flow }),
-  )
-  return saved.ok ? { ok: true, job: saved.job, briefId: null } : { ok: false, refusal: saved.refusal }
-}
-
-/** The plan of a save of `flow` and `rows`. */
-export function withRows(flow: AiFeatureInput, rows: Rows): Plan {
-  return async (tx) => ({ flow, rows: (job) => rows(tx, job) })
-}
-
 /** Rows that point the design's AI frames at the job's calls, each in the state it starts in. */
 export function pointFrames(design: string, frames: FrameCall[]): Rows {
   return async (tx, job) => {
@@ -139,15 +119,4 @@ export async function idleFrames(
     found.push(each)
   }
   return found
-}
-
-/** Refuses frames of the design that are AI frames already, or named twice. */
-export async function refuseTaken(tx: Tx, design: string, frames: string[]): Promise<void> {
-  if (new Set(frames).size !== frames.length) throw new StartRefused('Name each frame once', 400)
-  const [taken] = await tx
-    .select({ frameId: aiFrames.frameId })
-    .from(aiFrames)
-    .where(and(eq(aiFrames.designId, design), inArray(aiFrames.frameId, frames)))
-    .limit(1)
-  if (taken) throw new StartRefused('Those frames are AI frames already', 409)
 }

@@ -7,11 +7,15 @@
 import {
   AI_CALL_FAILURES,
   type AiBriefView,
+  type AiFrameTarget,
   type AiFrameView,
   type AiFrameWritten,
   type AiJobRefusal,
   type AiJobView,
+  type AiMode,
   type AiRefineLink,
+  type AiSize,
+  type AiSizeTarget,
   type DesignAi,
   LAYERING_CALL,
   type MadePieces,
@@ -21,9 +25,34 @@ import {
 
 import type { AiStart, EditorAi } from './arrivals.ts'
 
+export interface SeedRound {
+  sectionId: string
+  frames: AiFrameTarget[]
+  words: string
+  pictures: string[]
+  size: AiSize
+  mode: AiMode
+}
+
+export interface SeedResize {
+  frameId: string
+  sizes: AiSizeTarget[]
+}
+
+export interface SeedRefine {
+  frameId: string
+  pictureLayerId: string
+}
+
 export interface FakeAi extends EditorAi {
-  /** The jobs started, in order. */
+  /** The layering jobs started, in order. */
   readonly started: StartAiJob[]
+  /** Seeds a round job and its four waiting AI frames in the fake API; gives its job id or refusal. */
+  seedRound(job: SeedRound): Promise<AiStart>
+  /** Seeds a resize job and its waiting size frames in the fake API; gives its job id or refusal. */
+  seedResize(job: SeedResize): Promise<AiStart>
+  /** Seeds a refine job already running on a frame; gives its job id. */
+  seedRefine(job: SeedRefine): Promise<AiStart>
   /** The calls marked written, in order, each once it is marked. */
   readonly marks: (AiFrameWritten & { frameId: string })[]
   /** How many times the frames were read. */
@@ -99,6 +128,10 @@ export function fakeAi(): FakeAi {
 
   const design = (): DesignAi => structuredClone({ frames, jobs, briefs, refines })
 
+  function nextJobId() {
+    return `job${jobs.length + 1}`
+  }
+
   function start(job: StartAiJob): Promise<AiStart> {
     if (refusal) {
       const refused = refusal
@@ -106,14 +139,17 @@ export function fakeAi(): FakeAi {
       return Promise.resolve({ ok: false, refusal: refused, message: `refused: ${refused}` })
     }
     started.push(job)
-    if (job.kind === 'try-again') return Promise.resolve({ ok: true, job: again(job.frameId) })
-    if (job.kind === 'refine') return Promise.resolve({ ok: true, job: refineJob(job) })
-    if (job.kind === 'layering') return Promise.resolve({ ok: true, job: layeringJob(job) })
-    if (job.kind === 'resize') return Promise.resolve({ ok: true, job: resizeJob(job) })
-    if (job.kind !== 'round' && job.kind !== 'more-like-this')
-      throw new Error(`the fake starts rounds and more like this only, not ${job.kind}`)
-    const id = `job${started.length}`
-    const briefId = `brief${started.length}`
+    return Promise.resolve({ ok: true, job: layeringJob(job) })
+  }
+
+  function seedRound(job: SeedRound): Promise<AiStart> {
+    if (refusal) {
+      const refused = refusal
+      refusal = null
+      return Promise.resolve({ ok: false, refusal: refused, message: `refused: ${refused}` })
+    }
+    const id = nextJobId()
+    const briefId = `brief${briefs.length + 1}`
     briefs.push({
       id: briefId,
       sectionId: job.sectionId,
@@ -128,7 +164,7 @@ export function fakeAi(): FakeAi {
     })
     jobs.push({
       id,
-      kind: job.kind,
+      kind: 'round',
       state: 'running',
       output: null,
       calls: [
@@ -152,6 +188,24 @@ export function fakeAi(): FakeAi {
       }),
     )
     return Promise.resolve({ ok: true, job: id })
+  }
+
+  function seedResize(job: SeedResize): Promise<AiStart> {
+    if (refusal) {
+      const refused = refusal
+      refusal = null
+      return Promise.resolve({ ok: false, refusal: refused, message: `refused: ${refused}` })
+    }
+    return Promise.resolve({ ok: true, job: resizeJob(job) })
+  }
+
+  function seedRefine(job: SeedRefine): Promise<AiStart> {
+    if (refusal) {
+      const refused = refusal
+      refusal = null
+      return Promise.resolve({ ok: false, refusal: refused, message: `refused: ${refused}` })
+    }
+    return Promise.resolve({ ok: true, job: refineJob(job) })
   }
 
   function makeCall(jobId: string, index: number, assetId: string) {
@@ -185,8 +239,8 @@ export function fakeAi(): FakeAi {
   }
 
   /** Other sizes' job, a call per size running, and an AI frame of the size kind waiting for each; gives its id. */
-  function resizeJob(job: Extract<StartAiJob, { kind: 'resize' }>): string {
-    const id = `job${started.length}`
+  function resizeJob(job: SeedResize): string {
+    const id = nextJobId()
     jobs.push({
       id,
       kind: 'resize',
@@ -213,8 +267,8 @@ export function fakeAi(): FakeAi {
   }
 
   /** A layering job, each call running, its frames being made editable; gives the job's id. */
-  function layeringJob(job: Extract<StartAiJob, { kind: 'layering' }>): string {
-    const id = `job${started.length}`
+  function layeringJob(job: StartAiJob): string {
+    const id = nextJobId()
     jobs.push({
       id,
       kind: 'layering',
@@ -280,8 +334,8 @@ export function fakeAi(): FakeAi {
   }
 
   /** A refine's job, its plan done and its edit running, and its refine; gives the job's id. */
-  function refineJob(job: Extract<StartAiJob, { kind: 'refine' }>): string {
-    const id = `job${started.length}`
+  function refineJob(job: SeedRefine): string {
+    const id = nextJobId()
     jobs.push({
       id,
       kind: 'refine',
@@ -405,6 +459,9 @@ export function fakeAi(): FakeAi {
       reads++
       return Promise.resolve(design())
     },
+    seedRound,
+    seedResize,
+    seedRefine,
     start,
     written,
   }

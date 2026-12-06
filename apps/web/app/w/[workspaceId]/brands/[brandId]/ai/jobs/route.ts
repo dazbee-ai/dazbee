@@ -1,5 +1,5 @@
-// Starts an AI flow job on a design of the brand, at /w/[workspace]/brands/[brand]/ai/jobs, for the editor's brief
-// box. A refusal answers with its status and, when saving the job was refused, why, so the box can say so.
+// Starts a layering AI job on a design of the brand, at /w/[workspace]/brands/[brand]/ai/jobs.
+// A refusal answers with its status and, when saving the job was refused, why.
 import { StartAiJob } from '@dazbee/schema'
 
 import { startAiJob } from '@/lib/server/ai-flow.ts'

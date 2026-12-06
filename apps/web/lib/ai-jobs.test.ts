@@ -14,7 +14,6 @@ const job = (id: string, over: Partial<MyAiJob> = {}): MyAiJob => ({
   brandId: 'b',
   designId: 'd',
   designName: 'Diwali serum sale',
-  image: null,
   made: 0,
   failed: 0,
   createdAt: AT,
@@ -151,7 +150,7 @@ describe('pollJobs', () => {
   })
 
   it('gives no note for a job on no design or board, nor keeps polling for one', async () => {
-    const { p, notes, tick } = poll([[job('img', { kind: 'image', designId: null, designName: null })], []])
+    const { p, notes, tick } = poll([[job('orphan', { kind: 'layering', designId: null, designName: null })], []])
     await settle()
     await tick()
     expect(p.polling()).toBe(false)

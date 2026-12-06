@@ -25,7 +25,7 @@ import type { Storage } from '@dazbee/storage'
 import { findBoard } from '../boards/boards.ts'
 import { body, type Env, error, issuesOf, requireWriter } from '../http.ts'
 import { findDesign } from '../workspace/designs.ts'
-import { designAi, designsWorking, frameRefines, markWritten, type Written } from './ai-frames.ts'
+import { designAi, designsWorking, markWritten, type Written } from './ai-frames.ts'
 import { boardAi, boardsWorking, cancelBrandAiJob, markTakeWritten, takeRefines } from './board-ai.ts'
 import { startBoardFlowJob } from './board-flow.ts'
 import { claimFinish, endFinish, type FinishRefusal, keepBeforeSwap, layeringFile } from './finish-lease.ts'
@@ -173,13 +173,6 @@ export function aiRoutes({
     const design = await designOf(c)
     if (!design) return c.json(error('No such design'), 404)
     return c.json(await designAi(db, c.var.membership.workspaceId, c.var.brand.id, design.id))
-  })
-
-  app.get(`${DESIGN}/frames/:frameId/refines`, requireWriter, async (c) => {
-    const design = await designOf(c)
-    if (!design) return c.json(error('No such design'), 404)
-    const { workspaceId } = c.var.membership
-    return c.json(await frameRefines(db, workspaceId, c.var.brand.id, design.id, c.req.param('frameId')))
   })
 
   // 204 once the call is marked written; 409 for a call not made yet or not the frame's.

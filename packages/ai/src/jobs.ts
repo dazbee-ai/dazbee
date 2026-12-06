@@ -19,6 +19,7 @@ import {
   CallsInput,
   CallsOutput,
   type CallState,
+  isAiFeature,
   LayeringInput,
   parseFeatureJob,
 } from '@dazbee/schema'
@@ -193,6 +194,10 @@ export async function startAttempt(
         return { make: false }
       }
     }
+    if (row.kind !== 'calls' && !isAiFeature(row.kind)) {
+      await endWith(tx, row.id, row.workspaceId, { state: 'failed', error: `unknown job kind ${row.kind}` })
+      return { make: false }
+    }
     const attempt = row.attempt + 1
     const input = parseJob(row.kind, row.input)
     // A flow job saved with no presets takes the ones in use now, and keeps them for its later attempts.
@@ -285,20 +290,25 @@ export async function readJobs(db: Db | Tx, workspace: string, jobs: string[]): 
     .select()
     .from(aiJobs)
     .where(and(inArray(aiJobs.id, jobs), eq(aiJobs.workspaceId, workspace)))
-  return rows.map((row) => ({
-    id: row.id,
-    kind: row.kind,
-    state: row.state,
-    output: row.kind === 'calls' && row.output ? CallsOutput.parse(row.output) : null,
-    calls: callViews(
-      tries.filter((t) => t.jobId === row.id),
-      row.callOutputs,
-    ),
-    error: row.error === null ? null : JOB_FAILED,
-    createdAt: row.createdAt.toISOString(),
-    endedAt: row.endedAt?.toISOString() ?? null,
-    ...requesterOf(row),
-  }))
+  return rows.flatMap((row) => {
+    if (row.kind !== 'calls' && !isAiFeature(row.kind)) return []
+    return [
+      {
+        id: row.id,
+        kind: row.kind,
+        state: row.state,
+        output: row.kind === 'calls' && row.output ? CallsOutput.parse(row.output) : null,
+        calls: callViews(
+          tries.filter((t) => t.jobId === row.id),
+          row.callOutputs,
+        ),
+        error: row.error === null ? null : JOB_FAILED,
+        createdAt: row.createdAt.toISOString(),
+        endedAt: row.endedAt?.toISOString() ?? null,
+        ...requesterOf(row),
+      },
+    ]
+  })
 }
 
 /**

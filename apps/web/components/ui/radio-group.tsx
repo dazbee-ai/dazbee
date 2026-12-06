@@ -8,7 +8,7 @@
 import * as RadixRadio from '@radix-ui/react-radio-group'
 import type { ComponentProps, KeyboardEvent, ReactNode } from 'react'
 
-import { FOCUS_RING, SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale } from '@/lib/i18n/client.tsx'
 import { dirOf } from '@/lib/i18n/index.ts'
@@ -93,7 +93,9 @@ export function SegmentedControl<T extends string>({
     <RadioGroup
       options={options}
       className={cn(
-        look === 'ink' ? 'inline-flex shrink-0 gap-0.5 rounded-full bg-surface p-0.75' : SEGMENTS,
+        look === 'ink'
+          ? 'inline-flex shrink-0 gap-0.5 rounded-full bg-surface p-0.75'
+          : 'inline-flex shrink-0 gap-0.5 rounded-[0.625rem] bg-surface p-0.75',
         className,
       )}
       {...group}
@@ -110,7 +112,11 @@ export function SegmentedControl<T extends string>({
                   'transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
                   `hovered:text-text aria-checked:bg-text aria-checked:text-bg ${FOCUS_RING}`,
                 )
-              : SEGMENT
+              : cn(
+                  'h-7 cursor-pointer rounded-[0.4375rem] px-2.5 text-ctl-sm font-medium whitespace-nowrap text-muted',
+                  'transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
+                  `hovered:text-text aria-checked:bg-card aria-checked:text-text aria-checked:ring-1 aria-checked:ring-line ${FOCUS_RING}`,
+                )
           }
         >
           {labels[option]}

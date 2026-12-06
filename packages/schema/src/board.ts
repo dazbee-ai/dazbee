@@ -72,6 +72,10 @@ export const BoardTake = z.object({
   starred: z.literal(true).optional(),
   /** Set once Make editable has promoted this Take into a real Design. */
   designId: RecordId.optional(),
+  /** The Design this Take is a snapshot of, when Snapshot to board put it here. */
+  snapshotOf: RecordId.optional(),
+  /** When the snapshot this Take shows was taken. */
+  snapshotAt: z.iso.datetime().optional(),
 })
 export type BoardTake = z.infer<typeof BoardTake>
 
@@ -204,14 +208,20 @@ export const BoardMakeEditable = z.object({
 })
 export type BoardMakeEditable = z.infer<typeof BoardMakeEditable>
 
-/** Drops a static snapshot of an Editor frame onto a Board as a new Take. */
+/**
+ * Drops a static snapshot of an Editor frame onto a Board as a new Take. With `update`, the picture
+ * replaces the one on the Take this design last put on the Board, in its place and section, and the
+ * Take keeps the picture it had among its versions; with no such Take it lands as a new one.
+ */
 export const BoardSnapshotFromDesign = z.object({
   designId: RecordId,
-  frameId: Id,
+  /** The frame to snapshot; the design's cover frame when left out. */
+  frameId: Id.optional(),
   name: z.string().trim().min(1).max(120).optional(),
   pageId: BoardPageId.optional(),
   sectionId: BoardSectionId.optional(),
   sectionTitle: z.string().trim().min(1).max(MAX_SECTION_TITLE).optional(),
+  update: z.literal(true).optional(),
 })
 export type BoardSnapshotFromDesign = z.infer<typeof BoardSnapshotFromDesign>
 

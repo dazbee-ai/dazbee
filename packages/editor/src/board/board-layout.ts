@@ -123,6 +123,18 @@ export function sectionNameAt(sections: readonly BoardSectionBox[], camera: Came
   return null
 }
 
+/** The ids among `ids` of items still on the board: a picked item undone or deleted elsewhere drops out. */
+export function idsOnBoard(content: BoardContent, ids: readonly string[]): string[] {
+  return ids.filter(
+    (id) =>
+      id in content.pictures ||
+      id in content.notes ||
+      id in content.sections ||
+      id in content.connectors ||
+      id in content.comments,
+  )
+}
+
 /** Resolves an item's effective page id, falling back to the Board's first page for legacy records. */
 export function pageOfItem(itemPageId: BoardPageId | undefined, fallbackPageId: BoardPageId): BoardPageId {
   return itemPageId ?? fallbackPageId

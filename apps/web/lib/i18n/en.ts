@@ -2811,7 +2811,6 @@ export const en = {
       refEyebrow: 'Reference',
       openDesign: 'Open design',
       waiting: 'Waiting',
-      arriving: 'Arriving…',
       failed: 'Couldn’t make this take.',
       newNotePlaceholder: 'Write a note…',
       newSectionName: 'Section {n}',

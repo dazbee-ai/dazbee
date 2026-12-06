@@ -64,13 +64,6 @@ export interface GestureCallbacks {
 
 const DRAG_THRESHOLD_WORLD = 3
 
-/** Normalizes two corner points into a non-negative width/height rect. */
-export function rectFromPoints(a: Point, b: Point): Rect {
-  const x = Math.min(a.x, b.x)
-  const y = Math.min(a.y, b.y)
-  return { x, y, width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }
-}
-
 export function createBoardGestures(cb: GestureCallbacks) {
   let mode: GestureMode = { kind: 'idle' }
 
@@ -271,4 +264,11 @@ export function createBoardGestures(cb: GestureCallbacks) {
     wheel,
     cancel,
   }
+}
+
+/** Normalizes two corner points into a non-negative width/height rect. */
+function rectFromPoints(a: Point, b: Point): Rect {
+  const x = Math.min(a.x, b.x)
+  const y = Math.min(a.y, b.y)
+  return { x, y, width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) }
 }

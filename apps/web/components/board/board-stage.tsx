@@ -2,7 +2,7 @@
 
 // Full-screen Board stage (`mocks/04-board`): mounts `@dazbee/editor/board` CanvasKit WebGL
 // canvas and `openBoardLink` real-time sync via `useBoardController`, rendering the top bar,
-// 7-tool rail, thin DOM overlay, bottom-end Board Pages pill/panel, and drag-drop upload zone.
+// 7-tool rail, the panels that stay HTML, bottom-end Board Pages pill/panel, and drag-drop upload zone.
 import { useRouter } from 'next/navigation'
 import { type DragEvent, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
@@ -127,7 +127,6 @@ export function BoardStage({
       arrivals,
       retryingTakeId: ai.retryingTakeId,
       openCommentId: ctrl.openCommentId,
-      editingNoteId: ctrl.editingNoteId,
       canEdit,
       words: {
         waiting: b.items.waiting,
@@ -139,17 +138,7 @@ export function BoardStage({
         version: (n) => format(b.ai.versionLabel, { n }),
       },
     })
-  }, [
-    engineRef,
-    linkState.presences,
-    linkState.content,
-    ai.boardAi,
-    ai.retryingTakeId,
-    ctrl.openCommentId,
-    ctrl.editingNoteId,
-    canEdit,
-    b,
-  ])
+  }, [engineRef, linkState.presences, linkState.content, ai.boardAi, ai.retryingTakeId, ctrl.openCommentId, canEdit, b])
   const refineTake = refineTakeId ? activeContent.takes[refineTakeId] : undefined
   const resizeTake = resizeTakeId ? activeContent.takes[resizeTakeId] : undefined
 
@@ -213,28 +202,32 @@ export function BoardStage({
         }}
         onDrop={handleDrop}
       >
-        <canvas
-          ref={canvasRef}
-          data-testid="board-canvas"
-          onDoubleClick={(event) => {
-            if (!canEdit || !engineRef.current) return
-            const world = engineRef.current.worldFromClient(event.clientX, event.clientY)
-            const rect = event.currentTarget.getBoundingClientRect()
-            const screen = { x: event.clientX - rect.left, y: event.clientY - rect.top }
-            const sections = sectionBoxes(activePageItems)
-            const named = sectionNameAt(sections, engineSnap.camera, screen)
-            if (named) {
-              ctrl.setRenamingSectionId(named)
-              return
-            }
-            const hit = hitTestBoard(activePageItems, world, screen, engineSnap.camera, sections)
-            if (hit?.kind === 'note') ctrl.setEditingNoteId(hit.id)
-          }}
-          className="block size-full touch-none select-none"
-          style={{
-            cursor: engineSnap.tool === 'hand' ? 'grab' : engineSnap.tool === 'select' ? 'default' : 'crosshair',
-          }}
-        />
+        {/* The canvas alone in its box: a note's typing field goes beside it, and a press here keeps that field's focus. */}
+        <div className="size-full">
+          <canvas
+            ref={canvasRef}
+            data-testid="board-canvas"
+            onDoubleClick={(event) => {
+              if (!canEdit || !engineRef.current) return
+              const world = engineRef.current.worldFromClient(event.clientX, event.clientY)
+              const rect = event.currentTarget.getBoundingClientRect()
+              const screen = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+              const sections = sectionBoxes(activePageItems)
+              const { camera } = engineRef.current.snapshot()
+              const named = sectionNameAt(sections, camera, screen)
+              if (named) {
+                ctrl.setRenamingSectionId(named)
+                return
+              }
+              const hit = hitTestBoard(activePageItems, world, screen, camera, sections)
+              if (hit?.kind === 'note') engineRef.current.editNote(hit.id, { x: event.clientX, y: event.clientY })
+            }}
+            className="block size-full touch-none select-none"
+            style={{
+              cursor: engineSnap.tool === 'hand' ? 'grab' : engineSnap.tool === 'select' ? 'default' : 'crosshair',
+            }}
+          />
+        </div>
 
         <input
           ref={fileInputRef}
@@ -256,15 +249,12 @@ export function BoardStage({
           brandId={brandId}
           content={activeContent}
           activePageId={engineSnap.pageId}
-          camera={engineSnap.camera}
+          cameraStore={ctrl.cameraStore}
           selectedIds={engineSnap.selectedIds}
           canEdit={canEdit}
-          editingNoteId={ctrl.editingNoteId}
           renamingSectionId={ctrl.renamingSectionId}
           openCommentId={ctrl.openCommentId}
           onSelectIds={(ids) => engineRef.current?.setSelected(ids)}
-          onEditNote={ctrl.setEditingNoteId}
-          onUpdateNoteText={actions.updateNoteText}
           onRenameSection={actions.renameSection}
           onRenamingSection={ctrl.setRenamingSectionId}
           onCloseComment={() => ctrl.setOpenCommentId(null)}
@@ -355,7 +345,7 @@ export function BoardStage({
           access={linkState.access}
           pendingCount={linkState.pendingCount}
           presences={linkState.presences}
-          zoom={engineSnap.camera.zoom}
+          cameraStore={ctrl.cameraStore}
           onZoomIn={() => engineRef.current?.zoomIn()}
           onZoomOut={() => engineRef.current?.zoomOut()}
           onZoomFit={() => engineRef.current?.fitPage()}
@@ -366,11 +356,11 @@ export function BoardStage({
           tool={engineSnap.tool}
           canEdit={canEdit}
           onPick={(next) => {
-            if (next === 'ref') {
-              const vp = engineSnap.viewport
-              refDropWorldRef.current = toWorld(engineSnap.camera, {
-                x: vp.width / 2,
-                y: vp.height / 2,
+            const shown = engineRef.current?.snapshot()
+            if (next === 'ref' && shown) {
+              refDropWorldRef.current = toWorld(shown.camera, {
+                x: shown.viewport.width / 2,
+                y: shown.viewport.height / 2,
               })
               fileInputRef.current?.click()
               return

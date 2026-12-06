@@ -2611,7 +2611,6 @@ export const ar: Messages = {
       refEyebrow: 'مرجع',
       openDesign: 'افتح التصميم',
       waiting: 'قيد الانتظار',
-      arriving: 'جارٍ الوصول…',
       failed: 'تعذّر إنشاء هذه المحاولة.',
       newNotePlaceholder: 'اكتب ملاحظة…',
       newSectionName: 'القسم {n}',

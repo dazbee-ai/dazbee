@@ -1,37 +1,33 @@
 'use client'
 
-// The Board's panels that stay HTML over the canvas: a section's name field while it is renamed, a
-// note's typing field while it is typed in, the open comment's thread card, and the selection's action bar.
-import { useRef, useState } from 'react'
+// The Board's panels that stay HTML over the canvas: a section's name field while it is renamed, the
+// open comment's thread card, and the selection's action bar.
+import { useState } from 'react'
 
-import { itemsOnPage, noteInk, sectionBoxes, sectionNameBox } from '@dazbee/editor/board'
-import type { Camera } from '@dazbee/editor/camera'
-import { type BoardContent, type BoardPageId, MAX_SECTION_TITLE, orderedBoardPages } from '@dazbee/schema'
+import { itemsOnPage, sectionBoxes, sectionNameBox } from '@dazbee/editor/board'
+import { type BoardContent, type BoardPageId, MAX_SECTION_TITLE, orderedBoardPages, type Rect } from '@dazbee/schema'
 
 import { CopyIcon, FilesIcon, FrameCornersIcon, StackIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuItem } from '@/components/ui/menu.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
-import { worldBoxStyle } from '@/lib/board/world-box.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
 
 import { BoardCommentsOverlay } from './board-comments-overlay.tsx'
 import { TakeActionBar } from './take-action-bar.tsx'
+import { type BoardCameraStore, useBoardCamera } from './use-board-camera.ts'
 
 export function BoardOverlays({
   workspaceId,
   brandId,
   content,
   activePageId,
-  camera,
+  cameraStore,
   selectedIds,
   canEdit,
-  editingNoteId,
   renamingSectionId,
   openCommentId,
   onSelectIds,
-  onEditNote,
-  onUpdateNoteText,
   onRenameSection,
   onRenamingSection,
   onCloseComment,
@@ -53,15 +49,12 @@ export function BoardOverlays({
   brandId: string
   content: BoardContent
   activePageId: BoardPageId
-  camera: Camera
+  cameraStore: BoardCameraStore
   selectedIds: readonly string[]
   canEdit: boolean
-  editingNoteId: string | null
   renamingSectionId: string | null
   openCommentId: string | null
   onSelectIds: (ids: string[]) => void
-  onEditNote: (noteId: string | null) => void
-  onUpdateNoteText: (noteId: string, text: string) => void
   onRenameSection: (sectionId: string, title: string) => void
   onRenamingSection: (sectionId: string | null) => void
   onCloseComment: () => void
@@ -83,17 +76,11 @@ export function BoardOverlays({
   const locale = useLocale()
   const b = t.board
   const [moveMenuOpen, setMoveMenuOpen] = useState(false)
-  const noteCommittedRef = useRef(false)
 
   const page = itemsOnPage(content, activePageId)
   const pages = orderedBoardPages(content)
   const otherPages = pages.filter((p) => p.id !== activePageId)
   const renamingBox = canEdit && renamingSectionId ? sectionBoxes(page).find((s) => s.id === renamingSectionId) : null
-  const renaming = renamingBox
-    ? { id: renamingBox.id, title: renamingBox.section.title, box: sectionNameBox(renamingBox.rect, camera) }
-    : null
-  const editingNoteRecord = canEdit && editingNoteId ? content.notes[editingNoteId] : undefined
-  const editingNote = editingNoteId && editingNoteRecord ? { id: editingNoteId, note: editingNoteRecord } : null
 
   const singleTakeId =
     selectedIds.length === 1 && selectedIds[0] && content.takes[selectedIds[0]] ? selectedIds[0] : null
@@ -110,71 +97,25 @@ export function BoardOverlays({
   return (
     <div dir="ltr" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       {/* A section's name field while it is renamed, over its name on the canvas */}
-      {renaming && (
-        <div
-          dir="auto"
-          style={{
-            transform: `translate3d(${Math.round(renaming.box.x)}px, ${Math.round(renaming.box.y + renaming.box.height - 24)}px, 0)`,
+      {renamingBox && (
+        <SectionNameField
+          key={renamingBox.id}
+          cameraStore={cameraStore}
+          rect={renamingBox.rect}
+          title={renamingBox.section.title}
+          label={b.pages.rename}
+          onDone={(next) => {
+            onRenamingSection(null)
+            const trimmed = next?.trim()
+            if (trimmed && trimmed !== renamingBox.section.title) onRenameSection(renamingBox.id, trimmed)
           }}
-          className="pointer-events-auto absolute inset-s-0 top-0"
-        >
-          <RenameField
-            name={renaming.title}
-            label={b.pages.rename}
-            inputName="section-title"
-            maxLength={MAX_SECTION_TITLE}
-            onDone={(next) => {
-              onRenamingSection(null)
-              const trimmed = next?.trim()
-              if (trimmed && trimmed !== renaming.title) onRenameSection(renaming.id, trimmed)
-            }}
-            className="h-6 rounded-[0.375rem] border border-accent bg-bg px-2 text-caption font-semibold text-text focus:outline-none"
-          />
-        </div>
-      )}
-
-      {/* A note's typing field while it is typed in, over the note on the canvas */}
-      {editingNote && (
-        <div
-          dir="auto"
-          style={{ ...worldBoxStyle(camera, editingNote.note), ...noteInk(editingNote.note.width) }}
-          className="pointer-events-auto absolute inset-s-0 top-0 z-20 flex flex-col overflow-hidden text-text"
-        >
-          <textarea
-            id={`board-note-${editingNote.id}`}
-            name="note-text"
-            maxLength={4000}
-            autoFocus
-            defaultValue={editingNote.note.text}
-            placeholder={b.items.newNotePlaceholder}
-            onFocus={() => {
-              noteCommittedRef.current = false
-            }}
-            onPointerDown={(event) => event.stopPropagation()}
-            onBlur={(event) => {
-              if (noteCommittedRef.current) return
-              noteCommittedRef.current = true
-              if (event.target.value !== editingNote.note.text) onUpdateNoteText(editingNote.id, event.target.value)
-              onEditNote(null)
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                noteCommittedRef.current = true
-                if (event.currentTarget.value !== editingNote.note.text) {
-                  onUpdateNoteText(editingNote.id, event.currentTarget.value)
-                }
-                onEditNote(null)
-              }
-            }}
-            className="size-full resize-none bg-transparent text-[1em] leading-snug text-text placeholder:text-muted focus:outline-none"
-          />
-        </div>
+        />
       )}
 
       {/* Pinned comments & threaded replies */}
       <BoardCommentsOverlay
         comments={page.comments}
-        camera={camera}
+        cameraStore={cameraStore}
         openCommentId={openCommentId}
         canEdit={canEdit}
         onCloseComment={onCloseComment}
@@ -302,6 +243,39 @@ export function BoardOverlays({
           </div>
         )
       )}
+    </div>
+  )
+}
+
+/** A section's name field while it is renamed, over its name on the canvas as the camera moves. */
+function SectionNameField({
+  cameraStore,
+  rect,
+  title,
+  label,
+  onDone,
+}: {
+  cameraStore: BoardCameraStore
+  rect: Rect
+  title: string
+  label: string
+  onDone: (next: string | null) => void
+}) {
+  const box = sectionNameBox(rect, useBoardCamera(cameraStore))
+  return (
+    <div
+      dir="auto"
+      style={{ transform: `translate3d(${Math.round(box.x)}px, ${Math.round(box.y + box.height - 24)}px, 0)` }}
+      className="pointer-events-auto absolute inset-s-0 top-0"
+    >
+      <RenameField
+        name={title}
+        label={label}
+        inputName="section-title"
+        maxLength={MAX_SECTION_TITLE}
+        onDone={onDone}
+        className="h-6 rounded-[0.375rem] border border-accent bg-bg px-2 text-caption font-semibold text-text focus:outline-none"
+      />
     </div>
   )
 }

@@ -2,10 +2,10 @@
 
 // The open comment's thread card, under its pin, which the board painter draws on the canvas.
 // Groups replies under their parent comment via `comment.parentId`, supports posting replies,
-// toggling `resolved`, and deleting threads (for editors).
+// toggling `resolved`, and deleting threads (for editors). Each time it shows moves on while it is open.
 import { type FormEvent, useEffect, useState } from 'react'
 
-import { type Camera, toScreen } from '@dazbee/editor/camera'
+import { toScreen } from '@dazbee/editor/camera'
 import type { BoardComment } from '@dazbee/schema'
 
 import { Button } from '@/components/ui/button.tsx'
@@ -14,14 +14,39 @@ import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, dirOf } from '@/lib/i18n/index.ts'
 import { initialsOf } from '@/lib/initials.ts'
-import { formatRelativeTime } from '@/lib/relative-time.ts'
+import { formatRelativeTime, relativeTimeChangesIn } from '@/lib/relative-time.ts'
+
+import { type BoardCameraStore, useBoardCamera } from './use-board-camera.ts'
 
 /** The pin's radius on screen, as the board painter draws it, so the card sits under it. */
 const PIN_RADIUS = 14
+/** The shortest wait between two updates of the times shown. */
+const LEAST_WAIT = 1000
+
+/**
+ * The time now, taken as a thread opens and renewed as the first of its times' labels changes, so
+ * each reads right while it is shown. `times` is their ISO strings joined by spaces.
+ */
+function useNowFor(openId: string | null, times: string): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    setNow(Date.now())
+  }, [openId])
+  useEffect(() => {
+    const waits = times
+      .split(' ')
+      .map((iso) => relativeTimeChangesIn(iso, now))
+      .filter((wait) => wait !== null)
+    if (waits.length === 0) return undefined
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(LEAST_WAIT, Math.min(...waits)))
+    return () => window.clearTimeout(timer)
+  }, [times, now])
+  return now
+}
 
 export function BoardCommentsOverlay({
   comments,
-  camera,
+  cameraStore,
   openCommentId,
   canEdit,
   onCloseComment,
@@ -30,7 +55,7 @@ export function BoardCommentsOverlay({
   onDeleteComment,
 }: {
   comments: readonly [string, BoardComment][]
-  camera: Camera
+  cameraStore: BoardCameraStore
   openCommentId: string | null
   canEdit: boolean
   onCloseComment: () => void
@@ -42,6 +67,7 @@ export function BoardCommentsOverlay({
   const locale = useLocale()
   const items = t.board.items
   const [replyDraft, setReplyDraft] = useState('')
+  const camera = useBoardCamera(cameraStore)
 
   useEffect(() => {
     setReplyDraft('')
@@ -65,10 +91,15 @@ export function BoardCommentsOverlay({
     setReplyDraft('')
   }
 
+  const replies = open ? (repliesByParent.get(open[0]) ?? []) : []
+  const now = useNowFor(
+    openCommentId,
+    open ? [open[1].createdAt, ...replies.map(([, reply]) => reply.createdAt)].join(' ') : '',
+  )
+
   if (!open) return null
   const [id, comment] = open
   const pos = toScreen(camera, { x: comment.x, y: comment.y })
-  const replies = repliesByParent.get(id) ?? []
 
   return (
     <div
@@ -89,7 +120,7 @@ export function BoardCommentsOverlay({
             <div className="min-w-0">
               <span className="block truncate text-small font-semibold text-text">{comment.author}</span>
               <span className="block font-mono text-[0.625rem] text-subtle">
-                {formatRelativeTime(locale, comment.createdAt)}
+                {formatRelativeTime(locale, comment.createdAt, now)}
               </span>
             </div>
           </div>
@@ -153,7 +184,7 @@ export function BoardCommentsOverlay({
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-caption font-semibold text-text">{reply.author}</span>
                   <span className="shrink-0 font-mono text-[0.625rem] text-subtle">
-                    {formatRelativeTime(locale, reply.createdAt)}
+                    {formatRelativeTime(locale, reply.createdAt, now)}
                   </span>
                 </div>
                 <p className="whitespace-pre-wrap text-caption leading-snug text-text">{reply.text}</p>

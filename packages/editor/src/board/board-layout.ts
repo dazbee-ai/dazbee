@@ -53,20 +53,23 @@ export interface PageItems {
 
 export const BOARD_SECTION_PAD = 32
 export const BOARD_SECTION_TOP_PAD = 64
-export const BOARD_SECTION_BOTTOM_PAD = 56
-export const COMMENT_PIN_RADIUS = 16
-export const DEFAULT_EMPTY_SECTION = { width: 420, height: 320 }
 export const DEFAULT_NOTE_SIZE = { width: 220, height: 180 }
 /** A section's name, above it. */
 export const SECTION_NAME_SIZE: NameSize = { world: 16, min: 11, max: 20 }
 /** The picked item's name, above it in the accent colour. */
 export const PICKED_NAME_SIZE: NameSize = { world: 12, min: 10, max: 16 }
-/** A name's line height, in multiples of its size. */
-export const NAME_LINE = 1.3
 /** The room between a name and the top of its item, in screen pixels. */
 export const NAME_GAP = 6
+const BOARD_SECTION_BOTTOM_PAD = 56
+const COMMENT_PIN_RADIUS = 16
+const DEFAULT_EMPTY_SECTION = { width: 420, height: 320 }
+/** A name's line height, in multiples of its size. */
+const NAME_LINE = 1.3
 /** The largest a note may be stored, in world units (the schema's limit). */
 const MAX_NOTE_SIDE = 2048
+/** The dot grid's spacing in world units, and the closest its dots are drawn on screen, in pixels. */
+const GRID_STEP = 28
+const GRID_CLOSEST = 10
 
 /**
  * A new note's size in world units: it shows at `DEFAULT_NOTE_SIZE` on screen at the zoom it is made at,
@@ -79,6 +82,16 @@ export function noteSizeAt(zoom: number): { width: number; height: number } {
     width: Math.round(DEFAULT_NOTE_SIZE.width * scale),
     height: Math.round(DEFAULT_NOTE_SIZE.height * scale),
   }
+}
+
+/**
+ * The dot grid on screen: a dot every `GRID_STEP` world units, `step` pixels apart, the first at
+ * `x`, `y`; null when the dots would sit closer than `GRID_CLOSEST` pixels.
+ */
+export function dotGrid(camera: Camera): { step: number; x: number; y: number } | null {
+  const step = GRID_STEP * camera.zoom
+  if (step < GRID_CLOSEST) return null
+  return { step, x: ((camera.x % step) + step) % step, y: ((camera.y % step) + step) % step }
 }
 
 /** A name's size on screen at `zoom`: its world size times the zoom, kept between its smallest and largest, so it never hides. */

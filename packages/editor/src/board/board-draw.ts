@@ -3,16 +3,19 @@
 // LRU GPU texture cache, a take's states and chips, sticky notes and their words, the picked items'
 // outlines, handles and name, the marquee, comment pins and other people's cursors.
 import type { CanvasKit, Color, GrDirectContext, Image as CkImage, Surface } from '@dazbee/canvaskit'
+import { intersects } from '@dazbee/doc'
 import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
 import type { Resources } from '@dazbee/renderer'
 import type { BoardContent, BoardPageId, Point } from '@dazbee/schema'
 
-import { type Camera, toScreen, type Viewport } from '../canvas/camera.ts'
+import { type Camera, toScreen, type Viewport, visibleRect } from '../canvas/camera.ts'
 import type { GestureMode } from './board-gestures.ts'
-import { itemsOnPage, sectionBoxes, stackOf } from './board-layout.ts'
+import { dotGrid, itemsOnPage, sectionBoxes, stackOf } from './board-layout.ts'
+import type { NoteTyping } from './board-note-field.ts'
 import { boardText } from './board-text.ts'
 import { drawBoardConnectors } from './draw/connectors.ts'
 import { drawCursors } from './draw/cursors.ts'
+import { dotGridPainter } from './draw/dot-grid.ts'
 import type { BoardColours, DrawKit } from './draw/kit.ts'
 import { drawNote } from './draw/notes.ts'
 import { drawPicked } from './draw/picked.ts'
@@ -43,8 +46,6 @@ export interface BoardShown {
   arrivals: ReadonlyMap<string, number>
   retryingTakeId: string | null
   openCommentId: string | null
-  /** The note being typed in, whose words its typing field draws. */
-  editingNoteId: string | null
   canEdit: boolean
   words: BoardMessages
 }
@@ -59,9 +60,13 @@ export interface BoardPaintInput {
   dragOffset: { ids: ReadonlySet<string>; dx: number; dy: number } | null
   gesture: GestureMode
   shown: BoardShown
+  /** The note being typed in, and what is typed; null when none is. */
+  typing: NoteTyping | null
 }
 
 const MAX_CACHED_IMAGES = 160
+/** The most a take's stack card and an outline reach past a picture, in screen pixels. */
+const STACK_ROOM = 8
 
 export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw }: BoardDrawDeps) {
   const maybeGl = ck.MakeWebGLContext(ck.GetWebGLContext(canvas))
@@ -84,6 +89,8 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
 
   const imgPaint = new ck.Paint()
   imgPaint.setAntiAlias(true)
+
+  const dots = dotGridPainter(ck)
 
   const vertexPaint = new ck.Paint()
 
@@ -170,7 +177,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
 
   function paint(input: BoardPaintInput): boolean {
     if (!surface || destroyed) return false
-    const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, gesture, shown } = input
+    const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, gesture, shown, typing } = input
     const c = surface.getCanvas()
     c.clear(ck.TRANSPARENT)
     c.save()
@@ -213,20 +220,9 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
 
     const sections = sectionBoxes(page)
 
-    // 1. Subtle world dot grid (skipped when zoomed way out to keep GPU light)
-    const step = 28 * camera.zoom
-    if (step >= 10) {
-      fillPaint.setColor(kit.colours.line)
-      fillPaint.setAlphaf(dark ? 0.5 : 0.7)
-      const ox = ((camera.x % step) + step) % step
-      const oy = ((camera.y % step) + step) % step
-      for (let x = ox; x < viewport.width; x += step) {
-        for (let y = oy; y < viewport.height; y += step) {
-          c.drawCircle(x, y, 1, fillPaint)
-        }
-      }
-      fillPaint.setAlphaf(1)
-    }
+    // 1. Subtle world dot grid, drawn by one shader over the viewport (skipped when zoomed way out)
+    const grid = dotGrid(camera)
+    if (grid) dots?.draw(c, grid, kit.colours.line, dark ? 0.5 : 0.7, viewport.width, viewport.height)
 
     // 2. Sections and connectors, on screen for crisp lines
     drawSections(kit, sections)
@@ -236,11 +232,21 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     c.save()
     c.translate(camera.x, camera.y)
     c.scale(camera.zoom, camera.zoom)
-    // In their stacking order across kinds, so the newest item sits on top.
+    // In their stacking order across kinds, so the newest item sits on top; only those the viewport
+    // shows, with room for a take's stack card beside it.
+    const margin = STACK_ROOM / camera.zoom
+    const view = visibleRect(camera, viewport)
+    const shownWorld = {
+      x: view.x - margin,
+      y: view.y - margin,
+      width: view.width + margin * 2,
+      height: view.height + margin * 2,
+    }
     for (const item of stackOf(page)) {
+      if (!intersects(item.value, shownWorld)) continue
       if (item.kind === 'take') drawTake(kit, item.value, ensureImage, imgPaint)
       else if (item.kind === 'ref') drawRef(kit, item.value, ensureImage, imgPaint)
-      else drawNote(kit, item.id, item.value, shown.editingNoteId, shown.words.newNote)
+      else drawNote(kit, item.value, typing?.noteId === item.id ? typing : null, shown.words.newNote)
     }
     c.restore()
 
@@ -311,9 +317,10 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     strokePaint.delete()
     imgPaint.delete()
     vertexPaint.delete()
+    dots?.delete()
     text.delete()
     gl.delete()
   }
 
-  return { resize, paint, chipUnder, destroy }
+  return { resize, paint, chipUnder, layout: text.layout, destroy }
 }

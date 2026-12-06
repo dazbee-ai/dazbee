@@ -1,7 +1,7 @@
 // High-level Board canvas engine (`@dazbee/editor/board`): mounts CanvasKit WebGL painting on an
-// HTMLCanvasElement, loads the Board's fonts, wires pointer/wheel gestures and presses on a take's
-// chips, keeps per-page camera memory, and emits lightweight React state snapshots for the panels
-// that stay HTML.
+// HTMLCanvasElement, loads the Board's fonts, wires pointer/wheel gestures, presses on a take's
+// chips and typing in a note, keeps per-page camera memory, and emits lightweight React state
+// snapshots for the panels that stay HTML.
 import {
   type BoardContent,
   type BoardPageId,
@@ -11,14 +11,17 @@ import {
   type Rect,
 } from '@dazbee/schema'
 
-import { type Camera, fit, type Insets, toWorld, type Viewport, zoomAt, zoomStep } from '../canvas/camera.ts'
+import { type Camera, fit, type Insets, toScreen, toWorld, type Viewport, zoomAt, zoomStep } from '../canvas/camera.ts'
 import type { FontSources } from '../font-loads.ts'
+import { isStageField } from '../gestures/dom-input.ts'
+import { editorStageField } from '../gestures/stage-field.ts'
 import { loadCanvasKit } from '../vendor.ts'
 import { movableTargets } from './board-changes.ts'
 import { type BoardShown, createBoardPainter } from './board-draw.ts'
 import { boardFonts } from './board-fonts.ts'
 import { createBoardGestures, type GestureMode } from './board-gestures.ts'
 import { type BoardTool, boardWorldBounds, itemsOnPage, sectionBoxes } from './board-layout.ts'
+import { type BoardNoteField, boardNoteField } from './board-note-field.ts'
 
 export interface BoardEngineSnapshot {
   pageId: BoardPageId
@@ -53,6 +56,10 @@ export interface BoardEngineOptions {
   onTryAgain?: (takeId: string) => void
   /** A press on a take's Open design chip. */
   onOpenDesign?: (takeId: string) => void
+  /** A typing session in a note ended with new words, to write once. */
+  onNoteTyped?: (noteId: string, text: string) => void
+  /** The name of the field a note is typed through, for a screen reader. */
+  noteFieldLabel?: string
   onPointerWorld?: (world: Point | null) => void
   onSelectionChange?: (ids: readonly string[]) => void
   onPageChange?: (pageId: BoardPageId) => void
@@ -75,6 +82,11 @@ export interface BoardEngine {
   zoomOut(): void
   zoomTo(zoom: number): void
   worldFromClient(clientX: number, clientY: number): Point
+  /**
+   * Starts typing in a note on the canvas, with the caret at a client point in it; again in the
+   * note typed in, selects the word there. With null, ends the typing session.
+   */
+  editNote(noteId: string | null, client?: Point): void
   setSpaceHeld(held: boolean): void
   destroy(): void
 }
@@ -85,7 +97,6 @@ const NOTHING_SHOWN: BoardShown = {
   arrivals: new Map(),
   retryingTakeId: null,
   openCommentId: null,
-  editingNoteId: null,
   canEdit: false,
   words: { waiting: '', failed: '', tryAgain: '', retrying: '', openDesign: '', newNote: '', version: String },
 }
@@ -117,6 +128,9 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   const listeners = new Set<() => void>()
   let painter: ReturnType<typeof createBoardPainter> | null = null
   let fonts: ReturnType<typeof boardFonts> | null = null
+  let noteField: BoardNoteField | null = null
+  // Whether a press in the note being typed in is held: a drag selects its words.
+  let selectingWords = false
   const fontsLoad = new AbortController()
   let cachedSnapshot: BoardEngineSnapshot | null = null
 
@@ -142,7 +156,9 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         dragOffset: dragOffset ? { ids: new Set(dragOffset.ids), dx: dragOffset.dx, dy: dragOffset.dy } : null,
         gesture: currentGestureMode(),
         shown,
+        typing: noteField?.typing() ?? null,
       })
+      if (noteField?.typing()) noteField.place()
     })
   }
 
@@ -224,6 +240,14 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   }
 
   const onPointerDown = (event: PointerEvent) => {
+    const world = toWorld(camera, screenFromEvent(event.clientX, event.clientY))
+    if (noteField?.typing() && event.button === 0 && !spaceHeld && noteField.holds(world)) {
+      canvas.setPointerCapture(event.pointerId)
+      selectingWords = true
+      noteField.press(world, event.shiftKey)
+      return
+    }
+    noteField?.stop()
     const chip =
       event.button === 0 && !spaceHeld ? painter?.chipUnder(screenFromEvent(event.clientX, event.clientY)) : null
     if (chip) {
@@ -242,17 +266,23 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
 
   const onPointerMove = (event: PointerEvent) => {
     const screen = screenFromEvent(event.clientX, event.clientY)
-    gestures.pointerMove(screen)
+    if (selectingWords) noteField?.dragTo(toWorld(camera, screen))
+    else gestures.pointerMove(screen)
     options.onPointerWorld?.(toWorld(camera, screen))
   }
 
   const onPointerUp = (event: PointerEvent) => {
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+    if (selectingWords) {
+      selectingWords = false
+      return
+    }
     gestures.pointerUp(screenFromEvent(event.clientX, event.clientY))
   }
 
   const onPointerCancel = (event: PointerEvent) => {
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
+    selectingWords = false
     gestures.cancel()
   }
 
@@ -276,6 +306,14 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   canvas.addEventListener('pointercancel', onPointerCancel)
   canvas.addEventListener('pointerleave', onPointerLeave)
   canvas.addEventListener('wheel', onWheel, { passive: false })
+  // A key typed in a note's field that its typing takes: Escape, Up and Down.
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (isStageField(event.target) && noteField?.key(event)) event.preventDefault()
+    },
+    { capture: true, signal: fontsLoad.signal },
+  )
 
   const resizeObserver = new ResizeObserver(() => {
     const width = Math.max(1, canvas.clientWidth)
@@ -307,6 +345,27 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         assetUrl: options.assetUrl,
         fonts: loaded.resources,
         onNeedsRedraw: scheduleDraw,
+      })
+      const drawn = painter
+      noteField = boardNoteField({
+        ck,
+        layout: drawn.layout,
+        note: (id) => content.notes[id],
+        openField: (field) =>
+          editorStageField({
+            ...field,
+            overlay: canvas,
+            label: options.noteFieldLabel ?? '',
+            signal: fontsLoad.signal,
+          }),
+        clientOf: (world) => {
+          const at = toScreen(camera, world)
+          const rect = canvas.getBoundingClientRect()
+          return { x: rect.left + at.x, y: rect.top + at.y }
+        },
+        zoom: () => camera.zoom,
+        changed: scheduleDraw,
+        ended: (noteId, text) => options.onNoteTyped?.(noteId, text),
       })
       const width = Math.max(1, canvas.clientWidth)
       const height = Math.max(1, canvas.clientHeight)
@@ -348,6 +407,8 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
 
     setContent(next: BoardContent) {
       content = next
+      const typed = noteField?.typing()
+      if (typed && !content.notes[typed.noteId]) noteField?.stop()
       const pages = orderedBoardPages(content)
       if (!pages.some((p) => p.id === activePageId)) {
         pageCameras.delete(activePageId)
@@ -370,6 +431,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     },
 
     setTool(next: BoardTool) {
+      noteField?.stop()
       tool = next
       emit()
     },
@@ -388,6 +450,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
 
     setPage(pageId: BoardPageId) {
       if (pageId === activePageId) return
+      noteField?.stop()
       pageCameras.set(activePageId, camera)
       activePageId = pageId
       selectedIds = []
@@ -446,11 +509,24 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       return toWorld(camera, screenFromEvent(clientX, clientY))
     },
 
+    editNote(noteId: string | null, client?: Point) {
+      if (!noteField || noteId === null) {
+        noteField?.stop()
+        return
+      }
+      const world = client && toWorld(camera, screenFromEvent(client.x, client.y))
+      if (noteField.typing()?.noteId === noteId) {
+        if (world) noteField.selectWord(world)
+      } else noteField.start(noteId, world)
+    },
+
     setSpaceHeld(held: boolean) {
       spaceHeld = held
     },
 
     destroy() {
+      noteField?.stop()
+      noteField = null
       destroyed = true
       cancelAnimationFrame(rafId)
       resizeObserver.disconnect()

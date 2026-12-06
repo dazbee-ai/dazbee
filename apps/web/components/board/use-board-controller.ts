@@ -39,6 +39,10 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { createBoardActions } from './board-actions.ts'
+import { useBoardCameraStore } from './use-board-camera.ts'
+
+/** What the stage shows of the engine, its camera apart: a zoom or a pan leaves it the same object. */
+export type BoardStageSnapshot = Omit<BoardEngineSnapshot, 'camera' | 'viewport'>
 
 /** Applies active remote collaborator drag previews over `base` without mutating confirmed state. */
 export function withRemotePreviews(base: BoardContent, previews: BoardLinkState['remotePreviews']): BoardContent {
@@ -55,6 +59,21 @@ export function withRemotePreviews(base: BoardContent, previews: BoardLinkState[
   if (changes.length === 0) return base
   state.apply(changes, 'lenient')
   return state.toContent()
+}
+
+/**
+ * The stage as the engine shows it after a change: the same object when only its camera moved, so a
+ * zoom or a pan renders nothing of the stage but the panels that follow the camera.
+ */
+export function stageAfter(shown: BoardStageSnapshot, next: BoardEngineSnapshot): BoardStageSnapshot {
+  const same =
+    shown.pageId === next.pageId &&
+    shown.tool === next.tool &&
+    shown.selectedIds === next.selectedIds &&
+    shown.ready === next.ready &&
+    shown.error === next.error &&
+    shown.dragOffset === next.dragOffset
+  return same ? shown : next
 }
 
 export function useBoardController({
@@ -107,10 +126,9 @@ export function useBoardController({
     remotePreviews: new Map(),
   })
 
-  const [engineSnap, setEngineSnap] = useState<BoardEngineSnapshot>({
+  const cameraStore = useBoardCameraStore({ x: 120, y: 100, zoom: 0.7 })
+  const [engineSnap, setEngineSnap] = useState<BoardStageSnapshot>({
     pageId: defaultBoardPageId(initialContent),
-    camera: { x: 120, y: 100, zoom: 0.7 },
-    viewport: { width: 1200, height: 800 },
     tool: 'select',
     selectedIds: [],
     ready: false,
@@ -118,7 +136,6 @@ export function useBoardController({
     dragOffset: null,
   })
 
-  const [editingNoteId, setEditingNoteId] = useState<string | null>(null)
   const [renamingSectionId, setRenamingSectionId] = useState<string | null>(null)
   const [openCommentId, setOpenCommentId] = useState<string | null>(null)
   const [pendingCommentAt, setPendingCommentAt] = useState<Point | null>(null)
@@ -139,11 +156,13 @@ export function useBoardController({
   onOpenDesignRef.current = onOpenDesign
   const newSectionNameRef = useRef(b.items.newSectionName)
   newSectionNameRef.current = b.items.newSectionName
+  const noteFieldLabelRef = useRef(b.items.newNotePlaceholder)
+  noteFieldLabelRef.current = b.items.newNotePlaceholder
 
   // Live role downgrade (Editor -> Reviewer): reset tool & close active inline editors cleanly.
   useEffect(() => {
     if (canEdit) return
-    setEditingNoteId(null)
+    engineRef.current?.editNote(null)
     setRenamingSectionId(null)
     setPendingCommentAt(null)
     engineRef.current?.setTool('select')
@@ -209,6 +228,9 @@ export function useBoardController({
       canEdit: () => accessRef.current === 'edit',
       assetUrl: (assetId) => brandPath(workspaceId, brandId, 'assets', assetId),
       fontSources: fontLoader(workspaceId, brandId),
+      noteFieldLabel: noteFieldLabelRef.current,
+      onNoteTyped: (noteId, text) =>
+        linkRef.current?.edit([{ op: 'set', value: { part: 'note', id: noteId, key: 'text' }, to: text }]),
       onTryAgain: (takeId) => onTryAgainRef.current(takeId),
       onOpenDesign: (takeId) => {
         const designId = linkRef.current?.state().content.takes[takeId]?.designId
@@ -250,8 +272,8 @@ export function useBoardController({
         ])
         if (sent === null || sent === undefined) return
         engine.setSelected([id])
-        // Defer focus past canvas pointerUp so the inline textarea immediately keeps keyboard focus.
-        requestAnimationFrame(() => setEditingNoteId(id))
+        // Typing starts once the press that made the note has ended.
+        requestAnimationFrame(() => engine.editNote(id))
       },
       onCreateSection: (_world, selected) => {
         const content = linkRef.current?.state().content
@@ -303,7 +325,6 @@ export function useBoardController({
       },
       onPageChange: (pageId) => {
         pageIdRef.current = pageId
-        setEditingNoteId(null)
         setRenamingSectionId(null)
         setOpenCommentId(null)
         setPendingCommentAt(null)
@@ -312,8 +333,13 @@ export function useBoardController({
     })
 
     engineRef.current = engine
-    setEngineSnap(engine.snapshot())
-    const unsub = engine.subscribe(() => setEngineSnap(engine.snapshot()))
+    const follow = () => {
+      const next = engine.snapshot()
+      cameraStore.set(next.camera)
+      setEngineSnap((shown) => stageAfter(shown, next))
+    }
+    follow()
+    const unsub = engine.subscribe(follow)
     pushPresence()
 
     return () => {
@@ -321,7 +347,7 @@ export function useBoardController({
       engine.destroy()
       engineRef.current = null
     }
-  }, [workspaceId, brandId, boardId, canvasRef])
+  }, [workspaceId, brandId, boardId, canvasRef, cameraStore])
 
   useEffect(() => {
     const isTextField = (target: EventTarget | null) => {
@@ -336,7 +362,6 @@ export function useBoardController({
         return
       }
       if (event.key === 'Escape') {
-        setEditingNoteId(null)
         setOpenCommentId(null)
         setPendingCommentAt(null)
         engineRef.current?.setTool('select')
@@ -417,9 +442,8 @@ export function useBoardController({
     engineRef,
     linkState,
     engineSnap,
+    cameraStore,
     canEdit,
-    editingNoteId,
-    setEditingNoteId,
     renamingSectionId,
     setRenamingSectionId,
     openCommentId,

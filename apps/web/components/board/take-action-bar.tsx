@@ -293,6 +293,7 @@ export function SelectionBar({
   count,
   readyTakeIds,
   hasTakes,
+  canGroup,
   allStarred,
   place,
   otherPages,
@@ -309,6 +310,8 @@ export function SelectionBar({
   /** The picked takes that are ready, which Make editable and More like this work on. */
   readyTakeIds: readonly string[]
   hasTakes: boolean
+  /** False when only sections are picked: a section can't be grouped into a new section. */
+  canGroup: boolean
   allStarred: boolean
   place: BarPlace
   otherPages: readonly { id: BoardPageId; page: BoardPage }[]
@@ -359,10 +362,12 @@ export function SelectionBar({
         </>
       )}
 
-      <button type="button" onClick={onGroupInSection} className={BAR_BUTTON}>
-        <HashIcon size={14} aria-hidden />
-        <span>{sel.groupSection}</span>
-      </button>
+      {canGroup && (
+        <button type="button" onClick={onGroupInSection} className={BAR_BUTTON}>
+          <HashIcon size={14} aria-hidden />
+          <span>{sel.groupSection}</span>
+        </button>
+      )}
 
       {otherPages.length > 0 && (
         <Menu

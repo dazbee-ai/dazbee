@@ -165,6 +165,7 @@ export function BoardOverlays({
   for (const sec of sections) if (selectedSet.has(sec.id)) pickedRects.push(sec.rect)
   const pickedWorld = unionRect(pickedRects)
   const pickedTakeIds = selectedIds.filter((id) => content.takes[id])
+  const onlySections = selectedIds.length > 0 && selectedIds.every((id) => content.sections[id])
   // Something with no box of its own (a connector) gets its bar low in the middle of the canvas.
   const pickedScreen = pickedWorld
     ? {
@@ -352,7 +353,12 @@ export function BoardOverlays({
               />
             ) : (
               <>
-                <p className="min-h-0 overflow-hidden text-[1em] leading-[1.35] whitespace-pre-wrap text-text">
+                <p
+                  className={cn(
+                    'min-h-0 overflow-hidden text-[1em] leading-[1.35] whitespace-pre-wrap',
+                    note.text ? 'text-text' : 'text-muted',
+                  )}
+                >
                   {note.text || b.items.newNotePlaceholder}
                 </p>
                 {note.author && (
@@ -433,6 +439,7 @@ export function BoardOverlays({
             count={selectedIds.length}
             readyTakeIds={readyTakeIds}
             hasTakes={pickedTakeIds.length > 0}
+            canGroup={!onlySections}
             allStarred={pickedTakeIds.length > 0 && pickedTakeIds.every((id) => content.takes[id]?.starred)}
             place={place}
             otherPages={otherPages}

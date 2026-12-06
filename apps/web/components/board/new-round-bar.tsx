@@ -173,18 +173,24 @@ export function NewRoundBar({
         <label htmlFor="board-new-round-prompt" className="sr-only">
           {firstRound ? a.firstRoundPlaceholder : a.newRoundPlaceholder}
         </label>
-        <input
+        <textarea
           id="board-new-round-prompt"
           name="new-round-prompt"
-          type="text"
+          rows={1}
           maxLength={4000}
           value={words}
           onChange={(event) => {
             setWords(event.target.value)
             if (error) setError(null)
           }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              event.currentTarget.form?.requestSubmit()
+            }
+          }}
           placeholder={firstRound ? a.firstRoundPlaceholder : a.newRoundPlaceholder}
-          className="h-7 w-full bg-transparent text-ctl-lg leading-[1.5] text-text placeholder:text-muted focus:outline-none"
+          className="max-h-36 min-h-7 w-full resize-none overflow-y-auto bg-transparent text-ctl-lg leading-[1.5] text-text [field-sizing:content] placeholder:text-muted focus:outline-none"
         />
 
         <input

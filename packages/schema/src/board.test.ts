@@ -133,6 +133,14 @@ describe('parseBoardContent', () => {
     expect(parseBoardContent(bad).success).toBe(false)
   })
 
+  it('keeps a section grown by many rounds, wider than a hundred thousand', () => {
+    const wide = {
+      ...blankBoardContent(),
+      sections: { s1: { title: 'Ideas', x: 0, y: 0, width: 250_000, height: 120_000, order: 'a0' } },
+    }
+    expect(parseBoardContent(wide).success).toBe(true)
+  })
+
   it('rejects a section without its box', () => {
     const bad = { ...blankBoardContent(), sections: { s1: { title: 'Ideas', order: 'a0' } } }
     expect(parseBoardContent(bad).success).toBe(false)

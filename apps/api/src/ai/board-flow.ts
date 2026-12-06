@@ -426,6 +426,10 @@ async function seedWaitingTakes(
   },
 ) {
   await writeBoard(tx, boardId, member, (content) => {
+    // A picture with no AI part under one of the round's ids is someone's upload or copy: the round
+    // would draw over it, so it is refused.
+    if (seed.takes.some((t) => content.pictures[t.takeId] && !content.pictures[t.takeId]?.ai))
+      throw new StartRefused('Those ids are pictures already', 409)
     const missing = seed.takes.filter((t) => !content.pictures[t.takeId])
     if (missing.length === 0) return null
 

@@ -130,8 +130,8 @@ export const BoardSection = z.object({
     .refine((title) => title === title.trim(), 'a section title has no space at either end'),
   x: z.number(),
   y: z.number(),
-  width: z.number().positive().max(100_000),
-  height: z.number().positive().max(100_000),
+  width: z.number().positive().max(10_000_000),
+  height: z.number().positive().max(10_000_000),
   /** Drawn faintly in this colour; in the plain surface colour when left out. */
   colour: BoardColour.optional(),
   order: FractionalIndex,

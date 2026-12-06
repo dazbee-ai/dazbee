@@ -419,6 +419,31 @@ describe('board AI flow and make-editable layering', () => {
     for (const take of takes) expect(holds(section, take)).toBe(true)
   })
 
+  it('refuses a round whose picture ids name an uploaded picture, which keeps its picture', async () => {
+    const team = await addTeam()
+    const kept = await addPicture(team)
+    const upload = { name: 'Upload', x: 0, y: 0, width: 300, height: 200, order: 'a0', pageId: 'p1', assetId: kept }
+    const boardRes = await ask(team, team.editor, 'POST', '/boards', {
+      name: 'Upload first',
+      content: { sections: {}, pictures: { up1: upload }, notes: {}, connectors: {}, comments: {} },
+    })
+    const board = OpenedBoard.parse(boardRes.json)
+
+    const started = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'round',
+      sectionId: 'sec_new',
+      takeIds: ['up1', 't2', 't3', 't4'],
+      words: 'Harbour Coffee summer iced latte campaign',
+      pictures: [team.picture],
+      size: { width: 1080, height: 1080 },
+      mode: 'fast',
+    })
+    expect(started.status).toBe(409)
+
+    const after = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    expect(after.content.pictures).toEqual({ up1: upload })
+  })
+
   it('lands a round started with a section picked inside that section, below what it holds, growing it to fit', async () => {
     const team = await addTeam()
     const kept = await addPicture(team)

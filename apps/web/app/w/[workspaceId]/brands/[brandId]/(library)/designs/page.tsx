@@ -181,11 +181,10 @@ export default async function DesignsPage({
           <div className="absolute inset-x-0 top-20 flex justify-center px-4">
             <EmptyState
               row
-              className="rounded-3xl border border-line bg-card"
               art="cards"
               title={l.designsEmpty.title}
               line={changes ? l.designsEmpty.line : l.review.emptyRecent}
-              className="w-fit"
+              className="w-fit rounded-3xl border border-line bg-card"
               {...(changes && {
                 action: (
                   <form action={startDesignAction.bind(null, workspaceId, brand.id, l.untitled)}>

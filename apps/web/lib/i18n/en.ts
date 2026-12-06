@@ -261,14 +261,25 @@ export const en = {
   },
   welcome: {
     // Onboarding (#109): the first brand, from its website or its name.
-    place: 'Get started',
-    websiteTitle: 'Paste your website',
-    websiteLead:
-      "Or just type your brand's name. Reading its colours and logo from the site arrives with AI brand kits.",
+    /** `{website}` is `websiteWord`, drawn in the accent. */
+    websiteTitle: 'Paste your {website}',
+    websiteWord: 'website',
+    /** The name above the field, which is drawn as a selected frame. */
+    frame: 'New brand / Website or name',
     needName: 'Paste a website or type a name.',
     open: 'Open it',
-    /** Daz, Dazbee's bee, says hello above the form. */
-    hello: "Hi, I'm Daz!",
+    /** Daz, Dazbee's helper, says hello above the form. */
+    hello: 'Hi, I’m Daz! Let’s set up your first brand.',
+    /** The four things Dazbee reads for the brand, under the field. */
+    reads: 'What Dazbee reads',
+    slots: {
+      logo: 'Logo',
+      colours: 'Colours',
+      fonts: 'Fonts',
+      voice: 'Voice',
+      fromSite: 'from the site',
+      youAdd: 'you can add it',
+    },
     /** What a Reviewer sees instead of the form, since they can't add a brand. */
     review: { title: 'No brands here yet', line: 'An Owner, Admin or Editor of this workspace adds them.' },
   },
@@ -2372,9 +2383,11 @@ export const en = {
   },
   signIn: {
     title: 'Sign in to Dazbee',
-    /** The sign-in page's headline, in two lines. */
+    /** The sign-in page's headline, in two lines; `{ai}` is `headlineAi`, drawn in the accent. */
     headline: 'Make every size,',
-    headlineEnd: 'from one brief, with AI.',
+    headlineEnd: 'from one brief, {ai}.',
+    headlineAi: 'with AI',
+    lead: 'Ads, social posts and everyday creative for every brand you look after.',
     signIn: 'Sign in',
     signOut: 'Sign out',
     failed: 'That sign-in did not work. Try again.',
@@ -2409,8 +2422,14 @@ export const en = {
       failed: 'That didn’t send. Try again.',
       close: 'Close',
     },
-    /** The sample ad drawn three times beside the sign-in form, as decoration. */
-    sample: { brand: 'Harbour Coffee', headline: 'Cold brew is back', price: '₹149', cta: 'Order now' },
+    /** The sample ad drawn on three screens beside the sign-in form, as decoration, and the screens' names. */
+    sample: {
+      brand: 'Harbour Coffee',
+      headline: 'Cold brew is back',
+      price: '₹149',
+      cta: 'Order now',
+      screens: { story: 'Story', square: 'Square', banner: 'Banner' },
+    },
   },
   projects: {
     title: 'Projects',

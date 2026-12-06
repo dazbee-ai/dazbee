@@ -28,6 +28,22 @@
   --sel: #151b33;
   --hero-top: #141c3d;
   --hero-bottom: #0e100f;
+  /* The sign-in page's city: the far, middle and near blocks, the sun or moon, a tower's floor lines, the
+   * near buildings and their roofs and doors, the windows (and the lit ones), the poles, the road and its lane. */
+  --city-far: #141b39;
+  --city-mid: #18214a;
+  --city-near: #1d2858;
+  --city-orb: #26357a;
+  --city-floor: #1d2858;
+  --city-block: #1b1e1c;
+  --city-base: #161918;
+  --city-window: #232826;
+  --city-lit: rgb(147 167 255 / 0.32);
+  --city-pole: #2a2f2c;
+  --city-road: #121413;
+  --city-lane: #232826;
+  /* The edge of a screen in the city, round the ad it shows. */
+  --city-screen: #050606;
   --ruler-bg: rgb(14 16 15 / 0.6);
   --highlight-cell: rgb(77 107 255 / 0.28);
   /* A sticky note on the Board: the highlight-cell blue laid solid over the page, and its edge. Solid because the Board's canvas reads it. */
@@ -135,6 +151,19 @@
   --sel: #eef1ff;
   --hero-top: #e2e8ff;
   --hero-bottom: #ffffff;
+  --city-far: #e3e9ff;
+  --city-mid: #d9e1ff;
+  --city-near: #ccd6ff;
+  --city-orb: #c6d1ff;
+  --city-floor: #d9e1ff;
+  --city-block: #f2f4f3;
+  --city-base: #e9ecea;
+  --city-window: #e1e5e3;
+  --city-lit: transparent;
+  --city-pole: #c3c8c5;
+  --city-road: #ecefed;
+  --city-lane: #ffffff;
+  --city-screen: #1b1e1c;
   --ruler-bg: rgb(255 255 255 / 0.55);
   --highlight-cell: #d3dbff;
   --note-fill: #d3dbff;
@@ -255,6 +284,7 @@
   --color-line-strong: var(--line-strong);
   --color-side: var(--side);
   --color-side-edge: var(--side-edge);
+  --color-ruler-bg: var(--ruler-bg);
   --color-cur: var(--cur);
   --color-card: var(--card);
   --color-ghost: var(--ghost);
@@ -287,6 +317,7 @@
   --color-accent-2: var(--accent-2);
   --color-star: var(--star);
   --color-art-sun: var(--art-sun);
+  --color-city-screen: var(--city-screen);
   --color-danger: var(--danger);
   --color-danger-solid: var(--danger-solid);
   --color-danger-solid-hover: var(--danger-solid-hover);

@@ -144,6 +144,7 @@ import {
   ViewStructureUp,
   WarningCircle,
   WarningCircleSolid,
+  WarningTriangle,
   Xmark,
 } from 'iconoir-react'
 import { type ComponentType, forwardRef, type SVGProps } from 'react'
@@ -303,4 +304,5 @@ export const UploadSimpleIcon = make(Upload)
 export const UserIcon = make(User)
 export const UsersIcon = make(Group)
 export const WarningCircleIcon = make(WarningCircle, WarningCircleSolid)
+export const WarningTriangleIcon = make(WarningTriangle)
 export const XIcon = make(Xmark)

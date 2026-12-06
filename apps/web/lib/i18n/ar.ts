@@ -240,12 +240,21 @@ export const ar: Messages = {
   },
   welcome: {
     review: { title: 'لا علامات تجارية هنا بعد', line: 'يضيفها مالك مساحة العمل هذه أو مسؤولها أو محرّرها.' },
-    place: 'لنبدأ',
-    websiteTitle: 'الصق رابط موقعك',
-    websiteLead: 'أو اكتب اسم علامتك فقط. قراءة ألوان الموقع وشعاره تصل مع هويات الذكاء الاصطناعي.',
+    websiteTitle: 'الصق رابط {website}',
+    websiteWord: 'موقعك',
+    frame: 'علامة جديدة / الموقع أو الاسم',
     needName: 'الصق رابط موقع أو اكتب اسمًا.',
     open: 'افتحه',
-    hello: 'مرحبًا، أنا داز!',
+    hello: 'مرحبًا، أنا داز! لنُعدّ علامتك التجارية الأولى.',
+    reads: 'ما يقرؤه Dazbee',
+    slots: {
+      logo: 'الشعار',
+      colours: 'الألوان',
+      fonts: 'الخطوط',
+      voice: 'الأسلوب',
+      fromSite: 'من الموقع',
+      youAdd: 'يمكنك إضافته',
+    },
   },
   pages: {
     notFound: {
@@ -2146,7 +2155,9 @@ export const ar: Messages = {
   signIn: {
     title: 'سجّل الدخول إلى Dazbee',
     headline: 'اصنع كل مقاس،',
-    headlineEnd: 'من موجز واحد، بالذكاء الاصطناعي.',
+    headlineEnd: 'من موجز واحد، {ai}.',
+    headlineAi: 'بالذكاء الاصطناعي',
+    lead: 'إعلانات ومنشورات وتصاميم يومية لكل علامة تجارية تهتم بها.',
     signIn: 'تسجيل الدخول',
     signOut: 'تسجيل الخروج',
     failed: 'لم ينجح تسجيل الدخول. حاول مرة أخرى.',
@@ -2175,7 +2186,13 @@ export const ar: Messages = {
       failed: 'لم يُرسَل الطلب. حاول مرة أخرى.',
       close: 'أغلق',
     },
-    sample: { brand: 'هاربور كوفي', headline: 'القهوة الباردة عادت', price: '₹149', cta: 'اطلب الآن' },
+    sample: {
+      brand: 'هاربور كوفي',
+      headline: 'القهوة الباردة عادت',
+      price: '₹149',
+      cta: 'اطلب الآن',
+      screens: { story: 'قصة', square: 'مربع', banner: 'شريط' },
+    },
   },
   projects: {
     title: 'المشاريع',

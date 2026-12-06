@@ -138,6 +138,19 @@ export function StudioSidebar({
   const usageHref = `${settingsHref}${brandId ? '&' : '?'}tab=usage`
 
   const navItems = useMemo<NavItem[]>(() => {
+    // Before the workspace's first brand, its page is Welcome, which the sidebar calls Home.
+    if (!brandId && brands.length === 0)
+      return [
+        {
+          key: 'home',
+          href: workspacePath(workspace.id),
+          label: t.library.home,
+          icon: HouseIcon,
+          exact: true,
+          also: [workspacePath(workspace.id, 'welcome')],
+        },
+        { key: 'settings', href: settingsBase, label: t.library.settings, icon: GearSixIcon, exact: false },
+      ]
     if (!brandId)
       return [
         { key: 'brands', href: workspacePath(workspace.id), label: words.title, icon: SquaresFourIcon, exact: true },
@@ -156,7 +169,7 @@ export function StudioSidebar({
       page('templates', t.library.templates, SquaresFourIcon, 'templates'),
       page('kit', t.home.brandKit, PaletteIcon, 'kit'),
     ]
-  }, [brandId, workspace.id, words.title, settingsBase, t])
+  }, [brandId, brands.length, workspace.id, words.title, settingsBase, t])
 
   const isActive = (item: NavItem) => isNavCurrent(pathname, item)
   // Settings in the nav (no brand open) is the page the gear opens too, so the gear says so once.

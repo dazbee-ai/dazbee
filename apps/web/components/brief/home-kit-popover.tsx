@@ -1,26 +1,32 @@
 'use client'
 
-// Preserved Brand kit picker popover for Studio Home: lets a member toggle the brand kit on/off,
-// pick specific colours, fonts, logo, and voice, or jump to the Brand kit page to edit it.
-import * as Popover from '@radix-ui/react-popover'
+// The Home brief's Brand kit picker (`mocks/02-home/home-kit`): the whole kit, each colour, font, the
+// logo and the voice ticked or not, an on/off chip for the kit as a whole, and Edit brand kit.
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { type Dispatch, type ReactNode, type SetStateAction, useState } from 'react'
 
 import { EMPTY_BRAND_KIT, inBrandRoleOrder, type KitPicks, type StoredBrandKit } from '@dazbee/schema'
 
 import { kitEntryName } from '@/components/brand-kit/kit-names.ts'
 import { useBrandKit } from '@/components/brand-kit/use-brand-kit.ts'
+import { Button } from '@/components/ui/button.tsx'
+import { chipStyles } from '@/components/ui/chip.tsx'
 import { CaretDownIcon, PaletteIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, MENU_DIVIDER, MENU_ITEM } from '@/components/ui/looks.ts'
+import { Popover } from '@/components/ui/popover.tsx'
 import { Tick } from '@/components/ui/tick.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-export interface HomeKitState {
-  useKit: boolean
-  picks: KitPicks | null
-}
+import { PICKER, PICKER_PLACE } from './home-prompt-pickers.tsx'
 
+/** A row of the kit picker: 32 px, a tick, then what it picks. */
+const KIT_ROW = cn(MENU_ITEM, 'h-8 justify-start')
+/** A short mono line over a group of the kit's parts. */
+const KIT_HEADING = 'px-2.5 pt-2 pb-0.5 font-mono text-micro text-muted'
+
+/** The kit's parts a round uses: all of it, or what was unticked taken out, or none while it is off. */
 export function useHomeKitState(workspaceId: string, brandId: string, initialKit: StoredBrandKit | null) {
   const kit = useBrandKit(workspaceId, brandId, initialKit) ?? initialKit ?? EMPTY_BRAND_KIT
   const kitEmpty = kit.colors.length === 0 && kit.fonts.length === 0 && !kit.logoAssetId && !kit.voice.trim()
@@ -44,7 +50,7 @@ export function useHomeKitState(workspaceId: string, brandId: string, initialKit
       }
     : null
 
-  const toggleSet = (setter: React.Dispatch<React.SetStateAction<Set<string>>>, token: string) =>
+  const toggleSet = (setter: Dispatch<SetStateAction<Set<string>>>, token: string) =>
     setter((prev) => {
       const next = new Set(prev)
       if (next.has(token)) next.delete(token)
@@ -82,11 +88,13 @@ export function HomeKitPopover({
 }) {
   const t = useMessages()
   const k = t.home.kit
+  const roles = t.editor.brandKit.brandRoles
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const { kit, kitEmpty, useKit, offColors, offFonts, logo, voice } = state
 
-  const ring =
+  // The kit's colours as slices of one dot, as the mock's button shows them.
+  const dot =
     kit.colors.length > 0
       ? `conic-gradient(${kit.colors
           .slice(0, 6)
@@ -100,162 +108,126 @@ export function HomeKitPopover({
   }
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      label={t.home.brandKit}
+      testId="home-kit-popover"
+      place={PICKER_PLACE}
+      className="flex w-72 flex-col p-2.5"
+      trigger={
         <button
           type="button"
           data-testid="home-kit-button"
           aria-label={t.home.studio.kitLabel}
-          className={cn(
-            'studio-ghost inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.25 rounded-full border px-2.25 text-[0.78125rem] font-medium whitespace-nowrap',
-            useKit && !kitEmpty ? 'border-line-strong bg-bg text-text' : 'border-line bg-bg text-muted',
-          )}
+          className={cn(PICKER, 'gap-1.5 border-line-strong px-2.5', !(useKit && !kitEmpty) && 'text-muted')}
         >
-          {ring && useKit ? (
+          {dot && useKit ? (
             <span
               aria-hidden
-              className="size-3 shrink-0 rounded-full ring-1 ring-line-strong"
-              style={{ background: ring }}
+              className="size-3.5 shrink-0 rounded-full ring-1 ring-line-strong"
+              style={{ background: dot }}
             />
           ) : (
-            <PaletteIcon size={14} aria-hidden className="text-muted" />
+            <PaletteIcon className="size-3.5 shrink-0 text-muted" aria-hidden />
           )}
           <span className="hidden lg:inline">{t.home.studio.kitLabel}</span>
-          <CaretDownIcon size={11} aria-hidden className="text-subtle" />
+          <CaretDownIcon className="size-3.5 shrink-0 text-muted" aria-hidden />
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side="bottom"
-          align="start"
-          sideOffset={8}
-          className="pop-in z-40 max-h-[min(26rem,calc(100dvh-6rem))] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-[1rem] border border-line-strong bg-bg p-2.5 outline-none"
-        >
-          {kitEmpty ? (
-            <div className="flex flex-col gap-2.5 p-1">
-              <p className="text-small leading-snug text-muted">{k.empty}</p>
-              <button
-                type="button"
-                onClick={openKitPage}
-                className="inline-flex h-8 w-full cursor-pointer items-center justify-center rounded-full bg-accent-solid px-3 text-small font-medium text-on-accent hover:bg-accent-solid-hover"
-              >
-                {k.setUp}
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="shrink-0 text-small font-semibold text-text">{t.home.brandKit}</span>
-                  <span className="truncate text-caption text-muted">{brandName}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => state.setUseKit(!useKit)}
-                  className={cn(
-                    'cursor-pointer rounded-full px-2.5 py-0.5 font-mono text-caption transition-colors',
-                    useKit ? 'bg-accent-soft text-accent-text' : 'bg-surface text-muted',
-                  )}
-                >
-                  {useKit ? k.on : k.off}
-                </button>
-              </div>
-
-              {useKit && (
-                <>
-                  {kit.colors.length > 0 && (
-                    <div className="flex flex-col gap-1 pt-1">
-                      <span className="px-1 font-mono text-caption text-subtle">{k.colors}</span>
-                      <div className="flex flex-col gap-0.5">
-                        {inBrandRoleOrder('color', kit.colors).map((color) => {
-                          const on = !offColors.has(color.token)
-                          return (
-                            <button
-                              key={color.token}
-                              type="button"
-                              onClick={() => state.toggleColor(color.token)}
-                              className="flex w-full cursor-pointer items-center gap-2 rounded-row px-2 py-1.5 text-start text-small text-text hover:bg-hover"
-                            >
-                              <Tick on={on} />
-                              <span
-                                aria-hidden
-                                className="size-3.5 shrink-0 rounded-full border border-line-strong"
-                                style={{ backgroundColor: color.value }}
-                              />
-                              <span className="min-w-0 flex-1 truncate">
-                                {kitEntryName(t.editor.brandKit.brandRoles, 'color', color)}
-                              </span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {kit.fonts.length > 0 && (
-                    <div className="flex flex-col gap-1 pt-1">
-                      <span className="px-1 font-mono text-caption text-subtle">{k.fonts}</span>
-                      <div className="flex flex-col gap-0.5">
-                        {inBrandRoleOrder('font', kit.fonts).map((font) => {
-                          const on = !offFonts.has(font.token)
-                          return (
-                            <button
-                              key={font.token}
-                              type="button"
-                              onClick={() => state.toggleFont(font.token)}
-                              className="flex w-full cursor-pointer items-center gap-2 rounded-row px-2 py-1.5 text-start text-small text-text hover:bg-hover"
-                            >
-                              <Tick on={on} />
-                              <span className="min-w-0 flex-1 truncate">
-                                {kitEntryName(t.editor.brandKit.brandRoles, 'font', font)}
-                              </span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  )}
-
-                  {(kit.logoAssetId || kit.voice.trim()) && (
-                    <div className="flex flex-col gap-0.5 border-t border-line pt-1.5">
-                      {kit.logoAssetId && (
-                        <button
-                          type="button"
-                          onClick={state.toggleLogo}
-                          className="flex w-full cursor-pointer items-center gap-2 rounded-row px-2 py-1.5 text-start text-small text-text hover:bg-hover"
-                        >
-                          <Tick on={logo} />
-                          <span>{k.logo}</span>
-                        </button>
-                      )}
-                      {kit.voice.trim() && (
-                        <button
-                          type="button"
-                          onClick={state.toggleVoice}
-                          className="flex w-full cursor-pointer items-center gap-2 rounded-row px-2 py-1.5 text-start text-small text-text hover:bg-hover"
-                        >
-                          <Tick on={voice} />
-                          <span>{k.voice}</span>
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </>
+      }
+    >
+      {kitEmpty ? (
+        <div className="flex flex-col gap-2.5 p-1">
+          <p className="text-muted">{k.empty}</p>
+          <Button variant="primary" size="sm" className="w-full" onClick={openKitPage}>
+            {k.setUp}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-2 px-1 pt-0.5 pb-1">
+            <span className="flex min-w-0 items-baseline gap-1.5">
+              <span className="shrink-0 font-semibold">{t.home.brandKit}</span>
+              <span className="truncate text-label text-muted">{brandName}</span>
+            </span>
+            <button
+              type="button"
+              aria-pressed={useKit}
+              data-testid="home-kit-on"
+              onClick={() => state.setUseKit(!useKit)}
+              className={cn(
+                chipStyles({ tone: useKit ? 'accent' : 'quiet', mono: true }),
+                'h-5.5 cursor-pointer px-2.5 text-micro font-normal transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
+                FOCUS_RING,
               )}
+            >
+              {useKit ? k.on : k.off}
+            </button>
+          </div>
 
-              <div className="border-t border-line pt-1.5">
-                <button
-                  type="button"
-                  onClick={openKitPage}
-                  className="w-full cursor-pointer rounded-row px-2 py-1.5 text-start text-small font-medium text-accent-text hover:bg-hover"
+          {useKit && kit.colors.length > 0 && (
+            <>
+              <p className={KIT_HEADING}>{k.colors}</p>
+              {inBrandRoleOrder('color', kit.colors).map((color) => (
+                <KitRow
+                  key={color.token}
+                  on={!offColors.has(color.token)}
+                  onToggle={() => state.toggleColor(color.token)}
                 >
-                  {k.editKit}
-                </button>
-              </div>
-            </div>
+                  <span
+                    aria-hidden
+                    className="size-3.5 shrink-0 rounded-full ring-1 ring-line-strong"
+                    style={{ backgroundColor: color.value }}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{kitEntryName(roles, 'color', color)}</span>
+                </KitRow>
+              ))}
+            </>
           )}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+
+          {useKit && kit.fonts.length > 0 && (
+            <>
+              <p className={KIT_HEADING}>{k.fonts}</p>
+              {inBrandRoleOrder('font', kit.fonts).map((font) => (
+                <KitRow key={font.token} on={!offFonts.has(font.token)} onToggle={() => state.toggleFont(font.token)}>
+                  <span className="min-w-0 flex-1 truncate">{kitEntryName(roles, 'font', font)}</span>
+                </KitRow>
+              ))}
+            </>
+          )}
+
+          {useKit && (kit.logoAssetId || kit.voice.trim()) && (
+            <>
+              <div role="separator" className={MENU_DIVIDER} />
+              {kit.logoAssetId && (
+                <KitRow on={logo} onToggle={state.toggleLogo}>
+                  <span>{k.logo}</span>
+                </KitRow>
+              )}
+              {kit.voice.trim() && (
+                <KitRow on={voice} onToggle={state.toggleVoice}>
+                  <span>{k.voice}</span>
+                </KitRow>
+              )}
+            </>
+          )}
+
+          <div role="separator" className={MENU_DIVIDER} />
+          <button type="button" onClick={openKitPage} className={cn(KIT_ROW, 'h-9 font-medium text-accent-text')}>
+            {k.editKit}
+          </button>
+        </>
+      )}
+    </Popover>
+  )
+}
+
+/** A part of the kit the round uses or not: a checkbox row with a tick at its start. */
+function KitRow({ on, onToggle, children }: { on: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} onClick={onToggle} className={KIT_ROW}>
+      <Tick on={on} />
+      {children}
+    </button>
   )
 }

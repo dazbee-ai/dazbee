@@ -6,7 +6,15 @@ import { isAiSize, parseDesign } from '@dazbee/schema'
 
 import { en } from '@/lib/i18n/en.ts'
 
-import { briefDesign, briefFromForm, designName, refusalKey, refusedWords, STUDIO_FORMATS } from './brief.ts'
+import {
+  briefDesign,
+  briefFromForm,
+  designName,
+  refusalKey,
+  refusedWords,
+  STUDIO_FORMATS,
+  studioFormatOf,
+} from './brief.ts'
 
 const WHITE = [{ type: 'solid', color: '#FFFFFFFF' }]
 const named = (id: string) => `Name of ${id}`
@@ -170,5 +178,26 @@ describe('STUDIO_FORMATS and refusalKey', () => {
     expect(refusalKey('stopped')).toBe('paused')
     expect(refusalKey('not-allowed')).toBe('notAllowed')
     expect(refusalKey(null)).toBe('notStarted')
+  })
+})
+
+describe('studioFormatOf', () => {
+  it('names the Home size a design was made in', () => {
+    expect(studioFormatOf(1080, 1350)).toBe('social')
+    expect(studioFormatOf(1920, 1080)).toBe('video')
+    expect(studioFormatOf(1240, 1754)).toBe('print')
+  })
+
+  it('names none for a size Home does not make', () => {
+    expect(studioFormatOf(1350, 1080)).toBeNull()
+    expect(studioFormatOf(728, 90)).toBeNull()
+  })
+
+  it('draws each slot in its size’s shape, at most 116 wide and 100 tall', () => {
+    for (const fmt of STUDIO_FORMATS) {
+      expect(fmt.previewW).toBeLessThanOrEqual(116)
+      expect(fmt.previewH).toBeLessThanOrEqual(100)
+      expect(Math.abs(fmt.previewW / fmt.previewH - fmt.width / fmt.height)).toBeLessThan(0.03)
+    }
   })
 })

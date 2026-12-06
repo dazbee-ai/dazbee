@@ -2,9 +2,15 @@ import { createHash } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
-import { blankBoardContent, type BoardContent, type BoardPicture, type BoardTabMessage } from '@dazbee/schema'
+import {
+  blankBoardContent,
+  type BoardContent,
+  type BoardPicture,
+  type BoardServerMessage,
+  type BoardTabMessage,
+} from '@dazbee/schema'
 
-import { type BoardSyncClient, firstBoardSaved, openBoardClient, openBoardServer } from './index.ts'
+import { BoardState, type BoardSyncClient, firstBoardSaved, openBoardClient, openBoardServer } from './index.ts'
 
 const hashSecret = (s: string) => createHash('sha256').update(s).digest('hex')
 
@@ -158,7 +164,7 @@ describe('Board undo and redo', () => {
     expect(bob.content().pictures.t1).toEqual(aiPicture)
   })
 
-  it('drops a rejected step from both stacks', () => {
+  it('drops a rejected edit from both stacks', () => {
     const { ann, flush } = twoTabs()
     ann.edit([{ op: 'set', value: { part: 'note', id: 'n1', key: 'width' }, to: -5 }])
     flush()
@@ -178,6 +184,108 @@ describe('Board undo and redo', () => {
     for (const item of joined.out) tab.receive(item.message)
     expect(tab.edit(moveNote(1))).toBeNull()
     expect(tab.undo()).toBeNull()
+    expect(tab.canUndo()).toBe(false)
+  })
+
+  it('puts back a rejected undo, so the next press brings back what is left', () => {
+    const section = { title: 'Ideas', x: 0, y: 0, width: 600, height: 400, order: 'a0' }
+    const pic = (x: number) => ({
+      name: 'P',
+      x,
+      y: 10,
+      width: 100,
+      height: 100,
+      order: 'a1',
+      assetId: 'a',
+      sectionId: 's1',
+    })
+    const { ann, bob, flush } = twoTabs({
+      ...blankBoardContent(),
+      sections: { s1: section },
+      pictures: { p1: pic(10), p2: pic(200) },
+    })
+    ann.edit([
+      { op: 'delete', part: 'section', id: 's1' },
+      { op: 'set', value: { part: 'picture', id: 'p1', key: 'sectionId' } },
+      { op: 'set', value: { part: 'picture', id: 'p2', key: 'sectionId' } },
+    ])
+    flush()
+    ann.undo()
+    bob.edit([{ op: 'delete', part: 'picture', id: 'p1' }])
+    flush(bob, ann)
+    expect(bob.content().sections.s1).toBeUndefined()
+    expect(ann.canUndo()).toBe(true)
+    ann.undo()
+    flush()
+    expect(bob.content().sections.s1).toEqual(section)
+    expect(bob.content().pictures.p2?.sectionId).toBe('s1')
+  })
+
+  it('brings back a deleted record as another person left it when theirs was ordered first', () => {
+    const { ann, bob, flush } = twoTabs()
+    ann.edit([{ op: 'delete', part: 'note', id: 'n1' }])
+    bob.edit(typeNote('Bob’s words'))
+    flush(bob, ann)
+    ann.undo()
+    flush()
+    expect(bob.content().notes.n1?.text).toBe('Bob’s words')
+  })
+
+  it('puts back what the board held when a step in flight lands after a whole-board catch-up', () => {
+    const content = { ...blankBoardContent(), notes: { n1: note } }
+    const tab = openBoardClient(content, { send: () => {} })
+    const size = BoardState.fromRecords(content).size()
+    const welcome = (
+      seq: number,
+      catchUp: Extract<BoardServerMessage, { type: 'welcome' }>['catchUp'],
+      processed = { lastChangeSet: 0, rejected: [] as number[] },
+    ) =>
+      tab.receive({
+        type: 'welcome',
+        syncId: 's',
+        tabId: 1,
+        seq,
+        secret: 'x',
+        access: 'edit',
+        size,
+        tabs: { 1: 'Ann' },
+        processed,
+        catchUp,
+        presence: true,
+        presenceNote: true,
+        presencePage: true,
+      })
+    welcome(0, { changeSets: [] })
+    tab.edit(moveNote(40))
+    // Bob moved the note to 90 while Ann was away; the server sends the whole board.
+    welcome(5, { board: { ...content, notes: { n1: { ...note, x: 90 } } } })
+    tab.receive({ type: 'accepted', seq: 6, author: 1, changeSetId: 1, changes: moveNote(40), size })
+    expect(tab.undo()).not.toBeNull()
+    expect(tab.content().notes.n1?.x).toBe(90)
+  })
+
+  it('drops a step whose edit the server rejected while the tab was away', () => {
+    const content = { ...blankBoardContent(), notes: { n1: note } }
+    const tab = openBoardClient(content, { send: () => {} })
+    const welcome = (processed: { lastChangeSet: number; rejected: number[] }) =>
+      tab.receive({
+        type: 'welcome',
+        syncId: 's',
+        tabId: 1,
+        seq: 0,
+        secret: 'x',
+        access: 'edit',
+        size: BoardState.fromRecords(content).size(),
+        tabs: { 1: 'Ann' },
+        processed,
+        catchUp: { changeSets: [] },
+        presence: true,
+        presenceNote: true,
+        presencePage: true,
+      })
+    welcome({ lastChangeSet: 0, rejected: [] })
+    tab.edit(moveNote(40))
+    welcome({ lastChangeSet: 1, rejected: [1] })
     expect(tab.canUndo()).toBe(false)
   })
 })

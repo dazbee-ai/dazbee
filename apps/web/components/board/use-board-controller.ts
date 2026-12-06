@@ -90,6 +90,12 @@ export function stageAfter(shown: BoardStageSnapshot, next: BoardEngineSnapshot)
   return same ? shown : next
 }
 
+/** Closes the Board's link, writing first what a note's open typing session holds, so none of it is lost. */
+export function closeLink(link: Pick<BoardLink, 'destroy'>, engine: Pick<BoardEngine, 'editNote'> | null) {
+  engine?.editNote(null)
+  link.destroy()
+}
+
 export function useBoardController({
   workspaceId,
   brandId,
@@ -216,7 +222,7 @@ export function useBoardController({
     })
     return () => {
       unsub()
-      link.destroy()
+      closeLink(link, engineRef.current)
       linkRef.current = null
     }
   }, [workspaceId, brandId, boardId, syncUrl, t.projects.hub.saveFailed])

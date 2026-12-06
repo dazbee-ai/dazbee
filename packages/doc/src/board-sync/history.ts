@@ -37,8 +37,12 @@ class Step {
   /** Change sets of the step on their way to the server, and the side they move it towards. */
   readonly inFlight = new Set<number>()
   toward: Side = FWD
+  /** Undone or redone at least once: no longer only the edit that made it. */
+  moved = false
   /** Fields and records others wrote after the step: it never writes them again. */
   readonly taken = new Set<string>()
+  /** Fields and records others wrote while a change set of the step was in flight. */
+  readonly seenInFlight = new Set<string>()
 
   isEmpty(): boolean {
     return this.writes.size === 0 && this.records.size === 0
@@ -118,19 +122,59 @@ class Step {
    * step is settled, what the other wrote is taken from it.
    */
   seeOther(changes: readonly BoardChange[]) {
+    const replaced = (1 - this.toward) as Side
+    const flying = this.inFlight.size > 0
     for (const change of changes) {
       if (change.op === 'set') {
+        const { part, id, key: field } = change.value
         const key = fieldKey(change.value)
         const write = this.writes.get(key)
-        if (!write) continue
-        if (this.inFlight.size > 0) write.sides[(1 - this.toward) as Side] = change.to
-        else this.taken.add(key)
+        if (write) {
+          if (flying) {
+            write.sides[replaced] = change.to
+            this.seenInFlight.add(key)
+          } else this.taken.add(key)
+        }
+        // A record the change set in flight deletes is deleted as the other left it.
+        const whole = this.records.get(recordKey(part, id))
+        const snapshot = whole?.sides[replaced]
+        if (flying && whole && snapshot) {
+          whole.sides[replaced] =
+            change.to === undefined
+              ? Object.fromEntries(Object.entries(snapshot).filter(([k]) => k !== field))
+              : { ...snapshot, [field]: change.to }
+        }
         continue
       }
       const key = recordKey(change.part, change.id)
       if (this.records.has(key) || [...this.writes.values()].some((w) => recordKey(w.target.part, w.target.id) === key))
         this.taken.add(key)
     }
+  }
+
+  /**
+   * Its change set in flight is about to be applied to `state` (after a reconnect that caught up
+   * with the whole board): what it replaces is what `state` holds.
+   */
+  refresh(state: BoardState) {
+    const replaced = (1 - this.toward) as Side
+    for (const write of this.writes.values()) {
+      const { part, id, key } = write.target
+      write.sides[replaced] = state.get(part, id)?.[key]
+    }
+    for (const whole of this.records.values()) {
+      if (whole.sides[replaced] !== undefined) {
+        const now = state.get(whole.part, whole.id)
+        if (now) whole.sides[replaced] = now
+      }
+    }
+  }
+
+  /** Its undo or redo was rejected: what others wrote while it was in flight is theirs. */
+  lost() {
+    for (const key of this.seenInFlight) this.taken.add(key)
+    this.seenInFlight.clear()
+    this.toward = (1 - this.toward) as Side
   }
 }
 
@@ -171,15 +215,35 @@ export class BoardHistory {
 
   /** The server accepted the tab's own change set `id`. */
   accepted(id: number) {
-    for (const step of this.#steps()) step.inFlight.delete(id)
+    for (const step of this.#steps()) {
+      step.inFlight.delete(id)
+      if (step.inFlight.size === 0) step.seenInFlight.clear()
+    }
   }
 
-  /** The server rejected the tab's change set `id`: its step leaves both stacks. */
+  /**
+   * The server rejected the tab's change set `id`. An edit's step leaves both stacks; an undo or
+   * redo whose step has something left goes back on the stack it came from, to be tried again.
+   */
   rejected(id: number) {
-    for (const stack of [this.#undo, this.#redo]) {
+    for (const [stack, back] of [
+      [this.#undo, this.#redo],
+      [this.#redo, this.#undo],
+    ] as const) {
       const at = stack.findIndex((step) => step.inFlight.has(id))
-      if (at >= 0) stack.splice(at, 1)
+      const step = stack[at]
+      if (!step) continue
+      stack.splice(at, 1)
+      step.inFlight.delete(id)
+      if (!step.moved || step.isEmpty()) continue
+      step.lost()
+      back.push(step)
     }
+  }
+
+  /** Before its change set `id`, still in flight, is applied to `state` after a whole-board catch-up. */
+  refresh(id: number, state: BoardState) {
+    for (const step of this.#steps()) if (step.inFlight.has(id)) step.refresh(state)
   }
 
   /** Another tab's or the server's accepted change set. */
@@ -200,6 +264,7 @@ export class BoardHistory {
       if (id === null) return null
       from.pop()
       step.toward = side
+      step.moved = true
       step.inFlight.add(id)
       to.push(step)
       this.#trim()

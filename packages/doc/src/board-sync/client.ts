@@ -173,7 +173,17 @@ export function openBoardClient(initial: BoardContent, callbacks: BoardClientCal
             const item = pending[i]
             if (item && item.id <= message.processed.lastChangeSet) {
               pending.splice(i, 1)
-              history.accepted(item.id)
+              if (message.processed.rejected.includes(item.id)) history.rejected(item.id)
+              else history.accepted(item.id)
+            }
+          }
+          // Caught up with the whole board, others' change sets came with no word of what they
+          // wrote: each change set still to go replaces what the board holds when it gets there.
+          if ('board' in message.catchUp) {
+            const ahead = confirmed.overlay()
+            for (const item of pending) {
+              history.refresh(item.id, ahead)
+              ahead.apply(item.changes, 'lenient')
             }
           }
           rebuildView()

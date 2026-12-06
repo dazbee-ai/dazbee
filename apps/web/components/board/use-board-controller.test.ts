@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { BoardEngineSnapshot } from '@dazbee/editor/board'
 
-import { stageAfter } from './use-board-controller.ts'
+import { closeLink, stageAfter } from './use-board-controller.ts'
 
 const engine: BoardEngineSnapshot = {
   pageId: 'p1',
@@ -27,5 +27,15 @@ describe('stageAfter', () => {
     const picked = { ...engine, selectedIds: ['n1'] }
     expect(stageAfter(engine, picked).selectedIds).toEqual(['n1'])
     expect(stageAfter(engine, { ...engine, pageId: 'p2' }).pageId).toBe('p2')
+  })
+})
+
+describe('closeLink', () => {
+  it('writes the open typing session through the link before closing it', () => {
+    const calls: string[] = []
+    const link = { destroy: () => calls.push('destroy') }
+    const engine = { editNote: (id: string | null) => calls.push(`editNote ${String(id)}`) }
+    closeLink(link, engine)
+    expect(calls).toEqual(['editNote null', 'destroy'])
   })
 })

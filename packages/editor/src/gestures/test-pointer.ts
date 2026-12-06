@@ -162,10 +162,6 @@ export function harness(
         log.push(`frame from ${world.x} ${world.y}`)
         return { kind: 'frameDraw', from: world, to: world }
       },
-      pressSection: (_e, world) => {
-        log.push(`section from ${world.x} ${world.y}`)
-        return { kind: 'sectionDraw', from: world, to: world }
-      },
       drag: (g, p) => log.push(`${g.kind === 'frameDraw' ? 'frame' : g.kind} to ${p.x} ${p.y}`),
       release: (g) => log.push(g.kind === 'frameDraw' ? 'frame drawn' : `release ${g.kind}`),
     },
@@ -209,8 +205,6 @@ export function harness(
       drag: (_g, world) => log.push(`move section to ${world.x} ${world.y}`),
       release: () => log.push('release section move'),
     },
-    // No section or frame shows connector dots here.
-    connecting: { hover: () => false, press: () => null, drag: () => {}, release: () => {} },
     // No rulers: no press is a guide's.
     guideDrag: { press: () => null, drag: () => {}, release: () => {}, hover: () => false, cursorAt: () => '' },
     selectPress: {

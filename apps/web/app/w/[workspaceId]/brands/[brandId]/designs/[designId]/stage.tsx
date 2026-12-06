@@ -18,7 +18,6 @@ import { LayersPanel } from '@/components/editor/flyouts/layers-panel.tsx'
 import { FrameRename } from '@/components/editor/frame-rename.tsx'
 import { FromBoardBanner, useAutoLayerFromBoard } from '@/components/editor/from-board-banner.tsx'
 import { EditorHeaderActions } from '@/components/editor/header-actions.tsx'
-import type { FrameTool } from '@/components/editor/menus/frame-menu.tsx'
 import { HistoryButtons } from '@/components/editor/menus/history-buttons.tsx'
 import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
 import { StageMenu } from '@/components/editor/menus/stage-menu.tsx'
@@ -197,14 +196,12 @@ export function EditorStage({
   // The dock follows the editor's tool: a key picks one, and drawing a shape goes back to select.
   const [tool, setEditorTool] = useState<Tool>('select')
   const [shape, setShape] = useState<ShapeMenuTool>('rect')
-  const [frameTool, setFrameTool] = useState<FrameTool>('frame')
   const [selectTool, setSelectTool] = useState<SelectTool>('select')
   useEffect(() => {
     if (!editor) return
     const stop = editor.onTool((next) => {
       setEditorTool(next)
       if (isShapeMenuTool(next)) setShape(next)
-      if (next === 'frame' || next === 'section') setFrameTool(next)
       if (next === 'select' || next === 'hand') setSelectTool(next)
     })
     return () => {
@@ -372,7 +369,6 @@ export function EditorStage({
         history={editor && !viewOnly && !viewingVersion ? <HistoryButtons editor={editor} docked /> : undefined}
         tool={dockTool}
         shape={shape}
-        frameTool={frameTool}
         selectTool={selectTool}
         onToolChange={(tool, picked) => {
           setShape(picked)

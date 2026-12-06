@@ -676,12 +676,8 @@ _Avoid_: Board, workspace
 A titled part of a page that groups frames. Its outline fits around its frames; frames move in and out of it, and an empty section goes. A frame is in at most one section, a section is on one page, and sections never hold sections. Never exported.
 _Avoid_: Group (that is a layer group), board, folder, island
 
-**Section tool**:
-The tool, in the Frame button's menu or on Shift+S, that makes a section: a box dragged around frames groups those whose middle it holds, titled "Section 1" and the next free number, picked with its title ready to type. A box around no frame makes nothing.
-_Avoid_: Group tool, lasso
-
 **Connector**:
-A line with an arrowhead on a page, outside any frame, joining two different things (frames or sections) and following them as they move; it goes when either of them goes. It is drawn with the Arrow shape from one thing's edge to another; an arrow inside a frame is a layer. Never exported.
+A line with an arrowhead on a page, outside any frame, joining two different things (frames or sections) and following them as they move; it goes when either of them goes. The design editor draws no new ones; an arrow inside a frame is a layer. Never exported.
 _Avoid_: Arrow (inside a frame, that is a shape layer), link (that is a link id)
 
 **Star**:

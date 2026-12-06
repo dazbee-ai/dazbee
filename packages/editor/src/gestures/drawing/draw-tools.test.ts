@@ -16,7 +16,7 @@ import {
 
 describe('SHAPE_MENU_TOOLS', () => {
   it('lists Box after Rectangle and Ellipse', () => {
-    expect(SHAPE_MENU_TOOLS).toEqual(['rect', 'ellipse', 'box', 'polygon', 'star', 'line', 'arrow'])
+    expect(SHAPE_MENU_TOOLS).toEqual(['rect', 'ellipse', 'box', 'polygon', 'star', 'line'])
   })
 })
 
@@ -89,7 +89,7 @@ describe('drawing a shape (#44)', () => {
       rotation: 53.13,
     })
     // 10° off the diagonal snaps onto it; the length stays the pointer's distance.
-    const snapped = draggedRect('arrow', { x: 0, y: 0 }, { x: 100, y: 70 }, true, false)
+    const snapped = draggedRect('line', { x: 0, y: 0 }, { x: 100, y: 70 }, true, false)
     expect(snapped.rotation).toBe(45)
     expect(snapped.width).toBe(122.07)
     // Leftwards is a half turn, not a negative width.
@@ -104,13 +104,13 @@ describe('drawing a shape (#44)', () => {
 
   it('draws a click at the usual size around where it landed, a box twice as big', () => {
     expect(clickedRect('rect', { x: 300, y: 200 })).toEqual({ x: 250, y: 150, width: 100, height: 100, rotation: 0 })
-    expect(clickedRect('arrow', { x: 300, y: 200 })).toEqual({ x: 250, y: 200, width: 100, height: 0, rotation: 0 })
+    expect(clickedRect('line', { x: 300, y: 200 })).toEqual({ x: 250, y: 200, width: 100, height: 0, rotation: 0 })
     expect(clickedRect('box', { x: 300, y: 200 })).toEqual({ x: 200, y: 100, width: 200, height: 200, rotation: 0 })
   })
 
   it('makes each tool its own shape, with what it needs to show', () => {
     expect(newShape('star').props).toMatchObject({ shape: { kind: 'star' }, fills: [{ type: 'solid' }] })
-    expect(newShape('arrow').props).toMatchObject({ shape: { kind: 'line', end: 'arrow' }, strokes: [{ width: 4 }] })
+    expect(newShape('line').props).toMatchObject({ shape: { kind: 'line', end: 'none' }, strokes: [{ width: 4 }] })
     expect(newShape('line').props).not.toHaveProperty('fills')
   })
 })

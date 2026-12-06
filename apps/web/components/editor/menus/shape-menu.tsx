@@ -10,7 +10,6 @@ import type { ShapeMenuTool, ShortcutAction } from '@dazbee/editor'
 import { HOLDER_ICONS } from '@/components/editor/box-layouts.ts'
 import { DOCK_BUTTON, DOCK_OFF, DOCK_ON } from '@/components/editor/styles.ts'
 import {
-  ArrowUpRightIcon,
   CaretUpIcon,
   CircleIcon,
   type Icon,
@@ -34,7 +33,6 @@ const SHAPES: { id: ShapeMenuTool; icon: Icon; action?: ShortcutAction }[] = [
   { id: 'polygon', icon: PentagonIcon },
   { id: 'star', icon: StarIcon },
   { id: 'line', icon: LineSegmentIcon, action: 'toolLine' },
-  { id: 'arrow', icon: ArrowUpRightIcon, action: 'toolArrow' },
 ]
 
 /** The shape the shape tool draws, as the menu lists it; the first for one it doesn't. */

@@ -1,13 +1,11 @@
 // Drawing with a tool: a shape or box dragged out, a text box and an image box, a frame dragged
-// out with the Frame tool, a section's box with the Section tool, and the box being dragged, which
-// the overlay shows.
+// out with the Frame tool, and the box being dragged, which the overlay shows.
 import { childrenOf, type GestureStep, type Session } from '@dazbee/doc'
 import { canHold, type Point, type Rect, SIZE_LIMITS } from '@dazbee/schema'
 
 import { type Camera, toScreen } from '../../canvas/camera.ts'
 import type { Frame } from '../../canvas/frames.ts'
 import { sectionAt } from '../../canvas/sections.ts'
-import type { NoticeDetail } from '../../core-interface.ts'
 import type { EditorFrameActions } from '../../frame-actions.ts'
 import { laidOut } from '../../layers/auto-layout.ts'
 import type { EditorBoxes } from '../../layers/boxes.ts'
@@ -70,21 +68,14 @@ export interface FrameDrag {
   from: Point
   to: Point
 }
-/** The box round frames the Section tool is dragging out on the shown page, in world units, from the press until it ends. */
-export interface SectionDrag {
-  kind: 'sectionDraw'
-  from: Point
-  to: Point
-}
-
-/** A drag that draws a new layer, frame or section. */
-export type DrawingDrag = ShapeDrag | TextBoxDrag | ImageBoxDrag | FrameDrag | SectionDrag
+/** A drag that draws a new layer or frame. */
+export type DrawingDrag = ShapeDrag | TextBoxDrag | ImageBoxDrag | FrameDrag
 /**
- * The box a text, image box, frame or section drag is drawing, by the drag's kind: in its frame's
- * design pixels, or for a frame or a section, which is in none, in world units.
+ * The box a text, image box or frame drag is drawing, by the drag's kind: in its frame's design
+ * pixels, or for a frame, which is in none, in world units.
  */
 export interface ShownDrawing {
-  kind: 'textBox' | 'imageBox' | 'frameDraw' | 'sectionDraw'
+  kind: 'textBox' | 'imageBox' | 'frameDraw'
   frame: Frame | null
   rect: Rect
 }
@@ -97,9 +88,8 @@ export interface DrawingDeps {
   tools: Pick<EditorTools, 'setTool'>
   typing: Pick<EditorTyping, 'stop' | 'start'>
   boxes: Pick<EditorBoxes, 'boxIn' | 'containersOf' | 'parentFor' | 'storedBoxes' | 'storedNewBox'>
-  /** The page the canvas shows, which a frame drawn with the Frame tool goes on, and its frames. */
+  /** The page the canvas shows, which a frame drawn with the Frame tool goes on. */
   page: () => string
-  frames: () => readonly Frame[]
   camera: () => Camera
   /** The sections as the stage shows them, whose outline a frame drawn may be in. */
   frameMove: Pick<EditorFrameMove, 'shownSections'>
@@ -109,10 +99,6 @@ export interface DrawingDeps {
   frameActions: Pick<EditorFrameActions, 'showAdded'>
   /** Groups fit what they hold again after a change inside them, in the same undo step. */
   hug: (ids: string[]) => void
-  /** Tells the page that the Section tool's box held no frame. */
-  notify: (...told: NoticeDetail<'drawAroundFrames'>) => void
-  /** Picks a section made with the Section tool and asks the page to rename it in place. */
-  renameSection: (sectionId: string) => void
   /** Tells that what is shown changed. */
   shownChanged: () => void
 }
@@ -131,13 +117,11 @@ export interface EditorDrawing {
   pressImage(e: PointerInput, at: { frame: Frame; p: Point }, asset: PlacedAsset): ImageBoxDrag
   /** A press with the Frame tool, anywhere on the stage, at a world point: a drag of the frame it adds to the shown page. */
   pressFrame(e: PointerInput, world: Point): FrameDrag
-  /** A press with the Section tool, anywhere on the stage, at a world point: a drag of the box round the frames to group. */
-  pressSection(e: PointerInput, world: Point): SectionDrag
   /**
    * Follows the pointer, once the press is a drag: a shape grows to it; a box's corner goes to it,
    * Shift keeping an image's shape. A frame's point is in world units, the others' in their frame's
    * design pixels. The press and the pointer land on whole pixels where what is drawn in is upright
-   * on the page, but for a line or an arrow.
+   * on the page, but for a line.
    */
   drag(g: DrawingDrag, p: Point, shift: boolean, alt: boolean): void
   /**
@@ -146,21 +130,14 @@ export interface EditorDrawing {
    * as a press that never went past the slop leaves it. A shape's undo step closes; a text box's
    * layer is made and typed into, one undo step until typing stops; an image box's layer is made,
    * one undo step. A frame dragged out is added, one undo step, in the section whose outline holds
-   * its middle, and picked and shown; a click adds none and keeps the Frame tool. A section's box
-   * makes a section of the shown page's frames whose middle it holds, one undo step, picked with its
-   * title in rename and the select tool back; round no frame it makes none, says so and keeps the
-   * Section tool, and a click makes none and keeps it too.
+   * its middle, and picked and shown; a click adds none and keeps the Frame tool.
    */
   release(g: DrawingDrag): void
 }
 
-/** Whether a gesture is one that draws a new layer, frame or section. */
+/** Whether a gesture is one that draws a new layer or frame. */
 export const isDrawing = (g: { kind: string } | null): g is DrawingDrag =>
-  g?.kind === 'draw' ||
-  g?.kind === 'textBox' ||
-  g?.kind === 'imageBox' ||
-  g?.kind === 'frameDraw' ||
-  g?.kind === 'sectionDraw'
+  g?.kind === 'draw' || g?.kind === 'textBox' || g?.kind === 'imageBox' || g?.kind === 'frameDraw'
 
 export function editorDrawing({
   hold,
@@ -170,14 +147,11 @@ export function editorDrawing({
   typing,
   boxes: { boxIn, containersOf, parentFor, storedBoxes, storedNewBox },
   page,
-  frames,
   camera,
   frameMove,
   frameName,
   frameActions,
   hug,
-  notify,
-  renameSection,
   shownChanged,
 }: DrawingDeps): EditorDrawing {
   /**
@@ -252,19 +226,11 @@ export function editorDrawing({
     return { kind: 'imageBox', ...boxStart(at, 'graphic'), asset }
   }
   /** A press with the Frame tool: a drag of the frame it adds, from the press on whole world units, as a frame has nothing around it. */
-  function startFrame<K extends 'frameDraw' | 'sectionDraw' = 'frameDraw'>(
-    e: PointerInput,
-    world: Point,
-    kind: K = 'frameDraw' as K,
-  ): { kind: K; from: Point; to: Point } {
+  function startFrame(e: PointerInput, world: Point): FrameDrag {
     typing.stop()
     hold()
     const from = wholeOnPage(world, [])
-    return { kind, from, to: from }
-  }
-  /** A press with the Section tool: a drag of the box round the frames to group, from the press on whole world units. */
-  function startSection(e: PointerInput, world: Point): SectionDrag {
-    return startFrame(e, world, 'sectionDraw')
+    return { kind: 'frameDraw', from, to: from }
   }
   /**
    * Follows the pointer, on whole pixels where the drag's place is upright on the page: a shape
@@ -299,7 +265,6 @@ export function editorDrawing({
     if (g.kind === 'draw') finishDrawing(g, click)
     else if (g.kind === 'textBox') finishTextBox(g, click)
     else if (g.kind === 'imageBox') finishImageBox(g, click)
-    else if (g.kind === 'sectionDraw') finishSection(g, click)
     else finishFrame(g, click)
   }
   /**
@@ -406,25 +371,6 @@ export function editorDrawing({
     if (runQuietly(add)) frameActions.showAdded(id)
     else tools.setTool('select')
   }
-  /**
-   * Makes a section of the shown page's frames whose middle the box holds, one undo step, picked
-   * with its title in rename and the select tool back; round no frame, says so and keeps the tool,
-   * and a click makes none and keeps the tool too.
-   */
-  function finishSection(g: SectionDrag, clicked: boolean) {
-    if (clicked) return
-    const box = boxBetween(g.from, g.to)
-    const inside = frames().filter((f) => {
-      const [mx, my] = [f.x + f.width / 2, f.y + f.height / 2]
-      return mx >= box.x && mx <= box.x + box.width && my >= box.y && my <= box.y + box.height
-    })
-    if (inside.length === 0) return notify('drawAroundFrames')
-    let id = ''
-    const add = () => (id = session.run('section.add', { pageId: page(), frameIds: inside.map((f) => f.id) }))
-    if (!runQuietly(add)) return
-    tools.setTool('select')
-    renameSection(id)
-  }
 
   return {
     shown,
@@ -432,7 +378,6 @@ export function editorDrawing({
     pressText: startTextBox,
     pressImage: startImageBox,
     pressFrame: startFrame,
-    pressSection: startSection,
     drag,
     release,
   }
@@ -448,9 +393,9 @@ function boxBetween(from: Point, to: Point): Rect {
   }
 }
 
-/** A point a tool draws from or to inside `around`: on whole design pixels where they are upright on the page, but a line's or an arrow's as it is. */
+/** A point a tool draws from or to inside `around`: on whole design pixels where they are upright on the page, but a line's as it is. */
 function drawnPoint(tool: DrawTool, p: Point, around: Box[]): Point {
-  return tool === 'line' || tool === 'arrow' ? p : wholeOnPage(p, around)
+  return tool === 'line' ? p : wholeOnPage(p, around)
 }
 
 /** Whether a box drawn has no size: its width and height both round to 0 design pixels. */

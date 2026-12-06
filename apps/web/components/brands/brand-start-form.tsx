@@ -111,7 +111,7 @@ export function BrandStartForm({
           </button>
         </div>
         <BrandNaming start={start} words={words} size="hero" className="relative z-2 mt-3.5 min-h-7" />
-        {error && (
+        {error && !start.trim() && (
           <p role="alert" className="mt-2 text-small text-danger">
             {error}
           </p>

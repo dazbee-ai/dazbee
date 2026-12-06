@@ -25,6 +25,7 @@ import {
   sectionBoxes,
   sectionNameAt,
   sectionNameBox,
+  stackOf,
 } from './board-layout.ts'
 
 function sampleBoard(): BoardContent {
@@ -234,5 +235,21 @@ describe('noteSizeAt', () => {
 
   it('never makes a note larger than the schema keeps', () => {
     expect(noteSizeAt(0.01).width).toBe(2048)
+  })
+})
+
+describe('stackOf', () => {
+  it('stacks pictures and notes by their order across kinds, so a picture added after a note sits over it', () => {
+    const board = sampleBoard()
+    board.refs = {
+      r1: { name: 'Ref', x: 420, y: 220, width: 100, height: 80, order: 'a2', assetId: 'asset-3', pageId: 'p1' },
+    }
+    const page = itemsOnPage(board, 'p1')
+    expect(stackOf(page).map((item) => item.id)).toEqual(['n1', 't1', 'r1'])
+    const camera = { x: 0, y: 0, zoom: 1 }
+    expect(hitTestBoard(page, { x: 450, y: 250 }, { x: 450, y: 250 }, camera, sectionBoxes(page))).toEqual({
+      kind: 'ref',
+      id: 'r1',
+    })
   })
 })

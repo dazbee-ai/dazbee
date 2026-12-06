@@ -131,6 +131,25 @@ export function itemsOnPage(content: BoardContent, pageId: BoardPageId): PageIte
 }
 
 /** Computes padded bounding rectangles for every section on `pageId`. */
+/** One picture or note of a page, with its kind. */
+export type StackedItem =
+  | { kind: 'take'; id: string; value: BoardTake }
+  | { kind: 'ref'; id: string; value: BoardRef }
+  | { kind: 'note'; id: string; value: BoardNote }
+
+/**
+ * A page's pictures and notes in their stacking order, bottom first: by their order across kinds,
+ * so an item added later sits over the ones before it; hit-testing walks it from the top.
+ */
+export function stackOf(page: PageItems): StackedItem[] {
+  const items: StackedItem[] = [
+    ...page.takes.map(([id, value]) => ({ kind: 'take' as const, id, value })),
+    ...page.refs.map(([id, value]) => ({ kind: 'ref' as const, id, value })),
+    ...page.notes.map(([id, value]) => ({ kind: 'note' as const, id, value })),
+  ]
+  return items.sort((a, b) => byCodeUnits(a.value.order, b.value.order) || byCodeUnits(a.id, b.id))
+}
+
 export function sectionBoxes(page: PageItems): BoardSectionBox[] {
   const boxes: BoardSectionBox[] = []
   let emptyIndex = 0
@@ -274,19 +293,10 @@ export function hitTestBoard(
   const named = sectionNameAt(sections, camera, screenPoint)
   if (named) return { kind: 'section', id: named }
 
-  for (let i = page.notes.length - 1; i >= 0; i -= 1) {
-    const entry = page.notes[i]
-    if (entry && hitRect(entry[1])) return { kind: 'note', id: entry[0] }
-  }
-
-  const cards: { kind: 'take' | 'ref'; id: string; order: string; rect: Rect }[] = [
-    ...page.takes.map(([id, take]) => ({ kind: 'take' as const, id, order: take.order, rect: take })),
-    ...page.refs.map(([id, ref]) => ({ kind: 'ref' as const, id, order: ref.order, rect: ref })),
-  ].sort((a, b) => byCodeUnits(a.order, b.order) || byCodeUnits(a.id, b.id))
-
-  for (let i = cards.length - 1; i >= 0; i -= 1) {
-    const card = cards[i]
-    if (card && hitRect(card.rect)) return { kind: card.kind, id: card.id }
+  const stack = stackOf(page)
+  for (let i = stack.length - 1; i >= 0; i -= 1) {
+    const item = stack[i]
+    if (item && hitRect(item.value)) return { kind: item.kind, id: item.id }
   }
 
   const conn = connectorAt(boardConnectorsShown(page, camera, sections), screenPoint)

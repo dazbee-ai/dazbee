@@ -9,14 +9,14 @@ import type { BoardContent, BoardPageId, Point } from '@dazbee/schema'
 
 import { type Camera, toScreen, type Viewport } from '../canvas/camera.ts'
 import type { GestureMode } from './board-gestures.ts'
-import { itemsOnPage, sectionBoxes } from './board-layout.ts'
+import { itemsOnPage, sectionBoxes, stackOf } from './board-layout.ts'
 import { boardText } from './board-text.ts'
 import { drawBoardConnectors } from './draw/connectors.ts'
 import { drawCursors } from './draw/cursors.ts'
 import type { BoardColours, DrawKit } from './draw/kit.ts'
-import { drawNotes } from './draw/notes.ts'
+import { drawNote } from './draw/notes.ts'
 import { drawPicked } from './draw/picked.ts'
-import { drawPictures } from './draw/pictures.ts'
+import { drawRef, drawTake } from './draw/pictures.ts'
 import { drawPins } from './draw/pins.ts'
 import { drawSectionNames, drawSections } from './draw/sections.ts'
 import { drawTakeStates, type TakeWords } from './draw/take-states.ts'
@@ -236,8 +236,12 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     c.save()
     c.translate(camera.x, camera.y)
     c.scale(camera.zoom, camera.zoom)
-    drawPictures(kit, page, ensureImage, imgPaint)
-    drawNotes(kit, page, shown.editingNoteId, shown.words.newNote)
+    // In their stacking order across kinds, so the newest item sits on top.
+    for (const item of stackOf(page)) {
+      if (item.kind === 'take') drawTake(kit, item.value, ensureImage, imgPaint)
+      else if (item.kind === 'ref') drawRef(kit, item.value, ensureImage, imgPaint)
+      else drawNote(kit, item.id, item.value, shown.editingNoteId, shown.words.newNote)
+    }
     c.restore()
 
     // 4. What sits over them on screen at a fixed size

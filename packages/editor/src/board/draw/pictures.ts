@@ -1,25 +1,21 @@
 // The Board's pictures: takes and reference pictures as rounded cards in world units, each clipped
 // to its card, and a take with versions on a card behind it.
 import type { Image as CkImage, Paint } from '@dazbee/canvaskit'
-import type { Rect } from '@dazbee/schema'
+import type { BoardRef, BoardTake, Rect } from '@dazbee/schema'
 
-import type { PageItems } from '../board-layout.ts'
 import type { DrawKit } from './kit.ts'
 
 const CARD_RADIUS = 10
 
-/** Draws the page's takes and reference pictures, in world units: the canvas is already moved and scaled by the camera. */
-export function drawPictures(
-  kit: DrawKit,
-  page: PageItems,
-  image: (assetId: string) => CkImage | null,
-  imagePaint: Paint,
-) {
-  for (const [, take] of page.takes) {
-    const waiting = take.state === 'waiting' || take.state === 'running' || take.state === 'failed'
-    drawCard(kit, take, take.assetId && !waiting ? image(take.assetId) : null, imagePaint, take.versions.length > 1)
-  }
-  for (const [, ref] of page.refs) drawCard(kit, ref, image(ref.assetId), imagePaint, false)
+/** Draws one take, in world units: the canvas is already moved and scaled by the camera. */
+export function drawTake(kit: DrawKit, take: BoardTake, image: (assetId: string) => CkImage | null, imagePaint: Paint) {
+  const waiting = take.state === 'waiting' || take.state === 'running' || take.state === 'failed'
+  drawCard(kit, take, take.assetId && !waiting ? image(take.assetId) : null, imagePaint, take.versions.length > 1)
+}
+
+/** Draws one reference picture, in world units. */
+export function drawRef(kit: DrawKit, ref: BoardRef, image: (assetId: string) => CkImage | null, imagePaint: Paint) {
+  drawCard(kit, ref, image(ref.assetId), imagePaint, false)
 }
 
 function drawCard(kit: DrawKit, rect: Rect, img: CkImage | null, imagePaint: Paint, hasStack: boolean) {

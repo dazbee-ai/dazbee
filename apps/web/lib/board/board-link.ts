@@ -12,7 +12,6 @@ import {
   type BoardPreviewChange,
   type BoardServerMessage,
   type BoardSize,
-  type ChangeSetKind,
   type RejectReason,
   SCHEMA_VERSION,
   SYNC_CLOSE,
@@ -60,7 +59,11 @@ export interface BoardLinkState {
 export interface BoardLink {
   state(): BoardLinkState
   subscribe(listener: () => void): () => void
-  edit(changes: BoardChange[], kind?: ChangeSetKind): number | null
+  /** Sends `changes` as one undo step; edits of one typing session (`typing`) join one step. */
+  edit(changes: BoardChange[], typing?: string): number | null
+  undo(): number | null
+  redo(): number | null
+  endTyping(): void
   preview(changes: BoardPreviewChange[]): void
   setPresence(presence: BoardPresence): void
   forceReconnect(): void
@@ -389,10 +392,22 @@ export function openBoardLink(options: BoardLinkOptions): BoardLink {
       return () => listeners.delete(listener)
     },
 
-    edit(changes: BoardChange[], kind: ChangeSetKind = 'edit') {
+    edit(changes: BoardChange[], typing?: string) {
       if ((welcomed ? client.access() : effectiveAccess) !== 'edit') return null
-      return client.edit(changes, kind)
+      return client.edit(changes, typing)
     },
+
+    undo() {
+      if ((welcomed ? client.access() : effectiveAccess) !== 'edit') return null
+      return client.undo()
+    },
+
+    redo() {
+      if ((welcomed ? client.access() : effectiveAccess) !== 'edit') return null
+      return client.redo()
+    },
+
+    endTyping: () => client.endTyping(),
 
     preview(changes: BoardPreviewChange[]) {
       if ((welcomed ? client.access() : effectiveAccess) !== 'edit') return

@@ -15,6 +15,8 @@ import {
   type BoardMakeEditable,
   type BoardSnapshotFromDesign,
   type BoardTake,
+  byCodeUnits,
+  coverFrame,
   defaultBoardPageId,
   designRecords,
   type DesignSummary,
@@ -167,13 +169,14 @@ export async function snapshotDesignToBoard(
 
   const design = await storedDesign(db, designSummary.id)
   if (!design) throw new BoardRefusal(409, 'This design has nothing stored yet')
-  const frame = design.frames[input.frameId]
-  if (!frame) throw new BoardRefusal(404, 'No such frame in this design')
+  const frameId = input.frameId ?? coverFrame(design)?.[0]
+  const frame = frameId ? design.frames[frameId] : undefined
+  if (!frameId || !frame) throw new BoardRefusal(404, 'No such frame in this design')
 
   const png = await inDrawingTurn(async () =>
     drawCover(
       design,
-      { frameId: input.frameId, width: frame.width, height: frame.height },
+      { frameId, width: frame.width, height: frame.height },
       Math.max(frame.width, frame.height),
       await brandResourcesFor(db, storage, workspaceId, brandId, design),
     ),
@@ -183,7 +186,7 @@ export async function snapshotDesignToBoard(
   const key = originalKey(workspaceId, sha256)
   if (!(await storage.exists(key))) await storage.put(key, png, 'image/png')
 
-  const takeId = newId()
+  let takeId = newId()
   const takeName = input.name ?? `${designSummary.name} · ${frame.name}`.slice(0, 120)
 
   const assetId = await db.transaction(async (tx) => {
@@ -228,6 +231,17 @@ export async function snapshotDesignToBoard(
     }
 
     await writeBoard(tx, board.id, member, (content) => {
+      const updated = input.update ? latestTakeOf(content, designSummary.id) : undefined
+      if (updated) {
+        takeId = updated[0]
+        const take = withPicture(updated[1], {
+          assetId: resolvedAssetId,
+          name: takeName,
+          width: frame.width,
+          height: frame.height,
+        })
+        return { ...content, takes: { ...content.takes, [takeId]: take } }
+      }
       const fallbackPageId = defaultBoardPageId(content)
       const sections = { ...content.sections }
       let targetSectionId: string | undefined
@@ -271,6 +285,35 @@ export async function snapshotDesignToBoard(
   const updatedBoard = await findBoard(db, workspaceId, brandId, boardId)
   if (!updatedBoard) throw new BoardRefusal(404, 'No such board')
   return { takeId, assetId, board: updatedBoard }
+}
+
+/** The Take design `designId` last put on the Board, the last by order of those linked to it, with its id. */
+export function latestTakeOf(content: BoardContent, designId: string): [string, BoardTake] | undefined {
+  let latest: [string, BoardTake] | undefined
+  for (const entry of Object.entries(content.takes)) {
+    if (entry[1].designId !== designId) continue
+    if (!latest || byCodeUnits(entry[1].order, latest[1].order) > 0) latest = entry
+  }
+  return latest
+}
+
+/**
+ * Take `take` showing a new picture in its place: its old picture and the new one join its versions,
+ * as a refine's do, so the one it showed can be picked again.
+ */
+export function withPicture(
+  take: BoardTake,
+  picture: { assetId: string; name: string; width: number; height: number },
+  now = new Date().toISOString(),
+): BoardTake {
+  const kept =
+    take.assetId && take.assetId !== picture.assetId && !take.versions.some((v) => v.assetId === take.assetId)
+      ? [...take.versions, { assetId: take.assetId, createdAt: now }]
+      : take.versions
+  const versions = kept.some((v) => v.assetId === picture.assetId)
+    ? kept
+    : [...kept, { assetId: picture.assetId, createdAt: now }].slice(-40)
+  return { ...take, ...picture, state: 'ready', versions }
 }
 
 /** `content` with design `designId` linked on each of takes `takeIds` it still holds; null when it holds none. */

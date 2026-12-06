@@ -2628,6 +2628,13 @@ export const ar: Messages = {
       star: 'تمييز بنجمة',
       unstar: 'إزالة النجمة',
     },
+    menu: {
+      label: 'إجراءات العنصر',
+      lock: 'قفل',
+      unlock: 'فتح القفل',
+      pngNotCopied: 'تعذّر نسخ الصورة',
+      nothingToPaste: 'انسخ شيئًا من لوحة أولًا',
+    },
     empty: {
       title: 'هذه الصفحة فارغة',
       line: 'أفلت صورًا أو أضف ملاحظة لاصقة أو ابدأ جولة جديدة.',

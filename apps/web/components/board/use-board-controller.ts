@@ -44,7 +44,7 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { createBoardActions } from './board-actions.ts'
-import { runBoardAction } from './board-commands.ts'
+import { type BoardCommands, createBoardCommands } from './board-commands.ts'
 import { useBoardCameraStore } from './use-board-camera.ts'
 
 /** What the stage shows of the engine, its camera apart: a zoom or a pan leaves it the same object. */
@@ -152,6 +152,8 @@ export function useBoardController({
   const [openCommentId, setOpenCommentId] = useState<string | null>(null)
   const [pendingCommentAt, setPendingCommentAt] = useState<Point | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const commandsRef = useRef<BoardCommands | null>(null)
 
   const canEdit = linkState.access === 'edit'
   accessRef.current = linkState.access
@@ -390,16 +392,28 @@ export function useBoardController({
       const tag = target.tagName
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
     }
+    /** Whether a key or clipboard event belongs to a field or an open dialog, which keep their own. */
+    const elsewhere = (event: Event) => isTextField(event.target) || document.querySelector('dialog[open]') !== null
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isTextField(event.target)) return
+      if (elsewhere(event)) return
       if (event.code === 'Space') {
         if (!isControl(event.target)) engineRef.current?.setSpaceHeld(true)
         return
       }
       const action = boardShortcutFor(event)
       if (!action || (accessRef.current !== 'edit' && !boardViewAction(action))) return
-      if (runBoardAction(action, { engineRef, linkRef, pageIdRef, setOpenCommentId, setPendingCommentAt }))
-        event.preventDefault()
+      // Copy, cut and paste come as the browser's clipboard events, which carry what is copied.
+      if (action === 'copy' || action === 'cut' || action === 'paste') return
+      if (commandsRef.current?.run(action)) event.preventDefault()
+    }
+    const onCopy = (event: ClipboardEvent) => {
+      if (elsewhere(event) || !event.clipboardData) return
+      const cut = event.type === 'cut'
+      if (cut && accessRef.current !== 'edit') return
+      if (commandsRef.current?.copyTo(event.clipboardData, cut)) event.preventDefault()
+    }
+    const onPaste = (event: ClipboardEvent) => {
+      if (!elsewhere(event) && commandsRef.current?.pasteFrom(event.clipboardData)) event.preventDefault()
     }
     const onHidden = () => {
       if (document.visibilityState === 'hidden') engineRef.current?.pauseNote()
@@ -409,12 +423,18 @@ export function useBoardController({
     }
     const onBlur = () => engineRef.current?.setSpaceHeld(false)
     window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('copy', onCopy)
+    window.addEventListener('cut', onCopy)
+    window.addEventListener('paste', onPaste)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
     document.addEventListener('visibilitychange', onHidden)
     return () => {
       document.removeEventListener('visibilitychange', onHidden)
       window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('copy', onCopy)
+      window.removeEventListener('cut', onCopy)
+      window.removeEventListener('paste', onPaste)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
     }
@@ -433,6 +453,20 @@ export function useBoardController({
     setPendingCommentAt,
     setToastError,
   })
+  commandsRef.current = createBoardCommands({
+    workspaceId,
+    brandId,
+    boardId,
+    engineRef,
+    linkRef,
+    pageIdRef,
+    setOpenCommentId,
+    setPendingCommentAt,
+    setRenamingSectionId,
+    openShortcuts: () => setShortcutsOpen(true),
+    pasteFiles: (files, at) => void actions.uploadPicturesAt(files, at),
+    pngNotCopied: () => setToastError(b.menu.pngNotCopied),
+  })
 
   return {
     linkRef,
@@ -449,5 +483,8 @@ export function useBoardController({
     setPendingCommentAt,
     toastError,
     actions,
+    commandsRef,
+    shortcutsOpen,
+    setShortcutsOpen,
   }
 }

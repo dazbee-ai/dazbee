@@ -19,11 +19,11 @@ import { composingKey, inField, isStageField, stageHasKeys } from '@dazbee/edito
 
 import { pickFromPanel } from '@/components/editor/edit-panel/eyedropper.tsx'
 import { setOpen, toggleFlyout } from '@/components/editor/edit-store.ts'
+import { shortcutsOpen } from '@/components/editor/menus/shortcuts-button.tsx'
 import { askSaveVersion, showVersions } from '@/components/editor/versions/use-versions.ts'
 import { NoMatch } from '@/components/ui/empty-state.tsx'
 import { MagnifyingGlassIcon } from '@/components/ui/icons.tsx'
 import { TOUCH_FIELD } from '@/components/ui/looks.ts'
-import { shortcutsOpen } from '@/components/editor/menus/shortcuts-button.tsx'
 import { fold } from '@/lib/action-search.ts'
 import { cn } from '@/lib/cn.ts'
 import { groupOf, LISTED_ACTIONS, quickActionsList } from '@/lib/editor/quick-actions-list.ts'

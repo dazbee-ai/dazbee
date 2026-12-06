@@ -1,8 +1,7 @@
 'use client'
 
-// Undo and redo in the header pill, after the design's name: this tab's own changes, as their keys
-// undo and redo them; each is off while there is nothing for it to do, and its tooltip names the
-// step it would revert.
+// Undo and redo: this tab's own changes, as their keys undo and redo them; each is off while there is nothing for it
+// to do, and its tooltip names the step it would revert. The tool dock holds Undo alone, after its tools.
 import { useSyncExternalStore } from 'react'
 
 import type { StepName } from '@dazbee/doc'
@@ -18,6 +17,9 @@ type History = [canUndo: boolean, undoName: StepName | null, canRedo: boolean, r
 
 const BUTTON =
   'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed disabled:pointer-events-none disabled:opacity-35'
+/** Undo in the tool dock, a round button the size of its tools. */
+const DOCK_UNDO =
+  'grid size-10 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover hover:text-text active:bg-pressed disabled:pointer-events-none disabled:opacity-35'
 /** Nothing to undo or redo, as the page is drawn before the editor starts. */
 const NOTHING = JSON.stringify([false, null, false, null] satisfies History)
 
@@ -25,7 +27,7 @@ const NOTHING = JSON.stringify([false, null, false, null] satisfies History)
 const historyOf = (editor: Editor) =>
   JSON.stringify([editor.canUndo(), editor.undoName(), editor.canRedo(), editor.redoName()] satisfies History)
 
-export function HistoryButtons({ editor }: { editor: Editor }) {
+export function HistoryButtons({ editor, docked = false }: { editor: Editor; docked?: boolean }) {
   const t = useMessages()
   const a = t.editor.actions
   const [canUndo, undoName, canRedo, redoName] = JSON.parse(
@@ -43,6 +45,20 @@ export function HistoryButtons({ editor }: { editor: Editor }) {
         : a[action],
       key: keyOf(action),
     })
+  if (docked)
+    return (
+      <button
+        type="button"
+        aria-label={a.undo}
+        title={tip('undo', undoName)}
+        data-testid="undo"
+        disabled={!canUndo}
+        onClick={() => editor.perform('undo')}
+        className={DOCK_UNDO}
+      >
+        <ArrowArcLeftIcon size={17} aria-hidden className="rtl:-scale-x-100" />
+      </button>
+    )
   return (
     <div
       role="group"

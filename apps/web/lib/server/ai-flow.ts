@@ -51,6 +51,10 @@ export const claimFinish = (workspaceId: string, brandId: string, jobId: string,
 export const endFinish = (workspaceId: string, brandId: string, jobId: string, holder: string) =>
   call(z.null(), `${jobPath(workspaceId, brandId, jobId)}/finished`, { method: 'POST', body: { holder } })
 
+/** Keeps a version of the design layering job `jobId` layers, for the finish `holder` holds. */
+export const keepBeforeSwap = (workspaceId: string, brandId: string, jobId: string, holder: string) =>
+  call(z.null(), `${jobPath(workspaceId, brandId, jobId)}/version`, { method: 'POST', body: { holder } })
+
 /** Split layer `index` of layering job `jobId`, as PNG bytes. */
 export const layeringFile = (workspaceId: string, brandId: string, jobId: string, index: number) =>
   callBytes(`${jobPath(workspaceId, brandId, jobId)}/files/${index}`)

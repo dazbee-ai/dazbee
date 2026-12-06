@@ -14,14 +14,17 @@ import { format } from '@/lib/i18n/index.ts'
 export function DesignName({
   name,
   onRename,
+  large = false,
 }: {
   name: string
   onRename?: ((name: string) => Promise<void>) | undefined
+  /** Atop the left panel, in its larger words. */
+  large?: boolean
 }) {
   const t = useMessages()
   const [editing, setEditing] = useState(false)
   const focusBack = useFocusBack()
-  const title = 'font-display text-label font-semibold tracking-tight'
+  const title = cn('font-display font-semibold tracking-tight', large ? 'text-[0.875rem]' : 'text-label')
   if (!onRename) return <h1 className={cn(title, 'truncate')}>{name}</h1>
   if (!editing) {
     // The button's hover fill reaches past the words on both sides, so the heading is pulled out by

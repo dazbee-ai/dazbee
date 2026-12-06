@@ -1,14 +1,13 @@
 'use client'
 
-// The editor's chrome: two islands floating at the top; a bottom tool dock whose end holds the
-// buttons that open the flyouts (Layers, Assets, AI, Brand) on the stage's start side, Pages and
-// the zoom, and a slot for the mini bar above the selection. The AI button opens the brief box just
-// above the dock, in a tab that may change the design, and a picked AI frame shows the glass bar above it; a failed AI
-// frame shows its note, and a brief's section its pictures. On a phone a tab bar at the bottom holds
-// the flyouts' buttons, then the tool button, which opens the dock above it as a tray, then Pages and
-// the zoom. The canvas
-// runs edge to edge under all of it; the stage is the editor itself, told which edges the chrome
-// covers so it fits the ads between.
+// The editor's chrome, as mocks/06-editor draws it: the rail (Layers, Assets, Brand, Pages and Versions), whose lit
+// button is the open panel's; the left panel with Back and the design's name atop it; Snapshot, Share and Export at
+// the stage's top end; and the tool dock at the bottom, its tools then Undo and the zoom. A picked AI frame shows the
+// glass bar above it, and a failed AI frame its note. Nothing else sits over the canvas: with the left panel closed,
+// the rail's mark leads home. On a phone, which has no rail, a pill at the stage's top start holds the mark, the brand
+// and the design's name, and a tab bar at the bottom holds the panels' buttons, then
+// the tool button, which opens the dock above it as a tray, then the zoom. The canvas runs edge to edge under all of
+// it; the stage is the editor itself, told which edges the chrome covers so it fits the ads between.
 import { MotionConfig, useReducedMotion } from 'motion/react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
@@ -32,13 +31,14 @@ import { usePhone } from '@/lib/phone.ts'
 
 import { AiFrameNotes } from './ai-frame-notes.tsx'
 import { useAssetsKey } from './assets-key.ts'
-import { BriefBox } from './brief-box.tsx'
 import { DesignName } from './design-name.tsx'
 import { type Flyout, isMenuSheet, isPanel, isSheet, setFlyout, setIslandsBottom, useEditState } from './edit-store.ts'
 import { EditorRail } from './editor-rail.tsx'
 import { FlyoutButtons } from './flyout-buttons.tsx'
 import { FlyoutCard } from './flyout-card.tsx'
 import { GlassBar } from './glass-bar.tsx'
+import { OpeningHeaderActions } from './header-actions.tsx'
+import { useKeepOpeningFrames } from './opening-state.tsx'
 import { SaveStatus } from './save-status.tsx'
 import { type ChromeInsets, measureInsets } from './stage-insets.ts'
 import { BAR_DIVIDER } from './styles.ts'
@@ -79,7 +79,7 @@ export function EditorShell({
   onRename?: (name: string) => Promise<void>
   /** The editor's save state, or what it is doing before it opens. */
   status: ValueStore<string>
-  /** Undo and redo, after the save state in the header pill. */
+  /** Undo, after the dock's tools. */
   history?: ReactNode
   /** The tool in use, when the editor decides it (a key, or drawing a shape ends); the dock keeps its own otherwise. */
   tool?: Tool
@@ -90,13 +90,13 @@ export function EditorShell({
   /** The tool the dock's Select button picks: the last of Select and Hand picked. */
   selectTool?: SelectTool
   onToolChange?: (tool: Tool, shape: ShapeMenuTool) => void
-  /** Pages and the zoom: at the stage's bottom corner, or on a phone in the tab bar after the tool button (`inBar`). */
+  /** The zoom: at the dock's end, or on a phone in the tab bar after the tool button (`inBar`). */
   corner?: (inBar: boolean) => ReactNode
   /** Called with the stage's edges the always-on chrome covers, once it is first measured and whenever they change. */
   onInsets?: (insets: ChromeInsets) => void
   /** False until the stage has fitted the design between the chrome: the editor is not ready before. */
   fitted?: boolean
-  /** The design's one action at the header's end: Share, holding Export and Save as template. */
+  /** The design's actions at the header's end: Snapshot, Share and Export; while it opens, the three greyed out. */
   actions?: ReactNode
   /** The account avatar after it, with language, theme, settings and sign out. */
   account?: ReactNode
@@ -123,7 +123,9 @@ export function EditorShell({
   const tool = shownTool ?? ownTool
   const viewOnly = useViewOnly()
   useCopyPngKey(editor)
-  const flyoutTitle = (id: Flyout) => t.editor[id]
+  useKeepOpeningFrames(editor, fitted, designId)
+  const flyoutTitle = (id: Flyout) =>
+    id === 'pages' ? t.editor.pages.title : id === 'versions' ? t.editor.versions.title : t.editor[id]
   // What the editor has open: on a phone an edit panel, the full menu or the right-click menu is a
   // sheet, which hides the tab bar, and a sheet closes a flyout and the tool tray, as they close
   // it; so does the selection's edit panel at its full height, but not low, when the tab bar shows
@@ -199,29 +201,23 @@ export function EditorShell({
     return () => watch.disconnect()
   }, [phone, dock, rtl])
 
-  // The AI button opens the brief box above the dock in place of its flyout, once the editor runs and in a tab
-  // that may change the design.
-  const briefing = flyout === 'ai' && editor !== null && !viewOnly
-  const cardFlyout = briefing ? null : flyout
+  const cardFlyout = flyout
   const flyoutButtons = <FlyoutButtons flyout={flyout} title={flyoutTitle} phone={phone} rtl={rtl} reduced={reduced} />
 
   const dockedHeader = (
-    <div className="flex items-center gap-1">
+    <div className="flex h-11 items-center gap-1 pe-1">
       <Link
         href={brandPath(workspaceId, brandId)}
         aria-label={brandName}
         title={brandName}
-        className="studio-ghost grid size-7.5 shrink-0 place-items-center rounded-full text-muted"
+        className="studio-ghost grid size-9 shrink-0 place-items-center rounded-full text-text"
       >
-        <CaretLeftIcon size={15} aria-hidden className="rtl:-scale-x-100" />
+        <CaretLeftIcon size={18} aria-hidden className="rtl:-scale-x-100" />
       </Link>
-      <div className="flex min-w-0 flex-1 flex-col leading-[1.2]">
-        <DesignName name={designName} onRename={onRename} />
-        <div className="flex items-center gap-1">
-          <SaveStatus status={status} fitted={fitted} />
-        </div>
+      <div className="flex min-w-0 flex-1 flex-col items-start leading-[1.2]">
+        <DesignName name={designName} onRename={onRename} large />
+        <SaveStatus status={status} fitted={fitted} line />
       </div>
-      {history}
     </div>
   )
 
@@ -230,14 +226,13 @@ export function EditorShell({
       {/* While the phone's tool tray is open, what rests above the tab bar gives way to it (UNDER_TOOL_TRAY). */}
       <div data-tray={tray.open ? '' : undefined} className="group/shell h-dvh overflow-hidden bg-bg text-text">
         <div className="relative flex h-full min-h-0">
-          {/* Desktop Studio left rail (`68px`) + docked left panel (`244px`, matching mocks/16-editor) */}
+          {/* The rail and the left panel beside the stage, on a tablet or desktop. */}
           {!phone && (
             <EditorRail
               workspaceId={workspaceId}
               brandId={brandId}
               brandName={brandName}
               flyout={flyout}
-              openPanel={edit.open}
               rtl={rtl}
               account={account}
             />
@@ -291,14 +286,14 @@ export function EditorShell({
           )}
 
           <main ref={stage} className="group/stage studio-board-bg relative min-w-0 flex-1 overflow-clip">
-            {/* Floating top header over the stage: start pill shown when left panel is closed or on phone; end island holds Snapshot, Share & Export. */}
+            {/* Over the stage's top: the start pill on a phone; Snapshot, Share and Export at the end. */}
             <header
               className={cn(
-                'pointer-events-none absolute start-4 end-4 top-3.5 z-30 flex items-center justify-between gap-3',
+                'pointer-events-none absolute start-4 end-6 top-4 z-30 flex items-center justify-between gap-3',
                 menuSheet && 'invisible',
               )}
             >
-              {phone || !cardFlyout ? (
+              {phone ? (
                 <div
                   ref={startIsland}
                   data-testid="island-start"
@@ -324,7 +319,6 @@ export function EditorShell({
                     <DesignName name={designName} onRename={onRename} />
                   </nav>
                   <SaveStatus status={status} fitted={fitted} />
-                  {history}
                 </div>
               ) : (
                 <div ref={startIsland} />
@@ -334,12 +328,11 @@ export function EditorShell({
                 data-testid="island-end"
                 className="pointer-events-auto flex shrink-0 items-center gap-1.5"
               >
-                {actions}
+                {actions ?? <OpeningHeaderActions />}
                 {phone && account}
               </div>
             </header>
             {children}
-            {!phone && corner?.(false)}
             <ToolDock
               tray={tray}
               tool={tool}
@@ -348,16 +341,22 @@ export function EditorShell({
               selectTool={selectTool}
               sheet={sheet}
               viewOnly={viewOnly}
+              onImage={() => setFlyout('assets')}
+              end={
+                phone ? undefined : (
+                  <>
+                    {history}
+                    {corner?.(false)}
+                  </>
+                )
+              }
               onPick={(id, picked) => {
                 setTool(id)
                 onToolChange?.(id, picked)
               }}
             />
-            {briefing && editor && (
-              <BriefBox workspaceId={workspaceId} brandId={brandId} editor={editor} onClose={() => setFlyout(null)} />
-            )}
             {editor && <AiFrameNotes workspaceId={workspaceId} brandId={brandId} editor={editor} />}
-            {editor && <GlassBar workspaceId={workspaceId} brandId={brandId} editor={editor} />}
+            {editor && <GlassBar editor={editor} />}
             <ToastSlot editor={editor}>
               {toast ?? (aiToast && <NoticeToast key={aiToast.at} message={aiToast.text} onDone={endAiToast} />)}
             </ToastSlot>

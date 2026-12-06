@@ -17,22 +17,19 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { SwitcherTabId } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import { OVER_PANEL } from '@/components/ui/menu-close.ts'
 
-/** The flyouts, each opened by its button at the dock's end, or on a phone the tab bar's start. */
-export type Flyout = 'layers' | 'assets' | 'ai' | 'brand'
+/** The left panel's flyouts, each opened by its rail button, or on a phone the tab bar's start. */
+export type Flyout = 'layers' | 'assets' | 'brand' | 'pages' | 'versions'
 
 /** The font chooser, which the Text switcher tab's font opens in the edit panel's place, for the selected texts. */
 export const FONT_CHOOSER = 'font'
 /**
  * The design's own panels, each with whether it belongs to the picked frame it was opened for, so
- * picking another frame or letting it go closes it: Pages, from by the zoom, stays; Add a frame,
- * open while the Frame tool is, stays; Add size, the same card adding a size to the picked frame,
- * from its ⋯, goes; and Find and replace and Versions, from the
- * save status, stay. Selecting layers closes each of them but Find and replace (`keptBySelecting`),
+ * picking another frame or letting it go closes it: Add a frame, open while the Frame tool is,
+ * stays; Add size, the same card adding a size to the picked frame, from its ⋯, goes; and Find and
+ * replace stays. Selecting layers closes each of them but Find and replace (`keptBySelecting`),
  * which selects what it finds.
  */
 const DESIGN_PANELS = {
-  pages: { ofPickedFrame: false, keptBySelecting: false },
-  versions: { ofPickedFrame: false, keptBySelecting: false },
   addFrame: { ofPickedFrame: false, keptBySelecting: false },
   addSize: { ofPickedFrame: true, keptBySelecting: false },
   findReplace: { ofPickedFrame: false, keptBySelecting: true },
@@ -40,8 +37,6 @@ const DESIGN_PANELS = {
 type DesignPanelId = keyof typeof DESIGN_PANELS
 /** The pop-ups that open as a sheet at the bottom on a phone, as an edit panel does: the full menu. */
 const SHEET_POPUPS = ['more'] as const
-/** The design's cards that open above the phone's tab bar, the bar still showing, rather than as a sheet. */
-const OVER_TAB_BAR: readonly string[] = ['pages', 'versions']
 export type PanelId = typeof FONT_CHOOSER | DesignPanelId
 /** The edit panel's sheet's two heights: low, its first rows, and full, all of it. */
 export type SheetHeight = 'low' | 'full'
@@ -103,9 +98,8 @@ const subscribe = (listener: () => void) => {
 
 /** Whether what is open takes the edit panel's place: the font chooser, or a design card. */
 export const isPanel = (id: string | null): id is PanelId => (PANELS as readonly string[]).includes(id ?? '')
-/** Whether what is open is a sheet at the bottom on a phone: every edit panel but Pages and Versions, and the full menu. */
-export const isSheet = (id: string | null) =>
-  (isPanel(id) && !OVER_TAB_BAR.includes(id)) || (SHEET_POPUPS as readonly string[]).includes(id ?? '')
+/** Whether what is open is a sheet at the bottom on a phone: every edit panel, and the full menu. */
+export const isSheet = (id: string | null) => isPanel(id) || (SHEET_POPUPS as readonly string[]).includes(id ?? '')
 /**
  * Whether a menu is open as a sheet on a phone: the full menu or the right-click menu, which the
  * header's islands give way to. An edit panel's sheet stops lower and keeps the

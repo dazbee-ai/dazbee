@@ -111,6 +111,7 @@ beforeEach(() => {
   observed = []
   let next = 0
   vi.stubGlobal('window', { devicePixelRatio: 2 })
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
   vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
     next += 1
     frames.set(next, run)
@@ -190,7 +191,8 @@ describe('editorSurface', () => {
       expect(surface.paint([], null, [], [])).toBe(false)
     })
 
-    it('draws the pictures it is handed at the camera, each on its page over white, and shows them', () => {
+    it('draws the pictures it is handed at the camera, each on its page over white inside a 1 px edge, and shows them', () => {
+      vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
       const { view, surface, log } = harness()
       surface.resize()
       view.setCamera({ x: 0, y: 0, zoom: 0.5 })
@@ -209,6 +211,7 @@ describe('editorSurface', () => {
         'clear',
         'save',
         'scale 2 2',
+        'rect -1 -1 542 542',
         'translate 0 0',
         'scale 0.5 0.5',
         'rect 0 0 1080 1080',
@@ -248,7 +251,7 @@ describe('editorSurface', () => {
         'scale 2 2',
         'outline -24 -84 588 648 round 22 in #c4b9cd',
         'outline 600 -84 100 100 round 22 in #2f5be0',
-        'translate 0 0',
+        'rect -1 -1 542 542',
       ])
     })
   })
@@ -283,7 +286,7 @@ describe('editorSurface', () => {
         expect.stringMatching(/^triangles with \d+ corners in #2f5be0$/),
         'circle 10 150 round 5 in #2f5be0',
       ])
-      expect(log.slice(9, 11)).toEqual(['restore', 'translate 0 0'])
+      expect(log.slice(9, 12)).toEqual(['restore', 'rect -1 -1 542 542', 'translate 0 0'])
     })
 
     it('leaves out a connector far off the stage, but builds those just past it, ready for a pan', () => {
@@ -408,10 +411,14 @@ describe('editorSurface', () => {
       ]) {
         const { frames, made, log } = drawnAt(camera)
         expect(frames.length).toBeGreaterThan(0)
-        // One rect for each frame, its white box, and nothing blurred made or drawn.
-        expect(log.filter((line) => line.startsWith('rect '))).toEqual(
-          frames.map((frame) => `rect ${frame.x} ${frame.y} ${frame.width} ${frame.height}`),
-        )
+        // Two rects for each frame, its edge round it in stage pixels then its white box, and nothing blurred made or drawn.
+        const { x, y, zoom } = camera
+        expect(log.filter((line) => line.startsWith('rect '))).toEqual([
+          ...frames.map(
+            (f) => `rect ${f.x * zoom + x - 1} ${f.y * zoom + y - 1} ${f.width * zoom + 2} ${f.height * zoom + 2}`,
+          ),
+          ...frames.map((frame) => `rect ${frame.x} ${frame.y} ${frame.width} ${frame.height}`),
+        ])
         for (const line of ['blur', 'image filter']) {
           expect(made).not.toContain(line)
           expect(log).not.toContain(line)
@@ -484,6 +491,7 @@ describe('editorSurface', () => {
       expect(log).toEqual([
         'surface 2000×1600',
         'delete surface',
+        'delete paint',
         'delete paint',
         'delete paint',
         'delete paint',

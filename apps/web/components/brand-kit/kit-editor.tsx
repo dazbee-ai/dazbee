@@ -11,6 +11,7 @@ import { AssetSummary, type BrandKit } from '@dazbee/schema'
 import { UploadSimpleIcon } from '@/components/ui/icons.tsx'
 import { Select } from '@/components/ui/select.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
+import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { ASSET_ACCEPT, sendAsset } from '@/lib/upload-asset.ts'
@@ -66,8 +67,9 @@ export function KitEditor({
       .catch(() => undefined)
   }, [workspaceId, brandId])
 
+  // Wide: the Brand kit mock's cards, each headed by its name in the body face rather than small capitals.
   const section = wide
-    ? 'flex min-w-0 flex-col gap-3 rounded-[1rem] border border-line bg-bg p-4.5 shadow-panel'
+    ? 'flex min-w-0 flex-col gap-3.5 rounded-[1.25rem] border border-line-strong bg-bg px-5 py-4.5 [&>h3]:text-ctl-lg [&>h3]:font-semibold [&>h3]:tracking-normal [&>h3]:text-text [&>h3]:normal-case'
     : 'flex flex-col gap-2.5 border-t border-line px-4.5 py-4'
   const uploadLogo = (file: File) => {
     setUpload({ progress: 0 })
@@ -108,8 +110,13 @@ export function KitEditor({
       <h3 id="kit-logo" className={heading}>
         {t.logo}
       </h3>
-      <div className="flex items-center gap-2">
-        <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-[0.75rem] border border-line bg-bg/40">
+      <div className={cn('flex gap-2', wide ? 'items-end gap-3' : 'items-center')}>
+        <div
+          className={cn(
+            'grid shrink-0 place-items-center overflow-hidden border',
+            wide ? 'size-30 rounded-2xl border-line bg-surface p-3' : 'size-12 rounded-[0.75rem] border-line bg-bg/40',
+          )}
+        >
           {kit.logoAssetId && (
             <img
               src={brandPath(workspaceId, brandId, 'assets', kit.logoAssetId, 'thumbnail')}
@@ -174,17 +181,17 @@ export function KitEditor({
         aria-label={t.voice}
         placeholder={t.voiceHint}
         maxLength={2000}
-        rows={3}
+        rows={wide ? 5 : 3}
         onBlur={(e) => e.target.value !== kit.voice && change({ ...kit, voice: e.target.value })}
         className="resize-y rounded-[0.5rem] border border-line bg-bg/40 px-2 py-1.5 text-small placeholder:text-subtle hover:border-line-strong focus:border-accent focus:outline-none"
       />
     </section>
   )
 
-  // Wide: 2-column Studio card layout (`mocks/14-brand-kit`: Logo + Colours, Fonts + Voice, plus Text styles across).
+  // Wide: two columns of cards (Logo and Colours, Fonts and Voice), with Text styles across both.
   return wide ? (
     <div className="flex flex-col gap-3.5">
-      <div className="grid items-start gap-3.5 md:grid-cols-2">
+      <div className="grid items-start gap-4 md:grid-cols-2">
         {logo}
         {colours}
         {fonts}

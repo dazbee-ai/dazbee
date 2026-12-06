@@ -1,13 +1,12 @@
 'use client'
 
-// The flyouts' buttons: Layers, Assets, AI and Brand, each opening and closing its flyout, the open
-// one's on the pink blob. On a tablet or desktop they sit at the tool dock's end, after a divider;
-// on a phone they start the tab bar.
+// The flyouts' buttons on a phone, starting the tab bar: Layers, Assets, Brand, Pages and Versions, each opening and
+// closing its flyout, the open one's on the pink blob.
 import { motion } from 'motion/react'
 
 import type { ShortcutAction } from '@dazbee/editor'
 
-import { type Icon, ImagesIcon, PaletteIcon, SparkleIcon, StackIcon } from '@/components/ui/icons.tsx'
+import { ClockIcon, FilesIcon, type Icon, ImagesIcon, PaletteIcon, StackIcon } from '@/components/ui/icons.tsx'
 import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { keyOf } from '@/lib/editor/shortcut-keys.ts'
@@ -19,8 +18,9 @@ import { DOCK_BUTTON, DOCK_OFF } from './styles.ts'
 const FLYOUTS: { id: Flyout; icon: Icon; action?: ShortcutAction }[] = [
   { id: 'layers', icon: StackIcon },
   { id: 'assets', icon: ImagesIcon, action: 'assets' },
-  { id: 'ai', icon: SparkleIcon },
   { id: 'brand', icon: PaletteIcon },
+  { id: 'pages', icon: FilesIcon },
+  { id: 'versions', icon: ClockIcon },
 ]
 
 /**
@@ -45,7 +45,7 @@ const SQUISH = {
 }
 
 /**
- * The four buttons, each showing whether its flyout is open: sized as the dock's tools with their
+ * The five buttons, each showing whether its flyout is open: sized as the dock's tools with their
  * tooltips above, or on a phone (`phone`) as the tab bar's buttons.
  */
 export function FlyoutButtons({
@@ -67,7 +67,6 @@ export function FlyoutButtons({
     <>
       {FLYOUTS.map(({ id, icon: FlyoutIcon, action }) => {
         const open = flyout === id
-        const ai = id === 'ai'
         return (
           <Tooltip
             key={id}
@@ -88,7 +87,6 @@ export function FlyoutButtons({
                 look.button,
                 // Open, its icon is white on the pink blob.
                 open ? 'text-on-accent' : look.closed,
-                ai && !open && 'text-accent-text',
               )}
             >
               {open && (
@@ -109,19 +107,7 @@ export function FlyoutButtons({
                   />
                 </motion.span>
               )}
-              {/* A still gradient: a blur over a sliding one would be redrawn on every frame. */}
-              {ai && !open && (
-                <span
-                  aria-hidden
-                  className="absolute inset-1.5 rounded-full bg-[image:var(--ai-gradient)] opacity-20 blur-[6px]"
-                />
-              )}
-              <FlyoutIcon
-                size={look.icon}
-                weight={ai ? 'duotone' : open ? 'fill' : 'regular'}
-                aria-hidden
-                className="relative"
-              />
+              <FlyoutIcon size={look.icon} weight={open ? 'fill' : 'regular'} aria-hidden className="relative" />
             </button>
           </Tooltip>
         )

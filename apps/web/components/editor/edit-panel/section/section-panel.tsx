@@ -1,7 +1,7 @@
 'use client'
 
 // The edit panel for the picked section: its title in the header, then its actions as plain buttons,
-// Edit brief on a brief's section, Rename, Ungroup, Duplicate and Delete section and frames, each one undo step with no dialog. A tab
+// Rename, Ungroup, Duplicate and Delete section and frames, each one undo step with no dialog. A tab
 // that may only view sees the title alone. None once the section is gone.
 import type { Editor } from '@dazbee/editor'
 
@@ -9,8 +9,7 @@ import { SelectionPanel } from '@/components/editor/edit-panel/edit-panel.tsx'
 import { PanelHeader } from '@/components/editor/edit-panel/tabs/panel-header.tsx'
 import type { PanelLayout } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import { selectionPanelShows, useEditState } from '@/components/editor/edit-store.ts'
-import { useDesignAi } from '@/components/editor/editor-hooks.ts'
-import { pictureNamer, runSectionAction, sectionActionsOf } from '@/components/editor/menus/section-actions.tsx'
+import { runSectionAction, SECTION_ACTIONS } from '@/components/editor/menus/section-actions.tsx'
 import { PANEL_BUTTON } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
@@ -44,19 +43,15 @@ function SectionButtons({ editor, sectionId }: { editor: Editor; sectionId: stri
   const t = useMessages()
   const s = t.editor.sections
   const viewOnly = useViewOnly()
-  const ai = useDesignAi(editor)
-  const { design } = useLiveDesign(editor)
   if (viewOnly) return null
   return (
     <div className="flex flex-col gap-1.5" data-testid="section-actions">
-      {sectionActionsOf(ai, sectionId, design).map((action) => (
+      {SECTION_ACTIONS.map((action) => (
         <button
           key={action}
           type="button"
           data-action={action}
-          onClick={(e) =>
-            runSectionAction(editor, sectionId, action, pictureNamer(t.editor.brief.pictureName), e.currentTarget)
-          }
+          onClick={(e) => runSectionAction(editor, sectionId, action, e.currentTarget)}
           className={cn(PANEL_BUTTON, action === 'deleteWithFrames' && 'text-danger')}
         >
           <span>{s[action]}</span>

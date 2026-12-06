@@ -28,6 +28,9 @@ import { ResizePanel } from './resize-panel.tsx'
 import { useBoardAi } from './use-board-ai.ts'
 import { useBoardController, withRemotePreviews } from './use-board-controller.ts'
 
+/** How long the toast for a snapshot that arrived from the editor stays up. */
+const SNAPSHOT_TOAST_MS = 7000
+
 export function BoardStage({
   workspaceId,
   brandId,
@@ -114,13 +117,18 @@ export function BoardStage({
       if (!tk.designId || tk.state !== 'ready') continue
       const pageId = tk.pageId ?? defaultBoardPageId(linkState.content)
       setArrivedSnapshot({ takeId: id, pageId })
-      const timer = window.setTimeout(() => {
-        setArrivedSnapshot((prev) => (prev?.takeId === id ? null : prev))
-      }, 7000)
-      return () => window.clearTimeout(timer)
+      return
     }
-    return undefined
   }, [linkState.content])
+  // The toast hides 7 s after its snapshot arrives, however the board changes meanwhile.
+  const arrivedTakeId = arrivedSnapshot?.takeId
+  useEffect(() => {
+    if (!arrivedTakeId) return
+    const timer = window.setTimeout(() => {
+      setArrivedSnapshot((prev) => (prev?.takeId === arrivedTakeId ? null : prev))
+    }, SNAPSHOT_TOAST_MS)
+    return () => window.clearTimeout(timer)
+  }, [arrivedTakeId])
   const refiningActive = Boolean(
     refineTakeId &&
     ai.boardAi?.refines.some(

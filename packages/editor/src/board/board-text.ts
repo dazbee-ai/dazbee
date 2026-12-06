@@ -1,0 +1,138 @@
+// The Board's text: a note's words, names and labels, laid out with the renderer's text layout (the
+// one designs use) and kept in its paragraph cache, so a redraw lays out only text that changed.
+import type { Canvas, CanvasKit, Color } from '@dazbee/canvaskit'
+import { paragraphCache, type Resources, type TextLayout } from '@dazbee/renderer'
+import { type BoardNote, TextProps } from '@dazbee/schema'
+
+/** Words to lay out in the Board's font. */
+export interface BoardWords {
+  text: string
+  /** Its size, in the units it is drawn in. */
+  size: number
+  /** `#RRGGBBAA`. */
+  colour: string
+  weight?: number
+  /** Its width: lines wrap at it. Without one, it is one line as wide as its words. */
+  width?: number
+  /** The most lines it shows; the last one shown ends in "…". */
+  lines?: number
+  align?: 'start' | 'center'
+}
+
+export type BoardText = ReturnType<typeof boardText>
+
+/** A name laid out and the scale it is drawn at. */
+interface LaidName {
+  laid: TextLayout
+  scale: number
+}
+
+/** The family the Board's words are drawn in. */
+export const BOARD_FAMILY = 'Instrument Sans'
+/** The weights the Board draws its family in. */
+export const BOARD_WEIGHTS = [400, 600] as const
+/** A name too wide for its room is cut at a width counted in steps of this many pixels, so zooming seldom lays it out again. */
+export const NAME_STEP = 8
+
+/** A note's text and inset at the size `DEFAULT_NOTE_SIZE` shows them, so its words keep their place as it grows. */
+const NOTE_TEXT_AT_DEFAULT = 12.5
+const NOTE_INSET_AT_DEFAULT = 12
+const NOTE_DEFAULT_WIDTH = 220
+/** A note's author line, in multiples of its text size. */
+const NOTE_AUTHOR_SIZE = 0.8
+/** A text in the Board's font, every other setting as a design text's default. */
+const BASE = TextProps.parse({
+  x: 0,
+  y: 0,
+  width: 0,
+  height: 0,
+  text: '',
+  style: { fontFamily: BOARD_FAMILY, fontSize: 12, color: '#000000FF' },
+})
+
+/** A note's text size and inset in world units, in step with its width: a wider note has larger words, as on paper. */
+export function noteInk(width: number): { fontSize: number; padding: number } {
+  const scale = width / NOTE_DEFAULT_WIDTH
+  return { fontSize: NOTE_TEXT_AT_DEFAULT * scale, padding: NOTE_INSET_AT_DEFAULT * scale }
+}
+
+/** A note's words in world units: its text at its ink size, wrapped inside its inset. */
+export function noteWords(note: Pick<BoardNote, 'text' | 'width'>, colour: string): BoardWords {
+  const { fontSize, padding } = noteInk(note.width)
+  return { text: note.text, size: fontSize, colour, width: Math.max(1, note.width - padding * 2) }
+}
+
+/** A note's author line in world units, on one line cut with "…" inside its inset. */
+export function noteAuthorWords(note: Pick<BoardNote, 'width'>, author: string, colour: string): BoardWords {
+  const { fontSize, padding } = noteInk(note.width)
+  return {
+    text: author,
+    size: fontSize * NOTE_AUTHOR_SIZE,
+    colour,
+    width: Math.max(1, note.width - padding * 2),
+    lines: 1,
+  }
+}
+
+/** A colour as `#RRGGBBAA`, as a text's style holds it. */
+export function hexColour(colour: Color): string {
+  const byte = (v: number | undefined) =>
+    Math.round(Math.min(1, Math.max(0, v ?? 1)) * 255)
+      .toString(16)
+      .padStart(2, '0')
+  return `#${byte(colour[0])}${byte(colour[1])}${byte(colour[2])}${byte(colour[3])}`.toUpperCase()
+}
+
+/**
+ * The Board's text layouts, from the paragraph cache: each text is laid out once for what shapes it
+ * and drawn from there until it changes. Nothing is laid out before `resources` has fonts.
+ */
+export function boardText(ck: CanvasKit, resources: () => Resources | null) {
+  const cache = paragraphCache()
+
+  /** Words laid out, or null while the fonts load. The cache owns the layout. */
+  function layout(words: BoardWords): TextLayout | null {
+    const loaded = resources()
+    return loaded ? cache.layout(ck, wordsProps(words), loaded) : null
+  }
+
+  /**
+   * A name to show in `width` on screen at `size`: on one line as wide as its words when they fit,
+   * else cut to `lines` lines, the last ending in "…". It is laid out at the whole pixel size and
+   * drawn scaled to `size`, its cut width counted in `NAME_STEP`s, so zooming seldom lays it out again.
+   */
+  function name(words: BoardWords & { width: number; lines: number }): LaidName | null {
+    const whole = Math.max(1, Math.round(words.size))
+    const scale = words.size / whole
+    const room = words.width / scale
+    const oneLine: BoardWords = { text: words.text, size: whole, colour: words.colour }
+    if (words.weight !== undefined) oneLine.weight = words.weight
+    const natural = layout(oneLine)
+    if (!natural) return null
+    if (natural.width <= room) return { laid: natural, scale }
+    const stepped = Math.max(NAME_STEP, Math.floor(room / NAME_STEP) * NAME_STEP)
+    const cut = layout({ ...words, size: whole, width: stepped })
+    return cut ? { laid: cut, scale } : null
+  }
+
+  /** Draws laid-out words with their box's top-left at (x, y). */
+  function draw(c: Canvas, laid: TextLayout, x: number, y: number) {
+    for (const block of laid.blocks) c.drawParagraph(block.paragraph, x + block.x, y + laid.dy + block.y)
+  }
+
+  return { layout, name, draw, delete: cache.delete }
+}
+
+/** The text props words are laid out with, in the Board's font. */
+function wordsProps(words: BoardWords): TextProps {
+  const props: TextProps = {
+    ...BASE,
+    text: words.text,
+    width: words.width ?? 0,
+    boxMode: words.width === undefined ? 'autoWidth' : 'autoHeight',
+    align: words.align ?? 'start',
+    style: { ...BASE.style, fontSize: words.size, color: words.colour, fontWeight: words.weight ?? 400 },
+  }
+  if (words.lines !== undefined) props.maxLines = words.lines
+  return props
+}

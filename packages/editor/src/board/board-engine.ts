@@ -1,6 +1,7 @@
 // High-level Board canvas engine (`@dazbee/editor/board`): mounts CanvasKit WebGL painting on an
-// HTMLCanvasElement, wires pointer/wheel gestures, keeps per-page camera memory, and emits
-// lightweight React state snapshots for the thin DOM overlay.
+// HTMLCanvasElement, loads the Board's fonts, wires pointer/wheel gestures and presses on a take's
+// chips, keeps per-page camera memory, and emits lightweight React state snapshots for the panels
+// that stay HTML.
 import {
   type BoardContent,
   type BoardPageId,
@@ -11,9 +12,11 @@ import {
 } from '@dazbee/schema'
 
 import { type Camera, fit, type Insets, toWorld, type Viewport, zoomAt, zoomStep } from '../canvas/camera.ts'
+import type { FontSources } from '../font-loads.ts'
 import { loadCanvasKit } from '../vendor.ts'
 import { movableTargets } from './board-changes.ts'
-import { createBoardPainter } from './board-draw.ts'
+import { type BoardShown, createBoardPainter } from './board-draw.ts'
+import { boardFonts } from './board-fonts.ts'
 import { createBoardGestures, type GestureMode } from './board-gestures.ts'
 import { type BoardTool, boardWorldBounds, itemsOnPage, sectionBoxes } from './board-layout.ts'
 
@@ -35,6 +38,8 @@ export interface BoardEngineOptions {
   initialSectionId?: string | undefined
   canEdit: () => boolean
   assetUrl: (assetId: string) => string
+  /** Where the Board's font comes from: the brand's font catalog. */
+  fontSources: FontSources
   insets?: Insets
   onDragPreview?: (ids: readonly string[], dx: number, dy: number) => void
   onDragCommit?: (ids: readonly string[], dx: number, dy: number) => void
@@ -44,6 +49,10 @@ export interface BoardEngineOptions {
   onCreateComment?: (world: Point) => void
   onPickComment?: (commentId: string) => void
   onRequestRefUpload?: (world: Point) => void
+  /** A press on a failed take's Try again chip. */
+  onTryAgain?: (takeId: string) => void
+  /** A press on a take's Open design chip. */
+  onOpenDesign?: (takeId: string) => void
   onPointerWorld?: (world: Point | null) => void
   onSelectionChange?: (ids: readonly string[]) => void
   onPageChange?: (pageId: BoardPageId) => void
@@ -55,6 +64,8 @@ export interface BoardEngine {
   setContent(content: BoardContent): void
   setTool(tool: BoardTool): void
   setSelected(ids: readonly string[]): void
+  /** Sets what the board shows beside its content: other people, a take's progress, what is open, and its words. */
+  setShown(shown: Partial<BoardShown>): void
   setPage(pageId: BoardPageId): void
   setCamera(camera: Camera): void
   fitPage(): void
@@ -69,6 +80,15 @@ export interface BoardEngine {
 }
 
 const DEFAULT_INSETS: Insets = { top: 80, right: 48, bottom: 112, left: 96 }
+const NOTHING_SHOWN: BoardShown = {
+  presences: [],
+  arrivals: new Map(),
+  retryingTakeId: null,
+  openCommentId: null,
+  editingNoteId: null,
+  canEdit: false,
+  words: { waiting: '', failed: '', tryAgain: '', retrying: '', openDesign: '', newNote: '', version: String },
+}
 
 export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   const { canvas } = options
@@ -91,10 +111,13 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   let rafId = 0
   let destroyed = false
   let hasFittedInitial = false
+  let shown: BoardShown = NOTHING_SHOWN
 
   const pageCameras = new Map<BoardPageId, Camera>()
   const listeners = new Set<() => void>()
   let painter: ReturnType<typeof createBoardPainter> | null = null
+  let fonts: ReturnType<typeof boardFonts> | null = null
+  const fontsLoad = new AbortController()
   let cachedSnapshot: BoardEngineSnapshot | null = null
 
   function emit() {
@@ -118,6 +141,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         selectedIds: new Set(selectedIds),
         dragOffset: dragOffset ? { ids: new Set(dragOffset.ids), dx: dragOffset.dx, dy: dragOffset.dy } : null,
         gesture: currentGestureMode(),
+        shown,
       })
     })
   }
@@ -200,6 +224,13 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   }
 
   const onPointerDown = (event: PointerEvent) => {
+    const chip =
+      event.button === 0 && !spaceHeld ? painter?.chipUnder(screenFromEvent(event.clientX, event.clientY)) : null
+    if (chip) {
+      if (chip.kind === 'tryAgain') options.onTryAgain?.(chip.takeId)
+      else options.onOpenDesign?.(chip.takeId)
+      return
+    }
     canvas.setPointerCapture(event.pointerId)
     gestures.pointerDown({
       screen: screenFromEvent(event.clientX, event.clientY),
@@ -268,10 +299,13 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   void loadCanvasKit()
     .then((ck) => {
       if (destroyed) return
+      const loaded = boardFonts({ ck, sources: options.fontSources, signal: fontsLoad.signal, arrived: scheduleDraw })
+      fonts = loaded
       painter = createBoardPainter({
         ck,
         canvas,
         assetUrl: options.assetUrl,
+        fonts: loaded.resources,
         onNeedsRedraw: scheduleDraw,
       })
       const width = Math.max(1, canvas.clientWidth)
@@ -345,6 +379,11 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       options.onSelectionChange?.(selectedIds)
       scheduleDraw()
       emit()
+    },
+
+    setShown(next: Partial<BoardShown>) {
+      shown = { ...shown, ...next }
+      scheduleDraw()
     },
 
     setPage(pageId: BoardPageId) {
@@ -424,6 +463,9 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       canvas.removeEventListener('wheel', onWheel)
       painter?.destroy()
       painter = null
+      fontsLoad.abort()
+      fonts?.destroy()
+      fonts = null
       listeners.clear()
     },
   }

@@ -3,9 +3,10 @@
 // Full-screen Board stage (`mocks/04-board`): mounts `@dazbee/editor/board` CanvasKit WebGL
 // canvas and `openBoardLink` real-time sync via `useBoardController`, rendering the top bar,
 // 7-tool rail, thin DOM overlay, bottom-end Board Pages pill/panel, and drag-drop upload zone.
+import { useRouter } from 'next/navigation'
 import { type DragEvent, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
-import { hitTestBoard, itemsOnPage, sectionBoxes } from '@dazbee/editor/board'
+import { hitTestBoard, itemsOnPage, sectionBoxes, sectionNameAt } from '@dazbee/editor/board'
 import { toWorld } from '@dazbee/editor/camera'
 import { type Access, type BoardContent, defaultBoardPageId, type Point } from '@dazbee/schema'
 
@@ -13,7 +14,10 @@ import { AiNote } from '@/components/ui/ai-note.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { CameraIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { DIALOG_BACKDROP } from '@/components/ui/looks.ts'
+import { takeArrivalPercent } from '@/lib/board/board-ai-poll.ts'
+import { brandPath } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
+import { format } from '@/lib/i18n/index.ts'
 import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
 
 import { BoardOverlays } from './board-overlays.tsx'
@@ -60,6 +64,7 @@ export function BoardStage({
 }) {
   const t = useMessages()
   const b = t.board
+  const router = useRouter()
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -79,6 +84,8 @@ export function BoardStage({
     fileInputRef.current?.click()
   }, [])
 
+  const aiRef = useRef<ReturnType<typeof useBoardAi> | null>(null)
+
   const ctrl = useBoardController({
     workspaceId,
     brandId,
@@ -90,6 +97,8 @@ export function BoardStage({
     initialSectionId,
     canvasRef,
     onRequestRefPicker: handleRequestRefPicker,
+    onTryAgain: (takeId) => void aiRef.current?.handleTryAgain(takeId),
+    onOpenDesign: (designId) => router.push(brandPath(workspaceId, brandId, 'designs', designId)),
   })
 
   const { linkState, engineSnap, engineRef, linkRef, canEdit, actions } = ctrl
@@ -103,7 +112,44 @@ export function BoardStage({
     linkRef,
     engineRef,
   })
+  aiRef.current = ai
   const activePageItems = itemsOnPage(activeContent, engineSnap.pageId)
+
+  // What the canvas shows beside the board's content: other people, each take's progress, what is open, and its words.
+  useEffect(() => {
+    const arrivals = new Map<string, number>()
+    for (const id of Object.keys(linkState.content.takes)) {
+      const percent = takeArrivalPercent(ai.boardAi, id)
+      if (percent !== null) arrivals.set(id, percent)
+    }
+    engineRef.current?.setShown({
+      presences: linkState.presences,
+      arrivals,
+      retryingTakeId: ai.retryingTakeId,
+      openCommentId: ctrl.openCommentId,
+      editingNoteId: ctrl.editingNoteId,
+      canEdit,
+      words: {
+        waiting: b.items.waiting,
+        failed: b.items.failed,
+        tryAgain: b.ai.tryAgain,
+        retrying: b.ai.retrying,
+        openDesign: b.items.openDesign,
+        newNote: b.items.newNotePlaceholder,
+        version: (n) => format(b.ai.versionLabel, { n }),
+      },
+    })
+  }, [
+    engineRef,
+    linkState.presences,
+    linkState.content,
+    ai.boardAi,
+    ai.retryingTakeId,
+    ctrl.openCommentId,
+    ctrl.editingNoteId,
+    canEdit,
+    b,
+  ])
   const refineTake = refineTakeId ? activeContent.takes[refineTakeId] : undefined
   const resizeTake = resizeTakeId ? activeContent.takes[resizeTakeId] : undefined
 
@@ -175,7 +221,13 @@ export function BoardStage({
             const world = engineRef.current.worldFromClient(event.clientX, event.clientY)
             const rect = event.currentTarget.getBoundingClientRect()
             const screen = { x: event.clientX - rect.left, y: event.clientY - rect.top }
-            const hit = hitTestBoard(activePageItems, world, screen, engineSnap.camera, sectionBoxes(activePageItems))
+            const sections = sectionBoxes(activePageItems)
+            const named = sectionNameAt(sections, engineSnap.camera, screen)
+            if (named) {
+              ctrl.setRenamingSectionId(named)
+              return
+            }
+            const hit = hitTestBoard(activePageItems, world, screen, engineSnap.camera, sections)
             if (hit?.kind === 'note') ctrl.setEditingNoteId(hit.id)
           }}
           className="block size-full touch-none select-none"
@@ -206,19 +258,15 @@ export function BoardStage({
           activePageId={engineSnap.pageId}
           camera={engineSnap.camera}
           selectedIds={engineSnap.selectedIds}
-          dragOffset={engineSnap.dragOffset}
-          presences={linkState.presences}
           canEdit={canEdit}
           editingNoteId={ctrl.editingNoteId}
+          renamingSectionId={ctrl.renamingSectionId}
           openCommentId={ctrl.openCommentId}
           onSelectIds={(ids) => engineRef.current?.setSelected(ids)}
           onEditNote={ctrl.setEditingNoteId}
           onUpdateNoteText={actions.updateNoteText}
           onRenameSection={actions.renameSection}
-          onOpenComment={(id) => {
-            ctrl.setPendingCommentAt(null)
-            ctrl.setOpenCommentId(id)
-          }}
+          onRenamingSection={ctrl.setRenamingSectionId}
           onCloseComment={() => ctrl.setOpenCommentId(null)}
           onPostReply={actions.postReply}
           onToggleResolve={actions.toggleResolve}
@@ -227,10 +275,7 @@ export function BoardStage({
           onMoveSelectionToPage={actions.moveSelectionToPage}
           onToggleStar={actions.toggleStar}
           onDeleteSelection={actions.deleteSelection}
-          boardAi={ai.boardAi}
-          retryingTakeId={ai.retryingTakeId}
           aiBusy={ai.aiBusy}
-          onTryAgain={(id) => void ai.handleTryAgain(id)}
           onMoreLikeThis={(id) => void ai.handleMoreLikeThis(id)}
           onOpenRefine={(id) => {
             setResizeTakeId(null)

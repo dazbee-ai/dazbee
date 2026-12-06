@@ -1,26 +1,52 @@
-// CanvasKit WebGL painter for the Board canvas (ADR-0026): renders the dot grid, section boxes,
-// GPU-triangulated connectors (`connectorMeshes`), take & ref image cards with an LRU GPU texture
-// cache, sticky notes, marquee selection, and live connector drag previews at 60fps.
-import type { Canvas, CanvasKit, Color, GrDirectContext, Image as CkImage, Surface } from '@dazbee/canvaskit'
-import type { BoardContent, BoardPageId, Rect } from '@dazbee/schema'
+// CanvasKit WebGL painter for the Board canvas (ADR-0026): everything on the board that follows the
+// camera, in one pass per frame: the dot grid, sections and their names, connectors, pictures with an
+// LRU GPU texture cache, a take's states and chips, sticky notes and their words, the picked items'
+// outlines, handles and name, the marquee, comment pins and other people's cursors.
+import type { CanvasKit, Color, GrDirectContext, Image as CkImage, Surface } from '@dazbee/canvaskit'
+import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
+import type { Resources } from '@dazbee/renderer'
+import type { BoardContent, BoardPageId, Point } from '@dazbee/schema'
 
 import { type Camera, toScreen, type Viewport } from '../canvas/camera.ts'
-import { connectorMeshes } from '../canvas/connector-mesh.ts'
-import { type ConnectorCurve, connectorCurve } from '../canvas/connectors.ts'
 import type { GestureMode } from './board-gestures.ts'
-import {
-  boardConnectorsShown,
-  connectableWorldBoxes,
-  DEFAULT_NOTE_SIZE,
-  itemsOnPage,
-  sectionBoxes,
-} from './board-layout.ts'
+import { itemsOnPage, sectionBoxes, stackOf } from './board-layout.ts'
+import { boardText } from './board-text.ts'
+import { drawBoardConnectors } from './draw/connectors.ts'
+import { drawCursors } from './draw/cursors.ts'
+import type { BoardColours, DrawKit } from './draw/kit.ts'
+import { drawNote } from './draw/notes.ts'
+import { drawPicked } from './draw/picked.ts'
+import { drawRef, drawTake } from './draw/pictures.ts'
+import { drawPins } from './draw/pins.ts'
+import { drawSectionNames, drawSections } from './draw/sections.ts'
+import { drawTakeStates, type TakeWords } from './draw/take-states.ts'
+import { chipAt, type TakeChip } from './take-chips.ts'
 
 export interface BoardDrawDeps {
   ck: CanvasKit
   canvas: HTMLCanvasElement
   assetUrl: (assetId: string) => string
+  /** The Board's fonts registered with CanvasKit, or null while they load: no words are drawn until then. */
+  fonts: () => Resources | null
   onNeedsRedraw: () => void
+}
+
+/** The words the board draws, in the person's language. */
+export interface BoardMessages extends TakeWords {
+  newNote: string
+}
+
+/** What the board shows beside its content: other people, a take's progress, and what is open. */
+export interface BoardShown {
+  presences: readonly RemoteBoardPresence[]
+  /** Each arriving take's percent, by take id. */
+  arrivals: ReadonlyMap<string, number>
+  retryingTakeId: string | null
+  openCommentId: string | null
+  /** The note being typed in, whose words its typing field draws. */
+  editingNoteId: string | null
+  canEdit: boolean
+  words: BoardMessages
 }
 
 export interface BoardPaintInput {
@@ -32,20 +58,20 @@ export interface BoardPaintInput {
   selectedIds: ReadonlySet<string>
   dragOffset: { ids: ReadonlySet<string>; dx: number; dy: number } | null
   gesture: GestureMode
+  shown: BoardShown
 }
 
 const MAX_CACHED_IMAGES = 160
-const SECTION_RADIUS = 14
-const CARD_RADIUS = 10
-const NOTE_RADIUS = 8
 
-export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: BoardDrawDeps) {
+export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw }: BoardDrawDeps) {
   const maybeGl = ck.MakeWebGLContext(ck.GetWebGLContext(canvas))
   if (!maybeGl) throw new Error('this browser has no WebGL')
   const gl: GrDirectContext = maybeGl
 
   let surface: Surface | null = null
   let destroyed = false
+  // The chips drawn in the last frame, on screen.
+  let chips: TakeChip[] = []
 
   // Reusable paints (freed on destroy)
   const fillPaint = new ck.Paint()
@@ -60,6 +86,9 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
   imgPaint.setAntiAlias(true)
 
   const vertexPaint = new ck.Paint()
+
+  // Laid-out words, kept between frames (freed on destroy)
+  const text = boardText(ck, fonts)
 
   // Theme token cache (refreshed whenever `data-theme` changes)
   let cachedTheme: string | undefined
@@ -139,44 +168,25 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
     surface = ck.MakeOnScreenGLSurface(gl, pw, ph, ck.ColorSpace.SRGB)
   }
 
-  function drawConnectors(c: Canvas, curves: readonly ConnectorCurve[], colour: Color, width: number, dpr: number) {
-    if (curves.length === 0) return
-    const meshes = connectorMeshes(curves, width, 1 / Math.max(1, dpr))
-    for (const mesh of meshes) {
-      if (mesh.indices.length === 0) continue
-      const cols = new Float32Array(mesh.alphas.length * 4)
-      for (let i = 0; i < mesh.alphas.length; i += 1) {
-        const a = mesh.alphas[i] ?? 1
-        cols[i * 4] = colour[0] ?? 0
-        cols[i * 4 + 1] = colour[1] ?? 0
-        cols[i * 4 + 2] = colour[2] ?? 0
-        cols[i * 4 + 3] = (colour[3] ?? 1) * a
-      }
-      const verts = ck.MakeVertices(ck.VertexMode.Triangles, mesh.positions, null, cols, mesh.indices, false)
-      try {
-        c.drawVertices(verts, ck.BlendMode.Dst, vertexPaint)
-      } finally {
-        verts.delete()
-      }
-    }
-  }
-
   function paint(input: BoardPaintInput): boolean {
     if (!surface || destroyed) return false
-    const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, gesture } = input
+    const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, gesture, shown } = input
     const c = surface.getCanvas()
     c.clear(ck.TRANSPARENT)
     c.save()
     c.scale(dpr, dpr)
 
-    const isDark = (canvas.ownerDocument?.documentElement.dataset.theme ?? '') === 'dark'
-    const accent = themeColour('--accent', isDark ? '#4d6bff' : '#3355ff')
-    const line = themeColour('--line-strong', isDark ? '#2c303a' : '#d5d9e2')
-    const surfaceCol = themeColour('--surface', isDark ? '#16181d' : '#f7f8fb')
-    const cardBg = themeColour('--raised', isDark ? '#1d2028' : '#eef0f5')
-    const noteBg = themeColour('--note-fill', isDark ? '#202a52' : '#d3dbff')
-    const noteBorder = themeColour('--note-line', isDark ? '#3a467a' : '#b7c2ff')
-    const connectorCol = themeColour('--stage-connector', isDark ? '#6f7787' : '#959dad')
+    const dark = (canvas.ownerDocument?.documentElement.dataset.theme ?? '') === 'dark'
+    const kit: DrawKit = {
+      ck,
+      c,
+      fill: fillPaint,
+      stroke: strokePaint,
+      colours: colours(dark),
+      text,
+      camera,
+      dark,
+    }
 
     // Apply local drag offset in O(N) for smooth 60fps dragging
     const page = itemsOnPage(content, pageId)
@@ -206,8 +216,8 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
     // 1. Subtle world dot grid (skipped when zoomed way out to keep GPU light)
     const step = 28 * camera.zoom
     if (step >= 10) {
-      fillPaint.setColor(themeColour('--line-strong', isDark ? '#2a2e38' : '#d5d9e2'))
-      fillPaint.setAlphaf(isDark ? 0.5 : 0.7)
+      fillPaint.setColor(kit.colours.line)
+      fillPaint.setAlphaf(dark ? 0.5 : 0.7)
       const ox = ((camera.x % step) + step) % step
       const oy = ((camera.y % step) + step) % step
       for (let x = ox; x < viewport.width; x += step) {
@@ -218,143 +228,75 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
       fillPaint.setAlphaf(1)
     }
 
-    // 2. Section containers (screen space for crisp 1px borders)
-    for (const sec of sections) {
-      const tl = toScreen(camera, { x: sec.rect.x, y: sec.rect.y })
-      const sw = sec.rect.width * camera.zoom
-      const sh = sec.rect.height * camera.zoom
-      const rr = ck.RRectXY(ck.XYWHRect(tl.x, tl.y, sw, sh), SECTION_RADIUS, SECTION_RADIUS)
-      fillPaint.setColor(surfaceCol)
-      fillPaint.setAlphaf(isDark ? 0.48 : 0.55)
-      c.drawRRect(rr, fillPaint)
-      fillPaint.setAlphaf(1)
+    // 2. Sections and connectors, on screen for crisp lines
+    drawSections(kit, sections)
+    drawBoardConnectors(kit, vertexPaint, page, sections, selectedIds, gesture, dpr)
 
-      const picked = selectedIds.has(sec.id)
-      strokePaint.setColor(picked ? accent : line)
-      strokePaint.setStrokeWidth(picked ? 2 : 1)
-      c.drawRRect(rr, strokePaint)
-    }
-
-    // 3. Connectors (WebGL triangle meshes reusing Editor's `connectorMeshes`)
-    const shownConns = boardConnectorsShown(page, camera, sections)
-    const restingCurves: ConnectorCurve[] = []
-    const pickedCurves: ConnectorCurve[] = []
-    for (const conn of shownConns) {
-      if (selectedIds.has(conn.id)) pickedCurves.push(conn.curve)
-      else restingCurves.push(conn.curve)
-    }
-    drawConnectors(c, restingCurves, connectorCol, 1.5, dpr)
-    drawConnectors(c, pickedCurves, accent, 2.25, dpr)
-
-    // In-progress connector drag preview
-    if (gesture.kind === 'connect') {
-      const worldBoxes = connectableWorldBoxes(page, sections)
-      const fromRect = worldBoxes.get(gesture.fromId)
-      if (fromRect) {
-        const tl = toScreen(camera, { x: fromRect.x, y: fromRect.y })
-        const fromScreen: Rect = {
-          x: tl.x,
-          y: tl.y,
-          width: fromRect.width * camera.zoom,
-          height: fromRect.height * camera.zoom,
-        }
-        const cursorBox: Rect = {
-          x: gesture.currentScreen.x - 4,
-          y: gesture.currentScreen.y - 4,
-          width: 8,
-          height: 8,
-        }
-        drawConnectors(c, [connectorCurve(fromScreen, cursorBox)], accent, 2, dpr)
-      }
-    }
-
-    // 4. Takes & Refs (world space clipped to rounded cards)
+    // 3. Pictures and notes, in world units
     c.save()
     c.translate(camera.x, camera.y)
     c.scale(camera.zoom, camera.zoom)
-
-    const drawCard = (id: string, rect: Rect, assetId: string | undefined, hasStack: boolean, isWaiting: boolean) => {
-      const radius = CARD_RADIUS / Math.max(camera.zoom, 0.35)
-      if (hasStack) {
-        const offset = 6 / Math.max(camera.zoom, 0.4)
-        const backRr = ck.RRectXY(
-          ck.XYWHRect(rect.x + offset, rect.y - offset * 0.5, rect.width, rect.height),
-          radius,
-          radius,
-        )
-        fillPaint.setColor(cardBg)
-        c.drawRRect(backRr, fillPaint)
-        strokePaint.setColor(line)
-        strokePaint.setStrokeWidth(1 / camera.zoom)
-        c.drawRRect(backRr, strokePaint)
-      }
-
-      const cardRr = ck.RRectXY(ck.XYWHRect(rect.x, rect.y, rect.width, rect.height), radius, radius)
-      fillPaint.setColor(cardBg)
-      c.drawRRect(cardRr, fillPaint)
-
-      const img = assetId && !isWaiting ? ensureImage(assetId) : null
-      if (img) {
-        c.save()
-        c.clipRRect(cardRr, ck.ClipOp.Intersect, true)
-        const src = ck.XYWHRect(0, 0, img.width(), img.height())
-        const dst = ck.XYWHRect(rect.x, rect.y, rect.width, rect.height)
-        c.drawImageRectOptions(img, src, dst, ck.FilterMode.Linear, ck.MipmapMode.Linear, imgPaint)
-        c.restore()
-      }
-
-      const picked = selectedIds.has(id)
-      strokePaint.setColor(picked ? accent : line)
-      strokePaint.setStrokeWidth((picked ? 2.5 : 1) / camera.zoom)
-      c.drawRRect(cardRr, strokePaint)
+    // In their stacking order across kinds, so the newest item sits on top.
+    for (const item of stackOf(page)) {
+      if (item.kind === 'take') drawTake(kit, item.value, ensureImage, imgPaint)
+      else if (item.kind === 'ref') drawRef(kit, item.value, ensureImage, imgPaint)
+      else drawNote(kit, item.id, item.value, shown.editingNoteId, shown.words.newNote)
     }
-
-    for (const [id, take] of page.takes) {
-      drawCard(
-        id,
-        take,
-        take.assetId,
-        (take.versions?.length ?? 0) > 1,
-        take.state === 'waiting' || take.state === 'running' || take.state === 'failed',
-      )
-    }
-
-    for (const [id, ref] of page.refs) {
-      drawCard(id, ref, ref.assetId, false, false)
-    }
-
-    // 5. Sticky notes (cards rendered on WebGL; text rendered crisply in thin DOM overlay)
-    for (const [id, note] of page.notes) {
-      // The corners scale with the note, as its words do, so a note keeps its shape at every zoom.
-      const r = (NOTE_RADIUS * note.width) / DEFAULT_NOTE_SIZE.width
-      const rr = ck.RRectXY(ck.XYWHRect(note.x, note.y, note.width, note.height), r, r)
-      fillPaint.setColor(noteBg)
-      c.drawRRect(rr, fillPaint)
-      const picked = selectedIds.has(id)
-      strokePaint.setColor(picked ? accent : noteBorder)
-      strokePaint.setStrokeWidth((picked ? 2.2 : 1) / camera.zoom)
-      c.drawRRect(rr, strokePaint)
-    }
-
     c.restore()
 
-    // 6. Marquee selection box (screen space)
+    // 4. What sits over them on screen at a fixed size
+    chips = drawTakeStates(kit, {
+      page,
+      words: shown.words,
+      arrivals: shown.arrivals,
+      retryingTakeId: shown.retryingTakeId,
+      canEdit: shown.canEdit,
+    })
+    drawSectionNames(kit, sections, selectedIds)
+    drawPicked(kit, page, sections, selectedIds)
+
     if (gesture.kind === 'marquee') {
       const a = toScreen(camera, gesture.startWorld)
       const b = toScreen(camera, gesture.currentWorld)
       const rect = ck.XYWHRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
-      fillPaint.setColor(accent)
+      fillPaint.setColor(kit.colours.accent)
       fillPaint.setAlphaf(0.1)
       c.drawRect(rect, fillPaint)
       fillPaint.setAlphaf(1)
-      strokePaint.setColor(accent)
+      strokePaint.setColor(kit.colours.accent)
       strokePaint.setStrokeWidth(1.5)
       c.drawRect(rect, strokePaint)
     }
 
+    drawPins(kit, page, shown.openCommentId)
+    drawCursors(kit, shown.presences, pageId)
+
     c.restore()
     surface.flush()
     return true
+  }
+
+  /** The theme's colours, read from its tokens. */
+  function colours(dark: boolean): BoardColours {
+    return {
+      accent: themeColour('--accent', dark ? '#4d6bff' : '#3355ff'),
+      accentText: themeColour('--accent-text', dark ? '#93a7ff' : '#2440e0'),
+      onAccent: themeColour('--on-accent', '#ffffff'),
+      line: themeColour('--line-strong', dark ? '#2c303a' : '#d5d9e2'),
+      surface: themeColour('--surface', dark ? '#16181d' : '#f7f8fb'),
+      card: themeColour('--raised', dark ? '#1d2028' : '#eef0f5'),
+      bg: themeColour('--bg', dark ? '#0e100f' : '#ffffff'),
+      text: themeColour('--text', dark ? '#ecefed' : '#1b1e1c'),
+      muted: themeColour('--text-muted', dark ? '#8f9792' : '#636a66'),
+      noteFill: themeColour('--note-fill', dark ? '#202a52' : '#d3dbff'),
+      noteLine: themeColour('--note-line', dark ? '#3a467a' : '#b7c2ff'),
+      connector: themeColour('--stage-connector', dark ? '#6f7787' : '#959dad'),
+    }
+  }
+
+  /** The chip drawn under a point on screen in the last frame, which a press there runs; null when none. */
+  function chipUnder(point: Point): TakeChip | null {
+    return chipAt(chips, point)
   }
 
   function destroy() {
@@ -369,8 +311,9 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
     strokePaint.delete()
     imgPaint.delete()
     vertexPaint.delete()
+    text.delete()
     gl.delete()
   }
 
-  return { resize, paint, destroy }
+  return { resize, paint, chipUnder, destroy }
 }

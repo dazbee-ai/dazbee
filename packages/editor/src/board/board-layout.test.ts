@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { BoardState, validateBoardChangeSet } from '@dazbee/doc/board-sync'
-import { blankBoardContent, BOARD_SYNC_LIMITS, type BoardContent } from '@dazbee/schema'
+import { blankBoardContent, BOARD_SYNC_LIMITS, type BoardContent, byCodeUnits } from '@dazbee/schema'
 
 import {
   buildCreateSectionChanges,
@@ -11,6 +11,7 @@ import {
   buildMoveChanges,
   buildMoveToPageChanges,
   materializePagesChanges,
+  nextStackOrder,
 } from './board-changes.ts'
 import {
   boardWorldBounds,
@@ -18,8 +19,14 @@ import {
   hitTestBoard,
   itemsInMarquee,
   itemsOnPage,
+  nameScreenSize,
   noteSizeAt,
+  PICKED_NAME_SIZE,
+  SECTION_NAME_SIZE,
   sectionBoxes,
+  sectionNameAt,
+  sectionNameBox,
+  stackOf,
 } from './board-layout.ts'
 
 function sampleBoard(): BoardContent {
@@ -182,6 +189,45 @@ describe('board-layout', () => {
   })
 })
 
+describe('nameScreenSize', () => {
+  it('keeps a section name between 11 and 20 px on screen at 10%, 100% and 400%, growing with zoom between', () => {
+    expect(nameScreenSize(SECTION_NAME_SIZE, 0.1)).toBe(11)
+    expect(nameScreenSize(SECTION_NAME_SIZE, 1)).toBe(16)
+    expect(nameScreenSize(SECTION_NAME_SIZE, 4)).toBe(20)
+    expect(nameScreenSize(SECTION_NAME_SIZE, 0.75)).toBe(12)
+  })
+
+  it('keeps the picked name between 10 and 16 px on screen at 10%, 100% and 400%', () => {
+    expect(nameScreenSize(PICKED_NAME_SIZE, 0.1)).toBe(10)
+    expect(nameScreenSize(PICKED_NAME_SIZE, 1)).toBe(12)
+    expect(nameScreenSize(PICKED_NAME_SIZE, 4)).toBe(16)
+  })
+
+  it('never hides a name, however far out the board is zoomed', () => {
+    expect(nameScreenSize(SECTION_NAME_SIZE, 0.001)).toBeGreaterThan(0)
+    expect(nameScreenSize(PICKED_NAME_SIZE, 0)).toBe(10)
+  })
+})
+
+describe('sectionNameAt', () => {
+  it('finds the section whose name, above it, is under the point, at its clamped size', () => {
+    const page = itemsOnPage(sampleBoard(), 'p1')
+    const sections = sectionBoxes(page)
+    const rect = sections[0]?.rect
+    if (!rect) throw new Error('no section')
+    const camera = { x: 0, y: 0, zoom: 0.1 }
+    const box = sectionNameBox(rect, camera)
+    expect(box.height).toBeCloseTo(11 * 1.3)
+    expect(box.y + box.height).toBeLessThan(rect.y * 0.1)
+    expect(sectionNameAt(sections, camera, { x: box.x + 1, y: box.y + box.height / 2 })).toBe('s1')
+    expect(sectionNameAt(sections, camera, { x: box.x + 1, y: box.y - 2 })).toBeNull()
+    expect(hitTestBoard(page, { x: 0, y: 0 }, { x: box.x + 1, y: box.y + 2 }, camera, sections)).toEqual({
+      kind: 'section',
+      id: 's1',
+    })
+  })
+})
+
 describe('noteSizeAt', () => {
   it('makes a note that shows at the default size on screen at the zoom it is made at', () => {
     expect(noteSizeAt(1)).toEqual(DEFAULT_NOTE_SIZE)
@@ -190,5 +236,32 @@ describe('noteSizeAt', () => {
 
   it('never makes a note larger than the schema keeps', () => {
     expect(noteSizeAt(0.01).width).toBe(2048)
+  })
+})
+
+describe('stackOf', () => {
+  it('stacks pictures and notes by their order across kinds, so a picture added after a note sits over it', () => {
+    const board = sampleBoard()
+    board.refs = {
+      r1: { name: 'Ref', x: 420, y: 220, width: 100, height: 80, order: 'a2', assetId: 'asset-3', pageId: 'p1' },
+    }
+    const page = itemsOnPage(board, 'p1')
+    expect(stackOf(page).map((item) => item.id)).toEqual(['n1', 't1', 'r1'])
+    const camera = { x: 0, y: 0, zoom: 1 }
+    expect(hitTestBoard(page, { x: 450, y: 250 }, { x: 450, y: 250 }, camera, sectionBoxes(page))).toEqual({
+      kind: 'ref',
+      id: 'r1',
+    })
+  })
+})
+
+describe('nextStackOrder', () => {
+  it('puts a new picture after an older note, so it stacks on top of it', () => {
+    const board = sampleBoard()
+    board.notes = { n9: { x: 400, y: 200, width: 180, height: 140, order: 'a5', text: 'Old', pageId: 'p1' } }
+    const order = nextStackOrder(board)
+    expect(byCodeUnits(order, 'a5')).toBe(1)
+    board.refs = { r1: { name: 'Ref', x: 0, y: 0, width: 10, height: 10, order, assetId: 'asset-3', pageId: 'p1' } }
+    expect(stackOf(itemsOnPage(board, 'p1')).at(-1)?.id).toBe('r1')
   })
 })

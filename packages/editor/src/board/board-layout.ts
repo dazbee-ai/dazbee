@@ -34,6 +34,13 @@ export interface BoardSectionBox {
   childIds: string[]
 }
 
+/** A name's size: its size in world units, and the smallest and largest it is drawn on screen, in pixels. */
+export interface NameSize {
+  world: number
+  min: number
+  max: number
+}
+
 export interface PageItems {
   pageId: BoardPageId
   sections: [string, BoardSection][]
@@ -50,6 +57,14 @@ export const BOARD_SECTION_BOTTOM_PAD = 56
 export const COMMENT_PIN_RADIUS = 16
 export const DEFAULT_EMPTY_SECTION = { width: 420, height: 320 }
 export const DEFAULT_NOTE_SIZE = { width: 220, height: 180 }
+/** A section's name, above it. */
+export const SECTION_NAME_SIZE: NameSize = { world: 16, min: 11, max: 20 }
+/** The picked item's name, above it in the accent colour. */
+export const PICKED_NAME_SIZE: NameSize = { world: 12, min: 10, max: 16 }
+/** A name's line height, in multiples of its size. */
+export const NAME_LINE = 1.3
+/** The room between a name and the top of its item, in screen pixels. */
+export const NAME_GAP = 6
 /** The largest a note may be stored, in world units (the schema's limit). */
 const MAX_NOTE_SIDE = 2048
 
@@ -64,6 +79,30 @@ export function noteSizeAt(zoom: number): { width: number; height: number } {
     width: Math.round(DEFAULT_NOTE_SIZE.width * scale),
     height: Math.round(DEFAULT_NOTE_SIZE.height * scale),
   }
+}
+
+/** A name's size on screen at `zoom`: its world size times the zoom, kept between its smallest and largest, so it never hides. */
+export function nameScreenSize(size: NameSize, zoom: number): number {
+  return Math.min(size.max, Math.max(size.min, size.world * zoom))
+}
+
+/** Where a section's name sits on screen: one line at its screen size above the section, as wide as the section. */
+export function sectionNameBox(rect: Rect, camera: Camera): Rect {
+  const height = nameScreenSize(SECTION_NAME_SIZE, camera.zoom) * NAME_LINE
+  const tl = toScreen(camera, { x: rect.x, y: rect.y })
+  return { x: tl.x, y: tl.y - NAME_GAP - height, width: rect.width * camera.zoom, height }
+}
+
+/** The section whose name is under a point on screen, the topmost first; null when none. */
+export function sectionNameAt(sections: readonly BoardSectionBox[], camera: Camera, screen: Point): string | null {
+  for (let i = sections.length - 1; i >= 0; i -= 1) {
+    const sec = sections[i]
+    if (!sec) continue
+    const box = sectionNameBox(sec.rect, camera)
+    if (screen.x >= box.x && screen.x <= box.x + box.width && screen.y >= box.y && screen.y <= box.y + box.height)
+      return sec.id
+  }
+  return null
 }
 
 /** Resolves an item's effective page id, falling back to the Board's first page for legacy records. */
@@ -92,6 +131,25 @@ export function itemsOnPage(content: BoardContent, pageId: BoardPageId): PageIte
 }
 
 /** Computes padded bounding rectangles for every section on `pageId`. */
+/** One picture or note of a page, with its kind. */
+export type StackedItem =
+  | { kind: 'take'; id: string; value: BoardTake }
+  | { kind: 'ref'; id: string; value: BoardRef }
+  | { kind: 'note'; id: string; value: BoardNote }
+
+/**
+ * A page's pictures and notes in their stacking order, bottom first: by their order across kinds,
+ * so an item added later sits over the ones before it; hit-testing walks it from the top.
+ */
+export function stackOf(page: PageItems): StackedItem[] {
+  const items: StackedItem[] = [
+    ...page.takes.map(([id, value]) => ({ kind: 'take' as const, id, value })),
+    ...page.refs.map(([id, value]) => ({ kind: 'ref' as const, id, value })),
+    ...page.notes.map(([id, value]) => ({ kind: 'note' as const, id, value })),
+  ]
+  return items.sort((a, b) => byCodeUnits(a.value.order, b.value.order) || byCodeUnits(a.id, b.id))
+}
+
 export function sectionBoxes(page: PageItems): BoardSectionBox[] {
   const boxes: BoardSectionBox[] = []
   let emptyIndex = 0
@@ -176,7 +234,10 @@ export function boardWorldBounds(page: PageItems, sections = sectionBoxes(page))
 }
 
 /** Maps each connectable item id (take, ref, note, section) on `page` to its world rect. */
-export function connectableWorldBoxes(page: PageItems, sections = sectionBoxes(page)): Map<string, Rect> {
+export function connectableWorldBoxes(
+  page: PageItems,
+  sections: readonly BoardSectionBox[] = sectionBoxes(page),
+): Map<string, Rect> {
   const map = new Map<string, Rect>()
   for (const s of sections) map.set(s.id, s.rect)
   for (const [id, take] of page.takes) map.set(id, { x: take.x, y: take.y, width: take.width, height: take.height })
@@ -186,7 +247,11 @@ export function connectableWorldBoxes(page: PageItems, sections = sectionBoxes(p
 }
 
 /** Computes screen-space connector curves for all connectors on `page` whose endpoints exist. */
-export function boardConnectorsShown(page: PageItems, camera: Camera, sections = sectionBoxes(page)): ShownConnector[] {
+export function boardConnectorsShown(
+  page: PageItems,
+  camera: Camera,
+  sections: readonly BoardSectionBox[] = sectionBoxes(page),
+): ShownConnector[] {
   if (page.connectors.length === 0) return []
   const world = connectableWorldBoxes(page, sections)
   const screenBox = (rect: Rect): Rect => {
@@ -203,7 +268,7 @@ export function boardConnectorsShown(page: PageItems, camera: Camera, sections =
   return shown
 }
 
-/** Hit-tests the Board in top-to-bottom paint order: comment pins → notes → takes/refs → connectors → sections. */
+/** Hit-tests the Board in top-to-bottom paint order: comment pins → section names → notes → takes/refs → connectors → sections. */
 export function hitTestBoard(
   page: PageItems,
   worldPoint: Point,
@@ -225,19 +290,13 @@ export function hitTestBoard(
     }
   }
 
-  for (let i = page.notes.length - 1; i >= 0; i -= 1) {
-    const entry = page.notes[i]
-    if (entry && hitRect(entry[1])) return { kind: 'note', id: entry[0] }
-  }
+  const named = sectionNameAt(sections, camera, screenPoint)
+  if (named) return { kind: 'section', id: named }
 
-  const cards: { kind: 'take' | 'ref'; id: string; order: string; rect: Rect }[] = [
-    ...page.takes.map(([id, take]) => ({ kind: 'take' as const, id, order: take.order, rect: take })),
-    ...page.refs.map(([id, ref]) => ({ kind: 'ref' as const, id, order: ref.order, rect: ref })),
-  ].sort((a, b) => byCodeUnits(a.order, b.order) || byCodeUnits(a.id, b.id))
-
-  for (let i = cards.length - 1; i >= 0; i -= 1) {
-    const card = cards[i]
-    if (card && hitRect(card.rect)) return { kind: card.kind, id: card.id }
+  const stack = stackOf(page)
+  for (let i = stack.length - 1; i >= 0; i -= 1) {
+    const item = stack[i]
+    if (item && hitRect(item.value)) return { kind: item.kind, id: item.id }
   }
 
   const conn = connectorAt(boardConnectorsShown(page, camera, sections), screenPoint)

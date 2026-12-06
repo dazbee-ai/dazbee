@@ -9,9 +9,11 @@ export {
   materializePagesChanges,
   movableTargets,
   nextBoardOrder,
+  nextStackOrder,
   orderForMove,
 } from './board-changes.ts'
 export { createBoardPainter } from './board-draw.ts'
+export { noteInk } from './board-text.ts'
 export {
   type BoardEngine,
   type BoardEngineOptions,
@@ -46,4 +48,6 @@ export {
   type PageItems,
   pageOfItem,
   sectionBoxes,
+  sectionNameAt,
+  sectionNameBox,
 } from './board-layout.ts'

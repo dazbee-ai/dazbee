@@ -44,7 +44,7 @@ export function BrandNaming({
             autoComplete="organization"
             className={cn(
               'w-full min-w-0 rounded-row border border-line text-text outline-none transition-colors duration-[var(--chrome-fast)] hover:border-line-strong focus:border-accent',
-              hero ? 'h-11 rounded-[0.75rem] bg-surface px-4 text-card' : 'h-9 bg-bg px-3 text-body',
+              hero ? 'h-11 rounded-[0.75rem] bg-surface px-4 text-body' : 'h-9 bg-bg px-3 text-body',
             )}
           />
         </label>

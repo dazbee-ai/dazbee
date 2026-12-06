@@ -36,7 +36,7 @@ export function BriefComposer({
         <Prompt template={t.home.prompt} word={t.home.promptToday} />
       </h1>
       {/* A gradient edge: the gradient behind, the composer inset by its width. */}
-      <div className="ai-edge relative mx-auto mt-6 max-w-3xl rounded-[1.375rem] p-[0.09375rem] shadow-[0_24px_60px_-28px_rgb(255_72_176/0.55)] md:mt-7">
+      <div className="ai-edge relative mx-auto mt-6 max-w-3xl rounded-[1.375rem] p-[0.09375rem] shadow-[0_24px_60px_-28px_color-mix(in_srgb,var(--ai-1)_55%,transparent)] md:mt-7">
         <BriefForm
           workspaceId={workspaceId}
           brandId={brandId}

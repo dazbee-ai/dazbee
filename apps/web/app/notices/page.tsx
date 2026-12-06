@@ -30,7 +30,7 @@ export default async function NoticesPage() {
         </Link>
         <header className="flex flex-col gap-2">
           <h1 className="font-display text-title font-bold tracking-tight md:leading-tight">{words.title}</h1>
-          <p className="text-card text-muted">{words.line}</p>
+          <p className="text-body text-muted">{words.line}</p>
         </header>
         {SET_NOTICES.map((notice, i) => (
           <section

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 
 import { buttonStyles } from '@/components/ui/button.tsx'
+import { Field } from '@/components/ui/field.tsx'
 import { PlusIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
 
@@ -47,7 +48,7 @@ export function NewBrandCard({
       <label htmlFor="new-brand-name" className="text-label font-semibold">
         {words.start}
       </label>
-      <input
+      <Field
         ref={field}
         id="new-brand-name"
         name="start"
@@ -58,16 +59,11 @@ export function NewBrandCard({
         value={start}
         onChange={(e) => setStart(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        className="h-10 min-w-0 rounded-row border border-line bg-bg px-3 text-card outline-none hover:border-line-strong focus:border-accent"
       />
       <BrandNaming start={start} words={words} />
       <div className="flex items-center gap-2">
         <Create label={words.create} />
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className={cn(buttonStyles({ variant: 'ghost' }), 'h-9 px-3')}
-        >
+        <button type="button" onClick={() => setOpen(false)} className={buttonStyles({ variant: 'ghost' })}>
           {words.cancel}
         </button>
       </div>

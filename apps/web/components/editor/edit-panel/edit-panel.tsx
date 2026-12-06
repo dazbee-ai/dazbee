@@ -294,7 +294,7 @@ export function PanelFrame({
           ref={heading}
           id="edit-panel-title"
           title={titleCut ? title : undefined}
-          className="line-clamp-2 min-w-0 flex-1 font-display text-card leading-[1.3] font-bold tracking-tight break-words"
+          className="line-clamp-2 min-w-0 flex-1 font-display text-body leading-[1.3] font-bold tracking-tight break-words"
         >
           {title}
         </h2>

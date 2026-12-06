@@ -25,6 +25,7 @@ export function ThemeSwitch() {
 
   return (
     <SegmentedControl
+      look="track"
       label={t.label}
       options={THEMES}
       value={pick}

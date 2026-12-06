@@ -448,7 +448,7 @@ export function BriefForm({
           >
             <div className="flex items-center gap-2 px-1">
               <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                <span className="shrink-0 font-display text-card font-bold">{h.brandKit}</span>
+                <span className="shrink-0 font-display text-body font-bold">{h.brandKit}</span>
                 <span className="truncate text-tiny font-medium text-muted">{brandName}</span>
               </span>
               <button

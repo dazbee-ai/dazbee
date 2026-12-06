@@ -196,7 +196,7 @@ export function ConnectAgent({
           <bdi data-testid="connect-client">{shownName(clientName)}</bdi>
           {wantsAfter}
         </h1>
-        <p className="text-card text-text [overflow-wrap:anywhere]">
+        <p className="text-body text-text [overflow-wrap:anywhere]">
           {backBefore}
           <bdi dir="ltr" title={redirectHost} data-testid="connect-host" className="font-mono font-bold">
             {shownHost(redirectHost)}

@@ -82,7 +82,7 @@ export function ShortcutsButton({ className }: { className: string }) {
       >
         <div className="flex max-h-[inherit] flex-col">
           <div className="flex h-14 shrink-0 items-center gap-2 ps-6 pe-3">
-            <h2 id="shortcuts-title" className="flex-1 font-display text-card font-bold tracking-tight">
+            <h2 id="shortcuts-title" className="flex-1 font-display text-body font-bold tracking-tight">
               {t.title}
             </h2>
             <button

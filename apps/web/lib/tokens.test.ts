@@ -346,3 +346,14 @@ describe('a lit row', () => {
     }
   })
 })
+
+describe('token names', () => {
+  it('gives no text size the name of a colour, so a text- class means one of them only', () => {
+    const sizeBlock = css.slice(css.indexOf('@theme static'))
+    const sizes = [...sizeBlock.matchAll(/^\s*--text-([a-z0-9-]+):/gm)]
+      .map((m) => m[1] ?? '')
+      .filter((name) => !name.includes('--'))
+    const colours = new Set([...css.matchAll(/^\s*--color-([a-z0-9-]+):/gm)].map((m) => m[1]))
+    expect(sizes.filter((name) => colours.has(name))).toEqual([])
+  })
+})

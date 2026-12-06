@@ -9,7 +9,6 @@ export const TEXT_SIZES = [
   'label',
   'small',
   'body',
-  'card',
   'lead',
   'heading',
   'heading-lg',

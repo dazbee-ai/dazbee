@@ -298,7 +298,7 @@ export function QuickActions({ editor, tray }: { editor: Editor | null; tray: Tr
               setActive(0)
             }}
             onKeyDown={onKey}
-            className="h-full min-w-0 flex-1 bg-transparent text-card outline-none placeholder:text-subtle focus-visible:outline-none! [&::-webkit-search-cancel-button]:hidden"
+            className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-subtle focus-visible:outline-none! [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
         <div

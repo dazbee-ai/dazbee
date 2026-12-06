@@ -131,7 +131,7 @@ export function DeleteAccount({
                 value={typed}
                 onChange={(event) => setTyped(event.target.value)}
                 maxLength={320}
-                className="h-11 min-w-0 rounded-row border border-line bg-bg px-3 text-card outline-none hover:border-line-strong focus:border-accent"
+                className="h-11 min-w-0 rounded-row border border-line bg-bg px-3 text-body outline-none hover:border-line-strong focus:border-accent"
               />
               <div className="flex flex-wrap items-center gap-2">
                 <button

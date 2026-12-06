@@ -39,7 +39,7 @@ export function PanelHeader({
       <h2
         id={PANEL_HEADER_ID}
         title={name}
-        className="min-w-0 flex-1 truncate font-display text-card leading-[1.3] font-bold tracking-tight"
+        className="min-w-0 flex-1 truncate font-display text-body leading-[1.3] font-bold tracking-tight"
       >
         {name}
       </h2>

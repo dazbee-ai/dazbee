@@ -21,7 +21,7 @@ import {
   useAmount,
 } from '@/components/pilot/ai-form.tsx'
 import { Note } from '@/components/settings/note.tsx'
-import { SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -83,7 +83,7 @@ export function AiRange({
       {Object.entries(keep).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <div role="group" aria-label={w.presets} className={cn(SEGMENTS, 'self-end')}>
+      <div role="group" aria-label={w.presets} className="flex flex-wrap items-center gap-1.5">
         {PRESETS.map((days) => {
           const start = daysBefore(today, days - 1)
           return (
@@ -91,7 +91,10 @@ export function AiRange({
               key={days}
               href={`?${new URLSearchParams({ ...keep, from: start, to: today })}`}
               aria-current={from === start && to === today ? 'true' : undefined}
-              className={cn(SEGMENT, 'flex items-center aria-[current=true]:bg-chip aria-[current=true]:text-text')}
+              className={cn(
+                'inline-flex h-8 items-center rounded-full border border-line bg-card px-3 text-[0.8125rem] whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hovered:bg-hover aria-[current=true]:border-text aria-[current=true]:bg-text aria-[current=true]:font-medium aria-[current=true]:text-bg',
+                FOCUS_RING,
+              )}
             >
               {format(w.last, { days })}
             </Link>

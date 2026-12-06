@@ -22,8 +22,7 @@ import { type BrandSummary, type MemberRole, roleWrites } from '@dazbee/schema'
 import { allow, type ConnectAnswer, deny } from '@/app/agents/connect/actions.ts'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { WarningCircleIcon } from '@/components/ui/icons.tsx'
-import { SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
-import { Mascot } from '@/components/ui/mascot.tsx'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
 import { offersChoice, Select } from '@/components/ui/select.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -165,6 +164,7 @@ export function ConnectAgent({
   const refused = busy || !shown ? null : answer?.error
   const [wantsBefore, wantsAfter] = around(words.wants, 'client')
   const [backBefore, backAfter] = around(words.sendsBack, 'host')
+  const initial = (workspace.name.trim()[0] ?? 'W').toUpperCase()
   return (
     // Sent from the submit event rather than as the form's action, since React resets a form after its action, and
     // the reset would put the brands and access chosen back to where they started.
@@ -179,31 +179,36 @@ export function ConnectAgent({
       }}
       aria-labelledby={`${ids}-title`}
       data-testid="connect-agent"
-      className="flex w-full max-w-[30rem] flex-col gap-6 rounded-[1.25rem] surface-frost p-6 sm:p-8"
+      className="flex w-full max-w-[28.75rem] flex-col gap-4 rounded-[1.25rem] border border-line bg-card p-6 sm:p-7"
     >
       <input type="hidden" name="request" value={request} />
       <input type="hidden" name="workspace" value={workspace.id} />
       <input type="hidden" name="brands" value={pick.all ? 'all' : 'chosen'} />
       {!pick.all && pick.ticked.map((id) => <input key={id} type="hidden" name="brand" value={id} />)}
       <input type="hidden" name="access" value={writes ? access : 'view'} />
-      <header className="flex flex-col items-center gap-3 text-center">
-        <Mascot pose="hello" size={88} />
-        <h1
-          id={`${ids}-title`}
-          className="line-clamp-4 overflow-hidden font-display text-[1.625rem] leading-tight font-extrabold tracking-[-0.01em] text-balance [overflow-wrap:anywhere]"
-        >
-          {wantsBefore}
-          <bdi data-testid="connect-client">{shownName(clientName)}</bdi>
-          {wantsAfter}
-        </h1>
-        <p className="text-body text-text [overflow-wrap:anywhere]">
-          {backBefore}
-          <bdi dir="ltr" title={redirectHost} data-testid="connect-host" className="font-mono font-bold">
-            {shownHost(redirectHost)}
-          </bdi>
-          {backAfter}
-        </p>
+      <header className="flex items-center gap-3">
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-text">
+          <AgentGlyph />
+        </span>
+        <div className="min-w-0">
+          <h1
+            id={`${ids}-title`}
+            className="line-clamp-3 overflow-hidden text-[1.125rem] leading-snug font-semibold text-text [overflow-wrap:anywhere]"
+          >
+            {wantsBefore}
+            <bdi data-testid="connect-client">{shownName(clientName)}</bdi>
+            {wantsAfter}
+          </h1>
+          <p className="font-mono text-caption text-muted [overflow-wrap:anywhere]">
+            {backBefore}
+            <bdi dir="ltr" title={redirectHost} data-testid="connect-host">
+              {shownHost(redirectHost)}
+            </bdi>
+            {backAfter}
+          </p>
+        </div>
       </header>
+      <div className="my-0.5 h-px bg-line" />
       <Part label={words.workspace} labelId={`${ids}-workspace`}>
         {offersChoice(workspaces) ? (
           <Select
@@ -216,20 +221,26 @@ export function ConnectAgent({
               setWorkspaceId(id)
               setPick(EVERY_BRAND)
             }}
-            className="h-10 w-full bg-well px-3 text-small"
+            className="h-9.5 w-full rounded-[0.625rem] border-line bg-card px-3 text-body"
             testId="connect-workspace"
           />
         ) : (
-          <p className="text-small text-text [overflow-wrap:anywhere]">{workspace.name}</p>
+          <div className="flex h-9.5 items-center gap-2 rounded-[0.625rem] border border-line bg-card px-3 text-body text-text">
+            <span
+              aria-hidden
+              className="grid size-5.5 shrink-0 place-items-center rounded-[0.375rem] bg-text text-[0.6875rem] font-bold text-bg"
+            >
+              {initial}
+            </span>
+            <span className="min-w-0 truncate">{workspace.name}</span>
+          </div>
         )}
       </Part>
-      <Part label={t.settings.brands.label} labelId={`${ids}-brands`}>
-        {workspace.brands.length > 0 ? (
+      {workspace.brands.length > 0 && (
+        <Part label={t.settings.brands.label} labelId={`${ids}-brands`}>
           <BrandsChoice brands={workspace.brands} pick={pick} onPick={changed(setPick)} />
-        ) : (
-          <p className="text-small text-text">{t.settings.brands.all}</p>
-        )}
-      </Part>
+        </Part>
+      )}
       <Part label={words.access} labelId={`${ids}-access`}>
         {writes ? (
           <>
@@ -239,15 +250,22 @@ export function ConnectAgent({
               value={access}
               onPick={changed(setAccess)}
               testId="connect-access"
-              className={cn(SEGMENTS, 'self-start')}
+              className="grid grid-cols-2 gap-0.5 rounded-xl bg-surface p-0.75"
             >
               {ACCESSES.map((each) => (
-                <Radio key={each} value={each} className={cn(SEGMENT, 'h-9 px-3')}>
+                <Radio
+                  key={each}
+                  value={each}
+                  className={cn(
+                    'flex h-8 cursor-pointer items-center justify-center rounded-[0.5625rem] px-3 text-body font-medium text-muted transition-colors duration-[var(--chrome-fast)] hovered:text-text aria-checked:bg-card aria-checked:text-text aria-checked:ring-1 aria-checked:ring-line',
+                    FOCUS_RING,
+                  )}
+                >
                   {words[each]}
                 </Radio>
               ))}
             </RadioGroup>
-            <p className="text-label text-muted">{words.accessHints[access]}</p>
+            <p className="text-caption text-muted">{words.accessHints[access]}</p>
           </>
         ) : (
           <p data-testid="connect-view-only" className="text-small text-text">
@@ -265,14 +283,14 @@ export function ConnectAgent({
           <span className="min-w-0">{refused}</span>
         </p>
       )}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button
           type="submit"
           name="answer"
           value="deny"
           disabled={busy || !loaded}
           data-testid="connect-deny"
-          className={cn(buttonStyles({ variant: 'ghost', size: 'lg' }), 'h-11 px-6')}
+          className={cn(buttonStyles({ variant: 'secondary', size: 'lg' }), 'h-10 px-4')}
         >
           {busy && pressed === 'deny' ? words.denying : words.deny}
         </button>
@@ -282,7 +300,7 @@ export function ConnectAgent({
           value="allow"
           disabled={busy || !armed}
           data-testid="connect-allow"
-          className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), 'h-11 px-7 font-semibold')}
+          className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), 'h-10 px-4')}
         >
           {busy && pressed === 'allow' ? words.allowing : words.allow}
         </button>
@@ -294,11 +312,30 @@ export function ConnectAgent({
 /** One part of the form: its label over what it holds. */
 function Part({ label, labelId, children }: { label: string; labelId: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={labelId} className="flex flex-col gap-2">
-      <h2 id={labelId} className="text-label text-muted">
+    <section aria-labelledby={labelId} className="flex flex-col gap-1.5">
+      <h2 id={labelId} className="text-caption text-muted">
         {label}
       </h2>
       {children}
     </section>
+  )
+}
+
+/** Minimal agent glyph matching the Connect an agent Studio card. */
+function AgentGlyph() {
+  return (
+    <svg
+      width="22"
+      height="22"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M9 3h6 M12 3v3 M5 8h14v11H5z M9 13h.01 M15 13h.01 M9 16.5h6" />
+    </svg>
   )
 }

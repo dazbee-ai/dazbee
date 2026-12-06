@@ -7,6 +7,9 @@ import { cache } from 'react'
 import { z } from 'zod'
 
 import {
+  type AddAssetFromUrl,
+  type AddBundledAsset,
+  type AddStockPhoto,
   ApiError,
   AssetInUse,
   AssetLink,
@@ -39,6 +42,8 @@ import {
   SignInLink,
   type SignInRefusal,
   SignInRefused,
+  StockResults,
+  type StockSearch,
   StoredBrandKit,
   SyncToken,
   TemplateSummary,
@@ -405,6 +410,36 @@ export async function deleteAsset(workspaceId: string, brandId: string, assetId:
     throw e
   }
 }
+
+/** Fetches an image from an external https URL into the brand's asset library. */
+export const addAssetFromUrl = (workspaceId: string, brandId: string, input: AddAssetFromUrl) =>
+  call(AssetSummary, `${brandRoot(workspaceId, brandId)}/assets/from-url`, { method: 'POST', body: input })
+
+/** Copies a bundled graphic file from storage into the brand's asset library. */
+export const addBundledAsset = (workspaceId: string, brandId: string, input: AddBundledAsset) =>
+  call(AssetSummary, `${brandRoot(workspaceId, brandId)}/assets/from-bundle`, { method: 'POST', body: input })
+
+/** A signed URL to a bundled graphic file in storage, or null when storage doesn't hold it. */
+export async function bundledLink(workspaceId: string, sha256: string) {
+  try {
+    return await call(SignedLink, `${workspaceRoot(workspaceId)}/bundled/${encodeURIComponent(sha256)}`)
+  } catch (e) {
+    if (e instanceof ApiFailure && e.status === 404) return null
+    throw e
+  }
+}
+
+/** Searches the stock photo library (Pixabay). */
+export function searchStockPhotos(workspaceId: string, input: StockSearch) {
+  const params = new URLSearchParams({ q: input.q })
+  if (input.orientation) params.set('orientation', input.orientation)
+  if (input.colour) params.set('colour', input.colour)
+  return call(StockResults, `${workspaceRoot(workspaceId)}/stock/photos?${params}`)
+}
+
+/** Saves a stock photo into the brand's asset library. */
+export const addStockPhoto = (workspaceId: string, brandId: string, input: AddStockPhoto) =>
+  call(AssetSummary, `${brandRoot(workspaceId, brandId)}/assets/from-stock`, { method: 'POST', body: input })
 
 /**
  * The fonts a brand picks from: Google Fonts copied into our storage and the brand's uploads; only the families

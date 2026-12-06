@@ -7,7 +7,7 @@ import type { CanvasKit } from '@dazbee/canvaskit'
 import { loadCanvasKit } from '@dazbee/renderer/node'
 import { svgToLayers } from '@dazbee/svg'
 
-import { iconSvg } from './icon-svg.ts'
+import { iconRawSvg, iconSvg } from './icon-svg.ts'
 import type { IconIndex } from './search.ts'
 import { ICON_SET_IDS, ICON_SETS } from './sets.ts'
 
@@ -62,5 +62,15 @@ describe('iconSvg', () => {
 
   it('refuses a style the set doesn’t draw the icon in', () => {
     expect(() => iconSvg(ck, 'tabler', 'star', 'bold', { colour: '#000000FF', size: 24 })).toThrow()
+  })
+
+  it('draws iconRawSvg without CanvasKit for both line and filled styles', () => {
+    const line = iconRawSvg('tabler', 'shopping-cart', 'outline', '#112233')
+    expect(line).toContain('viewBox="0 0 24 24"')
+    expect(line).toContain('stroke="#112233"')
+    const filled = iconRawSvg('phosphor', 'star', 'duotone', '#aa0000')
+    expect(filled).toContain('viewBox="0 0 256 256"')
+    expect(filled).toContain('fill="#aa0000"')
+    expect(filled).toContain('opacity="0.2"')
   })
 })

@@ -1,10 +1,11 @@
 // Bundled files, against Postgres and storage from Docker Compose (`docker compose up -d --wait`).
 import { describe, expect, it } from 'vitest'
 
+import { SignedLink } from '@dazbee/schema'
 import { originalKey } from '@dazbee/storage'
 
 import { bundledKey } from '../storage-keys.ts'
-import { brand, db, run, sibling, storage, workspace } from '../test-api.ts'
+import { brand, call, db, run, sibling, storage, workspace } from '../test-api.ts'
 import { png, sha256 } from '../test-files.ts'
 import { findAsset, InvalidUpload } from './assets.ts'
 import { addBundledAsset, NotBundled, type ReadBundled, storeBundled } from './bundled.ts'
@@ -100,5 +101,18 @@ describe('storeBundled', () => {
     expect(asked).toEqual([2])
     const more = [...files, file('c')]
     expect(await storeBundled(storage, more, source(more).read)).toEqual({ stored: 1, already: 2 })
+  })
+})
+
+describe('GET /bundled/:sha256', () => {
+  it('returns a signed link for a stored bundled file, 404 when missing and 400 for a bad hash', async () => {
+    const { sha256: sha, bytes } = file('preview')
+    await storage.put(bundledKey(sha), bytes, 'image/png')
+    const ok = await call('a', 'GET', `/bundled/${sha}`)
+    expect(ok.status).toBe(200)
+    const link = SignedLink.parse(ok.json)
+    expect(new Uint8Array(await (await fetch(link.url)).arrayBuffer())).toEqual(bytes)
+    expect((await call('a', 'GET', `/bundled/${'0'.repeat(64)}`)).status).toBe(404)
+    expect((await call('a', 'GET', '/bundled/not-a-hash')).status).toBe(400)
   })
 })

@@ -48,7 +48,6 @@ export function useFlyoutNote(text: string | null) {
 export function FlyoutCard({
   flyout,
   title: flyoutTitle,
-  brandName,
   flyouts,
   chrome,
   phone,
@@ -58,7 +57,6 @@ export function FlyoutCard({
 }: {
   flyout: Flyout | null
   title: (id: Flyout) => string
-  brandName: string
   flyouts: Partial<Record<Flyout, ReactNode>> | undefined
   chrome: Transition
   phone: boolean
@@ -140,12 +138,12 @@ export function FlyoutCard({
             <h2 className="min-w-0 flex-1 truncate font-display text-[0.9375rem] font-semibold tracking-tight">
               {flyoutTitle(flyout)}
             </h2>
-            {(note ?? (flyout === 'assets' || flyout === 'brand' ? brandName : null)) && (
+            {note && (
               <span
                 data-testid="flyout-note"
                 className="min-w-0 max-w-[55%] truncate font-mono text-[0.65625rem] font-medium text-muted"
               >
-                {note ?? brandName}
+                {note}
               </span>
             )}
             <button

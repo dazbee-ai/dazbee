@@ -60,12 +60,12 @@ export function PanelTabs<Id extends string>({
             tabIndex={on ? 0 : -1}
             onClick={() => onShow(id)}
             className={cn(
-              'flex h-8.5 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[0.625rem] px-1.5 text-small whitespace-nowrap transition-colors duration-[var(--chrome-fast)]',
+              'flex h-8.5 min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 rounded-[0.625rem] px-2 text-caption whitespace-nowrap transition-colors duration-[var(--chrome-fast)]',
               FOCUS_RING,
               on ? 'bg-bg font-medium text-text shadow-[0_0_0_1px_var(--line)]' : 'text-muted hover:text-text',
             )}
           >
-            {Glyph && <Glyph size={14} aria-hidden className="shrink-0" />}
+            {Glyph && <Glyph size={13} aria-hidden className="shrink-0" />}
             <span className="truncate">{name}</span>
           </button>
         )

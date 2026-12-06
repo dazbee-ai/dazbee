@@ -138,23 +138,51 @@ Board.
 
 ### Board
 
-- [Board, light](04-board/board-light.png) ([HTML](04-board/board-light.html))
-- [Board, dark](04-board/board-dark.png) ([HTML](04-board/board-dark.html))
+The Board is a brand's moodboard (spec #428). Everything on the board is drawn on the canvas; only the settings bar, menus, panels and the prompt are HTML.
 
-**Board: choices I made that the brief didn't cover**
+- [Board, the moodboard, nothing picked, light](04-board/mood-board-light.png) ([HTML](04-board/mood-board-light.html))
+- [Board, the moodboard, nothing picked, dark](04-board/mood-board-dark.png) ([HTML](04-board/mood-board-dark.html))
+- [Board, a sticky note picked, light](04-board/mood-sticky-picked-light.png) ([HTML](04-board/mood-sticky-picked-light.html))
+- [Board, a sticky note picked, dark](04-board/mood-sticky-picked-dark.png) ([HTML](04-board/mood-sticky-picked-dark.html))
+- [Board, text being typed, light](04-board/mood-text-picked-light.png) ([HTML](04-board/mood-text-picked-light.html))
+- [Board, text being typed, dark](04-board/mood-text-picked-dark.png) ([HTML](04-board/mood-text-picked-dark.html))
+- [Board, a colour swatch picked, light](04-board/mood-swatch-picked-light.png) ([HTML](04-board/mood-swatch-picked-light.html))
+- [Board, a colour swatch picked, dark](04-board/mood-swatch-picked-dark.png) ([HTML](04-board/mood-swatch-picked-dark.html))
+- [Board, a link card picked, light](04-board/mood-link-picked-light.png) ([HTML](04-board/mood-link-picked-light.html))
+- [Board, a link card picked, dark](04-board/mood-link-picked-dark.png) ([HTML](04-board/mood-link-picked-dark.html))
+- [Board, a section picked, light](04-board/mood-section-picked-light.png) ([HTML](04-board/mood-section-picked-light.html))
+- [Board, a section picked, dark](04-board/mood-section-picked-dark.png) ([HTML](04-board/mood-section-picked-dark.html))
+- [Board, a connector picked, light](04-board/mood-connector-picked-light.png) ([HTML](04-board/mood-connector-picked-light.html))
+- [Board, a connector picked, dark](04-board/mood-connector-picked-dark.png) ([HTML](04-board/mood-connector-picked-dark.html))
+- [Board, a picture picked, light](04-board/mood-picture-picked-light.png) ([HTML](04-board/mood-picture-picked-light.html))
+- [Board, a picture picked, dark](04-board/mood-picture-picked-dark.png) ([HTML](04-board/mood-picture-picked-dark.html))
+- [Board, an AI picture picked, light](04-board/mood-take-picked-light.png) ([HTML](04-board/mood-take-picked-light.html))
+- [Board, an AI picture picked, dark](04-board/mood-take-picked-dark.png) ([HTML](04-board/mood-take-picked-dark.html))
+- [Board, three pictures picked, light](04-board/mood-multi-picked-light.png) ([HTML](04-board/mood-multi-picked-light.html))
+- [Board, three pictures picked, dark](04-board/mood-multi-picked-dark.png) ([HTML](04-board/mood-multi-picked-dark.html))
+- [Board, the right-click menu, light](04-board/mood-menu-light.png) ([HTML](04-board/mood-menu-light.html))
+- [Board, the right-click menu, dark](04-board/mood-menu-dark.png) ([HTML](04-board/mood-menu-dark.html))
+- [Board, Add picture, Stock tab, light](04-board/mood-add-picture-light.png) ([HTML](04-board/mood-add-picture-light.html))
+- [Board, Add picture, Stock tab, dark](04-board/mood-add-picture-dark.png) ([HTML](04-board/mood-add-picture-dark.html))
+- [Board, zoomed out to 42%, light](04-board/mood-zoom-out-light.png) ([HTML](04-board/mood-zoom-out-light.html))
+- [Board, zoomed out to 42%, dark](04-board/mood-zoom-out-dark.png) ([HTML](04-board/mood-zoom-out-dark.html))
+- [Board, zoomed in to 220%, light](04-board/mood-zoom-in-light.png) ([HTML](04-board/mood-zoom-in-light.html))
+- [Board, zoomed in to 220%, dark](04-board/mood-zoom-in-dark.png) ([HTML](04-board/mood-zoom-in-dark.html))
 
-1. The sidebar is folded to the rail here, so the canvas gets the room. It opens to the full sidebar.
-2. A section is a white card (radius 20, like the settings sheet) with its name and round details above it. The round's brief sits inside the top.
-3. A new round always lands as a new section below the last one. The prompt says so.
-4. Sticky notes use the pale selection blue, so there's still only one accent.
-5. Failed is grey and ink, not red, and has Try again.
-6. Waiting is a dashed empty frame. Arriving fills in top-down with a percentage.
-7. Version stack: sheets behind the picture and a v3 badge. Versions open from the action bar.
-8. When a take is selected, its grey label turns blue instead of adding a size pill. The action bar sits under the take.
-9. A take that was made editable shows an Open design chip.
-10. Both live cursors are ink with name pills, as Ravi is on Home. Who's here shows as avatars, top right.
-11. Tools down the left: Move, Hand, Sticky note, Section, Connector, Reference picture, Comment.
-12. No cost is shown anywhere. The sidebar shows this month's usage as a meter.
+**Board: the choices behind these screens**
+
+1. Seven kinds of item: picture, sticky note, text, colour swatch, link card, section and connector. A picture an AI round made is a picture with an AI part.
+2. A section is a faint box in one of six colours, with its name above it. What sits inside belongs to it.
+3. Sticky notes and sections share six colours: yellow, pink, green, blue, purple and grey.
+4. Text and stickies have four font styles, named by type: Simple, Bookish, Technical and Scribbled. No font names are shown.
+5. A picked item gets a blue outline and one floating settings bar with only its own settings. The bar sits above the item, or below it when above is taken.
+6. An AI picture shows its name only when picked, in blue above it, with no pill. Its bar starts with its AI part: versions, More like this, Refine, Resize, Make editable.
+7. Pictures have no name or time under them.
+8. Section names stay between 11 and 20 px on screen and the picked name between 10 and 16 px, at every zoom. They never hide.
+9. The toolbar stays on the left: Select, Hand, Sticky note, Text, Section, Connector, Colour swatch, Comment, Add picture.
+10. The right-click menu shows each action's key from the editor's shortcut table.
+11. Comment pins are drawn on the canvas and stay on their item.
+12. Only real people show: there are no sample cursors or avatars.
 
 ### Board panels
 
@@ -162,14 +190,11 @@ Board.
 - [Board, a comment thread open, dark](04-board/board-comment-dark.png) ([HTML](04-board/board-comment-dark.html))
 - [Board, the Pages card, light](04-board/board-pages-light.png) ([HTML](04-board/board-pages-light.html))
 - [Board, the Pages card, dark](04-board/board-pages-dark.png) ([HTML](04-board/board-pages-dark.html))
-- [Board, three takes picked, light](04-board/board-selection-light.png) ([HTML](04-board/board-selection-light.html))
-- [Board, three takes picked, dark](04-board/board-selection-dark.png) ([HTML](04-board/board-selection-dark.html))
 
 **Board panels: choices I made that the brief didn't cover**
 
 1. A comment opens into its thread in place: who and when, replies, a reply box, and Resolve as a tick.
 2. Pages opens a card under a Pages pill beside the breadcrumb: the pages with their counts, then the sections on this page.
-3. With several takes picked, the take actions bar becomes the selection bar: the count, Group in section, Move to page, Star, Delete.
 
 ### Refine
 

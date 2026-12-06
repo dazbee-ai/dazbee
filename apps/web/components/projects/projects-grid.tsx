@@ -26,6 +26,7 @@ import { CollageGrid } from './board-collage.tsx'
 import { type DraftDesignCard, DraftsShelf } from './drafts-shelf.tsx'
 import { FirstProject } from './first-project.tsx'
 import { NewProjectDialog } from './new-project-dialog.tsx'
+import { askNewProject, type NewProjectAsk, visibleProjects, withoutNewProject } from './project-flows.ts'
 import { DesignPicture, ProjectTile } from './project-tile.tsx'
 
 export type { DraftDesignCard }
@@ -65,34 +66,29 @@ export function ProjectsGrid({
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [sort, setSort] = useState<SortKey>('recent')
-  const [dialogOpen, setDialogOpen] = useState(startNew && canEdit)
   // The sidebar's New project, pressed again while this page is open, only changes `startNew`.
-  const [askedNew, setAskedNew] = useState(startNew)
-  if (startNew !== askedNew) {
-    setAskedNew(startNew)
-    if (startNew && canEdit) setDialogOpen(true)
-  }
+  const [ask, setAsk] = useState<NewProjectAsk>({ asked: startNew, open: startNew && canEdit })
+  const nextAsk = askNewProject(ask, startNew, canEdit)
+  if (nextAsk !== ask) setAsk(nextAsk)
+  const dialogOpen = nextAsk.open
+  const openDialog = () => setAsk((prev) => ({ ...prev, open: true }))
 
-  const list = tab === 'active' ? active : archived
-  const trimmedQuery = query.trim().toLowerCase()
-  const visible = useMemo(() => {
-    const found = trimmedQuery
-      ? list.filter(
-          (item) => item.name.toLowerCase().includes(trimmedQuery) || item.brief.toLowerCase().includes(trimmedQuery),
-        )
-      : list
-    return [...found].sort((a, b) =>
-      sort === 'name' ? a.name.localeCompare(b.name, locale) : Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-    )
-  }, [list, trimmedQuery, sort, locale])
+  const trimmedQuery = query.trim()
+  const visible = useMemo(
+    () => visibleProjects({ active, archived }, tab, query, sort, locale),
+    [active, archived, tab, query, sort, locale],
+  )
 
   const totalDrafts = draftDesigns.length + draftBoards.length
   const firstTime = active.length === 0 && archived.length === 0 && totalDrafts === 0
   const showFirst = tab === 'active' && active.length === 0 && canEdit && !trimmedQuery
 
   const closeDialog = () => {
-    setDialogOpen(false)
-    if (startNew) router.replace(projectsPath(workspaceId, brandId), { scroll: false })
+    setAsk((prev) => ({ ...prev, open: false }))
+    if (startNew)
+      router.replace(`${projectsPath(workspaceId, brandId)}${withoutNewProject(window.location.search)}`, {
+        scroll: false,
+      })
   }
 
   return (
@@ -176,7 +172,7 @@ export function ProjectsGrid({
               variant="outline"
               size="lg"
               data-testid="new-project-button"
-              onClick={() => setDialogOpen(true)}
+              onClick={() => openDialog()}
               className="ms-2 ps-3.5"
             >
               <PlusIcon aria-hidden className="size-4" />
@@ -205,7 +201,7 @@ export function ProjectsGrid({
       </div>
 
       {showFirst ? (
-        <FirstProject workspaceId={workspaceId} brandId={brandId} onNewProject={() => setDialogOpen(true)} />
+        <FirstProject workspaceId={workspaceId} brandId={brandId} onNewProject={() => openDialog()} />
       ) : visible.length === 0 ? (
         <EmptyState
           art={trimmedQuery ? 'find' : tab === 'archived' ? 'archive' : 'folder'}
@@ -232,7 +228,7 @@ export function ProjectsGrid({
             <li>
               <button
                 type="button"
-                onClick={() => setDialogOpen(true)}
+                onClick={() => openDialog()}
                 data-testid="new-project-card"
                 className={cn(
                   'studio-card flex w-full cursor-pointer flex-col rounded-[0.875rem] text-start',

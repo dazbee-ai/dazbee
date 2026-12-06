@@ -17,6 +17,7 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { sendAsset } from '@/lib/upload-asset.ts'
 
 import { briefParagraphs } from './project-cards.ts'
+import { uploadEach } from './project-flows.ts'
 import { AddPicture, ReferencePicture } from './reference-pictures.tsx'
 
 /** How many slots the reference pictures show while there are none: Add and two empty ones. */
@@ -61,14 +62,10 @@ export function ProjectBrief({
 
   const addRefs = async (files: File[]) => {
     setUploading(true)
-    const added: string[] = []
-    try {
-      for (const file of files.slice(0, Math.max(0, MAX_PROJECT_ATTACHMENTS - refs.length))) {
-        added.push((await sendAsset(workspaceId, brandId, file, () => {})).id)
-      }
-    } catch {
-      onError(t.projects.dialog.uploadFailed)
-    }
+    const { added, failed } = await uploadEach(files, MAX_PROJECT_ATTACHMENTS - refs.length, (file) =>
+      sendAsset(workspaceId, brandId, file, () => {}),
+    )
+    if (failed) onError(t.projects.dialog.uploadFailed)
     try {
       if (added.length > 0) await onSave({ attachmentAssetIds: [...refs, ...added] })
     } catch {

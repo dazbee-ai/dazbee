@@ -25,12 +25,13 @@ import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
 import { brandPath, projectPath, projectsPath, readJson } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
-import { counted, designCount, format } from '@/lib/i18n/index.ts'
+import { format } from '@/lib/i18n/index.ts'
 
 import type { BoardMiniView } from './board-mini-view.ts'
 import { ProjectBoardHero } from './project-board-hero.tsx'
 import { ProjectBrief } from './project-brief.tsx'
 import { type ProjectDesignCard, ProjectDesignsSection } from './project-designs-section.tsx'
+import { projectMetaLine } from './project-flows.ts'
 
 export type { ProjectDesignCard }
 
@@ -243,11 +244,7 @@ export function ProjectView({
       </div>
 
       <p className="mt-1.5 font-mono text-label text-muted tabular-nums">
-        {format(h.metaLine, {
-          designs: designCount(locale, t, designs.length),
-          boards: counted(locale, p.boardCount, project.boardId ? 1 : 0),
-          refs: counted(locale, p.referenceCount, project.attachmentAssetIds.length),
-        })}
+        {projectMetaLine(locale, t, project, designs.length)}
       </p>
 
       {actionError && (

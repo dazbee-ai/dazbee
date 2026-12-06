@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { sendAsset } from '@/lib/upload-asset.ts'
 
+import { uploadEach } from './project-flows.ts'
 import { AddPicture, ReferencePicture } from './reference-pictures.tsx'
 
 export function NewProjectDialog({
@@ -73,17 +74,14 @@ export function NewProjectDialog({
   const handleFiles = async (files: File[]) => {
     setError(null)
     setUploading(true)
-    try {
-      const picked = files.slice(0, Math.max(0, MAX_PROJECT_ATTACHMENTS - refIds.length))
-      for (const file of picked) {
-        const asset = await sendAsset(workspaceId, brandId, file, () => {})
-        setRefIds((prev) => [...prev, asset.id])
-      }
-    } catch {
-      setError(d.uploadFailed)
-    } finally {
-      setUploading(false)
-    }
+    const { failed } = await uploadEach(
+      files,
+      MAX_PROJECT_ATTACHMENTS - refIds.length,
+      (file) => sendAsset(workspaceId, brandId, file, () => {}),
+      (id) => setRefIds((prev) => [...prev, id]),
+    )
+    if (failed) setError(d.uploadFailed)
+    setUploading(false)
   }
 
   const handleSubmit = async (event: FormEvent) => {

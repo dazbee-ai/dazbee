@@ -21,7 +21,7 @@ export interface DesignActions {
   duplicate: (designId: string) => Promise<void>
   remove: (designId: string) => Promise<void>
   move: (designId: string, projectId: string | null) => Promise<void>
-  snapshot: (designId: string, projectId: string, how: { update: boolean; sectionTitle: string }) => Promise<string>
+  snapshot: (designId: string, how: { update: boolean; sectionTitle: string }) => Promise<string>
 }
 
 export interface MasonryDesign extends DesignSummary {

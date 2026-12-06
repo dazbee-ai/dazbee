@@ -231,16 +231,17 @@ export async function snapshotDesignToBoard(
     }
 
     await writeBoard(tx, board.id, member, (content) => {
-      const updated = input.update ? latestTakeOf(content, designSummary.id) : undefined
+      const updated = input.update
+        ? updatedSnapshot(content, designSummary.id, {
+            assetId: resolvedAssetId,
+            width: frame.width,
+            height: frame.height,
+            ...(input.name !== undefined && { name: takeName }),
+          })
+        : undefined
       if (updated) {
         takeId = updated[0]
-        const take = withPicture(updated[1], {
-          assetId: resolvedAssetId,
-          name: takeName,
-          width: frame.width,
-          height: frame.height,
-        })
-        return { ...content, takes: { ...content.takes, [takeId]: take } }
+        return { ...content, takes: { ...content.takes, [takeId]: updated[1] } }
       }
       const fallbackPageId = defaultBoardPageId(content)
       const sections = { ...content.sections }
@@ -277,6 +278,8 @@ export async function snapshotDesignToBoard(
         assetId: resolvedAssetId,
         versions: [],
         designId: designSummary.id,
+        snapshotOf: designSummary.id,
+        snapshotAt: new Date().toISOString(),
       }
       return { ...content, sections, takes: { ...content.takes, [takeId]: take } }
     })
@@ -287,14 +290,26 @@ export async function snapshotDesignToBoard(
   return { takeId, assetId, board: updatedBoard }
 }
 
-/** The Take design `designId` last put on the Board, the last by order of those linked to it, with its id. */
-export function latestTakeOf(content: BoardContent, designId: string): [string, BoardTake] | undefined {
+/**
+ * The snapshot Take of design `designId` an Update replaces, with its id, showing the new picture
+ * in its place: the latest by when it was taken of the Takes Snapshot to board marked as the
+ * design's. It keeps its name unless `picture` gives one. Undefined when the design has no snapshot
+ * on the Board, or its latest is still waiting or being split, so a new Take lands instead.
+ */
+export function updatedSnapshot(
+  content: BoardContent,
+  designId: string,
+  picture: { assetId: string; width: number; height: number; name?: string },
+  now = new Date().toISOString(),
+): [string, BoardTake] | undefined {
   let latest: [string, BoardTake] | undefined
   for (const entry of Object.entries(content.takes)) {
-    if (entry[1].designId !== designId) continue
-    if (!latest || byCodeUnits(entry[1].order, latest[1].order) > 0) latest = entry
+    if (entry[1].snapshotOf !== designId) continue
+    if (!latest || byCodeUnits(entry[1].snapshotAt ?? '', latest[1].snapshotAt ?? '') > 0) latest = entry
   }
-  return latest
+  if (!latest || latest[1].state !== 'ready') return undefined
+  const [takeId, take] = latest
+  return [takeId, { ...withPicture(take, { name: take.name, ...picture }, now), snapshotAt: now }]
 }
 
 /**

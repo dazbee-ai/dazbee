@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { blankBoardContent, type BoardTake } from '@dazbee/schema'
 
-import { latestTakeOf, withPicture } from './bridge.ts'
+import { updatedSnapshot, withPicture } from './bridge.ts'
 
 const take = (order: string, patch: Partial<BoardTake> = {}): BoardTake => ({
   name: 'Take',
@@ -16,19 +16,54 @@ const take = (order: string, patch: Partial<BoardTake> = {}): BoardTake => ({
   ...patch,
 })
 
-describe('latestTakeOf', () => {
-  it('finds the last take by order linked to the design', () => {
-    const content = {
-      ...blankBoardContent(),
-      takes: {
-        a: take('a0', { designId: 'des_1' }),
-        b: take('a2', { designId: 'des_1' }),
-        c: take('a3', { designId: 'des_2' }),
-        d: take('a1', { designId: 'des_1' }),
-      },
-    }
-    expect(latestTakeOf(content, 'des_1')?.[0]).toBe('b')
-    expect(latestTakeOf(content, 'des_3')).toBeUndefined()
+const boardWith = (takes: Record<string, BoardTake>) => ({ ...blankBoardContent(), takes })
+
+const picture = { assetId: 'ast_new', width: 1080, height: 1350 }
+
+describe('updatedSnapshot', () => {
+  it('replaces the latest snapshot by when it was taken, not by stacking order', () => {
+    const content = boardWith({
+      early: take('a9', { snapshotOf: 'des_1', snapshotAt: '2026-12-01T10:00:00.000Z', designId: 'des_1' }),
+      late: take('a1', { snapshotOf: 'des_1', snapshotAt: '2026-12-02T10:00:00.000Z', designId: 'des_1' }),
+      other: take('a5', { snapshotOf: 'des_2', snapshotAt: '2026-12-03T10:00:00.000Z' }),
+    })
+    const updated = updatedSnapshot(content, 'des_1', picture, '2026-12-06T10:00:00.000Z')
+    expect(updated?.[0]).toBe('late')
+    expect(updated?.[1]).toMatchObject({ assetId: 'ast_new', snapshotAt: '2026-12-06T10:00:00.000Z' })
+  })
+
+  it('leaves a take Make editable linked to the design alone, so a new take lands', () => {
+    const content = boardWith({ ai: take('a0', { designId: 'des_1', assetId: 'ast_ai' }) })
+    expect(updatedSnapshot(content, 'des_1', picture)).toBeUndefined()
+  })
+
+  it('lands a new take when the design has no snapshot on the board', () => {
+    expect(updatedSnapshot(boardWith({}), 'des_1', picture)).toBeUndefined()
+  })
+
+  it('lands a new take once the design’s snapshot was deleted from the board', () => {
+    const content = boardWith({
+      snap: take('a0', { snapshotOf: 'des_1', snapshotAt: '2026-12-01T10:00:00.000Z' }),
+    })
+    expect(updatedSnapshot(content, 'des_1', picture)?.[0]).toBe('snap')
+    const takes: Record<string, BoardTake> = { ...content.takes }
+    delete takes.snap
+    expect(updatedSnapshot(boardWith(takes), 'des_1', picture)).toBeUndefined()
+  })
+
+  it.each(['waiting', 'running', 'failed'] as const)('lands a new take when the latest snapshot is %s', (state) => {
+    const content = boardWith({
+      snap: take('a0', { snapshotOf: 'des_1', snapshotAt: '2026-12-01T10:00:00.000Z', state }),
+    })
+    expect(updatedSnapshot(content, 'des_1', picture)).toBeUndefined()
+  })
+
+  it('keeps a name the person gave the take unless a name is given', () => {
+    const content = boardWith({
+      snap: take('a0', { name: 'Renamed', snapshotOf: 'des_1', snapshotAt: '2026-12-01T10:00:00.000Z' }),
+    })
+    expect(updatedSnapshot(content, 'des_1', picture)?.[1].name).toBe('Renamed')
+    expect(updatedSnapshot(content, 'des_1', { ...picture, name: 'Given' })?.[1].name).toBe('Given')
   })
 })
 

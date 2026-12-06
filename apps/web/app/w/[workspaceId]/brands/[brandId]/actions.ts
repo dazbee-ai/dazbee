@@ -11,6 +11,7 @@ import {
   deleteDesign,
   deleteTemplate,
   duplicateDesign,
+  findDesign,
   renameDesign,
   renameTemplate,
   startFromTemplate,
@@ -89,16 +90,19 @@ export async function moveDesignAction(
 }
 
 /**
- * Snapshots a design's cover frame onto its project's board: updating the take it last put there, in
- * its section, or as a new section titled `sectionTitle`. Gives back the board's address.
+ * Snapshots a design's cover frame onto the board of the project it is in now: updating the take it
+ * last put there, in its section, or as a new section titled `sectionTitle`. Gives back the board's
+ * address.
  */
 export async function snapshotDesignAction(
   workspaceId: string,
   brandId: string,
   designId: string,
-  projectId: string,
   how: { update: boolean; sectionTitle: string },
 ) {
+  const found = await findDesign(workspaceId, brandId, designId)
+  const projectId = found?.design.projectId
+  if (!projectId) throw new Error('This design is not in a project')
   const [listed] = await listBoards(workspaceId, brandId, { projectId })
   const boardId = listed?.id ?? (await openProjectBoard(workspaceId, brandId, projectId))?.id
   if (!boardId) throw new Error('This project has no board')
@@ -107,5 +111,6 @@ export async function snapshotDesignAction(
     sectionTitle: how.sectionTitle,
     ...(how.update && { update: true as const }),
   })
+  changed(workspaceId, brandId)
   return boardPath(workspaceId, brandId, boardId)
 }

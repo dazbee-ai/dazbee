@@ -72,6 +72,10 @@ export const BoardTake = z.object({
   starred: z.literal(true).optional(),
   /** Set once Make editable has promoted this Take into a real Design. */
   designId: RecordId.optional(),
+  /** The Design this Take is a snapshot of, when Snapshot to board put it here. */
+  snapshotOf: RecordId.optional(),
+  /** When the snapshot this Take shows was taken. */
+  snapshotAt: z.iso.datetime().optional(),
 })
 export type BoardTake = z.infer<typeof BoardTake>
 

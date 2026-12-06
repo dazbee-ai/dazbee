@@ -34,8 +34,8 @@ export interface DesignTileActions {
   projectId: string | null
   projects: readonly ProjectSummary[]
   move: (projectId: string | null) => Promise<void>
-  /** Snapshots the cover frame onto project `projectId`'s board; gives back the board's address. */
-  snapshot: (projectId: string, how: { update: boolean; sectionTitle: string }) => Promise<string>
+  /** Snapshots the cover frame onto the board of the project the design is in; gives back the board's address. */
+  snapshot: (how: { update: boolean; sectionTitle: string }) => Promise<string>
 }
 
 type Step = 'menu' | 'rename' | 'delete'
@@ -87,12 +87,15 @@ export function TileMenu({
     return () => window.clearTimeout(timer)
   }, [note])
 
-  const snapshot = (projectId: string, update: boolean) => {
+  const snapshot = (update: boolean) => {
     if (!design) return
     design
-      .snapshot(projectId, { update, sectionTitle: t.snapshot.sectionTitle })
+      .snapshot({ update, sectionTitle: t.snapshot.sectionTitle })
       .then((board) => setNote({ words: t.snapshotSent, board }))
       .catch(() => setNote({ words: t.snapshotFailed }))
+  }
+  const move = (projectId: string | null) => {
+    design?.move(projectId).catch(() => setNote({ words: t.moveFailed }))
   }
 
   return (
@@ -134,17 +137,13 @@ export function TileMenu({
         {design && (
           <>
             <MenuSub label={t.moveToProject} testId="tile-move" icon={<FolderIcon aria-hidden className={ICON} />}>
-              <MoveRow
-                label={t.removeFromProject}
-                current={design.projectId === null}
-                onSelect={() => void design.move(null)}
-              />
+              <MoveRow label={t.removeFromProject} current={design.projectId === null} onSelect={() => move(null)} />
               {design.projects.map((project) => (
                 <MoveRow
                   key={project.id}
                   label={project.name}
                   current={design.projectId === project.id}
-                  onSelect={() => void design.move(project.id)}
+                  onSelect={() => move(project.id)}
                 />
               ))}
             </MenuSub>
@@ -154,8 +153,8 @@ export function TileMenu({
                 testId="tile-snapshot"
                 icon={<CameraIcon aria-hidden className={ICON} />}
               >
-                <MenuItem label={t.snapshot.update} onSelect={() => snapshot(design.projectId ?? '', true)} />
-                <MenuItem label={t.snapshot.newSection} onSelect={() => snapshot(design.projectId ?? '', false)} />
+                <MenuItem label={t.snapshot.update} onSelect={() => snapshot(true)} />
+                <MenuItem label={t.snapshot.newSection} onSelect={() => snapshot(false)} />
               </MenuSub>
             ) : (
               <MenuItem label={t.snapshotToBoard} why={t.snapshot.moveFirst} className={ROW}>

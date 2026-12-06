@@ -202,7 +202,26 @@ describe('boards and make-editable', () => {
       y: before?.y,
       sectionId: snapSectionId,
       assetId: updated.assetId,
+      name: 'Edited snapshot 2',
+      snapshotOf: draftDesign.id,
     })
+
+    // Update for a design with no snapshot on the board lands a new take in a new section.
+    const freshDesign = DesignSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/designs`, { name: 'Fresh Scratch' })).json,
+    )
+    const freshRes = await call('a', 'POST', `/brands/${brand.id}/boards/${board.id}/snapshot`, {
+      designId: freshDesign.id,
+      update: true,
+      sectionTitle: 'Fresh snapshots',
+    })
+    expect(freshRes.status).toBe(201)
+    const fresh = freshRes.json as { takeId: string; board: unknown }
+    const freshBoard = OpenedBoard.parse(fresh.board)
+    expect(Object.keys(freshBoard.content.takes)).toHaveLength(takeCount + 1)
+    const freshSection = freshBoard.content.takes[fresh.takeId]?.sectionId
+    expect(freshSection && freshBoard.content.sections[freshSection]?.title).toBe('Fresh snapshots')
+    await call('a', 'DELETE', `/brands/${brand.id}/designs/${freshDesign.id}`)
 
     // Board sync-token is scoped strictly to the Board (passes verifyBoardSyncToken, fails design verifySyncToken).
     const syncRes = await call('a', 'POST', `/brands/${brand.id}/boards/${board.id}/sync-token`, {})

@@ -81,6 +81,7 @@ export const ar: Messages = {
     snapshotSent: 'أُرسلت اللقطة إلى اللوحة.',
     snapshotNeedProject: 'انقل التصميم إلى مشروع أولًا لأخذ لقطة.',
     snapshotFailed: 'تعذّر إرسال اللقطة.',
+    moveFailed: 'تعذّر نقله. حاول مرة أخرى.',
     shapes: { square: 'مربع', portrait: 'عمودي', story: 'قصة', landscape: 'أفقي' },
     noShape: { title: 'لا تصاميم بهذا الشكل بعد', line: 'اختر شكلًا آخر، أو الكل.' },
     scopes: { all: 'الكل', brand: 'هذه العلامة', workspace: 'كل العلامات' },

@@ -90,6 +90,7 @@ export const en = {
     snapshotSent: 'Snapshot sent to the board.',
     snapshotNeedProject: 'Move into a project first to snapshot.',
     snapshotFailed: 'Could not send snapshot.',
+    moveFailed: 'Could not move it. Try again.',
     shapes: { square: 'Square', portrait: 'Portrait', story: 'Story', landscape: 'Landscape' },
     noShape: { title: 'No designs in this shape yet', line: 'Pick another shape, or All.' },
     scopes: { all: 'All', brand: 'This brand', workspace: 'Every brand' },

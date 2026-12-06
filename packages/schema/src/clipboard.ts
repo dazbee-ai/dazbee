@@ -75,11 +75,13 @@ export const BOARD_CLIPBOARD_TYPE = 'application/x-dazbee-board'
  */
 export const BoardClipboard = z.object({
   kind: z.literal('dazbee.board'),
-  /** The brand whose pictures they show: a paste into another brand's Board leaves the pictures out. */
+  /** The brand whose pictures they show. */
   brandId: z.string(),
   /** The Board and page they were copied from: a paste there puts them a little below and right of the copied ones. */
   boardId: z.string(),
   pageId: BoardPageId,
+  /** When it was copied, in milliseconds since 1970: a paste takes the newer of this and the tab's own copy. */
+  at: z.number().optional(),
   sections: z.record(BoardSectionId, BoardSection),
   pictures: z.record(BoardPictureId, BoardPicture),
   notes: z.record(BoardNoteId, BoardNote),

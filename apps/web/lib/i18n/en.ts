@@ -2832,6 +2832,7 @@ export const en = {
       lock: 'Lock',
       unlock: 'Unlock',
       pngNotCopied: 'Couldn’t copy the picture',
+      picturesLeftOut: 'Pictures from another brand weren’t pasted',
       nothingToPaste: 'Copy something on a board first',
     },
     empty: {

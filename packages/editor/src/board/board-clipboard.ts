@@ -12,14 +12,17 @@ import {
   type Rect,
 } from '@dazbee/schema'
 
-import { nextBoardOrder, nextStackOrder } from './board-changes.ts'
+import { buildDeleteChanges, nextBoardOrder, nextStackOrder } from './board-changes.ts'
 import { sectionHolding } from './board-layout.ts'
 
-/** Where a paste goes, and where its items came from. */
+/** Where a paste goes, and who pastes it. */
 export interface PasteTarget {
-  brandId: string
   boardId: string
   pageId: BoardPageId
+  /** The assets the Board's brand owns that the paste may show: a picture of any other is left out. */
+  assets: ReadonlySet<string>
+  /** The person pasting, whom pasted notes name as their author. */
+  author: string
   /** Where a paste from elsewhere centres what it pastes, in board pixels: the middle of the view. */
   centre: Point
   nextId: () => string
@@ -71,24 +74,35 @@ export function boardClipboardText(clip: BoardClipboard): string {
  * Builds the changes pasting `clip` onto a page, with fresh ids, on top of what is there: onto the
  * page it was copied from, `PASTE_OFFSET` right and down of the copied items; elsewhere, centred on
  * `target.centre`. Pasted items keep their stacking and the sections they were copied in; another
- * lands in the section its centre falls in. Pictures pasted into another brand's Board are left out,
- * since its pictures are that brand's, and so are the connectors to them. Gives the changes and the
- * pasted items' ids, connectors aside.
+ * lands in the section its centre falls in. A picture is pasted only when its asset is one of
+ * `target.assets`, as a plain picture, and a note names the person pasting; the connectors to a
+ * picture left out are left out too. Gives the changes, the pasted items' ids, connectors aside, and
+ * how many pictures were left out.
  */
 export function buildPasteChanges(
   content: BoardContent,
   clip: BoardClipboard,
   target: PasteTarget,
-): { changes: BoardChange[]; ids: string[] } {
-  const pictures = clip.brandId === target.brandId ? Object.entries(clip.pictures) : []
+): { changes: BoardChange[]; ids: string[]; left: number } {
+  const pictures = Object.entries(clip.pictures).flatMap(([id, picture]) => {
+    if (!picture.assetId || !target.assets.has(picture.assetId)) return []
+    const plain = { ...picture }
+    delete plain.ai
+    return [[id, plain] as const]
+  })
+  const left = Object.keys(clip.pictures).length - pictures.length
   const sections = Object.entries(clip.sections).sort(([, a], [, b]) => byCodeUnits(a.order, b.order))
   const items = [
     ...pictures.map(([id, record]) => ({ part: 'picture' as const, id, record })),
-    ...Object.entries(clip.notes).map(([id, record]) => ({ part: 'note' as const, id, record })),
+    ...Object.entries(clip.notes).map(([id, note]) => ({
+      part: 'note' as const,
+      id,
+      record: { ...note, author: target.author.slice(0, 120) },
+    })),
   ].sort((a, b) => byCodeUnits(a.record.order, b.record.order))
   const all: Rect[] = [...sections.map(([, s]) => s), ...items.map((item) => item.record)]
   const box = boxAround(all)
-  if (!box) return { changes: [], ids: [] }
+  if (!box) return { changes: [], ids: [], left }
   const here = clip.boardId === target.boardId && clip.pageId === target.pageId
   const dx = here ? PASTE_OFFSET : Math.round(target.centre.x - (box.x + box.width / 2))
   const dy = here ? PASTE_OFFSET : Math.round(target.centre.y - (box.y + box.height / 2))
@@ -140,5 +154,15 @@ export function buildPasteChanges(
       record: { ...connector, from, to, order: joinOrder, pageId },
     })
   }
-  return { changes, ids }
+  return { changes, ids, left }
+}
+
+/**
+ * Builds the changes a cut makes once its items are on the clipboard: it deletes exactly what the copy
+ * carried, a section with what it holds, as Delete deletes them; a comment pinned on one stays where
+ * its pin was.
+ */
+export function buildCutChanges(content: BoardContent, clip: BoardClipboard): BoardChange[] {
+  const ids = [clip.sections, clip.pictures, clip.notes, clip.connectors].flatMap((part) => Object.keys(part))
+  return buildDeleteChanges(content, ids)
 }

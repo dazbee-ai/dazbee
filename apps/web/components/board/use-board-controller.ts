@@ -44,7 +44,7 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { createBoardActions } from './board-actions.ts'
-import { type BoardCommands, createBoardCommands } from './board-commands.ts'
+import { type BoardCommands, createBoardCommands, notTheBoards } from './board-commands.ts'
 import { useBoardCameraStore } from './use-board-camera.ts'
 
 /** What the stage shows of the engine, its camera apart: a zoom or a pan leaves it the same object. */
@@ -387,15 +387,8 @@ export function useBoardController({
   }, [workspaceId, brandId, boardId, canvasRef, cameraStore])
 
   useEffect(() => {
-    const isTextField = (target: EventTarget | null) => {
-      if (!(target instanceof HTMLElement)) return false
-      const tag = target.tagName
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
-    }
-    /** Whether a key or clipboard event belongs to a field or an open dialog, which keep their own. */
-    const elsewhere = (event: Event) => isTextField(event.target) || document.querySelector('dialog[open]') !== null
     const onKeyDown = (event: KeyboardEvent) => {
-      if (elsewhere(event)) return
+      if (notTheBoards(event, document)) return
       if (event.code === 'Space') {
         if (!isControl(event.target)) engineRef.current?.setSpaceHeld(true)
         return
@@ -407,13 +400,13 @@ export function useBoardController({
       if (commandsRef.current?.run(action)) event.preventDefault()
     }
     const onCopy = (event: ClipboardEvent) => {
-      if (elsewhere(event) || !event.clipboardData) return
+      if (notTheBoards(event, document, { clipboard: true }) || !event.clipboardData) return
       const cut = event.type === 'cut'
       if (cut && accessRef.current !== 'edit') return
       if (commandsRef.current?.copyTo(event.clipboardData, cut)) event.preventDefault()
     }
     const onPaste = (event: ClipboardEvent) => {
-      if (!elsewhere(event) && commandsRef.current?.pasteFrom(event.clipboardData)) event.preventDefault()
+      if (!notTheBoards(event, document) && commandsRef.current?.pasteFrom(event.clipboardData)) event.preventDefault()
     }
     const onHidden = () => {
       if (document.visibilityState === 'hidden') engineRef.current?.pauseNote()
@@ -457,6 +450,7 @@ export function useBoardController({
     workspaceId,
     brandId,
     boardId,
+    userName,
     engineRef,
     linkRef,
     pageIdRef,
@@ -466,6 +460,7 @@ export function useBoardController({
     openShortcuts: () => setShortcutsOpen(true),
     pasteFiles: (files, at) => void actions.uploadPicturesAt(files, at),
     pngNotCopied: () => setToastError(b.menu.pngNotCopied),
+    picturesLeftOut: () => setToastError(b.menu.picturesLeftOut),
   })
 
   return {

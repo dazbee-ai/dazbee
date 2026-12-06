@@ -9,7 +9,13 @@ import {
   type BoardContent,
 } from '@dazbee/schema'
 
-import { boardClipboardOf, boardClipboardText, buildPasteChanges, PASTE_OFFSET } from './board-clipboard.ts'
+import {
+  boardClipboardOf,
+  boardClipboardText,
+  buildCutChanges,
+  buildPasteChanges,
+  PASTE_OFFSET,
+} from './board-clipboard.ts'
 
 /** Section s1 holding AI picture a and note m; picture w still waiting; note n outside, joined to s1. */
 function board(): BoardContent {
@@ -49,6 +55,8 @@ function board(): BoardContent {
 }
 
 const FROM = { brandId: 'brand', boardId: 'board', pageId: 'p1' }
+/** Pasting onto the board copied from, by Ravi, the brand owning asset x. */
+const HERE = { boardId: 'board', pageId: 'p1', assets: new Set(['x']), author: 'Ravi' }
 
 /** `changes` applied to `content` as the sync server applies them, refused when they leave it invalid. */
 function applied(content: BoardContent, changes: BoardChange[]): BoardContent {
@@ -95,7 +103,7 @@ describe('buildPasteChanges', () => {
     const content = board()
     const clip = boardClipboardOf(content, ['s1', 'n'], FROM)
     if (!clip) throw new Error('nothing copied')
-    const made = buildPasteChanges(content, clip, { ...FROM, centre: { x: 0, y: 0 }, nextId: ids() })
+    const made = buildPasteChanges(content, clip, { ...HERE, centre: { x: 0, y: 0 }, nextId: ids() })
     const after = applied(content, made.changes)
     expect(made.ids).toEqual(['n1', 'n2', 'n3', 'n4'])
     expect(after.sections.n1).toMatchObject({ x: PASTE_OFFSET, y: PASTE_OFFSET })
@@ -111,7 +119,7 @@ describe('buildPasteChanges', () => {
     const clip = boardClipboardOf(content, ['n'], FROM)
     if (!clip) throw new Error('nothing copied')
     const made = buildPasteChanges(blankBoardContent(), clip, {
-      ...FROM,
+      ...HERE,
       boardId: 'other',
       pageId: 'p2',
       centre: { x: 1000, y: 1000 },
@@ -127,7 +135,7 @@ describe('buildPasteChanges', () => {
     ])
   })
 
-  it('leaves out pictures pasted into another brand’s board, and the connectors to them', () => {
+  it('leaves out pictures whose asset the board’s brand doesn’t own, and the connectors to them', () => {
     const content = board()
     const clip = boardClipboardOf(
       { ...content, connectors: { c: { from: 'a', to: 'n', order: 'a0' } } },
@@ -135,12 +143,68 @@ describe('buildPasteChanges', () => {
       FROM,
     )
     if (!clip) throw new Error('nothing copied')
-    const made = buildPasteChanges(content, clip, {
-      ...FROM,
-      brandId: 'another',
-      centre: { x: 0, y: 0 },
-      nextId: ids(),
-    })
+    const made = buildPasteChanges(content, clip, { ...HERE, assets: new Set(), centre: { x: 0, y: 0 }, nextId: ids() })
     expect(made.changes.map((c) => (c.op === 'create' ? c.part : c.op))).toEqual(['note'])
+    expect(made.left).toBe(1)
+  })
+
+  it('pastes pictures without an AI part, and notes by the person pasting, whatever the clipboard says', () => {
+    const clip = {
+      ...FROM,
+      kind: 'dazbee.board' as const,
+      sections: {},
+      connectors: {},
+      pictures: {
+        p: {
+          name: 'P',
+          x: 0,
+          y: 0,
+          width: 10,
+          height: 10,
+          order: 'a0',
+          assetId: 'x',
+          ai: { state: 'ready' as const, versions: [], designId: 'd1' },
+        },
+      },
+      notes: { m: { x: 0, y: 0, width: 10, height: 10, order: 'a1', text: 'Hi', author: 'Someone else' } },
+    }
+    const made = buildPasteChanges(board(), clip, { ...HERE, centre: { x: 0, y: 0 }, nextId: ids() })
+    const after = applied(board(), made.changes)
+    expect(after.pictures.n1?.ai).toBeUndefined()
+    expect(after.notes.n2?.author).toBe('Ravi')
+  })
+})
+
+describe('buildCutChanges', () => {
+  it('deletes exactly what the copy carried: a section with what it holds, never a waiting picture', () => {
+    const content = board()
+    const clip = boardClipboardOf(content, ['s1', 'w'], FROM)
+    if (!clip) throw new Error('nothing copied')
+    const after = applied(content, buildCutChanges(content, clip))
+    expect(Object.keys(after.sections)).toEqual([])
+    expect(Object.keys(after.pictures)).toEqual(['w'])
+    expect(Object.keys(after.notes)).toEqual(['n'])
+  })
+
+  it('leaves a comment pinned on a cut item where its pin was, as Delete does', () => {
+    const content = {
+      ...board(),
+      comments: {
+        k: {
+          x: 5,
+          y: 5,
+          pageId: 'p1',
+          targetId: 'n',
+          author: 'R',
+          text: 'Nice',
+          createdAt: '2026-12-07T00:00:00.000Z',
+        },
+      },
+    }
+    const clip = boardClipboardOf(content, ['n'], FROM)
+    if (!clip) throw new Error('nothing copied')
+    const after = applied(content, buildCutChanges(content, clip))
+    expect(after.comments.k).toMatchObject({ x: 1105, y: 85 })
+    expect(after.comments.k?.targetId).toBeUndefined()
   })
 })

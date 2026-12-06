@@ -12,8 +12,10 @@ import {
   boardClipboardOf,
   boardClipboardText,
   type BoardEngine,
+  boardViewAction,
   buildAlignChanges,
   buildCopyChanges,
+  buildCutChanges,
   buildDeleteChanges,
   buildDistributeChanges,
   buildLockChanges,
@@ -25,6 +27,7 @@ import {
   pictureAsPng,
 } from '@dazbee/editor/board'
 import { toWorld } from '@dazbee/editor/camera'
+import { inField } from '@dazbee/editor/dom-input'
 import { NUDGES, type ShortcutAction } from '@dazbee/editor/shortcuts'
 import {
   BOARD_CLIPBOARD_TYPE,
@@ -42,6 +45,8 @@ export interface BoardCommandsDeps {
   workspaceId: string
   brandId: string
   boardId: string
+  /** The person using the Board, whom notes they paste name as their author. */
+  userName: string
   engineRef: RefObject<BoardEngine | null>
   linkRef: RefObject<BoardLink | null>
   pageIdRef: RefObject<BoardPageId>
@@ -53,6 +58,8 @@ export interface BoardCommandsDeps {
   pasteFiles: (files: FileList, at: Point) => void
   /** Says Copy as PNG put nothing on the clipboard. */
   pngNotCopied: () => void
+  /** Says a paste left out pictures whose asset the Board's brand doesn't own. */
+  picturesLeftOut: () => void
 }
 
 export interface BoardCommands {
@@ -80,8 +87,26 @@ const ALIGNS: Partial<Record<BoardAction, BoardAlign>> = {
   alignBottom: 'bottom',
 }
 
+/** What a key or a clipboard event inside them belongs to: an open dialog, popover or menu, the Board's own panels included. */
+const ELSEWHERE = 'dialog[open], [role="dialog"], [role="menu"], [aria-modal="true"]'
+
 /** The last Board items copied in this tab, on any Board: what the menu's Paste pastes. */
 let kept: BoardClipboard | null = null
+
+/**
+ * Whether a key or a clipboard event is not the Board's: something heard it first and kept it, it
+ * was pressed in a field, or a dialog, popover or menu is open, which keeps the keys while it is. A
+ * copy or a cut (`clipboard`) is also the browser's while text is highlighted on the page, as in a
+ * comment's thread; the canvas holds no text.
+ */
+export function notTheBoards(
+  event: Pick<Event, 'defaultPrevented' | 'target'>,
+  page: Pick<Document, 'querySelector' | 'getSelection'>,
+  { clipboard = false }: { clipboard?: boolean } = {},
+): boolean {
+  if (event.defaultPrevented || inField(event.target) || page.querySelector(ELSEWHERE) !== null) return true
+  return clipboard && (page.getSelection()?.toString().trim() ?? '') !== ''
+}
 
 export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
   const { engineRef, linkRef, pageIdRef } = deps
@@ -92,7 +117,12 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
     const content = linkRef.current?.state().content
     if (!engine || !content) return null
     const { brandId, boardId } = deps
-    return boardClipboardOf(content, engine.snapshot().selectedIds, { brandId, boardId, pageId: pageIdRef.current })
+    const clip = boardClipboardOf(content, engine.snapshot().selectedIds, {
+      brandId,
+      boardId,
+      pageId: pageIdRef.current,
+    })
+    return clip && { ...clip, at: Date.now() }
   }
 
   /** The middle of the view, in board pixels. */
@@ -101,22 +131,62 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
     return toWorld(camera, { x: viewport.width / 2, y: viewport.height / 2 })
   }
 
-  /** Pastes Board items, the pasted ones picked; whether any were pasted. */
+  /**
+   * Pastes Board items, the pasted ones picked, once it has checked which of their pictures' assets
+   * the Board's brand owns; whether there was anything to paste.
+   */
   function paste(clip: BoardClipboard, at?: Point): boolean {
     const engine = engineRef.current
-    const link = linkRef.current
-    if (!engine || !link || link.state().access !== 'edit') return false
-    const content = link.state().content
-    const made = buildPasteChanges(content, clip, {
-      brandId: deps.brandId,
-      boardId: deps.boardId,
-      pageId: pageIdRef.current,
-      centre: at ?? viewMiddle(engine),
-      nextId: () => crypto.randomUUID(),
+    if (!engine || !canWrite() || Object.keys({ ...clip.sections, ...clip.pictures, ...clip.notes }).length === 0)
+      return false
+    const centre = at ?? viewMiddle(engine)
+    const pageId = pageIdRef.current
+    void ownedAssets(clip).then((assets) => {
+      const link = linkRef.current
+      if (!link || !canWrite()) return
+      const content = link.state().content
+      const made = buildPasteChanges(content, clip, {
+        boardId: deps.boardId,
+        pageId,
+        assets,
+        author: deps.userName,
+        centre,
+        nextId: () => crypto.randomUUID(),
+      })
+      if (made.left > 0) deps.picturesLeftOut()
+      if (made.changes.length === 0) return
+      if (link.edit([...materializePagesChanges(content), ...made.changes]) !== null)
+        engineRef.current?.setSelected(made.ids)
     })
-    if (made.changes.length === 0) return false
-    if (link.edit([...materializePagesChanges(content), ...made.changes]) !== null) engine.setSelected(made.ids)
     return true
+  }
+
+  /**
+   * The assets of a clip's pictures the Board's brand owns: those its pictures show already, and
+   * those the brand's asset library finds. The clip's own word for its brand is never trusted.
+   */
+  async function ownedAssets(clip: BoardClipboard): Promise<Set<string>> {
+    const shown = new Set(
+      Object.values(linkRef.current?.state().content.pictures ?? {}).flatMap((p) => (p.assetId ? [p.assetId] : [])),
+    )
+    const wanted = new Set(Object.values(clip.pictures).flatMap((p) => (p.assetId ? [p.assetId] : [])))
+    const owned = new Set([...wanted].filter((id) => shown.has(id)))
+    const asked = [...wanted].filter((id) => !shown.has(id))
+    const found = await Promise.all(
+      asked.map((id) =>
+        fetch(brandPath(deps.workspaceId, deps.brandId, 'assets', id, 'uses')).then(
+          (res) => res.ok,
+          () => false,
+        ),
+      ),
+    )
+    asked.forEach((id, n) => found[n] && owned.add(id))
+    return owned
+  }
+
+  /** Whether this tab may change the Board. */
+  function canWrite(): boolean {
+    return linkRef.current?.state().access === 'edit'
   }
 
   /** Copies the picked picture to the system clipboard as a PNG, while the key or click that asked still lets the page write it. */
@@ -157,7 +227,7 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
   function run(action: BoardAction, at?: Point): boolean {
     const engine = engineRef.current
     const link = linkRef.current
-    if (!engine || !link) return false
+    if (!engine || !link || (!canWrite() && !boardViewAction(action))) return false
     const tool = BOARD_TOOL_ACTIONS[action]
     if (tool) {
       engine.setTool(tool)
@@ -185,13 +255,17 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
         const clip = clipOf()
         if (!clip) return false
         kept = clip
-        const text = boardClipboardText(clip)
-        if (text) void navigator.clipboard?.writeText(text).catch(() => undefined)
+        // The page can't put its own type on the clipboard outside a copy event: the text it writes
+        // replaces an older copy of the Board's there, so a paste then takes this one from the tab.
+        void navigator.clipboard?.writeText(boardClipboardText(clip)).catch(() => undefined)
         return true
       }
-      case 'cut':
-        if (!run('copy')) return false
-        return run('delete')
+      case 'cut': {
+        if (!run('copy') || !kept) return false
+        send(buildCutChanges(content, kept))
+        engine.setSelected([])
+        return true
+      }
       case 'paste':
         return kept !== null && paste(kept, at)
       case 'copyPng':
@@ -267,22 +341,33 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
     data.setData(BOARD_CLIPBOARD_TYPE, JSON.stringify(clip))
     data.setData('text/plain', boardClipboardText(clip))
     kept = clip
-    if (cut) run('delete')
+    const content = linkRef.current?.state().content
+    if (cut && content && canWrite()) {
+      const changes = buildCutChanges(content, clip)
+      if (changes.length > 0) linkRef.current?.edit(changes)
+      engineRef.current?.setSelected([])
+    }
     return true
   }
 
+  /**
+   * Pastes Board items from the clipboard, or the tab's own copy when it is newer, as after the
+   * menu's Copy; pictures as files; or the tab's copy when the clipboard holds nothing else of
+   * note, only the text that copy wrote or none.
+   */
   function pasteFrom(data: DataTransfer | null): boolean {
-    if (linkRef.current?.state().access !== 'edit') return false
+    if (!canWrite()) return false
     const own = data?.getData(BOARD_CLIPBOARD_TYPE)
-    if (own) {
-      const clip = parsed(own)
-      return clip !== null && paste(clip)
-    }
+    const clip = own ? parsed(own) : null
+    if (clip) return paste(kept && (kept.at ?? 0) > (clip.at ?? 0) ? kept : clip)
     const files = data?.files
     const engine = engineRef.current
-    if (!files || files.length === 0 || !engine || ![...files].some((f) => f.type.startsWith('image/'))) return false
-    deps.pasteFiles(files, viewMiddle(engine))
-    return true
+    if (files && files.length > 0 && engine && [...files].some((f) => f.type.startsWith('image/'))) {
+      deps.pasteFiles(files, viewMiddle(engine))
+      return true
+    }
+    const text = data?.getData('text/plain') ?? ''
+    return kept !== null && (text === '' || text === boardClipboardText(kept)) && paste(kept)
   }
 
   return {

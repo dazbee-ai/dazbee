@@ -11,7 +11,7 @@ export {
   orderForMove,
 } from './board-changes.ts'
 export { type BoardAlign, buildAlignChanges, buildDistributeChanges, buildLockChanges } from './board-arrange.ts'
-export { boardClipboardOf, boardClipboardText, buildPasteChanges } from './board-clipboard.ts'
+export { boardClipboardOf, boardClipboardText, buildCutChanges, buildPasteChanges } from './board-clipboard.ts'
 export { pictureAsPng } from './board-png.ts'
 export {
   buildCopyChanges,

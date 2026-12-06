@@ -2633,6 +2633,7 @@ export const ar: Messages = {
       lock: 'قفل',
       unlock: 'فتح القفل',
       pngNotCopied: 'تعذّر نسخ الصورة',
+      picturesLeftOut: 'لم تُلصق صور من علامة تجارية أخرى',
       nothingToPaste: 'انسخ شيئًا من لوحة أولًا',
     },
     empty: {

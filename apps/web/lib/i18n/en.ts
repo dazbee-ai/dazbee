@@ -367,12 +367,13 @@ export const en = {
   /** The app's own pages for a link that leads nowhere and for an error. */
   pages: {
     notFound: {
-      title: 'This page buzzed off',
-      line: 'The link may be old, or the page has moved.',
-      action: 'Back to home',
+      title: 'This page isn’t here',
+      line: 'It may have moved, or the link is old.',
+      action: 'Go to Home',
+      designs: 'All designs',
     },
     error: {
-      title: 'Oops, I bumped into something',
+      title: 'Something went wrong',
       line: 'Try again. If it keeps happening, reload the page.',
       action: 'Try again',
     },
@@ -388,6 +389,7 @@ export const en = {
       about: 'Version {version} · {licence} licence',
       /** Before the name of who made a set, which links to their site. */
       by: 'By',
+      toggleLicence: 'Toggle licence text',
       action: 'Back to home',
     },
   },
@@ -2533,7 +2535,7 @@ export const en = {
     /** Who is asking: the name the agent's client gave itself, as {client}. */
     wants: '{client} wants to design in Dazbee for you',
     /** The host the agent's client hears back at, as {host}. */
-    sendsBack: 'Your answer goes back to {host}',
+    sendsBack: 'answers go back to {host}',
     workspace: 'Workspace',
     /** Whether the agent edits or only views. */
     access: 'The agent may',

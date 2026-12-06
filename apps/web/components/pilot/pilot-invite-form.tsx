@@ -1,12 +1,13 @@
 'use client'
 
-// The admin page's Invite: an email and Invite, which sends it a Dazbee invite. What the API answered shows
-// under the form: to whom the invite was sent, or why it wasn't.
+// The admin page's Invite: a pill email input with a leading mail glyph and Invite, which sends a Dazbee invite.
+// What the API answered shows under the form: to whom the invite was sent, or why it wasn't.
 import { startTransition, useActionState, useState } from 'react'
 
 import { invite, type PilotInviteAnswer } from '@/app/pilot/access/actions.ts'
 import { Note } from '@/components/settings/note.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
+import { MailIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -32,29 +33,32 @@ export function PilotInviteForm() {
       }}
       aria-labelledby="pilot-invite-title"
       data-testid="pilot-invite-form"
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-3.5"
     >
-      <h2 id="pilot-invite-title" className="text-body font-semibold">
+      <h2 id="pilot-invite-title" className="text-[1.0625rem] font-semibold">
         {w.title}
       </h2>
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          name="email"
-          type="email"
-          required
-          maxLength={254}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          aria-label={w.email}
-          placeholder={w.emailPlaceholder}
-          autoComplete="off"
-          aria-invalid={(shown !== null && 'error' in shown) || undefined}
-          className="h-11 min-w-0 flex-1 basis-64 rounded-row border border-line bg-bg px-3 text-body outline-none hover:border-line-strong focus:border-accent"
-        />
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex h-11 min-w-0 flex-1 basis-64 items-center gap-2.5 rounded-full border border-line-strong bg-card px-4 transition-colors focus-within:border-[1.5px] focus-within:border-accent">
+          <MailIcon size={15} aria-hidden className="shrink-0 text-muted" />
+          <input
+            name="email"
+            type="email"
+            required
+            maxLength={254}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-label={w.email}
+            placeholder={w.emailPlaceholder}
+            autoComplete="off"
+            aria-invalid={(shown !== null && 'error' in shown) || undefined}
+            className="min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-muted"
+          />
+        </div>
         <button
           type="submit"
           disabled={sending}
-          className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), 'h-11 px-7 font-semibold')}
+          className={cn(buttonStyles({ variant: 'primary', size: 'lg' }), 'h-11 px-5')}
         >
           {sending ? w.sending : w.send}
         </button>

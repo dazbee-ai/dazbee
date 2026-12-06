@@ -1,8 +1,10 @@
-// Single Project hub page (`/w/[workspaceId]/brands/[brandId]/projects/[projectId]`, mock `03-project-page`).
-// Shows the project's Board hero preview, Brief, Reference pictures, Project Designs, and movable Drafts.
+// The project page (`/w/[workspaceId]/brands/[brandId]/projects/[projectId]`, mock `03-projects`):
+// the board's mini view, worked out here so the board's whole content stays on the server, the brief
+// and reference pictures, the project's designs, and the drafts that can be moved in.
 import { notFound } from 'next/navigation'
 
 import { LibraryShell } from '@/components/library/library-shell.tsx'
+import { boardMiniView } from '@/components/projects/board-mini-view.ts'
 import { type ProjectDesignCard, ProjectView } from '@/components/projects/project-view.tsx'
 import { designCover, getRole, listBrands, listDesigns } from '@/lib/server/api.ts'
 import { findBoard, findProject } from '@/lib/server/projects.ts'
@@ -25,25 +27,19 @@ export default async function ProjectPage({
   if (!brand || !project) notFound()
 
   const canEdit = canChange(role)
-  const [board, projectDesigns, draftDesignList] = await Promise.all([
+  const [board, projectDesigns, draftDesigns] = await Promise.all([
     project.boardId ? findBoard(workspaceId, brand.id, project.boardId) : Promise.resolve(null),
     listDesigns(workspaceId, brand.id, { projectId: project.id }),
     canEdit ? listDesigns(workspaceId, brand.id, { drafts: true }) : Promise.resolve([]),
   ])
 
-  const [designsWithCovers, draftsWithCovers]: [ProjectDesignCard[], ProjectDesignCard[]] = await Promise.all([
-    Promise.all(
-      projectDesigns.map(async (design) => ({
-        ...design,
-        cover: await designCover(workspaceId, brand.id, design.id).catch(() => null),
-      })),
-    ),
-    Promise.all(
-      draftDesignList.map(async (design) => ({
-        ...design,
-        cover: await designCover(workspaceId, brand.id, design.id).catch(() => null),
-      })),
-    ),
+  const withCover = (design: (typeof projectDesigns)[number]): Promise<ProjectDesignCard> =>
+    designCover(workspaceId, brand.id, design.id)
+      .catch(() => null)
+      .then((cover) => ({ ...design, cover }))
+  const [designs, drafts] = await Promise.all([
+    Promise.all(projectDesigns.map(withCover)),
+    Promise.all(draftDesigns.map(withCover)),
   ])
 
   return (
@@ -52,9 +48,9 @@ export default async function ProjectPage({
         workspaceId={workspaceId}
         brandId={brand.id}
         initialProject={project}
-        board={board}
-        initialDesigns={designsWithCovers}
-        initialDrafts={draftsWithCovers}
+        boardView={board ? boardMiniView(board.content) : null}
+        initialDesigns={designs}
+        initialDrafts={drafts}
         canEdit={canEdit}
       />
     </LibraryShell>

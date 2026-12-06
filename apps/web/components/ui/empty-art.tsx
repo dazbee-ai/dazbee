@@ -12,7 +12,17 @@ import { FlashIcon } from './icons.tsx'
 /** The drawings a page's empty state can show. */
 export const PAGE_ARTS = ['cards', 'folder', 'board', 'template', 'kit', 'people', 'search', 'missing'] as const
 /** The smaller drawings of a panel's, a tab's or a search's empty state. */
-export const SMALL_ARTS = ['layers', 'upload', 'swatches', 'clock', 'comment', 'find', 'pictures', 'archive'] as const
+export const SMALL_ARTS = [
+  'layers',
+  'upload',
+  'swatches',
+  'clock',
+  'comment',
+  'find',
+  'pictures',
+  'archive',
+  'designs',
+] as const
 /** The icons on a grey tile: something went wrong, or a screen is too small. */
 export const TILE_ARTS = ['error', 'computer'] as const
 
@@ -53,13 +63,13 @@ const selection = (x: number, y: number, w: number, h: number) => (
   </>
 )
 
-/** A four-pointed sparkle centred on `x, y`, `r` from its centre to a point. */
-const sparkle = (x: number, y: number, r: number) => {
+/** A four-pointed sparkle centred on `x, y`, `r` from its centre to a point, in cobalt or `fill`. */
+const sparkle = (x: number, y: number, r: number, fill = 'fill-accent') => {
   const k = r * 0.28
   return (
     <path
       d={`M${x} ${y - r} L${x + k} ${y - k} L${x + r} ${y} L${x + k} ${y + k} L${x} ${y + r} L${x - k} ${y + k} L${x - r} ${y} L${x - k} ${y - k}Z`}
-      className="fill-accent"
+      className={fill}
     />
   )
 }
@@ -368,6 +378,16 @@ const SMALL: Record<(typeof SMALL_ARTS)[number], ReactNode> = {
         className="fill-card stroke-line-strong"
       />
       <rect x={86} y={55} width={28} height={7} rx={3.5} className="fill-line-strong" />
+    </>
+  ),
+  designs: (
+    <>
+      <Picture x={26} y={30} w={52} h={62} turn={-6} />
+      <Picture x={122} y={34} w={54} h={58} turn={6} />
+      <Picture x={70} y={16} w={60} h={84} />
+      {selection(70, 16, 60, 84)}
+      {sparkle(166, 18, 7)}
+      {sparkle(36, 18, 4, 'fill-art-sun')}
     </>
   ),
 }

@@ -1,29 +1,41 @@
 'use client'
 
-// Projects overview (mock `02-projects`): Active / Archived tabs, search and sort controls,
-// a 3-column grid of Project cards with 2×2 Board collages (or a dashed "No board yet" frame),
-// a "+ New project" card and button for editors, and a Drafts shelf below.
-import Link from 'next/link'
+// The Projects page (`mocks/03-projects`): the title with its counts, search, sort and New project;
+// Active and Archived tabs; each project as a card of its latest designs in a 2×2 grid (or a drawing
+// and No designs yet), with New project as the last card; the first-project card while there are
+// none; and the Drafts under them.
+import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
-import { type BoardSummary, type DesignCover, type DesignSummary, type ProjectSummary, shapeOf } from '@dazbee/schema'
+import type { BoardSummary, DesignSummary, ProjectSummary } from '@dazbee/schema'
 
+import { Button } from '@/components/ui/button.tsx'
+import { EmptyArt } from '@/components/ui/empty-art.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
+import { Field } from '@/components/ui/field.tsx'
 import { ArrowsVerticalIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
-import { boardPath, brandPath, projectPath } from '@/lib/brand-routes.ts'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { Pill } from '@/components/ui/pill.tsx'
+import { projectPath, projectsPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
-import { designPictureSrc } from '@/lib/design-picture.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
-import { counted, designCount, format } from '@/lib/i18n/index.ts'
+import { counted, format } from '@/lib/i18n/index.ts'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
-import { tileOf } from '@/lib/tile.ts'
 
-import { BoardCollage } from './board-collage.tsx'
+import { CollageGrid } from './board-collage.tsx'
+import { type DraftDesignCard, DraftsShelf } from './drafts-shelf.tsx'
+import { FirstProject } from './first-project.tsx'
 import { NewProjectDialog } from './new-project-dialog.tsx'
+import {
+  askNewProject,
+  type NewProjectAsk,
+  projectsEmpty,
+  visibleProjects,
+  withoutNewProject,
+} from './project-flows.ts'
+import { DesignPicture, ProjectTile } from './project-tile.tsx'
 
-export interface DraftDesignCard extends DesignSummary {
-  cover: DesignCover | null
-}
+export type { DraftDesignCard }
 
 type Tab = 'active' | 'archived'
 type SortKey = 'recent' | 'name'
@@ -31,9 +43,9 @@ type SortKey = 'recent' | 'name'
 export function ProjectsGrid({
   workspaceId,
   brandId,
-  initialActive,
-  initialArchived,
-  sectionCounts,
+  active,
+  archived,
+  projectDesigns,
   draftDesigns,
   draftBoards,
   canEdit,
@@ -41,340 +53,292 @@ export function ProjectsGrid({
 }: {
   workspaceId: string
   brandId: string
-  initialActive: ProjectSummary[]
-  initialArchived: ProjectSummary[]
-  sectionCounts: Readonly<Record<string, number>>
+  active: ProjectSummary[]
+  archived: ProjectSummary[]
+  /** Each project's latest designs, at most four, by project id. */
+  projectDesigns: Readonly<Record<string, DesignSummary[]>>
   draftDesigns: DraftDesignCard[]
   draftBoards: BoardSummary[]
   canEdit: boolean
+  /** Whether the page was opened to make a new project (`?new=1`, the sidebar's New project). */
   startNew?: boolean
 }) {
   const t = useMessages()
   const locale = useLocale()
   const p = t.projects
+  const router = useRouter()
 
   const [tab, setTab] = useState<Tab>('active')
   const [query, setQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
   const [sort, setSort] = useState<SortKey>('recent')
-  const [dialogOpen, setDialogOpen] = useState(startNew && canEdit)
-  const [activeList, setActiveList] = useState(initialActive)
+  // The sidebar's New project, pressed again while this page is open, only changes `startNew`.
+  const [ask, setAsk] = useState<NewProjectAsk>({ asked: startNew, open: startNew && canEdit })
+  const nextAsk = askNewProject(ask, startNew, canEdit)
+  if (nextAsk !== ask) setAsk(nextAsk)
+  const dialogOpen = nextAsk.open
+  const openDialog = () => setAsk((prev) => ({ ...prev, open: true }))
 
-  const list = tab === 'active' ? activeList : initialArchived
-  const trimmedQuery = query.trim().toLowerCase()
-
-  const visible = useMemo(() => {
-    const filtered = trimmedQuery
-      ? list.filter(
-          (item) => item.name.toLowerCase().includes(trimmedQuery) || item.brief.toLowerCase().includes(trimmedQuery),
-        )
-      : list
-    return [...filtered].sort((a, b) =>
-      sort === 'name' ? a.name.localeCompare(b.name, locale) : Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-    )
-  }, [list, trimmedQuery, sort, locale])
+  const trimmedQuery = query.trim()
+  const visible = useMemo(
+    () => visibleProjects({ active, archived }, tab, query, sort, locale),
+    [active, archived, tab, query, sort, locale],
+  )
 
   const totalDrafts = draftDesigns.length + draftBoards.length
+  const firstTime = active.length === 0 && archived.length === 0 && totalDrafts === 0
+  const empty = projectsEmpty(tab, { active: active.length, archived: archived.length }, !!trimmedQuery, canEdit)
+  const showFirst = visible.length === 0 && empty === 'first'
+  const allArchived = empty === 'allArchived'
 
-  const shapeLabel = (cover: DesignCover | null) => {
-    if (!cover) return null
-    const shape = shapeOf(cover.width, cover.height)
-    const key = shape === 'tall' ? 'story' : shape === 'wide' ? 'landscape' : shape
-    return format(p.hub.designSize, {
-      shape: t.library.shapes[key],
-      w: cover.width,
-      h: cover.height,
-    })
+  const closeDialog = () => {
+    setAsk((prev) => ({ ...prev, open: false }))
+    if (startNew)
+      router.replace(`${projectsPath(workspaceId, brandId)}${withoutNewProject(window.location.search)}`, {
+        scroll: false,
+      })
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Header row */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1
-            className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"
-            style={{ fontStretch: '96%' }}
-          >
-            {p.title}
-          </h1>
-          <span className="mt-1 font-mono text-[0.71875rem] text-muted tabular-nums">
+    <div className="flex flex-col">
+      <div className="flex min-h-11.5 flex-wrap items-center gap-4">
+        <h1 className="font-display text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-text [font-stretch:96%]">
+          {p.title}
+        </h1>
+        {!firstTime && (
+          <span className="mt-2.5 font-mono text-label text-muted tabular-nums">
             {format(p.summaryLine, {
-              projects: counted(locale, p.projectCount, activeList.length),
+              projects: counted(locale, p.projectCount, active.length),
               drafts: counted(locale, p.draftCount, totalDrafts),
             })}
           </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1">
-          {searchOpen ? (
-            <div className="relative flex items-center">
-              <MagnifyingGlassIcon
-                size={14}
-                aria-hidden
-                className="pointer-events-none absolute inset-s-3 text-muted"
-              />
-              <input
-                id="projects-search"
-                name="projects-search"
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={p.searchPlaceholder}
+        )}
+        <div className="flex-1" />
+        <div className="flex items-center gap-1">
+          {!firstTime &&
+            (searchOpen ? (
+              <div className="relative flex items-center">
+                <MagnifyingGlassIcon
+                  aria-hidden
+                  className="pointer-events-none absolute inset-s-3.5 size-4 text-muted"
+                />
+                <Field
+                  id="projects-search"
+                  name="projects-search"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      setQuery('')
+                      setSearchOpen(false)
+                    }
+                  }}
+                  placeholder={p.searchPlaceholder}
+                  aria-label={p.searchAria}
+                  autoFocus
+                  className="w-56 rounded-full ps-10 pe-10 text-ctl-sm"
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={p.clearSearch}
+                  onClick={() => {
+                    setQuery('')
+                    setSearchOpen(false)
+                  }}
+                  className="absolute inset-e-1.5 size-8 px-0"
+                >
+                  <XIcon aria-hidden className="size-3.5" />
+                </Button>
+              </div>
+            ) : (
+              <Button
+                variant="ghost"
+                size="icon"
                 aria-label={p.searchAria}
-                autoFocus
-                className="h-8.5 w-48 rounded-full border border-line-strong bg-surface ps-8 pe-7 text-[0.78125rem] text-text placeholder:text-subtle focus:border-accent focus:outline-none"
-              />
-              <button
-                type="button"
-                aria-label={p.dialog.close}
-                onClick={() => {
-                  setQuery('')
-                  setSearchOpen(false)
-                }}
-                className="absolute inset-e-2 grid size-5 place-items-center rounded-full text-muted hover:text-text"
+                onClick={() => setSearchOpen(true)}
+                className="size-11"
               >
-                <XIcon size={12} />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              aria-label={p.searchAria}
-              onClick={() => setSearchOpen(true)}
-              className="studio-ghost grid size-9 cursor-pointer place-items-center rounded-full text-muted"
+                <MagnifyingGlassIcon aria-hidden className="size-4.5" />
+              </Button>
+            ))}
+          {!firstTime && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`${p.sort.label}: ${sort === 'recent' ? p.sort.recent : p.sort.name}`}
+              title={sort === 'recent' ? p.sort.recent : p.sort.name}
+              onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
+              className="size-11"
             >
-              <MagnifyingGlassIcon size={16} />
-            </button>
+              <ArrowsVerticalIcon aria-hidden className="size-4.5" />
+            </Button>
           )}
-
-          <button
-            type="button"
-            onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
-            aria-label={p.sort.label}
-            title={sort === 'recent' ? p.sort.recent : p.sort.name}
-            className="studio-ghost grid size-9 cursor-pointer place-items-center rounded-full text-muted"
-          >
-            <ArrowsVerticalIcon size={16} aria-hidden />
-          </button>
-
           {canEdit && (
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="lg"
               data-testid="new-project-button"
-              onClick={() => setDialogOpen(true)}
-              className="studio-btn ms-1 inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-text bg-bg ps-3 pe-3.5 text-[0.8125rem] font-semibold whitespace-nowrap text-text"
+              onClick={() => openDialog()}
+              className="ms-2 ps-3.5"
             >
-              <PlusIcon size={16} aria-hidden />
-              <span>{p.newProject}</span>
-            </button>
+              <PlusIcon aria-hidden className="size-4" />
+              {p.newProject}
+            </Button>
           )}
         </div>
       </div>
 
-      {/* Active / Archived tabs */}
-      <div role="tablist" aria-label={p.title} className="flex items-center gap-0.75">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'active'}
-          onClick={() => setTab('active')}
-          className={cn(
-            'studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium',
-            tab === 'active' ? 'bg-surface text-text' : 'text-muted',
-          )}
-        >
-          <span>{p.tabs.active}</span>
-          <span className="font-mono text-[0.6875rem] text-muted tabular-nums">{activeList.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'archived'}
-          onClick={() => setTab('archived')}
-          className={cn(
-            'studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.8125rem] font-medium',
-            tab === 'archived' ? 'bg-surface text-text' : 'text-muted',
-          )}
-        >
-          <span>{p.tabs.archived}</span>
-          <span className="font-mono text-[0.6875rem] text-muted tabular-nums">{initialArchived.length}</span>
-        </button>
+      <div role="tablist" aria-label={p.title} className="mt-5 flex items-center gap-1">
+        {(['active', 'archived'] as const).map((key) => (
+          <Pill
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            aria-pressed={undefined}
+            on={tab === key}
+            onClick={() => setTab(key)}
+          >
+            {p.tabs[key]}
+            <span className="font-mono text-label text-muted tabular-nums">
+              {(key === 'active' ? active : archived).length}
+            </span>
+          </Pill>
+        ))}
       </div>
 
-      {/* Project cards grid */}
-      {visible.length === 0 && (trimmedQuery || tab === 'archived' || !canEdit) ? (
+      {showFirst ? (
+        <FirstProject workspaceId={workspaceId} brandId={brandId} onNewProject={() => openDialog()} />
+      ) : visible.length === 0 ? (
         <EmptyState
           art={trimmedQuery ? 'find' : tab === 'archived' ? 'archive' : 'folder'}
-          title={trimmedQuery ? p.emptySearch.title : tab === 'archived' ? p.emptyArchived.title : p.emptyActive.title}
-          line={
-            trimmedQuery ? p.emptySearch.line : tab === 'archived' ? p.emptyArchived.line : p.emptyActive.reviewerLine
+          title={
+            trimmedQuery
+              ? p.emptySearch.title
+              : tab === 'archived'
+                ? p.emptyArchived.title
+                : allArchived
+                  ? p.emptyActive.allArchivedTitle
+                  : p.emptyActive.title
           }
+          line={
+            trimmedQuery
+              ? p.emptySearch.line
+              : tab === 'archived'
+                ? p.emptyArchived.line
+                : allArchived
+                  ? p.emptyActive.allArchivedLine
+                  : p.emptyActive.reviewerLine
+          }
+          className="mt-6"
         />
       ) : (
-        <ul data-testid="projects-grid" className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((project, idx) => {
-            const sections = project.boardId ? (sectionCounts[project.boardId] ?? 0) : 0
-            const eyebrow = !project.boardId
-              ? p.eyebrow.noBoard
-              : sections > 0
-                ? format(p.eyebrow.boardSections, {
-                    sections: counted(locale, p.sectionCount, sections),
-                  })
-                : p.eyebrow.board
-            const highlight =
-              idx === 0 && tab === 'active' && project.boardId !== null && project.previewAssetIds.length > 0
-            return (
-              <li key={project.id} data-testid={`project-card-${project.id}`}>
-                <Link
-                  href={projectPath(workspaceId, brandId, project.id)}
-                  className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                >
-                  <span
-                    className={cn(
-                      'truncate px-0.5 text-[0.75rem] transition-colors',
-                      highlight ? 'font-semibold text-accent-text' : 'text-muted group-hover:text-accent-text',
-                    )}
-                  >
-                    {eyebrow}
-                  </span>
-                  <BoardCollage
-                    workspaceId={workspaceId}
-                    brandId={brandId}
-                    assetIds={project.previewAssetIds}
-                    hasBoard={project.boardId !== null}
-                    emptyLabel={project.boardId ? p.emptyBoardLine : p.noBoardLine}
-                    aspectClass="h-52.5"
-                    className={cn('studio-card-box', highlight && 'border-[1.5px] border-accent')}
-                  />
-                  <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
-                    <span className="truncate text-[0.84375rem] font-medium text-text">{project.name}</span>
-                    <span className="truncate text-[0.75rem] text-muted">
-                      {format(p.cardMeta, {
-                        designs: designCount(locale, t, project.designCount),
-                        when: formatRelativeTime(locale, project.updatedAt),
-                      })}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            )
-          })}
-
+        <ul data-testid="projects-grid" className="mt-6 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+          {visible.map((project, index) => (
+            <li key={project.id}>
+              <ProjectCard
+                workspaceId={workspaceId}
+                brandId={brandId}
+                project={project}
+                designs={projectDesigns[project.id] ?? []}
+                lit={index === 0 && tab === 'active' && !trimmedQuery}
+              />
+            </li>
+          ))}
           {tab === 'active' && canEdit && !trimmedQuery && (
             <li>
               <button
                 type="button"
-                onClick={() => setDialogOpen(true)}
+                onClick={() => openDialog()}
                 data-testid="new-project-card"
-                className="studio-card group flex w-full cursor-pointer flex-col gap-1.5 text-start focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                className={cn(
+                  'studio-card flex w-full cursor-pointer flex-col rounded-[0.875rem] text-start',
+                  FOCUS_RING,
+                )}
               >
-                <span className="px-0.5 text-[0.75rem] text-muted">{p.newCardEyebrow}</span>
-                <div className="studio-card-box flex h-52.5 w-full flex-col items-center justify-center gap-2 rounded-[0.75rem] border border-dashed border-line-strong bg-bg px-6 text-center text-text">
-                  <span className="grid size-10 place-items-center rounded-full border border-text text-text">
-                    <PlusIcon size={18} aria-hidden />
+                <span className="studio-card-box flex h-67.5 w-full flex-col items-center justify-center gap-2.5 rounded-[0.875rem] border border-dashed border-line-strong text-text">
+                  <span className="grid size-12 place-items-center rounded-full border border-text">
+                    <PlusIcon aria-hidden className="size-4.5" />
                   </span>
-                  <span className="text-[0.84375rem] font-semibold text-text">{p.newProject}</span>
-                  <span className="text-[0.75rem] text-muted">{p.newCardLine}</span>
-                </div>
+                  <span className="text-body font-semibold">{p.newProject}</span>
+                  <span className="text-ctl-sm text-muted">{p.newCardLine}</span>
+                </span>
               </button>
             </li>
           )}
         </ul>
       )}
 
-      {/* Drafts shelf */}
-      {totalDrafts > 0 && (
-        <section aria-labelledby="projects-drafts-heading" className="mt-4 flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h2 id="projects-drafts-heading" className="text-[1.25rem] font-medium tracking-[-0.02em] text-text">
-              {p.drafts.title}
-            </h2>
-            <span className="text-[0.8125rem] text-muted">{p.drafts.subtitle}</span>
-          </div>
-
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {draftDesigns.map((design) => {
-              const eyebrow = shapeLabel(design.cover)
-              return (
-                <li key={`design-${design.id}`}>
-                  <Link
-                    href={brandPath(workspaceId, brandId, 'designs', design.id)}
-                    prefetch={false}
-                    className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                  >
-                    <span className="truncate px-0.5 text-[0.75rem] text-muted">{eyebrow ?? t.library.designs}</span>
-                    <div className="studio-card-box relative aspect-square overflow-hidden rounded-[0.875rem] border border-line bg-surface">
-                      {design.cover ? (
-                        <img
-                          src={designPictureSrc(workspaceId, brandId, design, design.cover)}
-                          alt=""
-                          loading="lazy"
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <div
-                          aria-hidden
-                          className="grid size-full place-items-center"
-                          style={{ background: tileOf(design.id) }}
-                        >
-                          <span className="font-display text-3xl font-bold text-white/90">
-                            {design.name.trim().charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
-                      <span className="truncate text-[0.875rem] font-medium text-text">{design.name}</span>
-                      <span className="truncate text-[0.8125rem] text-muted">
-                        {format(p.drafts.designMeta, {
-                          when: formatRelativeTime(locale, design.updatedAt),
-                        })}
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              )
-            })}
-
-            {draftBoards.map((board) => (
-              <li key={`board-${board.id}`}>
-                <Link
-                  href={boardPath(workspaceId, brandId, board.id)}
-                  className="studio-card group flex min-w-0 flex-col gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                >
-                  <span className="truncate px-0.5 text-[0.75rem] text-muted">{p.eyebrow.board}</span>
-                  <BoardCollage
-                    workspaceId={workspaceId}
-                    brandId={brandId}
-                    assetIds={board.previewAssetIds}
-                    hasBoard
-                    emptyLabel={p.emptyBoardLine}
-                    aspectClass="aspect-square"
-                    className="studio-card-box p-2"
-                  />
-                  <div className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
-                    <span className="truncate text-[0.875rem] font-medium text-text">{board.name}</span>
-                    <span className="truncate text-[0.8125rem] text-muted">
-                      {format(p.drafts.boardMeta, {
-                        when: formatRelativeTime(locale, board.updatedAt),
-                      })}
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <NewProjectDialog
-        open={dialogOpen}
-        onClose={() => setDialogOpen(false)}
+      <DraftsShelf
         workspaceId={workspaceId}
         brandId={brandId}
-        onCreated={(created) => setActiveList((prev) => [created, ...prev])}
+        designs={draftDesigns}
+        boards={draftBoards}
+        className={showFirst ? 'mt-11' : 'mt-10'}
       />
+
+      {canEdit && (
+        <NewProjectDialog open={dialogOpen} onClose={closeDialog} workspaceId={workspaceId} brandId={brandId} />
+      )}
     </div>
+  )
+}
+
+/**
+ * A project's card: its latest designs as a 2×2 grid, or the picture-cards drawing and No designs
+ * yet; its name, and its design count with when it last changed (or was made, with none yet). The
+ * latest-changed card is edged in cobalt, as the mock draws it.
+ */
+function ProjectCard({
+  workspaceId,
+  brandId,
+  project,
+  designs,
+  lit,
+}: {
+  workspaceId: string
+  brandId: string
+  project: ProjectSummary
+  designs: DesignSummary[]
+  lit: boolean
+}) {
+  const t = useMessages()
+  const locale = useLocale()
+  const p = t.projects
+  const count = counted(locale, t.library.designCount, project.designCount)
+  const meta =
+    project.designCount === 0
+      ? format(p.cardMade, { designs: count, when: formatRelativeTime(locale, project.createdAt) })
+      : format(p.cardMeta, { designs: count, when: formatRelativeTime(locale, project.updatedAt) })
+  const empty = designs.length === 0
+  return (
+    <ProjectTile
+      href={projectPath(workspaceId, brandId, project.id)}
+      name={project.name}
+      meta={meta}
+      testId={`project-card-${project.id}`}
+      box={cn(
+        'h-67.5',
+        empty && 'border-dashed border-line-strong bg-bg',
+        lit && !empty && 'border-[1.5px] border-accent',
+      )}
+    >
+      {empty ? (
+        <span className="flex flex-col items-center gap-2.5 px-6 text-center">
+          <EmptyArt kind="designs" className="h-25 w-45" />
+          <span className="flex flex-col items-center gap-0.5">
+            <span className="text-body font-semibold text-text">{p.noDesignsCard.title}</span>
+            <span className="text-ctl-sm text-muted">{p.noDesignsCard.line}</span>
+          </span>
+        </span>
+      ) : (
+        <CollageGrid>
+          {designs.map((design) => (
+            <DesignPicture key={design.id} workspaceId={workspaceId} brandId={brandId} design={design} />
+          ))}
+        </CollageGrid>
+      )}
+    </ProjectTile>
   )
 }

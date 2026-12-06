@@ -68,7 +68,9 @@ export default async function EditPage({
         <AccountMenu
           workspaceId={workspaceId}
           brandId={found.brand.id}
+          brandName={found.brand.name}
           name={me.name || me.email}
+          email={me.email}
           signedIn={jar.has(SESSION_COOKIE)}
         />
       }

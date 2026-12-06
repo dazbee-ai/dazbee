@@ -177,6 +177,7 @@ export function NewRoundBar({
           id="board-new-round-files"
           name="new-round-files"
           type="file"
+          tabIndex={-1}
           accept={IMAGE_ACCEPT}
           multiple
           onChange={(event) => void handleFiles(event.target.files)}
@@ -215,7 +216,7 @@ export function NewRoundBar({
                   side="top"
                   align="start"
                   sideOffset={8}
-                  className="pop-in z-40 w-60 rounded-[0.875rem] border border-line-strong bg-bg p-1.5 shadow-popover outline-none"
+                  className="pop-in z-40 w-60 rounded-[0.875rem] border border-line-strong bg-bg p-1.5 outline-none"
                 >
                   {STUDIO_FORMATS.map((fmt) => {
                     const picked = formatId === fmt.id

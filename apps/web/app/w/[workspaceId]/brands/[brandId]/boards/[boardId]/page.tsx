@@ -73,11 +73,13 @@ export default async function BoardPage({
           projects={projects}
           percentUsed={usage.percentUsed}
           userName={me.name || me.email}
+          userEmail={me.email}
           role={access.role}
           canAddBrand={canAddBrand(access.role, access.limited)}
           signedIn={jar.has(SESSION_COOKIE)}
           words={brandWords(t)}
-          defaultCollapsed
+          initialFolded
+          remember={false}
         />
       }
     />

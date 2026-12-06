@@ -17,7 +17,7 @@ export default function DesignNotFound() {
   return (
     <main className="grid min-h-dvh place-items-center bg-bg">
       <EmptyState
-        pose={FAILURE_LOOK.NoAccess.pose}
+        art={FAILURE_LOOK.NoAccess.art}
         titleAs="h1"
         title={notices.opening.outOfReach}
         line={notices.noAccess}

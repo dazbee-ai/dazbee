@@ -12,10 +12,9 @@ import { LibraryShell } from '@/components/library/library-shell.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { designPictureSrc } from '@/lib/design-picture.ts'
-import { showsBrandList } from '@/lib/home.ts'
-import { brandWords, format } from '@/lib/i18n/index.ts'
+import { format } from '@/lib/i18n/index.ts'
 import { getMessages } from '@/lib/i18n/server.ts'
-import { designCover, getBrandKit, getRole, getWorkspace, listBrands, listDesigns } from '@/lib/server/api.ts'
+import { designCover, getBrandKit, getRole, listBrands, listDesigns } from '@/lib/server/api.ts'
 import { canChange } from '@/lib/settings-rights.ts'
 
 export const dynamic = 'force-dynamic'
@@ -25,12 +24,7 @@ const LATEST = 6
 
 export default async function BrandKitPage({ params }: { params: Promise<{ workspaceId: string; brandId: string }> }) {
   const { workspaceId, brandId } = await params
-  const [t, workspace, brands, role] = await Promise.all([
-    getMessages(),
-    getWorkspace(workspaceId),
-    listBrands(workspaceId),
-    getRole(workspaceId),
-  ])
+  const [t, brands, role] = await Promise.all([getMessages(), listBrands(workspaceId), getRole(workspaceId)])
   const brand = brands.find((b) => b.id === brandId)
   if (!brand) notFound()
   const changes = canChange(role)
@@ -45,15 +39,7 @@ export default async function BrandKitPage({ params }: { params: Promise<{ works
   ).filter((design) => design.cover)
 
   return (
-    <LibraryShell
-      t={t}
-      words={brandWords(t)}
-      workspace={workspace}
-      brands={brands}
-      activeBrandId={brand.id}
-      showBrands={showsBrandList(brands)}
-      place="kit"
-    >
+    <LibraryShell>
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -74,7 +60,7 @@ export default async function BrandKitPage({ params }: { params: Promise<{ works
         ) : !kit ? (
           <KitUnreadable brandId={brand.id} />
         ) : kitIsEmpty(kit) ? (
-          <EmptyState pose="palette" title={t.library.emptyKit.title} line={t.library.review.emptyKit} />
+          <EmptyState art="kit" title={t.library.emptyKit.title} line={t.library.review.emptyKit} />
         ) : (
           <KitView t={t} workspaceId={workspaceId} brandId={brand.id} kit={kit} />
         )}

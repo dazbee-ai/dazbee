@@ -47,7 +47,7 @@ export default async function ProjectPage({
   ])
 
   return (
-    <LibraryShell place="project">
+    <LibraryShell>
       <ProjectView
         workspaceId={workspaceId}
         brandId={brand.id}

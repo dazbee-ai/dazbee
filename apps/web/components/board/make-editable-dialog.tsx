@@ -17,6 +17,7 @@ import {
   WarningCircleIcon,
   XIcon,
 } from '@/components/ui/icons.tsx'
+import { DIALOG_BACKDROP } from '@/components/ui/looks.ts'
 import { boardPath, brandPath, readJson } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -98,7 +99,7 @@ export function MakeEditableDialog({
         event.stopPropagation()
         if (event.target === event.currentTarget && !submitting) onClose()
       }}
-      className="fixed inset-0 z-50 grid place-items-center bg-bg/75 p-4 backdrop-blur-[2px]"
+      className={`fixed inset-0 z-50 grid place-items-center p-4 ${DIALOG_BACKDROP}`}
     >
       <form
         role="dialog"
@@ -106,7 +107,7 @@ export function MakeEditableDialog({
         aria-labelledby="make-editable-title"
         data-testid="make-editable-dialog"
         onSubmit={(event) => void handleSubmit(event)}
-        className="modal-in flex w-[min(520px,calc(100vw-32px))] flex-col gap-3.5 rounded-[1.125rem] border border-line-strong bg-bg p-5 text-text shadow-popover"
+        className="modal-in flex w-[min(520px,calc(100vw-32px))] flex-col gap-3.5 rounded-[1.125rem] border border-line-strong bg-bg p-5 text-text"
       >
         <div className="flex items-center justify-between gap-2">
           <h2 id="make-editable-title" className="text-[1.125rem] font-medium tracking-[-0.02em] text-text">

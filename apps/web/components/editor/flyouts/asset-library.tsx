@@ -290,7 +290,7 @@ export function AssetLibrary({
       <div ref={overlayScroll} className="min-h-0 flex-1 overflow-y-auto px-4.5 pt-1 pb-4">
         {noImages && (
           <EmptyState
-            pose="picture"
+            art="upload"
             tight
             title={t.empty.title}
             // A tab that may only view is told nothing it can't do.

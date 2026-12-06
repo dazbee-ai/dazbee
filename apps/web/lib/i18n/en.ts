@@ -49,8 +49,12 @@ export const en = {
       searchPlaceholder: 'Jump to a page or project…',
       noMatches: 'Nothing matches that search',
       fold: 'Fold the sidebar',
-      unfold: 'Expand the sidebar',
+      unfold: 'Open the sidebar',
       brandProjects: '{brand} projects',
+      noProjects: 'No projects yet',
+      newProject: 'New project',
+      /** Under the workspace's name, where the sidebar shows the workspace in place of a brand. */
+      workspace: 'Workspace',
       usage: 'Usage',
       percentUsed: '{n}% used',
       usageAria: '{n} percent of this month’s usage',
@@ -1960,7 +1964,7 @@ export const en = {
   /** What every menu shows: the back row of a menu shown in its menu's place on a phone, naming the row it opened from. */
   menu: { backFrom: 'Back from {menu}' },
   language: { label: 'Language' },
-  account: { open: 'Your account', settings: 'Settings' },
+  account: { open: 'Your account', settings: 'Settings', settingsOf: 'Settings · {brand}' },
   /** Early access's admin page, at pilot.dazbee.com: who is invited to Dazbee and who asked to join. */
   pilot: {
     title: 'Early access',

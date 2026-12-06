@@ -56,7 +56,7 @@ export default async function WelcomePage({
         {canChange(role) ? (
           <Welcome t={t} action={startBrand} error={error === 'name' ? w.needName : null} />
         ) : (
-          <EmptyState pose="shrug" titleAs="h1" title={w.review.title} line={w.review.line} />
+          <EmptyState art="people" titleAs="h1" title={w.review.title} line={w.review.line} />
         )}
       </main>
     </div>

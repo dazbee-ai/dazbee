@@ -18,11 +18,10 @@ import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { PlusIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
-import { showsBrandList } from '@/lib/home.ts'
-import { brandWords, counted, designCount, format } from '@/lib/i18n/index.ts'
+import { counted, designCount, format } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
 import { designsWorking } from '@/lib/server/ai-flow.ts'
-import { designCover, getRole, getWorkspace, listBrands, listDesigns, listProjects } from '@/lib/server/api.ts'
+import { designCover, getRole, listBrands, listDesigns, listProjects } from '@/lib/server/api.ts'
 import { canChange } from '@/lib/settings-rights.ts'
 
 export const dynamic = 'force-dynamic'
@@ -44,10 +43,9 @@ export default async function DesignsPage({
   searchParams: Promise<{ shape?: string; project?: string }>
 }) {
   const [{ workspaceId, brandId }, { shape, project }] = await Promise.all([params, searchParams])
-  const [t, locale, workspace, brands, role] = await Promise.all([
+  const [t, locale, brands, role] = await Promise.all([
     getMessages(),
     getLocale(),
-    getWorkspace(workspaceId),
     listBrands(workspaceId),
     getRole(workspaceId),
   ])
@@ -90,15 +88,7 @@ export default async function DesignsPage({
   const l = t.library
 
   return (
-    <LibraryShell
-      t={t}
-      words={brandWords(t)}
-      workspace={workspace}
-      brands={brands}
-      activeBrandId={brand.id}
-      showBrands={showsBrandList(brands)}
-      place="designs"
-    >
+    <LibraryShell>
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -185,7 +175,7 @@ export default async function DesignsPage({
 
         {designs.length === 0 ? (
           <EmptyState
-            pose="create"
+            art="cards"
             title={l.emptyRecent.title}
             line={changes ? l.emptyRecent.line : l.review.emptyRecent}
             action={
@@ -200,7 +190,7 @@ export default async function DesignsPage({
             }
           />
         ) : shown.length === 0 ? (
-          <EmptyState pose="shrug" size={96} title={l.noShape.title} line={l.noShape.line} />
+          <EmptyState art="search" title={l.noShape.title} line={l.noShape.line} />
         ) : (
           <DesignMasonry
             t={t}

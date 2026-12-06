@@ -1,20 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { MASCOT_POSES } from '@/components/ui/mascot.tsx'
-
 import { BEE_STAYS_MS, beeAfter, FAILURE_LOOK, failureOf, leaveWait, OPENING_POSES } from './design-opening.ts'
 
 const SHOWN = 1000
 
 describe('FAILURE_LOOK', () => {
-  it('shows a lock for a design out of reach, the offline bee offline, and the dizzy bee for the rest', () => {
-    expect(FAILURE_LOOK.Deleted.pose).toBe('lock')
-    expect(FAILURE_LOOK.NoAccess.pose).toBe('lock')
-    expect(FAILURE_LOOK.offline.pose).toBe('offline')
-    expect(FAILURE_LOOK.Outdated.pose).toBe('dizzy')
-    expect(FAILURE_LOOK.Replaced.pose).toBe('dizzy')
-    expect(FAILURE_LOOK.error.pose).toBe('dizzy')
-    for (const { pose } of Object.values(FAILURE_LOOK)) expect(MASCOT_POSES).toContain(pose)
+  it('shows the missing frame for a design out of reach and the went-wrong tile for the rest, never a bee', () => {
+    expect(FAILURE_LOOK.Deleted.art).toBe('missing')
+    expect(FAILURE_LOOK.NoAccess.art).toBe('missing')
+    expect(FAILURE_LOOK.offline.art).toBe('error')
+    expect(FAILURE_LOOK.Outdated.art).toBe('error')
+    expect(FAILURE_LOOK.Replaced.art).toBe('error')
+    expect(FAILURE_LOOK.error.art).toBe('error')
   })
 
   it('keeps each failure its way on: back to the designs, a reload, or trying again', () => {
@@ -28,8 +25,8 @@ describe('FAILURE_LOOK', () => {
 })
 
 describe('OPENING_POSES', () => {
-  it('is the flying bee and the bee of each failure, once each, for the offline worker to keep', () => {
-    expect([...OPENING_POSES].sort()).toEqual(['dizzy', 'fly', 'lock', 'offline'])
+  it('is the flying bee alone, for the offline worker to keep', () => {
+    expect(OPENING_POSES).toEqual(['fly'])
   })
 })
 

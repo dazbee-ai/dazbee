@@ -154,14 +154,14 @@ export function TileMenu({
       {statusNote && (
         <div
           role="status"
-          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 w-52 rounded-[0.625rem] border border-line-strong bg-bg px-3 py-2 text-[0.75rem] text-text shadow-popover"
+          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 w-52 rounded-[0.625rem] border border-line-strong bg-bg px-3 py-2 text-[0.75rem] text-text"
         >
           {statusNote}
         </div>
       )}
 
       {step === 'move' && designExtras && (
-        <div className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-60 flex-col gap-1 rounded-[0.875rem] border border-line-strong bg-bg p-2 shadow-popover">
+        <div className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-60 flex-col gap-1 rounded-[0.875rem] border border-line-strong bg-bg p-2">
           <p className="px-2 py-1 font-mono text-[0.6875rem] text-subtle">{t.moveToProject}</p>
           <button
             type="button"
@@ -202,7 +202,7 @@ export function TileMenu({
             await rename(form)
             setStep(null)
           }}
-          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-2 rounded-[0.875rem] border border-line-strong bg-bg p-3 shadow-popover"
+          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-2 rounded-[0.875rem] border border-line-strong bg-bg p-3"
         >
           <label htmlFor="tile-rename" className="text-tiny font-semibold text-muted">
             {t.newName}
@@ -233,7 +233,7 @@ export function TileMenu({
       {step === 'delete' && (
         <form
           action={remove}
-          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-3 rounded-[0.875rem] border border-line-strong bg-bg p-3 shadow-popover"
+          className="pop-in-end absolute end-0 top-full z-20 mt-1.5 flex w-64 flex-col gap-3 rounded-[0.875rem] border border-line-strong bg-bg p-3"
         >
           <p className="text-small leading-snug">{format(t.deleteConfirm, { name })}</p>
           <div className="flex justify-end gap-2">

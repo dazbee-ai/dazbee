@@ -90,7 +90,7 @@ export function BoardPagesPill({
         <section
           aria-label={g.title}
           data-testid="board-pages-panel"
-          className="pop-in pointer-events-auto flex max-h-[min(32rem,calc(100dvh-7rem))] w-[19.5rem] flex-col overflow-hidden rounded-[1.125rem] border border-line-strong bg-bg/96 shadow-popover backdrop-blur-md"
+          className="pop-in pointer-events-auto flex max-h-[min(32rem,calc(100dvh-7rem))] w-[19.5rem] flex-col overflow-hidden rounded-[1.125rem] border border-line-strong bg-bg/96 backdrop-blur-md"
         >
           <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
             <div className="flex items-center gap-2">

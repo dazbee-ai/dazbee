@@ -154,7 +154,7 @@ export function FlyoutCard({
           <FlyoutNote.Provider value={setNote}>
             {flyouts?.[flyout] ??
               (flyout === 'ai' ? (
-                <EmptyState pose="build" tight {...t.editor.aiEmpty} />
+                <EmptyState art="pictures" tight {...t.editor.aiEmpty} />
               ) : (
                 <p className="px-4.5 pb-4 text-small text-muted">{flyoutEmpty[flyout]}</p>
               ))}

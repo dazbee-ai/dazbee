@@ -463,7 +463,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
             </div>
             {rows.length === 0 && (
               <EmptyState
-                pose="layers"
+                art="layers"
                 tight
                 title={t.editor.layersPanel.empty.title}
                 // A tab that may only view is told nothing it can't do.

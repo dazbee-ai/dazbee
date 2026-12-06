@@ -102,7 +102,7 @@ export function BoardCommentsOverlay({
                 dir={dirOf(locale)}
                 data-testid={`board-comment-thread-${id}`}
                 onPointerDown={(event) => event.stopPropagation()}
-                className="pointer-events-auto mt-2 w-72 rounded-[0.875rem] border border-line-strong bg-bg p-3 shadow-popover"
+                className="pointer-events-auto mt-2 w-72 rounded-[0.875rem] border border-line-strong bg-bg p-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2">

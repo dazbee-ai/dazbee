@@ -1,5 +1,6 @@
-// Opening a design: how long the flying bee stays over the editor, how it leaves, and which bee and
-// way on a design that fails to open shows.
+// Opening a design: how long the flying bee stays over the editor, how it leaves, and which drawing
+// and way on a design that fails to open shows.
+import type { EmptyArtKind } from '@/components/ui/empty-art.tsx'
 import type { MascotPose } from '@/components/ui/mascot.tsx'
 
 /** Where the bee over an opening design is: over it, flying off, or gone. */
@@ -24,19 +25,20 @@ export const BEE_GONE_BY_MS = 1000
 /** How long a first visit waits to connect with no network before it says it is offline. */
 export const OFFLINE_GRACE_MS = 1000
 
-/** The bee each failure shows, and its way on: back to the brand's designs, a reload, or trying again. */
-export const FAILURE_LOOK: Record<OpenFailure, { pose: MascotPose; then: 'back' | 'reload' | 'tryAgain' }> = {
-  Deleted: { pose: 'lock', then: 'back' },
-  NoAccess: { pose: 'lock', then: 'back' },
-  Outdated: { pose: 'dizzy', then: 'reload' },
-  Replaced: { pose: 'dizzy', then: 'reload' },
-  offline: { pose: 'offline', then: 'tryAgain' },
-  error: { pose: 'dizzy', then: 'tryAgain' },
+/**
+ * The drawing each failure shows, as the Not found layout does, and its way on: back to the brand's
+ * designs, a reload, or trying again.
+ */
+export const FAILURE_LOOK: Record<OpenFailure, { art: EmptyArtKind; then: 'back' | 'reload' | 'tryAgain' }> = {
+  Deleted: { art: 'missing', then: 'back' },
+  NoAccess: { art: 'missing', then: 'back' },
+  Outdated: { art: 'error', then: 'reload' },
+  Replaced: { art: 'error', then: 'reload' },
+  offline: { art: 'error', then: 'tryAgain' },
+  error: { art: 'error', then: 'tryAgain' },
 }
-/** Every pose a design opening may show: the flying bee and each failure's. */
-export const OPENING_POSES: readonly MascotPose[] = [
-  ...new Set<MascotPose>(['fly', ...Object.values(FAILURE_LOOK).map(({ pose }) => pose)]),
-]
+/** Every bee a design opening may show, for the offline worker to keep: the flying one. */
+export const OPENING_POSES: readonly MascotPose[] = ['fly']
 
 const STOPPED: ReadonlySet<string> = new Set(['Deleted', 'NoAccess', 'Outdated', 'Replaced'])
 /** What each browser's fetch says when it reaches no server. */

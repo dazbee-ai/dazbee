@@ -10,7 +10,7 @@ export default async function NotFound() {
   return (
     <main className="grid min-h-dvh place-items-center bg-bg">
       <EmptyState
-        pose="lost"
+        art="missing"
         titleAs="h1"
         title={words.title}
         line={words.line}

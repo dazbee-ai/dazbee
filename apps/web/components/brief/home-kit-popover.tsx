@@ -129,7 +129,7 @@ export function HomeKitPopover({
           side="bottom"
           align="start"
           sideOffset={8}
-          className="pop-in z-40 max-h-[min(26rem,calc(100dvh-6rem))] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-[1rem] border border-line-strong bg-bg p-2.5 shadow-popover outline-none"
+          className="pop-in z-40 max-h-[min(26rem,calc(100dvh-6rem))] w-[min(18rem,calc(100vw-2rem))] overflow-y-auto rounded-[1rem] border border-line-strong bg-bg p-2.5 outline-none"
         >
           {kitEmpty ? (
             <div className="flex flex-col gap-2.5 p-1">

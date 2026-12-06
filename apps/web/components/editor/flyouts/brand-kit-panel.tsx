@@ -168,7 +168,7 @@ export function BrandKitPanel({
         )}
         <KitTroubleNotice brandId={brandId} className="px-4.5 pb-3" />
         {kitIsEmpty(kit) ? (
-          <EmptyState pose="sleep" tight {...t.empty} />
+          <EmptyState art="swatches" tight {...t.empty} />
         ) : (
           <ViewOnlyFieldset>
             {logo && (

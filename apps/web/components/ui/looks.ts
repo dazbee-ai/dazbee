@@ -51,24 +51,33 @@ export const DASHED_BUTTON = `flex h-8 ${TOUCH_FIELD} cursor-pointer items-cente
 /** A disabled control: faded and not clickable. */
 export const DISABLED = 'disabled:pointer-events-none disabled:opacity-40'
 
-/** A popover's frosted panel, as the cards are: the shape menu, the image picker. */
-export const POPOVER = 'pop-in z-50 rounded-card surface-frost'
+/**
+ * A popover's panel, as the mocks' menus and cards are: solid card, a strong hairline, radius 16 and
+ * no shadow. Every menu, popover and list over the page takes it: the sidebar's switchers, ⋯ More,
+ * the right-click menu, a select's list, the shape menu, the image picker.
+ */
+export const POPOVER = 'pop-in z-50 rounded-2xl border border-line-strong bg-card text-text'
 /** A menu of rows: ⋯ More, the right-click menu, and the menus beside their rows. */
 export const MENU = `${POPOVER} flex flex-col p-1.5`
 
-/** A row of a menu: its words at the start, a shortcut or a switch at the end. */
-export const MENU_ITEM = `group flex h-9 w-full shrink-0 cursor-pointer items-center justify-between gap-3 rounded-row px-2.5 text-start text-small font-medium text-text transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${TOUCH_ROW} ${DISABLED} ${FOCUS_RING}`
+/** A row of a menu: an icon and its words at the start, a shortcut, a value or a tick at the end. */
+export const MENU_ITEM = `group flex h-8.5 w-full shrink-0 cursor-pointer items-center justify-between gap-2.5 rounded-[0.5625rem] px-2.5 text-start text-body text-text transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${TOUCH_ROW} ${DISABLED} ${FOCUS_RING}`
+/** A menu row that stands for what is picked now, as the open brand in the brand switcher. */
+export const MENU_ITEM_ON = 'bg-surface'
 /**
  * A menu row that applies but has nothing to do: faded and unlit, still reachable by the pointer and
  * the keyboard so its tooltip can say why. It goes on a MENU_ITEM marked aria-disabled.
  */
 export const MENU_ITEM_GREYED =
-  'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent'
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-55 aria-disabled:text-muted aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent'
 /** A short line over a menu's rows saying what they act on. */
-export const MENU_HEADING = 'px-2.5 pt-1.5 pb-1 text-caption font-semibold text-subtle'
+export const MENU_HEADING = 'px-2.5 pt-1.5 pb-1 text-label text-muted'
 /** The hairline between a menu's groups of rows. */
 export const MENU_DIVIDER = 'mx-1.5 my-1 border-t border-line'
 /** A short value at the end of a menu row, in a shortcut's look, as a frame's size in Export. */
-export const MENU_VALUE = 'font-mono text-caption font-normal text-subtle'
+export const MENU_VALUE = 'font-mono text-micro font-normal text-muted'
 /** A shortcut shown in a menu row; none shows on a phone, which has no keyboard. */
 export const MENU_KEY = `${MENU_VALUE} max-sm:hidden`
+
+/** What a dialog lays over the page behind it: the page fades, as the mocks' New project and Refine do. */
+export const DIALOG_BACKDROP = 'bg-bg/72'

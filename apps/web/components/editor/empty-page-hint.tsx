@@ -42,8 +42,7 @@ export function EmptyPage({
       className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center"
     >
       <EmptyState
-        pose="frame"
-        size={180}
+        art="cards"
         title={editor ? words.emptyPage.title : words.noFrames}
         {...(editor ? { line: words.emptyPage.line } : {})}
         action={

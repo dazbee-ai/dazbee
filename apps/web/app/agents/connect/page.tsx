@@ -27,7 +27,7 @@ export default async function ConnectAgentPage({ searchParams }: { searchParams:
   const request = typeof query.request === 'string' ? query.request.slice(0, MAX_AGENT_REQUEST_ID) : ''
   const expired = (
     <Page>
-      <EmptyState pose="clock" titleAs="h1" title={words.expiredTitle} line={words.again} />
+      <EmptyState art="clock" titleAs="h1" title={words.expiredTitle} line={words.again} />
     </Page>
   )
   if (!request) return expired
@@ -38,7 +38,7 @@ export default async function ConnectAgentPage({ searchParams }: { searchParams:
   if (found.workspaces.length === 0)
     return (
       <Page>
-        <EmptyState pose="shrug" titleAs="h1" title={words.noWorkspaceTitle} line={words.noWorkspace} />
+        <EmptyState art="people" titleAs="h1" title={words.noWorkspaceTitle} line={words.noWorkspace} />
       </Page>
     )
   const ordered = [...found.workspaces].sort((a, b) => Number(b.id === me.open) - Number(a.id === me.open))

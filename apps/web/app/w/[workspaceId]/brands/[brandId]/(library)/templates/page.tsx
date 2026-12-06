@@ -18,10 +18,9 @@ import { TileMenu } from '@/components/library/tile-menu.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
-import { showsBrandList } from '@/lib/home.ts'
 import { brandWords, format } from '@/lib/i18n/index.ts'
 import { getMessages } from '@/lib/i18n/server.ts'
-import { getAccess, getWorkspace, listBrands, listTemplates } from '@/lib/server/api.ts'
+import { getAccess, listBrands, listTemplates } from '@/lib/server/api.ts'
 import { canChange, canChangeTemplate } from '@/lib/settings-rights.ts'
 
 export const dynamic = 'force-dynamic'
@@ -36,9 +35,8 @@ export default async function TemplatesPage({
   searchParams: Promise<{ scope?: string }>
 }) {
   const [{ workspaceId, brandId }, { scope }] = await Promise.all([params, searchParams])
-  const [t, workspace, brands, { role, limited }] = await Promise.all([
+  const [t, brands, { role, limited }] = await Promise.all([
     getMessages(),
-    getWorkspace(workspaceId),
     listBrands(workspaceId),
     getAccess(workspaceId),
   ])
@@ -53,15 +51,7 @@ export default async function TemplatesPage({
   const changes = canChange(role)
 
   return (
-    <LibraryShell
-      t={t}
-      words={words}
-      workspace={workspace}
-      brands={brands}
-      activeBrandId={brand.id}
-      showBrands={showsBrandList(brands)}
-      place="templates"
-    >
+    <LibraryShell>
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1
@@ -85,7 +75,7 @@ export default async function TemplatesPage({
         )}
         {shown.length === 0 ? (
           <EmptyState
-            pose="box"
+            art="template"
             title={l.noTemplates.title}
             line={changes ? l.noTemplates.line : l.review.noTemplates}
           />

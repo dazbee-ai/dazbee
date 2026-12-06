@@ -72,10 +72,27 @@ body {
   }
 }
 
-/* A control that draws its own focus ring, or none (`data-own-focus`), is left to it. */
-:focus-visible:not([data-own-focus]) {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/*
+ * The ring a control shows when reached by keyboard. A control that draws its own focus look, or
+ * none (`data-own-focus`), is left to it, and so is a place to type: a text field shows focus by its
+ * caret and its own edge, never by a ring drawn inside the box around it. In the base layer, so a
+ * control's own outline utility wins.
+ */
+@layer base {
+  :focus-visible:not(
+    [data-own-focus],
+    textarea,
+    [contenteditable],
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'])
+  ) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* A file picker hidden behind its label or button rings what shows instead. */
+  label:has(> input[type='file'].sr-only:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 /* In the base layer, so a control's own selection look (a number field's) wins over it. */
@@ -371,6 +388,17 @@ body {
 }
 [dir='rtl'] .pop-in-end {
   transform-origin: top left;
+}
+/* A Radix menu or popover that closes fades back towards the corner it hangs from, quicker than it
+   came; Radix keeps it on the page until the fade ends. */
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+.pop-in[data-state='closed'] {
+  animation: pop-out var(--chrome-fast) var(--ease-out) forwards;
 }
 
 /* Dialogs rise and settle (modalin): the Share menu's Export and Save as template forms. */

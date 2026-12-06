@@ -147,7 +147,7 @@ export function TakeActionBar({
                 side="top"
                 align="center"
                 sideOffset={8}
-                className="pop-in z-40 max-h-72 w-64 overflow-y-auto rounded-[0.875rem] border border-line-strong bg-bg p-1.5 shadow-popover outline-none"
+                className="pop-in z-40 max-h-72 w-64 overflow-y-auto rounded-[0.875rem] border border-line-strong bg-bg p-1.5 outline-none"
               >
                 {[...versions].reverse().map((ver, revIdx) => {
                   const num = versions.length - revIdx

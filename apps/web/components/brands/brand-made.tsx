@@ -16,7 +16,7 @@ export function BrandMade({ brandName }: { brandName: string }) {
   }, [])
   return (
     <EmptyState
-      pose="party"
+      art="board"
       title={format(words.title, { brand: brandName })}
       line={words.line}
       titleAs="p"

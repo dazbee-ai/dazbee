@@ -6,7 +6,7 @@ import { EmptyState } from './empty-state.tsx'
 export function PhoneSoon({ title, line }: { title: string; line: string }) {
   return (
     <main className="phone-soon min-h-dvh items-center justify-center bg-bg">
-      <EmptyState pose="build" titleAs="h1" title={title} line={line} />
+      <EmptyState art="computer" titleAs="h1" title={title} line={line} />
     </main>
   )
 }

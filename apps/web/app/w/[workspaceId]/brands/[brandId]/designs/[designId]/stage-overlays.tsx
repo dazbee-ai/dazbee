@@ -13,11 +13,11 @@ import { FindReplacePanel } from '@/components/editor/find-replace-panel.tsx'
 import { HiddenShownPill } from '@/components/editor/hidden-shown-pill.tsx'
 import { SmallMenu } from '@/components/editor/menus/small-menu.tsx'
 import { ZoomControl } from '@/components/editor/menus/zoom-control.tsx'
-import { OpenFailureState } from '@/components/editor/opening-bee.tsx'
-import { PagesButton, PagesPanel } from '@/components/editor/pages-panel.tsx'
+import { OpenFailureState } from '@/components/editor/opening-state.tsx'
+import { UnfinishedPill } from '@/components/editor/retry-layers.tsx'
 import type { ChromeInsets } from '@/components/editor/stage-insets.ts'
 import { VersionStage } from '@/components/editor/versions/version-bar.tsx'
-import { VersionsPanel } from '@/components/editor/versions/versions-panel.tsx'
+import { SaveVersionKey } from '@/components/editor/versions/versions-panel.tsx'
 import { useValue, type ValueStore } from '@/lib/editor/value-store.ts'
 
 import { assetBytes, fontLoader } from './editor-io.ts'
@@ -82,29 +82,21 @@ export function StageOverlays({
         <Fragment key={shownKey}>
           <SmallMenu editor={shown} rightClick={rightClickOpen} />
           <EditPanel editor={shown} workspaceId={workspaceId} brandId={brandId} />
-          <AddFramePanel editor={shown} workspaceId={workspaceId} brandId={brandId} />
-          <PagesPanel editor={shown} onRemoved={onRemoved} />
+          <AddFramePanel editor={shown} />
           <FindReplacePanel editor={shown} />
           <EmptyPageHint editor={shown} />
           <HiddenShownPill editor={shown} insets={chrome} />
+          <UnfinishedPill editor={shown} />
         </Fragment>
       )}
-      {editor && (
-        <VersionsPanel
-          editor={editor}
-          workspaceId={workspaceId}
-          brandId={brandId}
-          designId={designId}
-          status={status}
-        />
-      )}
+      {editor && <SaveVersionKey editor={editor} />}
       {editor && <EyedropperChrome editor={editor} onStart={onStartPicking} onEnd={onEndPicking} />}
     </>
   )
 }
 
-/** Pages and the zoom pill, reading the zoom from the store; on a phone (`inBar`) chips of the tab bar. */
-export function PagesAndZoom({
+/** The zoom at the dock's end, reading it from the store; on a phone (`inBar`) a chip of the tab bar. */
+export function Zoom({
   editor,
   store,
   inBar,
@@ -114,10 +106,5 @@ export function PagesAndZoom({
   inBar: boolean
 }) {
   const zoom = useValue(store)
-  return (
-    <>
-      <PagesButton editor={editor} inBar={inBar} />
-      <ZoomControl zoom={editor ? zoom : null} editor={editor} inBar={inBar} />
-    </>
-  )
+  return <ZoomControl zoom={editor ? zoom : null} editor={editor} inBar={inBar} />
 }

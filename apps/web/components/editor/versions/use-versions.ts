@@ -20,7 +20,7 @@ import {
 import { composingKey, inField, isStageField } from '@dazbee/editor/dom-input'
 import type { Design, VersionSummary } from '@dazbee/schema'
 
-import { setOpen } from '@/components/editor/edit-store.ts'
+import { setFlyout } from '@/components/editor/edit-store.ts'
 import { useValue, type ValueStore, valueStore } from '@/lib/editor/value-store.ts'
 
 /** A version on the canvas: its summary, and its design as `fetchVersion` read it. */
@@ -57,15 +57,36 @@ let copyViewed: (() => void) | null = null
 /** Counts the versions asked for and the Backs: only the latest ask's answer is shown. */
 let asking = 0
 
-/** Opens the Versions card. */
-export function showVersions() {
-  setOpen('versions')
+/** How many Versions panels show now, which hold the save form open. */
+let formHolders = 0
+
+/**
+ * Holds the save form for a Versions panel as it shows; the function it gives lets go as the panel goes. The form
+ * closes once no panel holds it at the end of the task, so a panel mounted again straight away, as React's strict mode
+ * does, keeps a save asked for.
+ */
+export function holdSaveForm(): () => void {
+  formHolders++
+  let held = true
+  return () => {
+    if (!held) return
+    held = false
+    formHolders--
+    setTimeout(() => {
+      if (formHolders === 0) saveAsked.set(0)
+    }, 0)
+  }
 }
 
-/** Opens the Versions card with its save form, its name field focused. */
+/** Opens the Versions panel. */
+export function showVersions() {
+  setFlyout('versions')
+}
+
+/** Opens the Versions panel with its save form, its name field focused. */
 export function askSaveVersion() {
   saveAsked.set(saveAsked.get() + 1)
-  setOpen('versions')
+  setFlyout('versions')
 }
 
 /** Fetches `version` over the live editor's connection and shows it on the canvas in place of the live design. */
@@ -227,13 +248,8 @@ export function viewedEditor(viewer: Viewer, live: Editor): Editor {
     keptOnDevice: live.keptOnDevice,
     fetchVersion: live.fetchVersion,
     pauseInput: () => () => {},
-    startBrief: () => Promise.resolve({ ok: false, refusal: null, message: 'a version viewed starts no brief' }),
-    moreLikeThis: () => Promise.resolve({ ok: false, refusal: null, message: 'a version viewed starts no brief' }),
-    refine: () => Promise.resolve({ ok: false, refusal: null, message: 'a version viewed starts no AI job' }),
     makeEditable: () => Promise.resolve({ ok: false, refusal: null, message: 'a version viewed starts no AI job' }),
-    otherSizes: () => Promise.resolve({ ok: false, refusal: null, message: 'a version viewed starts no AI job' }),
     makeAllEditable: () => Promise.resolve({ ok: false, refusal: null, message: 'a version viewed starts no AI job' }),
-    tryAgain: () => Promise.resolve({ ok: false, refusal: null, message: 'a version viewed starts no AI job' }),
     // A viewed version has no AI frames: no glass bar shows on it.
     designAi: () => null,
     onDesignAi: () => () => {},

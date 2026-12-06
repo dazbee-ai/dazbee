@@ -7,16 +7,14 @@
 // the tile (a TikTok video tile makes "TikTok video", though its size is a Story and Reel's), and
 // Add one named after its size. A picked frame's Add size opens the same card, titled for that
 // frame, where they add a frame of the size holding linked copies of its layers, under its name.
-// Either is one undo step; the new frame is picked and shown, and the card closes. An AI frame's Add size is the AI
-// sizes card, which redraws the frame at the sizes picked; a frame made editable keeps the card as on any frame, with
-// Redraw with AI to switch to the AI sizes card.
+// Either is one undo step; the new frame is picked and shown, and the card closes.
 import { type CSSProperties, useEffect, useId, useRef, useState } from 'react'
 
 import type { Editor, Tool } from '@dazbee/editor'
 import { SIZE_CHANNELS, SIZE_LIMITS, SIZE_PRESETS } from '@dazbee/schema'
 
 import { editState, setOpen, useEditState } from '@/components/editor/edit-store.ts'
-import { useDesignAi, usePickedFrame } from '@/components/editor/editor-hooks.ts'
+import { usePickedFrame } from '@/components/editor/editor-hooks.ts'
 import { NumberInput, useNumberInput } from '@/components/editor/number-input.tsx'
 import { SizeText } from '@/components/editor/size-text.tsx'
 import { PANEL_HEADING } from '@/components/editor/styles.ts'
@@ -27,7 +25,6 @@ import { type SideIssue, sizeYouAreOn, typedSize } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 
-import { AiSizesCard } from './ai-sizes-card.tsx'
 import { PanelFrame } from './edit-panel.tsx'
 
 type Size = { width: number; height: number }
@@ -81,20 +78,12 @@ export function useFrameToolCard(editor: Editor | null, tool: Tool) {
 }
 
 /** The Add a frame card while the Frame tool is picked, or the Add size card for the picked frame. */
-export function AddFramePanel({
-  editor,
-  workspaceId,
-  brandId,
-}: {
-  editor: Editor
-  workspaceId: string
-  brandId: string
-}) {
+export function AddFramePanel({ editor }: { editor: Editor }) {
   const { open } = useEditState()
   const picked = usePickedFrame(editor)
   if (open === 'addFrame') return <SizesCard editor={editor} picked={null} />
   if (open !== 'addSize' || !picked) return null
-  return <AddSize key={picked} editor={editor} frameId={picked} workspaceId={workspaceId} brandId={brandId} />
+  return <AddSize key={picked} editor={editor} frameId={picked} />
 }
 
 /**
@@ -103,16 +92,7 @@ export function AddFramePanel({
  * keys still work; from the dock's Frame button or a menu, it takes the focus as every edit panel
  * does.
  */
-function SizesCard({
-  editor,
-  picked,
-  onRedraw,
-}: {
-  editor: Editor
-  picked: PickedFrame | null
-  /** Switches to redrawing the frame at sizes with AI, offered on an AI frame made editable. */
-  onRedraw?: () => void
-}) {
+function SizesCard({ editor, picked }: { editor: Editor; picked: PickedFrame | null }) {
   const t = useMessages()
   const a = t.editor.addFrame
   const [focus] = useState(() => {
@@ -139,19 +119,6 @@ function SizesCard({
       <p data-testid="add-frame-note" className="px-2 text-label leading-[1.4] text-subtle">
         {picked ? format(a.addSizeNote, { name: picked.name }) : a.note}
       </p>
-      {onRedraw && (
-        <button
-          type="button"
-          data-action="redraw-with-ai"
-          onClick={onRedraw}
-          className={cn(
-            'mx-2 h-8.5 cursor-pointer rounded-row border border-line px-3.75 text-label font-semibold text-text hover:bg-hover',
-            FOCUS_RING,
-          )}
-        >
-          {t.editor.aiSizes.redrawWithAi}
-        </button>
-      )}
       {SIZE_CHANNELS.map((channel) => (
         <section key={channel} aria-label={t.editor.sizes.channel[channel]} className="flex flex-col gap-2">
           <h3 className={cn(PANEL_HEADING, 'px-2')}>{t.editor.sizes.channel[channel]}</h3>
@@ -332,41 +299,12 @@ function OwnSide({
   )
 }
 
-/**
- * The Add size card for one frame, under its name as it is now; the AI sizes card for an AI frame that shows its
- * picture, or is made editable; none once the frame is gone.
- */
-function AddSize({
-  editor,
-  frameId,
-  workspaceId,
-  brandId,
-}: {
-  editor: Editor
-  frameId: string
-  workspaceId: string
-  brandId: string
-}) {
+/** The Add size card for one frame, under its name as it is now; none once the frame is gone. */
+function AddSize({ editor, frameId }: { editor: Editor; frameId: string }) {
   const { design } = useLiveDesign(editor)
-  const ai = useDesignAi(editor)
-  const [redrawing, setRedrawing] = useState(false)
   const frame = design.frames[frameId]
   if (!frame) return null
-  const state = ai?.frames.find((f) => f.frameId === frameId)?.state
-  if (state === 'arrived' || (state === 'editable' && redrawing))
-    return (
-      <AiSizesCard
-        workspaceId={workspaceId}
-        brandId={brandId}
-        editor={editor}
-        frame={{ id: frameId, name: frame.name }}
-      />
-    )
   return (
-    <SizesCard
-      editor={editor}
-      picked={{ id: frameId, name: frame.name, width: frame.width, height: frame.height }}
-      {...(state === 'editable' ? { onRedraw: () => setRedrawing(true) } : {})}
-    />
+    <SizesCard editor={editor} picked={{ id: frameId, name: frame.name, width: frame.width, height: frame.height }} />
   )
 }

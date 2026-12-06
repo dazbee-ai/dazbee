@@ -1,6 +1,7 @@
 // Placing Make editable's layers in a frame: whether the frame's picture layer still shows the picture made editable
-// as the split saw it, whether an earlier finish placed the job's layers in it already, and the commands that hide
-// the picture layer and place the layers over it, bottom first: a picture layer for a split piece or a split layer,
+// as the split saw it, whether an earlier finish placed the job's layers in it already, whether an earlier layering
+// of the frame left layers its retry swaps out, and the commands that take those out, keeping any layer the person
+// added among them and any the person locked, hide the picture layer and place the layers over it, bottom first: a picture layer for a split piece or a split layer,
 // and for a piece a matcher rebuilt its live layers, bound to the brand kit as the matcher bound them, a text
 // fitted to its words, and several layers of one piece in a group named after the piece; and which rebuilt pieces
 // stay pictures so that a frame gets no more layers than Back to picture takes.
@@ -22,8 +23,8 @@ import {
   type VariableRef,
 } from '@dazbee/schema'
 
-import { type PieceBox, pieceId } from './layer-pieces.ts'
-import { shownPicture } from './place-brief.ts'
+import { layeringJobOf, type PieceBox, pieceId } from './layer-pieces.ts'
+import { shownPicture } from './shown-picture.ts'
 
 /** A layer the finish places, for a split piece or a split layer: its id and name, its picture and its box in the frame. */
 export interface PlacedLayer {
@@ -50,8 +51,13 @@ export interface PlaceLayersDeps {
 export interface PlaceLayers {
   /** Whether frame `frame`'s picture layer still shows the picture made editable as the split saw it. */
   fits(frame: AiFrameView): boolean
-  /** Hides the frame's picture layer and places `layers` over it; nothing in a frame an earlier finish placed them in. */
+  /**
+   * Hides the frame's picture layer and places `layers` over it, in place of the layers an earlier layering of the
+   * frame placed; nothing in a frame an earlier finish placed them in.
+   */
   place(frame: AiFrameView, layers: readonly PlacedLayer[]): void
+  /** Whether frame `frame` holds layers an earlier layering of it placed, which placing its layers swaps out. */
+  retries(frame: AiFrameView): boolean
 }
 
 export function placeLayers({ session, fitText }: PlaceLayersDeps): PlaceLayers {
@@ -81,12 +87,13 @@ export function placeLayers({ session, fitText }: PlaceLayersDeps): PlaceLayers 
   }
 
   /**
-   * Hides the frame's picture layer and places the layers over it, bottom first, each with its link id when it has
-   * one and the frame doesn't hold it already. A frame that holds a layer of this job already gets nothing: an
+   * Takes out the layers an earlier layering of the frame placed, hides its picture layer and places the layers over
+   * it, bottom first, each with its link id when it has one and the frame doesn't hold it already. A frame that holds a layer of this job already gets nothing: an
    * earlier finish placed them, whether from split pieces or from split layers, whose layers share their ids.
    */
   function place(frame: AiFrameView, layers: readonly PlacedLayer[]): void {
     if (placedBefore(frame)) return
+    swapOut(earlierLayers(frame))
     const pictureId = pictureLayerOf(frame.frameId)
     session.run('node.update', { ids: [pictureId], patch: { visible: false } })
     for (const layer of [...layers].reverse()) {
@@ -163,6 +170,61 @@ export function placeLayers({ session, fitText }: PlaceLayersDeps): PlaceLayers 
     return false
   }
 
+  /** The layers and groups an earlier layering of frame `frame` placed in it, which a retry of its layers swaps out. */
+  function earlierLayers(frame: AiFrameView): string[] {
+    const design = session.design()
+    return Object.keys(design.nodes).filter((id) => {
+      const job = layeringJobOf(id, frame.frameId)
+      return job !== null && job !== frame.jobId && frameIdOf(design, id) === frame.frameId
+    })
+  }
+
+  /**
+   * Takes out the layers and groups `earlier`: a group first lets go of what it holds, nothing moving, so a layer the
+   * person added to it or moved into it stays where the group was; then the layers the earlier layering made go. What
+   * the person locked stays, as their own layers do: a group locked against deleting, or holding a mask whose style
+   * is locked, with all it holds, and a layer locked against deleting or holding one that is.
+   */
+  function swapOut(earlier: readonly string[]) {
+    if (earlier.length === 0) return
+    const before = session.design()
+    const kept = new Set<string>()
+    const groups: string[] = []
+    for (const id of earlier) {
+      if (before.nodes[id]?.type !== 'group') continue
+      if (lockedGroup(id)) for (const inner of [id, ...descendants(id)]) kept.add(inner)
+      else groups.push(id)
+    }
+    if (groups.length > 0) session.run('node.ungroup', { ids: groups })
+    const { nodes } = session.design()
+    const left = earlier.filter(
+      (id) => nodes[id] && !kept.has(id) && ![id, ...descendants(id)].some((inner) => nodes[inner]?.lock?.delete),
+    )
+    if (left.length > 0) session.run('node.delete', { ids: left })
+  }
+
+  /** Whether group `id` refuses to let go of what it holds: locked against deleting, or holding a mask whose style is locked. */
+  function lockedGroup(id: string): boolean {
+    const { nodes } = session.design()
+    if (nodes[id]?.lock?.delete) return true
+    return Object.values(nodes).some((node) => node.parentId === id && node.props.mask && node.lock?.style)
+  }
+
+  /** The layers under layer `id`, at any depth. */
+  function descendants(id: string): string[] {
+    const { nodes } = session.design()
+    const under: string[] = []
+    const visit = (parent: string) => {
+      for (const [child, node] of Object.entries(nodes)) {
+        if (node.parentId !== parent) continue
+        under.push(child)
+        visit(child)
+      }
+    }
+    visit(id)
+    return under
+  }
+
   /** Whether frame `frameId` holds a layer of link id `link` already, as a pasted copy can. */
   function holdsLink(frameId: string, link: string): boolean {
     const { nodes } = session.design()
@@ -177,7 +239,7 @@ export function placeLayers({ session, fitText }: PlaceLayersDeps): PlaceLayers 
     return layer?.parentId === frameId ? layer : undefined
   }
 
-  return { fits, place }
+  return { fits, place, retries: (frame) => earlierLayers(frame).length > 0 }
 }
 
 /** A placed layer as its split piece's picture, whatever a matcher rebuilt it as. */

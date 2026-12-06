@@ -1,6 +1,7 @@
 'use client'
 
-// The brand kit, in the Brand flyout. It opens as a picker, as in the final mock: the logo, the
+// The Brand flyout: its tabs, Brand kit and In this design, as the mock draws them. In this design shows the colours
+// and fonts the design uses. The brand kit opens as a picker, as in the final mock: the logo, the
 // colours as named tiles, the fonts in their own face, the brand roles first, and the text styles
 // each in its look. Picking a colour, font or text style binds the selected layers to it, so they
 // follow the brand: change the colour and every design using it changes. The logo is placed as a
@@ -41,9 +42,16 @@ import { overlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { hexOf, hexText } from '@/lib/colour.ts'
+import { designColours } from '@/lib/editor/design-colours.ts'
 import { placeAsset } from '@/lib/editor/place-asset.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+
+import { designFonts } from './design-fonts.ts'
+import { PanelTabs } from './panel-tabs.tsx'
+
+/** The Brand flyout's tabs. */
+type BrandTab = 'kit' | 'design'
 
 /** The look of a font's or text style's row in the picker, which binds the selected texts with a press. */
 const PICK_ROW =
@@ -84,15 +92,85 @@ function useKitLogo(workspaceId: string, brandId: string, logoAssetId: string | 
   return found
 }
 
-export function BrandKitPanel({
-  editor,
-  workspaceId,
-  brandId,
-}: {
-  editor: Editor
-  workspaceId: string
-  brandId: string
-}) {
+export function BrandKitPanel(props: { editor: Editor; workspaceId: string; brandId: string }) {
+  const t = useMessages().editor.brandKit
+  const [tab, setTab] = useState<BrandTab>('kit')
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PanelTabs
+        label={t.tabs}
+        idPrefix="brand"
+        shown={tab}
+        onShow={setTab}
+        tabs={[
+          { id: 'kit', label: t.kitTab },
+          { id: 'design', label: t.inDesign },
+        ]}
+      />
+      <div
+        role="tabpanel"
+        id={`brand-${tab}`}
+        aria-labelledby={`brand-tab-${tab}`}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {tab === 'kit' ? <KitPicker {...props} /> : <InThisDesign editor={props.editor} />}
+      </div>
+    </div>
+  )
+}
+
+/** The colours and fonts the design uses, under In this design: each colour as a swatch with its hex, each font in a row. */
+function InThisDesign({ editor }: { editor: Editor }) {
+  const t = useMessages().editor.brandKit
+  const { design } = useEditorDesign(editor)
+  const colours = designColours(design)
+  const fonts = designFonts(design)
+  const heading = 'text-body font-semibold'
+  if (colours.length === 0 && fonts.length === 0) return <EmptyState art="swatches" tight {...t.designEmpty} />
+  return (
+    <div ref={overlayScroll} data-testid="brand-in-design" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {colours.length > 0 && (
+        <section aria-labelledby="design-colors" className="flex flex-col gap-2.5 pb-4">
+          <h3 id="design-colors" className={heading}>
+            {t.designColors}
+          </h3>
+          <ul className="grid grid-cols-5 gap-2">
+            {colours.map((hex) => (
+              <li key={hex} className="flex min-w-0 flex-col gap-1" title={hexText(hex)}>
+                <span
+                  style={{ backgroundColor: hex }}
+                  className="block h-11 w-full rounded-[0.5rem] border border-line-strong"
+                />
+                <span className="truncate font-mono text-micro text-muted">{hexText(hex)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {fonts.length > 0 && (
+        <section aria-labelledby="design-fonts" className="flex flex-col gap-1 border-t border-line py-4">
+          <h3 id="design-fonts" className={cn(heading, 'pb-1.5')}>
+            {t.designFonts}
+          </h3>
+          <ul className="flex flex-col gap-2">
+            {fonts.map((family) => (
+              <li
+                key={family}
+                className="truncate rounded-[0.75rem] border border-line px-3 py-2.5 text-small"
+                style={{ fontFamily: `"${family}", var(--font-sans)` }}
+              >
+                {family}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+/** The brand kit, under the Brand kit tab: its picker, or its form while it is edited. */
+function KitPicker({ editor, workspaceId, brandId }: { editor: Editor; workspaceId: string; brandId: string }) {
   const t = useMessages().editor.brandKit
   const kit = useBrandKit(workspaceId, brandId)
   const trouble = useKitTrouble(brandId)

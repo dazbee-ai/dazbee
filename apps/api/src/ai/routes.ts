@@ -28,7 +28,7 @@ import { findDesign } from '../workspace/designs.ts'
 import { designAi, designsWorking, frameRefines, markWritten, type Written } from './ai-frames.ts'
 import { boardAi, boardsWorking, cancelBrandAiJob, markTakeWritten, takeRefines } from './board-ai.ts'
 import { startBoardFlowJob } from './board-flow.ts'
-import { claimFinish, endFinish, type FinishRefusal, layeringFile } from './finish-lease.ts'
+import { claimFinish, endFinish, type FinishRefusal, keepBeforeSwap, layeringFile } from './finish-lease.ts'
 import { startFlowJob } from './flow.ts'
 import { myAiJobs } from './my-jobs.ts'
 import { StartRefused } from './start-job.ts'
@@ -44,6 +44,7 @@ const FINISH_REFUSED: Record<FinishRefusal, [string, 404 | 409]> = {
   'not-done': ['Its layers aren’t made yet', 409],
   finished: ['It is finished already', 409],
   held: ['Another tab is finishing it', 409],
+  full: ['The version history is full. Delete a version, then try again', 409],
 }
 
 /** What each refusal to save a job answers. */
@@ -132,6 +133,14 @@ export function aiRoutes({
     if (input instanceof Response) return input
     const ended = await endFinish(db, jobOf(c), input.holder)
     return ended === 'ended' ? c.body(null, 204) : finishRefused(c, ended)
+  })
+
+  // A version of the design kept before the finish swaps an earlier layering's layers out.
+  app.post(`${JOB}/version`, requireWriter, async (c) => {
+    const input = await body(c.req.raw, AiFinishHolder)
+    if (input instanceof Response) return input
+    const kept = await keepBeforeSwap(db, jobOf(c), input.holder)
+    return kept === 'kept' ? c.body(null, 204) : finishRefused(c, kept)
   })
 
   app.post(`${JOB}/cancel`, requireWriter, async (c) => {

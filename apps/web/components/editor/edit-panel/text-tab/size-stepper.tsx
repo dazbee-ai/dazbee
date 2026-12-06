@@ -10,7 +10,7 @@ import { fontSizeChange, parseTyped, type Typed } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
 /**
- * The text's size in the Font section: smaller, the size as a number input, bigger; Mixed where the
+ * The text's size in the Font section, across its row: smaller, the size as a number input, bigger; Mixed where the
  * selected texts differ, the field growing to fit the word. What is typed is read as every number field reads
  * it (`parseTyped`): a sum sets the size, and a leading `+`, `*` or `/` shifts or scales each text's
  * own. The size takes the number input's press and caret, selected in the stronger tint as it lies
@@ -38,18 +38,18 @@ export function SizeStepper({ target }: { target: Target }) {
       data-testid="bar-size"
       data-typing={entry.typing ? '' : undefined}
       // On a phone smaller, the size and bigger are three 44 px targets 8 px apart, the size boxed.
-      className="flex h-7.5 shrink-0 items-center rounded-row border border-line transition-colors duration-[var(--chrome-fast)] data-typing:border-accent max-sm:h-[44px] max-sm:gap-[8px] max-sm:border-0"
+      className="flex h-8 min-w-0 flex-1 items-center rounded-row border border-line transition-colors duration-[var(--chrome-fast)] data-typing:border-accent max-sm:h-[44px] max-sm:gap-[8px] max-sm:border-0"
     >
       <StepButton
         label={t.editor.bar.smaller}
         onClick={() => write({ shift: -1 })}
-        className="grid h-full w-6 cursor-pointer place-items-center rounded-s-row text-muted hover:bg-hover hover:text-text"
+        className="grid h-full w-8 shrink-0 cursor-pointer place-items-center rounded-s-row text-muted hover:bg-hover hover:text-text"
       >
         <MinusIcon size={12} aria-hidden />
       </StepButton>
       <div
         {...entry.knob}
-        className="flex h-full min-w-10 cursor-text items-center justify-center overflow-hidden px-1 max-sm:min-w-[44px] max-sm:rounded-row max-sm:border max-sm:border-line max-sm:in-data-typing:border-accent"
+        className="flex h-full min-w-10 flex-1 cursor-text items-center justify-center overflow-hidden px-1 max-sm:min-w-[44px] max-sm:rounded-row max-sm:border max-sm:border-line max-sm:in-data-typing:border-accent"
       >
         <NumberInput
           entry={entry}
@@ -75,7 +75,7 @@ export function SizeStepper({ target }: { target: Target }) {
       <StepButton
         label={t.editor.bar.bigger}
         onClick={() => write({ shift: 1 })}
-        className="grid h-full w-6 cursor-pointer place-items-center rounded-e-row text-muted hover:bg-hover hover:text-text"
+        className="grid h-full w-8 shrink-0 cursor-pointer place-items-center rounded-e-row text-muted hover:bg-hover hover:text-text"
       >
         <PlusIcon size={12} aria-hidden />
       </StepButton>

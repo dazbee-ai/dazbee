@@ -33,12 +33,12 @@ export const ASSET_TILE =
   'grid aspect-square place-items-center overflow-hidden rounded-[0.625rem] border border-line bg-bg/40 transition-colors duration-[var(--chrome-fast)]'
 
 /** A tool dock button's shape; its width is the caller's. */
-export const DOCK_BUTTON = `grid h-8.5 cursor-pointer place-items-center rounded-full transition-colors duration-[var(--chrome-fast)] ${FOCUS_RING}`
+export const DOCK_BUTTON = `grid h-10 cursor-pointer place-items-center rounded-full transition-colors duration-[var(--chrome-fast)] ${FOCUS_RING}`
 /** The dock's colours for the tool in use, and for the others. */
 export const DOCK_ON = 'bg-text text-bg'
 export const DOCK_OFF = 'text-muted hover:bg-hover hover:text-text active:bg-pressed active:text-text'
 /** One tool's round dock button, lit while the tool is in use. */
-export const dockTool = (on: boolean) => `${DOCK_BUTTON} w-8.5 ${on ? DOCK_ON : DOCK_OFF}`
+export const dockTool = (on: boolean) => `${DOCK_BUTTON} w-10 ${on ? DOCK_ON : DOCK_OFF}`
 
 /**
  * A chip of the phone's tab bar, after the panels' buttons: the tool in use, Pages and the zoom. As

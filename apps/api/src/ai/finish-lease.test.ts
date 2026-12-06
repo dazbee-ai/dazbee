@@ -3,7 +3,7 @@
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { aiJobs } from '@dazbee/db'
+import { aiJobs, designVersions } from '@dazbee/db'
 import { AiFinishLease, DesignAi } from '@dazbee/schema'
 
 import { authorization, db } from '../test-api.ts'
@@ -21,8 +21,11 @@ import {
   type Team,
 } from './test-ai-api.ts'
 
-/** A team whose first draft arrived and is being made editable; the layering job and the frame. */
-async function layering(): Promise<{ team: Team; job: string; frame: string }> {
+/**
+ * A team whose first draft arrived and is being made editable, by the tab `requester` when one is given; the layering
+ * job and the frame.
+ */
+async function layering(requester?: string): Promise<{ team: Team; job: string; frame: string }> {
   const team = await addTeam()
   const request = roundRequest(team)
   const round = await start(team, request)
@@ -37,6 +40,7 @@ async function layering(): Promise<{ team: Team; job: string; frame: string }> {
     kind: 'layering',
     designId: team.design,
     frames: [{ frameId: frame, pictureAssetId: picture }],
+    ...(requester ? { requester } : {}),
   })
   return { team, job, frame }
 }
@@ -71,6 +75,17 @@ describe('POST /brands/:b/ai/jobs/:id/claim', () => {
       .where(eq(aiJobs.id, job))
     expect(AiFinishLease.parse((await claim(team, job, SECOND)).json).holder).toBe(SECOND)
     expect((await claim(team, job, FIRST)).status).toBe(409)
+  })
+
+  it('leases the finish to the tab that asked for it before its layers are made, and to no other', async () => {
+    const { team, job } = await layering(FIRST)
+    expect((await claim(team, job, SECOND)).status).toBe(409)
+    const early = await claim(team, job, FIRST)
+    expect(early.status).toBe(200)
+    expect(AiFinishLease.parse(early.json).holder).toBe(FIRST)
+    await endJob(job, 'done')
+    expect((await claim(team, job, SECOND)).status).toBe(409)
+    expect((await claim(team, job, FIRST)).status).toBe(200)
   })
 
   it('answers a job of another brand, or not a layering job, 404', async () => {
@@ -155,5 +170,25 @@ describe('GET /brands/:b/ai/jobs/:id/files/:index', () => {
     expect(served.headers.get('content-type')).toBe('image/png')
     expect(new Uint8Array(await served.arrayBuffer())).toEqual(layers[1])
     expect((await file(2)).status).toBe(404)
+  })
+})
+
+describe('POST /brands/:b/ai/jobs/:id/version', () => {
+  const keep = (team: Team, job: string, holder: string) =>
+    ask(team, team.editor, 'POST', `/ai/jobs/${job}/version`, { holder })
+  const autos = (team: Team) => db.select().from(designVersions).where(eq(designVersions.designId, team.design))
+
+  it('keeps an Autosave version of the design for the tab holding the finish, and for no other', async () => {
+    const { team, job } = await layering()
+    await endJob(job, 'done')
+    expect((await keep(team, job, FIRST)).status).toBe(409)
+    await claim(team, job, FIRST)
+    expect((await keep(team, job, SECOND)).status).toBe(409)
+    expect(await autos(team)).toHaveLength(0)
+
+    expect((await keep(team, job, FIRST)).status).toBe(204)
+    const kept = await autos(team)
+    expect(kept).toHaveLength(1)
+    expect(kept[0]).toMatchObject({ kind: 'auto', savedBy: null })
   })
 })

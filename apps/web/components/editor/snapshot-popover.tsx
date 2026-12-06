@@ -198,11 +198,11 @@ export function SnapshotPopover({
             aria-label={b.snapshotButton}
             data-testid="editor-snapshot-button"
             className={cn(
-              'studio-ghost grid size-8.5 shrink-0 cursor-pointer place-items-center rounded-full border text-text',
+              'studio-ghost grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border text-text',
               open ? 'border-text bg-hover' : 'border-line bg-bg',
             )}
           >
-            <CameraIcon size={16} aria-hidden />
+            <CameraIcon size={17} aria-hidden />
           </button>
         </Popover.Trigger>
       </Tooltip>

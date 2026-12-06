@@ -6,6 +6,7 @@ export {
   buildMoveChanges,
   buildMovePreview,
   buildMoveToPageChanges,
+  buildStarChanges,
   materializePagesChanges,
   movableTargets,
   nextBoardOrder,

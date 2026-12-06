@@ -5,12 +5,13 @@
 // Reviewers see only Select and Hand.
 import type { BoardTool } from '@dazbee/editor/board'
 
+import { buttonStyles } from '@/components/ui/button.tsx'
 import {
   ArrowUpRightIcon,
   ChatBubbleIcon,
   CursorIcon,
-  FrameCornersIcon,
   HandIcon,
+  HashIcon,
   type Icon,
   ImageIcon,
   PageIcon,
@@ -24,7 +25,7 @@ const TOOL_SPECS: { id: BoardTool; icon: Icon; keyHint: string; editOnly: boolea
   { id: 'select', icon: CursorIcon, keyHint: 'V', editOnly: false },
   { id: 'hand', icon: HandIcon, keyHint: 'H', editOnly: false },
   { id: 'note', icon: PageIcon, keyHint: 'N', editOnly: true },
-  { id: 'section', icon: FrameCornersIcon, keyHint: 'S', editOnly: true },
+  { id: 'section', icon: HashIcon, keyHint: 'S', editOnly: true },
   { id: 'connector', icon: ArrowUpRightIcon, keyHint: 'C', editOnly: true },
   { id: 'ref', icon: ImageIcon, keyHint: 'I', editOnly: true },
   { id: 'comment', icon: ChatBubbleIcon, keyHint: 'M', editOnly: true },
@@ -51,7 +52,7 @@ export function BoardToolRail({
       aria-label={tools.bar}
       aria-orientation="vertical"
       data-testid="board-tool-rail"
-      className="pointer-events-auto absolute inset-s-4 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-0.5 rounded-full border border-line bg-bg p-1 md:inset-s-7"
+      className="pointer-events-auto absolute inset-s-4 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-0.5 rounded-full border border-line bg-bg p-1 md:inset-s-10"
     >
       {shown.map(({ id, icon: Glyph, keyHint }) => {
         const active = tool === id
@@ -65,11 +66,11 @@ export function BoardToolRail({
               data-testid={`board-tool-${id}`}
               onClick={() => onPick(id)}
               className={cn(
-                'grid size-8.5 cursor-pointer place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                active ? 'bg-text text-bg' : 'studio-ghost text-muted',
+                buttonStyles({ variant: 'ghost', size: 'rail' }),
+                active && 'bg-text text-bg hovered:bg-text hovered:text-bg active:bg-text active:text-bg',
               )}
             >
-              <Glyph size={16} aria-hidden />
+              <Glyph size={17} aria-hidden />
             </button>
           </Tooltip>
         )

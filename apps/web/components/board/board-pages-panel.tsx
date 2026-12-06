@@ -1,32 +1,30 @@
 'use client'
 
-// Bottom-end `Pages n/total` pill and floating `BoardPagesPanel` mirroring Editor's `pages-panel.tsx`:
-// thumbnails + page numbers, names + section/take counts, live collaborator avatars per page,
-// drag-to-reorder, double-click/F2 inline rename, `⋯` Rename/Duplicate/Move up/Move down/Delete
-// (disabled on last page), section jump list under active page, and `+ Add page`.
-import { Fragment, useState } from 'react'
+// The Board's Pages pill beside the breadcrumb and the card it opens (`mocks/04-board`): the pages,
+// numbered, with their section and take counts, the one showing lit; `+` adds a page; each page's
+// `⋯` renames, duplicates, moves or deletes it; a page is renamed with a double-click or F2 and
+// dragged to reorder; under them, the sections on this page, each jumping to its section.
+import { useState } from 'react'
 
-import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
 import { itemsOnPage } from '@dazbee/editor/board'
 import { type BoardContent, type BoardPageId, orderedBoardPages } from '@dazbee/schema'
 
-import { DotsThreeIcon, FilesIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
+import { buttonStyles } from '@/components/ui/button.tsx'
+import { DotsThreeIcon, HashIcon, PlusIcon, SquaresFourIcon } from '@/components/ui/icons.tsx'
+import { MENU_DIVIDER, MENU_HEADING, MENU_ITEM } from '@/components/ui/looks.ts'
 import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
+import { Popover } from '@/components/ui/popover.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
-import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
-import { initialsOf } from '@/lib/initials.ts'
 
-import { collaboratorColour } from './board-top-bar.tsx'
+/** A page's small square button in the card. */
+const ROW_BUTTON = cn(buttonStyles({ variant: 'ghost', size: 'sm' }), 'size-7 px-0')
 
 export function BoardPagesPill({
-  workspaceId,
-  brandId,
   content,
   activePageId,
-  presences,
   canEdit,
   onSelectPage,
   onAddPage,
@@ -36,11 +34,8 @@ export function BoardPagesPill({
   onDeletePage,
   onJumpSection,
 }: {
-  workspaceId: string
-  brandId: string
   content: BoardContent
   activePageId: BoardPageId
-  presences: readonly RemoteBoardPresence[]
   canEdit: boolean
   onSelectPage: (pageId: BoardPageId) => void
   onAddPage: () => void
@@ -66,6 +61,7 @@ export function BoardPagesPill({
     pages.findIndex((p) => p.id === activePageId),
   )
   const counts = { n: activeIndex + 1, total: pages.length }
+  const activeSections = itemsOnPage(content, activePageId).sections
 
   const fromIdx = draggingId ? pages.findIndex((p) => p.id === draggingId) : -1
   const toIdx =
@@ -76,297 +72,223 @@ export function BoardPagesPill({
         : pages.findIndex((p) => p.id === landingBefore)
   const willMove = draggingId !== null && landingBefore !== undefined && toIdx !== fromIdx && toIdx !== fromIdx + 1
 
-  const handleDrop = () => {
-    if (willMove && draggingId && landingBefore !== undefined) {
-      onReorderPage(draggingId, landingBefore)
-    }
+  const endDrag = () => {
     setDraggingId(null)
     setLandingBefore(undefined)
   }
 
   return (
-    <div className="pointer-events-none absolute inset-e-5 bottom-4 z-30 flex flex-col items-end gap-2">
-      {open && (
-        <section
-          aria-label={g.title}
-          data-testid="board-pages-panel"
-          className="pop-in pointer-events-auto flex max-h-[min(32rem,calc(100dvh-7rem))] w-[19.5rem] flex-col overflow-hidden rounded-[1.125rem] border border-line-strong bg-bg/96 backdrop-blur-md"
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      label={g.title}
+      testId="board-pages-panel"
+      place={{ side: 'bottom', align: 'start', sideOffset: 8 }}
+      className="flex w-75 flex-col gap-0.5 p-2.5 text-body"
+      trigger={
+        <button
+          type="button"
+          data-testid="board-pages-pill"
+          aria-label={format(g.buttonLabel, counts)}
+          className={cn(
+            buttonStyles({ variant: 'secondary', size: 'lg' }),
+            'gap-2 border-line-strong px-4 text-body',
+            open ? 'bg-surface' : 'bg-bg',
+          )}
         >
-          <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              <FilesIcon size={15} aria-hidden className="text-muted" />
-              <h2 className="text-small font-semibold text-text">{g.title}</h2>
-            </div>
-            <button
-              type="button"
-              aria-label={t.board.items.close}
-              onClick={() => setOpen(false)}
-              className="grid size-7 cursor-pointer place-items-center rounded-full text-muted hover:bg-hover hover:text-text"
-            >
-              <XIcon size={14} />
-            </button>
-          </div>
-
-          <ol
-            aria-label={g.title}
-            data-testid="board-pages-list"
-            className="flex flex-1 flex-col gap-1 overflow-y-auto p-2"
+          <SquaresFourIcon size={16} aria-hidden />
+          <span>{g.title}</span>
+          <span className="font-mono text-ctl-xs text-muted tabular-nums">{format(g.pill, counts)}</span>
+        </button>
+      }
+    >
+      <div className="flex items-center justify-between ps-2.5 pe-1 pt-1 pb-2">
+        <span className="font-semibold">{g.title}</span>
+        {canEdit && (
+          <button
+            type="button"
+            data-testid="board-add-page"
+            aria-label={g.add}
+            onClick={onAddPage}
+            className={ROW_BUTTON}
           >
-            {pages.map(({ id, page }, i) => {
-              const items = itemsOnPage(content, id)
-              const active = id === activePageId
-              const editing = canEdit && renamingId === id
-              const thumbs = [
-                ...items.takes.flatMap(([, tk]) => (tk.assetId ? [tk.assetId] : [])),
-                ...items.refs.map(([, rf]) => rf.assetId),
-              ].slice(0, 4)
-              const peopleHere = presences.filter((p) => p.presence.pageId === id)
-              const pageNum = `${i + 1}`
+            <PlusIcon size={14} aria-hidden />
+          </button>
+        )}
+      </div>
 
-              return (
-                <Fragment key={id}>
-                  <li
-                    data-page={id}
-                    aria-current={active ? 'page' : undefined}
-                    draggable={canEdit && !editing}
-                    onDragStart={(event) => {
-                      event.dataTransfer.effectAllowed = 'move'
-                      event.dataTransfer.setData('application/x-dazbee-board-page', id)
-                      setDraggingId(id)
+      <ol aria-label={g.title} data-testid="board-pages-list" className="flex flex-col gap-0.5">
+        {pages.map(({ id, page }, i) => {
+          const items = itemsOnPage(content, id)
+          const active = id === activePageId
+          const editing = canEdit && renamingId === id
+          const countsLine = format(g.counts, {
+            sections: counted(locale, g.sectionCount, items.sections.length),
+            takes: counted(locale, g.takeCount, items.takes.length),
+          })
+          const numbered = format(g.numbered, { n: i + 1, name: page.name })
+          return (
+            <li
+              key={id}
+              data-page={id}
+              aria-current={active ? 'page' : undefined}
+              draggable={canEdit && !editing}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move'
+                event.dataTransfer.setData('application/x-dazbee-board-page', id)
+                setDraggingId(id)
+              }}
+              onDragOver={(event) => {
+                if (!draggingId) return
+                event.preventDefault()
+                const box = event.currentTarget.getBoundingClientRect()
+                const next = event.clientY < box.top + box.height / 2 ? id : (pages[i + 1]?.id ?? null)
+                if (landingBefore !== next) setLandingBefore(next)
+              }}
+              onDrop={(event) => {
+                event.preventDefault()
+                if (canEdit && willMove && draggingId && landingBefore !== undefined) {
+                  onReorderPage(draggingId, landingBefore)
+                }
+                endDrag()
+              }}
+              onDragEnd={endDrag}
+              className={cn(
+                'group relative flex h-13 items-center gap-2.5 rounded-xl px-2.5 transition-colors duration-[var(--chrome-fast)]',
+                active ? 'bg-surface' : 'hover:bg-hover',
+                draggingId === id && 'opacity-40',
+              )}
+            >
+              {willMove && landingBefore === id && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-2 -top-px h-0.5 rounded-full bg-accent"
+                />
+              )}
+              {willMove && landingBefore === null && i === pages.length - 1 && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-accent"
+                />
+              )}
+
+              {editing ? (
+                <div className="min-w-0 flex-1 leading-[1.3]">
+                  <RenameField
+                    name={page.name}
+                    label={g.rename}
+                    inputName="board-page-name"
+                    maxLength={120}
+                    onDone={(next) => {
+                      setRenamingId(null)
+                      const trimmed = next?.trim()
+                      if (trimmed && trimmed !== page.name) onRenamePage(id, trimmed)
                     }}
-                    onDragOver={(event) => {
-                      if (!draggingId) return
+                    className="h-6 w-full rounded-md border border-accent bg-bg px-1.5 font-semibold text-text focus:outline-none"
+                  />
+                  <span className="block truncate text-caption text-muted">{countsLine}</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectPage(id)
+                    setOpen(false)
+                  }}
+                  onDoubleClick={() => {
+                    if (canEdit) setRenamingId(id)
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'F2' && canEdit) {
                       event.preventDefault()
-                      const box = event.currentTarget.getBoundingClientRect()
-                      const next = event.clientY < box.top + box.height / 2 ? id : (pages[i + 1]?.id ?? null)
-                      if (landingBefore !== next) setLandingBefore(next)
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault()
-                      if (canEdit) handleDrop()
-                    }}
-                    onDragEnd={() => {
-                      setDraggingId(null)
-                      setLandingBefore(undefined)
-                    }}
-                    className={cn(
-                      'group relative flex items-center gap-2.5 rounded-[0.75rem] border px-2 py-2 transition-colors',
-                      active ? 'border-accent bg-accent-soft' : 'border-transparent hover:bg-hover',
-                      canEdit && !editing && 'cursor-grab active:cursor-grabbing',
-                      draggingId === id && 'opacity-40',
-                    )}
-                  >
-                    {willMove && landingBefore === id && (
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute inset-x-2 -top-1 h-0.5 rounded-full bg-accent"
-                      />
-                    )}
-                    {willMove && landingBefore === null && i === pages.length - 1 && (
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute inset-x-2 -bottom-1 h-0.5 rounded-full bg-accent"
-                      />
-                    )}
-
-                    {/* Thumbnail with always-visible page number badge (sibling to rename/select button) */}
-                    <div
-                      onClick={() => onSelectPage(id)}
-                      className="relative grid size-10 shrink-0 cursor-pointer grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-[0.4375rem] border border-line bg-surface p-0.5"
-                    >
-                      {thumbs.map((assetId, idx) => (
-                        <img
-                          key={`${assetId}-${idx}`}
-                          src={brandPath(workspaceId, brandId, 'assets', assetId, 'thumbnail')}
-                          alt=""
-                          draggable={false}
-                          className="size-full rounded-[0.125rem] object-cover"
-                        />
-                      ))}
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'pointer-events-none grid place-items-center font-mono text-[0.625rem] font-semibold',
-                          thumbs.length > 0
-                            ? 'absolute inset-s-0.5 bottom-0.5 rounded-[0.25rem] bg-bg/90 px-1 leading-4 text-text shadow-sm'
-                            : 'col-span-2 row-span-2 text-subtle',
-                        )}
-                      >
-                        {pageNum}
-                      </span>
-                    </div>
-
-                    {editing ? (
-                      <div className="min-w-0 flex-1">
-                        <RenameField
-                          name={page.name}
-                          label={g.rename}
-                          inputName="board-page-name"
-                          maxLength={120}
-                          onDone={(next) => {
-                            setRenamingId(null)
-                            const trimmed = next?.trim()
-                            if (trimmed && trimmed !== page.name) onRenamePage(id, trimmed)
-                          }}
-                          className="h-6 w-full rounded-[0.3125rem] border border-accent bg-bg px-1.5 text-small font-medium text-text focus:outline-none"
-                        />
-                        <span className="block truncate font-mono text-[0.6875rem] text-muted tabular-nums">
-                          {format(g.counts, {
-                            sections: counted(locale, g.sectionCount, items.sections.length),
-                            takes: counted(locale, g.takeCount, items.takes.length),
-                          })}
-                        </span>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onSelectPage(id)}
-                        onDoubleClick={() => {
-                          if (canEdit) setRenamingId(id)
-                        }}
-                        onKeyDown={(event) => {
-                          if (event.key === 'F2' && canEdit) {
-                            event.preventDefault()
-                            setRenamingId(id)
-                          }
-                        }}
-                        className="min-w-0 flex-1 cursor-pointer rounded-[0.375rem] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                      >
-                        <span className="block truncate text-small font-semibold text-text">{page.name}</span>
-                        <span className="block truncate font-mono text-[0.6875rem] text-muted tabular-nums">
-                          {format(g.counts, {
-                            sections: counted(locale, g.sectionCount, items.sections.length),
-                            takes: counted(locale, g.takeCount, items.takes.length),
-                          })}
-                        </span>
-                      </button>
-                    )}
-
-                    {/* Active collaborator avatars on this page */}
-                    {peopleHere.length > 0 && (
-                      <span className="flex shrink-0 items-center -space-x-1">
-                        {peopleHere.slice(0, 3).map((person) => (
-                          <span
-                            key={person.tabId}
-                            title={person.name}
-                            className="grid size-5 place-items-center rounded-full border border-bg font-mono text-[0.5625rem] font-semibold text-white"
-                            style={{ backgroundColor: collaboratorColour(person.colour) }}
-                          >
-                            {initialsOf(person.name)}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-
-                    {/* Per-page overflow menu */}
-                    {canEdit && (
-                      <Menu
-                        open={menuPageId === id}
-                        onOpenChange={(next) => setMenuPageId(next ? id : null)}
-                        label={format(g.moreFor, { name: page.name })}
-                        place={{ side: 'bottom', align: 'end', sideOffset: 4 }}
-                        trigger={
-                          <button
-                            type="button"
-                            aria-label={format(g.moreFor, { name: page.name })}
-                            data-testid={`board-page-menu-${id}`}
-                            className={cn(
-                              'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-opacity hover:bg-hover hover:text-text',
-                              menuPageId === id
-                                ? 'opacity-100'
-                                : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
-                            )}
-                          >
-                            <DotsThreeIcon size={15} />
-                          </button>
-                        }
-                      >
-                        <MenuItem label={g.rename} onSelect={() => setRenamingId(id)} />
-                        <MenuItem label={g.duplicate} onSelect={() => onDuplicatePage(id)} />
-                        <MenuDivider />
-                        <MenuItem
-                          label={g.moveUp}
-                          why={i === 0 ? g.moveUp : null}
-                          onSelect={() => {
-                            const prev = pages[i - 1]
-                            if (prev) onReorderPage(id, prev.id)
-                          }}
-                        />
-                        <MenuItem
-                          label={g.moveDown}
-                          why={i === pages.length - 1 ? g.moveDown : null}
-                          onSelect={() => {
-                            const afterNext = pages[i + 2]?.id ?? null
-                            onReorderPage(id, afterNext)
-                          }}
-                        />
-                        <MenuDivider />
-                        <MenuItem
-                          label={g.delete}
-                          danger
-                          why={pages.length <= 1 ? g.lastPageWhy : null}
-                          onSelect={() => onDeletePage(id)}
-                        />
-                      </Menu>
-                    )}
-                  </li>
-
-                  {/* Section jump list under the active page */}
-                  {active && items.sections.length > 0 && (
-                    <li className="ps-6 pe-1 pb-1">
-                      <ul aria-label={g.sectionsHeading} className="flex flex-col gap-0.5 border-s border-line ps-2.5">
-                        {items.sections.map(([sectionId, sec]) => (
-                          <li key={sectionId}>
-                            <button
-                              type="button"
-                              onClick={() => onJumpSection(sectionId)}
-                              className="flex w-full cursor-pointer items-center gap-1.5 rounded-[0.4375rem] px-2 py-1 text-start font-mono text-caption text-muted transition-colors hover:bg-hover hover:text-text"
-                            >
-                              <span className="truncate">
-                                {format(t.projects.hub.sectionPrefix, { title: sec.title })}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
+                      setRenamingId(id)
+                    }
+                  }}
+                  className={cn(
+                    'min-w-0 flex-1 cursor-pointer rounded-md text-start leading-[1.3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    canEdit && 'active:cursor-grabbing',
                   )}
-                </Fragment>
-              )
-            })}
-          </ol>
+                >
+                  <span className={cn('block truncate', active ? 'font-semibold' : 'font-medium')}>{numbered}</span>
+                  <span className="block truncate text-caption text-muted">{countsLine}</span>
+                </button>
+              )}
 
-          {canEdit && (
-            <div className="border-t border-line p-2">
+              {canEdit && (
+                <Menu
+                  open={menuPageId === id}
+                  onOpenChange={(next) => setMenuPageId(next ? id : null)}
+                  label={format(g.moreFor, { name: page.name })}
+                  place={{ side: 'bottom', align: 'end', sideOffset: 4 }}
+                  trigger={
+                    <button
+                      type="button"
+                      aria-label={format(g.moreFor, { name: page.name })}
+                      data-testid={`board-page-menu-${id}`}
+                      className={cn(
+                        ROW_BUTTON,
+                        menuPageId === id
+                          ? 'opacity-100'
+                          : 'opacity-60 group-hover:opacity-100 focus-visible:opacity-100',
+                      )}
+                    >
+                      <DotsThreeIcon size={15} />
+                    </button>
+                  }
+                >
+                  <MenuItem label={g.rename} onSelect={() => setRenamingId(id)} />
+                  <MenuItem label={g.duplicate} onSelect={() => onDuplicatePage(id)} />
+                  <MenuDivider />
+                  <MenuItem
+                    label={g.moveUp}
+                    why={i === 0 ? g.moveUp : null}
+                    onSelect={() => {
+                      const prev = pages[i - 1]
+                      if (prev) onReorderPage(id, prev.id)
+                    }}
+                  />
+                  <MenuItem
+                    label={g.moveDown}
+                    why={i === pages.length - 1 ? g.moveDown : null}
+                    onSelect={() => onReorderPage(id, pages[i + 2]?.id ?? null)}
+                  />
+                  <MenuDivider />
+                  <MenuItem
+                    label={g.delete}
+                    danger
+                    why={pages.length <= 1 ? g.lastPageWhy : null}
+                    onSelect={() => onDeletePage(id)}
+                  />
+                </Menu>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+
+      <div aria-hidden className={MENU_DIVIDER} />
+      <p className={cn(MENU_HEADING, 'text-caption')}>{g.sectionsHeading}</p>
+      {activeSections.length === 0 ? (
+        <p className="px-2.5 pb-1 text-caption text-muted">{g.noSections}</p>
+      ) : (
+        <ul aria-label={g.sectionsHeading} className="flex flex-col">
+          {activeSections.map(([sectionId, sec]) => (
+            <li key={sectionId}>
               <button
                 type="button"
-                data-testid="board-add-page"
-                onClick={onAddPage}
-                className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[0.625rem] border border-dashed border-line-strong text-small font-medium text-text transition-colors hover:border-accent hover:bg-hover"
+                onClick={() => {
+                  onJumpSection(sectionId)
+                  setOpen(false)
+                }}
+                className={cn(MENU_ITEM, 'justify-start gap-2')}
               >
-                <PlusIcon size={14} aria-hidden />
-                <span>{g.add}</span>
+                <HashIcon size={14} aria-hidden className="shrink-0 text-muted" />
+                <span className="truncate">{sec.title}</span>
               </button>
-            </div>
-          )}
-        </section>
+            </li>
+          ))}
+        </ul>
       )}
-
-      {/* Bottom-end floating `Pages n/total` pill */}
-      <button
-        type="button"
-        data-testid="board-pages-pill"
-        aria-label={format(g.buttonLabel, counts)}
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className={cn(
-          'studio-ghost pointer-events-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.25 text-[0.78125rem] font-semibold tabular-nums',
-          open ? 'border-accent bg-accent-soft text-accent-text' : 'border-line bg-bg text-text',
-        )}
-      >
-        <FilesIcon size={14} aria-hidden />
-        <span>{format(g.button, counts)}</span>
-      </button>
-    </div>
+    </Popover>
   )
 }

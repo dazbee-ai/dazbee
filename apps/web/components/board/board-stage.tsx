@@ -1,9 +1,9 @@
 'use client'
 
 // Full-screen Board stage (`mocks/04-board`): mounts `@dazbee/editor/board` CanvasKit WebGL
-// canvas and `openBoardLink` real-time sync via `useBoardController`, rendering the top bar,
-// 7-tool rail, thin DOM overlay, bottom-end Board Pages pill/panel, and drag-drop upload zone.
-import { type DragEvent, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+// canvas and `openBoardLink` real-time sync via `useBoardController`, rendering the top bar with
+// its Pages pill, the 7-tool rail, the thin DOM overlay, the empty board, and the drag-drop upload zone.
+import { type DragEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { hitTestBoard, itemsOnPage, sectionBoxes } from '@dazbee/editor/board'
 import { toWorld } from '@dazbee/editor/camera'
@@ -11,8 +11,8 @@ import { type Access, type BoardContent, defaultBoardPageId, type Point } from '
 
 import { AiNote } from '@/components/ui/ai-note.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { CameraIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
-import { DIALOG_BACKDROP } from '@/components/ui/looks.ts'
+import { EmptyState } from '@/components/ui/empty-state.tsx'
+import { ArrowRightIcon, CameraIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
 
@@ -65,7 +65,6 @@ export function BoardStage({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const refDropWorldRef = useRef<Point>({ x: 160, y: 160 })
 
-  const [commentDraft, setCommentDraft] = useState('')
   const [dragOver, setDragOver] = useState(false)
   const [aiNotice, setAiNotice] = useState<string | null>(null)
   const [refineTakeId, setRefineTakeId] = useState<string | null>(null)
@@ -143,14 +142,6 @@ export function BoardStage({
     void actions.uploadRefsAt(event.dataTransfer.files, world)
   }
 
-  const handlePostNewComment = (event: FormEvent) => {
-    event.preventDefault()
-    const trimmed = commentDraft.trim()
-    if (!trimmed || !ctrl.pendingCommentAt || !canEdit) return
-    actions.postComment(ctrl.pendingCommentAt, trimmed)
-    setCommentDraft('')
-  }
-
   return (
     <div className="relative flex h-dvh w-full overflow-hidden bg-bg text-text">
       {rail}
@@ -205,12 +196,14 @@ export function BoardStage({
           content={activeContent}
           activePageId={engineSnap.pageId}
           camera={engineSnap.camera}
+          viewport={engineSnap.viewport}
           selectedIds={engineSnap.selectedIds}
           dragOffset={engineSnap.dragOffset}
           presences={linkState.presences}
           canEdit={canEdit}
           editingNoteId={ctrl.editingNoteId}
           openCommentId={ctrl.openCommentId}
+          pendingCommentAt={ctrl.pendingCommentAt}
           onSelectIds={(ids) => engineRef.current?.setSelected(ids)}
           onEditNote={ctrl.setEditingNoteId}
           onUpdateNoteText={actions.updateNoteText}
@@ -220,12 +213,15 @@ export function BoardStage({
             ctrl.setOpenCommentId(id)
           }}
           onCloseComment={() => ctrl.setOpenCommentId(null)}
+          onPostComment={actions.postComment}
+          onCancelComment={() => ctrl.setPendingCommentAt(null)}
           onPostReply={actions.postReply}
           onToggleResolve={actions.toggleResolve}
           onDeleteComment={actions.deleteComment}
           onGroupInSection={actions.groupInSection}
           onMoveSelectionToPage={actions.moveSelectionToPage}
           onToggleStar={actions.toggleStar}
+          onStarSelection={actions.starSelection}
           onDeleteSelection={actions.deleteSelection}
           boardAi={ai.boardAi}
           retryingTakeId={ai.retryingTakeId}
@@ -248,46 +244,17 @@ export function BoardStage({
           onSelectVersion={ai.handleSelectVersion}
         />
 
-        {ctrl.pendingCommentAt && canEdit && (
-          <div className={`absolute inset-0 z-30 grid place-items-center p-4 ${DIALOG_BACKDROP}`}>
-            <form
-              onSubmit={handlePostNewComment}
-              className="w-full max-w-sm rounded-[1rem] border border-line-strong bg-bg p-4"
-            >
-              <textarea
-                id="board-new-comment"
-                name="new-comment"
-                rows={3}
-                maxLength={4000}
-                autoFocus
-                value={commentDraft}
-                onChange={(event) => setCommentDraft(event.target.value)}
-                placeholder={b.items.commentPlaceholder}
-                className="w-full resize-none rounded-[0.625rem] border border-line-strong bg-surface p-2.5 text-small text-text placeholder:text-subtle focus:border-accent focus:outline-none"
-              />
-              <div className="mt-3 flex justify-end gap-2">
-                <Button
-                  variant="ghost"
-                  size="md"
-                  className="rounded-full"
-                  onClick={() => ctrl.setPendingCommentAt(null)}
-                >
-                  {b.items.close}
-                </Button>
-                <Button type="submit" variant="primary" size="md" className="rounded-full">
-                  {b.items.post}
-                </Button>
-              </div>
-            </form>
-          </div>
-        )}
-
         {pageEmpty && !linkState.endReason && (
-          <div className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center">
-            <div className="flex max-w-sm flex-col gap-1 rounded-[1rem] border border-dashed border-line-strong bg-bg/75 px-6 py-5 backdrop-blur-sm">
-              <p className="text-label font-semibold text-text">{b.empty.title}</p>
-              <p className="text-small text-muted">{canEdit ? b.empty.line : b.empty.reviewerLine}</p>
-            </div>
+          <div className="pointer-events-none absolute inset-x-0 top-50 flex justify-center px-6 max-md:top-24">
+            <EmptyState
+              art="board"
+              title={b.empty.title}
+              line={canEdit ? b.empty.line : b.empty.reviewerLine}
+              className="h-105 w-full max-w-180 justify-center rounded-3xl border border-dashed border-line-strong bg-bg"
+            />
+            <p className="absolute top-12.5 inset-e-[max(1.5rem,calc(50%-37rem))] w-42.5 rotate-3 bg-[var(--note-fill)] p-3.5 text-ctl-sm leading-[1.35] text-text max-xl:hidden">
+              {b.empty.note}
+            </p>
           </div>
         )}
 
@@ -311,6 +278,20 @@ export function BoardStage({
           pendingCount={linkState.pendingCount}
           presences={linkState.presences}
           zoom={engineSnap.camera.zoom}
+          pagesPill={
+            <BoardPagesPill
+              content={activeContent}
+              activePageId={engineSnap.pageId}
+              canEdit={canEdit}
+              onSelectPage={(pageId) => engineRef.current?.setPage(pageId)}
+              onAddPage={actions.addPage}
+              onRenamePage={actions.renamePage}
+              onDuplicatePage={actions.duplicatePage}
+              onReorderPage={actions.reorderPage}
+              onDeletePage={actions.deletePage}
+              onJumpSection={(sectionId) => engineRef.current?.fitSection(sectionId)}
+            />
+          }
           onZoomIn={() => engineRef.current?.zoomIn()}
           onZoomOut={() => engineRef.current?.zoomOut()}
           onZoomFit={() => engineRef.current?.fitPage()}
@@ -342,6 +323,7 @@ export function BoardStage({
             brandId={brandId}
             boardId={boardId}
             activePageId={engineSnap.pageId}
+            firstRound={pageEmpty}
             onRoundStarted={(sectionId) => ai.kick(sectionId)}
           />
         )}
@@ -393,9 +375,9 @@ export function BoardStage({
           <div
             role="status"
             data-testid="board-snapshot-arrived"
-            className="toast-in absolute inset-x-0 top-17 z-30 mx-auto flex w-fit items-center gap-2.5 rounded-full border border-line-strong bg-bg py-1.5 ps-3 pe-1.5 text-[0.78125rem] text-text"
+            className="toast-in absolute inset-x-0 top-9.5 z-30 mx-auto flex h-10 w-fit items-center gap-2.5 rounded-full bg-text ps-3.5 pe-1.5 text-ctl-sm whitespace-nowrap text-bg"
           >
-            <CameraIcon size={14} aria-hidden className="text-accent-text" />
+            <CameraIcon size={15} aria-hidden />
             <span>{b.makeEditable.snapshotArrived}</span>
             <button
               type="button"
@@ -406,28 +388,13 @@ export function BoardStage({
                 if (tk?.sectionId) engineRef.current?.fitSection(tk.sectionId)
                 setArrivedSnapshot(null)
               }}
-              className="studio-btn inline-flex h-6.5 cursor-pointer items-center rounded-full bg-text px-2.5 text-[0.71875rem] font-semibold text-bg"
+              className="inline-flex h-7.5 cursor-pointer items-center gap-1 rounded-full px-3 font-semibold transition-colors duration-[var(--chrome-fast)] hover:bg-bg/15"
             >
               {b.makeEditable.showSnapshot}
+              <ArrowRightIcon size={13} aria-hidden className="rtl:-scale-x-100" />
             </button>
           </div>
         )}
-
-        <BoardPagesPill
-          workspaceId={workspaceId}
-          brandId={brandId}
-          content={activeContent}
-          activePageId={engineSnap.pageId}
-          presences={linkState.presences}
-          canEdit={canEdit}
-          onSelectPage={(pageId) => engineRef.current?.setPage(pageId)}
-          onAddPage={actions.addPage}
-          onRenamePage={actions.renamePage}
-          onDuplicatePage={actions.duplicatePage}
-          onReorderPage={actions.reorderPage}
-          onDeletePage={actions.deletePage}
-          onJumpSection={(sectionId) => engineRef.current?.fitSection(sectionId)}
-        />
 
         {linkState.endReason && (
           <div

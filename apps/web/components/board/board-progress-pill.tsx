@@ -57,7 +57,7 @@ export function BoardProgressPill({
       role="status"
       data-testid="board-progress-pill"
       className={cn(
-        'pop-in pointer-events-auto absolute inset-x-0 top-4.5 z-30 md:top-5.5 mx-auto flex h-10 w-fit items-center gap-2.5 rounded-full bg-text ps-4 text-ctl-sm whitespace-nowrap text-bg',
+        'pop-in pointer-events-auto absolute inset-x-0 top-4.5 z-30 md:top-9.5 mx-auto flex h-10 w-fit items-center gap-2.5 rounded-full bg-text ps-4 text-ctl-sm whitespace-nowrap text-bg',
         canEdit ? 'pe-1.5' : 'pe-4',
       )}
     >

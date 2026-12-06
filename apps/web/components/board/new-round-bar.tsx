@@ -1,13 +1,13 @@
 'use client'
 
-// Floating bottom `# New round` prompt bar on the Board (`mocks/04-board`): paperclip reference
-// uploads, single Size picker, Fast/Precise segmented toggle, and cobalt send button starting
-// `POST .../boards/[boardId]/ai/jobs` (`kind: 'round'`) on the active Board page.
-import * as Popover from '@radix-ui/react-popover'
+// The Board's `# New round` prompt (`mocks/04-board`): the words, the pictures attached, then
+// attach, the round's one size, Fast or Precise and the cobalt send, which starts
+// `POST .../boards/[boardId]/ai/jobs` (`kind: 'round'`) as a new section on the page showing.
 import { type FormEvent, useRef, useState } from 'react'
 
 import { AiJobRefused, type AiMode, type AssetSummary, type BoardPageId, MAX_REFERENCES } from '@dazbee/schema'
 
+import { buttonStyles } from '@/components/ui/button.tsx'
 import {
   ArrowUpIcon,
   AttachmentIcon,
@@ -15,8 +15,12 @@ import {
   CheckIcon,
   CircleNotchIcon,
   FrameCornersIcon,
+  HashIcon,
   XIcon,
 } from '@/components/ui/icons.tsx'
+import { MENU_HEADING, MENU_ITEM, MENU_ITEM_ON } from '@/components/ui/looks.ts'
+import { Popover } from '@/components/ui/popover.tsx'
+import { SegmentedControl } from '@/components/ui/radio-group.tsx'
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
 import { boardPath, brandPath } from '@/lib/brand-routes.ts'
 import { refusalKey, refusedWords, STUDIO_FORMATS, type StudioFormatId } from '@/lib/brief.ts'
@@ -25,17 +29,22 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { IMAGE_ACCEPT, sendAsset } from '@/lib/upload-asset.ts'
 
+const MODES = ['fast', 'precise'] as const
+
 export function NewRoundBar({
   workspaceId,
   brandId,
   boardId,
   activePageId,
+  firstRound,
   onRoundStarted,
 }: {
   workspaceId: string
   brandId: string
   boardId: string
   activePageId: BoardPageId
+  /** Whether the page is empty, so this is its first round. */
+  firstRound: boolean
   onRoundStarted: (sectionId: string) => void
 }) {
   const t = useMessages()
@@ -122,23 +131,26 @@ export function NewRoundBar({
     <div
       data-testid="board-new-round-bar"
       onPointerDown={(event) => event.stopPropagation()}
-      className="pointer-events-auto absolute inset-x-4 bottom-16 z-20 mx-auto flex w-[min(640px,calc(100%-32px))] flex-col gap-1.25 lg:bottom-4.5 lg:w-[min(640px,calc(100%-280px))]"
+      className="pointer-events-auto absolute inset-x-4 bottom-16 z-20 mx-auto flex w-[min(45rem,calc(100%-2rem))] flex-col gap-1.5 lg:bottom-8.5"
     >
-      <div className="flex items-baseline justify-between gap-2 px-1 text-[0.65625rem] leading-[0.8125rem]">
-        <span className="font-semibold text-text">{a.newRoundEyebrow}</span>
+      <div className="flex items-baseline justify-between gap-2 px-1 text-micro leading-[0.875rem]">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-text">
+          <HashIcon size={12} aria-hidden />
+          {a.newRoundEyebrow}
+        </span>
         <span className="hidden font-mono text-muted sm:inline">{a.newRoundHint}</span>
       </div>
 
       <form
         onSubmit={(event) => void handleSubmit(event)}
-        className="flex flex-col gap-1.5 rounded-[1rem] border-[1.5px] border-accent bg-prompt-bg ps-3.5 pe-2 pt-2.5 pb-2"
+        className="flex flex-col gap-1.5 rounded-[1.25rem] border-[1.5px] border-accent bg-prompt-bg ps-4.5 pe-2.5 pt-3.5 pb-2.5"
       >
         {uploads.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {uploads.map((asset) => (
               <div
                 key={asset.id}
-                className="group relative size-10 overflow-hidden rounded-[0.4375rem] border border-line bg-raised"
+                className="group relative size-10 overflow-hidden rounded-lg border border-line bg-surface"
               >
                 <img
                   src={brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')}
@@ -149,7 +161,7 @@ export function NewRoundBar({
                   type="button"
                   aria-label={t.board.items.delete}
                   onClick={() => setUploads((prev) => prev.filter((item) => item.id !== asset.id))}
-                  className="absolute inset-e-0.5 top-0.5 grid size-4 cursor-pointer place-items-center rounded-full bg-bg/90 text-text opacity-0 group-hover:opacity-100"
+                  className="absolute inset-e-0.5 top-0.5 grid size-4 cursor-pointer place-items-center rounded-full bg-bg text-text opacity-0 transition-opacity duration-[var(--chrome-fast)] group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <XIcon size={10} />
                 </button>
@@ -158,6 +170,9 @@ export function NewRoundBar({
           </div>
         )}
 
+        <label htmlFor="board-new-round-prompt" className="sr-only">
+          {firstRound ? a.firstRoundPlaceholder : a.newRoundPlaceholder}
+        </label>
         <input
           id="board-new-round-prompt"
           name="new-round-prompt"
@@ -168,8 +183,8 @@ export function NewRoundBar({
             setWords(event.target.value)
             if (error) setError(null)
           }}
-          placeholder={a.newRoundPlaceholder}
-          className="h-6 w-full bg-transparent text-[0.90625rem] leading-[1.45] text-text placeholder:text-muted focus:outline-none"
+          placeholder={firstRound ? a.firstRoundPlaceholder : a.newRoundPlaceholder}
+          className="h-7 w-full bg-transparent text-ctl-lg leading-[1.5] text-text placeholder:text-muted focus:outline-none"
         />
 
         <input
@@ -184,109 +199,93 @@ export function NewRoundBar({
           className="sr-only"
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={uploading}
-              aria-label={s.attach}
-              onClick={() => fileRef.current?.click()}
-              className="studio-btn grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text disabled:opacity-50"
-            >
-              {uploading ? (
-                <CircleNotchIcon size={16} className="animate-spin" aria-hidden />
-              ) : (
-                <AttachmentIcon size={16} aria-hidden />
-              )}
-            </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={uploading}
+            aria-label={s.attach}
+            onClick={() => fileRef.current?.click()}
+            className={cn(buttonStyles({ variant: 'secondary', size: 'lg' }), 'size-11 bg-bg px-0')}
+          >
+            {uploading ? (
+              <CircleNotchIcon size={16} className="animate-spin" aria-hidden />
+            ) : (
+              <AttachmentIcon size={16} aria-hidden />
+            )}
+          </button>
 
-            <Popover.Root open={sizeOpen} onOpenChange={setSizeOpen}>
-              <Popover.Trigger asChild>
+          <Popover
+            open={sizeOpen}
+            onOpenChange={setSizeOpen}
+            label={s.sizeHeading}
+            place={{ side: 'top', align: 'start', sideOffset: 8 }}
+            className="flex w-67.5 flex-col gap-0.5 p-2"
+            trigger={
+              <button
+                type="button"
+                data-testid="board-new-round-size"
+                className={cn(
+                  buttonStyles({ variant: 'secondary', size: 'lg' }),
+                  'min-w-0 gap-2 ps-3.5 pe-3 text-ctl-sm',
+                )}
+              >
+                <FrameCornersIcon size={16} aria-hidden className="shrink-0" />
+                <span className="truncate tabular-nums">{sizeLabel}</span>
+                <CaretDownIcon size={14} aria-hidden className="shrink-0 text-muted" />
+              </button>
+            }
+          >
+            <p className={MENU_HEADING}>{s.sizeHeading}</p>
+            {STUDIO_FORMATS.map((fmt) => {
+              const picked = formatId === fmt.id
+              return (
                 <button
+                  key={fmt.id}
                   type="button"
-                  className="studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent ps-2.5 pe-2 text-[0.78125rem] font-medium whitespace-nowrap text-text"
+                  aria-pressed={picked}
+                  autoFocus={picked}
+                  onClick={() => {
+                    setFormatId(fmt.id)
+                    setSize({ width: fmt.width, height: fmt.height })
+                    setSizeOpen(false)
+                  }}
+                  className={cn(MENU_ITEM, picked && MENU_ITEM_ON)}
                 >
-                  <FrameCornersIcon size={14} aria-hidden />
-                  <span className="tabular-nums">{sizeLabel}</span>
-                  <CaretDownIcon size={12} aria-hidden className="text-muted" />
+                  <span className="min-w-0 flex-1 truncate font-medium">{s.formats[fmt.id]}</span>
+                  <span className="font-mono text-caption text-muted tabular-nums">
+                    {fmt.id === 'print' ? s.printMeta : `${fmt.width}×${fmt.height}`}
+                  </span>
+                  {picked && <CheckIcon size={14} aria-hidden className="shrink-0 text-muted" />}
                 </button>
-              </Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Content
-                  side="top"
-                  align="start"
-                  sideOffset={8}
-                  className="pop-in z-40 w-60 rounded-[0.875rem] border border-line-strong bg-bg p-1.5 outline-none"
-                >
-                  {STUDIO_FORMATS.map((fmt) => {
-                    const picked = formatId === fmt.id
-                    const dims = fmt.id === 'print' ? s.printMeta : `${fmt.width}×${fmt.height}`
-                    return (
-                      <button
-                        key={fmt.id}
-                        type="button"
-                        onClick={() => {
-                          setFormatId(fmt.id)
-                          setSize({ width: fmt.width, height: fmt.height })
-                          setSizeOpen(false)
-                        }}
-                        className="flex w-full cursor-pointer items-center gap-2 rounded-row px-2.5 py-1.5 text-start text-small text-text hover:bg-hover"
-                      >
-                        <span
-                          className={cn(
-                            'grid size-3.5 shrink-0 place-items-center rounded-full border',
-                            picked ? 'border-accent bg-accent-solid text-on-accent' : 'border-line-strong',
-                          )}
-                        >
-                          {picked && <CheckIcon size={9} weight="bold" aria-hidden />}
-                        </span>
-                        <span className="flex-1 font-medium">{s.formats[fmt.id]}</span>
-                        <span className="font-mono text-caption text-subtle tabular-nums">{dims}</span>
-                      </button>
-                    )
-                  })}
-                </Popover.Content>
-              </Popover.Portal>
-            </Popover.Root>
-          </div>
+              )
+            })}
+          </Popover>
 
-          <div className="flex items-center gap-1.5">
-            <div
-              role="radiogroup"
-              aria-label={s.mode.label}
-              className="inline-flex items-center gap-0.5 rounded-full bg-surface p-0.75"
-            >
-              {(['fast', 'precise'] as const).map((choice) => (
-                <button
-                  key={choice}
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === choice}
-                  onClick={() => setMode(choice)}
-                  className={cn(
-                    'h-7.5 cursor-pointer rounded-full px-3 text-[0.78125rem] font-medium transition-colors duration-150',
-                    mode === choice ? 'bg-text text-bg' : 'text-muted hover:text-text',
-                  )}
-                >
-                  {s.mode[choice]}
-                </button>
-              ))}
-            </div>
+          <span className="flex-1" />
 
-            <button
-              type="submit"
-              disabled={submitting || uploading || !words.trim()}
-              aria-label={a.startRound}
-              data-testid="board-new-round-submit"
-              className="studio-btn grid size-9.5 shrink-0 cursor-pointer place-items-center rounded-full border border-text bg-accent-solid text-on-accent disabled:opacity-50"
-            >
-              {submitting ? (
-                <CircleNotchIcon size={16} className="animate-spin" aria-hidden />
-              ) : (
-                <ArrowUpIcon size={17} weight="bold" aria-hidden />
-              )}
-            </button>
-          </div>
+          <SegmentedControl
+            look="ink"
+            label={s.mode.label}
+            options={MODES}
+            labels={{ fast: s.mode.fast, precise: s.mode.precise }}
+            value={mode}
+            onPick={setMode}
+            testId="board-new-round-mode"
+          />
+
+          <button
+            type="submit"
+            disabled={submitting || uploading || !words.trim()}
+            aria-label={a.startRound}
+            data-testid="board-new-round-submit"
+            className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-12 border border-text')}
+          >
+            {submitting ? (
+              <CircleNotchIcon size={18} className="animate-spin" aria-hidden />
+            ) : (
+              <ArrowUpIcon size={20} aria-hidden />
+            )}
+          </button>
         </div>
       </form>
 

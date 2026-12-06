@@ -45,6 +45,7 @@ import {
   Check,
   Circle,
   Clock,
+  ClockRotateRight,
   ClockSolid,
   CloudCheck,
   CloudUpload,
@@ -76,6 +77,7 @@ import {
   FrameToolSolid,
   Globe,
   Group,
+  Hashtag,
   Home,
   InfoCircle,
   InfoCircleSolid,
@@ -144,6 +146,7 @@ import {
   ViewStructureUp,
   WarningCircle,
   WarningCircleSolid,
+  WarningTriangle,
   Xmark,
 } from 'iconoir-react'
 import { type ComponentType, forwardRef, type SVGProps } from 'react'
@@ -217,6 +220,7 @@ export const CheckIcon = make(Check)
 export const CircleIcon = make(Circle)
 export const CircleNotchIcon = make(RefreshCircle, RefreshCircleSolid)
 export const ClockIcon = make(Clock, ClockSolid)
+export const ClockBackIcon = make(ClockRotateRight)
 export const CloudArrowUpIcon = make(CloudUpload)
 export const CloudCheckIcon = make(CloudCheck)
 export const CloudSlashIcon = make(CloudXmark)
@@ -243,6 +247,7 @@ export const FrameCornersIcon = make(FrameTool, FrameToolSolid)
 export const GearSixIcon = make(Settings)
 export const GlobeIcon = make(Globe)
 export const HandIcon = make(DragHandGesture)
+export const HashIcon = make(Hashtag)
 export const HouseIcon = make(Home)
 export const ImageIcon = make(MediaImage)
 export const ImageSquareIcon = make(MediaImage)
@@ -303,4 +308,5 @@ export const UploadSimpleIcon = make(Upload)
 export const UserIcon = make(User)
 export const UsersIcon = make(Group)
 export const WarningCircleIcon = make(WarningCircle, WarningCircleSolid)
+export const WarningTriangleIcon = make(WarningTriangle)
 export const XIcon = make(Xmark)

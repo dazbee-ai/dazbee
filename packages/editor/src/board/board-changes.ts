@@ -89,6 +89,18 @@ export function buildMovePreview(
 }
 
 /** Deletes selected items (takes, refs, notes, sections, comments, connectors) plus dangling connectors/replies. */
+/**
+ * Stars the picked takes, or takes the star off them all when every one already has it: one press
+ * of Star leaves the picked takes alike. Picked items that are not takes are left as they are.
+ */
+export function buildStarChanges(content: BoardContent, selectedIds: readonly string[]): BoardChange[] {
+  const takeIds = selectedIds.filter((id) => content.takes[id])
+  const star = takeIds.some((id) => !content.takes[id]?.starred)
+  return takeIds
+    .filter((id) => Boolean(content.takes[id]?.starred) !== star)
+    .map((id): BoardChange => ({ op: 'set', value: { part: 'take', id, key: 'starred' }, to: star ? true : undefined }))
+}
+
 export function buildDeleteChanges(content: BoardContent, selectedIds: readonly string[]): BoardChange[] {
   const removing = new Set(selectedIds)
   const changes: BoardChange[] = []

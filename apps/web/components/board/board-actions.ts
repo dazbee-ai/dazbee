@@ -11,6 +11,7 @@ import {
   buildDeletePageChanges,
   buildDuplicatePageChanges,
   buildMoveToPageChanges,
+  buildStarChanges,
   materializePagesChanges,
   nextBoardOrder,
   orderForMove,
@@ -143,6 +144,14 @@ export function createBoardActions({
       linkRef.current?.edit([
         { op: 'set', value: { part: 'take', id: takeId, key: 'starred' }, to: take.starred ? undefined : true },
       ])
+    },
+
+    starSelection: () => {
+      const content = linkRef.current?.state().content
+      const selectedIds = engineRef.current?.snapshot().selectedIds ?? []
+      if (!content) return
+      const changes = buildStarChanges(content, selectedIds)
+      if (changes.length > 0) linkRef.current?.edit(changes)
     },
 
     makeNewTakeFromVersion: (sourceTakeId: string, assetId: string, versionNumber: number) => {

@@ -35,9 +35,20 @@ export interface BoardPaintInput {
 }
 
 const MAX_CACHED_IMAGES = 160
-const SECTION_RADIUS = 14
-const CARD_RADIUS = 10
-const NOTE_RADIUS = 8
+/** Corner radii in screen pixels: the mocks' 20 px section, 14 px card and 8 px waiting inset, at 85%. */
+const SECTION_RADIUS = 17
+const CARD_RADIUS = 12
+const WAITING_INSET = 8.5
+const WAITING_INSET_RADIUS = 7
+/** A note's corner at `DEFAULT_NOTE_SIZE`, in world units; it grows with the note. */
+const NOTE_RADIUS = 5
+/** The sheets a version stack shows behind its picture, as screen-pixel offsets, back sheet first. */
+const STACK_SHEETS = [
+  { dx: 8.5, dy: -7 },
+  { dx: 4.25, dy: -3.5 },
+] as const
+/** A waiting take's dashed edge, in screen pixels. */
+const WAITING_DASH = [4, 3]
 
 export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: BoardDrawDeps) {
   const maybeGl = ck.MakeWebGLContext(ck.GetWebGLContext(canvas))
@@ -60,6 +71,25 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
   imgPaint.setAntiAlias(true)
 
   const vertexPaint = new ck.Paint()
+
+  // A waiting take's dashed edge, drawn in world units: made again only when the zoom changes.
+  const dashPaint = new ck.Paint()
+  dashPaint.setStyle(ck.PaintStyle.Stroke)
+  dashPaint.setAntiAlias(true)
+  let dashZoom = 0
+  function dashFor(zoom: number) {
+    if (zoom !== dashZoom) {
+      dashZoom = zoom
+      const effect = ck.PathEffect.MakeDash(
+        WAITING_DASH.map((len) => len / zoom),
+        0,
+      )
+      dashPaint.setPathEffect(effect)
+      effect?.delete()
+      dashPaint.setStrokeWidth(1 / zoom)
+    }
+    return dashPaint
+  }
 
   // Theme token cache (refreshed whenever `data-theme` changes)
   let cachedTheme: string | undefined
@@ -172,10 +202,10 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
     const isDark = (canvas.ownerDocument?.documentElement.dataset.theme ?? '') === 'dark'
     const accent = themeColour('--accent', isDark ? '#4d6bff' : '#3355ff')
     const line = themeColour('--line-strong', isDark ? '#2c303a' : '#d5d9e2')
-    const surfaceCol = themeColour('--surface', isDark ? '#16181d' : '#f7f8fb')
-    const cardBg = themeColour('--raised', isDark ? '#1d2028' : '#eef0f5')
+    const sectionBg = themeColour('--bg', isDark ? '#0f1110' : '#ffffff')
+    const cardBg = themeColour('--surface', isDark ? '#16181d' : '#f2f4f3')
+    const sheetBg = themeColour('--art-img', isDark ? '#20242e' : '#eef1ef')
     const noteBg = themeColour('--note-fill', isDark ? '#202a52' : '#d3dbff')
-    const noteBorder = themeColour('--note-line', isDark ? '#3a467a' : '#b7c2ff')
     const connectorCol = themeColour('--stage-connector', isDark ? '#6f7787' : '#959dad')
 
     // Apply local drag offset in O(N) for smooth 60fps dragging
@@ -218,16 +248,14 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
       fillPaint.setAlphaf(1)
     }
 
-    // 2. Section containers (screen space for crisp 1px borders)
+    // 2. Sections, as cards in the page colour (screen space for crisp 1px borders)
     for (const sec of sections) {
       const tl = toScreen(camera, { x: sec.rect.x, y: sec.rect.y })
       const sw = sec.rect.width * camera.zoom
       const sh = sec.rect.height * camera.zoom
       const rr = ck.RRectXY(ck.XYWHRect(tl.x, tl.y, sw, sh), SECTION_RADIUS, SECTION_RADIUS)
-      fillPaint.setColor(surfaceCol)
-      fillPaint.setAlphaf(isDark ? 0.48 : 0.55)
+      fillPaint.setColor(sectionBg)
       c.drawRRect(rr, fillPaint)
-      fillPaint.setAlphaf(1)
 
       const picked = selectedIds.has(sec.id)
       strokePaint.setColor(picked ? accent : line)
@@ -273,27 +301,31 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
     c.translate(camera.x, camera.y)
     c.scale(camera.zoom, camera.zoom)
 
-    const drawCard = (id: string, rect: Rect, assetId: string | undefined, hasStack: boolean, isWaiting: boolean) => {
-      const radius = CARD_RADIUS / Math.max(camera.zoom, 0.35)
+    // A card's look: a picture, a dashed empty frame while waiting, a plain one while arriving, an edged one once failed.
+    type CardLook = 'picture' | 'waiting' | 'arriving' | 'failed'
+    const zoom = Math.max(camera.zoom, 0.35)
+    const drawCard = (id: string, rect: Rect, assetId: string | undefined, hasStack: boolean, look: CardLook) => {
+      const radius = CARD_RADIUS / zoom
       if (hasStack) {
-        const offset = 6 / Math.max(camera.zoom, 0.4)
-        const backRr = ck.RRectXY(
-          ck.XYWHRect(rect.x + offset, rect.y - offset * 0.5, rect.width, rect.height),
-          radius,
-          radius,
-        )
-        fillPaint.setColor(cardBg)
-        c.drawRRect(backRr, fillPaint)
-        strokePaint.setColor(line)
-        strokePaint.setStrokeWidth(1 / camera.zoom)
-        c.drawRRect(backRr, strokePaint)
+        for (const sheet of STACK_SHEETS) {
+          const sheetRr = ck.RRectXY(
+            ck.XYWHRect(rect.x + sheet.dx / zoom, rect.y + sheet.dy / zoom, rect.width, rect.height),
+            radius,
+            radius,
+          )
+          fillPaint.setColor(sheetBg)
+          c.drawRRect(sheetRr, fillPaint)
+          strokePaint.setColor(line)
+          strokePaint.setStrokeWidth(1 / camera.zoom)
+          c.drawRRect(sheetRr, strokePaint)
+        }
       }
 
       const cardRr = ck.RRectXY(ck.XYWHRect(rect.x, rect.y, rect.width, rect.height), radius, radius)
       fillPaint.setColor(cardBg)
       c.drawRRect(cardRr, fillPaint)
 
-      const img = assetId && !isWaiting ? ensureImage(assetId) : null
+      const img = assetId && look === 'picture' ? ensureImage(assetId) : null
       if (img) {
         c.save()
         c.clipRRect(cardRr, ck.ClipOp.Intersect, true)
@@ -303,24 +335,50 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
         c.restore()
       }
 
+      if (look === 'waiting') {
+        const inset = WAITING_INSET / zoom
+        if (rect.width > inset * 4 && rect.height > inset * 4) {
+          const innerR = WAITING_INSET_RADIUS / zoom
+          const innerRr = ck.RRectXY(
+            ck.XYWHRect(rect.x + inset, rect.y + inset, rect.width - inset * 2, rect.height - inset * 2),
+            innerR,
+            innerR,
+          )
+          fillPaint.setColor(sheetBg)
+          c.drawRRect(innerRr, fillPaint)
+        }
+      }
+
       const picked = selectedIds.has(id)
-      strokePaint.setColor(picked ? accent : line)
-      strokePaint.setStrokeWidth((picked ? 2.5 : 1) / camera.zoom)
-      c.drawRRect(cardRr, strokePaint)
+      if (picked) {
+        strokePaint.setColor(accent)
+        strokePaint.setStrokeWidth(1.5 / camera.zoom)
+        c.drawRRect(cardRr, strokePaint)
+      } else if (look === 'waiting') {
+        const dash = dashFor(camera.zoom)
+        dash.setColor(line)
+        c.drawRRect(cardRr, dash)
+      } else if (look === 'failed') {
+        strokePaint.setColor(line)
+        strokePaint.setStrokeWidth(1 / camera.zoom)
+        c.drawRRect(cardRr, strokePaint)
+      }
     }
 
     for (const [id, take] of page.takes) {
-      drawCard(
-        id,
-        take,
-        take.assetId,
-        (take.versions?.length ?? 0) > 1,
-        take.state === 'waiting' || take.state === 'running' || take.state === 'failed',
-      )
+      const look: CardLook =
+        take.state === 'waiting'
+          ? 'waiting'
+          : take.state === 'running'
+            ? 'arriving'
+            : take.state === 'failed'
+              ? 'failed'
+              : 'picture'
+      drawCard(id, take, take.assetId, look === 'picture' && (take.versions?.length ?? 0) > 1, look)
     }
 
     for (const [id, ref] of page.refs) {
-      drawCard(id, ref, ref.assetId, false, false)
+      drawCard(id, ref, ref.assetId, false, 'picture')
     }
 
     // 5. Sticky notes (cards rendered on WebGL; text rendered crisply in thin DOM overlay)
@@ -330,10 +388,11 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
       const rr = ck.RRectXY(ck.XYWHRect(note.x, note.y, note.width, note.height), r, r)
       fillPaint.setColor(noteBg)
       c.drawRRect(rr, fillPaint)
-      const picked = selectedIds.has(id)
-      strokePaint.setColor(picked ? accent : noteBorder)
-      strokePaint.setStrokeWidth((picked ? 2.2 : 1) / camera.zoom)
-      c.drawRRect(rr, strokePaint)
+      if (selectedIds.has(id)) {
+        strokePaint.setColor(accent)
+        strokePaint.setStrokeWidth(1.5 / camera.zoom)
+        c.drawRRect(rr, strokePaint)
+      }
     }
 
     c.restore()
@@ -369,6 +428,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
     strokePaint.delete()
     imgPaint.delete()
     vertexPaint.delete()
+    dashPaint.delete()
     gl.delete()
   }
 

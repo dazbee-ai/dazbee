@@ -16,6 +16,9 @@ import {
 import { nextBoardOrder, nextStackOrder } from './board-changes.ts'
 import { itemsOnPage, pageOfItem, sectionAt, sectionBoxes } from './board-layout.ts'
 
+/** The largest side each kind stores, as the board schema allows. */
+const MAX_SIDE = { picture: 8192, note: 2048, section: 10_000_000 } as const
+
 /** A picture, note or section a drag moves, where it was before the drag. */
 export interface MovableTarget extends Rect {
   part: 'picture' | 'note' | 'section'
@@ -269,9 +272,6 @@ export function buildMovePreview(
   }
   return preview
 }
-
-/** The largest side each kind stores, as the board schema allows. */
-const MAX_SIDE = { picture: 8192, note: 2048, section: 10_000_000 } as const
 
 /** `rect` shrunk from its top left so no side passes `max`, keeping its shape when `keepRatio`. */
 function withinLimit(rect: Rect, max: number, keepRatio: boolean): Rect {

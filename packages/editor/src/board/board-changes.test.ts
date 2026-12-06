@@ -181,7 +181,7 @@ describe('buildDuplicatePageChanges', () => {
 
   it('keeps the stacking of the items it copies', () => {
     const content = board()
-    content.pictures.b = { ...content.pictures.b!, x: 60, y: 90, sectionId: 's1', order: 'Zz' }
+    if (content.pictures.b) content.pictures.b = { ...content.pictures.b, x: 60, y: 90, sectionId: 's1', order: 'Zz' }
     let n = 0
     const made = buildCopyChanges(content, ['a', 'b'], 0, 600, () => `copy${(n += 1)}`)
     const next = applied(content, made.changes)
@@ -271,7 +271,7 @@ describe('buildResizeChanges', () => {
     const content = board()
     content.sections.s2 = { title: 'Other', x: 700, y: 0, width: 400, height: 400, order: 'a1', pageId: 'p1' }
     if (content.pictures.b) content.pictures.b.sectionId = 's2'
-    content.sections.s1 = { ...content.sections.s1!, order: 'a2' }
+    if (content.sections.s1) content.sections.s1.order = 'a2'
     const next = applied(
       content,
       buildResizeChanges(content, 'section', 's1', { x: 0, y: 0, width: 1200, height: 400 }),

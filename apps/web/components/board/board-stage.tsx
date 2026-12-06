@@ -40,6 +40,7 @@ export function BoardStage({
   syncUrl,
   userName,
   initialSectionId,
+  fromHome = false,
   rail,
 }: {
   workspaceId: string
@@ -53,6 +54,8 @@ export function BoardStage({
   syncUrl: string
   userName: string
   initialSectionId?: string | undefined
+  /** Whether it was opened by sending a round from Home, which its progress pill says. */
+  fromHome?: boolean
   rail: ReactNode
 }) {
   const t = useMessages()
@@ -331,7 +334,7 @@ export function BoardStage({
           }}
         />
 
-        <BoardProgressPill jobs={ai.activeJobs} canEdit={canEdit} onStop={ai.handleStopJob} />
+        <BoardProgressPill jobs={ai.activeJobs} canEdit={canEdit} fromHome={fromHome} onStop={ai.handleStopJob} />
 
         {canEdit && engineSnap.selectedIds.length === 0 && !refineTakeId && !resizeTakeId && (
           <NewRoundBar

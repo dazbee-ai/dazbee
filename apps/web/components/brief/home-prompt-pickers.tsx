@@ -1,12 +1,14 @@
 'use client'
 
-// Popover pickers inside the Studio Home prompt toolbar: Attach (upload images or reference ad),
-// Target Project / Drafts picker, and Size / Custom size picker.
-import * as Popover from '@radix-ui/react-popover'
+// The pickers on the Home brief's toolbar, as `mocks/02-home` draws them: Attach (Upload images, or
+// Reference ad, which lists the brand's designs in the menu's place), the project the takes land in
+// (Drafts, or one of the brand's projects, or a new one), and the round's one size (or a custom one).
 import { useState } from 'react'
 
-import { type DesignCover, isAiSize, type ProjectSummary, SIZE_LIMITS } from '@dazbee/schema'
+import { type DesignCover, type ProjectSummary, SIZE_LIMITS } from '@dazbee/schema'
 
+import { Button, buttonStyles } from '@/components/ui/button.tsx'
+import { Field } from '@/components/ui/field.tsx'
 import {
   ArrowLeftIcon,
   AttachmentIcon,
@@ -19,11 +21,15 @@ import {
   PlusIcon,
   UploadSimpleIcon,
 } from '@/components/ui/icons.tsx'
-import { STUDIO_FORMATS, type StudioFormatId } from '@/lib/brief.ts'
+import { MENU_DIVIDER, MENU_HEADING, MENU_ITEM, MENU_ITEM_ON } from '@/components/ui/looks.ts'
+import { Menu, MenuDivider, MenuHeading, MenuItem } from '@/components/ui/menu.tsx'
+import { Popover } from '@/components/ui/popover.tsx'
+import { customAiSize, sizeText, STUDIO_FORMATS, type StudioFormatId } from '@/lib/brief.ts'
 import { cn } from '@/lib/cn.ts'
 import { designPictureSrc } from '@/lib/design-picture.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+import { rovingIndex } from '@/lib/roving-index.ts'
 
 export interface HomeReferenceDesign {
   id: string
@@ -32,7 +38,14 @@ export interface HomeReferenceDesign {
   cover: DesignCover | null
 }
 
-export function HomeAttachPopover({
+/** A picker's button on the brief's toolbar: a 44 px outlined pill with an icon, its words and a caret. */
+export const PICKER = cn(buttonStyles({ variant: 'secondary', size: 'lg' }), 'min-w-0 gap-2 ps-3.5 pe-3 text-ctl-sm')
+/** A row of the toolbar's menus: 40 px at least, as tall as two lines need. */
+export const PICKER_ROW = cn(MENU_ITEM, 'h-auto min-h-10 justify-start rounded-[0.625rem] py-1')
+/** Where the toolbar's menus open: under their button, from its start. */
+export const PICKER_PLACE = { side: 'bottom', align: 'start', sideOffset: 7 } as const
+
+export function HomeAttachMenu({
   workspaceId,
   brandId,
   references,
@@ -48,102 +61,82 @@ export function HomeAttachPopover({
   const t = useMessages()
   const s = t.home.studio
   const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState<'menu' | 'reference'>('menu')
+  const [step, setStep] = useState<'menu' | 'reference'>('menu')
 
   return (
-    <Popover.Root
+    <Menu
       open={open}
       onOpenChange={(next) => {
         setOpen(next)
-        if (next) setTab('menu')
+        if (next) setStep('menu')
       }}
-    >
-      <Popover.Trigger asChild>
+      label={s.attach}
+      testId="home-attach-menu"
+      place={PICKER_PLACE}
+      className="w-64 gap-0.5 p-1.5"
+      trigger={
         <button
           type="button"
           aria-label={s.attach}
           data-testid="home-attach-button"
-          className="studio-btn grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
+          className={cn(buttonStyles({ variant: 'secondary', size: 'icon' }), 'size-11 bg-bg')}
         >
-          <AttachmentIcon size={16} />
+          <AttachmentIcon className="size-4.5" aria-hidden />
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side="bottom"
-          align="start"
-          sideOffset={8}
-          className="pop-in z-40 w-64 rounded-[1rem] border border-line-strong bg-bg p-2 outline-none"
-        >
-          {tab === 'menu' ? (
-            <div className="flex flex-col gap-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false)
-                  onUploadClick()
-                }}
-                className="flex w-full cursor-pointer items-center gap-2.5 rounded-row px-2.5 py-2 text-start text-small font-medium text-text hover:bg-hover"
-              >
-                <UploadSimpleIcon size={15} aria-hidden className="text-muted" />
-                <span>{t.home.upload}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('reference')}
-                className="flex w-full cursor-pointer items-center gap-2.5 rounded-row px-2.5 py-2 text-start text-small font-medium text-text hover:bg-hover"
-              >
-                <LayoutIcon size={15} aria-hidden className="text-muted" />
-                <span>{t.home.reference}</span>
-              </button>
-            </div>
+      }
+    >
+      {step === 'menu' ? (
+        <>
+          <MenuItem label={t.home.upload} onSelect={onUploadClick} className={cn(PICKER_ROW, 'gap-3 py-2')}>
+            <UploadSimpleIcon className="size-4 shrink-0 text-muted" aria-hidden />
+            <TwoLines title={t.home.upload} line={t.home.uploadHint} />
+          </MenuItem>
+          <MenuItem
+            label={t.home.reference}
+            keepOpen
+            onSelect={() => setStep('reference')}
+            className={cn(PICKER_ROW, 'gap-3 py-2')}
+          >
+            <LayoutIcon className="size-4 shrink-0 text-muted" aria-hidden />
+            <TwoLines title={t.home.reference} line={t.home.referenceHint} />
+          </MenuItem>
+        </>
+      ) : (
+        <>
+          <MenuItem
+            label={t.home.back}
+            keepOpen
+            onSelect={() => setStep('menu')}
+            className={cn(PICKER_ROW, 'text-muted')}
+          >
+            <ArrowLeftIcon className="size-3.5 shrink-0 rtl:-scale-x-100" aria-hidden />
+            <span>{t.home.pickReference}</span>
+          </MenuItem>
+          {references.length === 0 ? (
+            <p className="px-2.5 py-3 text-label text-muted">{t.home.noReferences}</p>
           ) : (
-            <div className="flex flex-col gap-1.5">
-              <button
-                type="button"
-                onClick={() => setTab('menu')}
-                className="flex cursor-pointer items-center gap-1.5 px-1.5 py-1 text-caption font-medium text-muted hover:text-text"
-              >
-                <ArrowLeftIcon size={12} aria-hidden className="rtl:-scale-x-100" />
-                <span>{t.home.reference}</span>
-              </button>
-              {references.length === 0 ? (
-                <p className="px-2 py-3 text-caption text-muted">{t.home.noReferences}</p>
-              ) : (
-                <div className="max-h-56 overflow-y-auto">
-                  {references.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        onPickReference(item)
-                        setOpen(false)
-                      }}
-                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-row px-2 py-1.5 text-start text-small text-text hover:bg-hover"
-                    >
-                      <span className="size-7 shrink-0 overflow-hidden rounded-[0.3125rem] bg-raised">
-                        {item.cover && (
-                          <img
-                            src={designPictureSrc(workspaceId, brandId, item, item.cover)}
-                            alt=""
-                            className="size-full object-cover"
-                          />
-                        )}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            references.map((item) => (
+              <MenuItem key={item.id} label={item.name} onSelect={() => onPickReference(item)} className={PICKER_ROW}>
+                <span className="size-7 shrink-0 overflow-hidden rounded-[0.3125rem] bg-surface">
+                  {item.cover && (
+                    <img
+                      src={designPictureSrc(workspaceId, brandId, item, item.cover)}
+                      alt=""
+                      className="size-full object-cover"
+                    />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{item.name}</span>
+              </MenuItem>
+            ))
           )}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+        </>
+      )}
+    </Menu>
   )
 }
 
-export function HomeTargetPopover({
+export function HomeTargetMenu({
   brandName,
   projects,
   selectedProjectId,
@@ -159,103 +152,65 @@ export function HomeTargetPopover({
   const t = useMessages()
   const s = t.home.studio
   const [open, setOpen] = useState(false)
-
-  const activeProject = selectedProjectId ? (projects.find((item) => item.id === selectedProjectId) ?? null) : null
+  const activeProject = projects.find((item) => item.id === selectedProjectId) ?? null
+  const TargetIcon = activeProject ? FolderIcon : PageIcon
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          data-testid="home-target-picker"
-          className="studio-ghost inline-flex h-9 max-w-46 min-w-0 cursor-pointer items-center gap-1.25 rounded-full border border-line bg-transparent ps-2.5 pe-2 text-[0.78125rem] font-medium whitespace-nowrap text-text"
-        >
-          {activeProject ? (
-            <FolderIcon size={14} aria-hidden className="shrink-0 text-text" />
-          ) : (
-            <PageIcon size={14} aria-hidden className="shrink-0 text-text" />
-          )}
+    <Menu
+      open={open}
+      onOpenChange={setOpen}
+      label={s.saveTo}
+      testId="home-target-menu"
+      place={PICKER_PLACE}
+      className="w-75 gap-0.5 p-2"
+      trigger={
+        <button type="button" data-testid="home-target-picker" className={cn(PICKER, 'max-w-56')}>
+          <TargetIcon className="size-4 shrink-0" aria-hidden />
           <span className="truncate">{activeProject ? activeProject.name : s.drafts}</span>
-          <CaretDownIcon size={12} aria-hidden className="shrink-0 text-muted" />
+          <CaretDownIcon className="size-3.5 shrink-0 text-muted" aria-hidden />
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side="bottom"
-          align="start"
-          sideOffset={8}
-          className="pop-in z-40 w-72 rounded-[1rem] border border-line-strong bg-bg p-2 outline-none"
-        >
-          <p className="px-2.5 pt-1 pb-1 font-mono text-caption text-subtle">{s.saveTo}</p>
-          <button
-            type="button"
-            onClick={() => {
-              onSelectProject(null)
-              setOpen(false)
-            }}
-            className={cn(
-              'flex w-full cursor-pointer items-start gap-2.5 rounded-row px-2.5 py-2 text-start transition-colors hover:bg-hover',
-              selectedProjectId === null && 'bg-cur',
-            )}
-          >
-            <PageIcon size={15} aria-hidden className="mt-0.5 shrink-0 text-muted" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-small font-medium text-text">{s.drafts}</span>
-              <span className="block text-caption text-muted">{s.draftsHint}</span>
-            </span>
-            {selectedProjectId === null && (
-              <CheckIcon size={14} aria-hidden className="mt-0.5 shrink-0 text-accent-text" />
-            )}
-          </button>
-
-          {projects.length > 0 && (
-            <>
-              <div className="my-1.5 h-px bg-line" />
-              <p className="px-2.5 py-1 font-mono text-caption text-subtle">
-                {format(s.brandProjects, { brand: brandName })}
-              </p>
-              <div className="max-h-48 overflow-y-auto">
-                {projects.map((proj) => {
-                  const picked = proj.id === selectedProjectId
-                  return (
-                    <button
-                      key={proj.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectProject(proj.id)
-                        setOpen(false)
-                      }}
-                      className={cn(
-                        'flex w-full cursor-pointer items-center gap-2.5 rounded-row px-2.5 py-2 text-start text-small transition-colors hover:bg-hover',
-                        picked && 'bg-cur',
-                      )}
-                    >
-                      <FolderIcon size={14} aria-hidden className="shrink-0 text-muted" />
-                      <span className="min-w-0 flex-1 truncate font-medium text-text">{proj.name}</span>
-                      <span className="font-mono text-caption text-subtle tabular-nums">{proj.designCount}</span>
-                      {picked && <CheckIcon size={13} aria-hidden className="shrink-0 text-accent-text" />}
-                    </button>
-                  )
-                })}
-              </div>
-            </>
-          )}
-
-          <div className="my-1.5 h-px bg-line" />
-          <button
-            type="button"
-            onClick={() => {
-              setOpen(false)
-              onRequestNewProject()
-            }}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-row px-2.5 py-2 text-start text-small font-medium text-text hover:bg-hover"
-          >
-            <PlusIcon size={14} aria-hidden className="text-muted" />
-            <span>{s.newProjectFromBrief}</span>
-          </button>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+      }
+    >
+      <MenuHeading>{s.saveTo}</MenuHeading>
+      <MenuItem
+        label={s.drafts}
+        current={activeProject === null}
+        onSelect={() => onSelectProject(null)}
+        className={cn(PICKER_ROW, activeProject === null && MENU_ITEM_ON)}
+      >
+        <PageIcon className="size-4 shrink-0 text-muted" aria-hidden />
+        <TwoLines title={s.drafts} line={s.draftsHint} />
+        {activeProject === null && <CheckIcon className="size-3.5 shrink-0 text-muted" aria-hidden />}
+      </MenuItem>
+      {projects.length > 0 && (
+        <>
+          <MenuDivider />
+          <MenuHeading>{format(s.brandProjects, { brand: brandName })}</MenuHeading>
+          {projects.map((project) => {
+            const picked = project.id === activeProject?.id
+            return (
+              <MenuItem
+                key={project.id}
+                label={project.name}
+                current={picked}
+                onSelect={() => onSelectProject(project.id)}
+                className={cn(PICKER_ROW, picked && MENU_ITEM_ON)}
+              >
+                <FolderIcon className="size-4 shrink-0 text-muted" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                <span className="font-mono text-micro text-muted tabular-nums">{project.designCount}</span>
+                {picked && <CheckIcon className="size-3.5 shrink-0 text-muted" aria-hidden />}
+              </MenuItem>
+            )
+          })}
+        </>
+      )}
+      <MenuDivider />
+      <MenuItem label={s.newProjectFromBrief} onSelect={onRequestNewProject} className={cn(PICKER_ROW, 'text-muted')}>
+        <PlusIcon className="size-3.5 shrink-0" aria-hidden />
+        <span>{s.newProjectFromBrief}</span>
+      </MenuItem>
+    </Menu>
   )
 }
 
@@ -278,134 +233,158 @@ export function HomeSizePopover({
   const [customH, setCustomH] = useState(String(size.height))
   const [sizeError, setSizeError] = useState<string | null>(null)
 
-  const dimsLabel = `${size.width}×${size.height}`
-  const sizeButtonLabel = format(s.sizeLabel, {
+  const buttonLabel = format(s.sizeLabel, {
     name: s.formats[formatId],
-    dims: formatId === 'print' ? s.printMeta : dimsLabel,
+    dims: formatId === 'print' ? s.printMeta : sizeText(size.width, size.height),
   })
 
+  const close = () => {
+    setCustomOpen(false)
+    setSizeError(null)
+    setOpen(false)
+  }
+
   const applyCustom = () => {
-    const width = Number.parseInt(customW, 10)
-    const height = Number.parseInt(customH, 10)
-    const valid =
-      Number.isInteger(width) &&
-      Number.isInteger(height) &&
-      width >= SIZE_LIMITS.minSide &&
-      height >= SIZE_LIMITS.minSide &&
-      width <= SIZE_LIMITS.maxSide &&
-      height <= SIZE_LIMITS.maxSide &&
-      isAiSize({ width, height })
-    if (!valid) {
+    const custom = customAiSize(customW, customH)
+    if (!custom) {
       setSizeError(s.badAiSize)
       return
     }
-    setSizeError(null)
-    setCustomOpen(false)
-    setOpen(false)
-    onApplyCustom({ width, height })
+    close()
+    onApplyCustom(custom)
   }
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          data-testid="home-size-picker"
-          className="studio-ghost inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.25 rounded-full border border-line bg-transparent ps-2.5 pe-2 text-[0.78125rem] font-medium whitespace-nowrap text-text"
-        >
-          <FrameCornersIcon size={14} aria-hidden className="shrink-0 text-text" />
-          <span className="tabular-nums">{sizeButtonLabel}</span>
-          <CaretDownIcon size={12} aria-hidden className="shrink-0 text-muted" />
+    <Popover
+      open={open}
+      onOpenChange={(next) => (next ? setOpen(true) : close())}
+      label={s.sizeHeading}
+      testId="home-size-menu"
+      place={PICKER_PLACE}
+      className="flex w-67.5 flex-col gap-0.5 p-2"
+      trigger={
+        <button type="button" data-testid="home-size-picker" className={PICKER}>
+          <FrameCornersIcon className="size-4 shrink-0" aria-hidden />
+          <span className="tabular-nums">{buttonLabel}</span>
+          <CaretDownIcon className="size-3.5 shrink-0 text-muted" aria-hidden />
         </button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          side="bottom"
-          align="start"
-          sideOffset={8}
-          className="pop-in z-40 w-64 rounded-[1rem] border border-line-strong bg-bg p-2 outline-none"
-        >
-          <p className="px-2.5 pt-1 pb-1 font-mono text-caption text-subtle">{s.sizeHeading}</p>
-          <div className="flex flex-col gap-0.5">
-            {STUDIO_FORMATS.map((fmt) => {
-              const picked = formatId === fmt.id
-              const dims = fmt.id === 'print' ? s.printMeta : `${fmt.width}×${fmt.height}`
-              return (
-                <button
-                  key={fmt.id}
-                  type="button"
-                  onClick={() => {
-                    onSelectPreset(fmt.id)
-                    setCustomW(String(fmt.width))
-                    setCustomH(String(fmt.height))
-                    setCustomOpen(false)
-                    setSizeError(null)
-                    setOpen(false)
-                  }}
-                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-row px-2.5 py-1.5 text-start text-small text-text hover:bg-hover"
-                >
-                  <span
-                    className={cn(
-                      'grid size-4 shrink-0 place-items-center rounded-full border',
-                      picked ? 'border-accent bg-accent-solid text-on-accent' : 'border-line-strong',
-                    )}
-                  >
-                    {picked && <CheckIcon size={10} weight="bold" aria-hidden />}
-                  </span>
-                  <span className="flex-1 font-medium">{s.formats[fmt.id]}</span>
-                  <span className="font-mono text-caption text-subtle tabular-nums">{dims}</span>
-                </button>
-              )
-            })}
-          </div>
-          <div className="my-1.5 h-px bg-line" />
-          {customOpen ? (
-            <div className="flex flex-col gap-2 px-1.5 py-1">
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  id="studio-custom-w"
-                  name="custom-width"
-                  type="number"
-                  min={SIZE_LIMITS.minSide}
-                  max={SIZE_LIMITS.maxSide}
-                  value={customW}
-                  onChange={(event) => setCustomW(event.target.value)}
-                  aria-label={s.customWidth}
-                  className="h-8 rounded-[0.5rem] border border-line-strong bg-surface px-2 font-mono text-small text-text focus:border-accent focus:outline-none"
-                />
-                <input
-                  id="studio-custom-h"
-                  name="custom-height"
-                  type="number"
-                  min={SIZE_LIMITS.minSide}
-                  max={SIZE_LIMITS.maxSide}
-                  value={customH}
-                  onChange={(event) => setCustomH(event.target.value)}
-                  aria-label={s.customHeight}
-                  className="h-8 rounded-[0.5rem] border border-line-strong bg-surface px-2 font-mono text-small text-text focus:border-accent focus:outline-none"
-                />
-              </div>
-              {sizeError && <p className="text-caption text-danger">{sizeError}</p>}
-              <button
-                type="button"
-                onClick={applyCustom}
-                className="h-8 w-full cursor-pointer rounded-full bg-accent-solid text-small font-medium text-on-accent hover:bg-accent-solid-hover"
-              >
-                {s.applySize}
-              </button>
-            </div>
-          ) : (
+      }
+    >
+      <p className={MENU_HEADING}>{s.sizeHeading}</p>
+      {/* The arrows, Home and End move the focus along the sizes and Custom size, as in a menu. */}
+      <div
+        role="group"
+        aria-label={s.sizeHeading}
+        className="flex flex-col gap-0.5"
+        onKeyDown={(event) => {
+          const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-size-row]')]
+          const to = rovingIndex(rows.indexOf(event.target as HTMLElement), rows.length, event.key)
+          if (to === null) return
+          event.preventDefault()
+          rows[to]?.focus()
+        }}
+      >
+        {STUDIO_FORMATS.map((preset) => {
+          const picked = formatId === preset.id
+          return (
             <button
+              key={preset.id}
               type="button"
-              onClick={() => setCustomOpen(true)}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-row px-2.5 py-1.5 text-start text-small font-medium text-text hover:bg-hover"
+              aria-pressed={picked}
+              data-size-row
+              data-testid={`home-size-${preset.id}`}
+              // The popover opens with the focus on the picked size.
+              autoFocus={picked}
+              onClick={() => {
+                onSelectPreset(preset.id)
+                setCustomW(String(preset.width))
+                setCustomH(String(preset.height))
+                close()
+              }}
+              className={PICKER_ROW}
             >
-              <PlusIcon size={13} aria-hidden className="text-muted" />
-              <span>{s.customSize}</span>
+              <span
+                aria-hidden
+                className={cn(
+                  'grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-text',
+                  picked && 'bg-accent-solid text-on-accent',
+                )}
+              >
+                {picked && <CheckIcon className="size-2.5" weight="bold" />}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{s.formats[preset.id]}</span>
+              <span className="font-mono text-micro text-muted tabular-nums">
+                {preset.id === 'print' ? s.printMeta : sizeText(preset.width, preset.height)}
+              </span>
             </button>
-          )}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+          )
+        })}
+        <div role="separator" className={MENU_DIVIDER} />
+        {!customOpen && (
+          <button
+            type="button"
+            data-size-row
+            autoFocus={formatId === 'custom'}
+            onClick={() => setCustomOpen(true)}
+            className={cn(PICKER_ROW, 'text-muted')}
+          >
+            <PlusIcon className="size-3.5 shrink-0" aria-hidden />
+            <span>{s.customSize}</span>
+          </button>
+        )}
+      </div>
+      {/* Not a form: in React's tree the popover sits inside the brief's form, which a submit here
+          would reach and start a round. Enter in a field applies the size. */}
+      {customOpen && (
+        <div
+          className="flex flex-col gap-2 px-1.5 py-1"
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            applyCustom()
+          }}
+        >
+          <div className="grid grid-cols-2 gap-2">
+            <Field
+              size="sm"
+              id="studio-custom-w"
+              name="custom-width"
+              type="number"
+              min={SIZE_LIMITS.minSide}
+              max={SIZE_LIMITS.maxSide}
+              value={customW}
+              onChange={(event) => setCustomW(event.target.value)}
+              aria-label={s.customWidth}
+              autoFocus
+            />
+            <Field
+              size="sm"
+              id="studio-custom-h"
+              name="custom-height"
+              type="number"
+              min={SIZE_LIMITS.minSide}
+              max={SIZE_LIMITS.maxSide}
+              value={customH}
+              onChange={(event) => setCustomH(event.target.value)}
+              aria-label={s.customHeight}
+            />
+          </div>
+          {sizeError && <p className="text-label text-danger">{sizeError}</p>}
+          <Button variant="primary" size="sm" className="w-full" onClick={applyCustom}>
+            {s.applySize}
+          </Button>
+        </div>
+      )}
+    </Popover>
+  )
+}
+
+/** A row's words over a quieter line saying what it does. */
+function TwoLines({ title, line }: { title: string; line: string }) {
+  return (
+    <span className="flex min-w-0 flex-1 flex-col leading-[1.25]">
+      <span className="truncate">{title}</span>
+      <span className="truncate text-label text-muted">{line}</span>
+    </span>
   )
 }

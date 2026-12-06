@@ -5,7 +5,7 @@
 import { useState } from 'react'
 
 import { itemsOnPage, sectionBoxes, sectionNameBox } from '@dazbee/editor/board'
-import { type BoardContent, type BoardPageId, MAX_SECTION_TITLE, orderedBoardPages, type Rect } from '@dazbee/schema'
+import { type BoardContent, type BoardPageId, orderedBoardPages, type Rect } from '@dazbee/schema'
 
 import { CopyIcon, FilesIcon, FrameCornersIcon, StackIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuItem } from '@/components/ui/menu.tsx'
@@ -274,7 +274,6 @@ function SectionNameField({
         name={title}
         label={label}
         inputName="section-title"
-        maxLength={MAX_SECTION_TITLE}
         onDone={onDone}
         className="h-6 rounded-[0.375rem] border border-accent bg-bg px-2 text-caption font-semibold text-text focus:outline-none"
       />

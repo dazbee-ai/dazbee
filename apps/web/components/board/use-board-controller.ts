@@ -10,10 +10,13 @@ import {
   type BoardEngine,
   type BoardEngineSnapshot,
   type BoardTool,
+  buildCopyChanges,
   buildCreateSectionChanges,
   buildDeleteChanges,
   buildMoveChanges,
   buildMovePreview,
+  buildResizeChanges,
+  buildResizePreview,
   createBoardEngine,
   materializePagesChanges,
   nextBoardOrder,
@@ -238,15 +241,33 @@ export function useBoardController({
         const designId = linkRef.current?.state().content.pictures[takeId]?.ai?.designId
         if (designId) onOpenDesignRef.current(designId)
       },
-      onDragPreview: (ids, dx, dy) => {
+      onDragPreview: (ids, dx, dy, copy) => {
         const content = linkRef.current?.state().content
         if (!content) return
-        linkRef.current?.preview(ids.length > 0 ? buildMovePreview(content, ids, dx, dy) : [])
+        // A copy shows to other people once it is made.
+        linkRef.current?.preview(ids.length > 0 && !copy ? buildMovePreview(content, ids, dx, dy) : [])
       },
-      onDragCommit: (ids, dx, dy) => {
+      onDragCommit: (ids, dx, dy, copy) => {
         const content = linkRef.current?.state().content
         if (!content) return
+        if (copy) {
+          const made = buildCopyChanges(content, ids, dx, dy, () => crypto.randomUUID())
+          if (made.changes.length === 0) return
+          const sent = linkRef.current?.edit([...materializePagesChanges(content), ...made.changes])
+          const picked = ids.flatMap((id) => made.copies.get(id) ?? [])
+          if (sent !== null && sent !== undefined && picked.length > 0) engine.setSelected(picked)
+          return
+        }
         const changes = buildMoveChanges(content, ids, dx, dy)
+        if (changes.length > 0) linkRef.current?.edit(changes)
+      },
+      onResizePreview: (part, id, rect) => {
+        linkRef.current?.preview(rect ? buildResizePreview(part, id, rect) : [])
+      },
+      onResizeCommit: (part, id, rect) => {
+        const content = linkRef.current?.state().content
+        if (!content) return
+        const changes = buildResizeChanges(content, part, id, rect)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },
       onCreateNote: (world, zoom) => {

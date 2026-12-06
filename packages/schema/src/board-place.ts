@@ -46,13 +46,16 @@ export function grownToFit(box: Rect, rects: readonly Rect[]): Rect {
 }
 
 /**
- * Where items of `sizes` go in one row inside section `sectionId`: right of `beside` at its top
- * when given (past every item the section holds, so none is covered), otherwise in a new row below
- * what the section holds, or at its top-left inside its padding when it holds nothing.
+ * Where items of `sizes` go in one row inside section `sectionId`, so that the section, grown to fit
+ * them, covers no item outside it on its page: right of `beside` at its top when given (past every
+ * item the section holds, so none is covered); otherwise in a new row below what the section holds,
+ * or at its top-left inside its padding when it holds nothing. When growing that way would cover
+ * an outside item, the row goes right of, left of or above what the section holds instead, the
+ * first that covers none; when every way would, the first.
  */
 export function rowInSection(
-  content: Pick<BoardContent, 'pictures' | 'notes'>,
-  section: Pick<BoardSection, 'x' | 'y'>,
+  content: Pick<BoardContent, 'pages' | 'sections' | 'pictures' | 'notes'>,
+  section: Pick<BoardSection, 'x' | 'y' | 'width' | 'height' | 'pageId'>,
   sectionId: string,
   sizes: readonly { width: number; height: number }[],
   beside?: Rect,
@@ -61,19 +64,40 @@ export function rowInSection(
     (item) => item.sectionId === sectionId,
   )
   const heldBox = boxAround(held)
-  let x: number
-  let y: number
+  const rowWidth = sizes.reduce((sum, size) => sum + size.width, 0) + BOARD_ITEM_GAP * Math.max(0, sizes.length - 1)
+  const rowHeight = Math.max(0, ...sizes.map((size) => size.height))
+  const rows: Rect[][] = []
   if (beside) {
-    x = Math.max(beside.x + beside.width, heldBox ? heldBox.x + heldBox.width : -Infinity) + BOARD_ITEM_GAP
-    y = beside.y
-  } else if (heldBox) {
-    x = heldBox.x
-    y = heldBox.y + heldBox.height + BOARD_ITEM_GAP
-  } else {
-    x = section.x + SECTION_PAD.side
-    y = section.y + SECTION_PAD.top
+    const x = Math.max(beside.x + beside.width, heldBox ? heldBox.x + heldBox.width : -Infinity) + BOARD_ITEM_GAP
+    rows.push(laidInRow(x, beside.y, sizes))
   }
-  return laidInRow(x, y, sizes)
+  if (heldBox) {
+    rows.push(
+      laidInRow(heldBox.x, heldBox.y + heldBox.height + BOARD_ITEM_GAP, sizes),
+      laidInRow(heldBox.x + heldBox.width + BOARD_ITEM_GAP, heldBox.y, sizes),
+      laidInRow(heldBox.x - BOARD_ITEM_GAP - rowWidth, heldBox.y, sizes),
+      laidInRow(heldBox.x, heldBox.y - BOARD_ITEM_GAP - rowHeight, sizes),
+    )
+  } else {
+    rows.push(laidInRow(section.x + SECTION_PAD.side, section.y + SECTION_PAD.top, sizes))
+  }
+  const box: Rect = { x: section.x, y: section.y, width: section.width, height: section.height }
+  const fallback = defaultBoardPageId(content)
+  const onPage = (item: { pageId?: BoardPageId | undefined }) =>
+    (item.pageId ?? fallback) === (section.pageId ?? fallback)
+  const outside: Rect[] = [
+    ...Object.entries(content.sections)
+      .filter(([id, other]) => id !== sectionId && onPage(other))
+      .map(([, other]) => other),
+    ...[...Object.values(content.pictures), ...Object.values(content.notes)].filter(
+      (item) => item.sectionId !== sectionId && onPage(item),
+    ),
+  ].filter((item) => !overlaps(item, box))
+  const free = rows.find((row) => {
+    const grown = grownToFit(box, row)
+    return !outside.some((item) => overlaps(item, grown))
+  })
+  return free ?? rows[0] ?? []
 }
 
 /**
@@ -103,6 +127,11 @@ export function rowInEmptySpace(
 /** A box with its place and size rounded to whole board units, as a section stores them. */
 export function wholeBox(box: Rect): Rect {
   return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) }
+}
+
+/** Whether two boxes share any area. */
+function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
 }
 
 function laidInRow(x: number, y: number, sizes: readonly { width: number; height: number }[]): Rect[] {

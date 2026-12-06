@@ -16,11 +16,11 @@ import type { FontSources } from '../font-loads.ts'
 import { isStageField } from '../gestures/dom-input.ts'
 import { editorStageField } from '../gestures/stage-field.ts'
 import { loadCanvasKit } from '../vendor.ts'
-import { movableTargets } from './board-changes.ts'
 import { type BoardShown, createBoardPainter } from './board-draw.ts'
 import { boardFonts } from './board-fonts.ts'
-import { createBoardGestures, type GestureMode } from './board-gestures.ts'
+import { createBoardGestures, type GestureMode, type ResizablePart } from './board-gestures.ts'
 import { type BoardTool, boardWorldBounds, itemsOnPage, sectionBoxes } from './board-layout.ts'
+import { movableTargets } from './board-moves.ts'
 import { type BoardNoteField, boardNoteField } from './board-note-field.ts'
 
 export interface BoardEngineSnapshot {
@@ -31,7 +31,7 @@ export interface BoardEngineSnapshot {
   selectedIds: readonly string[]
   ready: boolean
   error: string | null
-  dragOffset: { ids: readonly string[]; dx: number; dy: number } | null
+  dragOffset: { ids: readonly string[]; dx: number; dy: number; copy: boolean } | null
 }
 
 export interface BoardEngineOptions {
@@ -44,8 +44,12 @@ export interface BoardEngineOptions {
   /** Where the Board's font comes from: the brand's font catalog. */
   fontSources: FontSources
   insets?: Insets
-  onDragPreview?: (ids: readonly string[], dx: number, dy: number) => void
-  onDragCommit?: (ids: readonly string[], dx: number, dy: number) => void
+  /** The picked items moving by `(dx, dy)`, or with `copy` a copy of them; no ids when the drag ends. */
+  onDragPreview?: (ids: readonly string[], dx: number, dy: number, copy: boolean) => void
+  onDragCommit?: (ids: readonly string[], dx: number, dy: number, copy: boolean) => void
+  /** An item resizing to `rect`; null when the resize ends. */
+  onResizePreview?: (part: ResizablePart, id: string, rect: Rect | null) => void
+  onResizeCommit?: (part: ResizablePart, id: string, rect: Rect) => void
   onCreateNote?: (world: Point, zoom: number) => void
   onCreateSection?: (world: Point, selectedIds: readonly string[], zoom: number) => void
   onCreateConnector?: (fromId: string, toId: string) => void
@@ -118,7 +122,8 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   let spaceHeld = false
   let ready = false
   let error: string | null = null
-  let dragOffset: { ids: string[]; dx: number; dy: number } | null = null
+  let dragOffset: { ids: string[]; dx: number; dy: number; copy: boolean } | null = null
+  let resizing: { id: string; rect: Rect } | null = null
   let rafId = 0
   let destroyed = false
   let hasFittedInitial = false
@@ -153,7 +158,8 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         viewport,
         dpr,
         selectedIds: new Set(selectedIds),
-        dragOffset: dragOffset ? { ids: new Set(dragOffset.ids), dx: dragOffset.dx, dy: dragOffset.dy } : null,
+        dragOffset: dragOffset && { ...dragOffset, ids: new Set(dragOffset.ids) },
+        resizing,
         gesture: currentGestureMode(),
         shown,
         typing: noteField?.typing() ?? null,
@@ -192,6 +198,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     content: () => content,
     pageId: () => activePageId,
     camera: () => camera,
+    viewport: () => viewport,
     tool: () => tool,
     selected: () => selectedIds,
     canEdit: options.canEdit,
@@ -211,19 +218,21 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       tool = next
       emit()
     },
-    onDragPreview: (ids, dx, dy) => {
+    onDragPreview: (ids, dx, dy, copy) => {
       const expanded = movableTargets(content, ids).map((item) => item.id)
-      dragOffset = expanded.length > 0 && (dx !== 0 || dy !== 0) ? { ids: expanded, dx, dy } : null
-      options.onDragPreview?.(ids, dx, dy)
+      dragOffset = expanded.length > 0 && (dx !== 0 || dy !== 0) ? { ids: expanded, dx, dy, copy } : null
+      options.onDragPreview?.(ids, dx, dy, copy)
       scheduleDraw()
       emit()
     },
-    onDragCommit: (ids, dx, dy) => {
-      dragOffset = null
-      options.onDragCommit?.(ids, dx, dy)
+    // The drag's end clears its offset, by an empty preview.
+    onDragCommit: (ids, dx, dy, copy) => options.onDragCommit?.(ids, dx, dy, copy),
+    onResizePreview: (part, id, rect) => {
+      resizing = rect && { id, rect }
+      options.onResizePreview?.(part, id, rect)
       scheduleDraw()
-      emit()
     },
+    onResizeCommit: (part, id, rect) => options.onResizeCommit?.(part, id, rect),
     onCreateNote: (world) => options.onCreateNote?.(world, camera.zoom),
     onCreateSection: (world, ids) => options.onCreateSection?.(world, ids, camera.zoom),
     onCreateConnector: (from, to) => options.onCreateConnector?.(from, to),
@@ -261,13 +270,14 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       button: event.button,
       shiftKey: event.shiftKey,
       spaceKey: spaceHeld,
+      altKey: event.altKey,
     })
   }
 
   const onPointerMove = (event: PointerEvent) => {
     const screen = screenFromEvent(event.clientX, event.clientY)
     if (selectingWords) noteField?.dragTo(toWorld(camera, screen))
-    else gestures.pointerMove(screen)
+    else gestures.pointerMove(screen, event)
     options.onPointerWorld?.(toWorld(camera, screen))
   }
 
@@ -277,7 +287,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       selectingWords = false
       return
     }
-    gestures.pointerUp(screenFromEvent(event.clientX, event.clientY))
+    gestures.pointerUp(screenFromEvent(event.clientX, event.clientY), event)
   }
 
   const onPointerCancel = (event: PointerEvent) => {
@@ -414,6 +424,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         pageCameras.delete(activePageId)
         gestures.cancel()
         dragOffset = null
+        resizing = null
         activePageId = pages[0]?.id ?? defaultBoardPageId(content)
         selectedIds = []
         const remembered = pageCameras.get(activePageId)

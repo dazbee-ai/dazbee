@@ -1,12 +1,12 @@
 // CanvasKit WebGL painter for the Board canvas (ADR-0026): everything on the board that follows the
 // camera, in one pass per frame: the dot grid, sections and their names, connectors, pictures with an
 // LRU GPU texture cache, an AI picture's states and chips, sticky notes and their words, the picked items'
-// outlines, handles and name, the marquee, comment pins and other people's cursors.
+// outlines, handles and name, the snap lines of a move or resize, the marquee, comment pins and other people's cursors.
 import type { CanvasKit, Color, GrDirectContext, Image as CkImage, Surface } from '@dazbee/canvaskit'
 import { intersects } from '@dazbee/doc'
 import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
 import type { Resources } from '@dazbee/renderer'
-import type { BoardContent, BoardPageId, Point } from '@dazbee/schema'
+import type { BoardContent, BoardPageId, Point, Rect } from '@dazbee/schema'
 
 import { type Camera, toScreen, type Viewport, visibleRect } from '../canvas/camera.ts'
 import type { GestureMode } from './board-gestures.ts'
@@ -18,7 +18,7 @@ import { drawCursors } from './draw/cursors.ts'
 import { dotGridPainter } from './draw/dot-grid.ts'
 import type { BoardColours, DrawKit } from './draw/kit.ts'
 import { drawNote } from './draw/notes.ts'
-import { drawPicked } from './draw/picked.ts'
+import { drawPicked, drawSnapLines } from './draw/picked.ts'
 import { drawPicture } from './draw/pictures.ts'
 import { drawPins } from './draw/pins.ts'
 import { drawSectionNames, drawSections } from './draw/sections.ts'
@@ -57,7 +57,10 @@ export interface BoardPaintInput {
   viewport: Viewport
   dpr: number
   selectedIds: ReadonlySet<string>
-  dragOffset: { ids: ReadonlySet<string>; dx: number; dy: number } | null
+  /** The picked items moving by the drag, or with `copy` copies of them moving while they stay. */
+  dragOffset: { ids: ReadonlySet<string>; dx: number; dy: number; copy: boolean } | null
+  /** The item resizing, at its size so far. */
+  resizing: { id: string; rect: Rect } | null
   gesture: GestureMode
   shown: BoardShown
   /** The note being typed in, and what is typed; null when none is. */
@@ -177,7 +180,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
 
   function paint(input: BoardPaintInput): boolean {
     if (!surface || destroyed) return false
-    const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, gesture, shown, typing } = input
+    const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, resizing, gesture, shown, typing } = input
     const c = surface.getCanvas()
     c.clear(ck.TRANSPARENT)
     c.save()
@@ -198,9 +201,16 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     // Apply local drag offset in O(N) for smooth 60fps dragging
     const page = itemsOnPage(content, pageId)
     if (dragOffset && dragOffset.ids.size > 0) {
-      page.pictures = page.pictures.map((entry) => dragged(entry, dragOffset))
-      page.notes = page.notes.map((entry) => dragged(entry, dragOffset))
-      page.sections = page.sections.map((entry) => dragged(entry, dragOffset))
+      page.pictures = withDragged(page.pictures, dragOffset)
+      page.notes = withDragged(page.notes, dragOffset)
+      page.sections = withDragged(page.sections, dragOffset)
+    }
+    if (resizing) {
+      const sized = <T extends Rect>(entry: [string, T]): [string, T] =>
+        entry[0] === resizing.id ? [entry[0], { ...entry[1], ...resizing.rect }] : entry
+      page.pictures = page.pictures.map(sized)
+      page.notes = page.notes.map(sized)
+      page.sections = page.sections.map(sized)
     }
 
     const sections = sectionBoxes(page)
@@ -258,6 +268,8 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       c.drawRect(rect, strokePaint)
     }
 
+    if (gesture.kind === 'drag' || gesture.kind === 'resize') drawSnapLines(kit, gesture.snapLines)
+
     drawPins(kit, page, shown.openCommentId)
     drawCursors(kit, shown.presences, pageId)
 
@@ -309,11 +321,18 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
   return { resize, paint, chipUnder, layout: text.layout, destroy }
 }
 
-/** An item moved by the local drag offset when the drag carries it. */
-function dragged<T extends { x: number; y: number }>(
-  entry: [string, T],
-  offset: { ids: ReadonlySet<string>; dx: number; dy: number },
-): [string, T] {
-  const [id, item] = entry
-  return offset.ids.has(id) ? [id, { ...item, x: item.x + offset.dx, y: item.y + offset.dy }] : entry
+/**
+ * A page's items with those the local drag carries moved by its offset; while it copies, the items
+ * stay and their moved copies are added on top.
+ */
+function withDragged<T extends { x: number; y: number }>(
+  entries: [string, T][],
+  offset: { ids: ReadonlySet<string>; dx: number; dy: number; copy: boolean },
+): [string, T][] {
+  const moved = (entry: [string, T]): [string, T] => {
+    const [id, item] = entry
+    return offset.ids.has(id) ? [id, { ...item, x: item.x + offset.dx, y: item.y + offset.dy }] : entry
+  }
+  if (!offset.copy) return entries.map(moved)
+  return [...entries, ...entries.filter(([id]) => offset.ids.has(id)).map(moved)]
 }

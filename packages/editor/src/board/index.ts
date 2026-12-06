@@ -3,14 +3,19 @@ export {
   buildDeleteChanges,
   buildDeletePageChanges,
   buildDuplicatePageChanges,
-  buildMoveChanges,
-  buildMovePreview,
   buildMoveToPageChanges,
   materializePagesChanges,
   nextBoardOrder,
   nextStackOrder,
   orderForMove,
 } from './board-changes.ts'
+export {
+  buildCopyChanges,
+  buildMoveChanges,
+  buildMovePreview,
+  buildResizeChanges,
+  buildResizePreview,
+} from './board-moves.ts'
 export { type BoardEngine, type BoardEngineSnapshot, createBoardEngine } from './board-engine.ts'
 export {
   type BoardTool,

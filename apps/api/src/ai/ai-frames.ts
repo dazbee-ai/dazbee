@@ -14,7 +14,6 @@ import {
   type AiFrameView,
   type AiFrameWritten,
   type AiJobView,
-  type AiRefineView,
   briefTitle,
   type DesignAi,
   type DesignWorking,
@@ -181,43 +180,6 @@ export async function frameBusy(db: Db | Tx, workspace: string, design: string, 
     )
     .limit(1)
   return Boolean(refining)
-}
-
-/** The frame's refines, oldest first, each with its job; empty for a frame with none. */
-export async function frameRefines(
-  db: Db,
-  workspace: string,
-  brand: string,
-  design: string,
-  frame: string,
-): Promise<AiRefineView[]> {
-  const rows = await db
-    .select()
-    .from(aiRefines)
-    .where(and(eq(aiRefines.designId, design), eq(aiRefines.frameId, frame)))
-    .orderBy(asc(aiRefines.createdAt), asc(aiRefines.id))
-  const jobs = await readJobs(db, workspace, [...new Set(rows.map((r) => r.jobId))])
-  const ids = await assetIds(
-    db,
-    workspace,
-    brand,
-    rows.flatMap((r) => (r.marksKey ? [r.marksKey] : [])),
-  )
-  return rows.flatMap((row): AiRefineView[] => {
-    const job = jobs.find((j) => j.id === row.jobId)
-    if (!job) return []
-    return [
-      {
-        id: row.id,
-        message: row.message,
-        marksAssetId: (row.marksKey && ids.get(row.marksKey)) || null,
-        summary: row.summary ?? refineSummary(job),
-        resultAssetId: row.resultAssetId,
-        job,
-        createdAt: row.createdAt.toISOString(),
-      },
-    ]
-  })
 }
 
 /**

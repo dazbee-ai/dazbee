@@ -15,7 +15,7 @@ import {
   endJob,
   madePicture,
   makeCall,
-  roundRequest,
+  seedDesignRound,
   start,
   storeOriginal,
   type Team,
@@ -27,11 +27,10 @@ import {
  */
 async function layering(requester?: string): Promise<{ team: Team; job: string; frame: string }> {
   const team = await addTeam()
-  const request = roundRequest(team)
-  const round = await start(team, request)
+  const { job: round, frames } = await seedDesignRound(team)
   const picture = await addPicture(team)
   await makeCall(round, 1, { output: madePicture(team, picture) })
-  const frame = request.frames[0]?.frameId ?? ''
+  const frame = frames[0]?.frameId ?? ''
   await ask(team, team.editor, 'POST', `/designs/${team.design}/ai/frames/${frame}/written`, {
     jobId: round,
     callIndex: 1,
@@ -92,7 +91,7 @@ describe('POST /brands/:b/ai/jobs/:id/claim', () => {
     const { team, job } = await layering()
     const stranger = await addTeam()
     expect((await claim(stranger, job, FIRST)).status).toBe(404)
-    const round = await start(team, roundRequest(team))
+    const { job: round } = await seedDesignRound(team)
     expect((await claim(team, round, FIRST)).status).toBe(404)
   })
 })
@@ -115,9 +114,8 @@ describe('POST /brands/:b/ai/jobs/:id/finished', () => {
 describe('a finish where one split failed', () => {
   it('makes editable only the frames whose split was made, the other holding its picture again', async () => {
     const team = await addTeam()
-    const request = roundRequest(team)
-    const round = await start(team, request)
-    const [first, second] = request.frames.map((f) => f.frameId)
+    const { job: round, frames } = await seedDesignRound(team)
+    const [first, second] = frames.map((f) => f.frameId)
     const pictures = [await addPicture(team), await addPicture(team)]
     for (const [n, frame] of [first, second].entries()) {
       await makeCall(round, n + 1, { output: madePicture(team, pictures[n] ?? '') })

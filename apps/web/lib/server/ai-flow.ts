@@ -12,7 +12,6 @@ import {
   type AiJobRefusal,
   AiJobRefused,
   AiJobStarted,
-  AiRefineView,
   DesignAi,
   DesignWorking,
   MyAiJob,
@@ -62,13 +61,6 @@ export const layeringFile = (workspaceId: string, brandId: string, jobId: string
 /** The design's AI frames, with their jobs and briefs. */
 export const designAi = (workspaceId: string, brandId: string, designId: string) =>
   call(DesignAi, designAiPath(workspaceId, brandId, designId))
-
-/** The refines of the design's AI frame `frameId`, oldest first. */
-export const frameRefines = (workspaceId: string, brandId: string, designId: string, frameId: string) =>
-  call(
-    AiRefineView.array(),
-    `${designAiPath(workspaceId, brandId, designId)}/frames/${encodeURIComponent(frameId)}/refines`,
-  )
 
 /** Marks call `written` written into the design's frame `frameId`. */
 export const markAiWritten = (

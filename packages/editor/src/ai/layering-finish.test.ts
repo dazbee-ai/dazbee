@@ -17,7 +17,7 @@ describe('editorLayeringFinish', () => {
     const a = await finishing(ai, 'ann')
     const b = await finishing(ai, 'bob')
     await madeEditable(ai, a, b.tab)
-    expect(ai.started[1]).toEqual({
+    expect(ai.started[0]).toEqual({
       kind: 'layering',
       designId: 'd',
       frames: [{ frameId: 'ann-1', pictureAssetId: 'pic1' }],
@@ -71,7 +71,7 @@ describe('editorLayeringFinish', () => {
     })
 
     expect((await a.tab.arrivals.makeAllEditable(['ann-1'])).ok).toBe(true)
-    expect(ai.started[2]).toEqual({
+    expect(ai.started[1]).toEqual({
       kind: 'layering',
       designId: 'd',
       frames: [{ frameId: 'ann-1', pictureAssetId: 'pic1' }],

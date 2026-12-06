@@ -1,11 +1,11 @@
-// The person's own flow jobs, for the note that names a design once its job ends and the Assets panel's image tile:
-// those running and those ended in the last few minutes, each with the design it fills or, for an image job, its
-// words, ratio and image, in workspaces and brands the person may still see.
+// The person's own flow jobs, for the note that names a design or board once its job ends:
+// those running and those ended in the last few minutes, in workspaces and brands the person may still see.
+// Stored rows of removed job kinds (such as legacy `image` rows) are skipped cleanly.
 import { and, desc, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm'
 
 import { readJobs } from '@dazbee/ai'
 import { aiJobs, boards, type Db, designs } from '@dazbee/db'
-import { AI_FEATURE_INPUTS, type AiFeature, type AiJobView, ImageInput, type MyAiJob } from '@dazbee/schema'
+import { AI_FEATURE_INPUTS, type AiJobView, isAiFeature, type MyAiJob } from '@dazbee/schema'
 
 import { findAccess, type MemberAccess } from '../workspace/workspace.ts'
 
@@ -16,8 +16,8 @@ const JUST_ENDED_MS = 10 * 60_000
 const MOST = 50
 
 /**
- * The person's running and just-ended flow jobs, newest first: each with its design's name, or, for a job on no
- * design, none. A job whose design is gone is left out.
+ * The person's running and just-ended flow jobs, newest first: each with its design's or board's name.
+ * Stored rows of removed kinds or jobs whose design/board is gone are left out.
  */
 export async function myAiJobs(db: Db, userId: string): Promise<MyAiJob[]> {
   const rows = await db
@@ -33,12 +33,12 @@ export async function myAiJobs(db: Db, userId: string): Promise<MyAiJob[]> {
     .orderBy(desc(aiJobs.createdAt))
     .limit(MOST)
   const placed = rows.flatMap((row) => {
-    if (row.kind === 'calls') return []
-    const input = AI_FEATURE_INPUTS[row.kind as AiFeature].safeParse(row.input)
+    if (!isAiFeature(row.kind)) return []
+    const input = AI_FEATURE_INPUTS[row.kind].safeParse(row.input)
     if (!input.success) return []
     const designId = 'designId' in input.data ? (input.data.designId ?? null) : null
     const boardId = 'boardId' in input.data ? (input.data.boardId ?? null) : null
-    return [{ row, brandId: input.data.brandId, designId, boardId }]
+    return [{ row, kind: row.kind, brandId: input.data.brandId, designId, boardId }]
   })
   // The person's access in each workspace, null once they left it.
   const accessIn = new Map<string, MemberAccess | null>()
@@ -71,7 +71,7 @@ export async function myAiJobs(db: Db, userId: string): Promise<MyAiJob[]> {
     const ids = visible.filter((v) => v.row.workspaceId === workspace).map((v) => v.row.id)
     for (const view of await readJobs(db, workspace, ids)) views.set(view.id, view)
   }
-  return visible.flatMap(({ row, brandId, designId, boardId }): MyAiJob[] => {
+  return visible.flatMap(({ row, kind, brandId, designId, boardId }): MyAiJob[] => {
     const design = named.find((d) => d.id === designId && d.workspaceId === row.workspaceId)
     const board = namedBoards.find((b) => b.id === boardId && b.workspaceId === row.workspaceId)
     const calls = views.get(row.id)?.calls ?? []
@@ -80,14 +80,13 @@ export async function myAiJobs(db: Db, userId: string): Promise<MyAiJob[]> {
     return [
       {
         id: row.id,
-        kind: row.kind,
+        kind,
         state: row.state,
         workspaceId: row.workspaceId,
         brandId,
         designId,
         designName: design?.name ?? null,
         ...(boardId ? { boardId, boardName: board?.name ?? null } : {}),
-        image: imageOf(row.input, calls),
         made: calls.filter((c) => c.state === 'done').length,
         failed: calls.filter((c) => c.state === 'failed').length,
         createdAt: row.createdAt.toISOString(),
@@ -95,13 +94,4 @@ export async function myAiJobs(db: Db, userId: string): Promise<MyAiJob[]> {
       },
     ]
   })
-}
-
-/** An image job's words and ratio from its `input`, with the image its call made; null for a job of another feature. */
-function imageOf(input: unknown, calls: AiJobView['calls']): MyAiJob['image'] {
-  const asked = ImageInput.safeParse(input)
-  if (!asked.success) return null
-  const [call] = calls
-  const made = call?.state === 'done' && call.output.kind === 'pictures' ? call.output.pictures[0] : undefined
-  return { words: asked.data.words, ratio: asked.data.ratio, assetId: made?.assetId ?? null }
 }

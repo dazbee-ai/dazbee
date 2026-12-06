@@ -69,7 +69,7 @@ describe('editorArrivals', () => {
       await pollAll(a)
 
       expect((await a.arrivals.makeAllEditable(['ann-6', 'ann-7'])).ok).toBe(true)
-      expect(ai.started[2]).toEqual({
+      expect(ai.started[0]).toEqual({
         kind: 'layering',
         designId: 'd',
         frames: [
@@ -207,7 +207,7 @@ describe('editorArrivals', () => {
       await startRound(a, ai)
       await settle(a.arrivals)
       expect((await a.arrivals.makeAllEditable(['ann-1', 'ann-2'])).ok).toBe(false)
-      expect(ai.started).toHaveLength(1)
+      expect(ai.started).toHaveLength(0)
     })
   })
 })

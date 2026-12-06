@@ -18,7 +18,6 @@ import {
 } from '@dazbee/schema'
 
 import type { AiStart } from './arrivals.ts'
-import { shownPicture } from './shown-picture.ts'
 import type { FakeAi } from './test-ai.ts'
 import type { Tab } from './test-arrivals.ts'
 
@@ -48,9 +47,7 @@ export const BRIEF: RoundRequest = {
 /** Starts a round on `ai` with ids the tab makes, then places its section and four waiting frames below everything. */
 export async function startRound(tab: Tab, ai: FakeAi, request: RoundRequest = BRIEF): Promise<RoundStarted> {
   const plan = planRound(tab.newId)
-  const started = await ai.start({
-    kind: 'round',
-    designId: 'd',
+  const started = await ai.seedRound({
     sectionId: plan.sectionId,
     frames: plan.frames,
     words: request.words,
@@ -81,13 +78,8 @@ export async function startSizes(
     return { frameId: id, pictureLayerId: pictureLayerOf(id) }
   })
   const plan = { sectionId: tab.newId(), frames }
-  const shown = tab.editor.session.design().nodes[pictureLayerOf(frameId)]
-  const started = await ai.start({
-    kind: 'resize',
-    designId: 'd',
+  const started = await ai.seedResize({
     frameId,
-    pictureAssetId: (shown && shownPicture(shown)) ?? '',
-    sectionId: plan.sectionId,
     sizes: frames.map((f, n) => ({ ...f, width: sizes[n]?.width ?? 1, height: sizes[n]?.height ?? 1 })),
   })
   if (!started.ok) return started

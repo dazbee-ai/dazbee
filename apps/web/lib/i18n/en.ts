@@ -2837,7 +2837,7 @@ export const en = {
     },
     empty: {
       title: 'This page is empty',
-      line: 'Drop reference pictures, add a sticky note, or start a new round.',
+      line: 'Drop pictures, add a sticky note, or start a new round.',
       reviewerLine: 'Nothing has been placed on this page yet.',
     },
     notFound: {
@@ -2848,6 +2848,7 @@ export const en = {
     ai: {
       newRoundEyebrow: '# New round',
       newRoundHint: '4 takes · lands in a new section',
+      newRoundInSection: '4 takes · lands in {title}',
       newRoundPlaceholder: 'Describe the next round, like a beach day with the berry can',
       startRound: 'Start round',
       moreLikeThis: 'More like this',

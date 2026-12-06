@@ -372,13 +372,17 @@ export function BoardStage({
 
         <BoardProgressPill jobs={ai.activeJobs} canEdit={canEdit} fromHome={fromHome} onStop={ai.handleStopJob} />
 
-        {canEdit && engineSnap.selectedIds.length === 0 && !refineTakeId && !resizeTakeId && (
+        {canEdit && (engineSnap.selectedIds.length === 0 || pickedSectionId) && !refineTakeId && !resizeTakeId && (
           <NewRoundBar
             workspaceId={workspaceId}
             brandId={brandId}
             boardId={boardId}
             activePageId={engineSnap.pageId}
-            pickedSectionId={pickedSectionId}
+            pickedSection={
+              pickedSectionId
+                ? { id: pickedSectionId, title: activeContent.sections[pickedSectionId]?.title ?? '' }
+                : null
+            }
             onRoundStarted={(sectionId) => ai.kick(sectionId)}
           />
         )}

@@ -90,6 +90,7 @@ export function BoardOverlays({
     return Boolean(picture?.assetId && (picture.ai?.state ?? 'ready') === 'ready')
   })
   const firstReadyTakeId = selectedReadyTakeIds[0] ?? null
+  const onlySectionPicked = selectedIds.length === 1 && Boolean(selectedIds[0] && content.sections[selectedIds[0]])
   const hasMovableSelection = selectedIds.some((id) =>
     Boolean(content.pictures[id] || content.notes[id] || content.sections[id]),
   )
@@ -145,7 +146,8 @@ export function BoardOverlays({
         />
       ) : (
         canEdit &&
-        selectedIds.length > 0 && (
+        selectedIds.length > 0 &&
+        !onlySectionPicked && (
           <div
             dir="auto"
             data-testid="board-selection-bar"

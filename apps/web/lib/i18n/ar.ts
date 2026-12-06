@@ -2637,7 +2637,7 @@ export const ar: Messages = {
     },
     empty: {
       title: 'هذه الصفحة فارغة',
-      line: 'أفلت صورًا مرجعية أو أضف ملاحظة لاصقة أو ابدأ جولة جديدة.',
+      line: 'أفلت صورًا أو أضف ملاحظة لاصقة أو ابدأ جولة جديدة.',
       reviewerLine: 'لم يُوضع شيء في هذه الصفحة بعد.',
     },
     notFound: {
@@ -2648,6 +2648,7 @@ export const ar: Messages = {
     ai: {
       newRoundEyebrow: '# جولة جديدة',
       newRoundHint: '4 محاولات · تُضاف في قسم جديد',
+      newRoundInSection: '4 محاولات · تُضاف في {title}',
       newRoundPlaceholder: 'صف الجولة التالية، مثل يوم على الشاطئ مع عبوة التوت',
       startRound: 'ابدأ الجولة',
       moreLikeThis: 'المزيد مثل هذا',

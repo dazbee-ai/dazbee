@@ -369,3 +369,11 @@ describe('the keyboard focus ring', () => {
     expect(globals.slice(0, globals.indexOf(':focus-visible:not(')).trimEnd().endsWith('@layer base {')).toBe(true)
   })
 })
+
+describe('a hidden file picker', () => {
+  it('rings what shows in its place when reached by keyboard', () => {
+    expect(globals).toMatch(
+      /label:has\(> input\[type='file'\]\.sr-only:focus-visible\)\s*\{\s*outline: 2px solid var\(--ring\)/,
+    )
+  })
+})

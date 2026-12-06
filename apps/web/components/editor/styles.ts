@@ -147,7 +147,7 @@ export const KNOBS = `grid grid-cols-2 gap-1.5 ${TOUCH_GAP} [&>:last-child:nth-c
 
 /** A switch drawn in a menu row or a card's row that is role="switch": checked, its knob slides to the end. */
 export const SWITCH =
-  'relative h-5 w-8.5 shrink-0 rounded-full bg-subtle/70 transition-colors duration-[var(--chrome-fast)] group-aria-checked:bg-accent-solid after:absolute after:start-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:transition-transform after:duration-[var(--chrome-fast)] group-aria-checked:after:translate-x-3.5 rtl:group-aria-checked:after:-translate-x-3.5'
+  'relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors duration-[var(--chrome-fast)] group-aria-checked:bg-accent-solid after:absolute after:start-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:transition-transform after:duration-[var(--chrome-fast)] group-aria-checked:after:translate-x-4 rtl:group-aria-checked:after:-translate-x-4'
 
 /** A tile to pick, as the effects and the box modes are: its picture, its name under it, lit while it is on. */
 /**
@@ -193,8 +193,7 @@ export const MIXED_COLOUR = 'conic-gradient(red, yellow, lime, aqua, blue, magen
 export const BAR_DIVIDER = 'mx-0.5 h-5 w-px shrink-0 bg-line max-sm:mx-0'
 
 /**
- * A small message floating at the stage's start corner: a layer removed, something auto layout
- * decides. One line is 40 px tall; words that wrap make it taller, so its box is the room they take.
+ * A small notice floating above the tool dock: inverted ink pill in Studio style.
  */
 export const TOAST =
-  'toast-in pointer-events-auto flex min-h-10 items-center gap-2 rounded-card surface-frost py-1.5 ps-3.5 pe-1.5 text-small'
+  'toast-in pointer-events-auto flex min-h-11 items-center gap-3 rounded-full bg-text py-1.5 ps-4 pe-2 text-[0.8125rem] text-bg shadow-panel'

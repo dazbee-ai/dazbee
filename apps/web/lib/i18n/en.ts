@@ -1752,6 +1752,7 @@ export const en = {
     },
     shortcuts: {
       title: 'Keyboard shortcuts',
+      search: 'Search shortcuts',
       close: 'Close',
       or: 'or',
       groups: {
@@ -1912,6 +1913,7 @@ export const en = {
       page: 'Page',
       frames: 'Frames',
       allFrames: 'All frames',
+      ofTotal: '{ticked} of {total}',
       noFrames: 'This page has no frames',
       fileNames: 'File names',
       type: 'File type',

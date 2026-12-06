@@ -44,10 +44,13 @@ export function EditorHeaderActions({
   viewingVersion: boolean
   onSnapshotSent: (boardId: string) => void
 }) {
+  if (viewingVersion) return null
   return (
     <>
-      {sourceBoardId && <FromBoardBanner workspaceId={workspaceId} brandId={brandId} boardId={sourceBoardId} compact />}
-      {!viewOnly && !viewingVersion && (
+      {sourceBoardId && !viewOnly && (
+        <FromBoardBanner workspaceId={workspaceId} brandId={brandId} boardId={sourceBoardId} compact />
+      )}
+      {!viewOnly && (
         <SnapshotPopover
           editor={editor}
           workspaceId={workspaceId}

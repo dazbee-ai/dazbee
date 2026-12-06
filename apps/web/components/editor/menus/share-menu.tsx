@@ -16,14 +16,9 @@ import type { Editor } from '@dazbee/editor'
 import { onExportAsked } from '@/components/editor/edit-store.ts'
 import { useEditorDesign } from '@/components/editor/editor-hooks.ts'
 import { Button } from '@/components/ui/button.tsx'
-import {
-  BookmarkSimpleIcon,
-  CaretRightIcon,
-  DownloadSimpleIcon,
-  LinkIcon,
-  ShareFatIcon,
-} from '@/components/ui/icons.tsx'
-import { Menu, MenuHeading, MenuItem } from '@/components/ui/menu.tsx'
+import { BookmarkSimpleIcon, DownloadSimpleIcon, EyeIcon, LinkIcon, ShareFatIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, MENU_ITEM } from '@/components/ui/looks.ts'
+import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
 import { useMenuClose } from '@/components/ui/menu-close.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -36,13 +31,12 @@ type Open = 'menu' | 'export' | 'template' | null
 /** How long Copy link's row says the link was copied, in milliseconds. */
 const COPIED_MS = 2000
 
-/** The controls of a form the focus can go to. */
+/** The controls of a form the focus can go to, skipping the close button so the first form field takes focus. */
 const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]):not([data-close]), [tabindex]:not([tabindex="-1"])'
 
-/** A menu row; on a phone 48 px tall, past the 44 px a finger needs. */
-const ROW =
-  'flex min-h-12 max-sm:min-h-[48px] py-1.5 w-full cursor-pointer items-center gap-3 rounded-row px-3 text-start text-small font-medium transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:lit active:bg-pressed active:lit focus-visible:bg-hover focus-visible:lit focus-visible:outline-none'
+/** A Studio menu row inside the Share popover. */
+const ROW = `${MENU_ITEM} justify-start`
 
 export function ShareMenu({
   editor,
@@ -117,26 +111,47 @@ export function ShareMenu({
       ?.focus()
   }, [open, id, asked])
 
+  const closeForm = () => {
+    if (document.activeElement === button.current && opener.current?.isConnected) opener.current.focus()
+    opener.current = null
+    setOpen(null)
+  }
+
   return (
     <div ref={box} {...overPanelMark} className="relative flex items-center gap-1.5">
       <Menu
         trigger={
-          <Button
-            ref={button}
-            variant="outline"
-            data-testid="share-open"
-            className={cn(
-              'h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:size-[34px] max-sm:px-0',
-              open === 'menu' && 'bg-hover',
-            )}
-          >
-            <ShareFatIcon
-              size={18}
-              aria-hidden
-              className={cn('rtl:-scale-x-100', open === 'menu' && 'text-accent-text')}
-            />
-            <span className="max-sm:sr-only">{t.editor.share.open}</span>
-          </Button>
+          viewOnly ? (
+            <button
+              ref={button}
+              type="button"
+              data-testid="view-only-pill"
+              className={cn(
+                'inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-surface px-4 text-[0.8125rem] font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
+                FOCUS_RING,
+              )}
+            >
+              <EyeIcon size={16} aria-hidden className="shrink-0 text-muted" />
+              <span>{t.editor.statusText.ViewOnly}</span>
+            </button>
+          ) : (
+            <Button
+              ref={button}
+              variant="outline"
+              data-testid="share-open"
+              className={cn(
+                'h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:size-[34px] max-sm:px-0',
+                open === 'menu' && 'bg-hover',
+              )}
+            >
+              <ShareFatIcon
+                size={18}
+                aria-hidden
+                className={cn('rtl:-scale-x-100', open === 'menu' && 'text-accent-text')}
+              />
+              <span className="max-sm:sr-only">{t.editor.share.open}</span>
+            </Button>
+          )
         }
         open={open === 'menu'}
         onOpenChange={(to) => {
@@ -149,19 +164,8 @@ export function ShareMenu({
         }}
         label={t.editor.share.title}
         place={{ side: 'bottom', align: 'end', sideOffset: 8, collisionPadding: 12 }}
-        className="w-80 rounded-card"
+        className="w-60"
       >
-        {/* "Share" and the design's name, then each item. */}
-        <MenuHeading className="flex items-baseline justify-between gap-3 px-3 pt-2 pb-2.5">
-          <span className="font-display text-body font-bold tracking-tight">{t.editor.share.open}</span>
-          <span className="min-w-0 truncate text-caption font-medium text-muted">{designName}</span>
-        </MenuHeading>
-        <MenuItem label={t.editor.share.copyLink} look={ROW} testId="copy-link" keepOpen onSelect={copyLink}>
-          <LinkIcon size={18} aria-hidden className="shrink-0 text-muted" />
-          <span className="min-w-0 flex-1" aria-live="polite">
-            {copied ? t.editor.share.linkCopied : t.editor.share.copyLink}
-          </span>
-        </MenuItem>
         <MenuItem
           label={t.editor.exports.open}
           look={ROW}
@@ -171,9 +175,8 @@ export function ShareMenu({
             setOpen('export')
           }}
         >
-          <DownloadSimpleIcon size={18} aria-hidden className="shrink-0 text-muted" />
+          <DownloadSimpleIcon size={16} aria-hidden className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1">{t.editor.exports.open}</span>
-          <CaretRightIcon size={14} aria-hidden className="shrink-0 text-subtle rtl:-scale-x-100" />
         </MenuItem>
         {!viewOnly && (
           <MenuItem
@@ -182,29 +185,44 @@ export function ShareMenu({
             testId="template-open"
             onSelect={() => setOpen('template')}
           >
-            <BookmarkSimpleIcon size={18} aria-hidden className="shrink-0 text-muted" />
+            <BookmarkSimpleIcon size={16} aria-hidden className="shrink-0 text-muted" />
             <span className="min-w-0 flex-1">{t.editor.templates.open}</span>
-            <CaretRightIcon size={14} aria-hidden className="shrink-0 text-subtle rtl:-scale-x-100" />
           </MenuItem>
         )}
+        <MenuDivider />
+        <MenuItem label={t.editor.share.copyLink} look={ROW} testId="copy-link" keepOpen onSelect={copyLink}>
+          <LinkIcon size={16} aria-hidden className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1" aria-live="polite">
+            {copied ? t.editor.share.linkCopied : t.editor.share.copyLink}
+          </span>
+        </MenuItem>
       </Menu>
 
-      <Button
-        variant={open === 'export' ? 'accent' : 'primary'}
-        data-testid="editor-export-pill"
-        aria-expanded={open === 'export'}
-        onClick={() => {
-          opener.current = null
-          setAsked(null)
-          setOpen((was) => (was === 'export' ? null : 'export'))
-        }}
-        className="h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:hidden"
-      >
-        <DownloadSimpleIcon size={18} aria-hidden />
-        <span>{t.editor.exports.open}</span>
-      </Button>
+      {!viewOnly && (
+        <Button
+          variant={open === 'export' ? 'accent' : 'primary'}
+          data-testid="editor-export-pill"
+          aria-expanded={open === 'export'}
+          onClick={() => {
+            opener.current = null
+            setAsked(null)
+            setOpen((was) => (was === 'export' ? null : 'export'))
+          }}
+          className="h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:hidden"
+        >
+          <DownloadSimpleIcon size={18} aria-hidden />
+          <span>{t.editor.exports.open}</span>
+        </Button>
+      )}
       {open === 'export' && (
-        <ExportForm key={asked?.key ?? 0} id={id} editor={editor} design={design} asked={asked?.frameIds} />
+        <ExportForm
+          key={asked?.key ?? 0}
+          id={id}
+          editor={editor}
+          design={design}
+          asked={asked?.frameIds}
+          onClose={closeForm}
+        />
       )}
       {open === 'template' && !viewOnly && (
         <TemplateForm
@@ -216,6 +234,7 @@ export function ShareMenu({
           designName={designName}
           everyBrand={everyBrand}
           forEveryBrand={forEveryBrand}
+          onClose={closeForm}
         />
       )}
     </div>

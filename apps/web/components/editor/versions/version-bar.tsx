@@ -11,7 +11,7 @@ import type { Editor, Insets, Viewer } from '@dazbee/editor'
 
 import { copyVersionFromEditor } from '@/app/w/[workspaceId]/brands/[brandId]/designs/[designId]/actions.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { ArrowArcLeftIcon, ArrowCounterClockwiseIcon, CopyIcon } from '@/components/ui/icons.tsx'
+import { ClockIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { useValue, type ValueStore } from '@/lib/editor/value-store.ts'
 import {
@@ -185,38 +185,51 @@ function VersionBar({
       role="region"
       aria-label={viewingWords(locale, version, words)}
       data-testid="version-bar"
-      // Above the dock; on a tablet above the zoom pill and Pages, which sit over the dock there.
-      className="pop-in absolute start-1/2 bottom-[5.5rem] z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-col items-center gap-1.5 rtl:translate-x-1/2 max-sm:bottom-[4.75rem] sm:max-lg:bottom-(--above-corner)"
+      className="pop-in absolute start-1/2 top-4 z-30 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-1.5 rtl:translate-x-1/2"
     >
-      <div className="flex max-w-full items-center gap-2 rounded-full surface-frost py-1.5 ps-4 pe-1.5">
-        <span className="min-w-0 truncate text-small font-semibold text-text">
+      <div className="flex max-w-full items-center gap-2 rounded-full border border-line bg-card py-1.5 ps-4 pe-1.5 text-text">
+        <ClockIcon size={15} aria-hidden className="shrink-0 text-muted" />
+        <span className="min-w-0 truncate text-[0.8125rem] font-medium text-text">
           {viewingWords(locale, version, words)}
         </span>
+        <span aria-hidden className="w-1 shrink-0 max-sm:hidden" />
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={stopViewing}
+          data-testid="version-back"
+          className="h-8.5 px-3 text-text"
+        >
+          {words.back}
+        </Button>
+        {items.copy && (
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={busy}
+            onClick={() => void copy()}
+            data-testid="version-copy"
+            className="h-8.5 px-3.5"
+          >
+            {words.openCopy}
+          </Button>
+        )}
         {items.restore && (
           <Button
             variant="primary"
+            size="sm"
             disabled={busy || !viewer || blocked !== null}
             title={why}
             onClick={() => void restore()}
             data-testid="version-restore"
+            className="h-8.5 px-3.5"
           >
-            <ArrowCounterClockwiseIcon size={14} aria-hidden />
-            <span className="max-sm:sr-only">{words.restore}</span>
+            {words.restore}
           </Button>
         )}
-        {items.copy && (
-          <Button variant="secondary" disabled={busy} onClick={() => void copy()} data-testid="version-copy">
-            <CopyIcon size={14} aria-hidden />
-            <span className="max-sm:sr-only">{words.openCopy}</span>
-          </Button>
-        )}
-        <Button variant="ghost" onClick={stopViewing} data-testid="version-back">
-          <ArrowArcLeftIcon size={14} aria-hidden />
-          <span>{words.back}</span>
-        </Button>
       </div>
       {(note ?? why) && (
-        <p role="status" className="rounded-full surface-frost px-3 py-1 text-label text-muted">
+        <p role="status" className="rounded-full border border-line bg-card px-3 py-1 text-label text-muted">
           {note ? words[note] : why}
         </p>
       )}

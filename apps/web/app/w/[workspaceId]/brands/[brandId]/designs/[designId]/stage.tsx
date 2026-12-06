@@ -445,18 +445,10 @@ export function EditorStage({
                     }
                   />
                 ),
-                assets: <AssetLibrary editor={editor} workspaceId={workspaceId} brandId={brandId} changed={uploaded} />,
-                brand: <BrandKitPanel editor={editor} workspaceId={workspaceId} brandId={brandId} />,
+                assets: <AssetLibrary {...{ editor, workspaceId, brandId, brandName }} changed={uploaded} />,
+                brand: <BrandKitPanel {...{ editor, workspaceId, brandId }} />,
                 pages: <PagesPanel key={shownKey} editor={shown} onRemoved={setRemoved} />,
-                versions: (
-                  <VersionsPanel
-                    editor={editor}
-                    workspaceId={workspaceId}
-                    brandId={brandId}
-                    designId={designId}
-                    status={status}
-                  />
-                ),
+                versions: <VersionsPanel {...{ editor, workspaceId, brandId, designId, status }} />,
               }
             : { layers: <LayersSkeleton /> }
         }

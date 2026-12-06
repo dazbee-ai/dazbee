@@ -62,5 +62,6 @@ export const STEP_NAMES = [
   'backToPicture',
   'makeEditable',
   'retryLayers',
+  'swapColour',
 ] as const
 export type StepName = (typeof STEP_NAMES)[number]

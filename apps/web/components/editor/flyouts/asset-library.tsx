@@ -1,69 +1,53 @@
 'use client'
 
-// The Assets flyout: its tabs, Images, Graphics and Free photos, as the mock draws them. Images is the brand's asset
-// library; Graphics and Free photos say what will show there. The library stays mounted under the other tabs, so its
-// search and list are as they were on coming back.
-//
-// The brand's asset library: upload several images at once and watch each
-// one's progress, name and tag them, find them by either, place one on the design, and delete one nothing uses.
-// The pictures the AI made show under their own filter, Made with AI, so the main list keeps the person's own. An image dragged onto a frame goes there. One
-// clicked with a mouse or a pen is armed and shows picked: the next click on a frame places it, a
-// drag there draws it, and Escape, another tool, a press off every frame, clicking it again or
-// closing Assets disarms it. A key, a tap and an SVG file place at once, as the editor places with
-// no point. Thumbnails are small copies the API made and stored; the design itself draws the
-// original, decoded by CanvasKit.
+// The Assets flyout: Images, Graphics and Free photos tabs. Images is the brand's asset library
+// (search, filter/sort/add-from-link popover, Upload, drop zone & progress cards, "In this design"
+// strip, All/Photos/Cut-outs/Logos chips, 2-column masonry, floating AssetDetails). Graphics shows
+// bundled icons, shapes, stickers, 3D and doodles. Free photos searches Pixabay stock.
 import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
-import { AssetSummary, imageAssetIds, isVectorAsset } from '@dazbee/schema'
+import { AssetSummary, imageAssetIds } from '@dazbee/schema'
 
-import { carryAsset } from '@/components/editor/asset-drag.ts'
+import { useBrandKit } from '@/components/brand-kit/use-brand-kit.ts'
 import { useEditState } from '@/components/editor/edit-store.ts'
-import { ASSET_TILE } from '@/components/editor/styles.ts'
+import { useEditorDesign } from '@/components/editor/editor-hooks.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState, NoMatch } from '@/components/ui/empty-state.tsx'
-import {
-  CameraIcon,
-  ImagesIcon,
-  MagnifyingGlassIcon,
-  PencilSimpleIcon,
-  ShapesIcon,
-  TrashIcon,
-  UploadSimpleIcon,
-  XIcon,
-} from '@/components/ui/icons.tsx'
-import { DASHED_BUTTON } from '@/components/ui/looks.ts'
+import { CameraIcon, ImagesIcon, MagnifyingGlassIcon, ShapesIcon, XIcon } from '@/components/ui/icons.tsx'
 import { overlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
-import { isAiAsset, libraryShows } from '@/lib/editor/asset-filter.ts'
+import { type AssetCategory, type AssetSort, filterAssets, isAiAsset, splitColumns } from '@/lib/editor/asset-filter.ts'
 import { armsOnClick, placeAsset } from '@/lib/editor/place-asset.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
-import { ASSET_ACCEPT as ACCEPT, sendAsset as send } from '@/lib/upload-asset.ts'
+import { sendAsset as send } from '@/lib/upload-asset.ts'
 
 import { AssetDetails } from './asset-details.tsx'
+import { AssetTile } from './asset-tile.tsx'
+import { AssetFilterPopover, AssetUploadBox, type AssetUploadItem, UploadButton } from './asset-upload-box.tsx'
+import { FreePhotosLibrary } from './free-photos-library.tsx'
+import { GraphicsLibrary } from './graphics-library.tsx'
 import { PanelTabs } from './panel-tabs.tsx'
 
-/** The Assets flyout's tabs. */
 type AssetsTab = 'images' | 'graphics' | 'freePhotos'
-
-interface Upload {
-  key: string
-  name: string
-  progress: number
-  error?: string
-}
-
-/** How long typing pauses before the library searches. */
+const CATEGORIES: readonly AssetCategory[] = ['all', 'photos', 'cutouts', 'logos']
 const SEARCH_DELAY_MS = 150
 
-/** `changed` counts uploads made elsewhere, such as files dropped on the stage; each change lists the assets again. */
-export function AssetLibrary(props: { editor: Editor; workspaceId: string; brandId: string; changed?: number }) {
+export function AssetLibrary(props: {
+  editor: Editor
+  workspaceId: string
+  brandId: string
+  brandName?: string
+  changed?: number
+}) {
   const t = useMessages().editor.assetLibrary
   const [tab, setTab] = useState<AssetsTab>('images')
-  const soon = tab === 'graphics' ? t.graphicsSoon : t.freePhotosSoon
+  const [addedCount, setAddedCount] = useState(0)
+  const onAssetAdded = useCallback(() => setAddedCount((n) => n + 1), [])
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PanelTabs
@@ -84,18 +68,43 @@ export function AssetLibrary(props: { editor: Editor; workspaceId: string; brand
         hidden={tab !== 'images'}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <ImageLibrary {...props} />
+        <ImageLibrary {...props} changed={(props.changed ?? 0) + addedCount} />
       </div>
-      {tab !== 'images' && (
-        <div role="tabpanel" id={`assets-${tab}`} aria-labelledby={`assets-tab-${tab}`} className="px-2.5">
-          <EmptyState art="pictures" tight {...soon} />
+      {tab === 'graphics' && (
+        <div
+          role="tabpanel"
+          id="assets-graphics"
+          aria-labelledby="assets-tab-graphics"
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <GraphicsLibrary
+            editor={props.editor}
+            workspaceId={props.workspaceId}
+            brandId={props.brandId}
+            onAssetAdded={onAssetAdded}
+          />
+        </div>
+      )}
+      {tab === 'freePhotos' && (
+        <div
+          role="tabpanel"
+          id="assets-freePhotos"
+          aria-labelledby="assets-tab-freePhotos"
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <FreePhotosLibrary
+            editor={props.editor}
+            workspaceId={props.workspaceId}
+            brandId={props.brandId}
+            {...(props.brandName ? { brandName: props.brandName } : {})}
+            onAssetAdded={onAssetAdded}
+          />
         </div>
       )}
     </div>
   )
 }
 
-/** The brand's asset library, under the Images tab. */
 function ImageLibrary({
   editor,
   workspaceId,
@@ -108,24 +117,22 @@ function ImageLibrary({
   changed?: number
 }) {
   const t = useMessages().editor.assetLibrary
+  const kit = useBrandKit(workspaceId, brandId)
+  const { design } = useEditorDesign(editor)
+  const viewOnly = useViewOnly()
   const [query, setQuery] = useState('')
   const [fetched, setFetched] = useState<AssetSummary[] | null>(null)
+  const [category, setCategory] = useState<AssetCategory>('all')
+  const [sort, setSort] = useState<AssetSort>('newest')
   const [madeWithAi, setMadeWithAi] = useState(false)
-  const assets = fetched && libraryShows(fetched, madeWithAi)
-  const anyAi = fetched?.some(isAiAsset) ?? false
-  const [uploads, setUploads] = useState<Upload[]>([])
-  const [editing, setEditing] = useState<string | null>(null)
-  // Whether the details were opened by the tile's Delete, which asks at once.
-  const [deletingFromTile, setDeletingFromTile] = useState(false)
+  const [uploads, setUploads] = useState<AssetUploadItem[]>([])
+  const [editing, setEditing] = useState<{ id: string; anchor: HTMLElement | null } | null>(null)
   const [dropping, setDropping] = useState(false)
-  // A tab that may only view browses the library: it places, uploads, renames and deletes nothing (C35).
-  const viewOnly = useViewOnly()
   const [version, setVersion] = useState(0)
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
-  // The image armed to place, until it is placed or the select tool comes back without it.
   const [armed, setArmed] = useState<string | null>(null)
-  // The pointer the last press on a tile came from: a click with no press before it is a key's.
   const pressedWith = useRef<string | null>(null)
+
   useEffect(() => {
     const stop = editor.onTool((tool) => {
       if (tool !== 'image') setArmed(null)
@@ -134,7 +141,7 @@ function ImageLibrary({
       stop()
     }
   }, [editor])
-  // Closing Assets disarms the image it armed, at once, while the flyout still slides out.
+
   const shown = useEditState().flyout === 'assets'
   useEffect(() => {
     if (!shown && editor.imageArmed()) editor.armImage(null)
@@ -142,16 +149,6 @@ function ImageLibrary({
       if (editor.imageArmed()) editor.armImage(null)
     }
   }, [editor, shown])
-  const pick = (asset: AssetSummary, detail: number) => {
-    const by = pressedWith.current
-    pressedWith.current = null
-    if (!armsOnClick(asset, by, detail)) placeAsset(editor, workspaceId, brandId, asset)
-    else if (armed === asset.id) editor.armImage(null)
-    else {
-      editor.armImage(asset)
-      setArmed(asset.id)
-    }
-  }
 
   useEffect(() => {
     const ask = new AbortController()
@@ -164,7 +161,6 @@ function ImageLibrary({
           .then(async (response) => {
             if (response.ok) setFetched(AssetSummary.array().parse(await response.json()))
           })
-          // Offline, or a newer search took over: the list keeps what it had.
           .catch(() => undefined)
       },
       version === 0 && !query ? 0 : SEARCH_DELAY_MS,
@@ -175,11 +171,22 @@ function ImageLibrary({
     }
   }, [workspaceId, brandId, query, version, changed])
 
+  const pick = (asset: AssetSummary, detail: number) => {
+    const by = pressedWith.current
+    pressedWith.current = null
+    if (!armsOnClick(asset, by, detail)) placeAsset(editor, workspaceId, brandId, asset)
+    else if (armed === asset.id) editor.armImage(null)
+    else {
+      editor.armImage(asset)
+      setArmed(asset.id)
+    }
+  }
+
   const upload = useCallback(
     (files: File[]) => {
       for (const file of files) {
         const key = `${file.name}-${file.size}-${Math.random()}`
-        const change = (patch: Partial<Upload>) =>
+        const change = (patch: Partial<AssetUploadItem>) =>
           setUploads((all) => all.map((u) => (u.key === key ? { ...u, ...patch } : u)))
         setUploads((all) => [...all, { key, name: file.name, progress: 0 }])
         send(workspaceId, brandId, file, (progress) => change({ progress }))
@@ -193,19 +200,30 @@ function ImageLibrary({
     [workspaceId, brandId, refresh],
   )
 
+  const anyAi = fetched?.some(isAiAsset) ?? false
+  const assets =
+    fetched &&
+    filterAssets(fetched, {
+      category,
+      madeWithAi,
+      sort,
+      logoAssetId: kit?.logoAssetId ?? null,
+    })
+  const usedIds = new Set(imageAssetIds(design))
+  const inDesign = fetched?.filter((a) => usedIds.has(a.id)) ?? []
   const replace = (asset: AssetSummary) => setFetched((all) => all?.map((a) => (a.id === asset.id ? asset : a)) ?? null)
-  const edited = viewOnly ? undefined : assets?.find((a) => a.id === editing)
+  const edited = viewOnly || !editing ? undefined : fetched?.find((a) => a.id === editing.id)
   const hasFiles = (e: DragEvent) => !viewOnly && e.dataTransfer.types.includes('Files')
   const searched = query.trim()
-  // A library with no images holds its Upload in its empty state, in place of the one above.
-  const noImages = assets?.length === 0 && !searched
+  const totalInBrand = fetched ? fetched.filter((a) => isAiAsset(a) === madeWithAi).length : null
+  const noImages = totalInBrand === 0 && !searched
+  const [left, right] = assets ? splitColumns(assets, (a) => a.width / Math.max(1, a.height)) : [[], []]
 
   return (
     <div
       data-testid="asset-library"
-      className={cn('flex min-h-0 flex-1 flex-col', dropping && 'bg-accent-soft')}
+      className={cn('flex min-h-0 flex-1 flex-col', dropping && 'rounded-xl bg-accent-soft/50')}
       onDragOver={(e) => {
-        // A tab that may only view takes no file, yet keeps the browser from opening one dropped here.
         if (viewOnly) {
           e.preventDefault()
           e.dataTransfer.dropEffect = 'none'
@@ -226,83 +244,84 @@ function ImageLibrary({
         upload([...e.dataTransfer.files])
       }}
     >
-      <div className="flex shrink-0 flex-col gap-2 px-4.5 pb-3">
-        <label className="flex h-9 items-center gap-2 rounded-[0.625rem] border border-line bg-bg/40 px-2.5 focus-within:border-accent">
-          <MagnifyingGlassIcon size={14} aria-hidden className="shrink-0 text-subtle" />
-          <input
-            name="asset-search"
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label={t.search}
-            placeholder={t.search}
-            className="h-full min-w-0 flex-1 bg-transparent text-small outline-none placeholder:text-subtle"
-          />
-        </label>
-        {!viewOnly && !noImages && (
-          <UploadButton className={DASHED_BUTTON} label={dropping ? t.dropHere : t.upload} onFiles={upload} />
-        )}
-        {(anyAi || madeWithAi) && (
-          <div role="group" aria-label={t.filter} className="flex gap-1">
-            {([false, true] as const).map((ai) => (
+      <div className="flex shrink-0 flex-col gap-2.5 px-1 pb-2.5">
+        <div className="flex items-center gap-1.5">
+          <label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-bg px-3 focus-within:border-accent">
+            <MagnifyingGlassIcon size={14} aria-hidden className="shrink-0 text-subtle" />
+            <input
+              name="asset-search"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label={t.search}
+              placeholder={t.searchAssets}
+              className="h-full min-w-0 flex-1 bg-transparent text-small outline-none placeholder:text-subtle"
+            />
+            {query && (
               <button
-                key={String(ai)}
                 type="button"
-                aria-pressed={madeWithAi === ai}
-                data-filter={ai ? 'ai' : 'all'}
-                onClick={() => setMadeWithAi(ai)}
-                className="h-7 cursor-pointer rounded-full px-3 text-tiny text-muted hover:bg-hover hover:text-text aria-pressed:bg-hover aria-pressed:text-text"
+                aria-label={t.done}
+                onClick={() => setQuery('')}
+                className="grid size-5 shrink-0 cursor-pointer place-items-center rounded-full text-subtle hover:bg-hover hover:text-text"
               >
-                {ai ? t.madeWithAi : t.images}
+                <XIcon size={11} aria-hidden />
               </button>
-            ))}
-          </div>
+            )}
+          </label>
+
+          <AssetFilterPopover
+            workspaceId={workspaceId}
+            brandId={brandId}
+            sort={sort}
+            onSort={setSort}
+            anyAi={anyAi}
+            madeWithAi={madeWithAi}
+            onMadeWithAi={setMadeWithAi}
+            viewOnly={viewOnly}
+            onUrlAdded={(asset) => {
+              setFetched((all) => (all ? [asset, ...all.filter((a) => a.id !== asset.id)] : [asset]))
+              placeAsset(editor, workspaceId, brandId, asset)
+            }}
+          />
+
+          {!viewOnly && !noImages && (
+            <UploadButton
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-bg px-3 text-small font-medium text-text hover:border-line-strong hover:bg-hover"
+              label={t.uploadShort}
+              onFiles={upload}
+            />
+          )}
+        </div>
+
+        {(dropping || uploads.length > 0) && !viewOnly && (
+          <AssetUploadBox
+            dropping={dropping}
+            uploads={uploads}
+            onFiles={upload}
+            onDismissError={(key) => setUploads((all) => all.filter((x) => x.key !== key))}
+          />
         )}
-        {uploads.length > 0 && (
-          <ul aria-label={t.upload} className="flex flex-col gap-1.5" data-testid="asset-uploads">
-            {uploads.map((u) => (
-              <li key={u.key} className="flex flex-col gap-1">
-                <div className="flex items-center gap-2 text-tiny">
-                  <span
-                    className={cn('min-w-0 flex-1 truncate', u.error ? 'text-danger' : 'text-muted')}
-                    role={u.error ? 'alert' : undefined}
-                  >
-                    {u.error
-                      ? format(t.uploadFailed, { name: u.name, reason: u.error })
-                      : format(t.uploading, { name: u.name })}
-                  </span>
-                  {u.error && (
-                    <button
-                      type="button"
-                      aria-label={t.done}
-                      onClick={() => setUploads((all) => all.filter((x) => x.key !== u.key))}
-                      className="grid size-5 cursor-pointer place-items-center rounded-row text-subtle hover:bg-hover hover:text-text active:bg-pressed"
-                    >
-                      <XIcon size={12} aria-hidden />
-                    </button>
+
+        {!noImages && (
+          <div role="group" aria-label={t.filter} className="flex flex-wrap gap-1">
+            {CATEGORIES.map((id) => {
+              const active = category === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setCategory(id)}
+                  className={cn(
+                    'h-7 cursor-pointer rounded-full px-2.5 text-tiny font-medium transition-colors duration-[var(--chrome-fast)]',
+                    active ? 'bg-text text-bg' : 'bg-surface text-muted hover:bg-hover hover:text-text',
                   )}
-                </div>
-                {!u.error && (
-                  <div
-                    role="progressbar"
-                    aria-label={format(t.uploading, { name: u.name })}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={Math.round(u.progress * 100)}
-                    className="h-1 overflow-hidden rounded-full bg-well"
-                  >
-                    <div
-                      className={cn(
-                        'h-full rounded-full bg-accent-solid transition-[width]',
-                        u.progress >= 1 && 'animate-pulse',
-                      )}
-                      style={{ width: `${Math.max(4, u.progress * 100)}%` }}
-                    />
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+                >
+                  {t.categories[id]}
+                </button>
+              )
+            })}
+          </div>
         )}
       </div>
 
@@ -310,11 +329,12 @@ function ImageLibrary({
         <AssetDetails
           key={edited.id}
           asset={edited}
+          anchor={editing?.anchor ?? null}
           workspaceId={workspaceId}
           brandId={brandId}
           usedHere={() => imageAssetIds(editor.session.design()).includes(edited.id)}
           openDesign={editor.session.design().meta.designId}
-          askNow={deletingFromTile}
+          askNow={false}
           onSaved={replace}
           onDeleted={() => {
             setEditing(null)
@@ -327,13 +347,44 @@ function ImageLibrary({
         />
       )}
 
-      <div ref={overlayScroll} className="min-h-0 flex-1 overflow-y-auto px-4.5 pt-1 pb-4">
+      <div ref={overlayScroll} className="min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-4">
+        {!searched && inDesign.length > 0 && category === 'all' && !madeWithAi && (
+          <section className="mb-3 flex flex-col gap-1.5">
+            <h3 className="text-caption font-semibold text-muted">{t.inThisDesign}</h3>
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {inDesign.map((asset) => (
+                <button
+                  key={asset.id}
+                  type="button"
+                  disabled={viewOnly}
+                  title={asset.name || t.untitled}
+                  aria-label={format(t.place, { name: asset.name || t.untitled })}
+                  onPointerDown={(e) => {
+                    pressedWith.current = e.pointerType
+                  }}
+                  onClick={(e) => !viewOnly && pick(asset, e.detail)}
+                  className={cn(
+                    'size-12 shrink-0 cursor-pointer overflow-hidden rounded-[0.5rem] border border-line bg-surface hover:border-accent disabled:cursor-default',
+                    armed === asset.id && 'border-accent ring-2 ring-accent',
+                  )}
+                >
+                  <img
+                    src={brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')}
+                    alt=""
+                    draggable={false}
+                    className="size-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         {noImages && (
           <EmptyState
             art="upload"
             tight
             title={t.empty.title}
-            // A tab that may only view is told nothing it can't do.
             {...(viewOnly ? {} : { line: t.empty.line })}
             action={
               !viewOnly && (
@@ -349,137 +400,38 @@ function ImageLibrary({
             }
           />
         )}
+
         {assets?.length === 0 && searched && <NoMatch query={searched} />}
+        {assets?.length === 0 && !searched && !noImages && (
+          <EmptyState art="pictures" tight {...t.noPhotosInCategory} />
+        )}
+
         {assets && assets.length > 0 && (
-          <ul aria-label={t.images} className="grid grid-cols-3 gap-2">
-            {assets.map((asset) => {
-              const name = asset.name || t.untitled
-              const picture = (
-                <img
-                  src={brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')}
-                  alt=""
-                  width={asset.width}
-                  height={asset.height}
-                  draggable={false}
-                  loading="lazy"
-                  className="size-full object-contain"
-                />
-              )
-              if (viewOnly)
-                return (
-                  <li key={asset.id} data-asset={asset.id} className="relative flex min-w-0 flex-col gap-1">
-                    <span title={name} className={ASSET_TILE}>
-                      {picture}
-                    </span>
-                    <span
-                      className={cn(
-                        'min-w-0 truncate text-caption font-medium',
-                        asset.name ? 'text-muted' : 'text-subtle',
-                      )}
-                      title={name}
-                    >
-                      {name}
-                    </span>
-                  </li>
-                )
-              return (
-                <li key={asset.id} data-asset={asset.id} className="group relative flex min-w-0 flex-col gap-1">
-                  <button
-                    type="button"
-                    draggable
-                    aria-label={format(t.place, { name })}
-                    aria-pressed={armed === asset.id}
-                    title={isVectorAsset(asset) ? t.placeHint : t.armHint}
-                    onPointerDown={(e) => {
-                      pressedWith.current = e.pointerType
+          <div aria-label={t.images} className="grid grid-cols-2 items-start gap-2">
+            {[left, right].map((col, colIndex) => (
+              <div key={colIndex} className="flex flex-col gap-2">
+                {col.map((asset) => (
+                  <AssetTile
+                    key={asset.id}
+                    asset={asset}
+                    workspaceId={workspaceId}
+                    brandId={brandId}
+                    armed={armed === asset.id}
+                    editing={editing?.id === asset.id}
+                    viewOnly={viewOnly}
+                    onPointerDown={(pt) => {
+                      pressedWith.current = pt
                     }}
-                    onClick={(e) => pick(asset, e.detail)}
-                    onDragStart={(e) => {
-                      carryAsset(e, asset)
-                      e.dataTransfer.effectAllowed = 'copy'
-                    }}
-                    className={cn(
-                      ASSET_TILE,
-                      'cursor-grab hover:border-line-strong active:cursor-grabbing',
-                      editing === asset.id && 'border-accent',
-                      // Armed, the tile is tinted too, apart from the focus ring a tile tabbed to has.
-                      armed === asset.id && 'border-accent bg-accent-soft',
-                    )}
-                  >
-                    {picture}
-                  </button>
-                  {/* Name and tags open from the tile's corner, shown on hover or focus, and while open. */}
-                  <button
-                    type="button"
-                    aria-label={`${t.edit}: ${name}`}
-                    aria-pressed={editing === asset.id}
-                    onClick={() => {
-                      setDeletingFromTile(false)
-                      setEditing(editing === asset.id ? null : asset.id)
-                    }}
-                    className="absolute end-1 top-1 grid size-6 cursor-pointer place-items-center rounded-full surface-frost text-muted opacity-0 transition-opacity duration-[var(--chrome-fast)] group-hover:opacity-100 hover:text-text focus-visible:opacity-100 aria-pressed:text-accent-text aria-pressed:opacity-100"
-                  >
-                    <PencilSimpleIcon size={12} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`${t.delete}: ${name}`}
-                    data-testid="asset-tile-delete"
-                    onClick={() => {
-                      setDeletingFromTile(true)
-                      setEditing(asset.id)
-                    }}
-                    className="absolute start-1 top-1 grid size-6 cursor-pointer place-items-center rounded-full surface-frost text-muted opacity-0 transition-opacity duration-[var(--chrome-fast)] group-hover:opacity-100 hover:text-danger focus-visible:opacity-100"
-                  >
-                    <TrashIcon size={12} aria-hidden />
-                  </button>
-                  <span
-                    className={cn(
-                      'min-w-0 truncate text-caption font-medium',
-                      asset.name ? 'text-muted' : 'text-subtle',
-                    )}
-                    title={name}
-                  >
-                    {name}
-                  </span>
-                  {asset.tags.length > 0 && (
-                    <p className="-mt-0.5 truncate text-micro text-subtle">{asset.tags.join(' · ')}</p>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
+                    onPick={(detail) => pick(asset, detail)}
+                    onQuickPlace={() => placeAsset(editor, workspaceId, brandId, asset)}
+                    onEdit={(anchor) => setEditing((cur) => (cur?.id === asset.id ? null : { id: asset.id, anchor }))}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>
-  )
-}
-
-/** A button that picks image files from the computer and hands them on to upload. */
-function UploadButton({
-  className,
-  label,
-  onFiles,
-}: {
-  className: string
-  label: string
-  onFiles: (files: File[]) => void
-}) {
-  return (
-    <label className={className}>
-      <UploadSimpleIcon size={14} aria-hidden />
-      {label}
-      <input
-        name="images"
-        type="file"
-        accept={ACCEPT}
-        multiple
-        className="sr-only"
-        onChange={(e) => {
-          onFiles([...(e.target.files ?? [])])
-          e.target.value = ''
-        }}
-      />
-    </label>
   )
 }

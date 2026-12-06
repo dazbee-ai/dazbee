@@ -35,6 +35,31 @@ interface FilledShape {
 /** Each style's drawings once read, by `set/style`. */
 const drawings = new Map<string, Readonly<Record<string, IconPath[]>>>()
 
+/** The icon `name` of `set` in `style` as a lightweight SVG string (strokes kept as strokes, no CanvasKit needed). */
+export function iconRawSvg(set: IconSetId, name: string, style: string, colour = '#1b1e1c'): string {
+  const { size, lines } = ICON_SETS[set]
+  const paths = drawingsOf(set, style)[name]
+  if (!paths) throw new Error(`${set} has no ${style} drawing of ${name}`)
+  const isLine = lines?.style === style
+  const body = paths
+    .map((path) => {
+      const [d, how] = partsOf(path)
+      const opacity = how.opacity === undefined || how.opacity === 1 ? '' : ` opacity="${how.opacity}"`
+      if (isLine) {
+        const stroke = how.stroke ?? true
+        const fill = how.fill ?? false
+        const fillAttr = fill ? ` fill="${colour}"` : ' fill="none"'
+        const strokeAttr = stroke
+          ? ` stroke="${colour}" stroke-width="${lines.width}" stroke-linecap="round" stroke-linejoin="round"`
+          : ''
+        return `<path d="${d}"${fillAttr}${strokeAttr}${opacity}/>`
+      }
+      return `<path d="${d}" fill="${colour}"${opacity}/>`
+    })
+    .join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${body}</svg>`
+}
+
 /** The icon `name` of `set` in `style` as an SVG file of filled shapes; throws when the set doesn't draw it so. */
 export function iconSvg(ck: CanvasKit, set: IconSetId, name: string, style: string, look: IconLook): string {
   const { size, lines } = ICON_SETS[set]

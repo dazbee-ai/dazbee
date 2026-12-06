@@ -1,0 +1,301 @@
+'use client'
+
+// The Images tab's upload controls: the compact filter/sort/add-from-link popover, the Upload
+// button, the dashed drop zone, and the live upload progress cards.
+import * as Popover from '@radix-ui/react-popover'
+import { type FormEvent, useState } from 'react'
+
+import { AssetSummary } from '@dazbee/schema'
+
+import { LinkIcon, SortListIcon, UploadSimpleIcon, XIcon } from '@/components/ui/icons.tsx'
+import { brandPath, readJson } from '@/lib/brand-routes.ts'
+import { cn } from '@/lib/cn.ts'
+import type { AssetSort } from '@/lib/editor/asset-filter.ts'
+import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
+import { counted, format } from '@/lib/i18n/index.ts'
+import { ASSET_ACCEPT as ACCEPT } from '@/lib/upload-asset.ts'
+
+export interface AssetUploadItem {
+  key: string
+  name: string
+  progress: number
+  error?: string
+}
+
+export function AssetFilterPopover({
+  workspaceId,
+  brandId,
+  sort,
+  onSort,
+  anyAi,
+  madeWithAi,
+  onMadeWithAi,
+  viewOnly,
+  onUrlAdded,
+}: {
+  workspaceId: string
+  brandId: string
+  sort: AssetSort
+  onSort: (sort: AssetSort) => void
+  anyAi: boolean
+  madeWithAi: boolean
+  onMadeWithAi: (value: boolean) => void
+  viewOnly: boolean
+  onUrlAdded: (asset: AssetSummary) => void
+}) {
+  const t = useMessages().editor.assetLibrary
+  const [open, setOpen] = useState(false)
+  const [urlValue, setUrlValue] = useState('')
+  const [urlBusy, setUrlBusy] = useState(false)
+  const [urlError, setUrlError] = useState<string | null>(null)
+
+  const submitUrl = async (e: FormEvent) => {
+    e.preventDefault()
+    const trimmed = urlValue.trim()
+    if (!trimmed || urlBusy) return
+    setUrlBusy(true)
+    setUrlError(null)
+    try {
+      const res = await fetch(brandPath(workspaceId, brandId, 'assets', 'from-url'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ url: trimmed }),
+      })
+      const asset = AssetSummary.parse(await readJson(res))
+      setUrlValue('')
+      setOpen(false)
+      onUrlAdded(asset)
+    } catch (err: unknown) {
+      setUrlError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setUrlBusy(false)
+    }
+  }
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        <button
+          type="button"
+          aria-label={t.filtersAndSort}
+          className={cn(
+            'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-muted hover:border-line-strong hover:text-text',
+            (sort !== 'newest' || madeWithAi) && 'border-accent text-accent-text',
+          )}
+        >
+          <SortListIcon size={15} aria-hidden />
+        </button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          align="end"
+          sideOffset={6}
+          className="pop-in z-30 flex w-64 flex-col gap-3 rounded-2xl border border-line bg-bg p-3 text-text shadow-panel"
+        >
+          <div className="flex flex-col gap-1.5">
+            <span className="text-tiny font-medium text-muted">{t.sort.label}</span>
+            <div className="flex gap-1">
+              {(['newest', 'name'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={sort === mode}
+                  onClick={() => onSort(mode)}
+                  className={cn(
+                    'h-7 flex-1 cursor-pointer rounded-full px-2.5 text-tiny font-medium',
+                    sort === mode ? 'bg-text text-bg' : 'bg-surface text-muted hover:text-text',
+                  )}
+                >
+                  {t.sort[mode]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(anyAi || madeWithAi) && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-tiny font-medium text-muted">{t.filter}</span>
+              <div className="flex gap-1">
+                {([false, true] as const).map((ai) => (
+                  <button
+                    key={String(ai)}
+                    type="button"
+                    aria-pressed={madeWithAi === ai}
+                    data-filter={ai ? 'ai' : 'all'}
+                    onClick={() => onMadeWithAi(ai)}
+                    className={cn(
+                      'h-7 flex-1 cursor-pointer rounded-full px-2.5 text-tiny font-medium',
+                      madeWithAi === ai ? 'bg-text text-bg' : 'bg-surface text-muted hover:text-text',
+                    )}
+                  >
+                    {ai ? t.madeWithAi : t.images}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!viewOnly && (
+            <form onSubmit={(e) => void submitUrl(e)} className="flex flex-col gap-1.5 border-t border-line pt-2.5">
+              <span className="flex items-center gap-1.5 text-tiny font-medium text-muted">
+                <LinkIcon size={12} aria-hidden />
+                {t.addFromUrl}
+              </span>
+              <div className="flex gap-1.5">
+                <input
+                  name="asset-url"
+                  type="url"
+                  value={urlValue}
+                  onChange={(e) => setUrlValue(e.target.value)}
+                  placeholder={t.urlPlaceholder}
+                  className="h-8 min-w-0 flex-1 rounded-[0.5rem] border border-line bg-surface px-2 text-tiny text-text outline-none focus:border-accent"
+                />
+                <button
+                  type="submit"
+                  disabled={urlBusy || !urlValue.trim()}
+                  className="h-8 shrink-0 cursor-pointer rounded-[0.5rem] bg-text px-2.5 text-tiny font-medium text-bg disabled:opacity-40"
+                >
+                  {urlBusy ? t.addingUrl : t.addUrl}
+                </button>
+              </div>
+              {urlError && (
+                <p role="alert" className="text-micro text-danger">
+                  {urlError}
+                </p>
+              )}
+            </form>
+          )}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}
+
+export function AssetUploadBox({
+  dropping,
+  uploads,
+  onFiles,
+  onDismissError,
+}: {
+  dropping: boolean
+  uploads: readonly AssetUploadItem[]
+  onFiles: (files: File[]) => void
+  onDismissError: (key: string) => void
+}) {
+  const t = useMessages().editor.assetLibrary
+  const locale = useLocale()
+  const activeUploads = uploads.filter((u) => !u.error)
+
+  return (
+    <div className="flex flex-col gap-2">
+      <label
+        className={cn(
+          'flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed px-3 py-4 text-center transition-colors',
+          dropping
+            ? 'border-accent bg-accent-soft text-accent-text'
+            : 'border-line-strong bg-bg text-muted hover:border-text hover:text-text',
+        )}
+      >
+        <UploadSimpleIcon size={18} aria-hidden />
+        <span className="text-small font-medium">{dropping ? t.dropHere : t.dropZoneTitle}</span>
+        <span className="text-micro text-subtle">{t.dropZoneHint}</span>
+        <input
+          name="images-drop"
+          type="file"
+          accept={ACCEPT}
+          multiple
+          className="sr-only"
+          onChange={(e) => {
+            onFiles([...(e.target.files ?? [])])
+            e.target.value = ''
+          }}
+        />
+      </label>
+
+      {uploads.length > 0 && (
+        <div className="flex flex-col gap-1.5" data-testid="asset-uploads">
+          {activeUploads.length > 0 && (
+            <p className="text-tiny font-medium text-muted">
+              {counted(locale, t.uploadingCount, activeUploads.length)}
+            </p>
+          )}
+          <ul aria-label={t.upload} className="flex flex-col gap-1.5">
+            {uploads.map((u) => {
+              const pct = new Intl.NumberFormat(locale, { style: 'percent' }).format(u.progress)
+              return (
+                <li key={u.key} className="flex flex-col gap-1.5 rounded-[0.625rem] border border-line bg-bg p-2.5">
+                  <div className="flex items-center gap-2 text-tiny">
+                    <span
+                      className={cn('min-w-0 flex-1 truncate font-medium', u.error ? 'text-danger' : 'text-text')}
+                      role={u.error ? 'alert' : undefined}
+                    >
+                      {u.error ? format(t.uploadFailed, { name: u.name, reason: u.error }) : u.name}
+                    </span>
+                    {!u.error ? (
+                      <span className="font-mono text-micro text-muted tabular-nums">{pct}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={t.done}
+                        onClick={() => onDismissError(u.key)}
+                        className="grid size-5 cursor-pointer place-items-center rounded-row text-subtle hover:bg-hover hover:text-text"
+                      >
+                        <XIcon size={12} aria-hidden />
+                      </button>
+                    )}
+                  </div>
+                  {!u.error && (
+                    <div
+                      role="progressbar"
+                      aria-label={format(t.uploading, { name: u.name })}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round(u.progress * 100)}
+                      className="h-1.5 overflow-hidden rounded-full bg-surface"
+                    >
+                      <div
+                        className={cn(
+                          'h-full rounded-full bg-accent-solid transition-[width]',
+                          u.progress >= 1 && 'animate-pulse',
+                        )}
+                        style={{ width: `${Math.max(4, u.progress * 100)}%` }}
+                      />
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function UploadButton({
+  className,
+  label,
+  onFiles,
+}: {
+  className: string
+  label: string
+  onFiles: (files: File[]) => void
+}) {
+  return (
+    <label className={className}>
+      <UploadSimpleIcon size={14} aria-hidden />
+      {label}
+      <input
+        name="images"
+        type="file"
+        accept={ACCEPT}
+        multiple
+        className="sr-only"
+        onChange={(e) => {
+          onFiles([...(e.target.files ?? [])])
+          e.target.value = ''
+        }}
+      />
+    </label>
+  )
+}

@@ -10,7 +10,6 @@ import type { ShapeMenuTool, ShortcutAction } from '@dazbee/editor'
 import { HOLDER_ICONS } from '@/components/editor/box-layouts.ts'
 import { DOCK_BUTTON, DOCK_OFF, DOCK_ON } from '@/components/editor/styles.ts'
 import {
-  ArrowUpRightIcon,
   CaretUpIcon,
   CircleIcon,
   type Icon,
@@ -23,8 +22,8 @@ import { MENU_ITEM, MENU_ITEM_ON, MENU_KEY } from '@/components/ui/looks.ts'
 import { Menu, MenuRadio, MenuRadios } from '@/components/ui/menu.tsx'
 import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 /** Each shape of the menu, with the action of its key in the shortcut table, if it has one. */
 const SHAPES: { id: ShapeMenuTool; icon: Icon; action?: ShortcutAction }[] = [
@@ -34,7 +33,6 @@ const SHAPES: { id: ShapeMenuTool; icon: Icon; action?: ShortcutAction }[] = [
   { id: 'polygon', icon: PentagonIcon },
   { id: 'star', icon: StarIcon },
   { id: 'line', icon: LineSegmentIcon, action: 'toolLine' },
-  { id: 'arrow', icon: ArrowUpRightIcon, action: 'toolArrow' },
 ]
 
 /** The shape the shape tool draws, as the menu lists it; the first for one it doesn't. */

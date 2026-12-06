@@ -14,8 +14,8 @@ import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { CaretRightIcon, TrashIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 const LAYOUT: PanelLayout<'connector-actions'> = {
   header: [],

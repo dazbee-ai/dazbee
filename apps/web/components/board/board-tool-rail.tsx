@@ -3,7 +3,7 @@
 // Vertical floating tool rail on the start edge of the Board canvas (`mocks/04-board`):
 // Select, Hand, Sticky note, Section, Connector, Reference picture, and Comment.
 // Reviewers see only Select and Hand.
-import type { BoardTool } from '@dazbee/editor/board'
+import { type BoardAction, boardKeyOf, type BoardTool } from '@dazbee/editor/board'
 
 import {
   ArrowUpRightIcon,
@@ -19,15 +19,16 @@ import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { dirOf } from '@/lib/i18n/index.ts'
+import { keyLabel } from '@/lib/shortcut-keys.ts'
 
-const TOOL_SPECS: { id: BoardTool; icon: Icon; keyHint: string; editOnly: boolean }[] = [
-  { id: 'select', icon: CursorIcon, keyHint: 'V', editOnly: false },
-  { id: 'hand', icon: HandIcon, keyHint: 'H', editOnly: false },
-  { id: 'note', icon: PageIcon, keyHint: 'N', editOnly: true },
-  { id: 'section', icon: FrameCornersIcon, keyHint: 'S', editOnly: true },
-  { id: 'connector', icon: ArrowUpRightIcon, keyHint: 'C', editOnly: true },
-  { id: 'picture', icon: ImageIcon, keyHint: 'I', editOnly: true },
-  { id: 'comment', icon: ChatBubbleIcon, keyHint: 'M', editOnly: true },
+const TOOL_SPECS: { id: BoardTool; icon: Icon; action: BoardAction; editOnly: boolean }[] = [
+  { id: 'select', icon: CursorIcon, action: 'toolSelect', editOnly: false },
+  { id: 'hand', icon: HandIcon, action: 'toolHand', editOnly: false },
+  { id: 'note', icon: PageIcon, action: 'toolNote', editOnly: true },
+  { id: 'section', icon: FrameCornersIcon, action: 'toolSection', editOnly: true },
+  { id: 'connector', icon: ArrowUpRightIcon, action: 'toolConnector', editOnly: true },
+  { id: 'picture', icon: ImageIcon, action: 'assets', editOnly: true },
+  { id: 'comment', icon: ChatBubbleIcon, action: 'toolComment', editOnly: true },
 ]
 
 export function BoardToolRail({
@@ -53,11 +54,12 @@ export function BoardToolRail({
       data-testid="board-tool-rail"
       className="pointer-events-auto absolute inset-s-4 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-0.5 rounded-full border border-line bg-bg p-1 md:inset-s-7"
     >
-      {shown.map(({ id, icon: Glyph, keyHint }) => {
+      {shown.map(({ id, icon: Glyph, action }) => {
         const active = tool === id
         const label = tools[id]
+        const key = boardKeyOf(action)
         return (
-          <Tooltip key={id} label={`${label} (${keyHint})`} side={tooltipSide}>
+          <Tooltip key={id} label={key ? `${label} (${keyLabel(key)})` : label} side={tooltipSide}>
             <button
               type="button"
               aria-label={label}

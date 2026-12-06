@@ -37,11 +37,11 @@ import { Menu, MENU_EDGE, type MenuPlace, WIDE_MENU } from '@/components/ui/menu
 import { sheetTopIn, useSheetTop } from '@/components/ui/sheet-top.ts'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { type Box, CLEAR, smallMenuPlace } from '@/lib/editor/small-menu-place.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { dirOf, format } from '@/lib/i18n/index.ts'
 import { usePhone } from '@/lib/phone.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 import { LayerActions } from './layer-actions.tsx'
 

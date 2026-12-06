@@ -4,6 +4,7 @@ export {
   buildDeletePageChanges,
   buildDuplicatePageChanges,
   buildMoveToPageChanges,
+  buildStackChanges,
   materializePagesChanges,
   nextBoardOrder,
   nextStackOrder,
@@ -30,3 +31,10 @@ export {
   sectionNameBox,
   sectionSizeAt,
 } from './board-layout.ts'
+export {
+  type BoardAction,
+  boardKeyOf,
+  boardShortcutFor,
+  BOARD_TOOL_ACTIONS,
+  boardViewAction,
+} from './board-shortcuts.ts'

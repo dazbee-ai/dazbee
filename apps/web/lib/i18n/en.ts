@@ -696,12 +696,10 @@ export const en = {
       toolSelect: 'Select',
       toolHand: 'Hand',
       toolFrame: 'Frame',
-      toolSection: 'Section',
       toolRect: 'Rectangle',
       toolEllipse: 'Ellipse',
       toolBox: 'Box',
       toolLine: 'Line',
-      toolArrow: 'Arrow',
       toolPen: 'Pen',
       toolText: 'Text',
       pickColour: 'Pick a colour',
@@ -936,8 +934,6 @@ export const en = {
       pickFailed: 'Couldn’t read the colours here.',
       /** Picking a colour on a frame past the export's limits, which is never drawn to read. */
       pickTooBig: 'This frame is too big to pick from.',
-      /** The Section tool's box held no frame, so no section was made. */
-      drawAroundFrames: 'Draw around frames',
       /** Another tab restored a named version: who, and the version's name. */
       restored: '{name} restored ‘{version}’',
       /** Another tab restored an automatic version: who, and when it was taken. */
@@ -1206,7 +1202,6 @@ export const en = {
       polygon: 'Polygon',
       star: 'Star',
       line: 'Line',
-      arrow: 'Arrow',
     },
     /** The Find and replace card: the shown page's texts. */
     findReplace: {
@@ -2084,12 +2079,9 @@ export const en = {
       addFill: 'Add a colour',
       removed: '{name} deleted',
     },
-    /** The Frame button's menu, a picked section's panel and right-click menu, its title's rename field, and the Pages card's list. */
+    /** A picked section's panel and right-click menu, its title's rename field, and the Pages card's list. */
     sections: {
-      /** The Frame button's menu: Frame and Section. */
-      menu: 'Frame and section',
-      more: 'More frame tools',
-      frame: 'Frame',
+      /** A picked section's panel, by its header. */
       section: 'Section',
       /** A picked section's actions, in the edit panel and the right-click menu. */
       actions: 'Section actions',

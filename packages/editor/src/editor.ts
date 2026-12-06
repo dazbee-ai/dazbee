@@ -163,7 +163,7 @@ function live(
     sampler: { sample: exporter.sample, cancel: exporter.cancelSample },
   })
   tab.bind(sync, signal)
-  const { view, resources, selection, boxes, scenes, typing, pen, cropping, drawing, connecting } = modules
+  const { view, resources, selection, boxes, scenes, typing, pen, cropping, drawing } = modules
   const {
     transformDrag,
     frameResize,
@@ -242,7 +242,6 @@ function live(
     pen,
     cropping,
     drawing,
-    connecting,
     transformDrag,
     autoLayoutDrag,
     frameResize,

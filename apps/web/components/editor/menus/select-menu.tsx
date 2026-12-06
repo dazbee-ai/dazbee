@@ -11,8 +11,8 @@ import { MENU_ITEM, MENU_ITEM_ON, MENU_KEY } from '@/components/ui/looks.ts'
 import { Menu, MenuRadio, MenuRadios } from '@/components/ui/menu.tsx'
 import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 /** The tools the Select button picks between. */
 export type SelectTool = 'select' | 'hand'

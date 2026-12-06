@@ -14,9 +14,9 @@ import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { CopyIcon, FrameCornersIcon, type Icon, TextTIcon, TrashIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted } from '@/lib/i18n/index.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 const LAYOUT: PanelLayout<'section-actions'> = {
   header: [],

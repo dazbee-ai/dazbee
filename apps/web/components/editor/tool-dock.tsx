@@ -1,8 +1,8 @@
 'use client'
 
-// The tool dock, in the mocks' order: Select with its menu of Select and Hand, Frame with its menu of Frame and
-// Section, Text, the shape tool with its menu of shapes, the pen, and Image, the tool in use lit, then on a tablet or
-// desktop after a divider Undo and the zoom. On a phone it is the
+// The tool dock, in the mocks' order: Select with its menu of Select and Hand, Frame, Text, the shape tool with its
+// menu of shapes, the pen, and Image, the tool in use lit, then on a tablet or desktop after a divider Undo and the
+// zoom. On a phone it is the
 // tool tray: the tab bar's tool button, showing the tool in use, opens it above the bar, and picking
 // a tool closes it.
 import { type ReactNode, useEffect, useState } from 'react'
@@ -10,7 +10,6 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { type ShapeMenuTool, type ShortcutAction, VIEW_TOOLS } from '@dazbee/editor'
 import { stageHasKeys } from '@dazbee/editor/dom-input'
 
-import { type FrameTool, frameToolIcon, FrameTools } from '@/components/editor/menus/frame-menu.tsx'
 import { type SelectTool, selectToolIcon, SelectTools } from '@/components/editor/menus/select-menu.tsx'
 import { shapeIcon, ShapeTools } from '@/components/editor/menus/shape-menu.tsx'
 import {
@@ -26,13 +25,13 @@ import {
 import { useMenuClose } from '@/components/ui/menu-close.ts'
 import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 import { BAR_DIVIDER, dockTool, TAB_BAR_CHIP } from './styles.ts'
 
-export type Tool = 'select' | 'frame' | 'section' | 'shape' | 'text' | 'pen' | 'hand'
+export type Tool = 'select' | 'frame' | 'shape' | 'text' | 'pen' | 'hand'
 
 /** The tool tray's state, from `useToolTray`. */
 export type ToolTray = ReturnType<typeof useToolTray>
@@ -48,7 +47,6 @@ const TOOLS: { id: Tool; icon: Icon }[] = [
 const TOOL_ACTIONS = {
   select: 'toolSelect',
   frame: 'toolFrame',
-  section: 'toolSection',
   text: 'toolText',
   pen: 'toolPen',
   hand: 'toolHand',
@@ -93,7 +91,6 @@ export function ToolDock({
   tray,
   tool,
   shape,
-  frameTool = 'frame',
   selectTool = 'select',
   sheet,
   viewOnly = false,
@@ -104,8 +101,6 @@ export function ToolDock({
   tray: ToolTray
   tool: Tool
   shape: ShapeMenuTool
-  /** The tool the Frame button picks: the last of Frame and Section picked. */
-  frameTool?: FrameTool
   /** The tool the Select button picks: the last of Select and Hand picked. */
   selectTool?: SelectTool
   sheet: boolean
@@ -153,16 +148,6 @@ export function ToolDock({
             />
           )
         }
-        if (id === 'frame') {
-          return (
-            <FrameTools
-              key={id}
-              active={tool === 'frame' || tool === 'section'}
-              tool={frameTool}
-              onPick={(picked) => pick(picked, shape)}
-            />
-          )
-        }
         if (id === 'shape') {
           return (
             <ShapeTools
@@ -184,6 +169,8 @@ export function ToolDock({
               aria-label={label}
               aria-pressed={on}
               data-tool={id}
+              // The Frame tool opens Add a frame, which gives the focus back here as it closes.
+              data-opens={id === 'frame' ? 'addFrame' : undefined}
               onClick={() => {
                 pick(id, shape)
               }}
@@ -226,11 +213,9 @@ export function ToolButton({ tray, tool, shape }: { tray: ToolTray; tool: Tool; 
   const ToolIcon =
     tool === 'shape'
       ? shapeIcon(shape)
-      : tool === 'section'
-        ? frameToolIcon('section')
-        : tool === 'hand'
-          ? selectToolIcon('hand')
-          : (TOOLS.find((one) => one.id === tool)?.icon ?? CursorIcon)
+      : tool === 'hand'
+        ? selectToolIcon('hand')
+        : (TOOLS.find((one) => one.id === tool)?.icon ?? CursorIcon)
   return (
     <button
       ref={tray.button}

@@ -1,14 +1,13 @@
 // The sections' and connectors' test fixtures: one page of five frames in a row, two of them in
 // section "Sale", one alone in section "Solo", the same with a connector from the third frame to the
 // fifth, and where to press on the stage for a frame's label, a section's title, its outline line,
-// the bare space inside it, a connector's dot or a connector's curve.
+// the bare space inside it or a connector's curve.
 import type { DesignInput, Point } from '@dazbee/schema'
 
-import { connectorsShown, frameEndBox } from './canvas/connectors.ts'
+import { connectorsShown } from './canvas/connectors.ts'
 import { labelBox } from './canvas/frames.ts'
 import { outlineScale, outlinesOf, sectionsOn, titleBox } from './canvas/sections.ts'
 import type { EditorCore } from './core-interface.ts'
-import { dotsOf } from './gestures/drawing/connecting.ts'
 
 /** A white 400 × 400 frame of page p1 at x, in a section or none. */
 const frame = (name: string, x: number, order: string, sectionId?: string) => ({
@@ -95,15 +94,6 @@ export function labelPoint(core: EditorCore, frameId: string): Point {
 export function placeOf(core: EditorCore, frameId: string) {
   const frame = core.design().frames[frameId]
   return frame && { x: frame.x, y: frame.y, sectionId: frame.sectionId }
-}
-
-/** The stage point of a frame's or a section's dot a connector starts from: its top, right, bottom or left. */
-export function dotPoint(core: EditorCore, endId: string, side: 'top' | 'right' | 'bottom' | 'left'): Point {
-  const frame = core.frames().find((f) => f.id === endId)
-  const box = frame ? frameEndBox(frame, core.camera()) : outlineOf(core, endId)
-  const dot = dotsOf(box)[['top', 'right', 'bottom', 'left'].indexOf(side)]
-  if (!dot) throw new Error(`no ${side} dot`)
-  return dot
 }
 
 /** A stage point on a connector's curve as the stage draws it now, `t` of the way along; throws for one it draws none of. */

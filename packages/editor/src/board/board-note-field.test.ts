@@ -29,6 +29,7 @@ function noteFieldOver(start: Partial<BoardNote> = {}) {
   let field: FieldDeps | null = null
   let composing = false
   const ended = vi.fn()
+  let pending: (() => void) | null = null
   const typing = boardNoteField({
     ck,
     layout: text.layout,
@@ -41,6 +42,12 @@ function noteFieldOver(start: Partial<BoardNote> = {}) {
     zoom: () => 2,
     changed: () => {},
     ended,
+    after: (_ms, run) => {
+      pending = run
+      return () => {
+        pending = null
+      }
+    },
   })
   if (!field) throw new Error('no field opened')
   const opened: FieldDeps = field
@@ -49,6 +56,8 @@ function noteFieldOver(start: Partial<BoardNote> = {}) {
     field: opened,
     notes,
     ended,
+    /** The pause after the last change to the words runs out. */
+    pauseRunsOut: () => pending?.(),
     setComposing: (on: boolean) => {
       composing = on
     },
@@ -102,6 +111,20 @@ describe('boardNoteField', () => {
     typing.start('n1')
     typing.stop()
     expect(ended).toHaveBeenCalledOnce()
+  })
+
+  it('writes each burst of typing on a pause, and keeps typing', () => {
+    const { typing, field, ended, pauseRunsOut } = noteFieldOver()
+    typing.start('n1')
+    field.input.fieldChanged({ value: 'Hello world!', start: 12, end: 12 }, null)
+    pauseRunsOut()
+    expect(ended).toHaveBeenLastCalledWith('n1', 'Hello world!')
+    expect(typing.typing()).toMatchObject({ noteId: 'n1' })
+    field.input.fieldChanged({ value: 'Hello world!?', start: 13, end: 13 }, null)
+    typing.pause()
+    expect(ended).toHaveBeenLastCalledWith('n1', 'Hello world!?')
+    typing.stop()
+    expect(ended).toHaveBeenCalledTimes(2)
   })
 
   it('writes nothing when the note was deleted while it was typed in', () => {

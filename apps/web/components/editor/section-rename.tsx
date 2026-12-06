@@ -1,9 +1,8 @@
 'use client'
 
 // The field that renames a section in place of its title on the stage: a double click on the title,
-// F2, Rename in its menus, or a section just made with the Section tool opens it with the title
-// selected, in the title's own place, see-through as the title is, with an accent line under it. The
-// editor leaves the title out meanwhile. Enter or leaving it keeps the new title, as one undo step;
+// F2 or Rename in its menus opens it with the title selected, in the title's own place, see-through
+// as the title is, with an accent line under it. The editor leaves the title out meanwhile. Enter or leaving it keeps the new title, as one undo step;
 // Escape keeps the old one. It follows the title as the view moves, at a full title's height over a title drawn
 // smaller, and ends once the section is gone.
 import { useEffect, useState } from 'react'

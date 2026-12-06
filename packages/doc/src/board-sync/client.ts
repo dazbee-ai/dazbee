@@ -15,6 +15,7 @@ import {
   type RejectReason,
 } from '@dazbee/schema'
 
+import { BoardHistory } from './history.ts'
 import { BoardState } from './state.ts'
 
 export interface RemoteBoardPresence {
@@ -41,8 +42,15 @@ export interface BoardSyncClient {
   hello(token: string): Extract<BoardTabMessage, { type: 'hello' }>
   /** Applies a server message from the WebSocket. */
   receive(message: BoardServerMessage): void
-  /** Applies local edits optimistically and queues/sends a change set. */
-  edit(changes: BoardChange[], kind?: ChangeSetKind): number | null
+  /** Applies local edits optimistically and queues/sends a change set, as one undo step. */
+  edit(changes: BoardChange[]): number | null
+  /** Takes back the tab's last step still standing; answers the change set's id, or null. */
+  undo(): number | null
+  /** Does again the step last taken back; answers the change set's id, or null. */
+  redo(): number | null
+  /** Whether Undo and Redo have a step to take. */
+  canUndo(): boolean
+  canRedo(): boolean
   /** Sends a live drag preview without mutating confirmed state. */
   preview(changes: BoardPreviewChange[]): void
   /** Sends live pointer/selection presence. */
@@ -82,6 +90,29 @@ export function openBoardClient(initial: BoardContent, callbacks: BoardClientCal
   const pending: Pending[] = []
   const tabNames = new Map<number, string>()
   const remotePresence = new Map<number, RemoteBoardPresence>()
+  const history = new BoardHistory()
+
+  function send(changes: BoardChange[], kind: ChangeSetKind): number | null {
+    if (access !== 'edit' || changes.length === 0) return null
+    const id = nextChangeSetId
+    nextChangeSetId += 1
+    const item: Pending = { id, base: seq, kind, changes }
+    pending.push(item)
+    rebuildView()
+    if (connected) {
+      callbacks.send({ type: 'changes', id, base: seq, kind, changes })
+    }
+    callbacks.onChange?.()
+    return id
+  }
+
+  function applyAccepted(accepted: { author: number; changeSetId: number; changes: BoardChange[] }) {
+    const overlay = confirmed.overlay()
+    overlay.apply(accepted.changes, 'lenient')
+    overlay.commit()
+    if (accepted.author === tabId) history.accepted(accepted.changeSetId)
+    else history.other(accepted.changes)
+  }
 
   function rebuildView() {
     if (pending.length === 0) {
@@ -133,18 +164,27 @@ export function openBoardClient(initial: BoardContent, callbacks: BoardClientCal
           if ('board' in message.catchUp) {
             confirmed = BoardState.fromRecords(message.catchUp.board)
           } else {
-            for (const cs of message.catchUp.changeSets) {
-              const overlay = confirmed.overlay()
-              overlay.apply(cs.changes, 'lenient')
-              overlay.commit()
-            }
+            for (const cs of message.catchUp.changeSets) applyAccepted(cs)
           }
           seq = message.seq
 
           // Drop pending change sets already processed or rejected before reconnect.
           for (let i = pending.length - 1; i >= 0; i -= 1) {
             const item = pending[i]
-            if (item && item.id <= message.processed.lastChangeSet) pending.splice(i, 1)
+            if (item && item.id <= message.processed.lastChangeSet) {
+              pending.splice(i, 1)
+              if (message.processed.rejected.includes(item.id)) history.rejected(item.id)
+              else history.accepted(item.id)
+            }
+          }
+          // Caught up with the whole board, others' change sets came with no word of what they
+          // wrote: each change set still to go replaces what the board holds when it gets there.
+          if ('board' in message.catchUp) {
+            const ahead = confirmed.overlay()
+            for (const item of pending) {
+              history.refresh(item.id, ahead)
+              ahead.apply(item.changes, 'lenient')
+            }
           }
           rebuildView()
           flushPending()
@@ -154,9 +194,7 @@ export function openBoardClient(initial: BoardContent, callbacks: BoardClientCal
         }
 
         case 'accepted': {
-          const overlay = confirmed.overlay()
-          overlay.apply(message.changes, 'lenient')
-          overlay.commit()
+          applyAccepted(message)
           seq = message.seq
           if (message.author === tabId) {
             const idx = pending.findIndex((p) => p.id === message.changeSetId)
@@ -170,6 +208,7 @@ export function openBoardClient(initial: BoardContent, callbacks: BoardClientCal
         case 'reject': {
           const idx = pending.findIndex((p) => p.id === message.changeSetId)
           if (idx >= 0) pending.splice(idx, 1)
+          history.rejected(message.changeSetId)
           rebuildView()
           callbacks.onRejected?.(message.changeSetId, message.reason)
           callbacks.onChange?.()
@@ -224,19 +263,17 @@ export function openBoardClient(initial: BoardContent, callbacks: BoardClientCal
       }
     },
 
-    edit(changes: BoardChange[], kind: ChangeSetKind = 'edit') {
-      if (access !== 'edit' || changes.length === 0) return null
-      const id = nextChangeSetId
-      nextChangeSetId += 1
-      const item: Pending = { id, base: seq, kind, changes }
-      pending.push(item)
-      rebuildView()
-      if (connected) {
-        callbacks.send({ type: 'changes', id, base: seq, kind, changes })
-      }
-      callbacks.onChange?.()
+    edit(changes: BoardChange[]) {
+      const pre = view
+      const id = send(changes, 'edit')
+      if (id !== null) history.record(pre, view, changes, id)
       return id
     },
+
+    undo: () => (access === 'edit' ? history.undo(view, (changes) => send(changes, 'undo')) : null),
+    redo: () => (access === 'edit' ? history.redo(view, (changes) => send(changes, 'redo')) : null),
+    canUndo: () => access === 'edit' && history.canUndo(),
+    canRedo: () => access === 'edit' && history.canRedo(),
 
     preview(changes: BoardPreviewChange[]) {
       if (!connected || access !== 'edit') return

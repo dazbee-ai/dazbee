@@ -17,6 +17,7 @@ import {
   DEFAULT_NOTE_SIZE,
   dotGrid,
   hitTestBoard,
+  idsOnBoard,
   itemsInMarquee,
   itemsOnPage,
   nameScreenSize,
@@ -194,6 +195,17 @@ describe('board-layout', () => {
     const next = state.toContent()
     expect(itemsOnPage(next, 'p1').pictures.map(([id]) => id)).toEqual(['t1'])
     expect(itemsOnPage(next, 'p2').pictures).toEqual([])
+  })
+})
+
+describe('idsOnBoard', () => {
+  it('keeps the picked ids of items still on the board, and drops one an undo or another tab deleted', () => {
+    const content: BoardContent = {
+      ...blankBoardContent(),
+      notes: { n1: { x: 0, y: 0, width: 200, height: 120, order: 'a0', text: '' } },
+      sections: { s1: { title: 'Ideas', x: 0, y: 0, width: 400, height: 300, order: 'a0' } },
+    }
+    expect(idsOnBoard(content, ['n1', 'gone', 's1'])).toEqual(['n1', 's1'])
   })
 })
 

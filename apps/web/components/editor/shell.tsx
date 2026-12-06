@@ -16,7 +16,6 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import type { Editor, ShapeMenuTool } from '@dazbee/editor'
 
 import { useCopyPngKey } from '@/components/editor/menus/copy-png-key.ts'
-import type { FrameTool } from '@/components/editor/menus/frame-menu.tsx'
 import { QuickActions } from '@/components/editor/menus/quick-actions.tsx'
 import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
 import { AiNote } from '@/components/ui/ai-note.tsx'
@@ -58,7 +57,6 @@ export function EditorShell({
   history,
   tool: shownTool,
   shape = 'rect',
-  frameTool = 'frame',
   selectTool = 'select',
   onToolChange,
   corner,
@@ -85,8 +83,6 @@ export function EditorShell({
   tool?: Tool
   /** The shape the shape tool draws (#44). */
   shape?: ShapeMenuTool
-  /** The tool the dock's Frame button picks: the last of Frame and Section picked. */
-  frameTool?: FrameTool
   /** The tool the dock's Select button picks: the last of Select and Hand picked. */
   selectTool?: SelectTool
   onToolChange?: (tool: Tool, shape: ShapeMenuTool) => void
@@ -335,7 +331,6 @@ export function EditorShell({
               tray={tray}
               tool={tool}
               shape={shape}
-              frameTool={frameTool}
               selectTool={selectTool}
               sheet={sheet}
               viewOnly={viewOnly}

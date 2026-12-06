@@ -10,6 +10,7 @@ import { BoardNote, type Point } from '@dazbee/schema'
 
 import type { FieldCaret, StageField, StageFieldDeps } from '../gestures/stage-field.ts'
 import type { FieldState } from '../text/field-change.ts'
+import { TYPING_PAUSE_MS } from '../text/typing.ts'
 import { type BoardWords, noteInk, noteWords } from './board-text.ts'
 
 /** The note being typed in: its words as typed so far, their selection, and what an input method composes. */
@@ -50,8 +51,13 @@ export interface BoardNoteFieldDeps {
   zoom: () => number
   /** What is typed, or its selection, changed: the board draws again. */
   changed: () => void
-  /** A typing session ended in a note that is still on the board, with words other than it began with. */
+  /**
+   * A typing session, or a burst of it, ended in a note that is still on the board, with words other
+   * than it began with: the person left the note, paused for `TYPING_PAUSE_MS` or hid the tab.
+   */
   ended: (noteId: string, text: string) => void
+  /** Runs `run` after `ms`, and gives what cancels it: the pause that ends a burst of typing; a timer by default. */
+  after?: (ms: number, run: () => void) => () => void
 }
 
 export type BoardNoteField = ReturnType<typeof boardNoteField>
@@ -61,6 +67,12 @@ export const NOTE_MOST = BoardNote.shape.text.maxLength ?? 4000
 
 /** The colour the typing lays words out in to find places in them: any one, as colour moves no letter. */
 const PLACES_COLOUR = '#000000FF'
+
+/** Runs `run` after `ms` on a timer, and gives what cancels it. */
+function afterTimer(ms: number, run: () => void) {
+  const timer = setTimeout(run, ms)
+  return () => clearTimeout(timer)
+}
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 const words = new Intl.Segmenter(undefined, { granularity: 'word' })
@@ -77,6 +89,7 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
     began: string
   } | null = null
   const selectionListeners = new Set<() => void>()
+  let cancelPause: (() => void) | null = null
 
   const field = deps.openField({
     input: {
@@ -134,9 +147,26 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
   function stop() {
     const ended = session
     if (!ended) return
+    cancelPause?.()
+    cancelPause = null
     session = null
     moved()
     if (ended.text !== ended.began && deps.note(ended.noteId)) deps.ended(ended.noteId, ended.text)
+  }
+
+  /** Writes the words typed so far when they changed, and keeps typing: the next burst is written on its own. */
+  function pause() {
+    cancelPause?.()
+    cancelPause = null
+    if (!session || session.text === session.began || !deps.note(session.noteId)) return
+    session.began = session.text
+    deps.ended(session.noteId, session.text)
+  }
+
+  /** Starts the pause again after each change to the words. */
+  function typed() {
+    cancelPause?.()
+    cancelPause = (deps.after ?? afterTimer)(TYPING_PAUSE_MS, pause)
   }
 
   /** Whether a world point is on the note being typed in. */
@@ -206,6 +236,7 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
     typing,
     start,
     stop,
+    pause,
     holds,
     press,
     dragTo,
@@ -240,6 +271,7 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
         ? null
         : { start: Math.max(0, state.end - composing.length), end: state.end }
     deps.changed()
+    typed()
     return true
   }
 
@@ -258,6 +290,7 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
     session.text = text.slice(0, from) + text.slice(to)
     session.anchor = session.focus = from
     moved()
+    typed()
     return true
   }
 

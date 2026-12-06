@@ -8,6 +8,7 @@ import {
   buildDeleteChanges,
   buildDuplicatePageChanges,
   buildMoveToPageChanges,
+  buildStackChanges,
 } from './board-changes.ts'
 import { commentPlace, connectableWorldBoxes, itemsOnPage, stackOf } from './board-layout.ts'
 import { buildCopyChanges, buildMoveChanges, buildResizeChanges, movableTargets } from './board-moves.ts'
@@ -98,6 +99,19 @@ describe('buildMoveChanges', () => {
     const comment = next.comments.c1
     if (!comment) throw new Error('no comment')
     expect(commentPlace(comment, connectableWorldBoxes(itemsOnPage(next, 'p1')))).toEqual({ x: 920, y: 140 })
+  })
+})
+
+describe('buildStackChanges', () => {
+  const stack = (content: BoardContent) => stackOf(itemsOnPage(content, 'p1')).map((item) => item.id)
+
+  it('puts the picked items on top or underneath, keeping their stacking among themselves', () => {
+    expect(stack(applied(board(), buildStackChanges(board(), ['b', 'a'], 'front')))).toEqual(['n', 'a', 'b'])
+    expect(stack(applied(board(), buildStackChanges(board(), ['n', 'b'], 'back')))).toEqual(['b', 'n', 'a'])
+  })
+
+  it('changes nothing with no picture or note picked', () => {
+    expect(buildStackChanges(board(), ['s1'], 'front')).toEqual([])
   })
 })
 

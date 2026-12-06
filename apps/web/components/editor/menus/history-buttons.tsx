@@ -8,9 +8,9 @@ import type { StepName } from '@dazbee/doc'
 import type { Editor } from '@dazbee/editor'
 
 import { ArrowArcLeftIcon, ArrowArcRightIcon } from '@/components/ui/icons.tsx'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 /** What undo and redo would do: whether each can, and the name of the step each would revert. */
 type History = [canUndo: boolean, undoName: StepName | null, canRedo: boolean, redoName: StepName | null]

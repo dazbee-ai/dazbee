@@ -19,7 +19,7 @@ import { loadCanvasKit } from '../vendor.ts'
 import { type BoardShown, createBoardPainter } from './board-draw.ts'
 import { boardFonts } from './board-fonts.ts'
 import { createBoardGestures, type GestureMode, type ResizablePart } from './board-gestures.ts'
-import { type BoardTool, boardWorldBounds, itemsOnPage, sectionBoxes } from './board-layout.ts'
+import { type BoardTool, boardWorldBounds, idsOnBoard, itemsOnPage, sectionBoxes } from './board-layout.ts'
 import { movableTargets } from './board-moves.ts'
 import { type BoardNoteField, boardNoteField } from './board-note-field.ts'
 
@@ -60,7 +60,7 @@ export interface BoardEngineOptions {
   onTryAgain?: (takeId: string) => void
   /** A press on a take's Open design chip. */
   onOpenDesign?: (takeId: string) => void
-  /** A typing session in a note ended with new words, to write once. */
+  /** A typing session in a note, or a burst of it ended by a pause, left new words, to write as one undo step. */
   onNoteTyped?: (noteId: string, text: string) => void
   /** The name of the field a note is typed through, for a screen reader. */
   noteFieldLabel?: string
@@ -91,6 +91,8 @@ export interface BoardEngine {
    * note typed in, selects the word there. With null, ends the typing session.
    */
   editNote(noteId: string | null, client?: Point): void
+  /** Writes the words typed so far in a note and keeps typing, as a pause does: the tab was hidden. */
+  pauseNote(): void
   setSpaceHeld(held: boolean): void
   destroy(): void
 }
@@ -420,13 +422,13 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       const typed = noteField?.typing()
       if (typed && !content.notes[typed.noteId]) noteField?.stop()
       const pages = orderedBoardPages(content)
-      if (!pages.some((p) => p.id === activePageId)) {
+      const pageGone = !pages.some((p) => p.id === activePageId)
+      if (pageGone) {
         pageCameras.delete(activePageId)
         gestures.cancel()
         dragOffset = null
         resizing = null
         activePageId = pages[0]?.id ?? defaultBoardPageId(content)
-        selectedIds = []
         const remembered = pageCameras.get(activePageId)
         if (remembered) {
           camera = remembered
@@ -434,9 +436,10 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
           camera = fit(boardWorldBounds(itemsOnPage(content, activePageId)), viewport, 56, insets)
           pageCameras.set(activePageId, camera)
         }
-        options.onSelectionChange?.([])
         options.onPageChange?.(activePageId)
       }
+      const kept = pageGone ? [] : idsOnBoard(content, selectedIds)
+      if (kept.length !== selectedIds.length || pageGone) options.onSelectionChange?.((selectedIds = kept))
       scheduleDraw()
       emit()
     },
@@ -530,6 +533,8 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         if (world) noteField.selectWord(world)
       } else noteField.start(noteId, world)
     },
+
+    pauseNote: () => noteField?.pause(),
 
     setSpaceHeld(held: boolean) {
       spaceHeld = held

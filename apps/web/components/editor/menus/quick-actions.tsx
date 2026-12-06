@@ -28,10 +28,10 @@ import { cn } from '@/lib/cn.ts'
 import { fold } from '@/lib/editor/action-search.ts'
 import { groupOf, LISTED_ACTIONS, quickActionsList } from '@/lib/editor/quick-actions-list.ts'
 import { recentActions } from '@/lib/editor/recent-actions.ts'
-import { firstKeyOf, keysOf, type SelectedLayers } from '@/lib/editor/shortcut-keys.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { CATALOGS, counted, format } from '@/lib/i18n/index.ts'
 import { usePhone } from '@/lib/phone.ts'
+import { firstKeyOf, keysOf, type SelectedLayers } from '@/lib/shortcut-keys.ts'
 
 /** What it found as it opened: the actions that can run now, those run lately, and the selected layers they run on. */
 interface Opened {

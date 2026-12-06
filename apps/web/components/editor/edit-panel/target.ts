@@ -24,6 +24,7 @@ import { useTextSelection } from '@/components/editor/editor-hooks.ts'
 import { type Follows, useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { tidy } from '@/lib/editor/size.ts'
 import { type Messages } from '@/lib/i18n/index.ts'
+import { shownLayerName } from '@/lib/layer-name.ts'
 
 import { clamp } from './number-field.tsx'
 
@@ -132,7 +133,10 @@ export function targetOf(editor: Editor, ids: string[], design: Design): Target 
     ids: live,
     props: [shownProps(editor, first), ...rest.map((id) => shownProps(editor, id))],
     types: live.map((id) => design.nodes[id]?.type ?? ''),
-    names: live.map((id) => design.nodes[id]?.name ?? ''),
+    names: live.map((id) => {
+      const node = design.nodes[id]
+      return node ? shownLayerName(node) : ''
+    }),
   }
 }
 

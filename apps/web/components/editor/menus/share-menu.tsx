@@ -1,7 +1,8 @@
 'use client'
 
 // The editor's one action at the top end, as in the final mock: a pink Share button. Its menu
-// holds what leaves the editor, Export (#55) and Save as template (#54), and each opens its form
+// holds Copy link, which copies the design's address and says so in its row, and what leaves the editor, Export
+// (#55) and Save as template (#54), each opening its form
 // in the same place, with the focus on its first control. They stand over the edit panel: Esc
 // closes them first, giving the focus back to Share when it was in them, and never clears the
 // selection. A picked
@@ -15,7 +16,13 @@ import type { Editor } from '@dazbee/editor'
 import { onExportAsked } from '@/components/editor/edit-store.ts'
 import { useEditorDesign } from '@/components/editor/editor-hooks.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { BookmarkSimpleIcon, CaretRightIcon, DownloadSimpleIcon, ShareFatIcon } from '@/components/ui/icons.tsx'
+import {
+  BookmarkSimpleIcon,
+  CaretRightIcon,
+  DownloadSimpleIcon,
+  LinkIcon,
+  ShareFatIcon,
+} from '@/components/ui/icons.tsx'
 import { Menu, MenuHeading, MenuItem } from '@/components/ui/menu.tsx'
 import { useMenuClose } from '@/components/ui/menu-close.ts'
 import { cn } from '@/lib/cn.ts'
@@ -25,6 +32,9 @@ import { ExportForm } from './export-menu.tsx'
 import { TemplateForm } from './template-menu.tsx'
 
 type Open = 'menu' | 'export' | 'template' | null
+
+/** How long Copy link's row says the link was copied, in milliseconds. */
+const COPIED_MS = 2000
 
 /** The controls of a form the focus can go to. */
 const FOCUSABLE =
@@ -72,6 +82,21 @@ export function ShareMenu({
     setOpen(null)
   })
   const id = useId()
+  // Whether Copy link's row says the link was copied.
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copied])
+  /** Copies the design's address, without its query or hash. */
+  const copyLink = () => {
+    const { origin, pathname } = window.location
+    void navigator.clipboard
+      .writeText(`${origin}${pathname}`)
+      .then(() => setCopied(true))
+      .catch(() => undefined)
+  }
 
   useEffect(
     () =>
@@ -131,6 +156,12 @@ export function ShareMenu({
           <span className="font-display text-body font-bold tracking-tight">{t.editor.share.open}</span>
           <span className="min-w-0 truncate text-caption font-medium text-muted">{designName}</span>
         </MenuHeading>
+        <MenuItem label={t.editor.share.copyLink} look={ROW} testId="copy-link" keepOpen onSelect={copyLink}>
+          <LinkIcon size={18} aria-hidden className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1" aria-live="polite">
+            {copied ? t.editor.share.linkCopied : t.editor.share.copyLink}
+          </span>
+        </MenuItem>
         <MenuItem
           label={t.editor.exports.open}
           look={ROW}

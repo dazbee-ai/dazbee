@@ -50,7 +50,7 @@ const stylesOfTexts = (target: Target) =>
 const anyLocked = ({ target, design }: PanelProps) => factsOf(target, design).locked.length > 0
 
 /**
- * The Font section: the font, and for texts alone the size and the four text styles. With only the
+ * The Font section: the font, and for texts alone the size on a row of its own and the four text styles. With only the
  * font, as for mixed layers, it is the switcher tab's one part, so it has no heading of its own.
  */
 export function FontSection({ controls, ...props }: SectionProps) {
@@ -60,12 +60,15 @@ export function FontSection({ controls, ...props }: SectionProps) {
   const body = (
     <ViewOnlyFieldset off={why !== null}>
       <FontField target={target} />
-      {(controls.includes('size') || controls.includes('text-style')) && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {controls.includes('size') && <SizeStepper target={target} />}
-          {controls.includes('text-style') && <TextStyles target={target} />}
+      {controls.includes('size') && (
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="w-14 shrink-0 text-label text-muted">
+            {t.editor.props.fontSize}
+          </span>
+          <SizeStepper target={target} />
         </div>
       )}
+      {controls.includes('text-style') && <TextStyles target={target} />}
     </ViewOnlyFieldset>
   )
   if (controls.length === 1)

@@ -9,12 +9,12 @@
 }
 .stage-overlay .frame-label {
   position: absolute;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   display: flex;
   /* The size wraps onto a hidden second line when it and the name don't both fit, so it goes before the name is cut. */
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 8px;
+  column-gap: 6px;
   height: 20px;
   overflow: hidden;
   font-size: var(--text-caption);
@@ -74,7 +74,8 @@
   stroke: var(--star);
 }
 .stage-overlay .frame-size {
-  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
   font-variant-numeric: tabular-nums;
 }
 /* A section's title, inside the top left of its outline, which the stage's surface draws under the

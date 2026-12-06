@@ -1,13 +1,14 @@
 'use client'
 
 // The Versions panel: the design's version history in the left panel, opened from its rail button, the save status or
-// Quick actions. It lists the versions newest first, each with the picture of its first
-// frame, its title, who named it or Automatic, when, and its description on one line. A member whose
+// Quick actions. It lists the versions newest first under their day, Today, Yesterday or the date, below a Now row
+// for the design being edited, each with the picture of its first frame, its title, who named it or Automatic, its
+// time, and its description on one line. A member whose
 // role writes saves a version (Save version, or Ctrl+Alt+S), and renames or deletes one from its ⋯;
 // a Reviewer only looks. A click on a version views it on the canvas, and its row shows selected
 // while it does. The list is read as the card opens, after each change it makes, after a restore and
 // when another member restores a version.
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
 import { VERSION_LIMITS, type VersionSummary } from '@dazbee/schema'
@@ -32,21 +33,35 @@ import { useValue, type ValueStore } from '@/lib/editor/value-store.ts'
 import {
   renamedTo,
   saveBlocked,
-  versionByline,
+  versionClock,
+  versionDays,
   type VersionItems,
   versionItems,
   versionTitle,
+  versionWho,
 } from '@/lib/editor/versions.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
 import { usePhone } from '@/lib/phone.ts'
 
 import { SaveVersionForm } from './save-version-form.tsx'
-import { historyChanged, listed, saveAsked, useSaveVersionKey, viewing, viewVersion } from './use-versions.ts'
+import {
+  historyChanged,
+  holdSaveForm,
+  listed,
+  saveAsked,
+  useSaveVersionKey,
+  viewing,
+  viewVersion,
+} from './use-versions.ts'
 
 /** A version's row: rounded, no outline, tinted under the pointer, and lit while its version is viewed. */
 const ROW =
-  'flex items-center gap-2.5 rounded-[0.625rem] p-1.5 transition-colors hover:tint-hover aria-[current]:bg-accent-soft aria-[current]:lit'
+  'flex items-center gap-2.5 rounded-xl p-2 transition-colors hover:tint-hover aria-[current]:bg-accent-soft aria-[current]:lit'
+/** A day's heading over its versions. */
+const DAY_HEADING = 'px-1 pt-1 text-tiny text-muted'
+/** A version's time, under who kept it. */
+const TIME = 'font-mono text-[0.625rem] text-muted'
 
 /**
  * The design's versions, read as the card opens, again on `reload`, after a restore and when another
@@ -101,7 +116,7 @@ export function VersionsPanel({
 }) {
   const asked = useValue(saveAsked)
   // The save form goes with the panel.
-  useEffect(() => () => saveAsked.set(0), [])
+  useEffect(() => holdSaveForm(), [])
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1 pb-2">
       <VersionList
@@ -210,11 +225,10 @@ function VersionList({
       )}
       {versions === null ? (
         !failed && <p className="text-label text-subtle">{words.loading}</p>
-      ) : versions.length === 0 ? (
-        <EmptyState art="clock" tight {...words.empty} />
       ) : (
-        <ol aria-label={words.title} className="flex flex-col gap-0.5" data-testid="versions">
-          {versions.map((version) => (
+        <VersionDays
+          versions={versions}
+          renderRow={(version) => (
             <VersionRow
               key={version.id}
               version={version}
@@ -227,10 +241,62 @@ function VersionList({
               }
               onRemove={() => change(() => deleteVersionFromEditor(workspaceId, brandId, designId, version.id))}
             />
-          ))}
-        </ol>
+          )}
+        />
       )}
     </>
+  )
+}
+
+/** The versions under their days' headings, the Now row first under Today; an empty history says so after it. */
+function VersionDays({
+  versions,
+  renderRow,
+}: {
+  versions: readonly VersionSummary[]
+  renderRow: (version: VersionSummary) => ReactNode
+}) {
+  const locale = useLocale()
+  const words = useMessages().editor.versions
+  const days = versionDays(locale, versions, new Date(), words)
+  const today = days[0]?.heading === words.today ? days[0] : null
+  const earlier = today ? days.slice(1) : days
+  return (
+    <>
+      <ol aria-label={words.title} className="flex flex-col gap-0.5" data-testid="versions">
+        <li className={DAY_HEADING} aria-hidden>
+          {words.today}
+        </li>
+        <NowRow />
+        {today?.versions.map(renderRow)}
+        {earlier.map((day) => (
+          <Fragment key={day.key}>
+            <li className={DAY_HEADING} aria-hidden data-testid="version-day">
+              {day.heading}
+            </li>
+            {day.versions.map(renderRow)}
+          </Fragment>
+        ))}
+      </ol>
+      {versions.length === 0 && <EmptyState art="clock" tight {...words.empty} />}
+    </>
+  )
+}
+
+/** The design as it is now, being edited: lit, atop Today. */
+function NowRow() {
+  const words = useMessages().editor.versions
+  return (
+    <li
+      data-testid="version-now"
+      className="flex items-center gap-2.5 rounded-xl bg-cur p-2 font-semibold shadow-[inset_0_0_0_1.5px_var(--accent)]"
+    >
+      <span aria-hidden className="size-13 shrink-0 rounded-[0.375rem] bg-well" />
+      <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
+        <span className="text-small font-medium text-text">{words.now}</span>
+        <span className={TIME}>{words.editing}</span>
+      </span>
+    </li>
   )
 }
 
@@ -270,7 +336,7 @@ function VersionRow({
         <span
           aria-hidden
           data-testid="version-thumbnail"
-          className="grid h-10 w-14 shrink-0 place-items-center overflow-hidden rounded-[0.3125rem] bg-well"
+          className="grid size-13 shrink-0 place-items-center overflow-hidden rounded-[0.375rem] bg-well"
         >
           {pictureShown && (
             <img
@@ -278,11 +344,11 @@ function VersionRow({
               alt=""
               draggable={false}
               onError={() => setPictureShown(false)}
-              className="max-h-full max-w-full object-contain"
+              className="size-full object-cover"
             />
           )}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
           {renaming ? (
             <RenameField
               name={title}
@@ -304,14 +370,15 @@ function VersionRow({
               aria-pressed={viewed}
               data-testid="version-view"
               className={cn(
-                'cursor-pointer truncate rounded-[0.25rem] text-start text-small font-semibold text-text',
+                'cursor-pointer truncate rounded-[0.25rem] text-start text-small font-medium text-text',
                 FOCUS_RING,
               )}
             >
               {title}
             </button>
           )}
-          <span className="text-caption leading-snug text-subtle">{versionByline(locale, version, words)}</span>
+          <span className="truncate text-tiny text-muted">{versionWho(version, words)}</span>
+          <span className={TIME}>{versionClock(locale, version.takenAt)}</span>
           {version.description && (
             <span title={version.description} className="truncate text-caption text-muted">
               {version.description}

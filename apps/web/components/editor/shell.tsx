@@ -3,8 +3,9 @@
 // The editor's chrome, as mocks/06-editor draws it: the rail (Layers, Assets, Brand, Pages and Versions), whose lit
 // button is the open panel's; the left panel with Back and the design's name atop it; Snapshot, Share and Export at
 // the stage's top end; and the tool dock at the bottom, its tools then Undo and the zoom. A picked AI frame shows the
-// glass bar above it, and a failed AI frame its note. With the left panel closed, a pill at the stage's top start
-// holds the mark, the brand and the design's name. On a phone a tab bar at the bottom holds the panels' buttons, then
+// glass bar above it, and a failed AI frame its note. Nothing else sits over the canvas: with the left panel closed,
+// the rail's mark leads home. On a phone, which has no rail, a pill at the stage's top start holds the mark, the brand
+// and the design's name, and a tab bar at the bottom holds the panels' buttons, then
 // the tool button, which opens the dock above it as a tray, then the zoom. The canvas runs edge to edge under all of
 // it; the stage is the editor itself, told which edges the chrome covers so it fits the ads between.
 import { MotionConfig, useReducedMotion } from 'motion/react'
@@ -36,6 +37,8 @@ import { EditorRail } from './editor-rail.tsx'
 import { FlyoutButtons } from './flyout-buttons.tsx'
 import { FlyoutCard } from './flyout-card.tsx'
 import { GlassBar } from './glass-bar.tsx'
+import { OpeningHeaderActions } from './header-actions.tsx'
+import { useKeepOpeningFrames } from './opening-state.tsx'
 import { SaveStatus } from './save-status.tsx'
 import { type ChromeInsets, measureInsets } from './stage-insets.ts'
 import { BAR_DIVIDER } from './styles.ts'
@@ -93,7 +96,7 @@ export function EditorShell({
   onInsets?: (insets: ChromeInsets) => void
   /** False until the stage has fitted the design between the chrome: the editor is not ready before. */
   fitted?: boolean
-  /** The design's one action at the header's end: Share, holding Export and Save as template. */
+  /** The design's actions at the header's end: Snapshot, Share and Export; while it opens, the three greyed out. */
   actions?: ReactNode
   /** The account avatar after it, with language, theme, settings and sign out. */
   account?: ReactNode
@@ -120,6 +123,7 @@ export function EditorShell({
   const tool = shownTool ?? ownTool
   const viewOnly = useViewOnly()
   useCopyPngKey(editor)
+  useKeepOpeningFrames(editor, fitted, designId)
   const flyoutTitle = (id: Flyout) =>
     id === 'pages' ? t.editor.pages.title : id === 'versions' ? t.editor.versions.title : t.editor[id]
   // What the editor has open: on a phone an edit panel, the full menu or the right-click menu is a
@@ -282,14 +286,14 @@ export function EditorShell({
           )}
 
           <main ref={stage} className="group/stage studio-board-bg relative min-w-0 flex-1 overflow-clip">
-            {/* Over the stage's top: the start pill while the left panel is closed or on a phone; Snapshot, Share and Export at the end. */}
+            {/* Over the stage's top: the start pill on a phone; Snapshot, Share and Export at the end. */}
             <header
               className={cn(
                 'pointer-events-none absolute start-4 end-6 top-4 z-30 flex items-center justify-between gap-3',
                 menuSheet && 'invisible',
               )}
             >
-              {phone || !cardFlyout ? (
+              {phone ? (
                 <div
                   ref={startIsland}
                   data-testid="island-start"
@@ -324,7 +328,7 @@ export function EditorShell({
                 data-testid="island-end"
                 className="pointer-events-auto flex shrink-0 items-center gap-1.5"
               >
-                {actions}
+                {actions ?? <OpeningHeaderActions />}
                 {phone && account}
               </div>
             </header>

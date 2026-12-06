@@ -1,4 +1,5 @@
-// The Versions card's and the version bar's rules: a version's title, byline and what the bar and a
+// The Versions card's and the version bar's rules: a version's title, byline, clock time and day, the list grouped
+// by day, what the bar and a
 // restore say in the page's words, what a member may do, whether Save version and Restore are offered
 // now, the names a save, a rename and a copy send, a restore's mark, and the wait for the tab to be
 // Saved before a save, since a named version is taken from the design as stored.
@@ -26,6 +27,10 @@ type Words = Messages['editor']['versions']
 const DESIGN_NAME_CHARS = 120
 /** How a version's time reads: day, month and time, as "16 Nov, 14:30". */
 const TAKEN_AT = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' } as const
+/** How a version's time reads in the list under its day's heading: hours and minutes, as "14:30". */
+const CLOCK = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const
+/** How an older day's heading reads: day and month, as "16 Nov". */
+const DAY = { day: 'numeric', month: 'short' } as const
 /** The save states in which a tab saves to the server, or is about to. */
 const SAVING = new Set(['Saved', 'Saving', 'Connecting'])
 
@@ -43,10 +48,62 @@ export function versionTime(locale: Locale, takenAt: string) {
   return new Intl.DateTimeFormat(locale, TAKEN_AT).format(new Date(takenAt))
 }
 
+/** Who kept a version: who named it, Automatic for an automatic one, Someone for a person gone. */
+export function versionWho(version: VersionSummary, words: Words) {
+  return version.kind === 'named' ? (version.savedBy?.trim() ?? '') || words.someone : words.automatic
+}
+
+/** When a version was taken, as hours and minutes in the page's locale, for the list under its day's heading. */
+export function versionClock(locale: Locale, takenAt: string) {
+  return new Intl.DateTimeFormat(locale, CLOCK).format(new Date(takenAt))
+}
+
+/** A day of the version list: its heading, Today, Yesterday or the date, and its versions, newest first. */
+export interface VersionDay {
+  key: string
+  heading: string
+  versions: VersionSummary[]
+}
+
+/**
+ * The versions, newest first, grouped by the day on this device's clock each was taken: Today and Yesterday as of
+ * `now`, an older day by its date in the page's locale.
+ */
+export function versionDays(
+  locale: Locale,
+  versions: readonly VersionSummary[],
+  now: Date,
+  words: Words,
+): VersionDay[] {
+  const dayOf = (at: Date) => `${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`
+  const today = dayOf(now)
+  const yesterday = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))
+  const days: VersionDay[] = []
+  for (const version of [...versions].sort((a, b) => b.takenAt.localeCompare(a.takenAt))) {
+    const at = new Date(version.takenAt)
+    const key = dayOf(at)
+    const last = days.at(-1)
+    if (last?.key === key) {
+      last.versions.push(version)
+      continue
+    }
+    const heading =
+      key === today
+        ? words.today
+        : key === yesterday
+          ? words.yesterday
+          : new Intl.DateTimeFormat(locale, {
+              ...DAY,
+              ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+            }).format(at)
+    days.push({ key, heading, versions: [version] })
+  }
+  return days
+}
+
 /** Under a version's title: who named it (Automatic for an automatic one, Someone for a person gone), and when. */
 export function versionByline(locale: Locale, version: VersionSummary, words: Words) {
-  const who = version.kind === 'named' ? (version.savedBy?.trim() ?? '') || words.someone : words.automatic
-  return format(words.byline, { who, time: versionTime(locale, version.takenAt) })
+  return format(words.byline, { who: versionWho(version, words), time: versionTime(locale, version.takenAt) })
 }
 
 /** What a member may do: a member whose role writes saves, renames, deletes, restores and copies; a Reviewer only looks. */

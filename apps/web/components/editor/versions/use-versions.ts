@@ -57,6 +57,27 @@ let copyViewed: (() => void) | null = null
 /** Counts the versions asked for and the Backs: only the latest ask's answer is shown. */
 let asking = 0
 
+/** How many Versions panels show now, which hold the save form open. */
+let formHolders = 0
+
+/**
+ * Holds the save form for a Versions panel as it shows; the function it gives lets go as the panel goes. The form
+ * closes once no panel holds it at the end of the task, so a panel mounted again straight away, as React's strict mode
+ * does, keeps a save asked for.
+ */
+export function holdSaveForm(): () => void {
+  formHolders++
+  let held = true
+  return () => {
+    if (!held) return
+    held = false
+    formHolders--
+    setTimeout(() => {
+      if (formHolders === 0) saveAsked.set(0)
+    }, 0)
+  }
+}
+
 /** Opens the Versions panel. */
 export function showVersions() {
   setFlyout('versions')

@@ -460,10 +460,7 @@ export const ar: Messages = {
       notStarted: 'لم يبدأ هذا الموجز. حاول مجددًا.',
       noWords: 'اكتب بضع كلمات للموجز أولًا.',
       unknown: 'لم نتمكن من معرفة ما إذا كان هذا الموجز قد بدأ. ابحث عن مسوداته بعد دقيقة قبل المحاولة مجددًا.',
-      notPlaced: 'يجري إنشاء المسودات، لكن هذا التصميم لم يتسع لها. ستجدها في صور العلامة.',
-      nearLimit: 'هذا التصميم شبه ممتلئ، فقد لا تتسع أربع مسودات أخرى. ابدأ هذا الموجز في تصميم جديد.',
       close: 'إغلاق الموجز',
-      pictureName: 'الصورة {n}',
     },
     aiFrames: {
       didntComeOut: 'لم تنجح',
@@ -993,8 +990,12 @@ export const ar: Messages = {
       removed: 'حُذفت {name}',
     },
     versions: {
-      title: 'سجل النسخ',
+      title: 'النسخ',
       shortTitle: 'النسخ',
+      today: 'اليوم',
+      yesterday: 'أمس',
+      now: 'الآن',
+      editing: 'قيد التعديل',
       open: 'سجل النسخ',
       save: 'حفظ نسخة',
       name: 'الاسم',
@@ -1037,6 +1038,12 @@ export const ar: Messages = {
       sameVersion: 'التصميم مطابق لهذه النسخة بالفعل.',
     },
     brandKit: {
+      tabs: 'ما يُعرض',
+      kitTab: 'هوية العلامة',
+      inDesign: 'في هذا التصميم',
+      designColors: 'الألوان',
+      designFonts: 'الخطوط',
+      designEmpty: { title: 'لا شيء هنا بعد', line: 'ستظهر هنا الألوان والخطوط التي يستخدمها هذا التصميم.' },
       colors: 'الألوان',
       fonts: 'الخطوط',
       logo: 'الشعار',
@@ -1396,7 +1403,7 @@ export const ar: Messages = {
       show: 'إظهار {name}',
       rename: 'اسم {name}',
     },
-    share: { open: 'مشاركة', title: 'المشاركة والتصدير' },
+    share: { open: 'مشاركة', title: 'المشاركة والتصدير', copyLink: 'نسخ الرابط', linkCopied: 'نُسخ الرابط' },
     bridge: {
       fromBoard: 'من اللوحة',
       fromTakes: {
@@ -1478,6 +1485,11 @@ export const ar: Messages = {
       failed: 'تعذّر حفظ القالب: {reason}',
     },
     assetLibrary: {
+      tabs: 'ما يُعرض',
+      graphics: 'رسومات',
+      freePhotos: 'صور مجانية',
+      graphicsSoon: { title: 'الرسومات قادمة', line: 'ستظهر هنا الأيقونات والملصقات والأشكال لتضعها في التصميم.' },
+      freePhotosSoon: { title: 'الصور المجانية قادمة', line: 'ابحث هنا عن صور مجانية وأضفها إلى صور العلامة.' },
       delete: 'حذف',
       deleteConfirm: 'حذف «{name}» نهائيًا؟ لا يمكن التراجع عن ذلك.',
       keep: 'إبقاء',

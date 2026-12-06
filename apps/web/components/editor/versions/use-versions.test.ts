@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Editor } from '@dazbee/editor'
 import type { Design, VersionSummary } from '@dazbee/schema'
 
-import { stopViewing, viewing, viewVersion } from './use-versions.ts'
+import { holdSaveForm, saveAsked, stopViewing, viewing, viewVersion } from './use-versions.ts'
 
 /** A version of the history, by its id. */
 const version = (id: string): VersionSummary => ({
@@ -69,5 +69,23 @@ describe('viewVersion', () => {
     const failing = viewVersion(editor, version('b'))
     asked[1]?.fail()
     expect(await failing).toBe('failed')
+  })
+})
+
+describe('holdSaveForm', () => {
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  it('keeps a save asked for through a panel mounted again straight away, and closes the form once it goes', async () => {
+    const first = holdSaveForm()
+    saveAsked.set(1)
+    // Strict mode: the panel goes and comes back at once.
+    first()
+    const again = holdSaveForm()
+    await tick()
+    expect(saveAsked.get()).toBe(1)
+
+    again()
+    await tick()
+    expect(saveAsked.get()).toBe(0)
   })
 })

@@ -1,24 +1,27 @@
 'use client'
 
-// A design while it opens: grey stand-ins for its frames on the canvas and for the Layers rows, under a dark pill
-// naming the design; and the drawing and words of a design that can't be opened, or that the sync server stopped
-// while it was open.
+// A design while it opens: grey stand-ins for its frames on the canvas, as many as it showed when it was last open on
+// this device, each under its name and size, and for the Layers rows, under a dark pill naming the design; and the
+// drawing and words of a design that can't be opened, or that the sync server stopped while it was open.
 import Link from 'next/link'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useParams } from 'next/navigation'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+
+import type { Editor } from '@dazbee/editor'
 
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { CircleNotchIcon } from '@/components/ui/icons.tsx'
 import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
+import { framesOfPage, keepOpeningFrames, openingFrames, placeFrames } from '@/lib/editor/opening-frames.ts'
 import { useValue, type ValueStore } from '@/lib/editor/value-store.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 
 import { FAILURE_LOOK, failureOf, OFFLINE_GRACE_MS, type OpenFailure } from './design-opening.ts'
+import { SizeText } from './size-text.tsx'
 
-/** The stand-in frames on the canvas, as the loading mock draws them: a square, a story and a landscape. */
-const FRAMES = ['aspect-square h-[38%]', 'aspect-[9/16] h-[52%]', 'aspect-[1.91/1] h-[26%]']
 /** The widths of the stand-in Layers rows, as the loading mock draws them. */
 const ROWS = ['w-[70%]', 'w-[85%]', 'w-[55%]', 'w-[40%]', 'w-[50%]', 'w-[60%]']
 
@@ -78,40 +81,74 @@ function useOpenFailure(status: ValueStore<string>) {
 }
 
 /**
- * Over the stage while the design opens: grey frames on the dotted canvas, each with two grey lines where its name
- * and size go, and the dark pill naming the design at the top; gone once the design is ready, or when it fails, for
- * its failure to show. Without `status` it is the page's loading screen, before the editor starts.
+ * Over the stage while the design opens: grey stand-ins on the dotted canvas for the frames the design showed
+ * when it was last open here, each under its name and size and with two grey lines where its words go, and the dark
+ * pill naming the design at the top; gone once the design is ready, or when it fails, for its failure to show.
  */
 export function OpeningSkeleton({
   status,
   ready = false,
   name,
 }: {
-  status?: ValueStore<string>
+  status: ValueStore<string>
   ready?: boolean
   /** The design's name, once the page knows it. */
   name?: string
 }) {
+  // The design open, from the address.
+  const { designId } = useParams<{ designId: string }>()
   if (ready) return null
-  return status ? <Watched status={status} name={name} /> : <Shown name={name} />
+  return <Watched status={status} name={name} designId={designId} />
 }
 
-function Watched({ status, name }: { status: ValueStore<string>; name: string | undefined }) {
+function Watched({
+  status,
+  name,
+  designId,
+}: {
+  status: ValueStore<string>
+  name: string | undefined
+  designId: string
+}) {
   if (useOpenFailure(status)) return null
-  return <Shown name={name} />
+  return <Shown name={name} designId={designId} />
 }
 
-function Shown({ name }: { name: string | undefined }) {
+function Shown({ name, designId }: { name: string | undefined; designId: string }) {
   const words = useMessages().editor.notices.opening
+  const { ratio, placed } = useMemo(() => placeFrames(openingFrames(designId, localStorageOf())), [designId])
   return (
     <div data-testid="opening" className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
-      <div aria-hidden className="absolute inset-0 flex items-center justify-center gap-[6%] px-[8%]">
-        {FRAMES.map((frame) => (
-          <span key={frame} className={`studio-shim relative block shrink-0 rounded-sm bg-surface ${frame}`}>
-            <span className="absolute start-[7%] top-[8%] h-[10%] w-[55%] rounded-sm bg-bg/70" />
-            <span className="absolute start-[7%] top-[22%] h-[4%] w-[35%] rounded-sm bg-bg/70" />
-          </span>
-        ))}
+      {/* The room under the islands, over the dock and clear of the edit panel's place, the stand-ins fitted inside it. */}
+      <div
+        aria-hidden
+        className="absolute inset-x-[6%] top-24 bottom-28 grid place-items-center xl:end-84"
+        style={{ containerType: 'size' }}
+      >
+        <div className="relative" style={{ aspectRatio: ratio, width: `min(100cqw, calc(100cqh * ${ratio}))` }}>
+          {placed.map((frame, i) => (
+            <span
+              key={i}
+              data-testid="opening-frame"
+              className="studio-shim absolute block bg-surface"
+              style={{
+                left: `${frame.left * 100}%`,
+                top: `${frame.top * 100}%`,
+                width: `${frame.across * 100}%`,
+                height: `${frame.down * 100}%`,
+              }}
+            >
+              {frame.name && (
+                <span className="absolute start-0 bottom-full flex max-w-full items-baseline gap-1.5 pb-1.5 text-caption leading-none whitespace-nowrap text-subtle">
+                  <span className="min-w-0 truncate font-medium text-muted">{frame.name}</span>
+                  <SizeText size={frame} short className="font-mono text-micro tabular-nums" />
+                </span>
+              )}
+              <span className="absolute start-[7%] top-[6%] h-[9%] max-h-8 w-[55%] rounded-sm bg-bg/70" />
+              <span className="absolute start-[7%] top-[18%] h-[3.5%] max-h-3 w-[35%] rounded-sm bg-bg/70" />
+            </span>
+          ))}
+        </div>
       </div>
       <p
         role="status"
@@ -122,6 +159,40 @@ function Shown({ name }: { name: string | undefined }) {
       </p>
     </div>
   )
+}
+
+/**
+ * Keeps the frames of the page shown on this device once the design is `ready`, and again as the tab is hidden or
+ * left, so the next opening draws them while it waits.
+ */
+export function useKeepOpeningFrames(editor: Editor | null, ready: boolean, designId: string) {
+  useEffect(() => {
+    if (!editor || !ready) return
+    const keep = () => {
+      const storage = localStorageOf()
+      if (storage) keepOpeningFrames(designId, framesOfPage(editor.design(), editor.shownPage()), storage)
+    }
+    const hidden = () => {
+      if (document.visibilityState === 'hidden') keep()
+    }
+    keep()
+    document.addEventListener('visibilitychange', hidden)
+    window.addEventListener('pagehide', keep)
+    return () => {
+      keep()
+      document.removeEventListener('visibilitychange', hidden)
+      window.removeEventListener('pagehide', keep)
+    }
+  }, [editor, ready, designId])
+}
+
+/** The page's storage, or null where the browser refuses it. */
+function localStorageOf(): Storage | null {
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
 }
 
 /** The Layers panel while the design opens: the empty frame stepper's box, then grey rows. */

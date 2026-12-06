@@ -1,6 +1,6 @@
 'use client'
 
-// The text's Bold, Italic, Underline and Strikethrough, as four toggles in a row, each on, off or
+// The text's Bold, Italic, Underline and Strikethrough, as four bordered toggles sharing a row, each on, off or
 // mixed for the selected texts, or the selected run while one is being edited. Each toggle does what
 // its key does (`editor.perform`), and shows the editor's state for it, read again as font files
 // arrive: Bold sets each family's weight nearest Bold, and is greyed where a family has none.
@@ -41,7 +41,7 @@ export function TextStyles({ target }: { target: Target }) {
   }))
   const t = useMessages()
   return (
-    <div role="group" aria-label={t.editor.bar.textStyle} className="flex gap-1 max-sm:gap-[8px]">
+    <div role="group" aria-label={t.editor.bar.textStyle} className="grid grid-cols-4 gap-2">
       {toggles.map(({ id, on: pressed, disabled, onToggle }) => {
         const Icon = ICONS[id]
         return (
@@ -54,7 +54,7 @@ export function TextStyles({ target }: { target: Target }) {
             disabled={disabled}
             onClick={onToggle}
             data-testid={`text-${id}`}
-            className={cn(BAR_TOGGLE, 'max-sm:size-[44px]')}
+            className={cn(BAR_TOGGLE, 'h-8 border border-line aria-pressed:border-text max-sm:h-[44px]')}
           >
             <Icon size={16} weight="bold" aria-hidden />
           </button>

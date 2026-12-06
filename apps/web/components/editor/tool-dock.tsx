@@ -1,8 +1,8 @@
 'use client'
 
-// The tool dock: one button for each tool, the Select tool with its menu of Select and Hand, the
-// Frame tool with its menu of Frame and Section, the shape tool with its menu of shapes, the tool in
-// use lit, and on a tablet or desktop after a divider the flyouts' buttons. On a phone it is the
+// The tool dock, in the mocks' order: Select with its menu of Select and Hand, Frame with its menu of Frame and
+// Section, Text, the shape tool with its menu of shapes, the pen, and Image, the tool in use lit, then on a tablet or
+// desktop after a divider Undo and the zoom. On a phone it is the
 // tool tray: the tab bar's tool button, showing the tool in use, opens it above the bar, and picking
 // a tool closes it.
 import { type ReactNode, useEffect, useState } from 'react'
@@ -40,8 +40,8 @@ export type ToolTray = ReturnType<typeof useToolTray>
 const TOOLS: { id: Tool; icon: Icon }[] = [
   { id: 'select', icon: CursorIcon },
   { id: 'frame', icon: FrameCornersIcon },
-  { id: 'shape', icon: ShapesIcon },
   { id: 'text', icon: TextTIcon },
+  { id: 'shape', icon: ShapesIcon },
   { id: 'pen', icon: PenNibIcon },
 ]
 /** The action that picks each tool, its name and its key; the shape tool's shape picks its own. */

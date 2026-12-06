@@ -66,15 +66,12 @@ import { useEditSheet } from './sheet-heights.ts'
 const CARD =
   'pop-in absolute z-20 flex flex-col overflow-hidden border border-side-edge bg-side shadow-panel outline-none max-lg:surface-frost'
 /**
- * The card at the stage's end side, EDIT_PANEL_INSET in, only as tall as what it holds, clear of the
- * zoom pill below it, and below 1280 px of Pages over the zoom pill, or of the two over the dock.
+ * The panel docked at the stage's end side, as mocks/06-editor draws it: the stage's full height, its edge towards the
+ * stage, and Snapshot, Share and Export at its top, in the room it keeps above what it holds (`--panel-top`).
  */
-const SIDE_CARD = cn(
-  'end-(--edit-panel-inset) w-(--edit-panel-width) rounded-[1rem]',
-  'max-h-[calc(100%-var(--panel-top)-4.5rem)] sm:max-xl:max-h-[calc(100%-var(--panel-top)-var(--above-corner))]',
-)
+const SIDE_CARD = 'end-0 bottom-0 w-(--edit-panel-width) rounded-none border-0 border-s pt-(--panel-top) shadow-none'
 /** A card in the edit panel's place: at the side, and on a phone across the screen. */
-const PANEL_CARD = cn(CARD, SIDE_CARD, 'max-sm:inset-x-2 max-sm:end-2 max-sm:w-auto max-sm:rounded-[22px]')
+const PANEL_CARD = cn(CARD, 'max-sm:inset-x-2 max-sm:end-2 max-sm:w-auto max-sm:rounded-[22px]')
 /** The card's body, which scrolls: a field scrolled into view stops above the faded edge, past its 28 px. */
 const PANEL_BODY =
   'flex min-h-0 scroll-pb-[28px] flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-4 [&>*]:shrink-0'
@@ -94,14 +91,14 @@ const openerOf = (id: PanelId, opener: Element | null) =>
     : document.querySelector<HTMLElement>(`[data-opens="${id}"]`)
 
 /**
- * The card's place: `top` down the stage but at the bottom as a sheet (`atBottom`), EDIT_PANEL_WIDTH
- * wide and EDIT_PANEL_INSET from the end edge.
+ * The card's place: docked at the side, keeping `top` clear above what it holds, but at the bottom as a sheet
+ * (`atBottom`), EDIT_PANEL_WIDTH wide.
  */
 const cardStyle = (top: number, atBottom: boolean) =>
   ({
     // The panel is no control itself, so it shows no focus ring.
     outline: 'none',
-    ...(atBottom ? {} : { top }),
+    ...(atBottom ? {} : { top: 0 }),
     '--panel-top': `${top}px`,
     '--edit-panel-width': `${EDIT_PANEL_WIDTH}px`,
     '--edit-panel-inset': `${EDIT_PANEL_INSET}px`,
@@ -278,7 +275,9 @@ export function PanelFrame({
         sheet
           ? FRAME_SHEET
           : cn(
+              SIDE_CARD,
               'max-sm:top-auto max-sm:bottom-(--above-tab-bar) max-sm:max-h-[calc(100%-var(--panel-top)-var(--above-tab-bar))]',
+              'max-sm:rounded-[22px] max-sm:border max-sm:pt-0 max-sm:shadow-panel',
               UNDER_TOOL_TRAY,
             ),
       )}

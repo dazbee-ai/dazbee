@@ -148,10 +148,10 @@ export function FrameStepper({
             <span dir="auto" className="max-w-full truncate text-[0.8125rem] font-semibold">
               {frame.name}
             </span>
-            <span className="flex items-center gap-1 font-mono text-[0.625rem] text-muted">
+            <span className="flex items-center gap-1 font-mono text-[0.625rem] whitespace-nowrap text-muted">
               <SizeText size={frame} short />
               <span aria-hidden>·</span>
-              <span>{format(t.editor.layersPanel.place, place)}</span>
+              <span className="shrink-0 whitespace-nowrap">{format(t.editor.layersPanel.place, place)}</span>
             </span>
           </span>
         </button>

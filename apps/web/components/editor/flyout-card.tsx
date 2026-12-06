@@ -24,6 +24,9 @@ import { UNDER_TOOL_TRAY } from './styles.ts'
 
 type Note = { owner: object; text: string } | null
 
+/** The panels laid out wider on a tablet or desktop, for their tabs and tiles. */
+const WIDE_PANELS: readonly Flyout[] = ['assets', 'brand']
+
 /** Lets the open flyout's content set the small grey note in its title row, as Layers does with its page and frame. */
 const FlyoutNote = createContext<(change: (now: Note) => Note) => void>(() => undefined)
 
@@ -100,23 +103,29 @@ export function FlyoutCard({
     }
   }, [flyout, phone, rtl])
 
+  // On a tablet or desktop the panel sits beside the stage, so it comes and goes at once and keeps its place from one
+  // panel to the next: a panel sliding out beside the next would squeeze the stage while it did.
+  const slides = phone
   return (
     <AnimatePresence>
       {flyout && (
         <motion.section
           ref={flyoutEl}
-          key={flyout}
+          key={slides ? flyout : 'docked'}
           id="editor-flyout"
           aria-label={flyoutTitle(flyout)}
-          initial={{ opacity: 0, x: rtl ? 10 : -10 }}
+          initial={slides ? { opacity: 0, x: rtl ? 10 : -10 } : false}
           animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: rtl ? 10 : -10 }}
+          exit={slides ? { opacity: 0, x: rtl ? 10 : -10 } : { opacity: 1, transition: { duration: 0 } }}
           transition={chrome}
           data-testid="flyout"
           className={cn(
             phone
               ? 'absolute inset-x-3 start-3 top-auto bottom-(--above-tab-bar) z-10 flex max-h-[calc(100%-var(--above-tab-bar)-5.5rem)] w-auto flex-col overflow-hidden rounded-[1rem] surface-frost'
-              : 'z-15 flex h-full w-65 shrink-0 flex-col gap-0.5 overflow-hidden border-e border-side-edge bg-side px-2.5 py-3.5 text-text',
+              : cn(
+                  'z-15 flex h-full shrink-0 flex-col gap-0.5 overflow-hidden border-e border-side-edge bg-side px-2.5 py-3.5 text-text',
+                  WIDE_PANELS.includes(flyout) ? 'w-85' : 'w-65',
+                ),
             UNDER_TOOL_TRAY,
           )}
         >

@@ -15,6 +15,8 @@ import {
   saveBlocked,
   savedName,
   versionByline,
+  versionClock,
+  versionDays,
   versionItems,
   versionTime,
   versionTitle,
@@ -208,5 +210,55 @@ describe('whenSaved', () => {
     status.set('Offline')
     expect(await waited).toBe('offline')
     expect(await whenSaved(valueStore('Deleted'))).toBe('notSaving')
+  })
+})
+
+describe('versionDays', () => {
+  const taken = (id: string, at: Date): VersionSummary => ({
+    id,
+    kind: 'named',
+    name: id,
+    description: '',
+    savedBy: 'Ann',
+    takenAt: at.toISOString(),
+  })
+  const now = new Date(2026, 11, 6, 12, 0)
+
+  it('groups the versions newest first under Today, Yesterday, then their dates', () => {
+    const days = versionDays(
+      'en',
+      [
+        taken('older', new Date(2026, 11, 1, 9, 0)),
+        taken('morning', new Date(2026, 11, 6, 10, 2)),
+        taken('evening', new Date(2026, 11, 5, 18, 40)),
+        taken('noon', new Date(2026, 11, 6, 11, 51)),
+        taken('lastYear', new Date(2025, 11, 1, 9, 0)),
+      ],
+      now,
+      words,
+    )
+    expect(days.map((day) => [day.heading, day.versions.map((v) => v.id)])).toEqual([
+      ['Today', ['noon', 'morning']],
+      ['Yesterday', ['evening']],
+      [new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short' }).format(new Date(2026, 11, 1)), ['older']],
+      [
+        new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric' }).format(
+          new Date(2025, 11, 1),
+        ),
+        ['lastYear'],
+      ],
+    ])
+  })
+
+  it('heads the days in the page’s language', () => {
+    const days = versionDays('ar', [taken('a', new Date(2026, 11, 5, 9, 0))], now, ar.editor.versions)
+    expect(days[0]?.heading).toBe('أمس')
+  })
+})
+
+describe('versionClock', () => {
+  it('reads hours and minutes on a 24-hour clock', () => {
+    expect(versionClock('en', new Date(2026, 11, 6, 9, 5).toISOString())).toBe('09:05')
+    expect(versionClock('en', new Date(2026, 11, 6, 18, 40).toISOString())).toBe('18:40')
   })
 })

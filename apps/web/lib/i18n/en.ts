@@ -521,11 +521,7 @@ export const en = {
       notStarted: 'This brief didn’t start. Try again.',
       noWords: 'Write a few words for the brief first.',
       unknown: 'We couldn’t tell whether this brief started. Look for its drafts in a minute before trying again.',
-      notPlaced: 'The drafts are being made, but this design couldn’t take them. They’ll be in the brand’s images.',
-      nearLimit: 'This design is nearly full, so four more drafts may not fit. Start this brief in a new design.',
       close: 'Close brief',
-      /** A picture of a brief Edit brief filled the box with, by its place: 1 to 4. */
-      pictureName: 'Picture {n}',
     },
     /** On an AI frame whose picture didn't come out: what happened, Try again, and what wasn't charged. */
     aiFrames: {
@@ -1113,8 +1109,14 @@ export const en = {
     },
     /** The Versions card: the design's version history, and saving, renaming and deleting a version. */
     versions: {
-      title: 'Version history',
+      title: 'Versions',
       shortTitle: 'Versions',
+      /** The headings of the versions taken today and yesterday; older days are headed by their date. */
+      today: 'Today',
+      yesterday: 'Yesterday',
+      /** The row atop the list for the design as it is now, being edited. */
+      now: 'Now',
+      editing: 'editing',
       /** The save status, as the button that opens the card. */
       open: 'Version history',
       save: 'Save version',
@@ -1172,6 +1174,13 @@ export const en = {
       sameVersion: 'The design is this version already.',
     },
     brandKit: {
+      /** The Brand panel's tabs: the brand's kit, and what this design uses. */
+      tabs: 'What to show',
+      kitTab: 'Brand kit',
+      inDesign: 'In this design',
+      designColors: 'Colours',
+      designFonts: 'Fonts',
+      designEmpty: { title: 'Nothing here yet', line: 'Colours and fonts this design uses will show here.' },
       colors: 'Colours',
       fonts: 'Fonts',
       logo: 'Logo',
@@ -1574,7 +1583,7 @@ export const en = {
       show: 'Show {name}',
       rename: 'Name of {name}',
     },
-    share: { open: 'Share', title: 'Share and export' },
+    share: { open: 'Share', title: 'Share and export', copyLink: 'Copy link', linkCopied: 'Link copied' },
     bridge: {
       fromBoard: 'From board',
       fromTakes: { one: 'From {n} take', other: 'From {n} takes' } as Counted,
@@ -1648,6 +1657,18 @@ export const en = {
       failed: 'Couldn’t save the template: {reason}',
     },
     assetLibrary: {
+      /** The Assets panel's tabs: the brand's images, the bundled graphics and free stock photos. */
+      tabs: 'What to show',
+      graphics: 'Graphics',
+      freePhotos: 'Free photos',
+      graphicsSoon: {
+        title: 'Graphics are on their way',
+        line: 'Icons, stickers and shapes will show here to place on the design.',
+      },
+      freePhotosSoon: {
+        title: 'Free photos are on their way',
+        line: 'Search free stock photos here and add them to the brand’s images.',
+      },
       delete: 'Delete',
       deleteConfirm: 'Delete “{name}” for good? This can’t be undone.',
       keep: 'Keep',

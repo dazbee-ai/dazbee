@@ -8,11 +8,14 @@ import type { ReactNode } from 'react'
 import { MAX_AGENT_REQUEST_ID } from '@dazbee/schema'
 
 import { ConnectAgent, type ConnectWorkspace } from '@/components/settings/connect-agent.tsx'
+import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { getMessages } from '@/lib/i18n/server.ts'
 import { findAgentRequest } from '@/lib/server/agents.ts'
 import { findMe, listBrands } from '@/lib/server/api.ts'
 import { signInForRequest } from '@/lib/server/sign-in.ts'
+
+const WORDMARK = 'dazbee'
 
 export const dynamic = 'force-dynamic'
 
@@ -57,10 +60,14 @@ export default async function ConnectAgentPage({ searchParams }: { searchParams:
   )
 }
 
-/** The page around what it shows: dark, as sign-in is, with what it shows centred. */
+/** The Studio canvas around the request card, following the active theme with the wordmark at top-start. */
 function Page({ children }: { children: ReactNode }) {
   return (
-    <main data-theme="dark" className="grid min-h-dvh place-items-center bg-bg px-4 py-10 text-text sm:px-6">
+    <main className="studio-hero-bg relative grid min-h-dvh place-items-center px-4 py-16 text-text sm:px-6">
+      <div className="absolute start-6 top-6 flex items-center gap-2.5 text-[1.125rem] font-bold tracking-[-0.02em] sm:start-10 sm:top-9">
+        <DazbeeMark size={18} />
+        <span>{WORDMARK}</span>
+      </div>
       {children}
     </main>
   )

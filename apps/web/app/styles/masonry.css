@@ -56,7 +56,7 @@
     --masonry-n: var(--masonry-n4);
   }
 }
-@media (width >= 96rem) {
+@media (width >= 88rem) {
   .masonry {
     --masonry-cols: 5;
     --masonry-h: var(--masonry-h5);

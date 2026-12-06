@@ -22,7 +22,7 @@ export interface PlacedColumn {
  * The column counts the masonry takes, narrowest screen first, as styles/masonry.css switches them,
  * each with how tall a caption row (about 5.3rem, 72 px) is as a share of a column's width there, to
  * tell which column ends highest: about 175 px wide on a phone, 200 to 350 px from 48rem, 300 px from
- * 80rem and 200 to 280 px from 96rem.
+ * 80rem and 200 to 280 px from 88rem.
  */
 export const MASONRY_COLUMNS = [
   { count: 2, captionShare: 0.41 },

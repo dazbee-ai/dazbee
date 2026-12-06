@@ -8,7 +8,7 @@
 // tiles, the usage ring, Settings and the person.
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { BrandSummary, MemberRole, ProjectSummary, WorkspaceSummary } from '@dazbee/schema'
 
@@ -25,8 +25,6 @@ import {
   SidebarCollapseIcon,
   SquaresFourIcon,
 } from '@/components/ui/icons.tsx'
-import { MENU_ITEM } from '@/components/ui/looks.ts'
-import { Popover } from '@/components/ui/popover.tsx'
 import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -35,6 +33,7 @@ import { foldCookie, foldCookieValue, foldPick, SIDEBAR_FOLD_KEY } from '@/lib/s
 import { isNavCurrent, type NavTarget } from '@/lib/sidebar-nav.ts'
 
 import { AccountMenu } from './account-menu.tsx'
+import { SearchDialog } from './search-dialog.tsx'
 import { SidebarBrandSwitcher } from './sidebar-brand-switcher.tsx'
 import { UsageMeter } from './usage-meter.tsx'
 
@@ -131,6 +130,8 @@ export function StudioSidebar({
   const t = useMessages()
   const pathname = usePathname()
   const [folded, setFolded] = useFold(initialFolded, remember)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const searchButtonRef = useRef<HTMLButtonElement>(null)
 
   const brandId = activeBrand?.id
   const settingsBase = workspacePath(workspace.id, 'settings')
@@ -184,153 +185,166 @@ export function StudioSidebar({
   }
 
   return (
-    <nav
-      aria-label={t.library.sidebar.nav}
-      data-testid="studio-sidebar"
-      data-folded={folded || undefined}
-      className={cn(
-        'sticky top-0 z-30 flex h-dvh shrink-0 flex-col overflow-hidden border-e border-side-edge bg-side text-text transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]',
-        folded ? 'w-21' : 'w-62',
-      )}
-    >
-      {folded ? (
-        <div className="flex h-full flex-col items-center gap-1 py-3.5">
-          <button
-            type="button"
-            aria-label={t.library.sidebar.unfold}
-            title={t.library.sidebar.unfold}
-            onClick={() => setFolded(false)}
-            data-testid="sidebar-unfold"
-            className="studio-ghost grid h-11 w-13 shrink-0 cursor-pointer place-items-center rounded-xl"
-          >
-            <DazbeeMark ringed className="h-5.75 w-5.5" />
-          </button>
-          <SidebarBrandSwitcher
-            workspace={workspace}
-            workspaces={workspaces}
-            brands={brands}
-            activeBrand={activeBrand}
-            canAddBrand={canAddBrand}
-            words={words}
-            folded
-          />
-          {navItems.map((item) => (
-            <RailLink key={item.key} item={item} current={isActive(item)} />
-          ))}
-          <div className="flex-1" />
-          <UsageMeter percentUsed={percentUsed} href={usageHref} compact />
-          {brandId && (
-            <Link
-              href={settingsHref}
-              aria-current={settingsCurrent ? 'page' : undefined}
-              data-testid="settings-link"
-              className={cn(RAIL_TILE, settingsCurrent ? 'bg-cur text-text' : 'text-muted')}
-            >
-              <GearSixIcon aria-hidden className="size-5" />
-              {t.library.settings}
-            </Link>
-          )}
-          <AccountMenu
-            {...account}
-            place={{ side: 'right', align: 'end', sideOffset: 8 }}
-            trigger={
-              <button
-                type="button"
-                aria-label={t.account.open}
-                data-testid="account-open"
-                className="mt-1.5 cursor-pointer rounded-full transition-transform duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:scale-105 motion-reduce:transform-none"
-              >
-                <Avatar name={userName} size="lg" />
-              </button>
-            }
-          />
-        </div>
-      ) : (
-        <div className="flex h-full min-h-0 flex-col gap-0.5 px-3 py-3.5">
-          <div className="flex h-11 shrink-0 items-center gap-2.5 ps-2.5">
-            <Link
-              href={brandId ? brandPath(workspace.id, brandId) : workspacePath(workspace.id)}
-              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg"
-            >
-              <DazbeeMark className="h-4.75 w-4.5" />
-              <span className="truncate text-lead font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
-            </Link>
-            <SidebarSearch
-              navItems={navItems}
-              workspaceId={workspace.id}
-              brandId={brandId}
-              projects={projects}
-              brands={brands}
-            />
+    <>
+      <nav
+        aria-label={t.library.sidebar.nav}
+        data-testid="studio-sidebar"
+        data-folded={folded || undefined}
+        className={cn(
+          'sticky top-0 z-30 flex h-dvh shrink-0 flex-col overflow-hidden border-e border-side-edge bg-side text-text transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]',
+          folded ? 'w-21' : 'w-62',
+        )}
+      >
+        {folded ? (
+          <div className="flex h-full flex-col items-center gap-1 py-3.5">
             <button
               type="button"
-              aria-label={t.library.sidebar.fold}
-              title={t.library.sidebar.fold}
-              onClick={() => setFolded(true)}
-              data-testid="sidebar-fold"
-              className={TOP_BUTTON}
+              aria-label={t.library.sidebar.unfold}
+              title={t.library.sidebar.unfold}
+              onClick={() => setFolded(false)}
+              data-testid="sidebar-unfold"
+              className="studio-ghost grid h-11 w-13 shrink-0 cursor-pointer place-items-center rounded-xl"
             >
-              <SidebarCollapseIcon aria-hidden className="size-4.5 rtl:-scale-x-100" />
+              <DazbeeMark ringed className="h-5.75 w-5.5" />
             </button>
-          </div>
-
-          <SidebarBrandSwitcher
-            workspace={workspace}
-            workspaces={workspaces}
-            brands={brands}
-            activeBrand={activeBrand}
-            canAddBrand={canAddBrand}
-            words={words}
-            folded={false}
-          />
-
-          {navItems.map((item) => (
-            <NavLink key={item.key} item={item} current={isActive(item)} />
-          ))}
-
-          {activeBrand && (
-            <ProjectList workspaceId={workspace.id} brand={activeBrand} projects={projects} pathname={pathname} />
-          )}
-
-          <div className="flex-1" />
-
-          <UsageMeter percentUsed={percentUsed} href={usageHref} />
-
-          <div className="flex shrink-0 items-center gap-1">
+            <SidebarBrandSwitcher
+              workspace={workspace}
+              workspaces={workspaces}
+              brands={brands}
+              activeBrand={activeBrand}
+              canAddBrand={canAddBrand}
+              words={words}
+              folded
+            />
+            {navItems.map((item) => (
+              <RailLink key={item.key} item={item} current={isActive(item)} />
+            ))}
+            <div className="flex-1" />
+            <UsageMeter percentUsed={percentUsed} href={usageHref} compact />
+            {brandId && (
+              <Link
+                href={settingsHref}
+                aria-current={settingsCurrent ? 'page' : undefined}
+                data-testid="settings-link"
+                className={cn(RAIL_TILE, settingsCurrent ? 'bg-cur text-text' : 'text-muted')}
+              >
+                <GearSixIcon aria-hidden className="size-5" />
+                {t.library.settings}
+              </Link>
+            )}
             <AccountMenu
               {...account}
-              place={{ side: 'top', align: 'start', sideOffset: 6 }}
+              place={{ side: 'right', align: 'end', sideOffset: 8 }}
               trigger={
                 <button
                   type="button"
                   aria-label={t.account.open}
                   data-testid="account-open"
-                  className="studio-ghost flex h-13 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2 text-start"
+                  className="mt-1.5 cursor-pointer rounded-full transition-transform duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:scale-105 motion-reduce:transform-none"
                 >
-                  <Avatar name={userName} size="md" />
-                  <span className="flex min-w-0 flex-col text-ctl-sm leading-[1.25]">
-                    <span className="truncate font-semibold text-text">{userName}</span>
-                    <span className="truncate text-muted">{t.library.sidebar.roles[role]}</span>
-                  </span>
+                  <Avatar name={userName} size="lg" />
                 </button>
               }
             />
-            <Link
-              href={settingsHref}
-              aria-label={t.account.settings}
-              aria-current={settingsCurrent ? 'page' : undefined}
-              data-testid="settings-link"
-              className={cn(
-                'studio-ghost grid size-11 shrink-0 place-items-center rounded-xl',
-                settingsCurrent ? 'bg-cur text-text' : 'text-muted',
-              )}
-            >
-              <GearSixIcon aria-hidden className="size-4.75" />
-            </Link>
           </div>
-        </div>
-      )}
-    </nav>
+        ) : (
+          <div className="flex h-full min-h-0 flex-col gap-0.5 px-3 py-3.5">
+            <div className="flex h-11 shrink-0 items-center gap-2.5 ps-2.5">
+              <Link
+                href={brandId ? brandPath(workspace.id, brandId) : workspacePath(workspace.id)}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg"
+              >
+                <DazbeeMark className="h-4.75 w-4.5" />
+                <span className="truncate text-lead font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
+              </Link>
+              <button
+                ref={searchButtonRef}
+                type="button"
+                aria-label={t.library.sidebar.search}
+                title={t.library.sidebar.search}
+                data-testid="sidebar-search-open"
+                onClick={() => setSearchOpen(true)}
+                className={TOP_BUTTON}
+              >
+                <MagnifyingGlassIcon aria-hidden className="size-4.5" />
+              </button>
+              <button
+                type="button"
+                aria-label={t.library.sidebar.fold}
+                title={t.library.sidebar.fold}
+                onClick={() => setFolded(true)}
+                data-testid="sidebar-fold"
+                className={TOP_BUTTON}
+              >
+                <SidebarCollapseIcon aria-hidden className="size-4.5 rtl:-scale-x-100" />
+              </button>
+            </div>
+
+            <SidebarBrandSwitcher
+              workspace={workspace}
+              workspaces={workspaces}
+              brands={brands}
+              activeBrand={activeBrand}
+              canAddBrand={canAddBrand}
+              words={words}
+              folded={false}
+            />
+
+            {navItems.map((item) => (
+              <NavLink key={item.key} item={item} current={isActive(item)} />
+            ))}
+
+            {activeBrand && (
+              <ProjectList workspaceId={workspace.id} brand={activeBrand} projects={projects} pathname={pathname} />
+            )}
+
+            <div className="flex-1" />
+
+            <UsageMeter percentUsed={percentUsed} href={usageHref} />
+
+            <div className="flex shrink-0 items-center gap-1">
+              <AccountMenu
+                {...account}
+                place={{ side: 'top', align: 'start', sideOffset: 6 }}
+                trigger={
+                  <button
+                    type="button"
+                    aria-label={t.account.open}
+                    data-testid="account-open"
+                    className="studio-ghost flex h-13 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2 text-start"
+                  >
+                    <Avatar name={userName} size="md" />
+                    <span className="flex min-w-0 flex-col text-ctl-sm leading-[1.25]">
+                      <span className="truncate font-semibold text-text">{userName}</span>
+                      <span className="truncate text-muted">{t.library.sidebar.roles[role]}</span>
+                    </span>
+                  </button>
+                }
+              />
+              <Link
+                href={settingsHref}
+                aria-label={t.account.settings}
+                aria-current={settingsCurrent ? 'page' : undefined}
+                data-testid="settings-link"
+                className={cn(
+                  'studio-ghost grid size-11 shrink-0 place-items-center rounded-xl',
+                  settingsCurrent ? 'bg-cur text-text' : 'text-muted',
+                )}
+              >
+                <GearSixIcon aria-hidden className="size-4.75" />
+              </Link>
+            </div>
+          </div>
+        )}
+      </nav>
+      <SearchDialog
+        workspaceId={workspace.id}
+        activeBrand={activeBrand}
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        returnFocusTo={searchButtonRef.current}
+      />
+    </>
   )
 }
 
@@ -437,99 +451,5 @@ function ProjectList({
         </div>
       )}
     </div>
-  )
-}
-
-/**
- * The search button of the sidebar's top row and the quick jump it opens: the brand's pages, its
- * projects and the workspace's brands, filtered by what is typed.
- */
-function SidebarSearch({
-  navItems,
-  workspaceId,
-  brandId,
-  projects,
-  brands,
-}: {
-  navItems: readonly NavItem[]
-  workspaceId: string
-  brandId: string | undefined
-  projects: readonly ProjectSummary[]
-  brands: readonly BrandSummary[]
-}) {
-  const t = useMessages()
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const links = useMemo(
-    () => [
-      ...navItems.map((item) => ({ id: item.key, label: item.label, href: item.href })),
-      ...(brandId
-        ? [
-            { id: 'designs', label: t.library.designs, href: brandPath(workspaceId, brandId, 'designs') },
-            ...projects.map((p) => ({
-              id: `project-${p.id}`,
-              label: p.name,
-              href: brandPath(workspaceId, brandId, 'projects', p.id),
-            })),
-          ]
-        : []),
-      ...brands.map((b) => ({ id: `brand-${b.id}`, label: b.name, href: brandPath(workspaceId, b.id) })),
-    ],
-    [navItems, brandId, workspaceId, projects, brands, t.library.designs],
-  )
-  const q = query.trim().toLowerCase()
-  const shown = (q ? links.filter((link) => link.label.toLowerCase().includes(q)) : links).slice(0, 8)
-  const close = (next: boolean) => {
-    setOpen(next)
-    if (!next) setQuery('')
-  }
-  return (
-    <Popover
-      open={open}
-      onOpenChange={close}
-      label={t.library.sidebar.search}
-      testId="sidebar-search"
-      className="w-70 p-1.5"
-      trigger={
-        <button
-          type="button"
-          aria-label={t.library.sidebar.search}
-          title={t.library.sidebar.search}
-          className={TOP_BUTTON}
-        >
-          <MagnifyingGlassIcon aria-hidden className="size-4.5" />
-        </button>
-      }
-    >
-      <label className="flex h-9.5 items-center gap-2 rounded-[0.625rem] border border-line bg-field px-2.5 focus-within:border-accent">
-        <MagnifyingGlassIcon aria-hidden className="size-3.75 shrink-0 text-muted" />
-        <input
-          name="sidebar-search"
-          type="search"
-          autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t.library.sidebar.searchPlaceholder}
-          aria-label={t.library.sidebar.search}
-          className="w-full min-w-0 bg-transparent text-body text-text outline-none placeholder:text-muted"
-        />
-      </label>
-      <div className="mt-1.5 flex flex-col gap-0.5">
-        {shown.length === 0 ? (
-          <p className="px-2.5 py-3 text-center text-label text-muted">{t.library.sidebar.noMatches}</p>
-        ) : (
-          shown.map((link) => (
-            <Link
-              key={link.id}
-              href={link.href}
-              onClick={() => close(false)}
-              className={cn(MENU_ITEM, 'justify-start')}
-            >
-              <span className="truncate">{link.label}</span>
-            </Link>
-          ))
-        )}
-      </div>
-    </Popover>
   )
 }

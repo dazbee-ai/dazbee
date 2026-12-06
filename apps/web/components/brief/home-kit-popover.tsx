@@ -226,7 +226,7 @@ export function HomeKitPopover({
 function KitRow({ on, onToggle, children }: { on: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <button type="button" role="checkbox" aria-checked={on} onClick={onToggle} className={KIT_ROW}>
-      <Tick on={on} />
+      <Tick on={on} look="ink" />
       {children}
     </button>
   )

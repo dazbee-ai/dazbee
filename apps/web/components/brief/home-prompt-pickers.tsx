@@ -5,7 +5,7 @@
 // (Drafts, or one of the brand's projects, or a new one), and the round's one size (or a custom one).
 import { useState } from 'react'
 
-import { type DesignCover, isAiSize, type ProjectSummary, SIZE_LIMITS } from '@dazbee/schema'
+import { type DesignCover, type ProjectSummary, SIZE_LIMITS } from '@dazbee/schema'
 
 import { Button, buttonStyles } from '@/components/ui/button.tsx'
 import { Field } from '@/components/ui/field.tsx'
@@ -24,11 +24,12 @@ import {
 import { MENU_DIVIDER, MENU_HEADING, MENU_ITEM, MENU_ITEM_ON } from '@/components/ui/looks.ts'
 import { Menu, MenuDivider, MenuHeading, MenuItem } from '@/components/ui/menu.tsx'
 import { Popover } from '@/components/ui/popover.tsx'
-import { STUDIO_FORMATS, type StudioFormatId } from '@/lib/brief.ts'
+import { customAiSize, sizeText, STUDIO_FORMATS, type StudioFormatId } from '@/lib/brief.ts'
 import { cn } from '@/lib/cn.ts'
 import { designPictureSrc } from '@/lib/design-picture.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+import { rovingIndex } from '@/lib/roving-index.ts'
 
 export interface HomeReferenceDesign {
   id: string
@@ -234,7 +235,7 @@ export function HomeSizePopover({
 
   const buttonLabel = format(s.sizeLabel, {
     name: s.formats[formatId],
-    dims: formatId === 'print' ? s.printMeta : `${size.width}×${size.height}`,
+    dims: formatId === 'print' ? s.printMeta : sizeText(size.width, size.height),
   })
 
   const close = () => {
@@ -244,22 +245,13 @@ export function HomeSizePopover({
   }
 
   const applyCustom = () => {
-    const width = Number.parseInt(customW, 10)
-    const height = Number.parseInt(customH, 10)
-    const valid =
-      Number.isInteger(width) &&
-      Number.isInteger(height) &&
-      width >= SIZE_LIMITS.minSide &&
-      height >= SIZE_LIMITS.minSide &&
-      width <= SIZE_LIMITS.maxSide &&
-      height <= SIZE_LIMITS.maxSide &&
-      isAiSize({ width, height })
-    if (!valid) {
+    const custom = customAiSize(customW, customH)
+    if (!custom) {
       setSizeError(s.badAiSize)
       return
     }
     close()
-    onApplyCustom({ width, height })
+    onApplyCustom(custom)
   }
 
   return (
@@ -279,43 +271,75 @@ export function HomeSizePopover({
       }
     >
       <p className={MENU_HEADING}>{s.sizeHeading}</p>
-      {STUDIO_FORMATS.map((preset) => {
-        const picked = formatId === preset.id
-        return (
-          <button
-            key={preset.id}
-            type="button"
-            aria-pressed={picked}
-            data-testid={`home-size-${preset.id}`}
-            onClick={() => {
-              onSelectPreset(preset.id)
-              setCustomW(String(preset.width))
-              setCustomH(String(preset.height))
-              close()
-            }}
-            className={PICKER_ROW}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-text',
-                picked && 'bg-accent-solid text-on-accent',
-              )}
+      {/* The arrows, Home and End move the focus along the sizes and Custom size, as in a menu. */}
+      <div
+        role="group"
+        aria-label={s.sizeHeading}
+        className="flex flex-col gap-0.5"
+        onKeyDown={(event) => {
+          const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-size-row]')]
+          const to = rovingIndex(rows.indexOf(event.target as HTMLElement), rows.length, event.key)
+          if (to === null) return
+          event.preventDefault()
+          rows[to]?.focus()
+        }}
+      >
+        {STUDIO_FORMATS.map((preset) => {
+          const picked = formatId === preset.id
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              aria-pressed={picked}
+              data-size-row
+              data-testid={`home-size-${preset.id}`}
+              // The popover opens with the focus on the picked size.
+              autoFocus={picked}
+              onClick={() => {
+                onSelectPreset(preset.id)
+                setCustomW(String(preset.width))
+                setCustomH(String(preset.height))
+                close()
+              }}
+              className={PICKER_ROW}
             >
-              {picked && <CheckIcon className="size-2.5" weight="bold" />}
-            </span>
-            <span className="min-w-0 flex-1 truncate">{s.formats[preset.id]}</span>
-            <span className="font-mono text-micro text-muted tabular-nums">
-              {preset.id === 'print' ? s.printMeta : `${preset.width}×${preset.height}`}
-            </span>
+              <span
+                aria-hidden
+                className={cn(
+                  'grid size-4.5 shrink-0 place-items-center rounded-full border-[1.5px] border-text',
+                  picked && 'bg-accent-solid text-on-accent',
+                )}
+              >
+                {picked && <CheckIcon className="size-2.5" weight="bold" />}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{s.formats[preset.id]}</span>
+              <span className="font-mono text-micro text-muted tabular-nums">
+                {preset.id === 'print' ? s.printMeta : sizeText(preset.width, preset.height)}
+              </span>
+            </button>
+          )
+        })}
+        <div role="separator" className={MENU_DIVIDER} />
+        {!customOpen && (
+          <button
+            type="button"
+            data-size-row
+            autoFocus={formatId === 'custom'}
+            onClick={() => setCustomOpen(true)}
+            className={cn(PICKER_ROW, 'text-muted')}
+          >
+            <PlusIcon className="size-3.5 shrink-0" aria-hidden />
+            <span>{s.customSize}</span>
           </button>
-        )
-      })}
-      <div role="separator" className={MENU_DIVIDER} />
-      {customOpen ? (
-        <form
+        )}
+      </div>
+      {/* Not a form: in React's tree the popover sits inside the brief's form, which a submit here
+          would reach and start a round. Enter in a field applies the size. */}
+      {customOpen && (
+        <div
           className="flex flex-col gap-2 px-1.5 py-1"
-          onSubmit={(event) => {
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
             event.preventDefault()
             applyCustom()
           }}
@@ -346,15 +370,10 @@ export function HomeSizePopover({
             />
           </div>
           {sizeError && <p className="text-label text-danger">{sizeError}</p>}
-          <Button type="submit" variant="primary" size="sm" className="w-full">
+          <Button variant="primary" size="sm" className="w-full" onClick={applyCustom}>
             {s.applySize}
           </Button>
-        </form>
-      ) : (
-        <button type="button" onClick={() => setCustomOpen(true)} className={cn(PICKER_ROW, 'text-muted')}>
-          <PlusIcon className="size-3.5 shrink-0" aria-hidden />
-          <span>{s.customSize}</span>
-        </button>
+        </div>
       )}
     </Popover>
   )

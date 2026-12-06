@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
-interface RulerGeometry {
+export interface RulerGeometry {
   hostW: number
   hostH: number
   boxLeft: number
@@ -25,32 +25,62 @@ interface RulerGeometry {
 const X_TICKS = 'M0.5 6v14M10.5 15v5M20.5 15v5M30.5 15v5M40.5 15v5M50.5 12v8M60.5 15v5M70.5 15v5M80.5 15v5M90.5 15v5'
 const Y_TICKS = 'M6 0.5h14M15 10.5h5M15 20.5h5M15 30.5h5M15 40.5h5M12 50.5h8M15 60.5h5M15 70.5h5M15 80.5h5M15 90.5h5'
 
+/** The prompt box the rulers measure. */
+const PROMPT_BOX = '#studio-prompt-frame'
+
+/**
+ * Where the prompt box sits in `host`, in whole screen px, and the screen px per mock px that the
+ * root's `fontSize` (16 mock px) gives; null while the host holds no prompt box.
+ */
+export function rulerGeometry(
+  host: Pick<Element, 'getBoundingClientRect' | 'querySelector'>,
+  fontSize: number,
+): RulerGeometry | null {
+  const box = host.querySelector(PROMPT_BOX)
+  if (!box) return null
+  const hr = host.getBoundingClientRect()
+  const br = box.getBoundingClientRect()
+  return {
+    hostW: Math.round(hr.width),
+    hostH: Math.round(hr.height),
+    boxLeft: Math.round(br.left - hr.left),
+    boxTop: Math.round(br.top - hr.top),
+    boxW: Math.round(br.width),
+    boxH: Math.round(br.height),
+    scale: fontSize / 16 || 1,
+  }
+}
+
 export function HomeRulers({ hostRef }: { hostRef: RefObject<HTMLDivElement | null> }) {
   const hug = useMessages().home.studio.hugSize
   const [geo, setGeo] = useState<RulerGeometry | null>(null)
 
+  // The prompt box may not be in the host yet as this first runs, or may come and go: each change
+  // to the host's size or children measures again, finding the box afresh.
   useLayoutEffect(() => {
-    const host = hostRef.current
-    const box = document.getElementById('studio-prompt-frame')
-    if (!host || !box) return
-    const measure = () => {
-      const hr = host.getBoundingClientRect()
-      const br = box.getBoundingClientRect()
-      setGeo({
-        hostW: Math.round(hr.width),
-        hostH: Math.round(hr.height),
-        boxLeft: Math.round(br.left - hr.left),
-        boxTop: Math.round(br.top - hr.top),
-        boxW: Math.round(br.width),
-        boxH: Math.round(br.height),
-        scale: Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1,
-      })
+    const root = hostRef.current
+    if (!root) return
+    const host: HTMLDivElement = root
+    let watched: Element | null = null
+    const resize = new ResizeObserver(measure)
+    function measure() {
+      const next = rulerGeometry(host, Number.parseFloat(getComputedStyle(document.documentElement).fontSize))
+      const box = host.querySelector(PROMPT_BOX)
+      if (box && box !== watched) {
+        if (watched) resize.unobserve(watched)
+        resize.observe(box)
+        watched = box
+      }
+      setGeo((prev) => (sameGeometry(prev, next) ? prev : next))
     }
+    const children = new MutationObserver(measure)
+    resize.observe(host)
+    children.observe(host, { childList: true, subtree: true })
     measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(host)
-    observer.observe(box)
-    return () => observer.disconnect()
+    return () => {
+      resize.disconnect()
+      children.disconnect()
+    }
   }, [hostRef])
 
   if (!geo || geo.hostW < 640) return null
@@ -174,4 +204,10 @@ function ticks(origin: number, length: number, step: number): number[] {
   const last = Math.ceil((length - origin) / step) * 100
   for (let v = first; v <= last; v += 100) out.push(v)
   return out
+}
+
+/** Whether two measures are the same, so a measure that changed nothing draws nothing again. */
+function sameGeometry(a: RulerGeometry | null, b: RulerGeometry | null): boolean {
+  if (!a || !b) return a === b
+  return (Object.keys(a) as (keyof RulerGeometry)[]).every((key) => a[key] === b[key])
 }

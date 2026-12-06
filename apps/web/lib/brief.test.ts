@@ -9,6 +9,7 @@ import { en } from '@/lib/i18n/en.ts'
 import {
   briefDesign,
   briefFromForm,
+  customAiSize,
   designName,
   refusalKey,
   refusedWords,
@@ -178,6 +179,20 @@ describe('STUDIO_FORMATS and refusalKey', () => {
     expect(refusalKey('stopped')).toBe('paused')
     expect(refusalKey('not-allowed')).toBe('notAllowed')
     expect(refusalKey(null)).toBe('notStarted')
+  })
+})
+
+describe('customAiSize', () => {
+  it('takes whole sizes a round can make', () => {
+    expect(customAiSize('1200', ' 900 ')).toEqual({ width: 1200, height: 900 })
+  })
+
+  it('refuses sizes out of the limits, past 3:1, not whole, or not numbers', () => {
+    expect(customAiSize('10', '10')).toBeNull()
+    expect(customAiSize('9000', '9000')).toBeNull()
+    expect(customAiSize('728', '90')).toBeNull()
+    expect(customAiSize('1080.5', '1080')).toBeNull()
+    expect(customAiSize('', '1080')).toBeNull()
   })
 })
 

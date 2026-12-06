@@ -69,6 +69,7 @@ export function StudioHome({
         onClose={() => setNewProjectOpen(false)}
         workspaceId={workspaceId}
         brandId={brandId}
+        stay
         onCreated={(created) => {
           setProjects((prev) => [created, ...prev])
           setSelectedProjectId(created.id)

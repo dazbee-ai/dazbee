@@ -312,7 +312,6 @@ export function PromptFrame({
                     </Chip>
                   }
                   line={s.mode.fastExplain}
-                  lands={lands}
                 />
                 <ModeLine
                   chip={
@@ -321,8 +320,8 @@ export function PromptFrame({
                     </Chip>
                   }
                   line={s.mode.preciseExplain}
-                  lands={lands}
                 />
+                <p className="border-t border-line pt-2.5 text-label text-muted">{lands}</p>
               </Popover>
             </div>
 
@@ -355,15 +354,12 @@ export function PromptFrame({
   )
 }
 
-/** One mode's chip and what it does, and where the takes land. */
-function ModeLine({ chip, line, lands }: { chip: ReactNode; line: string; lands: string }) {
+/** One mode's chip and what it does. */
+function ModeLine({ chip, line }: { chip: ReactNode; line: string }) {
   return (
     <div className="flex items-start gap-2.5">
       {chip}
-      <span className="flex min-w-0 flex-col gap-0.5 leading-[1.35]">
-        <span>{line}</span>
-        <span className="font-mono text-micro text-muted">{lands}</span>
-      </span>
+      <span className="leading-[1.35]">{line}</span>
     </div>
   )
 }

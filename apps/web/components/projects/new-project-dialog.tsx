@@ -22,12 +22,15 @@ export function NewProjectDialog({
   workspaceId,
   brandId,
   onCreated,
+  stay = false,
 }: {
   open: boolean
   onClose: () => void
   workspaceId: string
   brandId: string
   onCreated?: (project: ProjectSummary) => void
+  /** Whether making the project keeps the page open, as Home does, rather than opening the project. */
+  stay?: boolean
 }) {
   const t = useMessages()
   const d = t.projects.dialog
@@ -106,7 +109,8 @@ export function NewProjectDialog({
       setRefIds([])
       onCreated?.(created)
       onClose()
-      router.push(projectPath(workspaceId, brandId, created.id))
+      if (!stay) router.push(projectPath(workspaceId, brandId, created.id))
+      // The sidebar's project list is drawn on the server.
       router.refresh()
     } catch {
       setError(d.failed)

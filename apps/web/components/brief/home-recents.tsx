@@ -12,7 +12,7 @@ import { BoardCollage } from '@/components/projects/board-collage.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { EmptyState, NoMatch } from '@/components/ui/empty-state.tsx'
 import { Field } from '@/components/ui/field.tsx'
-import { ArrowsVerticalIcon, MagnifyingGlassIcon, XIcon } from '@/components/ui/icons.tsx'
+import { MagnifyingGlassIcon, SortListIcon, XIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Pill } from '@/components/ui/pill.tsx'
 import { boardPath, brandPath } from '@/lib/brand-routes.ts'
@@ -85,10 +85,7 @@ export function HomeRecents({
   }, [items, tab, query, sort, locale])
 
   return (
-    <section
-      aria-labelledby="home-recents-heading"
-      className="mx-auto mt-10 flex w-full max-w-280 flex-col gap-3.5 lg:mt-21"
-    >
+    <section aria-labelledby="home-recents-heading" className="mt-10 flex w-full flex-col gap-3.5 lg:mt-21">
       <div className="flex flex-wrap items-center gap-1">
         <h2 id="home-recents-heading" className="me-2 text-[1.25rem] font-medium tracking-[-0.02em]">
           {r.title}
@@ -149,7 +146,7 @@ export function HomeRecents({
           className="size-11"
           onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
         >
-          <ArrowsVerticalIcon className="size-4.5" aria-hidden />
+          <SortListIcon className="size-4.5" aria-hidden />
         </Button>
       </div>
 

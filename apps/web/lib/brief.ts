@@ -5,8 +5,10 @@ import {
   type AiMode,
   blankDesign,
   type DesignInput,
+  isAiSize,
   type KitPicks,
   MAX_REFERENCES,
+  SIZE_LIMITS,
   SIZE_PRESETS,
   type SizePreset,
   type StartRound,
@@ -38,6 +40,16 @@ export type StudioFormatId = (typeof STUDIO_FORMATS)[number]['id']
 
 /** A size as the mocks write it: `1080×1350`. */
 export const sizeText = (width: number, height: number) => `${width}×${height}`
+
+/**
+ * The custom size typed as `width` and `height`, or null when it isn't whole numbers of px a round
+ * can make: each side within the size limits, and the shape within the AI's 1:3 to 3:1.
+ */
+export function customAiSize(width: string, height: string): { width: number; height: number } | null {
+  const size = { width: Number(width.trim()), height: Number(height.trim()) }
+  const side = (n: number) => Number.isInteger(n) && n >= SIZE_LIMITS.minSide && n <= SIZE_LIMITS.maxSide
+  return side(size.width) && side(size.height) && isAiSize(size) ? size : null
+}
 
 /** The Home size a design of `width` × `height` is made in, or null when it is none of them. */
 export function studioFormatOf(width: number, height: number): StudioFormatId | null {

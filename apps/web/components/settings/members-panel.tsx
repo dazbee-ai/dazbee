@@ -18,7 +18,7 @@ import {
   type WorkspaceMember,
 } from '@dazbee/schema'
 
-import { changeBrands, changeRole, handOver, remove } from '@/app/w/[workspaceId]/(workspace)/settings/actions.ts'
+import { changeBrands, changeRole, handOver, remove } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { CaretDownIcon, CheckIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuRadio, MenuRadios } from '@/components/ui/menu.tsx'

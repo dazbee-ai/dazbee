@@ -10,7 +10,7 @@ import { useId, useRef, useState, useTransition } from 'react'
 
 import type { AccountDeletion } from '@dazbee/schema'
 
-import { deleteMyAccount } from '@/app/w/[workspaceId]/(workspace)/settings/actions.ts'
+import { deleteMyAccount } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'

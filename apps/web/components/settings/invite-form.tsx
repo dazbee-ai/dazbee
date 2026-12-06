@@ -7,7 +7,7 @@ import { startTransition, useActionState, useState, useSyncExternalStore } from 
 
 import { type BrandSummary, INVITE_ROLES, type InviteRole } from '@dazbee/schema'
 
-import { invite, type InviteAnswer } from '@/app/w/[workspaceId]/(workspace)/settings/actions.ts'
+import { invite, type InviteAnswer } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { CheckIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'

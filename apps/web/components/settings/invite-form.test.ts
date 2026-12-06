@@ -6,7 +6,7 @@ import { I18nProvider } from '@/lib/i18n/client.tsx'
 
 import { InviteForm } from './invite-form.tsx'
 
-vi.mock('@/app/w/[workspaceId]/(workspace)/settings/actions.ts', () => ({ invite: vi.fn() }))
+vi.mock('@/app/w/[workspaceId]/(account)/settings/actions.ts', () => ({ invite: vi.fn() }))
 
 /** The Invite form's markup in English, as the page sends it before its scripts load. */
 const html = () =>

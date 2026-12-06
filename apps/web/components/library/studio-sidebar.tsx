@@ -32,6 +32,7 @@ import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { type BrandWords, format } from '@/lib/i18n/index.ts'
 import { foldCookie, foldCookieValue, foldPick, SIDEBAR_FOLD_KEY } from '@/lib/sidebar-fold.ts'
+import { isNavCurrent, type NavTarget } from '@/lib/sidebar-nav.ts'
 
 import { AccountMenu } from './account-menu.tsx'
 import { SidebarBrandSwitcher } from './sidebar-brand-switcher.tsx'
@@ -57,13 +58,10 @@ export interface StudioSidebarProps {
 }
 
 /** A page the sidebar links to. */
-interface NavItem {
+interface NavItem extends NavTarget {
   key: string
-  href: string
   label: string
   icon: Icon
-  /** It is the current page only on its own address, not on the pages under it. */
-  exact: boolean
 }
 
 /** A quiet button of the sidebar's top row: 40 × 44, muted, lit on hover. */
@@ -153,15 +151,14 @@ export function StudioSidebar({
       exact: !path,
     })
     return [
-      page('home', t.library.home, HouseIcon),
+      { ...page('home', t.library.home, HouseIcon), also: [brandPath(workspace.id, brandId, 'designs')] },
       page('projects', t.library.projects, FolderIcon, 'projects'),
       page('templates', t.library.templates, SquaresFourIcon, 'templates'),
       page('kit', t.home.brandKit, PaletteIcon, 'kit'),
     ]
   }, [brandId, workspace.id, words.title, settingsBase, t])
 
-  const isActive = ({ href, exact }: NavItem) =>
-    exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
+  const isActive = (item: NavItem) => isNavCurrent(pathname, item)
   // Settings in the nav (no brand open) is the page the gear opens too, so the gear says so once.
   const settingsCurrent = pathname.startsWith(settingsBase)
   const account = {
@@ -417,7 +414,9 @@ function ProjectList({
                     )}
                   />
                 </span>
-                <span className="min-w-0 flex-1 truncate">{project.name}</span>
+                <span title={project.name} className="min-w-0 flex-1 truncate">
+                  {project.name}
+                </span>
                 <span className="font-mono text-label font-normal text-muted tabular-nums">{project.designCount}</span>
               </Link>
             )

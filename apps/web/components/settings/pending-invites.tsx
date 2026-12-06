@@ -11,7 +11,7 @@ import { type ReactNode, useState, useTransition } from 'react'
 
 import type { BrandSummary, Invite } from '@dazbee/schema'
 
-import { resend, revoke } from '@/app/w/[workspaceId]/(workspace)/settings/actions.ts'
+import { resend, revoke } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'

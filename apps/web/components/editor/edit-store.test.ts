@@ -22,7 +22,7 @@ const focusAt = (inPanel: boolean) => ({ inPanel, toStage: vi.fn(), toSwitcher: 
 
 describe('isPanel', () => {
   it('lets the font chooser and the design’s cards take the edit panel’s place', () => {
-    const cards = ['pages', 'versions', 'addFrame', 'addSize', 'findReplace']
+    const cards = ['addFrame', 'addSize', 'findReplace']
     expect(['font', ...cards].every(isPanel)).toBe(true)
   })
 
@@ -54,21 +54,15 @@ describe('isPanel', () => {
 })
 
 describe('isSheet', () => {
-  it('opens Pages and Versions above the phone’s tab bar, and every other edit panel and the full menu as a sheet', () => {
-    expect(['pages', 'versions'].map(isSheet)).toEqual([false, false])
+  it('opens every edit panel and the full menu as a sheet', () => {
     expect(['findReplace', 'addSize', 'font', 'more'].map(isSheet)).toEqual([true, true, true, true])
     expect([null, 'share'].map(isSheet)).toEqual([false, false])
   })
 })
 
 describe('closesWithSelection', () => {
-  it('keeps Pages, Versions, Add a frame and Find and replace open as the selection goes, and closes the rest', () => {
-    expect(['pages', 'versions', 'addFrame', 'findReplace'].map(closesWithSelection)).toEqual([
-      false,
-      false,
-      false,
-      false,
-    ])
+  it('keeps Add a frame and Find and replace open as the selection goes, and closes the rest', () => {
+    expect(['addFrame', 'findReplace'].map(closesWithSelection)).toEqual([false, false])
     expect(['frame-more', 'addSize', 'font', 'more'].map(closesWithSelection)).toEqual([true, true, true, true])
   })
 })
@@ -76,13 +70,7 @@ describe('closesWithSelection', () => {
 describe('keptBySelecting', () => {
   it('keeps only Find and replace open as layers are selected, since it selects what it finds', () => {
     expect(keptBySelecting('findReplace')).toBe(true)
-    expect(['pages', 'addFrame', 'font', 'more', null].map(keptBySelecting)).toEqual([
-      false,
-      false,
-      false,
-      false,
-      false,
-    ])
+    expect(['addFrame', 'font', 'more', null].map(keptBySelecting)).toEqual([false, false, false, false])
   })
 })
 
@@ -104,7 +92,7 @@ describe('selectionPanelShows', () => {
   })
 
   it('gives its place to the font chooser or a design card while one is open, and floats a pop-up or Share over it', () => {
-    expect(['font', 'pages', 'findReplace'].map((open) => selectionPanelShows(open, true))).toEqual([
+    expect(['font', 'addFrame', 'findReplace'].map((open) => selectionPanelShows(open, true))).toEqual([
       false,
       false,
       false,
@@ -185,9 +173,9 @@ describe('newSelection', () => {
     setOpen('findReplace')
     newSelection(true)
     expect(editState().open).toBe('findReplace')
-    setOpen('pages')
+    setOpen('addFrame')
     newSelection(false)
-    expect(editState().open).toBe('pages')
+    expect(editState().open).toBe('addFrame')
     setOpen(null)
   })
 })

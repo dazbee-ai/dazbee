@@ -380,6 +380,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
             frameId={frameId}
             frame={frame}
             steps={canStep(frameIds)}
+            place={{ n: frameIds.indexOf(frameId) + 1, total: frameIds.length }}
             picked={picked === frameId}
             renaming={renaming === frameId}
             dropInto={drop?.id === frameId}

@@ -5,16 +5,18 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
-import { brandPath } from '@/lib/brand-routes.ts'
+import { boardPath, brandPath } from '@/lib/brand-routes.ts'
 import {
   createDesign,
   deleteDesign,
   deleteTemplate,
   duplicateDesign,
+  findDesign,
   renameDesign,
   renameTemplate,
   startFromTemplate,
 } from '@/lib/server/api.ts'
+import { listBoards, openProjectBoard, snapshotDesignToBoard, updateDesign } from '@/lib/server/projects.ts'
 
 /** The name a rename form sends, trimmed to what the API takes. */
 const nameOf = (form: FormData) =>
@@ -67,4 +69,48 @@ export async function createProjectDesignAction(
   const design = await createDesign(workspaceId, brandId, defaultName, undefined, projectId)
   changed(workspaceId, brandId)
   redirect(brandPath(workspaceId, brandId, 'designs', design.id))
+}
+
+/** Creates a blank Draft design and opens it in the editor. */
+export async function startDesignAction(workspaceId: string, brandId: string, name: string) {
+  const design = await createDesign(workspaceId, brandId, name)
+  changed(workspaceId, brandId)
+  redirect(brandPath(workspaceId, brandId, 'designs', design.id))
+}
+
+/** Moves a design into a project, or out to Drafts with null. */
+export async function moveDesignAction(
+  workspaceId: string,
+  brandId: string,
+  designId: string,
+  projectId: string | null,
+) {
+  await updateDesign(workspaceId, brandId, designId, { projectId })
+  changed(workspaceId, brandId)
+}
+
+/**
+ * Snapshots a design's cover frame onto the board of the project it is in now: updating the take it
+ * last put there, in its section, or as a new section titled `sectionTitle`. Gives back the board's
+ * address.
+ */
+export async function snapshotDesignAction(
+  workspaceId: string,
+  brandId: string,
+  designId: string,
+  how: { update: boolean; sectionTitle: string },
+) {
+  const found = await findDesign(workspaceId, brandId, designId)
+  const projectId = found?.design.projectId
+  if (!projectId) throw new Error('This design is not in a project')
+  const [listed] = await listBoards(workspaceId, brandId, { projectId })
+  const boardId = listed?.id ?? (await openProjectBoard(workspaceId, brandId, projectId))?.id
+  if (!boardId) throw new Error('This project has no board')
+  await snapshotDesignToBoard(workspaceId, brandId, boardId, {
+    designId,
+    sectionTitle: how.sectionTitle,
+    ...(how.update && { update: true as const }),
+  })
+  changed(workspaceId, brandId)
+  return boardPath(workspaceId, brandId, boardId)
 }

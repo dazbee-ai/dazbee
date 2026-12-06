@@ -11,7 +11,8 @@ import type { EditorAi } from './arrivals.ts'
 import { type EditorLayeringFinish, editorLayeringFinish } from './layering-finish.ts'
 import type { FramePieces, PieceMatcher } from './piece-matcher.ts'
 import type { FakeAi } from './test-ai.ts'
-import { BRIEF, pollAll, settle, type Tab, tabOn } from './test-arrivals.ts'
+import { pollAll, settle, type Tab, tabOn } from './test-arrivals.ts'
+import { startRound, startSizes } from './test-round.ts'
 
 /** A split layer's file that is no picture: a finish that reads it fails. */
 export const NO_PICTURE = new Uint8Array([1, 2, 3])
@@ -187,6 +188,7 @@ export async function finishing(
     ai: finishAi ?? ai,
     ck,
     holder: `${token}-holder`,
+    shown: tab.shown,
     read: tab.arrivals.read,
     onRead: tab.arrivals.onRead,
     after: (_ms, run) => {
@@ -202,6 +204,8 @@ export async function finishing(
     readyFonts: tab.editor.modules.resources.loadUses,
     fitText: tab.editor.modules.typing.fitText,
     arrive: arrive ?? tab.arrivals.land,
+    arriveTracked: arrive ?? tab.arrivals.landTracked,
+    started: tab.arrivals.started,
     poll: tab.arrivals.poll,
     signal: stop.signal,
   })
@@ -218,7 +222,7 @@ export async function settleAll(...tabs: { tab: Tab; finish: EditorLayeringFinis
 
 /** A brief whose Draft 1 shows picture `pic1`, made editable as job2. */
 export async function madeEditable(ai: FakeAi, first: { tab: Tab; finish: EditorLayeringFinish }, ...others: Tab[]) {
-  await first.tab.arrivals.startBrief(BRIEF)
+  await startRound(first.tab, ai)
   await settleAll(first)
   ai.make('job1', 0, 'pic1')
   await pollAll(first.tab, ...others)
@@ -230,11 +234,11 @@ export async function madeEditable(ai: FakeAi, first: { tab: Tab; finish: Editor
  * 1200 × 628), both made editable as job3.
  */
 export async function sizesMadeEditable(ai: FakeAi, first: { tab: Tab; finish: EditorLayeringFinish }) {
-  await first.tab.arrivals.startBrief(BRIEF)
+  await startRound(first.tab, ai)
   await settleAll(first)
   ai.make('job1', 0, 'pic1')
   await pollAll(first.tab)
-  await first.tab.arrivals.otherSizes({ frameId: 'ann-1', sizes: SIZES, title: 'Draft 1 sizes' })
+  await startSizes(first.tab, ai, 'ann-1', SIZES, 'Draft 1 sizes')
   await settleAll(first)
   ai.makeCall('job2', 0, 'tall')
   ai.makeCall('job2', 1, 'wide')

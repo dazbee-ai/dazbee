@@ -90,6 +90,7 @@ export const en = {
     snapshotSent: 'Snapshot sent to the board.',
     snapshotNeedProject: 'Move into a project first to snapshot.',
     snapshotFailed: 'Could not send snapshot.',
+    moveFailed: 'Could not move it. Try again.',
     shapes: { square: 'Square', portrait: 'Portrait', story: 'Story', landscape: 'Landscape' },
     noShape: { title: 'No designs in this shape yet', line: 'Pick another shape, or All.' },
     scopes: { all: 'All', brand: 'This brand', workspace: 'Every brand' },
@@ -110,6 +111,66 @@ export const en = {
       action: 'Edit kit',
     },
     useTemplate: 'Use {name}',
+    /** The Library pages' Sort menu. */
+    sort: { label: 'Sort', latest: 'Latest first', name: 'Name' },
+    brandCount: { one: '{n} brand', other: '{n} brands' } as Counted,
+    /** Under a brand's card: its designs and projects. */
+    brandStats: '{designs} · {projects}',
+    /** A brand card with nothing made yet. */
+    brandNothingMade: 'Nothing made yet',
+    makeFirstAd: 'Make the first ad',
+    newBrandLine: 'From a website or a name',
+    /** The Designs page with no designs at all, and with a filter that holds none. */
+    designsEmpty: {
+      title: 'Nothing made yet',
+      line: 'Designs show here once you make one, or once a take on a board is made editable.',
+      action: 'Start from scratch',
+      secondary: 'Go to projects',
+    },
+    noMatch: {
+      shapeIn: 'No {shape} designs in {project}',
+      shape: 'No {shape} designs yet',
+      project: 'No designs in {project}',
+      line: 'Try another size, or look in every project.',
+      allSizes: 'Show all sizes',
+      templates: 'No {shape} templates yet',
+    },
+    templateCount: { one: '{n} template', other: '{n} templates' } as Counted,
+    templatesScope: 'Templates for',
+    /** The line under the templates, and the page with none for this brand. */
+    templatesHint: 'Templates are saved from the editor: open a design and pick Save as template from Share.',
+    templatesEmpty: {
+      title: 'Keep a design to reuse',
+      line: 'Open any design and pick Save as template from its menu. It shows here for {brand}.',
+      action: 'Open designs',
+      secondary: 'See every brand’s templates',
+      where: 'Where to find it',
+      export: 'Export',
+      saveAsTemplate: 'Save as template',
+    },
+    /** Snapshot to board from a design's ⋯ menu: its cover frame onto its project's board. */
+    snapshot: {
+      update: 'Update in its section',
+      newSection: 'New section',
+      sectionTitle: 'Snapshots',
+      moveFirst: 'Move into a project first',
+      openBoard: 'Open board',
+    },
+    /** The Brand kit page's own words; the kit's form shares the editor's (editor.brandKit). */
+    kitPage: {
+      readSite: 'Read from website',
+      siteLabel: 'The brand’s website',
+      sitePlaceholder: 'harbourcoffee.com',
+      readLine: 'Fills the logo, colours and fonts again from the site.',
+      read: 'Read',
+      reading: 'Reading…',
+      readFailed: 'Couldn’t read it: {reason}',
+      empty: {
+        title: 'Set up how {brand} looks',
+        line: 'Read the logo, colours and fonts from the website in a minute, or add them by hand below.',
+        secondary: 'Add by hand',
+      },
+    },
     /** A Reviewer's pages, which show the brand's work and nothing that changes it. */
     review: {
       home: {
@@ -489,12 +550,11 @@ export const en = {
     status: 'Connection',
     layers: 'Layers',
     assets: 'Assets',
-    ai: 'AI',
+    image: 'Image',
     brand: 'Brand',
     closePanel: 'Close panel',
     layersEmpty: 'Layers of this page will show here.',
     assetsEmpty: 'Uploaded images will show here.',
-    aiEmpty: { title: 'Still building this', line: 'Drafts, rewrites and new sizes are on the way.' },
     /** The brief box above the dock: a few words, pictures, one size and a mode become four drafts on the page. */
     brief: {
       label: 'Brief',
@@ -519,11 +579,7 @@ export const en = {
       notStarted: 'This brief didn’t start. Try again.',
       noWords: 'Write a few words for the brief first.',
       unknown: 'We couldn’t tell whether this brief started. Look for its drafts in a minute before trying again.',
-      notPlaced: 'The drafts are being made, but this design couldn’t take them. They’ll be in the brand’s images.',
-      nearLimit: 'This design is nearly full, so four more drafts may not fit. Start this brief in a new design.',
       close: 'Close brief',
-      /** A picture of a brief Edit brief filled the box with, by its place: 1 to 4. */
-      pictureName: 'Picture {n}',
     },
     /** On an AI frame whose picture didn't come out: what happened, Try again, and what wasn't charged. */
     aiFrames: {
@@ -536,83 +592,25 @@ export const en = {
       },
       notTried: 'It didn’t start. Try again in a moment.',
     },
-    /** Refine with AI on a picked AI frame: its box under the frame, the marks over it and its versions beside it. */
-    refine: {
-      action: 'Refine with AI',
-      label: 'Refine with AI',
-      placeholder: 'What should change?',
-      close: 'Close',
-      /** The tools a press over the frame draws with: none, a box or a brush. */
-      tools: { none: 'Pick in the frame', box: 'Mark with a box', brush: 'Mark with a brush' },
-      clear: 'Clear marks ({n})',
-      send: 'Send',
-      working: 'Working…',
-      earlier: 'Earlier ({n})',
-      failed: 'That didn’t work · Nothing was charged',
-      retry: 'Retry',
-      selectPicture: 'Select a picture in the frame',
-      notStarted: 'It didn’t start. Try again in a moment.',
-      versions: 'Versions',
-      first: 'First version',
-      version: 'Version {n}',
-    },
-    /** An AI frame's Add size card: the sizes the AI redraws it at. */
-    aiSizes: {
-      note: 'Pick sizes to redraw {name} at with AI, each as a new picture.',
-      redraw: { one: 'Redraw {n} size with AI', other: 'Redraw {n} sizes with AI' } as Counted,
-      redrawWithAi: 'Redraw with AI instead',
-      title: '{name} sizes',
-      notStarted: 'It didn’t start. Try again in a moment.',
-    },
-    /** The glass bar above a picked AI frame: its AI actions with what each takes, and the star. */
+    /** The glass bar above a picked AI frame: Retry layers, Try again on layers that didn't finish, and the star. */
     glass: {
-      label: 'AI actions',
-      moreLikeThis: 'More like this',
-      /** The title of more like this's new section, after the draft's name. */
-      moreLikeTitle: 'More like {name}',
-      otherSizes: 'Other sizes',
-      makeAllEditable: 'Make all editable',
-      makeEditable: 'Make editable',
-      backToPicture: 'Back to picture',
-      /** Said the first time a person goes back to the picture. */
-      backKept: 'Your layer edits are kept: Make editable brings them back.',
-      /** Said the first time a person makes a picture editable. */
-      textHint: 'Text can be fixed after Make editable.',
+      label: 'AI frame',
+      retryLayers: 'Retry layers',
+      /** The notice pill over the stage while a frame's layers failed or were interrupted. */
+      unfinished: 'Layers didn’t finish',
+      tryAgain: 'Try again',
       /** While the layer split's first call wakes the GPU up. */
       warmingUp: 'Warming up, about a minute',
       /** A layer Make editable makes that the layer plan names nothing in, before its number. */
       layerWord: 'Layer',
-      /** Shown in place of the AI actions while the frame waits for its picture, is refined or is being made editable. */
+      /** Shown in place of Retry layers while the frame waits for its picture or its layers are made. */
       working: 'Working…',
-      /** An AI action's tooltip: its name, its share of the workspace's AI and about how long it takes. */
-      estimate: '{name}: about {percent}% of your AI · about {time}',
-      estimateUnder: '{name}: under 1% of your AI · about {time}',
-      estimateTime: '{name}: about {time}',
-      seconds: '{n} s',
-      minutes: '{n} min',
-      notStarted: 'More like this didn’t start. Try again.',
-      unknown: 'We couldn’t tell whether it started. Look for its drafts in a minute before trying again.',
-    },
-    /** Make an image, in Assets: a few words and a ratio become an AI image among the brand's images. */
-    makeImage: {
-      label: 'Make an image',
-      placeholder: 'A background or a picture, in a few words',
-      ratios: 'Ratio',
-      square: 'Square',
-      wide: 'Wide',
-      tall: 'Tall',
-      make: 'Make an image',
-      starting: 'Starting…',
-      /** The button's tooltip: the image's share of the workspace's AI, and about how long it takes. */
-      estimate: 'About {percent}% of this month’s AI, about {seconds} s',
-      estimateUnder: 'Under 1% of this month’s AI, about {seconds} s',
-      estimateTime: 'About {seconds} s',
-      /** A tile of an image being made, and of one that didn't come out: what happened first, then its words. */
-      working: 'Making “{words}”',
-      failed: 'Didn’t come out, and you weren’t charged: “{words}”',
-      tryAgain: 'Try again',
-      notStarted: 'This image didn’t start. Try again.',
-      unknown: 'We couldn’t tell whether this image started. Look for it here in a minute before trying again.',
+      usedUp: 'This month’s AI is used up.',
+      paused: 'AI is paused for today. Try again tomorrow.',
+      notAllowed: 'Only an Owner, Admin or Editor can use AI.',
+      notStarted: 'The layers didn’t start again. Try again.',
+      unknown:
+        'We couldn’t tell whether the layers started again. Look for new layers in a minute before trying again.',
     },
     /** A search that finds nothing: images, fonts, actions, or text on the page. */
     noMatch: { title: 'Nothing matches “{query}”', line: 'Try a shorter word.' },
@@ -737,6 +735,7 @@ export const en = {
     } satisfies Partial<Record<ShortcutAction, string>>,
     /** Each undo step by its name, as it reads after Undo and Redo. */
     steps: {
+      retryLayers: 'retry layers',
       add: 'add layer',
       edit: 'edit',
       move: 'move',
@@ -837,7 +836,8 @@ export const en = {
       backToDesigns: 'Back to designs',
       /** Over the stage while a design opens, and when it cannot be opened. */
       opening: {
-        flying: 'Flying your design in',
+        named: 'Opening {name}',
+        plain: 'Opening your design',
         outOfReach: 'This design is out of reach',
         offline: { title: "Can't reach Dazbee", line: 'You may be offline. Check your connection, then try again.' },
       },
@@ -1167,8 +1167,14 @@ export const en = {
     },
     /** The Versions card: the design's version history, and saving, renaming and deleting a version. */
     versions: {
-      title: 'Version history',
+      title: 'Versions',
       shortTitle: 'Versions',
+      /** The headings of the versions taken today and yesterday; older days are headed by their date. */
+      today: 'Today',
+      yesterday: 'Yesterday',
+      /** The row atop the list for the design as it is now, being edited. */
+      now: 'Now',
+      editing: 'editing',
       /** The save status, as the button that opens the card. */
       open: 'Version history',
       save: 'Save version',
@@ -1226,6 +1232,13 @@ export const en = {
       sameVersion: 'The design is this version already.',
     },
     brandKit: {
+      /** The Brand panel's tabs: the brand's kit, and what this design uses. */
+      tabs: 'What to show',
+      kitTab: 'Brand kit',
+      inDesign: 'In this design',
+      designColors: 'Colours',
+      designFonts: 'Fonts',
+      designEmpty: { title: 'Nothing here yet', line: 'Colours and fonts this design uses will show here.' },
       colors: 'Colours',
       fonts: 'Fonts',
       logo: 'Logo',
@@ -1609,6 +1622,8 @@ export const en = {
     },
     layersPanel: {
       tree: 'Layers of {frame}',
+      /** The frame stepper's place of the shown frame on its page, after its size. */
+      place: '{n} of {total}',
       empty: { title: 'This frame is empty', line: 'Draw a shape or add text to start.' },
       /** The frame stepper: the row at the panel's top naming the frame whose layers it lists. */
       stepper: 'Frame shown',
@@ -1626,7 +1641,7 @@ export const en = {
       show: 'Show {name}',
       rename: 'Name of {name}',
     },
-    share: { open: 'Share', title: 'Share and export' },
+    share: { open: 'Share', title: 'Share and export', copyLink: 'Copy link', linkCopied: 'Link copied' },
     bridge: {
       fromBoard: 'From board',
       fromTakes: { one: 'From {n} take', other: 'From {n} takes' } as Counted,
@@ -1700,6 +1715,18 @@ export const en = {
       failed: 'Couldn’t save the template: {reason}',
     },
     assetLibrary: {
+      /** The Assets panel's tabs: the brand's images, the bundled graphics and free stock photos. */
+      tabs: 'What to show',
+      graphics: 'Graphics',
+      freePhotos: 'Free photos',
+      graphicsSoon: {
+        title: 'Graphics are on their way',
+        line: 'Icons, stickers and shapes will show here to place on the design.',
+      },
+      freePhotosSoon: {
+        title: 'Free photos are on their way',
+        line: 'Search free stock photos here and add them to the brand’s images.',
+      },
       delete: 'Delete',
       deleteConfirm: 'Delete “{name}” for good? This can’t be undone.',
       keep: 'Keep',
@@ -1910,9 +1937,6 @@ export const en = {
       ungroup: 'Ungroup',
       duplicate: 'Duplicate',
       deleteWithFrames: 'Delete section and frames',
-      /** A brief's section: opens the brief box filled with its brief, to run it changed as a new section. */
-      editBrief: 'Edit brief',
-      makeAllEditable: 'Make all editable',
       nameOf: 'Name of {name}',
       /** The Pages card's list of the shown page's sections, and each row's name for a screen reader. */
       list: 'Sections',

@@ -183,6 +183,46 @@ describe('boards and make-editable', () => {
     const snappedBoard2 = OpenedBoard.parse(snap2.board)
     expect(snappedBoard2.content.takes[snap2.takeId]?.sectionId).toBe(snapSectionId)
 
+    // Update replaces the picture on the take the design last put on the board, in its place, from the cover frame.
+    const takeCount = Object.keys(snappedBoard2.content.takes).length
+    const updateRes = await call('a', 'POST', `/brands/${brand.id}/boards/${board.id}/snapshot`, {
+      designId: draftDesign.id,
+      update: true,
+      sectionTitle: 'Snapshots',
+    })
+    expect(updateRes.status).toBe(201)
+    const updated = updateRes.json as { takeId: string; assetId: string; board: unknown }
+    expect(updated.takeId).toBe(snap2.takeId)
+    const updatedBoard = OpenedBoard.parse(updated.board)
+    expect(Object.keys(updatedBoard.content.takes)).toHaveLength(takeCount)
+    const updatedTake = updatedBoard.content.takes[snap2.takeId]
+    const before = snappedBoard2.content.takes[snap2.takeId]
+    expect(updatedTake).toMatchObject({
+      x: before?.x,
+      y: before?.y,
+      sectionId: snapSectionId,
+      assetId: updated.assetId,
+      name: 'Edited snapshot 2',
+      snapshotOf: draftDesign.id,
+    })
+
+    // Update for a design with no snapshot on the board lands a new take in a new section.
+    const freshDesign = DesignSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/designs`, { name: 'Fresh Scratch' })).json,
+    )
+    const freshRes = await call('a', 'POST', `/brands/${brand.id}/boards/${board.id}/snapshot`, {
+      designId: freshDesign.id,
+      update: true,
+      sectionTitle: 'Fresh snapshots',
+    })
+    expect(freshRes.status).toBe(201)
+    const fresh = freshRes.json as { takeId: string; board: unknown }
+    const freshBoard = OpenedBoard.parse(fresh.board)
+    expect(Object.keys(freshBoard.content.takes)).toHaveLength(takeCount + 1)
+    const freshSection = freshBoard.content.takes[fresh.takeId]?.sectionId
+    expect(freshSection && freshBoard.content.sections[freshSection]?.title).toBe('Fresh snapshots')
+    await call('a', 'DELETE', `/brands/${brand.id}/designs/${freshDesign.id}`)
+
     // Board sync-token is scoped strictly to the Board (passes verifyBoardSyncToken, fails design verifySyncToken).
     const syncRes = await call('a', 'POST', `/brands/${brand.id}/boards/${board.id}/sync-token`, {})
     expect(syncRes.status).toBe(200)

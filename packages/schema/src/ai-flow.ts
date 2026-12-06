@@ -144,9 +144,14 @@ export type ResizeInput = z.infer<typeof ResizeInput>
  * Layering: the picture of each frame to make editable, one per size, each planned from its own picture and split
  * at 512 or 1024 px.
  */
+/** The id a tab makes for itself, which holds a layering finish's lease. */
+export const FinishHolderId = z.string().regex(/^[\w-]{8,64}$/)
+
 export const LayeringInput = FlowJob.extend({
   designId: Id,
   briefId: Id.optional(),
+  /** The tab that asked for the layering: it alone may hold the finish's lease before the layers are made. */
+  requester: FinishHolderId.optional(),
   frames: z
     .array(z.object({ frameId: Id, pictureKey: PictureKey }))
     .min(1)

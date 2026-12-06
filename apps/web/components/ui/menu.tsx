@@ -507,6 +507,7 @@ export function MenuSub({
   testId,
   heading,
   wide = false,
+  icon,
   children,
 }: {
   label: string
@@ -515,6 +516,8 @@ export function MenuSub({
   heading?: string
   /** As wide as the mock draws a menu whose rows have long keys. */
   wide?: boolean
+  /** An icon before its words, as the rows around it show. */
+  icon?: ReactNode
   children: ReactNode
 }) {
   const { parts, sheet, back, inset, placed } = useShared()
@@ -553,7 +556,7 @@ export function MenuSub({
   }, [inPlace])
   if (sheet || inPlace)
     return (
-      <SubInPlace label={label} testId={testId} row={row}>
+      <SubInPlace label={label} testId={testId} row={row} icon={icon}>
         {rows}
       </SubInPlace>
     )
@@ -567,7 +570,7 @@ export function MenuSub({
           {...PRESS}
           className={cn(MENU_ITEM, 'data-[state=open]:bg-hover data-[state=open]:lit')}
         >
-          {label}
+          <RowWords label={label} icon={icon} />
           {caret}
         </button>
       </parts.SubTrigger>
@@ -724,12 +727,14 @@ function SubInPlace({
   label,
   testId,
   row,
+  icon,
   children,
 }: {
   label: string
   testId: string
   /** The row's element, which `MenuSub` keeps the focus on as the row changes. */
   row: RefObject<HTMLButtonElement | null>
+  icon: ReactNode
   children: ReactNode
 }) {
   const t = useMessages()
@@ -781,7 +786,7 @@ function SubInPlace({
           }}
           className={MENU_ITEM}
         >
-          {label}
+          <RowWords label={label} icon={icon} />
           {caret}
         </button>
       </parts.Item>
@@ -824,5 +829,16 @@ function SubInPlace({
         {children}
       </div>
     </div>
+  )
+}
+
+/** A row's words, after its icon when it has one. */
+function RowWords({ label, icon }: { label: string; icon: ReactNode }) {
+  if (!icon) return label
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      {icon}
+      <span className="truncate">{label}</span>
+    </span>
   )
 }

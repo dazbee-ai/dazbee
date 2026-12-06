@@ -67,7 +67,7 @@ body {
   }
 
   .phone-soon {
-    display: flex;
+    display: flex !important;
   }
 }
 

@@ -220,6 +220,7 @@ export async function startFlowJob(
           const input = {
             ...on,
             ...(briefId ? { briefId } : {}),
+            ...(request.requester ? { requester: request.requester } : {}),
             frames,
             size: await layerSize(tx, workspace),
           }

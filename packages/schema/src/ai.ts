@@ -451,6 +451,8 @@ export const AiJobView = z.object({
   error: z.string().nullable(),
   createdAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
+  /** A layering job's: the tab that asked for it, by the id that holds its finish's lease. */
+  requester: z.string().optional(),
 })
 export type AiJobView = z.infer<typeof AiJobView>
 

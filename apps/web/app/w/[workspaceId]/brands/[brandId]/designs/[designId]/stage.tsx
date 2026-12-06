@@ -24,16 +24,18 @@ import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
 import { StageMenu } from '@/components/editor/menus/stage-menu.tsx'
 import { rightClickAt, type StageMenuOpen } from '@/components/editor/menus/stage-menu-at.ts'
 import { noticePose, noticeWords } from '@/components/editor/notice-words.ts'
-import { OpeningBee } from '@/components/editor/opening-bee.tsx'
+import { LayersSkeleton, OpeningSkeleton } from '@/components/editor/opening-state.tsx'
+import { PagesPanel } from '@/components/editor/pages-panel.tsx'
 import { SectionRename } from '@/components/editor/section-rename.tsx'
 import { EditorShell } from '@/components/editor/shell.tsx'
 import type { ChromeInsets } from '@/components/editor/stage-insets.ts'
 import { NoticeToast, UndoToast } from '@/components/editor/toasts.tsx'
 import { restoreNoticeAction, useShownEditor } from '@/components/editor/versions/use-versions.ts'
+import { VersionsPanel } from '@/components/editor/versions/versions-panel.tsx'
 import { ViewOnlyProvider } from '@/components/editor/view-only.tsx'
 import type { MascotPose } from '@/components/ui/mascot.tsx'
 import { boardPath } from '@/lib/brand-routes.ts'
-import { editorAi } from '@/lib/editor/ai-client.ts'
+import { editorAi, tabHolder } from '@/lib/editor/ai-client.ts'
 import { carriesFiles, dragFills, dropAt, isAssetFile, placeDroppedFiles } from '@/lib/editor/drop-files.ts'
 import { placeAsset } from '@/lib/editor/place-asset.ts'
 import { type Uploading, uploadNotice } from '@/lib/editor/upload-notice.ts'
@@ -45,7 +47,7 @@ import { layerName } from '@/lib/layer-name.ts'
 
 import { fetchSyncToken, renameFromEditor } from './actions.ts'
 import { editorSources, keepForOffline, startStageEditor } from './editor-io.ts'
-import { PagesAndZoom, StageOverlays } from './stage-overlays.tsx'
+import { StageOverlays, Zoom } from './stage-overlays.tsx'
 
 declare global {
   interface Window {
@@ -318,6 +320,7 @@ export function EditorStage({
         syncToken: () => fetchSyncToken(workspaceId, brandId, designId),
         ...editorSources(workspaceId, brandId),
         ai: editorAi(workspaceId, brandId, designId, t.editor.glass.layerWord),
+        holder: tabHolder(),
         ...(variables ? { variables } : {}),
         onStatus: status.set,
         onZoom: zoom.set,
@@ -366,7 +369,7 @@ export function EditorStage({
               onRename: async (next: string) => setName(await renameFromEditor(workspaceId, brandId, designId, next)),
             })}
         status={status}
-        history={editor && !viewOnly && !viewingVersion ? <HistoryButtons editor={editor} /> : undefined}
+        history={editor && !viewOnly && !viewingVersion ? <HistoryButtons editor={editor} docked /> : undefined}
         tool={dockTool}
         shape={shape}
         frameTool={frameTool}
@@ -375,7 +378,7 @@ export function EditorStage({
           setShape(picked)
           editor?.setTool(tool === 'shape' ? picked : tool)
         }}
-        corner={(inBar) => <PagesAndZoom key={shownKey} editor={shown} store={zoom} inBar={inBar} />}
+        corner={(inBar) => <Zoom key={shownKey} editor={shown} store={zoom} inBar={inBar} />}
         onInsets={onInsets}
         fitted={editor !== null && fittedTo === editor}
         actions={
@@ -444,8 +447,18 @@ export function EditorStage({
                 ),
                 assets: <AssetLibrary editor={editor} workspaceId={workspaceId} brandId={brandId} changed={uploaded} />,
                 brand: <BrandKitPanel editor={editor} workspaceId={workspaceId} brandId={brandId} />,
+                pages: <PagesPanel key={shownKey} editor={shown} onRemoved={setRemoved} />,
+                versions: (
+                  <VersionsPanel
+                    editor={editor}
+                    workspaceId={workspaceId}
+                    brandId={brandId}
+                    designId={designId}
+                    status={status}
+                  />
+                ),
               }
-            : {}
+            : { layers: <LayersSkeleton /> }
         }
       >
         {editor && <KitVariables editor={editor} workspaceId={workspaceId} brandId={brandId} tell={tellKit} />}
@@ -545,8 +558,8 @@ export function EditorStage({
           onStartPicking={pickingNotice}
           onEndPicking={pickingEnded}
         />
+        <OpeningSkeleton status={status} ready={editor !== null && fittedTo === editor} name={name} />
       </EditorShell>
-      <OpeningBee status={status} ready={editor !== null && fittedTo === editor} />
     </ViewOnlyProvider>
   )
 }

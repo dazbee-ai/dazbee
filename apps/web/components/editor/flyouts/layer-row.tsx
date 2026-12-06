@@ -23,6 +23,7 @@ import { cn } from '@/lib/cn.ts'
 import type { Row } from '@/lib/editor/layer-tree.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+import { shownLayerName } from '@/lib/layer-name.ts'
 
 import { LayerPicture } from './layer-picture.tsx'
 import {
@@ -100,6 +101,7 @@ export const LayerRow = memo(function LayerRow({
   // The toggles' slots as a click left them, kept until the pointer leaves the row.
   const [held, setHeld] = useState<Slots | null>(null)
   const { id, node, depth } = row
+  const shownName = shownLayerName(node)
   const locked = isLocked(node)
   const mask = isMask(node)
   const roomy = pitch > LAYER_ROW
@@ -161,20 +163,20 @@ export const LayerRow = memo(function LayerRow({
     >
       {drop === 'above' && <span aria-hidden className={cn(DROP_LINE, '-top-px')} />}
       {drop === 'below' && <span aria-hidden className={cn(DROP_LINE, '-bottom-px')} />}
-      <RowCaret shown={row.hasChildren} open={open} name={node.name} onToggle={() => api.toggle(id)} />
+      <RowCaret shown={row.hasChildren} open={open} name={shownName} onToggle={() => api.toggle(id)} />
       <LayerPicture node={node} picture={picture} selected={selected} />
       {renaming ? (
         <RenameField
-          name={node.name}
-          label={format(t.editor.layersPanel.rename, { name: node.name })}
+          name={shownName}
+          label={format(t.editor.layersPanel.rename, { name: shownName })}
           inputName="layer-name"
           maxLength={120}
           className="h-6 min-w-0 flex-1 rounded-row border border-accent bg-raised px-1.5 text-small outline-none"
-          onDone={(name, byKey) => api.renamed(id, name, node.name, byKey)}
+          onDone={(name, byKey) => api.renamed(id, name, shownName, byKey)}
         />
       ) : (
         <span data-testid="layer-name" className="min-w-0 flex-1 truncate">
-          {node.name}
+          {shownName}
         </span>
       )}
       {/* The row's end, always as wide as both toggles, so the name never shortens as they show. */}
@@ -204,7 +206,7 @@ export const LayerRow = memo(function LayerRow({
           )}
           <RowToggle
             on={hidden}
-            label={format(hidden ? t.editor.layersPanel.show : t.editor.layersPanel.hide, { name: node.name })}
+            label={format(hidden ? t.editor.layersPanel.show : t.editor.layersPanel.hide, { name: shownName })}
             state={hidden ? 'hidden' : 'shown'}
             onToggle={holding(() => api.hide(id, !hidden))}
             icon={hidden ? EyeSlashIcon : EyeIcon}
@@ -214,7 +216,7 @@ export const LayerRow = memo(function LayerRow({
           />
           <RowToggle
             on={locked}
-            label={format(locked ? t.editor.layersPanel.unlock : t.editor.layersPanel.lock, { name: node.name })}
+            label={format(locked ? t.editor.layersPanel.unlock : t.editor.layersPanel.lock, { name: shownName })}
             onToggle={holding(() => api.lock(id, !locked))}
             icon={locked ? LockSimpleIcon : LockSimpleOpenIcon}
             end={slots.lock * (toggle.size + toggle.gap)}

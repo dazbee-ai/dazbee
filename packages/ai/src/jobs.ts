@@ -19,6 +19,7 @@ import {
   CallsInput,
   CallsOutput,
   type CallState,
+  LayeringInput,
   parseFeatureJob,
 } from '@dazbee/schema'
 
@@ -296,6 +297,7 @@ export async function readJobs(db: Db | Tx, workspace: string, jobs: string[]): 
     error: row.error === null ? null : JOB_FAILED,
     createdAt: row.createdAt.toISOString(),
     endedAt: row.endedAt?.toISOString() ?? null,
+    ...requesterOf(row),
   }))
 }
 
@@ -397,4 +399,11 @@ function callViews(
     const failure = state === 'unknown' ? 'unknown' : error === CUT_OFF ? 'cut-off' : 'not-made'
     return { ...place, state: 'failed', failure }
   })
+}
+
+/** A layering job's requester, as its view names it; nothing for another job, or a layering no tab named itself in. */
+function requesterOf(row: { kind: string; input: unknown }): { requester?: string } {
+  if (row.kind !== 'layering') return {}
+  const requester = LayeringInput.safeParse(row.input).data?.requester
+  return requester === undefined ? {} : { requester }
 }

@@ -1,173 +1,25 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { type Design, FRAME_GAP, pictureLayerOf, sectionsOf, WAITING_FILL } from '@dazbee/schema'
+import { type Design, pictureLayerOf, WAITING_FILL } from '@dazbee/schema'
 
-import { outlineRoom } from '../canvas/sections.ts'
 import { WORDS } from '../test-actions.ts'
 import type { MemorySync } from '../test-link.ts'
 import { POLL_MS, POLL_WAITING_MS } from './arrivals.ts'
 import { fakeAi } from './test-ai.ts'
-import {
-  ANN,
-  BOB,
-  BRIEF,
-  endTabs,
-  fillsOf,
-  MARK,
-  pictureOf,
-  pollAll,
-  serve,
-  settle,
-  tabOn,
-  VIC,
-} from './test-arrivals.ts'
+import { ANN, BOB, endTabs, fillsOf, MARK, pictureOf, pollAll, serve, settle, tabOn, VIC } from './test-arrivals.ts'
+import { startRound } from './test-round.ts'
 
 let mem: MemorySync
 
 afterEach(endTabs)
 
 describe('editorArrivals', () => {
-  describe('startBrief', () => {
-    it('starts the round with ids it made, then places its section and four waiting frames below everything, as no undo step', async () => {
-      mem = serve(WORDS)
-      const ai = fakeAi()
-      const a = await tabOn(ai)
-      // A person's step before the brief.
-      a.editor.session.run('node.rename', { id: 'a', name: 'Mine' })
-
-      const started = await a.arrivals.startBrief(BRIEF)
-      await settle(a.arrivals)
-
-      expect(started).toEqual({ ok: true, job: 'job1', sectionId: 'ann-5' })
-      const [job] = ai.started
-      expect(job).toMatchObject({ kind: 'round', designId: 'd', sectionId: 'ann-5', mode: 'fast', pictures: [] })
-      const design = a.editor.session.design()
-      const frameIds = job?.kind === 'round' ? job.frames.map((f) => f.frameId) : []
-      expect(frameIds).toEqual(['ann-1', 'ann-2', 'ann-3', 'ann-4'])
-      // The lowest frame is the square, 1080 high; the leftmost starts at 0.
-      expect(frameIds.map((id) => design.frames[id])).toMatchObject(
-        [0, 1, 2, 3].map((n) => ({
-          name: `Draft ${n + 1}`,
-          x: n * (1080 + FRAME_GAP),
-          y: 1080 + Math.ceil(FRAME_GAP + outlineRoom(1)),
-          width: 1080,
-          height: 1080,
-          sectionId: 'ann-5',
-        })),
-      )
-      expect(sectionsOf(design, 'p1').map(([, s]) => s.title)).toEqual(['Diwali serum sale'])
-      expect(design.nodes[pictureLayerOf('ann-1')]).toMatchObject({
-        type: 'graphic',
-        name: 'Picture',
-        parentId: 'ann-1',
-        props: { x: 0, y: 0, width: 1080, height: 1080, fills: [WAITING_FILL] },
-      })
-      // Undo takes back the rename before the brief, and leaves the brief.
-      expect(a.editor.core.undoName()).toBe('rename')
-      a.editor.core.perform('undo')
-      await settle(a.arrivals)
-      expect(a.editor.session.design().nodes.a?.name).not.toBe('Mine')
-      expect(Object.keys(a.editor.session.design().frames)).toHaveLength(6)
-      expect(a.editor.core.canUndo()).toBe(false)
-    })
-
-    it('places a brief far enough below for its outline and title at the zoom the page is seen at', async () => {
-      mem = serve(WORDS)
-      const ai = fakeAi()
-      const a = await tabOn(ai, 'ann', ANN, { zoom: 0.1 })
-      await a.arrivals.startBrief(BRIEF)
-      await settle(a.arrivals)
-      // At 10 %, the labels' screen room takes ten times as many design pixels, the outlines' four times, as at 25 %.
-      expect(a.editor.session.design().frames['ann-1']?.y).toBe(1080 + Math.ceil(FRAME_GAP + outlineRoom(0.1)))
-    })
-
-    it('places nothing when the job is refused, and says why', async () => {
-      mem = serve(WORDS)
-      const ai = fakeAi()
-      const a = await tabOn(ai)
-      const before = a.editor.session.design()
-      ai.refuseNext('used-up')
-
-      await expect(a.arrivals.startBrief(BRIEF)).resolves.toEqual({
-        ok: false,
-        refusal: 'used-up',
-        message: 'refused: used-up',
-      })
-      await settle(a.arrivals)
-      expect(a.editor.session.design()).toEqual(before)
-    })
-
-    it('says a saved job whose section the design didn’t take is not placed, and places nothing', async () => {
-      mem = serve(WORDS)
-      const ai = fakeAi()
-      const a = await tabOn(ai)
-      const before = a.editor.session.design()
-
-      await expect(a.arrivals.startBrief({ ...BRIEF, pageId: 'gone' })).resolves.toMatchObject({
-        ok: false,
-        refusal: null,
-        notPlaced: true,
-      })
-      await settle(a.arrivals)
-      expect(ai.started).toHaveLength(1)
-      expect(a.editor.session.design()).toEqual(before)
-    })
-
-    it('places a brief started while a drag is open once the drag ends, outside its undo step', async () => {
-      mem = serve(WORDS)
-      const ai = fakeAi()
-      const a = await tabOn(ai)
-      const drag = a.editor.session.beginGesture()
-      a.editor.session.run('node.update', { ids: ['a'], patch: { x: 140 } })
-      const started = a.arrivals.startBrief(BRIEF)
-      await settle(a.arrivals)
-      expect(a.editor.session.design().frames['ann-1']).toBeUndefined()
-      drag.end()
-      await expect(started).resolves.toMatchObject({ ok: true })
-      await settle(a.arrivals)
-      expect(a.editor.session.design().frames['ann-1']).toBeDefined()
-      a.editor.core.perform('undo')
-      await settle(a.arrivals)
-      expect(a.editor.session.design().nodes.a?.props).toMatchObject({ x: 100 })
-      expect(a.editor.session.design().frames['ann-1']).toBeDefined()
-    })
-  })
-
-  describe('moreLikeThis', () => {
-    it('starts more like a draft with its brief and the picture it shows, then places four frames right of its section, joined to it, as no undo step', async () => {
-      mem = serve(WORDS)
-      const ai = fakeAi()
-      const a = await tabOn(ai)
-      await a.arrivals.startBrief({ ...BRIEF, pictures: ['bike'], mode: 'precise' })
-      await settle(a.arrivals)
-      const like = { frameId: 'ann-1', title: 'More like Draft 1', draftName: (n: number) => `Like ${n + 1}` }
-      // A draft still waiting shows no picture to take after.
-      expect((await a.arrivals.moreLikeThis(like)).ok).toBe(false)
-      ai.make('job1', 0, 'pic1')
-      await pollAll(a)
-
-      const started = await a.arrivals.moreLikeThis(like)
-      await settle(a.arrivals)
-
-      expect(started).toEqual({ ok: true, job: 'job2', sectionId: 'ann-10' })
-      expect(ai.started[1]).toMatchObject({ kind: 'more-like-this', likedAssetId: 'pic1', pictures: ['bike'] })
-      expect(ai.started[1]).toMatchObject({ words: BRIEF.words, mode: 'precise', size: BRIEF.size })
-      const design = a.editor.session.design()
-      const liked = design.frames['ann-1']
-      expect(design.frames['ann-6']).toMatchObject({ name: 'Like 1', sectionId: 'ann-10', y: liked?.y })
-      expect(design.frames['ann-6']?.x).toBeGreaterThan((design.frames['ann-4']?.x ?? 0) + 1080)
-      expect(design.sections['ann-10']?.title).toBe('More like Draft 1')
-      expect(Object.values(design.connectors)).toMatchObject([{ from: 'ann-1', to: 'ann-10' }])
-      expect(a.editor.core.canUndo()).toBe(false)
-    })
-  })
-
   describe('poll', () => {
     it('writes each picture made into its frame once, marks it written, and leaves it to no undo', async () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       a.editor.session.run('node.rename', { id: 'a', name: 'Mine' })
       ai.make('job1', 0, 'pic1')
@@ -191,7 +43,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const [a, b] = [await tabOn(ai), await tabOn(ai, 'bob', BOB)]
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals, b.arrivals)
       ai.make('job1', 2, 'pic3')
 
@@ -210,7 +62,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       for (const id of ['ann-1', 'ann-2', 'ann-3']) a.editor.session.run('frame.delete', { frameId: id })
       ai.make('job1', 0, 'pic1')
@@ -235,7 +87,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       a.end()
       for (const n of [0, 1, 2, 3]) ai.make('job1', n, `pic${n + 1}`)
@@ -251,7 +103,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const [a, b] = [await tabOn(ai), await tabOn(ai, 'bob', BOB)]
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       a.end()
       await settle(b.arrivals)
       ai.make('job1', 1, 'pic2')
@@ -266,7 +118,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       const kept = JSON.parse(JSON.stringify(a.editor.session.design())) as Design
       ai.make('job1', 0, 'pic1')
@@ -294,7 +146,7 @@ describe('editorArrivals', () => {
         })
       }
       const a = await tabOn(ai, 'ann', ANN, { readyPictures })
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       ai.make('job1', 0, 'pic1')
       await a.arrivals.poll()
@@ -311,7 +163,7 @@ describe('editorArrivals', () => {
       const ai = fakeAi()
       let online = false
       const a = await tabOn(ai, 'ann', ANN, { connected: () => online })
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       ai.make('job1', 0, 'pic1')
       await pollAll(a)
@@ -327,7 +179,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       ai.make('job1', 0, 'pic1')
       ai.failNextMark()
@@ -346,7 +198,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       a.editor.session.run('node.delete', { ids: [pictureLayerOf('ann-1')] })
       ai.make('job1', 0, 'pic1')
@@ -360,7 +212,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       a.editor.session.run('node.update', {
         ids: [pictureLayerOf('ann-1')],
@@ -376,7 +228,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       const kept = JSON.parse(JSON.stringify(a.editor.session.design())) as Design
       // A picture arrives, then a version from before it is put back, then the frame's next call fills it again.
@@ -403,7 +255,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       const kept = JSON.parse(JSON.stringify(a.editor.session.design())) as Design
       ai.make('job1', 0, 'pic1')
@@ -424,7 +276,7 @@ describe('editorArrivals', () => {
       const ai = fakeAi()
       const a = await tabOn(ai)
       expect(a.timer()?.ms).toBe(POLL_MS)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       expect(a.timer()?.ms).toBe(POLL_WAITING_MS)
 
@@ -446,7 +298,7 @@ describe('editorArrivals', () => {
       mem = serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       ai.make('job1', 0, 'pic1')
       const reads = ai.reads()

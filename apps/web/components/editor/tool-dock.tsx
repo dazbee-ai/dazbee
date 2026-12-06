@@ -1,8 +1,8 @@
 'use client'
 
-// The tool dock: one button for each tool, the Select tool with its menu of Select and Hand, the
-// Frame tool with its menu of Frame and Section, the shape tool with its menu of shapes, the tool in
-// use lit, and on a tablet or desktop after a divider the flyouts' buttons. On a phone it is the
+// The tool dock, in the mocks' order: Select with its menu of Select and Hand, Frame with its menu of Frame and
+// Section, Text, the shape tool with its menu of shapes, the pen, and Image, the tool in use lit, then on a tablet or
+// desktop after a divider Undo and the zoom. On a phone it is the
 // tool tray: the tab bar's tool button, showing the tool in use, opens it above the bar, and picking
 // a tool closes it.
 import { type ReactNode, useEffect, useState } from 'react'
@@ -18,6 +18,7 @@ import {
   CursorIcon,
   FrameCornersIcon,
   type Icon,
+  ImagesIcon,
   PenNibIcon,
   ShapesIcon,
   TextTIcon,
@@ -39,8 +40,8 @@ export type ToolTray = ReturnType<typeof useToolTray>
 const TOOLS: { id: Tool; icon: Icon }[] = [
   { id: 'select', icon: CursorIcon },
   { id: 'frame', icon: FrameCornersIcon },
-  { id: 'shape', icon: ShapesIcon },
   { id: 'text', icon: TextTIcon },
+  { id: 'shape', icon: ShapesIcon },
   { id: 'pen', icon: PenNibIcon },
 ]
 /** The action that picks each tool, its name and its key; the shape tool's shape picks its own. */
@@ -96,7 +97,8 @@ export function ToolDock({
   selectTool = 'select',
   sheet,
   viewOnly = false,
-  flyoutButtons,
+  end,
+  onImage,
   onPick,
 }: {
   tray: ToolTray
@@ -109,8 +111,10 @@ export function ToolDock({
   sheet: boolean
   /** The tab may only view: the dock holds Select and Hand alone. */
   viewOnly?: boolean
-  /** The flyouts' buttons at the dock's end, after a divider, kept in a tab that may only view; left out on a phone. */
-  flyoutButtons?: ReactNode
+  /** Undo and the zoom at the dock's end, after a divider; left out on a phone, where the zoom is in the tab bar. */
+  end?: ReactNode
+  /** Image opens Assets, to place a picture; left out in a tab that may only view. */
+  onImage?: () => void
   onPick: (tool: Tool, shape: ShapeMenuTool) => void
 }) {
   const t = useMessages()
@@ -128,7 +132,7 @@ export function ToolDock({
       data-dock
       {...tray.overPanelMark}
       className={cn(
-        'absolute inset-x-0 bottom-4 z-10 mx-auto flex w-max items-center gap-0.5 rounded-full border border-line bg-bg p-1 shadow-panel max-sm:gap-0.5 max-sm:surface-frost',
+        'absolute inset-x-0 bottom-6 z-10 mx-auto flex w-max items-center gap-0.5 rounded-full border border-line bg-bg p-1 shadow-panel max-sm:surface-frost',
         // On a phone, the tray rests above the tab bar. It rises into place as it opens, and goes at
         // once as it closes, so a tool picked or a sheet opening never shows it on the way out.
         'max-sm:bottom-(--above-tab-bar)',
@@ -190,10 +194,26 @@ export function ToolDock({
           </Tooltip>
         )
       })}
-      {flyoutButtons && (
+      {onImage && !viewOnly && (
+        <Tooltip label={t.editor.image}>
+          <button
+            type="button"
+            aria-label={t.editor.image}
+            data-tool="image"
+            onClick={() => {
+              onImage()
+              tray.close()
+            }}
+            className={dockTool(false)}
+          >
+            <ImagesIcon size={20} aria-hidden />
+          </button>
+        </Tooltip>
+      )}
+      {end && (
         <>
-          <span aria-hidden className={BAR_DIVIDER} />
-          {flyoutButtons}
+          <span aria-hidden className={cn(BAR_DIVIDER, 'mx-1 h-5.5 max-sm:hidden')} />
+          {end}
         </>
       )}
     </div>

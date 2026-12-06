@@ -10,16 +10,18 @@
   container-type: inline-size;
 }
 .masonry {
+  /* The room between columns, and under each tile. */
+  --masonry-gap-x: 1rem;
   --masonry-gap: 1.25rem;
-  /* A tile's vertical chrome: the dimensions eyebrow above the picture, gaps around the picture,
-     the caption's two lines (design-masonry.tsx), and the gap under the tile. */
-  --masonry-eyebrow: 1.55rem;
-  --masonry-pad: 0.5rem;
-  --masonry-caption: 2.55rem;
+  /* A tile's vertical chrome: the size line above the picture, the gaps around the picture, the
+     caption's two lines (design-masonry.tsx), and the gap under the tile. */
+  --masonry-eyebrow: 1.0875rem;
+  --masonry-pad: 0.75rem;
+  --masonry-caption: 2.1938rem;
   --masonry-row: calc(var(--masonry-eyebrow) + var(--masonry-pad) + var(--masonry-caption) + var(--masonry-gap));
   --masonry-cols: 2;
   --masonry-h: var(--masonry-h2);
-  --masonry-w: calc((100cqw - (var(--masonry-cols) - 1) * var(--masonry-gap)) / var(--masonry-cols));
+  --masonry-w: calc((100cqw - (var(--masonry-cols) - 1) * var(--masonry-gap-x)) / var(--masonry-cols));
   position: relative;
   height: calc(var(--masonry-h) - var(--masonry-gap));
 }
@@ -28,7 +30,7 @@
   --masonry-a: var(--masonry-a2);
   --masonry-n: var(--masonry-n2);
   position: absolute;
-  inset-inline-start: calc(var(--masonry-c) * (var(--masonry-w) + var(--masonry-gap)));
+  inset-inline-start: calc(var(--masonry-c) * (var(--masonry-w) + var(--masonry-gap-x)));
   top: calc(var(--masonry-a) * var(--masonry-w) + var(--masonry-n) * var(--masonry-row));
   width: var(--masonry-w);
 }
@@ -54,7 +56,7 @@
     --masonry-n: var(--masonry-n4);
   }
 }
-@media (width >= 96rem) {
+@media (width >= 88rem) {
   .masonry {
     --masonry-cols: 5;
     --masonry-h: var(--masonry-h5);

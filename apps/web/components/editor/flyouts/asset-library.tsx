@@ -1,9 +1,12 @@
 'use client'
 
-// The brand's asset library, in the Assets flyout: upload several images at once and watch each
-// one's progress, have an image made from a few words, name and tag them, find them by either, place
-// one on the design, and delete one nothing uses. The pictures the AI made show under their own filter, Made with
-// AI, which an image just made turns on, so the main list keeps the person's own. An image dragged onto a frame goes there. One
+// The Assets flyout: its tabs, Images, Graphics and Free photos, as the mock draws them. Images is the brand's asset
+// library; Graphics and Free photos say what will show there. The library stays mounted under the other tabs, so its
+// search and list are as they were on coming back.
+//
+// The brand's asset library: upload several images at once and watch each
+// one's progress, name and tag them, find them by either, place one on the design, and delete one nothing uses.
+// The pictures the AI made show under their own filter, Made with AI, so the main list keeps the person's own. An image dragged onto a frame goes there. One
 // clicked with a mouse or a pen is armed and shows picked: the next click on a frame places it, a
 // drag there draws it, and Escape, another tool, a press off every frame, clicking it again or
 // closing Assets disarms it. A key, a tap and an SVG file place at once, as the editor places with
@@ -20,7 +23,16 @@ import { ASSET_TILE } from '@/components/editor/styles.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState, NoMatch } from '@/components/ui/empty-state.tsx'
-import { MagnifyingGlassIcon, PencilSimpleIcon, TrashIcon, UploadSimpleIcon, XIcon } from '@/components/ui/icons.tsx'
+import {
+  CameraIcon,
+  ImagesIcon,
+  MagnifyingGlassIcon,
+  PencilSimpleIcon,
+  ShapesIcon,
+  TrashIcon,
+  UploadSimpleIcon,
+  XIcon,
+} from '@/components/ui/icons.tsx'
 import { DASHED_BUTTON } from '@/components/ui/looks.ts'
 import { overlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
@@ -32,7 +44,10 @@ import { format } from '@/lib/i18n/index.ts'
 import { ASSET_ACCEPT as ACCEPT, sendAsset as send } from '@/lib/upload-asset.ts'
 
 import { AssetDetails } from './asset-details.tsx'
-import { MakeImage } from './make-image.tsx'
+import { PanelTabs } from './panel-tabs.tsx'
+
+/** The Assets flyout's tabs. */
+type AssetsTab = 'images' | 'graphics' | 'freePhotos'
 
 interface Upload {
   key: string
@@ -45,7 +60,43 @@ interface Upload {
 const SEARCH_DELAY_MS = 150
 
 /** `changed` counts uploads made elsewhere, such as files dropped on the stage; each change lists the assets again. */
-export function AssetLibrary({
+export function AssetLibrary(props: { editor: Editor; workspaceId: string; brandId: string; changed?: number }) {
+  const t = useMessages().editor.assetLibrary
+  const [tab, setTab] = useState<AssetsTab>('images')
+  const soon = tab === 'graphics' ? t.graphicsSoon : t.freePhotosSoon
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PanelTabs
+        label={t.tabs}
+        idPrefix="assets"
+        shown={tab}
+        onShow={setTab}
+        tabs={[
+          { id: 'images', label: t.images, icon: ImagesIcon },
+          { id: 'graphics', label: t.graphics, icon: ShapesIcon },
+          { id: 'freePhotos', label: t.freePhotos, icon: CameraIcon },
+        ]}
+      />
+      <div
+        role="tabpanel"
+        id="assets-images"
+        aria-labelledby="assets-tab-images"
+        hidden={tab !== 'images'}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <ImageLibrary {...props} />
+      </div>
+      {tab !== 'images' && (
+        <div role="tabpanel" id={`assets-${tab}`} aria-labelledby={`assets-tab-${tab}`} className="px-2.5">
+          <EmptyState art="pictures" tight {...soon} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The brand's asset library, under the Images tab. */
+function ImageLibrary({
   editor,
   workspaceId,
   brandId,
@@ -190,17 +241,6 @@ export function AssetLibrary({
         </label>
         {!viewOnly && !noImages && (
           <UploadButton className={DASHED_BUTTON} label={dropping ? t.dropHere : t.upload} onFiles={upload} />
-        )}
-        {/* A tab that may only view, as a Reviewer's, has nothing made. */}
-        {!viewOnly && (
-          <MakeImage
-            workspaceId={workspaceId}
-            brandId={brandId}
-            onMade={() => {
-              setMadeWithAi(true)
-              refresh()
-            }}
-          />
         )}
         {(anyAi || madeWithAi) && (
           <div role="group" aria-label={t.filter} className="flex gap-1">

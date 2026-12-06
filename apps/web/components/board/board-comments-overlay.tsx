@@ -5,7 +5,7 @@
 // toggling `resolved`, and deleting threads (for editors). Each time it shows moves on while it is open.
 import { type FormEvent, useEffect, useState } from 'react'
 
-import { type Camera, toScreen } from '@dazbee/editor/camera'
+import { toScreen } from '@dazbee/editor/camera'
 import type { BoardComment } from '@dazbee/schema'
 
 import { Button } from '@/components/ui/button.tsx'
@@ -15,6 +15,8 @@ import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, dirOf } from '@/lib/i18n/index.ts'
 import { initialsOf } from '@/lib/initials.ts'
 import { formatRelativeTime, relativeTimeChangesIn } from '@/lib/relative-time.ts'
+
+import { type BoardCameraStore, useBoardCamera } from './use-board-camera.ts'
 
 /** The pin's radius on screen, as the board painter draws it, so the card sits under it. */
 const PIN_RADIUS = 14
@@ -44,7 +46,7 @@ function useNowFor(openId: string | null, times: string): number {
 
 export function BoardCommentsOverlay({
   comments,
-  camera,
+  cameraStore,
   openCommentId,
   canEdit,
   onCloseComment,
@@ -53,7 +55,7 @@ export function BoardCommentsOverlay({
   onDeleteComment,
 }: {
   comments: readonly [string, BoardComment][]
-  camera: Camera
+  cameraStore: BoardCameraStore
   openCommentId: string | null
   canEdit: boolean
   onCloseComment: () => void
@@ -65,6 +67,7 @@ export function BoardCommentsOverlay({
   const locale = useLocale()
   const items = t.board.items
   const [replyDraft, setReplyDraft] = useState('')
+  const camera = useBoardCamera(cameraStore)
 
   useEffect(() => {
     setReplyDraft('')

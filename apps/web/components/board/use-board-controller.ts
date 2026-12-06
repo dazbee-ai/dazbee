@@ -39,6 +39,10 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { createBoardActions } from './board-actions.ts'
+import { useBoardCameraStore } from './use-board-camera.ts'
+
+/** What the stage shows of the engine, its camera apart: a zoom or a pan leaves it the same object. */
+export type BoardStageSnapshot = Omit<BoardEngineSnapshot, 'camera' | 'viewport'>
 
 /** Applies active remote collaborator drag previews over `base` without mutating confirmed state. */
 export function withRemotePreviews(base: BoardContent, previews: BoardLinkState['remotePreviews']): BoardContent {
@@ -55,6 +59,21 @@ export function withRemotePreviews(base: BoardContent, previews: BoardLinkState[
   if (changes.length === 0) return base
   state.apply(changes, 'lenient')
   return state.toContent()
+}
+
+/**
+ * The stage as the engine shows it after a change: the same object when only its camera moved, so a
+ * zoom or a pan renders nothing of the stage but the panels that follow the camera.
+ */
+export function stageAfter(shown: BoardStageSnapshot, next: BoardEngineSnapshot): BoardStageSnapshot {
+  const same =
+    shown.pageId === next.pageId &&
+    shown.tool === next.tool &&
+    shown.selectedIds === next.selectedIds &&
+    shown.ready === next.ready &&
+    shown.error === next.error &&
+    shown.dragOffset === next.dragOffset
+  return same ? shown : next
 }
 
 export function useBoardController({
@@ -107,10 +126,9 @@ export function useBoardController({
     remotePreviews: new Map(),
   })
 
-  const [engineSnap, setEngineSnap] = useState<BoardEngineSnapshot>({
+  const cameraStore = useBoardCameraStore({ x: 120, y: 100, zoom: 0.7 })
+  const [engineSnap, setEngineSnap] = useState<BoardStageSnapshot>({
     pageId: defaultBoardPageId(initialContent),
-    camera: { x: 120, y: 100, zoom: 0.7 },
-    viewport: { width: 1200, height: 800 },
     tool: 'select',
     selectedIds: [],
     ready: false,
@@ -315,8 +333,13 @@ export function useBoardController({
     })
 
     engineRef.current = engine
-    setEngineSnap(engine.snapshot())
-    const unsub = engine.subscribe(() => setEngineSnap(engine.snapshot()))
+    const follow = () => {
+      const next = engine.snapshot()
+      cameraStore.set(next.camera)
+      setEngineSnap((shown) => stageAfter(shown, next))
+    }
+    follow()
+    const unsub = engine.subscribe(follow)
     pushPresence()
 
     return () => {
@@ -324,7 +347,7 @@ export function useBoardController({
       engine.destroy()
       engineRef.current = null
     }
-  }, [workspaceId, brandId, boardId, canvasRef])
+  }, [workspaceId, brandId, boardId, canvasRef, cameraStore])
 
   useEffect(() => {
     const isTextField = (target: EventTarget | null) => {
@@ -419,6 +442,7 @@ export function useBoardController({
     engineRef,
     linkState,
     engineSnap,
+    cameraStore,
     canEdit,
     renamingSectionId,
     setRenamingSectionId,

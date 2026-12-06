@@ -5,8 +5,7 @@
 import { useState } from 'react'
 
 import { itemsOnPage, sectionBoxes, sectionNameBox } from '@dazbee/editor/board'
-import type { Camera } from '@dazbee/editor/camera'
-import { type BoardContent, type BoardPageId, MAX_SECTION_TITLE, orderedBoardPages } from '@dazbee/schema'
+import { type BoardContent, type BoardPageId, MAX_SECTION_TITLE, orderedBoardPages, type Rect } from '@dazbee/schema'
 
 import { CopyIcon, FilesIcon, FrameCornersIcon, StackIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuItem } from '@/components/ui/menu.tsx'
@@ -16,13 +15,14 @@ import { counted, format } from '@/lib/i18n/index.ts'
 
 import { BoardCommentsOverlay } from './board-comments-overlay.tsx'
 import { TakeActionBar } from './take-action-bar.tsx'
+import { type BoardCameraStore, useBoardCamera } from './use-board-camera.ts'
 
 export function BoardOverlays({
   workspaceId,
   brandId,
   content,
   activePageId,
-  camera,
+  cameraStore,
   selectedIds,
   canEdit,
   renamingSectionId,
@@ -49,7 +49,7 @@ export function BoardOverlays({
   brandId: string
   content: BoardContent
   activePageId: BoardPageId
-  camera: Camera
+  cameraStore: BoardCameraStore
   selectedIds: readonly string[]
   canEdit: boolean
   renamingSectionId: string | null
@@ -81,9 +81,6 @@ export function BoardOverlays({
   const pages = orderedBoardPages(content)
   const otherPages = pages.filter((p) => p.id !== activePageId)
   const renamingBox = canEdit && renamingSectionId ? sectionBoxes(page).find((s) => s.id === renamingSectionId) : null
-  const renaming = renamingBox
-    ? { id: renamingBox.id, title: renamingBox.section.title, box: sectionNameBox(renamingBox.rect, camera) }
-    : null
 
   const singleTakeId =
     selectedIds.length === 1 && selectedIds[0] && content.takes[selectedIds[0]] ? selectedIds[0] : null
@@ -100,33 +97,25 @@ export function BoardOverlays({
   return (
     <div dir="ltr" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       {/* A section's name field while it is renamed, over its name on the canvas */}
-      {renaming && (
-        <div
-          dir="auto"
-          style={{
-            transform: `translate3d(${Math.round(renaming.box.x)}px, ${Math.round(renaming.box.y + renaming.box.height - 24)}px, 0)`,
+      {renamingBox && (
+        <SectionNameField
+          key={renamingBox.id}
+          cameraStore={cameraStore}
+          rect={renamingBox.rect}
+          title={renamingBox.section.title}
+          label={b.pages.rename}
+          onDone={(next) => {
+            onRenamingSection(null)
+            const trimmed = next?.trim()
+            if (trimmed && trimmed !== renamingBox.section.title) onRenameSection(renamingBox.id, trimmed)
           }}
-          className="pointer-events-auto absolute inset-s-0 top-0"
-        >
-          <RenameField
-            name={renaming.title}
-            label={b.pages.rename}
-            inputName="section-title"
-            maxLength={MAX_SECTION_TITLE}
-            onDone={(next) => {
-              onRenamingSection(null)
-              const trimmed = next?.trim()
-              if (trimmed && trimmed !== renaming.title) onRenameSection(renaming.id, trimmed)
-            }}
-            className="h-6 rounded-[0.375rem] border border-accent bg-bg px-2 text-caption font-semibold text-text focus:outline-none"
-          />
-        </div>
+        />
       )}
 
       {/* Pinned comments & threaded replies */}
       <BoardCommentsOverlay
         comments={page.comments}
-        camera={camera}
+        cameraStore={cameraStore}
         openCommentId={openCommentId}
         canEdit={canEdit}
         onCloseComment={onCloseComment}
@@ -254,6 +243,39 @@ export function BoardOverlays({
           </div>
         )
       )}
+    </div>
+  )
+}
+
+/** A section's name field while it is renamed, over its name on the canvas as the camera moves. */
+function SectionNameField({
+  cameraStore,
+  rect,
+  title,
+  label,
+  onDone,
+}: {
+  cameraStore: BoardCameraStore
+  rect: Rect
+  title: string
+  label: string
+  onDone: (next: string | null) => void
+}) {
+  const box = sectionNameBox(rect, useBoardCamera(cameraStore))
+  return (
+    <div
+      dir="auto"
+      style={{ transform: `translate3d(${Math.round(box.x)}px, ${Math.round(box.y + box.height - 24)}px, 0)` }}
+      className="pointer-events-auto absolute inset-s-0 top-0"
+    >
+      <RenameField
+        name={title}
+        label={label}
+        inputName="section-title"
+        maxLength={MAX_SECTION_TITLE}
+        onDone={onDone}
+        className="h-6 rounded-[0.375rem] border border-accent bg-bg px-2 text-caption font-semibold text-text focus:outline-none"
+      />
     </div>
   )
 }

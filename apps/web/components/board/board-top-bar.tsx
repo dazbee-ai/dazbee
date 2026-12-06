@@ -17,6 +17,8 @@ import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { initialsOf } from '@/lib/initials.ts'
 
+import { type BoardCameraStore, useBoardCamera } from './use-board-camera.ts'
+
 export function collaboratorColour(colourIndex: number): string {
   return PEOPLE_COLOURS[Math.abs(colourIndex) % PEOPLE_COLOURS.length] ?? PEOPLE_COLOURS[0]
 }
@@ -32,7 +34,7 @@ export function BoardTopBar({
   access,
   pendingCount,
   presences,
-  zoom,
+  cameraStore,
   onZoomIn,
   onZoomOut,
   onZoomFit,
@@ -48,7 +50,7 @@ export function BoardTopBar({
   access: Access
   pendingCount: number
   presences: readonly RemoteBoardPresence[]
-  zoom: number
+  cameraStore: BoardCameraStore
   onZoomIn: () => void
   onZoomOut: () => void
   onZoomFit: () => void
@@ -56,6 +58,7 @@ export function BoardTopBar({
 }) {
   const t = useMessages()
   const b = t.board
+  const { zoom } = useBoardCamera(cameraStore)
   const [copied, setCopied] = useState(false)
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
   const copiedTimer = useRef<number | null>(null)

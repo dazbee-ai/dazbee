@@ -534,9 +534,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       } else noteField.start(noteId, world)
     },
 
-    pauseNote() {
-      noteField?.pause()
-    },
+    pauseNote: () => noteField?.pause(),
 
     setSpaceHeld(held: boolean) {
       spaceHeld = held

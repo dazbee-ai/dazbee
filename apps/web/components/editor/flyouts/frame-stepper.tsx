@@ -125,7 +125,7 @@ export function FrameStepper({
           onDoubleClick={onRename}
           onKeyDown={onNameKey}
           className={cn(
-            'flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[0.5rem] px-1.5 transition-colors duration-[var(--chrome-fast)]',
+            'flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-[0.5rem] px-3 transition-colors duration-[var(--chrome-fast)]',
             FOCUS_RING,
             picked ? ROW_SELECTED : LIT_ROW,
           )}
@@ -148,7 +148,7 @@ export function FrameStepper({
             <span dir="auto" className="max-w-full truncate text-[0.8125rem] font-semibold">
               {frame.name}
             </span>
-            <span className="flex items-center gap-1 font-mono text-[0.625rem] whitespace-nowrap text-muted">
+            <span className="flex max-w-full items-center gap-1 overflow-hidden font-mono text-[0.625rem] whitespace-nowrap text-muted">
               <SizeText size={frame} short />
               <span aria-hidden>·</span>
               <span className="shrink-0 whitespace-nowrap">{format(t.editor.layersPanel.place, place)}</span>

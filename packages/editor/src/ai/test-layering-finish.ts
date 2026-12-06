@@ -188,6 +188,7 @@ export async function finishing(
     ai: finishAi ?? ai,
     ck,
     holder: `${token}-holder`,
+    shown: tab.shown,
     read: tab.arrivals.read,
     onRead: tab.arrivals.onRead,
     after: (_ms, run) => {

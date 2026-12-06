@@ -173,6 +173,59 @@ describe('editorLayeringFinish', () => {
     expect(b.tab.editor.core.undoName()).not.toBe('retryLayers')
   })
 
+  it('holds a retry’s lease no longer once the tab that asked for it is hidden, so another tab finishes it', async () => {
+    serve(WORDS)
+    const ai = fakeAi()
+    const a = await finishing(ai, 'ann')
+    const b = await finishing(ai, 'bob')
+    await madeEditable(ai, a, b.tab)
+    ai.split('job2', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+    expect((await a.tab.arrivals.makeAllEditable(['ann-1'])).ok).toBe(true)
+    const claimed = ai.claims.length
+    a.tab.show(false)
+    for (const run of a.timers.splice(0)) run()
+    await settleAll(a)
+    expect(ai.claims).toHaveLength(claimed)
+    expect(a.timers).toHaveLength(0)
+
+    // Two minutes pass with no renewal.
+    ai.lapse()
+    ai.split('job3', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await pollAll(b.tab)
+    await settleAll(b)
+    expect(ai.finishes).toEqual(['job2', 'job3'])
+    expect(ai.versions).toEqual(['job3'])
+  })
+
+  it('waits on one renewal of a retry’s lease after its finish failed, however often the frames are read', async () => {
+    serve(WORDS)
+    const ai = fakeAi()
+    let fails = true
+    const a = await finishing(ai, 'ann', {
+      finishAi: {
+        ...ai,
+        file: (jobId, index) => {
+          if (jobId !== 'job3' || !fails) return ai.file(jobId, index)
+          fails = false
+          return Promise.reject(new Error('the network is down'))
+        },
+      },
+    })
+    await madeEditable(ai, a)
+    ai.split('job2', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+    expect((await a.tab.arrivals.makeAllEditable(['ann-1'])).ok).toBe(true)
+    for (let n = 0; n < 3; n++) await pollAll(a.tab)
+    ai.split('job3', 0, [splitLayer(0, 0, 512, 512)], PLAN)
+    await finished(a)
+    for (let n = 0; n < 3; n++) await pollAll(a.tab)
+    expect(ai.finishes).toEqual(['job2'])
+
+    // The try a minute later, and one renewal.
+    expect(a.timers).toHaveLength(2)
+  })
+
   it('swaps out nothing when no version could be kept, and tries again', async () => {
     serve(WORDS)
     const ai = fakeAi()

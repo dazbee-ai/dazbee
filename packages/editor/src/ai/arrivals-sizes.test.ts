@@ -44,6 +44,7 @@ describe('editorArrivals', () => {
         ai,
         ck,
         holder: 'ann-holder',
+        shown: () => true,
         read: a.arrivals.read,
         onRead: a.arrivals.onRead,
         after: () => () => {},
@@ -104,6 +105,7 @@ describe('editorArrivals', () => {
         ai,
         ck,
         holder: 'ann-holder',
+        shown: () => true,
         read: a.arrivals.read,
         onRead: a.arrivals.onRead,
         after: (_ms, run) => {
@@ -157,6 +159,7 @@ describe('editorArrivals', () => {
         ai,
         ck,
         holder: 'ann-holder',
+        shown: () => true,
         read: a.arrivals.read,
         onRead: a.arrivals.onRead,
         after: (_ms, run) => {

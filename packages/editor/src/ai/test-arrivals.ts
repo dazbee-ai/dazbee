@@ -25,6 +25,8 @@ export interface Tab {
   timer(): { ms: number; run: () => void } | null
   /** Shows or hides the tab. */
   show(shown: boolean): void
+  /** Whether the tab is shown. */
+  shown(): boolean
   /** Ends the tab's arrivals, as the editor's end does. */
   end(): void
 }
@@ -109,6 +111,7 @@ export async function tabOn(
       shown = next
       for (const listener of [...listeners]) listener()
     },
+    shown: () => shown,
     end: () => stop.abort(),
   }
 }

@@ -116,7 +116,8 @@ function Watched({
 
 function Shown({ name, designId }: { name: string | undefined; designId: string }) {
   const words = useMessages().editor.notices.opening
-  const { ratio, placed } = useMemo(() => placeFrames(openingFrames(designId, localStorageOf())), [designId])
+  const storage = useStorageAfterHydration()
+  const { ratio, placed } = useMemo(() => placeFrames(openingFrames(designId, storage)), [designId, storage])
   return (
     <div data-testid="opening" className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
       {/* The room under the islands, over the dock and clear of the edit panel's place, the stand-ins fitted inside it. */}
@@ -184,6 +185,19 @@ export function useKeepOpeningFrames(editor: Editor | null, ready: boolean, desi
       window.removeEventListener('pagehide', keep)
     }
   }, [editor, ready, designId])
+}
+
+/**
+ * The page's storage, as `localStorageOf` gives it; null on the server and while the page hydrates, so the first
+ * client render draws what the server drew, the stored stand-ins following straight after.
+ */
+export function useStorageAfterHydration() {
+  return useSyncExternalStore(subscribeNever, localStorageOf, () => null)
+}
+
+/** A subscription to a store that never changes. */
+function subscribeNever() {
+  return () => {}
 }
 
 /** The page's storage, or null where the browser refuses it. */

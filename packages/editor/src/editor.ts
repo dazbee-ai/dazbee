@@ -191,6 +191,7 @@ function live(
   }
   const exportingFiles = editorExportFiles({ session: core.session, resources, exporter, pngCopy })
   const holder = options.holder ?? crypto.randomUUID()
+  const shown = pageShown(signal)
   const arrivals: EditorArrivals | null = options.ai
     ? editorArrivals({
         session,
@@ -198,7 +199,7 @@ function live(
         designId: options.designId,
         holder,
         after,
-        shown: pageShown(signal),
+        shown,
         connected: () => tab.link.status() === 'connected',
         synced: tab.synced,
         readyPictures: resources.prepareImages,
@@ -215,6 +216,7 @@ function live(
           ai: options.ai,
           ck,
           holder,
+          shown: shown.now,
           read: arrivals.read,
           onRead: arrivals.onRead,
           after,

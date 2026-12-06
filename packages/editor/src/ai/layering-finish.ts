@@ -14,7 +14,7 @@
 // tab that asked for the retry that swap is one undo step of its own, so its undo brings the earlier layers back,
 // while frames layered for the first time in the same job still arrive as before. That tab, known by the id the job
 // names across its reloads, holds the retry's lease from the start, renewing it while the layers are made and between
-// tries, so other tabs leave the finish to it while it is open; once its lease lapses, as when it closed, another tab
+// tries as long as it is shown, so other tabs leave the finish to it while it is open and seen; once its lease lapses, as when it closed, another tab
 // finishes the retry as an arrival, after the API keeps a version of the design to go back to. Once a finish's layers
 // are stored, a later try only ends it, so an undo after a failed end is never placed over again.
 // A rebuilt piece whose layers would give the frame more than Back to picture takes stays a picture. A frame whose
@@ -58,6 +58,8 @@ export interface LayeringFinishDeps {
   ck: CanvasKit
   /** This tab's own id, which holds a finish's lease. */
   holder: string
+  /** Whether the tab is shown now: a hidden tab reads the design's AI frames no more, so it holds no lease between finishes. */
+  shown: () => boolean
   /** The design's AI frames as last read, and when that changes. */
   read: () => DesignAi | null
   onRead: (listener: () => void) => () => void
@@ -120,8 +122,11 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
   /** How many times each job's finish failed in this tab, and the jobs waiting a minute before the next try. */
   const failures = new Map<string, number>()
   const resting = new Set<string>()
-  /** The retries of layers this tab asked for whose lease it holds while no finish of theirs runs, by job. */
-  const holding = new Set<string>()
+  /**
+   * The retries of layers this tab asked for whose lease it holds while no finish of theirs runs, by job: what
+   * cancels the next renewal.
+   */
+  const holding = new Map<string, () => void>()
   /** The jobs whose layers this tab stored, so a later try only ends their finish. */
   const landedJobs = new Set<string>()
   /** The parts uploaded, by job, frame and split layer, so a finish tried again uploads none twice. */
@@ -136,11 +141,9 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
     for (const job of now.jobs) {
       const frames = now.frames.filter((f) => f.jobId === job.id && f.state === 'layering')
       const key = job.id
-      if (holds(key, frames) && !holding.has(key)) {
-        holding.add(key)
-        void hold(key)
-      }
+      if (holds(key, frames) && !holding.has(key)) hold(key)
       if (frames.length === 0 || job.state !== 'done' || running.has(key) || resting.has(key)) continue
+      letGo(key)
       const done = finish(frames, job)
         .catch(() => {
           // Refused, offline or a picture that wouldn't draw: tried again after a minute, ended after three tries.
@@ -166,20 +169,31 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
     return deps.started(jobId) && !running.has(jobId) && frames.some(retries)
   }
 
-  /** Claims job `jobId`'s lease now and every RENEW_MS while this tab holds it between finishes. */
-  async function hold(jobId: string) {
+  /**
+   * Claims job `jobId`'s lease now and every RENEW_MS while this tab holds it between finishes and is shown; one
+   * renewal waits for each job at most.
+   */
+  function hold(jobId: string) {
+    letGo(jobId)
     const now = read()
     const frames = (now?.frames ?? []).filter((f) => f.jobId === jobId && f.state === 'layering')
-    if (signal.aborted || session.readOnly() || !holds(jobId, frames)) {
-      holding.delete(jobId)
-      return
-    }
-    try {
-      await ai.claim(jobId, holder)
-    } catch {
+    if (signal.aborted || session.readOnly() || !deps.shown() || !holds(jobId, frames)) return
+    holding.set(
+      jobId,
+      after(RENEW_MS, () => {
+        holding.delete(jobId)
+        hold(jobId)
+      }),
+    )
+    ai.claim(jobId, holder).catch(() => {
       // Offline: claimed again at the next renewal.
-    }
-    after(RENEW_MS, () => void hold(jobId))
+    })
+  }
+
+  /** Stops renewing job `jobId`'s lease between finishes. */
+  function letGo(jobId: string) {
+    holding.get(jobId)?.()
+    holding.delete(jobId)
   }
 
   /** Ends a finish that kept failing, nothing placed, so its frames offer Make editable again. */

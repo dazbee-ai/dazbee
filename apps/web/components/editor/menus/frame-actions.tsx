@@ -13,8 +13,8 @@ import { type Design, hasGuides } from '@dazbee/schema'
 import { askExport, setOpen, setRenameOpener } from '@/components/editor/edit-store.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 /**
  * The frame's action rows, each running what its shortcut runs. Rename and Export give the focus

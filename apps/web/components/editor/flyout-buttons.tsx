@@ -9,7 +9,7 @@ import type { ShortcutAction } from '@dazbee/editor'
 import { ClockIcon, FilesIcon, type Icon, ImagesIcon, PaletteIcon, StackIcon } from '@/components/ui/icons.tsx'
 import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 import { type Flyout, toggleFlyout } from './edit-store.ts'
 import { DOCK_BUTTON, DOCK_OFF } from './styles.ts'

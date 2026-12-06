@@ -13,8 +13,8 @@ import { SWITCH, TAB_BAR_CHIP } from '@/components/editor/styles.ts'
 import { CheckIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuCheck, MenuDivider, MenuItem, MenuRadio, MenuRadios, MenuSub } from '@/components/ui/menu.tsx'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 import { ShortcutsButton } from './shortcuts-dialog.tsx'
 

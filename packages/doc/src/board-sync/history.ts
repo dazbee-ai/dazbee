@@ -1,5 +1,5 @@
 // One Board tab's undo and redo, by ADR-0004's rules over Board records. Each change set the tab
-// sends is a step, or joins the open typing session's step: by field, the value it wrote and the
+// sends is a step (a drag and a typing session each send one): by field, the value it wrote and the
 // value it replaced, and the records it created or deleted, whole. An undo writes the replaced
 // values back, but only where nobody wrote after the step in server order and the field still holds
 // what the step left; a redo goes the other way. Other tabs' and the server's change sets (AI
@@ -16,9 +16,6 @@ const FWD: Side = 1
 
 /** The most steps the history holds; a step still in flight outlives the cap. */
 export const BOARD_HISTORY_CAP = 1_000
-
-/** How long a pause ends a typing session, in milliseconds. */
-export const BOARD_TYPING_PAUSE_MS = 2_000
 
 interface Write {
   target: BoardTarget
@@ -70,21 +67,6 @@ class Step {
       if (!sameValue(was, now)) step.writes.set(fieldKey(target), { target, sides: [was, now] })
     }
     return step
-  }
-
-  /** Folds `later`, a step made right after this one, into it: one step for both. */
-  absorb(later: Step) {
-    for (const [key, write] of later.writes) {
-      const own = this.writes.get(key)
-      if (own) own.sides[FWD] = write.sides[FWD]
-      else this.writes.set(key, write)
-    }
-    for (const [key, whole] of later.records) {
-      const own = this.records.get(key)
-      if (own) own.sides[FWD] = whole.sides[FWD]
-      else this.records.set(key, whole)
-    }
-    for (const id of later.inFlight) this.inFlight.add(id)
   }
 
   /**
@@ -156,14 +138,6 @@ class Step {
 export class BoardHistory {
   readonly #undo: Step[] = []
   readonly #redo: Step[] = []
-  readonly #now: () => number
-  /** The open typing session: its group, its step, and when it last typed. */
-  #typing: { group: string; step: Step; at: number } | undefined
-
-  constructor(now: () => number = Date.now) {
-    this.#now = now
-  }
-
   canUndo(): boolean {
     return this.#undo.length > 0
   }
@@ -172,35 +146,14 @@ export class BoardHistory {
     return this.#redo.length > 0
   }
 
-  /**
-   * The tab sent change set `id`, which turned `pre` into `post`. With `group` (a typing session's
-   * name), it joins the step of the open session of that group, unless a pause ended it.
-   */
-  record(pre: BoardState, post: BoardState, changes: readonly BoardChange[], id: number, group?: string) {
+  /** The tab sent change set `id`, which turned `pre` into `post`. */
+  record(pre: BoardState, post: BoardState, changes: readonly BoardChange[], id: number) {
     const step = Step.of(pre, post, changes)
     if (step.isEmpty()) return
     step.inFlight.add(id)
     this.#redo.length = 0
-    const now = this.#now()
-    const open = this.#typing
-    if (
-      group !== undefined &&
-      open?.group === group &&
-      now - open.at < BOARD_TYPING_PAUSE_MS &&
-      this.#undo.at(-1) === open.step
-    ) {
-      open.step.absorb(step)
-      open.at = now
-      return
-    }
     this.#undo.push(step)
-    this.#typing = group === undefined ? undefined : { group, step, at: now }
     this.#trim()
-  }
-
-  /** Ends the open typing session: the next key starts a new step. */
-  endTyping() {
-    this.#typing = undefined
   }
 
   /**
@@ -227,7 +180,6 @@ export class BoardHistory {
       const at = stack.findIndex((step) => step.inFlight.has(id))
       if (at >= 0) stack.splice(at, 1)
     }
-    if (this.#typing?.step.inFlight.has(id)) this.#typing = undefined
   }
 
   /** Another tab's or the server's accepted change set. */
@@ -236,7 +188,6 @@ export class BoardHistory {
   }
 
   #move(from: Step[], to: Step[], side: Side, view: BoardState, send: (changes: BoardChange[]) => number | null) {
-    this.#typing = undefined
     for (;;) {
       const step = from.at(-1)
       if (!step) return null

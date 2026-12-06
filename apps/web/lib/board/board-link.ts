@@ -59,11 +59,10 @@ export interface BoardLinkState {
 export interface BoardLink {
   state(): BoardLinkState
   subscribe(listener: () => void): () => void
-  /** Sends `changes` as one undo step; edits of one typing session (`typing`) join one step. */
-  edit(changes: BoardChange[], typing?: string): number | null
+  /** Sends `changes` as one undo step. */
+  edit(changes: BoardChange[]): number | null
   undo(): number | null
   redo(): number | null
-  endTyping(): void
   preview(changes: BoardPreviewChange[]): void
   setPresence(presence: BoardPresence): void
   forceReconnect(): void
@@ -392,9 +391,9 @@ export function openBoardLink(options: BoardLinkOptions): BoardLink {
       return () => listeners.delete(listener)
     },
 
-    edit(changes: BoardChange[], typing?: string) {
+    edit(changes: BoardChange[]) {
       if ((welcomed ? client.access() : effectiveAccess) !== 'edit') return null
-      return client.edit(changes, typing)
+      return client.edit(changes)
     },
 
     undo() {
@@ -406,8 +405,6 @@ export function openBoardLink(options: BoardLinkOptions): BoardLink {
       if ((welcomed ? client.access() : effectiveAccess) !== 'edit') return null
       return client.redo()
     },
-
-    endTyping: () => client.endTyping(),
 
     preview(changes: BoardPreviewChange[]) {
       if ((welcomed ? client.access() : effectiveAccess) !== 'edit') return

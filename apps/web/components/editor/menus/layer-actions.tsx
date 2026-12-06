@@ -45,9 +45,9 @@ import {
 } from '@/components/ui/icons.tsx'
 import { MENU_KEY } from '@/components/ui/looks.ts'
 import { MenuDivider, MenuItem, MenuSub } from '@/components/ui/menu.tsx'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 /** Why an item has nothing to do: the reason the linked-copy items give, by its message. */
 type Why = keyof Messages['editor']['bar']['linked']['why']

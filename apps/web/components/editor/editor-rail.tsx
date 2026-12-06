@@ -13,9 +13,9 @@ import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { brandBadge } from '@/lib/brand-badge.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { initialsOf } from '@/lib/initials.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 import { type Flyout, toggleFlyout } from './edit-store.ts'
 

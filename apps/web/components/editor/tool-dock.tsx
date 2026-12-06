@@ -25,9 +25,9 @@ import {
 import { useMenuClose } from '@/components/ui/menu-close.ts'
 import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 import { BAR_DIVIDER, dockTool, TAB_BAR_CHIP } from './styles.ts'
 

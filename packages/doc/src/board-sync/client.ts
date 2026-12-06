@@ -42,18 +42,12 @@ export interface BoardSyncClient {
   hello(token: string): Extract<BoardTabMessage, { type: 'hello' }>
   /** Applies a server message from the WebSocket. */
   receive(message: BoardServerMessage): void
-  /**
-   * Applies local edits optimistically and queues/sends a change set, as one undo step. With
-   * `typing` (a typing session's name, such as a note's id), edits of the same session within a
-   * pause of 2 s are one step.
-   */
-  edit(changes: BoardChange[], typing?: string): number | null
+  /** Applies local edits optimistically and queues/sends a change set, as one undo step. */
+  edit(changes: BoardChange[]): number | null
   /** Takes back the tab's last step still standing; answers the change set's id, or null. */
   undo(): number | null
   /** Does again the step last taken back; answers the change set's id, or null. */
   redo(): number | null
-  /** Ends the open typing session (the person left the text or hid the tab). */
-  endTyping(): void
   /** Whether Undo and Redo have a step to take. */
   canUndo(): boolean
   canRedo(): boolean
@@ -259,16 +253,15 @@ export function openBoardClient(initial: BoardContent, callbacks: BoardClientCal
       }
     },
 
-    edit(changes: BoardChange[], typing?: string) {
+    edit(changes: BoardChange[]) {
       const pre = view
       const id = send(changes, 'edit')
-      if (id !== null) history.record(pre, view, changes, id, typing)
+      if (id !== null) history.record(pre, view, changes, id)
       return id
     },
 
     undo: () => (access === 'edit' ? history.undo(view, (changes) => send(changes, 'undo')) : null),
     redo: () => (access === 'edit' ? history.redo(view, (changes) => send(changes, 'redo')) : null),
-    endTyping: () => history.endTyping(),
     canUndo: () => access === 'edit' && history.canUndo(),
     canRedo: () => access === 'edit' && history.canRedo(),
 

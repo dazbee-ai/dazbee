@@ -1,15 +1,18 @@
 'use client'
 
 // Controller hook for `BoardStage`: mounts `openBoardLink` + `createBoardEngine`, applies remote
-// drag previews over confirmed state, binds keyboard shortcuts, and exposes Board Pages & item
+// drag previews over confirmed state, answers the keys of the Board's shortcut tables, and exposes Board Pages & item
 // edit commands via `createBoardActions`.
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
 import { BoardState } from '@dazbee/doc/board-sync'
 import {
+  BOARD_TOOL_ACTIONS,
+  type BoardAction,
   type BoardEngine,
   type BoardEngineSnapshot,
-  type BoardTool,
+  boardShortcutFor,
+  boardViewAction,
   buildCopyChanges,
   buildCreateSectionChanges,
   buildDeleteChanges,
@@ -17,7 +20,9 @@ import {
   buildMovePreview,
   buildResizeChanges,
   buildResizePreview,
+  buildStackChanges,
   createBoardEngine,
+  itemsOnPage,
   materializePagesChanges,
   nextBoardOrder,
   nextStackOrder,
@@ -26,6 +31,7 @@ import {
   sectionSizeAt,
 } from '@dazbee/editor/board'
 import { isControl } from '@dazbee/editor/dom-input'
+import { NUDGES, type ShortcutAction } from '@dazbee/editor/shortcuts'
 import {
   type Access,
   type BoardChange,
@@ -45,6 +51,9 @@ import { format } from '@/lib/i18n/index.ts'
 
 import { createBoardActions } from './board-actions.ts'
 import { useBoardCameraStore } from './use-board-camera.ts'
+
+/** How far Duplicate puts the copies from what they copy, in board pixels, right and down. */
+const DUPLICATE_OFFSET = 24
 
 /** What the stage shows of the engine, its camera apart: a zoom or a pan leaves it the same object. */
 export type BoardStageSnapshot = Omit<BoardEngineSnapshot, 'camera' | 'viewport'>
@@ -383,59 +392,92 @@ export function useBoardController({
       const tag = target.tagName
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
     }
+    /** Does what a key of the Board's tables asks; whether it took the key. */
+    const runKey = (action: BoardAction): boolean => {
+      const engine = engineRef.current
+      const link = linkRef.current
+      if (!engine || !link) return false
+      const tool = BOARD_TOOL_ACTIONS[action]
+      if (tool) {
+        engine.setTool(tool)
+        return true
+      }
+      const content = link.state().content
+      const selected = engine.snapshot().selectedIds
+      const nudge = NUDGES[action as ShortcutAction]
+      if (nudge) {
+        const changes = selected.length > 0 ? buildMoveChanges(content, selected, nudge[0], nudge[1]) : []
+        if (changes.length > 0) link.edit(changes)
+        return selected.length > 0
+      }
+      switch (action) {
+        case 'undo':
+          link.undo()
+          return true
+        case 'redo':
+          link.redo()
+          return true
+        case 'deselect':
+          setOpenCommentId(null)
+          setPendingCommentAt(null)
+          engine.setTool('select')
+          engine.setSelected([])
+          return true
+        case 'selectAll': {
+          const page = itemsOnPage(content, pageIdRef.current)
+          engine.setSelected([...page.sections, ...page.pictures, ...page.notes].map(([id]) => id))
+          return true
+        }
+        case 'delete': {
+          if (selected.length === 0) return false
+          const changes = buildDeleteChanges(content, selected)
+          if (changes.length > 0) link.edit(changes)
+          engine.setSelected([])
+          return true
+        }
+        case 'duplicate': {
+          const made = buildCopyChanges(content, selected, DUPLICATE_OFFSET, DUPLICATE_OFFSET, () =>
+            crypto.randomUUID(),
+          )
+          if (made.changes.length === 0) return selected.length > 0
+          if (link.edit([...materializePagesChanges(content), ...made.changes]) !== null)
+            engine.setSelected(selected.flatMap((id) => made.copies.get(id) ?? []))
+          return true
+        }
+        case 'bringToFront':
+        case 'sendToBack': {
+          const changes = buildStackChanges(content, selected, action === 'bringToFront' ? 'front' : 'back')
+          if (changes.length > 0) link.edit(changes)
+          return selected.length > 0
+        }
+        case 'zoomIn':
+          engine.zoomIn()
+          return true
+        case 'zoomOut':
+          engine.zoomOut()
+          return true
+        case 'zoomToFit':
+          engine.fitPage()
+          return true
+        case 'zoomTo100':
+          engine.zoomTo(1)
+          return true
+        default:
+          return false
+      }
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTextField(event.target)) return
       if (event.code === 'Space') {
         if (!isControl(event.target)) engineRef.current?.setSpaceHeld(true)
         return
       }
-      if (event.key === 'Escape') {
-        setOpenCommentId(null)
-        setPendingCommentAt(null)
-        engineRef.current?.setTool('select')
-        engineRef.current?.setSelected([])
-        return
-      }
-      if ((event.metaKey || event.ctrlKey) && (event.key === '=' || event.key === '+')) {
-        event.preventDefault()
-        engineRef.current?.zoomIn()
-        return
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key === '-') {
-        event.preventDefault()
-        engineRef.current?.zoomOut()
-        return
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key === '0') {
-        event.preventDefault()
-        engineRef.current?.fitPage()
-        return
-      }
-      if ((event.key === 'Delete' || event.key === 'Backspace') && accessRef.current === 'edit') {
-        const selected = engineRef.current?.snapshot().selectedIds ?? []
-        const content = linkRef.current?.state().content
-        if (selected.length > 0 && content) {
-          event.preventDefault()
-          const changes = buildDeleteChanges(content, selected)
-          if (changes.length > 0) linkRef.current?.edit(changes)
-          engineRef.current?.setSelected([])
-        }
-        return
-      }
-      if (event.metaKey || event.ctrlKey || event.altKey) return
-      const map: Record<string, BoardTool> = {
-        v: 'select',
-        h: 'hand',
-        n: 'note',
-        s: 'section',
-        c: 'connector',
-        i: 'picture',
-        m: 'comment',
-      }
-      const next = map[event.key.toLowerCase()]
-      if (!next) return
-      if (accessRef.current !== 'edit' && next !== 'select' && next !== 'hand') return
-      engineRef.current?.setTool(next)
+      const action = boardShortcutFor(event)
+      if (!action || (accessRef.current !== 'edit' && !boardViewAction(action))) return
+      if (runKey(action)) event.preventDefault()
+    }
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') engineRef.current?.pauseNote()
     }
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.code === 'Space') engineRef.current?.setSpaceHeld(false)
@@ -444,7 +486,9 @@ export function useBoardController({
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    document.addEventListener('visibilitychange', onHidden)
     return () => {
+      document.removeEventListener('visibilitychange', onHidden)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)

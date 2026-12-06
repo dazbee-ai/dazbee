@@ -16,10 +16,10 @@ import { TOUCH_FIELD, TOUCH_SQUARE } from '@/components/ui/looks.ts'
 import { overlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { cn } from '@/lib/cn.ts'
 import { fold } from '@/lib/editor/action-search.ts'
-import { keyOf, keysOf } from '@/lib/editor/shortcut-keys.ts'
 import { useValue, valueStore } from '@/lib/editor/value-store.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+import { keyOf, keysOf } from '@/lib/shortcut-keys.ts'
 
 /** The list's groups and rows, from the table. */
 const LISTED = shortcutsList()

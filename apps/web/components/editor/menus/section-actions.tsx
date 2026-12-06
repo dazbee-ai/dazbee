@@ -11,8 +11,8 @@ import type { Editor } from '@dazbee/editor'
 import { setRenameOpener } from '@/components/editor/edit-store.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 /** What each of a section's actions does, by its name. */
 export type SectionAction = 'rename' | 'ungroup' | 'duplicate' | 'deleteWithFrames'

@@ -10,9 +10,9 @@ import { GreyedButton } from '@/components/ui/greyed.tsx'
 import { type Icon } from '@/components/ui/icons.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 /**
  * One of Arrange's buttons that runs an editor action: its icon and `name`, its shortcut in a

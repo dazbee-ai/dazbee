@@ -90,6 +90,35 @@ export function nextStackOrder(content: Pick<BoardContent, 'pictures' | 'notes'>
   return nextBoardOrder(Object.fromEntries(orders.map((item, i) => [String(i), item])))
 }
 
+/**
+ * Puts the picked pictures and notes on top of every picture and note (`front`) or under all of them
+ * (`back`), keeping their stacking among themselves.
+ */
+export function buildStackChanges(
+  content: Pick<BoardContent, 'pictures' | 'notes'>,
+  ids: readonly string[],
+  to: 'front' | 'back',
+): BoardChange[] {
+  const picked = ids
+    .flatMap((id): { part: 'picture' | 'note'; id: string; order: string }[] => {
+      const picture = content.pictures[id]
+      if (picture) return [{ part: 'picture', id, order: picture.order }]
+      const note = content.notes[id]
+      return note ? [{ part: 'note', id, order: note.order }] : []
+    })
+    .sort((a, b) => byCodeUnits(a.order, b.order) || byCodeUnits(a.id, b.id))
+  if (picked.length === 0) return []
+  const all = [...Object.values(content.pictures), ...Object.values(content.notes)].map((item) => item.order)
+  all.sort(byCodeUnits)
+  let prev = to === 'front' ? (all.at(-1) ?? null) : null
+  const next = to === 'front' ? null : (all[0] ?? null)
+  return picked.map(({ part, id }): BoardChange => {
+    const order = boardOrderBetween(prev, next)
+    prev = order
+    return { op: 'set', value: { part, id, key: 'order' }, to: order }
+  })
+}
+
 /** Computes a fractional order string placing `movingId` directly before `beforeId` (or at the end when null). */
 export function orderForMove(
   ordered: readonly { id: string; order: string }[],

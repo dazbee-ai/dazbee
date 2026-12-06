@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { blankBoardContent, type BoardContent, type BoardPicture, type BoardTabMessage } from '@dazbee/schema'
 
-import { BOARD_TYPING_PAUSE_MS } from './history.ts'
 import { type BoardSyncClient, firstBoardSaved, openBoardClient, openBoardServer } from './index.ts'
 
 const hashSecret = (s: string) => createHash('sha256').update(s).digest('hex')
@@ -76,10 +75,6 @@ const typeNote = (text: string) => [
   { op: 'set' as const, value: { part: 'note' as const, id: 'n1', key: 'text' }, to: text },
 ]
 
-afterEach(() => {
-  vi.useRealTimers()
-})
-
 describe('Board undo and redo', () => {
   it('undoes and redoes a move through sync, and another tab sees both live', () => {
     const { ann, bob, flush } = twoTabs()
@@ -124,36 +119,6 @@ describe('Board undo and redo', () => {
     expect(bob.content().notes.n1?.x).toBe(90)
   })
 
-  it('takes back a typing session as one step, and a pause starts the next', () => {
-    vi.useFakeTimers()
-    const { ann, bob, flush } = twoTabs()
-    ann.edit(typeNote('H'), 'n1')
-    ann.edit(typeNote('Hi'), 'n1')
-    vi.advanceTimersByTime(BOARD_TYPING_PAUSE_MS - 1)
-    ann.edit(typeNote('Hi!'), 'n1')
-    vi.advanceTimersByTime(BOARD_TYPING_PAUSE_MS)
-    ann.edit(typeNote('Hi! there'), 'n1')
-    flush()
-    ann.undo()
-    flush()
-    expect(bob.content().notes.n1?.text).toBe('Hi!')
-    ann.undo()
-    flush()
-    expect(bob.content().notes.n1?.text).toBe('Hello')
-    expect(ann.canUndo()).toBe(false)
-  })
-
-  it('ends a typing session when told, as when the tab is hidden', () => {
-    const { ann, flush } = twoTabs()
-    ann.edit(typeNote('A'), 'n1')
-    ann.endTyping()
-    ann.edit(typeNote('AB'), 'n1')
-    flush()
-    ann.undo()
-    flush()
-    expect(ann.content().notes.n1?.text).toBe('A')
-  })
-
   it('brings a deleted record back whole and deletes it again on redo', () => {
     const { ann, bob, flush } = twoTabs()
     ann.edit([{ op: 'delete', part: 'note', id: 'n1' }])
@@ -170,7 +135,7 @@ describe('Board undo and redo', () => {
     const { ann, bob, flush } = twoTabs(blankBoardContent())
     ann.edit([{ op: 'create', part: 'note', id: 'n1', record: note }])
     flush()
-    bob.edit(typeNote('Bob’s words'), 'n1')
+    bob.edit(typeNote('Bob’s words'))
     flush()
     ann.undo()
     flush()

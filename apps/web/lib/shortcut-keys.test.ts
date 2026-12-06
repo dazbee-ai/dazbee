@@ -8,7 +8,7 @@ import type { Design } from '@dazbee/schema'
 import { firstKeyOf, keyLabel, keyOf, keysOf } from './shortcut-keys.ts'
 
 /** The app's root, apps/web. */
-const APP = join(import.meta.dirname, '..', '..')
+const APP = join(import.meta.dirname, '..')
 /** What spells a key by hand: the key formatter given a literal, a key named in a tooltip, a menu row or a key test. */
 const SPELLED = [
   /\bkey(?:Label|sOf)\(\s*['"`]/,
@@ -96,7 +96,7 @@ describe('keysOf', () => {
 describe('the app', () => {
   it('spells a key only here, reading it from the shortcut table everywhere else', () => {
     const spelled = sourceFiles()
-      .filter((file) => file !== join('lib', 'editor', 'shortcut-keys.ts'))
+      .filter((file) => file !== join('lib', 'shortcut-keys.ts'))
       .flatMap((file) =>
         readFileSync(join(APP, file), 'utf8')
           .split('\n')

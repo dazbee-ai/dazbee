@@ -58,7 +58,6 @@ export function BoardTopBar({
 }) {
   const t = useMessages()
   const b = t.board
-  const { zoom } = useBoardCamera(cameraStore)
   const [copied, setCopied] = useState(false)
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
   const copiedTimer = useRef<number | null>(null)
@@ -97,8 +96,6 @@ export function BoardTopBar({
       // Clipboard may be unavailable outside secure origins.
     }
   }
-
-  const zoomText = `${zoomPercent(zoom)}%`
 
   return (
     <header className="pointer-events-none absolute inset-x-4 top-4 z-20 flex items-center justify-between gap-3 sm:inset-x-5 md:inset-s-7 md:inset-e-5 md:top-5">
@@ -184,7 +181,7 @@ export function BoardTopBar({
               data-testid="board-zoom-pill"
               className="studio-ghost inline-flex h-9 cursor-pointer items-center justify-center gap-1.25 rounded-full border border-line bg-bg ps-3 pe-2.5 font-mono text-[0.71875rem] text-text tabular-nums"
             >
-              <span>{zoomText}</span>
+              <ZoomPercent cameraStore={cameraStore} />
               <CaretDownIcon size={12} aria-hidden className="text-muted" />
             </button>
           }
@@ -198,4 +195,10 @@ export function BoardTopBar({
       </div>
     </header>
   )
+}
+
+/** The zoom in percent, alone re-rendered as the camera moves, so the menu round it is not. */
+function ZoomPercent({ cameraStore }: { cameraStore: BoardCameraStore }) {
+  const text = `${zoomPercent(useBoardCamera(cameraStore).zoom)}%`
+  return <span>{text}</span>
 }

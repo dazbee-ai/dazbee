@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { matchesKey, shortcutFor, SHORTCUTS } from '../shortcuts.ts'
-import { BOARD_ROWS, BOARD_SHARED, BOARD_SHORTCUTS, boardShortcutFor, boardViewAction } from './board-shortcuts.ts'
+import { matchesKey, shortcutFor, SHORTCUTS, shortcutsList } from '../shortcuts.ts'
+import {
+  BOARD_ROWS,
+  BOARD_SHARED,
+  BOARD_SHORTCUTS,
+  boardShortcutFor,
+  boardShortcutsList,
+  boardViewAction,
+} from './board-shortcuts.ts'
 
 /** A key press as the table spells it: a letter typed, another character as typed, any other key by its code. */
 function press(spec: string) {
@@ -56,9 +63,11 @@ describe('the Board’s keys', () => {
     ])
   })
 
-  it('offers a tab with view access only panning, zooming and picking', () => {
+  it('offers a tab with view access only panning, zooming, picking, copying and the shortcuts list', () => {
     const offered = BOARD_ROWS.filter((row) => boardViewAction(row.action)).map((row) => row.action)
     expect(offered).toEqual([
+      'copy',
+      'copyPng',
       'selectAll',
       'deselect',
       'toolSelect',
@@ -67,6 +76,26 @@ describe('the Board’s keys', () => {
       'zoomOut',
       'zoomToFit',
       'zoomTo100',
+      'shortcuts',
     ])
+  })
+})
+
+describe('boardShortcutsList', () => {
+  it('lists each shared action with the keys the editor’s list shows for it', () => {
+    const editor = new Map(shortcutsList().flatMap(({ rows }) => rows.map((row) => [row.action as string, row.keys])))
+    for (const { rows } of boardShortcutsList()) {
+      for (const row of rows) if (!row.own) expect([row.action, row.keys]).toEqual([row.action, editor.get(row.action)])
+    }
+  })
+
+  it('lists the Board’s own tools under Tools, and to a tab with view access only what it offers', () => {
+    const tools = boardShortcutsList()
+      .find(({ group }) => group === 'tools')
+      ?.rows.map((row) => row.action)
+    expect(tools).toEqual(['toolSelect', 'toolHand', 'toolNote', 'toolSection', 'toolConnector', 'toolComment'])
+    const viewing = boardShortcutsList({ viewOnly: true }).flatMap(({ rows }) => rows.map((row) => row.action))
+    expect(viewing.every((action) => boardViewAction(action))).toBe(true)
+    expect(viewing).toContain('shortcuts')
   })
 })

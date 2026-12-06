@@ -54,6 +54,7 @@ import { MemberRefusal } from './members/members.ts'
 import { memberRoutes } from './members/routes.ts'
 import { ProjectRefusal } from './projects/projects.ts'
 import { projectRoutes } from './projects/routes.ts'
+import { searchRoutes } from './search/routes.ts'
 import { devInviteRoutes, type DevInvitesSettings } from './sign-in/dev-invites.ts'
 import { sessionRefusal } from './sign-in/early-access.ts'
 import { signInRoutes } from './sign-in/routes.ts'
@@ -159,6 +160,7 @@ export function createApp({
   app.use('/workspaces/:workspaceId/*', signedIn, membershipScope(db))
   app.use('/workspaces/:workspaceId/brands/:brandId/*', brandScope(db))
   app.route('/workspaces/:workspaceId', workspaceRoutes({ db }))
+  app.route('/workspaces/:workspaceId', searchRoutes({ db }))
   app.route('/workspaces/:workspaceId', memberRoutes({ db, invites: providers }))
   app.route('/workspaces/:workspaceId', agentAccessRoutes({ db }))
   app.route('/', agentConsentRoutes({ db }))

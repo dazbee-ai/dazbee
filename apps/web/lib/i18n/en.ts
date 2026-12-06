@@ -2450,6 +2450,8 @@ export const en = {
     sample: {
       brand: 'Harbour Coffee',
       headline: 'Cold brew is back',
+      /** The headline in two lines, for the Square and the Banner. */
+      headlineLines: 'Cold brew\nis back',
       price: '₹149',
       cta: 'Order now',
       screens: { story: 'Story', square: 'Square', banner: 'Banner' },

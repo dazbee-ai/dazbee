@@ -247,6 +247,9 @@
   --ai-1: #ff48b0;
   --ai-2: #3355ff;
   --ai-gradient: linear-gradient(115deg, var(--ai-1), var(--ai-2) 55%, var(--ai-3));
+  /* The sample ad on the sign-in page keeps its brand's own navy and cream in either theme. */
+  --sample-navy: #1e3a5f;
+  --sample-cream: #f6ebdd;
   /* How big the app draws the mocks: 1 mock px is this many screen px. The rem is 16 mock px, so
      Tailwind's spacing scale and every rem size read in mock px (h-11 is the mocks' 44 px). */
   --density: 0.85;

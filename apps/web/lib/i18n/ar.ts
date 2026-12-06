@@ -2200,6 +2200,7 @@ export const ar: Messages = {
     sample: {
       brand: 'هاربور كوفي',
       headline: 'القهوة الباردة عادت',
+      headlineLines: 'القهوة الباردة\nعادت',
       price: '₹149',
       cta: 'اطلب الآن',
       screens: { story: 'قصة', square: 'مربع', banner: 'شريط' },

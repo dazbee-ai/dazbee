@@ -7,6 +7,7 @@ import { type ReactNode, startTransition, useActionState, useEffect, useRef, use
 
 import { Note } from '@/components/settings/note.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
+import { Field, FieldArea } from '@/components/ui/field.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
@@ -20,9 +21,6 @@ interface Turnstile {
 
 /** Turnstile's script, which renders a check only when asked. */
 const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-
-const FIELD =
-  'h-11 w-full min-w-0 rounded-row border border-line bg-bg px-3 text-body outline-none hover:border-line-strong focus:border-accent'
 
 /** Turnstile's script, loaded once for the page. */
 let turnstileLoading: Promise<Turnstile> | null = null
@@ -77,7 +75,7 @@ export function RequestAccess({ turnstileSiteKey }: { turnstileSiteKey: string }
         onClick={() => setOpen(true)}
         className={cn(
           buttonStyles({ variant: 'secondary', size: 'lg' }),
-          'h-11 w-full max-w-[22rem] rounded-[0.625rem] text-body font-semibold',
+          'h-11 w-full max-w-90 rounded-[0.625rem] text-body font-semibold',
         )}
       >
         {t.requestAccess}
@@ -98,28 +96,27 @@ export function RequestAccess({ turnstileSiteKey }: { turnstileSiteKey: string }
       <h2 id="request-access-title" className="text-label font-semibold">
         {w.title}
       </h2>
-      <Field label={w.email}>
-        <input
+      <Labelled label={w.email}>
+        <Field
           name="email"
           type="email"
           required
           maxLength={254}
           autoComplete="email"
           placeholder={w.emailPlaceholder}
-          className={FIELD}
         />
-      </Field>
+      </Labelled>
       <div className="flex flex-wrap gap-3">
-        <Field label={w.name} className="flex-1 basis-48">
-          <input name="name" required maxLength={120} autoComplete="name" className={FIELD} />
-        </Field>
-        <Field label={w.company} className="flex-1 basis-48">
-          <input name="company" required maxLength={120} autoComplete="organization" className={FIELD} />
-        </Field>
+        <Labelled label={w.name} className="flex-1 basis-48">
+          <Field name="name" required maxLength={120} autoComplete="name" />
+        </Labelled>
+        <Labelled label={w.company} className="flex-1 basis-48">
+          <Field name="company" required maxLength={120} autoComplete="organization" />
+        </Labelled>
       </div>
-      <Field label={`${w.note} (${w.optional})`}>
-        <textarea name="note" rows={3} maxLength={1000} className={cn(FIELD, 'h-auto resize-y py-2.5')} />
-      </Field>
+      <Labelled label={`${w.note} (${w.optional})`}>
+        <FieldArea name="note" rows={3} maxLength={1000} className="resize-y" />
+      </Labelled>
       {turnstileSiteKey && (
         <>
           <TurnstileCheck key={attempt} siteKey={turnstileSiteKey} onToken={setToken} />
@@ -174,7 +171,7 @@ function TurnstileCheck({ siteKey, onToken }: { siteKey: string; onToken: (token
 }
 
 /** A field with its name shown above it. */
-function Field({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+function Labelled({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
     <label className={cn('flex min-w-0 flex-col gap-1 text-label text-muted', className)}>
       <span>{label}</span>

@@ -12,7 +12,12 @@ import type { Messages } from '@/lib/i18n/en.ts'
 type Sample = Messages['signIn']['sample']
 
 /** The sample brand's own colours, which its ad keeps in either theme. */
-const BRAND = { navy: '#1e3a5f', cream: '#f6ebdd', fade: 'rgb(30 58 95 / 0)', shade: 'rgb(30 58 95 / 0.9)' }
+const BRAND = {
+  navy: 'var(--sample-navy)',
+  cream: 'var(--sample-cream)',
+  fade: 'transparent',
+  shade: 'color-mix(in srgb, var(--sample-navy) 90%, transparent)',
+}
 const PICTURE = '/sign-in/cold-brew.webp'
 
 /** A length of `n` mock pixels on the 720-wide stage. */
@@ -241,8 +246,8 @@ function SquareAd({ sample }: { sample: Sample }) {
         style={{ left: u(16), right: u(16), bottom: u(16), color: BRAND.cream }}
       >
         <span className="flex flex-col" style={{ gap: u(4) }}>
-          <span className="max-w-[60%] font-bold" style={{ fontSize: u(26), lineHeight: 1 }}>
-            {sample.headline}
+          <span className="font-bold whitespace-pre-line" style={{ fontSize: u(26), lineHeight: 1 }}>
+            {sample.headlineLines}
           </span>
           <span className="font-mono" style={{ fontSize: u(14) }}>
             {sample.price}
@@ -269,8 +274,11 @@ function BannerAd({ sample }: { sample: Sample }) {
           color: BRAND.navy,
         }}
       >
-        <span className="max-w-[55%] font-bold" style={{ fontSize: u(22), lineHeight: 1, letterSpacing: '-0.01em' }}>
-          {sample.headline}
+        <span
+          className="font-bold whitespace-pre-line"
+          style={{ fontSize: u(22), lineHeight: 1, letterSpacing: '-0.01em' }}
+        >
+          {sample.headlineLines}
         </span>
         <Cta text={sample.cta} height={28} dark />
       </div>

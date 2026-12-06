@@ -94,6 +94,17 @@
   --on-danger: #ffffff;
   --success: #3dd68c;
   --warning: #f5b83d;
+  --warn-soft: rgb(245 184 61 / 0.14);
+  --warn-line: rgb(245 184 61 / 0.3);
+  --warn-text: #f5c556;
+  --media-scrim: rgb(14 16 15 / 0.74);
+  --media-badge: rgb(14 16 15 / 0.74);
+  --on-media: #ffffff;
+  --media-control: rgb(18 20 19 / 0.85);
+  --media-control-ink: #ecefed;
+  --logo-dark: #161918;
+  --checker-a: #1c201e;
+  --checker-b: #242826;
   --ring: #93a7ff;
   /* A faint light along a surface's top, then its lift: one step up, a soft shadow close under it. */
   --shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.35);
@@ -205,6 +216,17 @@
   --on-danger: #ffffff;
   --success: #0f7246;
   --warning: #8a5a00;
+  --warn-soft: #fff6df;
+  --warn-line: #f2de9b;
+  --warn-text: #8a5a00;
+  --media-scrim: rgb(27 30 28 / 0.68);
+  --media-badge: rgb(27 30 28 / 0.72);
+  --on-media: #ffffff;
+  --media-control: rgb(255 255 255 / 0.92);
+  --media-control-ink: #1b1e1c;
+  --logo-dark: #1b1e1c;
+  --checker-a: #eef1ef;
+  --checker-b: #ffffff;
   --ring: #3355ff;
   /* A surface's lift: one step up, a soft shadow close under it. */
   --shadow: 0 1px 2px rgb(27 30 28 / 0.08), 0 2px 8px -2px rgb(27 30 28 / 0.1);
@@ -327,6 +349,15 @@
   --color-on-danger: var(--on-danger);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-warn-text: var(--warn-text);
+  --color-media-scrim: var(--media-scrim);
+  --color-media-badge: var(--media-badge);
+  --color-on-media: var(--on-media);
+  --color-media-control: var(--media-control);
+  --color-media-control-ink: var(--media-control-ink);
+  --color-logo-dark: var(--logo-dark);
   --color-ring: var(--ring);
   --color-well: var(--glass-well);
   --color-chip: var(--glass-chip);

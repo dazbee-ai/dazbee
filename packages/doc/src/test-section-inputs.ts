@@ -38,6 +38,10 @@ export const SECTION_INPUTS: Partial<Record<string, (world: World) => unknown[]>
     ]
   },
   'connector.delete': ({ design }) => [{ connectorId: Object.keys(design.connectors)[0] ?? 'no-connector' }],
+  'design.swapColours': ({ design }) => [
+    { swaps: [{ from: '#FF5A36', to: '#F2C230FF', bind: 'brand:accent' }] },
+    { swaps: [{ from: '#FF5A36', to: '#112233' }], frameIds: pageFrames(design).slice(0, 1) },
+  ],
 }
 
 /** The frames of one page, by order: the first page with two or more, else the first page. */

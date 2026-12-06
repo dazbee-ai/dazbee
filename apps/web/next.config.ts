@@ -7,6 +7,16 @@ const config: NextConfig = {
   // The image runs the standalone server, traced from the repo's root so the workspace's packages come along.
   output: 'standalone',
   outputFileTracingRoot: join(import.meta.dirname, '..', '..'),
+  outputFileTracingIncludes: {
+    '/w/[workspaceId]/brands/[brandId]/graphics': [
+      '../../packages/graphics/sets/**/*',
+      '../../packages/graphics/src/*.json',
+    ],
+    '/w/[workspaceId]/brands/[brandId]/graphics/file': [
+      '../../packages/graphics/sets/**/*',
+      '../../packages/graphics/src/*.json',
+    ],
+  },
   // The commit the image is built from: a tab on an older build reloads rather than ask for chunks or actions this one lacks.
   ...(process.env.BUILD_ID ? { deploymentId: process.env.BUILD_ID } : {}),
   // next dev writes no AGENTS.md: the repo's own CLAUDE.md is the agents' guide.

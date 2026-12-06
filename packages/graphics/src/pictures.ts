@@ -1,9 +1,7 @@
 // The picture stickers, whose files the repository doesn't hold: each one's path in its source, SHA-256, size and
 // pixel size, as `write-stickers.ts` wrote them in `sticker-pictures.json`. The files sit in Dazbee's storage, stored
 // by the API's `stickers:upload`, and placing one copies the stored file.
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-
+import { readPackageJson } from './bundled.ts'
 import type { StickerSetId } from './sets.ts'
 
 /** A picture's file as the list gives it. */
@@ -38,10 +36,7 @@ export function stickerPicture(set: StickerSetId, name: string, style: string): 
 /** The list's pictures, by sticker and style. */
 function listed(): ReadonlyMap<string, StickerPicture> {
   if (!pictures) {
-    const files = JSON.parse(readFileSync(join(import.meta.dirname, 'sticker-pictures.json'), 'utf8')) as Record<
-      string,
-      PictureFile
-    >
+    const files = readPackageJson('src', 'sticker-pictures.json') as Record<string, PictureFile>
     pictures = new Map(
       Object.entries(files).map(([key, file]) => {
         const at = key.lastIndexOf('/')

@@ -242,7 +242,6 @@ export function EditorShell({
             <FlyoutCard
               flyout={cardFlyout}
               title={flyoutTitle}
-              brandName={brandName}
               flyouts={flyouts}
               chrome={chrome}
               phone={false}
@@ -276,7 +275,6 @@ export function EditorShell({
             <FlyoutCard
               flyout={cardFlyout}
               title={flyoutTitle}
-              brandName={brandName}
               flyouts={flyouts}
               chrome={chrome}
               phone={phone}

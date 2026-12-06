@@ -23,7 +23,7 @@ import type { Admins } from '../admin/admins.ts'
 import { requestLimit } from '../admin/waiting-list.ts'
 import type { SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { body, type Env, error, requireWriter } from '../http.ts'
-import { signedLink } from '../storage-keys.ts'
+import { bundledKey, signedLink } from '../storage-keys.ts'
 import {
   deleteAsset,
   ensureThumbnail,
@@ -92,6 +92,14 @@ export function assetRoutes({
         429,
       )
     return c.json(await addAssetFromUrl(db, storage, outsideFetch, workspaceId, c.var.brand.id, input), 201)
+  })
+
+  app.get('/bundled/:sha256', async (c) => {
+    const sha256 = c.req.param('sha256')
+    if (!/^[0-9a-f]{64}$/.test(sha256)) return c.json(error('A SHA-256 is 64 lowercase hex digits'), 400)
+    const key = bundledKey(sha256)
+    if (!(await storage.exists(key))) return c.json(error('No such bundled file'), 404)
+    return c.json((await signedLink(storage, key)) satisfies SignedLink)
   })
 
   app.post('/brands/:brandId/assets/from-bundle', requireWriter, async (c) => {

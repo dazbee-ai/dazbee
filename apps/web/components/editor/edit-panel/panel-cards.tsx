@@ -29,6 +29,7 @@ import {
 } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import { TEXT_SECTIONS } from '@/components/editor/edit-panel/text-tab/text-tab.tsx'
 import {
+  EFFECTS_PANEL,
   FONT_CHOOSER,
   OUTLINE_PANEL,
   panelFor,
@@ -38,12 +39,14 @@ import {
 } from '@/components/editor/edit-store.ts'
 import { usePickedConnector, usePickedFrame, usePickedSection, useSelection } from '@/components/editor/editor-hooks.ts'
 import { FontChooser } from '@/components/editor/fonts/font-chooser.tsx'
+import { SizeText } from '@/components/editor/size-text.tsx'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { useViewOnly, ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 
 import { closePanel, PanelFrame, SelectionPanel } from './edit-panel.tsx'
+import { EffectsPanel } from './effects-panel.tsx'
 import { LayoutSection } from './layout-section.tsx'
 import { StrokePanel } from './outline-panel.tsx'
 import { CombineSection, CombineShapesSection, ShapeSection } from './shape-sections.tsx'
@@ -107,6 +110,8 @@ export function EditPanel({ editor, workspaceId, brandId }: { editor: Editor; wo
     return <FontPanel target={target} design={design} workspaceId={workspaceId} brandId={brandId} />
   if (open === OUTLINE_PANEL)
     return <OutlinePanel target={target} design={design} workspaceId={workspaceId} brandId={brandId} />
+  if (open === EFFECTS_PANEL)
+    return <EffectsSubPanel target={target} design={design} workspaceId={workspaceId} brandId={brandId} />
   const facts = factsOf(target, design)
   const layout = panelOf({ kind: kindOf(target), facts, several: target.ids.length > 1, viewOnly })
   if (!selectionPanelShows(open, layout.switcherTabs.length > 0)) return null
@@ -132,7 +137,17 @@ function FramePanel({ editor, frameId, workspaceId, brandId }: Omit<FrameSection
       layout={layout}
       named={{ 'data-frame': frameId }}
       header={
-        <PanelHeader editor={editor} name={frame.name} controls={layout.header}>
+        <PanelHeader
+          editor={editor}
+          name={frame.name}
+          subtitle={
+            <SizeText
+              size={{ width: frame.width, height: frame.height }}
+              className="shrink-0 font-mono text-tiny text-muted tabular-nums"
+            />
+          }
+          controls={layout.header}
+        >
           {layout.header.includes('frame-more') && <FrameMore editor={editor} frameId={frameId} design={design} />}
         </PanelHeader>
       }
@@ -184,6 +199,17 @@ function OutlinePanel(props: PanelProps) {
     <PanelFrame id={OUTLINE_PANEL} title={bar.panels.outline} back={editPanel.backToStyle}>
       <ViewOnlyFieldset>
         <StrokePanel {...props} />
+      </ViewOnlyFieldset>
+    </PanelFrame>
+  )
+}
+
+function EffectsSubPanel(props: PanelProps) {
+  const { bar, editPanel } = useMessages().editor
+  return (
+    <PanelFrame id={EFFECTS_PANEL} title={bar.panels.effects} back={editPanel.backToStyle}>
+      <ViewOnlyFieldset>
+        <EffectsPanel {...props} />
       </ViewOnlyFieldset>
     </PanelFrame>
   )

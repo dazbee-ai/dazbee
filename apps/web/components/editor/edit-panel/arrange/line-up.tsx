@@ -20,18 +20,18 @@ export function LineUpEachOther({ target, why }: { target: Target; why: string |
   const named = t.editor.shortActions
   const tooFew = target.ids.length < SPREAD_MIN ? t.editor.bar.needsThree : null
   return (
-    <>
+    <div className="flex flex-col gap-1.5">
       <div
         dir="ltr"
         role="group"
         aria-label={t.editor.arrange.align}
-        className="grid grid-cols-6 gap-1.5 max-sm:gap-[8px]"
+        className="grid grid-cols-6 gap-0.5 rounded-[0.625rem] bg-surface p-0.5"
       >
         {ALIGN.map(({ action, icon }) => (
-          <PanelAction key={action} target={target} action={action} name={named[action]} icon={icon} why={why} knob />
+          <PanelAction key={action} target={target} action={action} name={named[action]} icon={icon} why={why} bar />
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-1.5 max-sm:gap-[8px]">
+      <div dir="ltr" data-testid="spread-bar" className="grid grid-cols-2 gap-0.5 rounded-[0.625rem] bg-surface p-0.5">
         {DISTRIBUTE.map(({ action, icon }) => (
           <PanelAction
             key={action}
@@ -40,9 +40,10 @@ export function LineUpEachOther({ target, why }: { target: Target; why: string |
             name={named[action]}
             icon={icon}
             why={why ?? tooFew}
+            bar
           />
         ))}
       </div>
-    </>
+    </div>
   )
 }

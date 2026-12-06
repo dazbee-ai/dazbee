@@ -29,7 +29,7 @@ export function WrapInSection({ target, design }: PanelProps) {
   return (
     <section aria-labelledby="wrap-in-part-title" className={PANEL_PART} data-testid="wrap-in-part">
       <PanelTitle id="wrap-in-part-title">{t.editor.arrange.wrapIn}</PanelTitle>
-      <div className="grid grid-cols-2 gap-1.5 max-sm:gap-[8px]">
+      <div className="grid grid-cols-2 gap-1.5">
         {WRAPS.map(({ action, Icon }) => (
           <PanelAction
             key={action}
@@ -38,6 +38,7 @@ export function WrapInSection({ target, design }: PanelProps) {
             name={t.editor.actions[action]}
             icon={Icon}
             why={why}
+            tile
           />
         ))}
       </div>

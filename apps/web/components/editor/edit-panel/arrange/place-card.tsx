@@ -6,7 +6,7 @@ import { type Axis } from '@dazbee/doc'
 import { type ShortcutAction } from '@dazbee/editor'
 import { ratioLocked } from '@dazbee/schema'
 
-import { Switch } from '@/components/editor/edit-panel/fields.tsx'
+import { PanelTitle, Switch } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import {
   num,
@@ -49,6 +49,9 @@ export function RotationField({ target, p, label, why }: { target: Target; p: P;
       // A turn wraps round at 360, so any number typed is one.
       min={Number.NEGATIVE_INFINITY}
       max={Number.POSITIVE_INFINITY}
+      line={false}
+      showFill={false}
+      className="h-9 bg-bg"
       editor={target.editor}
       why={why}
       onSet={(v) => set(target, () => ({ rotation: tidy(((v % 360) + 360) % 360) }))}
@@ -106,75 +109,115 @@ export function PlaceCard({
     { key: 'x', label: p.x, name: p.xName },
     { key: 'y', label: p.y, name: p.yName },
   ] as const
+  const allText = target.types.every((type) => type === 'text')
+  const boxMode = allText ? shared(target.props.map((pr) => (pr.boxMode as string | undefined) ?? 'autoHeight')) : null
+  const sizingLine =
+    boxMode === 'autoWidth'
+      ? placing.sizingHugText
+      : boxMode === 'autoHeight'
+        ? placing.sizingHugHeight
+        : boxMode === 'fixed'
+          ? placing.sizingFixed
+          : null
   return (
-    <div className={PANEL_PART} data-testid="layout-card">
-      <div className={KNOBS}>
-        {sized &&
-          sides.map((f) => {
-            const choices = sizingChoices(target, design, f.key)
-            const limits = limited ? limitChoices(target.props, f.key) : []
-            return (
-              <NumberField
-                key={f.key}
-                label={f.label}
-                name={f.name}
-                value={shared(target.props.map((pr) => num(pr, f.key)))}
-                min={0}
-                editor={target.editor}
-                why={why}
-                menu={
-                  offersChoice(choices) || limits.length > 0 ? (
-                    <SizingMenu
-                      target={target}
-                      p={p}
-                      axis={f.key}
-                      choices={choices}
-                      limits={limits}
-                      disabled={why !== null}
-                    />
-                  ) : undefined
-                }
-                onSet={(v) => set(target, (now) => sizePatch(sizedAs(now), f.key, v))}
-                onEach={(change) =>
-                  set(target, (now) => sizePatch(sizedAs(now), f.key, tidy(clamp(change(num(now, f.key)), 0))))
-                }
-              />
-            )
-          })}
-        {limitedSides.flatMap(({ key }) =>
-          (['min', 'max'] as const).map((end) => (
-            <LimitField key={`${key}-${end}`} target={target} p={p} axis={key} end={end} why={limitWhy} />
-          )),
-        )}
-        {spots.map((f) => (
-          <NumberField
-            key={f.key}
-            label={f.label}
-            name={f.name}
-            value={shared(target.props.map((pr) => num(pr, f.key)))}
-            editor={target.editor}
-            why={placedWhy}
-            onSet={(v) => set(target, () => ({ [f.key]: v }))}
-            onEach={(change) => set(target, (now) => ({ [f.key]: tidy(change(num(now, f.key))) }))}
-          />
-        ))}
-        {sized && <RotationField target={target} p={p} label={placing.rotate} why={why} />}
-        {flips && (
-          <div className="grid grid-cols-2 gap-1.5 max-sm:gap-[8px]" data-testid="flip-buttons">
-            {FLIPS.map(({ action, icon }) => (
-              <PanelAction
-                key={action}
-                target={target}
-                action={action}
-                name={t.editor.actions[action]}
-                icon={icon}
-                why={flipWhy}
-                knob
-              />
-            ))}
+    <section aria-labelledby="position-part-title" className={PANEL_PART} data-testid="layout-card">
+      <PanelTitle id="position-part-title">{placing.position}</PanelTitle>
+      <div className="flex flex-col gap-2">
+        {sized && (
+          <div className={KNOBS}>
+            {sides.map((f) => {
+              const choices = sizingChoices(target, design, f.key)
+              const limits = limited ? limitChoices(target.props, f.key) : []
+              return (
+                <NumberField
+                  key={f.key}
+                  label={f.label}
+                  name={f.name}
+                  value={shared(target.props.map((pr) => num(pr, f.key)))}
+                  min={0}
+                  line={false}
+                  showFill={false}
+                  className="h-9 bg-bg"
+                  editor={target.editor}
+                  why={why}
+                  menu={
+                    offersChoice(choices) || limits.length > 0 ? (
+                      <SizingMenu
+                        target={target}
+                        p={p}
+                        axis={f.key}
+                        choices={choices}
+                        limits={limits}
+                        disabled={why !== null}
+                      />
+                    ) : undefined
+                  }
+                  onSet={(v) => set(target, (now) => sizePatch(sizedAs(now), f.key, v))}
+                  onEach={(change) =>
+                    set(target, (now) => sizePatch(sizedAs(now), f.key, tidy(clamp(change(num(now, f.key)), 0))))
+                  }
+                />
+              )
+            })}
           </div>
         )}
+        {limitedSides.length > 0 && (
+          <div className={KNOBS}>
+            {limitedSides.flatMap(({ key }) =>
+              (['min', 'max'] as const).map((end) => (
+                <LimitField key={`${key}-${end}`} target={target} p={p} axis={key} end={end} why={limitWhy} />
+              )),
+            )}
+          </div>
+        )}
+        <div className={KNOBS}>
+          {spots.map((f) => (
+            <NumberField
+              key={f.key}
+              label={f.label}
+              name={f.name}
+              value={shared(target.props.map((pr) => num(pr, f.key)))}
+              line={false}
+              showFill={false}
+              className="h-9 bg-bg"
+              editor={target.editor}
+              why={placedWhy}
+              onSet={(v) => set(target, () => ({ [f.key]: v }))}
+              onEach={(change) => set(target, (now) => ({ [f.key]: tidy(change(num(now, f.key))) }))}
+            />
+          ))}
+        </div>
+        {(sized || flips) && (
+          <div className="flex items-center gap-2">
+            {sized && (
+              <div className="min-w-0 flex-1">
+                <RotationField target={target} p={p} label={placing.rotate} why={why} />
+              </div>
+            )}
+            {flips && (
+              <div
+                className="flex shrink-0 items-center gap-0.5 rounded-[0.625rem] bg-surface p-0.5"
+                data-testid="flip-buttons"
+              >
+                {FLIPS.map(({ action, icon }) => (
+                  <div key={action} className="w-9.5">
+                    <PanelAction
+                      target={target}
+                      action={action}
+                      name={t.editor.actions[action]}
+                      icon={icon}
+                      why={flipWhy}
+                      bar
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {sizingLine && <p className="text-caption text-muted">{sizingLine}</p>}
         {sized &&
+          !allText &&
           (flipWhy ? (
             <GreyedButton
               why={flipWhy}
@@ -197,7 +240,7 @@ export function PlaceCard({
             </Switch>
           ))}
       </div>
-    </div>
+    </section>
   )
 }
 

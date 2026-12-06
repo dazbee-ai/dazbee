@@ -8,7 +8,7 @@ import { BlendMode, ContainerBlendMode, type Paint } from '@dazbee/schema'
 
 import { ColourPanel, FILL_ON_TOP, NEW_FILL } from '@/components/editor/edit-panel/colour-panel.tsx'
 import { CornerFields } from '@/components/editor/edit-panel/corner-fields.tsx'
-import { EffectsPanel } from '@/components/editor/edit-panel/effects-panel.tsx'
+import { EffectsSummary, openEffectsPanel } from '@/components/editor/edit-panel/effects-panel.tsx'
 import { Choice, PanelPart, Segments } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp } from '@/components/editor/edit-panel/number-field.tsx'
 import { openOutlinePanel, OutlineSummary } from '@/components/editor/edit-panel/outline-panel.tsx'
@@ -23,7 +23,7 @@ import {
   shared,
   type Target,
 } from '@/components/editor/edit-panel/target.ts'
-import { OUTLINE_PANEL } from '@/components/editor/edit-store.ts'
+import { EFFECTS_PANEL, OUTLINE_PANEL } from '@/components/editor/edit-store.ts'
 import { FIELD_LABEL, ICON_BUTTON } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { PlusIcon } from '@/components/ui/icons.tsx'
@@ -157,9 +157,26 @@ function TransparencySection(props: PanelProps) {
 }
 
 function EffectsSection(props: PanelProps) {
+  const p = useMessages().editor.props
   return (
-    <StyleSection id="effects" {...props}>
-      <EffectsPanel {...props} />
+    <StyleSection
+      id="effects"
+      action={
+        <button
+          type="button"
+          data-opens={EFFECTS_PANEL}
+          data-testid="effects-open"
+          aria-label={format(p.add, { name: p.effects })}
+          title={format(p.add, { name: p.effects })}
+          onClick={() => openEffectsPanel(props.target)}
+          className={ICON_BUTTON}
+        >
+          <PlusIcon size={15} aria-hidden />
+        </button>
+      }
+      {...props}
+    >
+      <EffectsSummary {...props} />
     </StyleSection>
   )
 }

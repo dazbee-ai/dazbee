@@ -992,9 +992,14 @@ export const ar: Messages = {
         position: 'الموضع',
       },
       placing: {
+        position: 'الموضع',
         lineUpFrame: 'محاذاة مع الإطار',
-        rotate: 'تدوير',
+        withFrame: 'مع الإطار',
+        rotate: 'الدوران',
         lockRatio: 'تثبيت النسبة',
+        sizingHugText: 'العرض يلتف حول النص · الارتفاع يلتف',
+        sizingHugHeight: 'الارتفاع يلتف حول النص',
+        sizingFixed: 'حجم ثابت',
         constraints: 'القيود',
         across: 'أفقيًا',
         down: 'رأسيًا',
@@ -1008,7 +1013,15 @@ export const ar: Messages = {
       panels: {
         font: 'الخط',
         outline: 'الحدّ',
+        effects: 'التأثيرات',
       },
+      effectPresets: {
+        echo: 'صدى',
+        lift: 'رفع',
+      },
+      frameSize: 'الحجم',
+      framePreset: 'حجم جاهز',
+      customSize: 'مخصّص',
     },
     selectTools: { menu: 'التحديد واليد', more: 'أدوات تحديد أخرى' },
     shapes: {

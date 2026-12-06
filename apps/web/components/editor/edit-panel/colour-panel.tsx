@@ -178,8 +178,29 @@ export function ColourChoices({
                 open ? 'border-transparent outline-[1.5px] outline-accent' : 'border-line',
               )}
             >
-              <PaintSwatch paint={shownPaint} workspaceId={workspaceId} brandId={brandId} className="size-5 shrink-0" />
-              <span className={cn('min-w-0 flex-1 truncate text-start', monoLabel && 'font-mono')}>{label}</span>
+              {current === 'mixed' ? (
+                <span
+                  aria-hidden
+                  className="size-5 shrink-0 rounded-md shadow-[inset_0_0_0_1px_var(--line)]"
+                  style={{ background: 'conic-gradient(var(--bg) 0 50%, var(--surface) 0)' }}
+                />
+              ) : (
+                <PaintSwatch
+                  paint={shownPaint}
+                  workspaceId={workspaceId}
+                  brandId={brandId}
+                  className="size-5 shrink-0"
+                />
+              )}
+              <span
+                className={cn(
+                  'min-w-0 flex-1 truncate text-start',
+                  current === 'mixed' && 'text-muted',
+                  monoLabel && 'font-mono',
+                )}
+              >
+                {label}
+              </span>
               {opacityPct && (
                 <span className="shrink-0 font-mono text-caption text-muted tabular-nums">{opacityPct}</span>
               )}

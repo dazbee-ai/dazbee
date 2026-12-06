@@ -19,7 +19,7 @@ import { NumberInput, useNumberInput } from '@/components/editor/number-input.ts
 import { SizeText } from '@/components/editor/size-text.tsx'
 import { PANEL_HEADING } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
-import { FOCUS_RING, LIT_ROW, TOUCH_FIELD, TOUCH_GAP } from '@/components/ui/looks.ts'
+import { FOCUS_RING, TOUCH_FIELD, TOUCH_GAP } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { type SideIssue, sizeYouAreOn, typedSize } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -35,15 +35,13 @@ interface PickedFrame extends Size {
   name: string
 }
 
-/** The sign between a size's two fields, as sizes are written in every locale. */
-const TIMES = '×'
 /** The longest side of a tile's outlined shape, in pixels. */
-const TILE_SHAPE = 40
+const TILE_SHAPE = 26
 /**
  * A size of your own's field: its letter, then the number; its edge is the accent while it is typed
  * in, and the danger colour on a side past the limits.
  */
-const SIZE_FIELD = `flex h-8.5 ${TOUCH_FIELD} min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-row border border-field-line bg-field px-2.5 data-typing:border-accent has-[[aria-invalid=true]]:border-danger`
+const SIZE_FIELD = `flex h-9.5 ${TOUCH_FIELD} min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-[0.625rem] border border-line bg-bg px-2.5 data-typing:border-accent has-[[aria-invalid=true]]:border-danger`
 
 /** A size's outline, as long as a tile's shape on its long side and never thinner than a hairline box. */
 const shapeStyle = ({ width, height }: Size): CSSProperties => {
@@ -110,59 +108,81 @@ function SizesCard({ editor, picked }: { editor: Editor; picked: PickedFrame | n
     const added = picked ? editor.addSize(picked.id, size) : editor.addFrame(size, name)
     if (added !== null) setOpen(null)
   }
+  const design = editor.design()
+  const pageId = picked ? design.frames[picked.id]?.pageId : undefined
+  const existingSizes = new Set(
+    pageId
+      ? Object.values(design.frames)
+          .filter((f) => f.pageId === pageId)
+          .map((f) => `${f.width}x${f.height}`)
+      : [],
+  )
   return (
     <PanelFrame
       id={picked ? 'addSize' : 'addFrame'}
       title={picked ? format(a.addSizeTitle, { name: picked.name }) : a.title}
       focus={focus}
     >
-      <p data-testid="add-frame-note" className="px-2 text-label leading-[1.4] text-subtle">
-        {picked ? format(a.addSizeNote, { name: picked.name }) : a.note}
-      </p>
+      {!picked && (
+        <p data-testid="add-frame-note" className="text-caption leading-[1.4] text-muted">
+          {a.note}
+        </p>
+      )}
       {SIZE_CHANNELS.map((channel) => (
         <section key={channel} aria-label={t.editor.sizes.channel[channel]} className="flex flex-col gap-2">
-          <h3 className={cn(PANEL_HEADING, 'px-2')}>{t.editor.sizes.channel[channel]}</h3>
-          <div className="grid grid-cols-3 gap-0.5" data-testid={`sizes-${channel}`}>
+          <h3 className={PANEL_HEADING}>{t.editor.sizes.channel[channel]}</h3>
+          <div className="grid grid-cols-3 gap-1.5" data-testid={`sizes-${channel}`}>
             {SIZE_PRESETS.filter((preset) => preset.channel === channel).map((preset) => (
-              <SizeTile key={preset.id} size={preset} name={t.editor.sizes.preset[preset.id]} onAdd={add} />
+              <SizeTile
+                key={preset.id}
+                size={preset}
+                name={t.editor.sizes.preset[preset.id]}
+                existing={existingSizes.has(`${preset.width}x${preset.height}`)}
+                onAdd={add}
+              />
             ))}
           </div>
         </section>
       ))}
-      <OwnSize start={picked ?? sizeYouAreOn(editor, editor.design())} onAdd={add} />
+      <div className="border-t border-line pt-3">
+        <OwnSize start={picked ?? sizeYouAreOn(editor, design)} onAdd={add} />
+      </div>
     </PanelFrame>
   )
 }
 
-/** One size to add: its outlined shape, its name and its pixels. The frame it adds takes its name. */
+/** One size to add: its outlined shape, its name and its pixels. Sizes already on the page are faded. */
 function SizeTile({
   size,
   name,
+  existing,
   onAdd,
 }: {
   size: Size & { id: string }
   name: string
+  existing?: boolean
   onAdd: (size: Size, name: string) => void
 }) {
   return (
     <button
       type="button"
       data-preset={size.id}
+      data-existing={existing ? '' : undefined}
       onClick={() => onAdd({ width: size.width, height: size.height }, name)}
       className={cn(
-        'group flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-[0.625rem] px-1 pt-2.75 pb-2.75 text-center text-text transition-colors duration-[var(--chrome-fast)]',
-        LIT_ROW,
+        'group flex min-h-21 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-line bg-bg px-1.5 py-2 text-center text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover active:bg-pressed',
+        existing && 'opacity-45 hover:opacity-80',
         FOCUS_RING,
       )}
     >
-      <span aria-hidden className="grid h-10 place-items-center">
+      <span aria-hidden className="grid h-7 place-items-center">
         <span
           style={shapeStyle(size)}
-          className="block rounded-[0.125rem] border-[1.5px] border-subtle transition-colors duration-[var(--chrome-fast)] group-hover:border-accent group-focus-visible:border-accent"
+          className="block rounded-[3px] border-[1.5px] border-muted transition-colors duration-[var(--chrome-fast)] group-hover:border-accent group-focus-visible:border-accent"
         />
       </span>
-      <span className="flex min-h-[2.4em] max-w-full items-center text-caption leading-[1.2] font-medium">{name}</span>
-      <SizeText size={size} className="font-mono text-tiny leading-none text-subtle tabular-nums" />
+      <span className="max-w-full text-caption leading-[1.15] font-medium">{name}</span>
+      <SizeText size={size} className="font-mono text-micro leading-none text-muted tabular-nums" />
     </button>
   )
 }
@@ -203,24 +223,21 @@ function OwnSize({ start, onAdd }: { start: Size; onAdd: (size: Size) => void })
     <form
       aria-label={a.ownSize}
       data-testid="own-size"
-      className="flex flex-col gap-1.5 px-2"
+      className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault()
         if (typed && typed.issues.length === 0) onAdd({ width: typed.width, height: typed.height })
       }}
     >
       <h3 className={PANEL_HEADING}>{a.ownSize}</h3>
-      <div className={cn('flex items-center gap-1.5', TOUCH_GAP)}>
+      <div className={cn('flex items-center gap-2', TOUCH_GAP)}>
         {field('width', width, setWidth)}
-        <span aria-hidden className="text-label text-subtle">
-          {TIMES}
-        </span>
         {field('height', height, setHeight)}
         <button
           type="submit"
           disabled={!typed || issues.length > 0}
           className={cn(
-            'h-8.5 shrink-0 cursor-pointer rounded-row bg-accent-solid px-3.75 text-label font-semibold text-on-accent transition-colors duration-[var(--chrome-fast)] hover:bg-accent-solid-hover active:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45',
+            'h-9.5 shrink-0 cursor-pointer rounded-full bg-text px-4 text-small font-semibold text-bg transition-opacity duration-[var(--chrome-fast)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45',
             TOUCH_FIELD,
             FOCUS_RING,
           )}

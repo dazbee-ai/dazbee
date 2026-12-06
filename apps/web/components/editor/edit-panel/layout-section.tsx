@@ -89,16 +89,11 @@ export function LayoutSection({ target, design, headed }: SectionProps) {
               value={layout}
               options={LAYOUTS}
               labels={byLayout(({ word }) => word, t.editor.layouts)}
-              icons={byLayout(
-                ({ Icon }) => (
-                  <Icon size={18} aria-hidden />
-                ),
-                t.editor.layouts,
-              )}
               onSet={(to) => to !== layout && target.editor.setLayout(to)}
             />
           </div>
           {layout === 'grid' && <ColumnsPart target={target} p={p} layouts={layouts} />}
+          {laidOut && <FlowPart target={target} p={p} layouts={layouts} />}
           {laidOut && layouts.every(wrapApplies) && (
             <SwitchRow
               name={p.wrap}
@@ -106,15 +101,13 @@ export function LayoutSection({ target, design, headed }: SectionProps) {
               onSet={(on) => set(target, (now) => wrapPatch(now, on))}
             />
           )}
-          {laidOut && <FlowPart target={target} p={p} layouts={layouts} />}
+        </div>
+        <section aria-label={p.look} className={PANEL_PART}>
           <SwitchRow
             name={p.clip}
             on={shared(target.props.map((pr) => pr.clip !== false))}
             onSet={(clip) => set(target, () => ({ clip }))}
           />
-        </div>
-        {/* Its corners' own label names it, so the part shows no heading. */}
-        <section aria-label={p.look} className={PANEL_PART}>
           <CornerFields target={target} p={p} />
         </section>
       </div>
@@ -164,14 +157,11 @@ function FlowPart({ target, p, layouts }: { target: Target; p: P; layouts: (Auto
   const direction = value('direction')
   const sides = layouts.flatMap((l) => (l ? [l.padding] : []))
   return (
-    <div className="grid grid-cols-2 items-stretch gap-3">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <span id="box-line-up-label" className={FIELD_LABEL}>
-          {p.lineUp}
-        </span>
+    <div className="flex items-start gap-3">
+      <div className="w-24 shrink-0">
         <LineUpPad target={target} p={p} direction={direction} layouts={layouts} />
       </div>
-      <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
         <BetweenField target={target} p={p} direction={direction} layouts={layouts} />
         {layouts.every((l) => l && (l.direction === 'grid' || l.wrap === true)) && (
           <BetweenLinesField target={target} p={p} direction={direction} layouts={layouts} />
@@ -184,10 +174,13 @@ function FlowPart({ target, p, layouts }: { target: Target; p: P; layouts: (Auto
           differ={sides.some((s) => new Set(Object.values(s)).size > 1)}
           one={
             <NumberField
-              label={<SelectionIcon size={14} aria-hidden />}
+              label={p.around}
               name={p.around}
               value={shared(sides.flatMap((s) => [s.top, s.right, s.bottom, s.left]))}
               min={0}
+              line={false}
+              showFill={false}
+              className="h-9 bg-bg"
               editor={target.editor}
               onSet={(v) => setLayoutOf(target, () => ({ padding: { top: v, right: v, bottom: v, left: v } }))}
               onEach={(change) =>
@@ -209,6 +202,9 @@ function FlowPart({ target, p, layouts }: { target: Target; p: P; layouts: (Auto
               name={p.padding[side]}
               value={shared(sides.map((s) => s[side]))}
               min={0}
+              line={false}
+              showFill={false}
+              className="h-8 bg-bg"
               editor={target.editor}
               onSet={(v) => setLayoutOf(target, (l) => ({ padding: { ...l.padding, [side]: v } }))}
               onEach={(change) =>
@@ -224,11 +220,6 @@ function FlowPart({ target, p, layouts }: { target: Target; p: P; layouts: (Auto
   )
 }
 
-/**
- * The 3×3 pad that lines up what the box holds along both axes at once: across the pad is along a
- * row's line, or down a column's. While Between is Auto the layers stay spread out along the line,
- * so a press sets only where they sit across it.
- */
 function LineUpPad({
   target,
   p,
@@ -245,37 +236,36 @@ function LineUpPad({
   return (
     <div
       role="group"
-      aria-labelledby="box-line-up-label"
+      aria-label={p.lineUp}
       dir="ltr"
-      className="grid min-h-24 flex-1 grid-cols-3 gap-0.75 rounded-[0.625rem] bg-well p-1.25"
+      className="grid w-full grid-cols-3 gap-0.75 rounded-[0.625rem] border border-line bg-bg p-1.5"
     >
       {PLACES.map((y) =>
         PLACES.map((x) => {
           const [along, across] = direction === 'column' ? [y, x] : [x, y]
           const pressed = align === across && (justify === along || justify === AUTO)
-          const look = cn(
-            'grid min-h-6 place-items-center rounded-[0.3125rem] after:size-1 after:rounded-full after:bg-subtle aria-pressed:after:h-1.5 aria-pressed:after:w-4 aria-pressed:after:rounded-[0.125rem] aria-pressed:after:bg-accent',
-            FOCUS_RING,
-          )
-          const props = {
-            'aria-label': p.padCells[`${y}-${x}`],
-            'aria-pressed': pressed,
-            'data-justify': along,
-            'data-align': across,
-          }
           return (
             <button
               key={`${y}-${x}`}
               type="button"
-              {...props}
+              aria-label={p.padCells[`${y}-${x}`]}
+              aria-pressed={pressed}
+              data-justify={along}
+              data-align={across}
               onClick={() =>
                 setLayoutOf(target, (l) => {
                   const own = l.direction === 'column' ? { justify: y, align: x } : { justify: x, align: y }
                   return { justify: l.justify === AUTO ? AUTO : own.justify, align: own.align }
                 })
               }
-              className={cn(look, 'cursor-pointer hover:bg-hover active:bg-pressed')}
-            />
+              className={cn(
+                'grid aspect-[1.6] w-full cursor-pointer place-items-center rounded-md transition-colors duration-[var(--chrome-fast)]',
+                FOCUS_RING,
+                pressed ? 'bg-accent' : 'bg-surface hover:bg-hover',
+              )}
+            >
+              <span aria-hidden className={cn('size-1.25 rounded-full', pressed ? 'bg-on-accent' : 'bg-line-strong')} />
+            </button>
           )
         }),
       )}
@@ -306,7 +296,6 @@ function BetweenField({
       target={target}
       p={p}
       name={p.between}
-      mark={direction === 'column' ? '↕' : '↔'}
       testId="between-mark"
       menuName="between-kind"
       kindName={p.betweenKind}
@@ -344,7 +333,6 @@ function BetweenLinesField({
       target={target}
       p={p}
       name={name}
-      mark={direction === 'column' ? '↔' : '↕'}
       testId="between-lines-mark"
       menuName="between-lines-kind"
       kindName={p.betweenLinesKind}
@@ -367,7 +355,6 @@ function RoomField({
   target,
   p,
   name,
-  mark,
   testId,
   menuName,
   kindName,
@@ -381,7 +368,6 @@ function RoomField({
   target: Target
   p: P
   name: string
-  mark: string
   testId: string
   menuName: string
   kindName: string
@@ -407,23 +393,23 @@ function RoomField({
     />
   )
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
-      <span className={cn(FIELD_LABEL, 'flex min-h-6 items-center')}>{name}</span>
-      <NumberField
-        label={
-          <span data-testid={testId} aria-hidden className="text-small">
-            {mark}
-          </span>
-        }
-        name={name}
-        value={auto === true ? undefined : value}
-        placeholder={auto === true ? p.auto : undefined}
-        min={0}
-        editor={target.editor}
-        menu={menu}
-        onSet={onSet}
-        onEach={onEach}
-      />
-    </div>
+    <NumberField
+      label={
+        <span data-testid={testId} className="text-caption text-muted">
+          {name}
+        </span>
+      }
+      name={name}
+      value={auto === true ? undefined : value}
+      placeholder={auto === true ? p.auto : undefined}
+      min={0}
+      line={false}
+      showFill={false}
+      className="h-9 bg-bg"
+      editor={target.editor}
+      menu={menu}
+      onSet={onSet}
+      onEach={onEach}
+    />
   )
 }

@@ -1116,9 +1116,14 @@ export const en = {
         position: 'Position',
       },
       placing: {
+        position: 'Position',
         lineUpFrame: 'Line up with the frame',
-        rotate: 'Rotate',
+        withFrame: 'with the frame',
+        rotate: 'Turn',
         lockRatio: 'Lock ratio',
+        sizingHugText: 'Width hugs the text · Height hugs',
+        sizingHugHeight: 'Height hugs the text',
+        sizingFixed: 'Fixed size',
         /** Position's part that says how the layers follow their parent's edges as it is resized. */
         constraints: 'Constraints',
         across: 'Across',
@@ -1134,7 +1139,15 @@ export const en = {
       panels: {
         font: 'Font',
         outline: 'Outline',
+        effects: 'Effects',
       },
+      effectPresets: {
+        echo: 'Echo',
+        lift: 'Lift',
+      },
+      frameSize: 'Size',
+      framePreset: 'Preset size',
+      customSize: 'Custom',
     },
     /** The Select button's menu in the tool dock: Select and Hand, by `actions.toolSelect` and `actions.toolHand`. */
     selectTools: { menu: 'Select and hand', more: 'More select tools' },

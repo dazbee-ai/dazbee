@@ -32,7 +32,7 @@ const box = (left: number, top: number, width: number, height: number): CSSPrope
 export function SignInCity({ sample }: { sample: Sample }) {
   return (
     <div data-testid="sign-in-city" className="relative size-full overflow-hidden select-none [container-type:size]">
-      <div className="absolute top-1/2 left-1/2 aspect-[4/5] w-[max(100cqw,80cqh)] -translate-1/2 [container-type:inline-size]">
+      <div className="absolute top-1/2 start-1/2 aspect-[4/5] w-[max(100cqw,80cqh)] -translate-x-1/2 -translate-y-1/2 [container-type:inline-size] rtl:translate-x-1/2">
         <City />
         <Screen
           name={sample.screens.story}

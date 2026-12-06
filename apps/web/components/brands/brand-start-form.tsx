@@ -122,7 +122,7 @@ export function BrandStartForm({
           <svg
             aria-hidden
             viewBox="0 0 820 120"
-            className="pointer-events-none absolute -top-17.5 left-0 z-1 hidden h-30 w-205 overflow-visible lg:block"
+            className="pointer-events-none absolute -top-17.5 start-0 z-1 hidden h-30 w-205 overflow-visible lg:block"
           >
             <path d="M410 6 C410 70, 125 40, 125 100" fill="none" stroke="var(--accent)" strokeWidth="1.2" />
             <circle cx="125" cy="102" r="3.5" fill="var(--bg)" stroke="var(--accent)" strokeWidth="1.2" />
@@ -202,7 +202,7 @@ function Rulers() {
     <div aria-hidden className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block">
       <div className="absolute inset-x-0 top-0 z-8 h-5 overflow-hidden border-b border-side-edge bg-ruler-bg">
         {/* 2400 mock pixels wide, centred, so its 0 at 790 sits on the field's start edge. */}
-        <svg viewBox="0 0 2400 20" className="absolute top-0 left-1/2 h-5 w-600 -translate-x-1/2">
+        <svg viewBox="0 0 2400 20" className="absolute top-0 start-1/2 h-5 w-600 -translate-x-1/2 rtl:translate-x-1/2">
           <defs>
             <pattern id="ruler-across" x="790" width="100" height="20" patternUnits="userSpaceOnUse">
               <path d={TICKS_ACROSS} stroke="var(--line-strong)" strokeWidth="1" />
@@ -225,8 +225,8 @@ function Rulers() {
           ))}
         </svg>
       </div>
-      <div className="absolute inset-y-0 left-0 z-8 w-5 overflow-hidden border-e border-side-edge bg-ruler-bg">
-        <svg viewBox="0 0 20 2000" className="absolute top-0 left-0 h-500 w-5">
+      <div className="absolute inset-y-0 start-0 z-8 w-5 overflow-hidden border-e border-side-edge bg-ruler-bg">
+        <svg viewBox="0 0 20 2000" className="absolute top-0 start-0 h-500 w-5">
           <defs>
             <pattern id="ruler-down" y="94" width="20" height="100" patternUnits="userSpaceOnUse">
               <path d={TICKS_DOWN} stroke="var(--line-strong)" strokeWidth="1" />
@@ -248,13 +248,13 @@ function Rulers() {
           ))}
         </svg>
       </div>
-      <span className="absolute top-0 left-0 z-9 grid size-5 place-items-center border-e border-b border-side-edge bg-bg">
+      <span className="absolute top-0 start-0 z-9 grid size-5 place-items-center border-e border-b border-side-edge bg-bg">
         <span className="size-1.5 rounded-[0.0625rem] border border-accent" />
       </span>
-      <span className={cn(GUIDE, 'top-5 left-[calc(50%-25.625rem)] h-68.5 border-s')} />
-      <span className={cn(GUIDE, 'top-5 left-[calc(50%+25.625rem)] h-68.5 border-s')} />
-      <span className={cn(GUIDE, 'top-73.5 left-5 w-[calc(50%-26.875rem)] border-t')} />
-      <span className={cn(GUIDE, 'top-94.5 left-5 w-[calc(50%-26.875rem)] border-t')} />
+      <span className={cn(GUIDE, 'top-5 start-[calc(50%-25.625rem)] h-68.5 border-s')} />
+      <span className={cn(GUIDE, 'top-5 start-[calc(50%+25.625rem)] h-68.5 border-s')} />
+      <span className={cn(GUIDE, 'top-73.5 start-5 w-[calc(50%-26.875rem)] border-t')} />
+      <span className={cn(GUIDE, 'top-94.5 start-5 w-[calc(50%-26.875rem)] border-t')} />
     </div>
   )
 }

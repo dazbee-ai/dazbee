@@ -68,11 +68,11 @@ describe('board sync core', () => {
     expect(clientA.tabs()[joinB.tabId]).toBe('Bob')
     expect(clientR.access()).toBe('view')
 
-    // A creates a Take and B concurrently creates a Sticky Note at the same base seq (0).
+    // A creates a picture and B concurrently creates a Sticky Note at the same base seq (0).
     clientA.edit([
       {
         op: 'create',
-        part: 'take',
+        part: 'picture',
         id: 't1',
         record: {
           name: 'Hero 4:5',
@@ -81,9 +81,7 @@ describe('board sync core', () => {
           width: 1080,
           height: 1350,
           order: 'a0',
-          state: 'ready',
           assetId: 'asset_1',
-          versions: [],
         },
       },
     ])
@@ -99,38 +97,38 @@ describe('board sync core', () => {
     for (const msg of outA.splice(0)) deliver(server.receive(joinA.tabId, msg, 200))
     for (const msg of outB.splice(0)) deliver(server.receive(joinB.tabId, msg, 200))
 
-    expect(clientA.content().takes.t1?.name).toBe('Hero 4:5')
+    expect(clientA.content().pictures.t1?.name).toBe('Hero 4:5')
     expect(clientA.content().notes.n1?.text).toBe('Use warmer lighting')
-    expect(clientB.content().takes.t1?.name).toBe('Hero 4:5')
+    expect(clientB.content().pictures.t1?.name).toBe('Hero 4:5')
     expect(clientB.content().notes.n1?.text).toBe('Use warmer lighting')
-    expect(clientR.content().takes.t1?.name).toBe('Hero 4:5')
+    expect(clientR.content().pictures.t1?.name).toBe('Hero 4:5')
 
     // Reviewer sending raw changes is rejected with viewOnly.
     const viewReject = server.receive(
       joinR.tabId,
-      { type: 'changes', id: 1, base: 2, kind: 'edit', changes: [{ op: 'delete', part: 'take', id: 't1' }] },
+      { type: 'changes', id: 1, base: 2, kind: 'edit', changes: [{ op: 'delete', part: 'picture', id: 't1' }] },
       100,
     )
     deliver(viewReject)
     expect(rejectedForR).toEqual(['viewOnly'])
-    expect(server.state().get('take', 't1')).toBeTruthy()
+    expect(server.state().get('picture', 't1')).toBeTruthy()
 
     // Live presence (including active Board pageId) & drag preview from A reach B with distinct colour.
     clientA.setPresence({ pointer: [420, 310], selection: ['t1'], pageId: 'p1' })
-    clientA.preview([['s', 'take', 't1', 'x', 240]])
+    clientA.preview([['s', 'picture', 't1', 'x', 240]])
     for (const msg of outA.splice(0)) deliver(server.receive(joinA.tabId, msg, 120))
 
     expect(clientB.presences()).toHaveLength(1)
     expect(clientB.presences()[0]?.presence.pointer).toEqual([420, 310])
     expect(clientB.presences()[0]?.presence.pageId).toBe('p1')
     expect(clientB.presences()[0]?.name).toBe('Ann')
-    expect(previewsForB).toEqual([[['s', 'take', 't1', 'x', 240]]])
+    expect(previewsForB).toEqual([[['s', 'picture', 't1', 'x', 240]]])
 
     // B disconnects, A edits while B is offline, then B reconnects with resume and receives delta changeSets.
     deliver(server.leave(joinB.tabId))
     clients.delete(joinB.tabId)
 
-    clientA.edit([{ op: 'set', value: { part: 'take', id: 't1', key: 'x' }, to: 500 }])
+    clientA.edit([{ op: 'set', value: { part: 'picture', id: 't1', key: 'x' }, to: 500 }])
     for (const msg of outA.splice(0)) deliver(server.receive(joinA.tabId, msg, 120))
 
     const resumeB = server.join(clientB.hello('tok-b2'), whoB)
@@ -143,13 +141,13 @@ describe('board sync core', () => {
     expect('changeSets' in welcomeB.catchUp && welcomeB.catchUp.changeSets).toHaveLength(1)
     clients.set(resumeB.tabId, clientB)
     deliver(resumeB.out)
-    expect(clientB.content().takes.t1?.x).toBe(500)
+    expect(clientB.content().pictures.t1?.x).toBe(500)
 
     // Replaying the emitted journal reconstructs the exact same state.
     const entries = server.takeJournal()
     const replayed = replayBoard({ saved, journal: entries })
     expect(replayed.seq).toBe(3)
-    expect(replayed.state.toContent().takes.t1?.x).toBe(500)
+    expect(replayed.state.toContent().pictures.t1?.x).toBe(500)
     expect(replayed.state.toContent().notes.n1?.text).toBe('Use warmer lighting')
   })
 

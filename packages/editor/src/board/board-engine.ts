@@ -47,11 +47,11 @@ export interface BoardEngineOptions {
   onDragPreview?: (ids: readonly string[], dx: number, dy: number) => void
   onDragCommit?: (ids: readonly string[], dx: number, dy: number) => void
   onCreateNote?: (world: Point, zoom: number) => void
-  onCreateSection?: (world: Point, selectedIds: readonly string[]) => void
+  onCreateSection?: (world: Point, selectedIds: readonly string[], zoom: number) => void
   onCreateConnector?: (fromId: string, toId: string) => void
   onCreateComment?: (world: Point) => void
   onPickComment?: (commentId: string) => void
-  onRequestRefUpload?: (world: Point) => void
+  onRequestPictureUpload?: (world: Point) => void
   /** A press on a failed take's Try again chip. */
   onTryAgain?: (takeId: string) => void
   /** A press on a take's Open design chip. */
@@ -225,11 +225,11 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       emit()
     },
     onCreateNote: (world) => options.onCreateNote?.(world, camera.zoom),
-    onCreateSection: (world, ids) => options.onCreateSection?.(world, ids),
+    onCreateSection: (world, ids) => options.onCreateSection?.(world, ids, camera.zoom),
     onCreateConnector: (from, to) => options.onCreateConnector?.(from, to),
     onCreateComment: (world) => options.onCreateComment?.(world),
     onPickComment: (id) => options.onPickComment?.(id),
-    onRequestRefUpload: (world) => options.onRequestRefUpload?.(world),
+    onRequestPictureUpload: (world) => options.onRequestPictureUpload?.(world),
     onGestureVisualChange: () => scheduleDraw(),
   })
   currentGestureMode = () => gestures.mode()

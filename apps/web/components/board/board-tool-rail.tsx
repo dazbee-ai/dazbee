@@ -26,7 +26,7 @@ const TOOL_SPECS: { id: BoardTool; icon: Icon; keyHint: string; editOnly: boolea
   { id: 'note', icon: PageIcon, keyHint: 'N', editOnly: true },
   { id: 'section', icon: FrameCornersIcon, keyHint: 'S', editOnly: true },
   { id: 'connector', icon: ArrowUpRightIcon, keyHint: 'C', editOnly: true },
-  { id: 'ref', icon: ImageIcon, keyHint: 'I', editOnly: true },
+  { id: 'picture', icon: ImageIcon, keyHint: 'I', editOnly: true },
   { id: 'comment', icon: ChatBubbleIcon, keyHint: 'M', editOnly: true },
 ]
 

@@ -6,7 +6,7 @@
 import * as Popover from '@radix-ui/react-popover'
 import { useState } from 'react'
 
-import type { BoardPage, BoardPageId, BoardTake } from '@dazbee/schema'
+import type { BoardPage, BoardPageId, BoardPicture } from '@dazbee/schema'
 
 import {
   CaretDownIcon,
@@ -48,7 +48,7 @@ export function TakeActionBar({
   workspaceId: string
   brandId: string
   takeId: string
-  take: BoardTake
+  take: BoardPicture
   otherPages: readonly { id: BoardPageId; page: BoardPage }[]
   busy?: boolean
   onMoreLikeThis: (takeId: string) => void
@@ -67,8 +67,8 @@ export function TakeActionBar({
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
 
-  const versions = take.versions ?? []
-  const hasPicture = Boolean(take.assetId) && take.state === 'ready'
+  const versions = take.ai?.versions ?? []
+  const hasPicture = Boolean(take.assetId) && (take.ai?.state ?? 'ready') === 'ready'
   const activeVersionIdx = versions.findIndex((v) => v.assetId === take.assetId)
   const shownVersionNum = activeVersionIdx >= 0 ? activeVersionIdx + 1 : versions.length
 

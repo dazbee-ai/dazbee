@@ -23,15 +23,10 @@ export function drawPicked(
   const boxes: Rect[] = []
   let named: { rect: Rect; name: string } | null = null
   for (const sec of sections) if (picked.has(sec.id)) boxes.push(sec.rect)
-  for (const [id, take] of page.takes) {
+  for (const [id, picture] of page.pictures) {
     if (!picked.has(id)) continue
-    boxes.push(take)
-    named = { rect: take, name: take.name }
-  }
-  for (const [id, ref] of page.refs) {
-    if (!picked.has(id)) continue
-    boxes.push(ref)
-    named = { rect: ref, name: ref.name }
+    boxes.push(picture)
+    named = { rect: picture, name: picture.name }
   }
   for (const [id, note] of page.notes) if (picked.has(id)) boxes.push(note)
 

@@ -19,6 +19,8 @@ import {
   nextBoardOrder,
   nextStackOrder,
   noteSizeAt,
+  sectionHolding,
+  sectionSizeAt,
 } from '@dazbee/editor/board'
 import { isControl } from '@dazbee/editor/dom-input'
 import {
@@ -86,7 +88,7 @@ export function useBoardController({
   userName,
   initialSectionId,
   canvasRef,
-  onRequestRefPicker,
+  onRequestPicturePicker,
   onTryAgain,
   onOpenDesign,
 }: {
@@ -99,7 +101,7 @@ export function useBoardController({
   userName: string
   initialSectionId?: string | undefined
   canvasRef: RefObject<HTMLCanvasElement | null>
-  onRequestRefPicker: (world: Point) => void
+  onRequestPicturePicker: (world: Point) => void
   /** A press on a failed take's Try again chip on the canvas. */
   onTryAgain: (takeId: string) => void
   /** A press on a take's Open design chip on the canvas, with the take's design. */
@@ -148,8 +150,8 @@ export function useBoardController({
   const initialSectionIdRef = useRef(initialSectionId)
   const userNameRef = useRef(userName)
   userNameRef.current = userName
-  const onRequestRefPickerRef = useRef(onRequestRefPicker)
-  onRequestRefPickerRef.current = onRequestRefPicker
+  const onRequestPicturePickerRef = useRef(onRequestPicturePicker)
+  onRequestPicturePickerRef.current = onRequestPicturePicker
   const onTryAgainRef = useRef(onTryAgain)
   onTryAgainRef.current = onTryAgain
   const onOpenDesignRef = useRef(onOpenDesign)
@@ -233,7 +235,7 @@ export function useBoardController({
         linkRef.current?.edit([{ op: 'set', value: { part: 'note', id: noteId, key: 'text' }, to: text }]),
       onTryAgain: (takeId) => onTryAgainRef.current(takeId),
       onOpenDesign: (takeId) => {
-        const designId = linkRef.current?.state().content.takes[takeId]?.designId
+        const designId = linkRef.current?.state().content.pictures[takeId]?.ai?.designId
         if (designId) onOpenDesignRef.current(designId)
       },
       onDragPreview: (ids, dx, dy) => {
@@ -252,6 +254,13 @@ export function useBoardController({
         if (!content) return
         const id = crypto.randomUUID()
         const size = noteSizeAt(zoom)
+        const place = {
+          x: Math.round(world.x - size.width / 2),
+          y: Math.round(world.y - size.height / 2),
+          width: size.width,
+          height: size.height,
+        }
+        const sectionId = sectionHolding(content, pageIdRef.current, place)
         const sent = linkRef.current?.edit([
           ...materializePagesChanges(content),
           {
@@ -259,14 +268,12 @@ export function useBoardController({
             part: 'note',
             id,
             record: {
-              x: Math.round(world.x - size.width / 2),
-              y: Math.round(world.y - size.height / 2),
-              width: size.width,
-              height: size.height,
+              ...place,
               order: nextStackOrder(content),
               text: '',
               author: userNameRef.current,
               pageId: pageIdRef.current,
+              ...(sectionId ? { sectionId } : {}),
             },
           },
         ])
@@ -275,7 +282,7 @@ export function useBoardController({
         // Typing starts once the press that made the note has ended.
         requestAnimationFrame(() => engine.editNote(id))
       },
-      onCreateSection: (_world, selected) => {
+      onCreateSection: (world, selected, zoom) => {
         const content = linkRef.current?.state().content
         if (!content) return
         const id = crypto.randomUUID()
@@ -284,7 +291,7 @@ export function useBoardController({
         })
         const sent = linkRef.current?.edit([
           ...materializePagesChanges(content),
-          ...buildCreateSectionChanges(content, pageIdRef.current, id, title, selected),
+          ...buildCreateSectionChanges(content, pageIdRef.current, id, title, selected, world, sectionSizeAt(zoom)),
         ])
         if (sent !== null && sent !== undefined) engine.setSelected([id])
       },
@@ -314,7 +321,7 @@ export function useBoardController({
         setPendingCommentAt(null)
         setOpenCommentId((open) => (open === commentId ? null : commentId))
       },
-      onRequestRefUpload: (world) => onRequestRefPickerRef.current(world),
+      onRequestPictureUpload: (world) => onRequestPicturePickerRef.current(world),
       onPointerWorld: (world) => {
         pointerWorldRef.current = world
         pushPresence()
@@ -401,7 +408,7 @@ export function useBoardController({
         n: 'note',
         s: 'section',
         c: 'connector',
-        i: 'ref',
+        i: 'picture',
         m: 'comment',
       }
       const next = map[event.key.toLowerCase()]

@@ -5,7 +5,7 @@
 // proportional strip, and starts a `kind: 'resize'` Board AI job landing in a new section.
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 
-import { AiJobRefused, type BoardPageId, type BoardTake, isAiSize } from '@dazbee/schema'
+import { AiJobRefused, type BoardPageId, type BoardPicture, isAiSize } from '@dazbee/schema'
 
 import { CheckIcon, CircleNotchIcon, CornersOutIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
@@ -87,7 +87,7 @@ export function ResizePanel({
   boardId: string
   activePageId: BoardPageId
   takeId: string
-  take: BoardTake
+  take: BoardPicture
   onResizeStarted: (sectionId: string) => void
   onClose: () => void
 }) {

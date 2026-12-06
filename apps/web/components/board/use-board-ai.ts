@@ -85,12 +85,12 @@ export function useBoardAi({
   }
 
   const handleMoreLikeThis = async (takeId: string) => {
-    const take = linkRef.current?.state().content.takes[takeId]
+    const take = linkRef.current?.state().content.pictures[takeId]
     if (!take?.assetId || aiBusy) return
     setAiBusy(true)
     setAiError(null)
     try {
-      const sectionId = crypto.randomUUID()
+      const sectionId = take.sectionId ?? crypto.randomUUID()
       const takeIds = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
       const res = await fetch(boardPath(workspaceId, brandId, boardId, 'ai', 'jobs'), {
         method: 'POST',
@@ -99,9 +99,10 @@ export function useBoardAi({
           kind: 'more-like-this',
           pageId: activePageId,
           sectionId,
+          besideId: takeId,
           takeIds,
           likedAssetId: take.assetId,
-          words: take.prompt?.trim() || take.name.trim() || a.moreLikeThis,
+          words: take.ai?.prompt?.trim() || take.name.trim() || a.moreLikeThis,
           pictures: [],
           size: { width: take.width, height: take.height },
           mode: 'fast',
@@ -161,7 +162,7 @@ export function useBoardAi({
   }
 
   const handleSelectVersion = (takeId: string, assetId: string) => {
-    linkRef.current?.edit([{ op: 'set', value: { part: 'take', id: takeId, key: 'assetId' }, to: assetId }])
+    linkRef.current?.edit([{ op: 'set', value: { part: 'picture', id: takeId, key: 'assetId' }, to: assetId }])
   }
 
   return {

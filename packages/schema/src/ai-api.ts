@@ -249,7 +249,10 @@ const BoardBriefFields = {
   kit: KitPicks.nullable().optional(),
 }
 
-/** Starts a round of 4 Takes on a Board, with an optional reference ad. */
+/**
+ * Starts a round of 4 Takes on a Board, with an optional reference ad. Its pictures land in section
+ * `sectionId` when the Board has it, growing it to fit, or as a new section of that id in empty space.
+ */
 export const StartBoardRound = z.object({
   kind: z.literal('round'),
   ...BoardBriefFields,
@@ -257,11 +260,16 @@ export const StartBoardRound = z.object({
 })
 export type StartBoardRound = z.infer<typeof StartBoardRound>
 
-/** Starts More like this on a Board: 4 Takes planned from a liked Take's picture. */
+/**
+ * Starts More like this on a Board: 4 Takes planned from a liked Take's picture. Sent with the liked
+ * picture's section as `sectionId` and the picture as `besideId`, the new pictures land in that
+ * section to the picture's right.
+ */
 export const StartBoardMoreLikeThis = z.object({
   kind: z.literal('more-like-this'),
   ...BoardBriefFields,
   likedAssetId: AssetId,
+  besideId: Id.optional(),
 })
 export type StartBoardMoreLikeThis = z.infer<typeof StartBoardMoreLikeThis>
 

@@ -257,15 +257,16 @@ export async function cancelBrandAiJob(
     }
     for (const [boardId, takeIds] of byBoard) {
       await writeBoard(tx, boardId, member, (content) => {
-        const takes = { ...content.takes }
+        const pictures = { ...content.pictures }
         let changed = false
         for (const takeId of takeIds) {
-          const take = takes[takeId]
-          if (!take || (take.state !== 'waiting' && take.state !== 'running')) continue
-          takes[takeId] = { ...take, state: 'failed' }
+          const picture = pictures[takeId]
+          const ai = picture?.ai
+          if (!picture || !ai || (ai.state !== 'waiting' && ai.state !== 'running')) continue
+          pictures[takeId] = { ...picture, ai: { ...ai, state: 'failed' } }
           changed = true
         }
-        return changed ? { ...content, takes } : null
+        return changed ? { ...content, pictures } : null
       })
     }
   })
@@ -302,16 +303,16 @@ export async function refuseTakenTakes(tx: Tx, boardId: string, takeIds: string[
 }
 
 /**
- * Checks that `takeId` on `boardId` is idle and ready for Refine or Resize — accepting both AI
- * takes tracked in `ai_board_takes` and non-AI takes on the Board (e.g. Snapshots or duplicated
- * versions) while still guarding against concurrent refine jobs on `(boardId, takeId)`.
+ * Checks that picture `takeId` on `boardId` is idle and ready for Refine or Resize — accepting both
+ * AI pictures tracked in `ai_board_takes` and any other picture showing an asset (an upload, a
+ * snapshot or a copy) while still guarding against concurrent refine jobs on `(boardId, takeId)`.
  */
 export async function readyTakeForFlow(
   db: Db | Tx,
   workspace: string,
   boardId: string,
   takeId: string,
-  content?: Pick<BoardContent, 'takes'>,
+  content?: Pick<BoardContent, 'pictures'>,
 ): Promise<{ takeId: string; briefId: string | null; pageId?: string }> {
   const [aiRow] = await db
     .select()
@@ -321,7 +322,7 @@ export async function readyTakeForFlow(
     const [job] = await readJobs(db, workspace, [aiRow.jobId])
     const view = takeView(aiRow, job)
     if (await takeBusy(db, workspace, boardId, view)) throw new StartRefused('That take is working', 409)
-    const boardTake = content?.takes[takeId]
+    const boardTake = content?.pictures[takeId]
     return {
       takeId,
       briefId: view.briefId,
@@ -329,13 +330,14 @@ export async function readyTakeForFlow(
     }
   }
   const boardTake =
-    content?.takes[takeId] ??
+    content?.pictures[takeId] ??
     (await (async () => {
       const rows = await peekBoardRows(db, boardId)
-      return rows ? storedBoard(rows).content.takes[takeId] : undefined
+      return rows ? storedBoard(rows).content.pictures[takeId] : undefined
     })())
   if (!boardTake) throw new StartRefused('No such take on this board', 404)
-  if (boardTake.state !== 'ready' || !boardTake.assetId) throw new StartRefused('That take is working', 409)
+  if ((boardTake.ai?.state ?? 'ready') !== 'ready' || !boardTake.assetId)
+    throw new StartRefused('That take is working', 409)
   if (await takeRefining(db, workspace, boardId, takeId)) throw new StartRefused('That take is working', 409)
   return { takeId, briefId: null, ...(boardTake.pageId !== undefined ? { pageId: boardTake.pageId } : {}) }
 }
@@ -370,9 +372,10 @@ async function stampBoardTakeAsset(
 ) {
   const { takeId, assetId, isRefine, summary } = stamp
   await writeBoard(tx, boardId, member, (content) => {
-    const existing = content.takes[takeId]
+    const existing = content.pictures[takeId]
     if (!existing) return null
-    let versions = existing.versions
+    const ai = existing.ai ?? { state: 'ready' as const, versions: [] }
+    let versions = ai.versions
     if (isRefine) {
       const now = new Date().toISOString()
       const alreadyTracked = existing.assetId ? versions.some((v) => v.assetId === existing.assetId) : true
@@ -383,7 +386,10 @@ async function stampBoardTakeAsset(
       const message = summary ? summary.slice(0, 4000) : undefined
       versions = [...seeded, { assetId, createdAt: now, ...(message ? { message } : {}) }].slice(-40)
     }
-    return { ...content, takes: { ...content.takes, [takeId]: { ...existing, state: 'ready', assetId, versions } } }
+    return {
+      ...content,
+      pictures: { ...content.pictures, [takeId]: { ...existing, assetId, ai: { ...ai, state: 'ready', versions } } },
+    }
   })
 }
 

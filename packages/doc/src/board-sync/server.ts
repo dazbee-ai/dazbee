@@ -429,8 +429,7 @@ function nearLimit(size: BoardSize, limits: BoardServerLimits): boolean {
   const warn = limits.warnAt
   return (
     size.pages >= limits.pages * warn ||
-    size.takes >= limits.takes * warn ||
-    size.refs >= limits.refs * warn ||
+    size.pictures >= limits.pictures * warn ||
     size.notes >= limits.notes * warn ||
     size.sections >= limits.sections * warn ||
     size.connectors >= limits.connectors * warn ||

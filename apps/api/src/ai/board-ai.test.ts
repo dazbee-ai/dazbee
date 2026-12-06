@@ -28,8 +28,8 @@ describe('board AI flow and make-editable layering', () => {
     const boardRes = await ask(team, team.editor, 'POST', '/boards', {
       name: 'Summer Moodboard',
       content: {
-        sections: { sec_1: { title: 'Round 1', order: 'a0' } },
-        takes: Object.fromEntries(
+        sections: { sec_1: { title: 'Round 1', x: -32, y: -64, width: 4496, height: 1200, order: 'a0' } },
+        pictures: Object.fromEntries(
           takeIds.map((id, i) => [
             id,
             {
@@ -40,12 +40,10 @@ describe('board AI flow and make-editable layering', () => {
               height: 1080,
               order: `a${i}`,
               sectionId: 'sec_1',
-              state: 'waiting',
-              versions: [],
+              ai: { state: 'waiting', versions: [] },
             },
           ]),
         ),
-        refs: {},
         notes: {},
         connectors: {},
         comments: {},
@@ -118,8 +116,8 @@ describe('board AI flow and make-editable layering', () => {
     expect(written.status).toBe(204)
 
     const afterRound = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
-    expect(afterRound.content.takes.t1?.state).toBe('ready')
-    expect(afterRound.content.takes.t1?.assetId).toBe(draftAsset)
+    expect(afterRound.content.pictures.t1?.ai?.state).toBe('ready')
+    expect(afterRound.content.pictures.t1?.assetId).toBe(draftAsset)
     expect(afterRound.content.notes.note_1?.text).toBe('Keep me')
 
     // Board AI view shows t1 arrived and t2 failed.
@@ -167,11 +165,11 @@ describe('board AI flow and make-editable layering', () => {
     ).toBe(204)
 
     const afterRefine = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
-    expect(afterRefine.content.takes.t1?.assetId).toBe(refinedAsset)
-    expect(afterRefine.content.takes.t1?.versions).toHaveLength(2)
-    expect(afterRefine.content.takes.t1?.versions[0]?.assetId).toBe(draftAsset)
-    expect(afterRefine.content.takes.t1?.versions[1]?.assetId).toBe(refinedAsset)
-    expect(afterRefine.content.takes.t1?.versions[1]?.message).toBe('Warmed lighting')
+    expect(afterRefine.content.pictures.t1?.assetId).toBe(refinedAsset)
+    expect(afterRefine.content.pictures.t1?.ai?.versions).toHaveLength(2)
+    expect(afterRefine.content.pictures.t1?.ai?.versions[0]?.assetId).toBe(draftAsset)
+    expect(afterRefine.content.pictures.t1?.ai?.versions[1]?.assetId).toBe(refinedAsset)
+    expect(afterRefine.content.pictures.t1?.ai?.versions[1]?.message).toBe('Warmed lighting')
 
     const refines = AiRefineView.array().parse(
       (await ask(team, team.editor, 'GET', `/boards/${board.id}/ai/takes/t1/refines`)).json,
@@ -217,7 +215,7 @@ describe('board AI flow and make-editable layering', () => {
     const blankRes = await ask(team, team.editor, 'POST', '/boards', { name: 'Quick Home Board' })
     expect(blankRes.status).toBe(201)
     const blank = OpenedBoard.parse(blankRes.json)
-    expect(blank.takeCount).toBe(0)
+    expect(blank.pictureCount).toBe(0)
 
     const takeIds = ['h1', 'h2', 'h3', 'h4']
     const startedRes = await ask(team, team.editor, 'POST', `/boards/${blank.id}/ai/jobs`, {
@@ -234,8 +232,8 @@ describe('board AI flow and make-editable layering', () => {
 
     const seeded = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${blank.id}`)).json)
     expect(seeded.sectionCount).toBe(1)
-    expect(seeded.takeCount).toBe(4)
-    expect(seeded.content.takes.h1?.state).toBe('waiting')
+    expect(seeded.pictureCount).toBe(4)
+    expect(seeded.content.pictures.h1?.ai?.state).toBe('waiting')
 
     const arrivedAsset = await addPicture(team)
     await makeCall(started.job, ROUND_CALL.draft(0), { output: madePicture(team, arrivedAsset) })
@@ -251,8 +249,8 @@ describe('board AI flow and make-editable layering', () => {
     ).toBe(204)
 
     const after = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${blank.id}`)).json)
-    expect(after.content.takes.h1?.state).toBe('ready')
-    expect(after.content.takes.h1?.assetId).toBe(arrivedAsset)
+    expect(after.content.pictures.h1?.ai?.state).toBe('ready')
+    expect(after.content.pictures.h1?.assetId).toBe(arrivedAsset)
   })
 
   it('supports board page placement, cancelling an active job, and refining/resizing a non-AI snapshot take', async () => {
@@ -266,7 +264,7 @@ describe('board AI flow and make-editable layering', () => {
           p2: { name: 'Page 2', order: 'a1' },
         },
         sections: {},
-        takes: {
+        pictures: {
           snap_1: {
             name: 'Snapshot Take',
             x: 0,
@@ -275,12 +273,9 @@ describe('board AI flow and make-editable layering', () => {
             height: 1080,
             order: 'a0',
             pageId: 'p2',
-            state: 'ready',
             assetId: snapAsset,
-            versions: [],
           },
         },
-        refs: {},
         notes: {},
         connectors: {},
         comments: {},
@@ -304,7 +299,7 @@ describe('board AI flow and make-editable layering', () => {
     const roundJob = AiJobStarted.parse(roundRes.json).job
     const seeded = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
     expect(seeded.content.sections.sec_p2?.pageId).toBe('p2')
-    expect(seeded.content.takes.p2_t1?.pageId).toBe('p2')
+    expect(seeded.content.pictures.p2_t1?.pageId).toBe('p2')
 
     // Complete draft 0 (`p2_t1`) before cancelling: cancel must preserve completed call 0 and only fail unfinished takes.
     const doneBeforeCancel = await addPicture(team)
@@ -318,8 +313,8 @@ describe('board AI flow and make-editable layering', () => {
     expect((await ask(team, team.editor, 'POST', '/ai/jobs/nonexistent-job/cancel')).status).toBe(404)
 
     const afterCancel = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
-    expect(afterCancel.content.takes.p2_t1?.state).toBe('waiting')
-    expect(afterCancel.content.takes.p2_t2?.state).toBe('failed')
+    expect(afterCancel.content.pictures.p2_t1?.ai?.state).toBe('waiting')
+    expect(afterCancel.content.pictures.p2_t2?.ai?.state).toBe('failed')
 
     // Draft 0 that completed before cancel can still be marked written cleanly.
     expect(
@@ -331,8 +326,8 @@ describe('board AI flow and make-editable layering', () => {
       ).status,
     ).toBe(204)
     const afterKeepDone = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
-    expect(afterKeepDone.content.takes.p2_t1?.state).toBe('ready')
-    expect(afterKeepDone.content.takes.p2_t1?.assetId).toBe(doneBeforeCancel)
+    expect(afterKeepDone.content.pictures.p2_t1?.ai?.state).toBe('ready')
+    expect(afterKeepDone.content.pictures.p2_t1?.assetId).toBe(doneBeforeCancel)
 
     // Retrying a cancelled/failed take resets its board state back to 'waiting'.
     const retryCancelled = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
@@ -341,7 +336,7 @@ describe('board AI flow and make-editable layering', () => {
     })
     expect(retryCancelled.status).toBe(201)
     const afterRetry = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
-    expect(afterRetry.content.takes.p2_t2?.state).toBe('waiting')
+    expect(afterRetry.content.pictures.p2_t2?.ai?.state).toBe('waiting')
 
     // Refine the non-AI snapshot take with mode: 'precise' and mark it written cleanly.
     const refineRes = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
@@ -376,9 +371,9 @@ describe('board AI flow and make-editable layering', () => {
     ).toBe(204)
 
     const afterSnapRefine = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
-    expect(afterSnapRefine.content.takes.snap_1?.assetId).toBe(refinedAsset)
-    expect(afterSnapRefine.content.takes.snap_1?.versions).toHaveLength(2)
-    expect(afterSnapRefine.content.takes.snap_1?.versions[1]?.message).toBe('Sharper contrast')
+    expect(afterSnapRefine.content.pictures.snap_1?.assetId).toBe(refinedAsset)
+    expect(afterSnapRefine.content.pictures.snap_1?.ai?.versions).toHaveLength(2)
+    expect(afterSnapRefine.content.pictures.snap_1?.ai?.versions[1]?.message).toBe('Sharper contrast')
 
     // Resize the non-AI snapshot take; its resized take inherits pageId 'p2'.
     const resizeRes = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
@@ -390,7 +385,7 @@ describe('board AI flow and make-editable layering', () => {
     })
     expect(resizeRes.status).toBe(201)
     const afterResize = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
-    expect(afterResize.content.takes.snap_9x16?.pageId).toBe('p2')
+    expect(afterResize.content.pictures.snap_9x16?.pageId).toBe('p2')
     expect(afterResize.content.sections.sec_snap_sizes?.pageId).toBe('p2')
   })
 
@@ -399,7 +394,7 @@ describe('board AI flow and make-editable layering', () => {
     const note = { x: 0, y: 0, width: 900, height: 700, order: 'a0', text: 'Keep me in sight', pageId: 'p1' }
     const boardRes = await ask(team, team.editor, 'POST', '/boards', {
       name: 'Notes first',
-      content: { sections: {}, takes: {}, refs: {}, notes: { n1: note }, connectors: {}, comments: {} },
+      content: { sections: {}, pictures: {}, notes: { n1: note }, connectors: {}, comments: {} },
     })
     const board = OpenedBoard.parse(boardRes.json)
 
@@ -415,8 +410,144 @@ describe('board AI flow and make-editable layering', () => {
     expect(started.status).toBe(201)
 
     const after = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
-    const takes = Object.values(after.content.takes)
+    const takes = Object.values(after.content.pictures)
     expect(takes).toHaveLength(4)
     for (const take of takes) expect(take.x).toBeGreaterThan(note.x + note.width)
+    const section = after.content.sections.sec_new
+    if (!section) throw new Error('no section')
+    expect(section.x).toBeGreaterThan(note.x + note.width)
+    for (const take of takes) expect(holds(section, take)).toBe(true)
+  })
+
+  it('refuses a round whose picture ids name an uploaded picture, which keeps its picture', async () => {
+    const team = await addTeam()
+    const kept = await addPicture(team)
+    const upload = { name: 'Upload', x: 0, y: 0, width: 300, height: 200, order: 'a0', pageId: 'p1', assetId: kept }
+    const boardRes = await ask(team, team.editor, 'POST', '/boards', {
+      name: 'Upload first',
+      content: { sections: {}, pictures: { up1: upload }, notes: {}, connectors: {}, comments: {} },
+    })
+    const board = OpenedBoard.parse(boardRes.json)
+
+    const started = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'round',
+      sectionId: 'sec_new',
+      takeIds: ['up1', 't2', 't3', 't4'],
+      words: 'Harbour Coffee summer iced latte campaign',
+      pictures: [team.picture],
+      size: { width: 1080, height: 1080 },
+      mode: 'fast',
+    })
+    expect(started.status).toBe(409)
+
+    const after = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    expect(after.content.pictures).toEqual({ up1: upload })
+  })
+
+  it('lands a round started with a section picked inside that section, below what it holds, growing it to fit', async () => {
+    const team = await addTeam()
+    const kept = await addPicture(team)
+    const section = { title: 'Picnic', x: 0, y: 0, width: 600, height: 400, order: 'a0', pageId: 'p1' }
+    const picture = {
+      name: 'Ref',
+      x: 40,
+      y: 80,
+      width: 300,
+      height: 200,
+      order: 'a0',
+      pageId: 'p1',
+      sectionId: 'sec_1',
+      assetId: kept,
+    }
+    const boardRes = await ask(team, team.editor, 'POST', '/boards', {
+      name: 'Picked section',
+      content: { sections: { sec_1: section }, pictures: { r1: picture }, notes: {}, connectors: {}, comments: {} },
+    })
+    const board = OpenedBoard.parse(boardRes.json)
+
+    const started = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'round',
+      sectionId: 'sec_1',
+      takeIds: ['t1', 't2', 't3', 't4'],
+      words: 'Harbour Coffee summer iced latte campaign',
+      pictures: [team.picture],
+      size: { width: 1080, height: 1080 },
+      mode: 'fast',
+    })
+    expect(started.status).toBe(201)
+
+    const after = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    expect(Object.keys(after.content.sections)).toEqual(['sec_1'])
+    const grown = after.content.sections.sec_1
+    if (!grown) throw new Error('no section')
+    expect(grown).toMatchObject({ title: 'Picnic', x: 0, y: 0 })
+    for (const id of ['t1', 't2', 't3', 't4']) {
+      const take = after.content.pictures[id]
+      if (!take) throw new Error(`no ${id}`)
+      expect(take.sectionId).toBe('sec_1')
+      expect(take.y).toBeGreaterThanOrEqual(picture.y + picture.height)
+      expect(holds(grown, take)).toBe(true)
+    }
+    expect(after.content.pictures.r1).toMatchObject({ x: 40, y: 80, sectionId: 'sec_1' })
+  })
+
+  it('lands More like this in the liked picture’s section, to its right', async () => {
+    const team = await addTeam()
+    const liked = await addPicture(team)
+    const section = { title: 'Picnic', x: 0, y: 0, width: 600, height: 400, order: 'a0', pageId: 'p1' }
+    const picture = {
+      name: 'Ref',
+      x: 40,
+      y: 80,
+      width: 300,
+      height: 200,
+      order: 'a0',
+      pageId: 'p1',
+      sectionId: 'sec_1',
+      assetId: liked,
+    }
+    const boardRes = await ask(team, team.editor, 'POST', '/boards', {
+      name: 'More like this',
+      content: { sections: { sec_1: section }, pictures: { r1: picture }, notes: {}, connectors: {}, comments: {} },
+    })
+    const board = OpenedBoard.parse(boardRes.json)
+
+    const started = await ask(team, team.editor, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'more-like-this',
+      sectionId: 'sec_1',
+      besideId: 'r1',
+      takeIds: ['m1', 'm2', 'm3', 'm4'],
+      likedAssetId: liked,
+      words: 'More like this',
+      pictures: [],
+      size: { width: 300, height: 200 },
+      mode: 'fast',
+    })
+    expect(started.status).toBe(201)
+
+    const after = OpenedBoard.parse((await ask(team, team.editor, 'GET', `/boards/${board.id}`)).json)
+    const grown = after.content.sections.sec_1
+    if (!grown) throw new Error('no section')
+    const first = after.content.pictures.m1
+    expect(first).toMatchObject({ y: picture.y, sectionId: 'sec_1' })
+    expect(first?.x).toBeGreaterThan(picture.x + picture.width)
+    for (const id of ['m1', 'm2', 'm3', 'm4']) {
+      const take = after.content.pictures[id]
+      if (!take) throw new Error(`no ${id}`)
+      expect(holds(grown, take)).toBe(true)
+    }
   })
 })
+
+/** Whether box `outer` holds box `inner` whole. */
+function holds(
+  outer: { x: number; y: number; width: number; height: number },
+  inner: { x: number; y: number; width: number; height: number },
+): boolean {
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  )
+}

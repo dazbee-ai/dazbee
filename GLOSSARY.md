@@ -53,16 +53,24 @@ A campaign or creative folder inside a brand, holding a brief, reference attachm
 _Avoid_: Campaign, workspace, folder (in code)
 
 **Board**:
-The exploration canvas organized into one or more board pages where flat generated takes, reference images, sticky notes, sections and comments live before they become layered ads. A project holds at most one board; a loose board with no project is a draft. See ADR-0026.
+The exploration canvas organized into one or more board pages where pictures (uploaded or made by AI), sticky notes, sections, connectors and comments live before they become layered ads. A project holds at most one board; a loose board with no project is a draft. See ADR-0026.
 _Avoid_: Moodboard (in code), flow canvas, artboard
 
 **Board page**:
-One infinite space of a board, holding its own sections, takes, reference pictures, sticky notes, connectors and comments. A board always keeps at least one page, switched from the bottom Pages pill and floating Pages panel. See ADR-0026.
+One infinite space of a board, holding its own sections, pictures, sticky notes, connectors and comments. A board always keeps at least one page, switched from the bottom Pages pill and floating Pages panel. See ADR-0026.
 _Avoid_: Tab, sheet, sub-board
 
+**Board picture**:
+One flat picture on a board, uploaded or made by AI, with its place, size, name and the section it is in. Any picture with its picture drawn can be refined, resized, liked for More like this or made editable. A copy of a picture is a plain picture.
+_Avoid_: Reference (on the board), ref, image item
+
 **Take**:
-One flat generated image on a board, with its prompt, aspect ratio, history of versions and optional link (`designId`) to the editable design promoted from it via Make editable.
+A board picture made by AI: its AI part (`ai`), written only by the server, holds its state (waiting, ready, failed), prompt, history of versions and optional link (`designId`) to the editable design promoted from it via Make editable.
 _Avoid_: Tile, card, candidate, frame (a frame lives in an editable design)
+
+**Board section**:
+A titled box on a board page with a size and colour of its own. A picture or sticky note is in it when its middle is inside the box as it is dropped or made; dragging the section carries what it holds, and an AI round started while it is picked lands in it, growing it to fit.
+_Avoid_: Group, frame, Section (that is the design one)
 
 **Draft**:
 A board or design that does not belong to any project (`projectId` is null). It shows in Recents and Drafts and can be moved into a project at any time.

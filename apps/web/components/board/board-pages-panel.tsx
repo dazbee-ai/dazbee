@@ -116,10 +116,9 @@ export function BoardPagesPill({
               const items = itemsOnPage(content, id)
               const active = id === activePageId
               const editing = canEdit && renamingId === id
-              const thumbs = [
-                ...items.takes.flatMap(([, tk]) => (tk.assetId ? [tk.assetId] : [])),
-                ...items.refs.map(([, rf]) => rf.assetId),
-              ].slice(0, 4)
+              const thumbs = items.pictures
+                .flatMap(([, picture]) => (picture.assetId ? [picture.assetId] : []))
+                .slice(0, 4)
               const peopleHere = presences.filter((p) => p.presence.pageId === id)
               const pageNum = `${i + 1}`
 
@@ -213,7 +212,7 @@ export function BoardPagesPill({
                         <span className="block truncate font-mono text-[0.6875rem] text-muted tabular-nums">
                           {format(g.counts, {
                             sections: counted(locale, g.sectionCount, items.sections.length),
-                            takes: counted(locale, g.takeCount, items.takes.length),
+                            pictures: counted(locale, g.pictureCount, items.pictures.length),
                           })}
                         </span>
                       </div>
@@ -236,7 +235,7 @@ export function BoardPagesPill({
                         <span className="block truncate font-mono text-[0.6875rem] text-muted tabular-nums">
                           {format(g.counts, {
                             sections: counted(locale, g.sectionCount, items.sections.length),
-                            takes: counted(locale, g.takeCount, items.takes.length),
+                            pictures: counted(locale, g.pictureCount, items.pictures.length),
                           })}
                         </span>
                       </button>

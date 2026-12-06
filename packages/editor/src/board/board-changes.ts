@@ -10,50 +10,62 @@ import {
   byCodeUnits,
   defaultBoardPageId,
   orderedBoardPages,
+  type Point,
+  type Rect,
+  sectionBoxAround,
 } from '@dazbee/schema'
 
-import { itemsOnPage, pageOfItem } from './board-layout.ts'
+import {
+  commentPlace,
+  connectableWorldBoxes,
+  itemsOnPage,
+  pageOfItem,
+  sectionAt,
+  sectionBoxes,
+} from './board-layout.ts'
 
-/** Expands selected ids (expanding any selected section into its child takes/refs/notes) for dragging. */
-export function movableTargets(
-  content: BoardContent,
-  selectedIds: readonly string[],
-): { part: 'take' | 'ref' | 'note'; id: string; x: number; y: number }[] {
-  const ids = new Set<string>(selectedIds)
-  for (const id of selectedIds) {
-    if (content.sections[id]) {
-      for (const [tid, take] of Object.entries(content.takes)) {
-        if (take.sectionId === id) ids.add(tid)
-      }
-      for (const [rid, ref] of Object.entries(content.refs)) {
-        if (ref.sectionId === id) ids.add(rid)
-      }
-      for (const [nid, note] of Object.entries(content.notes)) {
-        if (note.sectionId === id) ids.add(nid)
-      }
-    }
-  }
-  const result: { part: 'take' | 'ref' | 'note'; id: string; x: number; y: number }[] = []
-  for (const id of ids) {
-    const take = content.takes[id]
-    if (take) {
-      result.push({ part: 'take', id, x: take.x, y: take.y })
-      continue
-    }
-    const ref = content.refs[id]
-    if (ref) {
-      result.push({ part: 'ref', id, x: ref.x, y: ref.y })
-      continue
-    }
-    const note = content.notes[id]
-    if (note) {
-      result.push({ part: 'note', id, x: note.x, y: note.y })
-    }
-  }
-  return result
+/** A picture, note or section a drag moves, where it was before the drag. */
+export interface MovableTarget extends Rect {
+  part: 'picture' | 'note' | 'section'
+  id: string
+  /** The section a section being dragged carries it with. */
+  carriedBy?: string
 }
 
-/** Builds atomic `set` changes moving all movable selected items by `(dx, dy)`. */
+/**
+ * The items dragging the picked ones moves: each picked picture, note and section, and every
+ * picture and note a picked section holds; a locked item stays put, and so does what a locked
+ * section holds unless it is picked itself.
+ */
+export function movableTargets(content: BoardContent, selectedIds: readonly string[]): MovableTarget[] {
+  const targets = new Map<string, MovableTarget>()
+  const add = (part: MovableTarget['part'], id: string, item: Rect & { locked?: true | undefined }, by?: string) => {
+    if (item.locked || targets.has(id)) return
+    const { x, y, width, height } = item
+    targets.set(id, { part, id, x, y, width, height, ...(by ? { carriedBy: by } : {}) })
+  }
+  for (const id of selectedIds) {
+    const section = content.sections[id]
+    if (!section || section.locked) continue
+    add('section', id, section)
+    for (const [pid, picture] of Object.entries(content.pictures))
+      if (picture.sectionId === id) add('picture', pid, picture, id)
+    for (const [nid, note] of Object.entries(content.notes)) if (note.sectionId === id) add('note', nid, note, id)
+  }
+  for (const id of selectedIds) {
+    const picture = content.pictures[id]
+    if (picture) add('picture', id, picture)
+    const note = content.notes[id]
+    if (note) add('note', id, note)
+  }
+  return [...targets.values()]
+}
+
+/**
+ * Builds atomic changes moving the picked items by `(dx, dy)`: each one's place, and for a picture
+ * or note no picked section carries, the section its centre lands in (or none), since what is
+ * dropped inside a section belongs to it.
+ */
 export function buildMoveChanges(
   content: BoardContent,
   selectedIds: readonly string[],
@@ -61,12 +73,34 @@ export function buildMoveChanges(
   dy: number,
 ): BoardChange[] {
   if (dx === 0 && dy === 0) return []
+  const targets = movableTargets(content, selectedIds)
   const changes: BoardChange[] = []
-  for (const item of movableTargets(content, selectedIds)) {
+  for (const item of targets) {
     changes.push(
       { op: 'set', value: { part: item.part, id: item.id, key: 'x' }, to: Math.round(item.x + dx) },
       { op: 'set', value: { part: item.part, id: item.id, key: 'y' }, to: Math.round(item.y + dy) },
     )
+  }
+  const fallback = defaultBoardPageId(content)
+  const movedSections = new Set(targets.filter((t) => t.part === 'section').map((t) => t.id))
+  // An item dropped into a section goes on top of the stack, so it shows over what the section holds.
+  let top: string | null = null
+  for (const item of targets) {
+    if (item.part === 'section' || item.carriedBy) continue
+    const record = item.part === 'picture' ? content.pictures[item.id] : content.notes[item.id]
+    if (!record) continue
+    const page = itemsOnPage(content, pageOfItem(record.pageId, fallback))
+    const boxes = sectionBoxes(page).map((sec) =>
+      movedSections.has(sec.id) ? { ...sec, rect: { ...sec.rect, x: sec.rect.x + dx, y: sec.rect.y + dy } } : sec,
+    )
+    const into = sectionAt(boxes, { ...item, x: item.x + dx, y: item.y + dy })
+    if ((into ?? undefined) !== record.sectionId) {
+      changes.push({ op: 'set', value: { part: item.part, id: item.id, key: 'sectionId' }, to: into ?? undefined })
+      if (into) {
+        top = top === null ? nextStackOrder(content) : boardOrderBetween(top, null)
+        changes.push({ op: 'set', value: { part: item.part, id: item.id, key: 'order' }, to: top })
+      }
+    }
   }
   return changes
 }
@@ -88,14 +122,16 @@ export function buildMovePreview(
   return preview
 }
 
-/** Deletes selected items (takes, refs, notes, sections, comments, connectors) plus dangling connectors/replies. */
+/**
+ * Deletes the picked items plus their dangling connectors and replies. What a deleted section held
+ * stays, out of it; a comment on a deleted item stays where its pin was, on the board.
+ */
 export function buildDeleteChanges(content: BoardContent, selectedIds: readonly string[]): BoardChange[] {
   const removing = new Set(selectedIds)
   const changes: BoardChange[] = []
 
   for (const id of selectedIds) {
-    if (content.takes[id]) changes.push({ op: 'delete', part: 'take', id })
-    else if (content.refs[id]) changes.push({ op: 'delete', part: 'ref', id })
+    if (content.pictures[id]) changes.push({ op: 'delete', part: 'picture', id })
     else if (content.notes[id]) changes.push({ op: 'delete', part: 'note', id })
     else if (content.connectors[id]) changes.push({ op: 'delete', part: 'connector', id })
     else if (content.comments[id]) {
@@ -108,14 +144,9 @@ export function buildDeleteChanges(content: BoardContent, selectedIds: readonly 
       }
     } else if (content.sections[id]) {
       changes.push({ op: 'delete', part: 'section', id })
-      for (const [tid, take] of Object.entries(content.takes)) {
-        if (take.sectionId === id && !removing.has(tid)) {
-          changes.push({ op: 'set', value: { part: 'take', id: tid, key: 'sectionId' }, to: undefined })
-        }
-      }
-      for (const [rid, ref] of Object.entries(content.refs)) {
-        if (ref.sectionId === id && !removing.has(rid)) {
-          changes.push({ op: 'set', value: { part: 'ref', id: rid, key: 'sectionId' }, to: undefined })
+      for (const [pid, picture] of Object.entries(content.pictures)) {
+        if (picture.sectionId === id && !removing.has(pid)) {
+          changes.push({ op: 'set', value: { part: 'picture', id: pid, key: 'sectionId' }, to: undefined })
         }
       }
       for (const [nid, note] of Object.entries(content.notes)) {
@@ -130,6 +161,18 @@ export function buildDeleteChanges(content: BoardContent, selectedIds: readonly 
     if (!removing.has(cid) && (removing.has(conn.from) || removing.has(conn.to))) {
       changes.push({ op: 'delete', part: 'connector', id: cid })
     }
+  }
+
+  const fallback = defaultBoardPageId(content)
+  for (const [cid, comment] of Object.entries(content.comments)) {
+    if (removing.has(cid) || comment.targetId === undefined || !removing.has(comment.targetId)) continue
+    const page = itemsOnPage(content, pageOfItem(comment.pageId, fallback))
+    const at = commentPlace(comment, connectableWorldBoxes(page))
+    changes.push(
+      { op: 'set', value: { part: 'comment', id: cid, key: 'targetId' }, to: undefined },
+      { op: 'set', value: { part: 'comment', id: cid, key: 'x' }, to: at.x },
+      { op: 'set', value: { part: 'comment', id: cid, key: 'y' }, to: at.y },
+    )
   }
 
   return changes
@@ -148,8 +191,8 @@ export function nextBoardOrder(record: Readonly<Record<string, { order: string }
  * Next order for a new picture or note: after every picture and note in `content`, since they stack
  * together, so the new item sits on top of all of them.
  */
-export function nextStackOrder(content: Pick<BoardContent, 'takes' | 'refs' | 'notes'>): string {
-  const orders = [content.takes, content.refs, content.notes].flatMap((kind) => Object.values(kind))
+export function nextStackOrder(content: Pick<BoardContent, 'pictures' | 'notes'>): string {
+  const orders = [content.pictures, content.notes].flatMap((kind) => Object.values(kind))
   return nextBoardOrder(Object.fromEntries(orders.map((item, i) => [String(i), item])))
 }
 
@@ -171,40 +214,53 @@ export function orderForMove(
   return boardOrderBetween(prev, next)
 }
 
-/** Builds atomic changes to create a new Board section and optionally group selected takes/refs/notes into it. */
+/**
+ * Builds atomic changes to create a section: a box padded round the picked pictures and notes on
+ * `pageId`, which it then holds, or a box of `size` centred at `at` when none is picked.
+ */
 export function buildCreateSectionChanges(
   content: BoardContent,
   pageId: BoardPageId,
   sectionId: string,
   title: string,
   selectedIds: readonly string[],
+  at: Point,
+  size: { width: number; height: number },
 ): BoardChange[] {
   const trimmed = title.trim()
   if (!trimmed) return []
+  const fallback = defaultBoardPageId(content)
+  const held: { part: 'picture' | 'note'; id: string; rect: Rect }[] = []
+  for (const id of selectedIds) {
+    const picture = content.pictures[id]
+    if (picture && pageOfItem(picture.pageId, fallback) === pageId) held.push({ part: 'picture', id, rect: picture })
+    const note = content.notes[id]
+    if (note && pageOfItem(note.pageId, fallback) === pageId) held.push({ part: 'note', id, rect: note })
+  }
+  const box = sectionBoxAround(held.map((item) => item.rect)) ?? {
+    x: at.x - size.width / 2,
+    y: at.y - size.height / 2,
+    width: size.width,
+    height: size.height,
+  }
   const changes: BoardChange[] = [
     {
       op: 'create',
       part: 'section',
       id: sectionId,
-      record: { title: trimmed, order: nextBoardOrder(content.sections), pageId },
+      record: {
+        title: trimmed,
+        x: Math.round(box.x),
+        y: Math.round(box.y),
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+        order: nextBoardOrder(content.sections),
+        pageId,
+      },
     },
   ]
-  const fallback = defaultBoardPageId(content)
-  for (const id of selectedIds) {
-    const take = content.takes[id]
-    if (take && pageOfItem(take.pageId, fallback) === pageId) {
-      changes.push({ op: 'set', value: { part: 'take', id, key: 'sectionId' }, to: sectionId })
-      continue
-    }
-    const ref = content.refs[id]
-    if (ref && pageOfItem(ref.pageId, fallback) === pageId) {
-      changes.push({ op: 'set', value: { part: 'ref', id, key: 'sectionId' }, to: sectionId })
-      continue
-    }
-    const note = content.notes[id]
-    if (note && pageOfItem(note.pageId, fallback) === pageId) {
-      changes.push({ op: 'set', value: { part: 'note', id, key: 'sectionId' }, to: sectionId })
-    }
+  for (const item of held) {
+    changes.push({ op: 'set', value: { part: item.part, id: item.id, key: 'sectionId' }, to: sectionId })
   }
   return changes
 }
@@ -230,15 +286,17 @@ export function materializePagesChanges(content: BoardContent): BoardChange[] {
     }
   }
   stamp('section', content.sections)
-  stamp('take', content.takes)
-  stamp('ref', content.refs)
+  stamp('picture', content.pictures)
   stamp('note', content.notes)
   stamp('connector', content.connectors)
   stamp('comment', content.comments)
   return changes
 }
 
-/** Builds atomic changes to duplicate a page and every item living on it with fresh ids. */
+/**
+ * Builds atomic changes to duplicate a page and every item living on it with fresh ids. A copy of
+ * an AI picture is a plain picture of its current version, with no AI part.
+ */
 export function buildDuplicatePageChanges(
   content: BoardContent,
   sourcePageId: BoardPageId,
@@ -253,43 +311,37 @@ export function buildDuplicatePageChanges(
     { op: 'create', part: 'page', id: newPageId, record: { name: newName.trim(), order: newOrder } },
   ]
   const idMap = new Map<string, string>()
+  const inSection = (sectionId: string | undefined) => {
+    const copied = sectionId ? idMap.get(sectionId) : undefined
+    return copied ? { sectionId: copied } : { sectionId: undefined }
+  }
 
   for (const [id, sec] of page.sections) {
     const copyId = nextId()
     idMap.set(id, copyId)
     changes.push({ op: 'create', part: 'section', id: copyId, record: { ...sec, pageId: newPageId } })
   }
-  for (const [id, take] of page.takes) {
+  for (const [id, picture] of page.pictures) {
+    const plain = { ...picture }
+    delete plain.ai
+    if (!plain.assetId) continue
     const copyId = nextId()
     idMap.set(id, copyId)
-    const sectionId = take.sectionId ? idMap.get(take.sectionId) : undefined
     changes.push({
       op: 'create',
-      part: 'take',
+      part: 'picture',
       id: copyId,
-      record: { ...take, pageId: newPageId, ...(sectionId ? { sectionId } : { sectionId: undefined }) },
-    })
-  }
-  for (const [id, ref] of page.refs) {
-    const copyId = nextId()
-    idMap.set(id, copyId)
-    const sectionId = ref.sectionId ? idMap.get(ref.sectionId) : undefined
-    changes.push({
-      op: 'create',
-      part: 'ref',
-      id: copyId,
-      record: { ...ref, pageId: newPageId, ...(sectionId ? { sectionId } : { sectionId: undefined }) },
+      record: { ...plain, pageId: newPageId, ...inSection(picture.sectionId) },
     })
   }
   for (const [id, note] of page.notes) {
     const copyId = nextId()
     idMap.set(id, copyId)
-    const sectionId = note.sectionId ? idMap.get(note.sectionId) : undefined
     changes.push({
       op: 'create',
       part: 'note',
       id: copyId,
-      record: { ...note, pageId: newPageId, ...(sectionId ? { sectionId } : { sectionId: undefined }) },
+      record: { ...note, pageId: newPageId, ...inSection(note.sectionId) },
     })
   }
   for (const [, conn] of page.connectors) {
@@ -303,19 +355,21 @@ export function buildDuplicatePageChanges(
       record: { ...conn, from, to, pageId: newPageId },
     })
   }
+  const boxes = connectableWorldBoxes(page)
   for (const [id, comment] of page.comments) {
     if (comment.parentId) continue
     const copyId = nextId()
     idMap.set(id, copyId)
+    const target = comment.targetId === undefined ? undefined : idMap.get(comment.targetId)
+    const rest = { ...comment }
+    delete rest.targetId
     changes.push({
       op: 'create',
       part: 'comment',
       id: copyId,
-      record: {
-        ...comment,
-        pageId: newPageId,
-        ...(comment.targetId && idMap.has(comment.targetId) ? { targetId: idMap.get(comment.targetId) } : {}),
-      },
+      record: target
+        ? { ...rest, pageId: newPageId, targetId: target }
+        : { ...rest, ...commentPlace(comment, boxes), pageId: newPageId },
     })
   }
   for (const [, comment] of page.comments) {
@@ -345,8 +399,7 @@ export function buildDeletePageChanges(content: BoardContent, pageId: BoardPageI
   for (const [id] of page.comments) changes.push({ op: 'delete', part: 'comment', id })
   for (const [id] of page.connectors) changes.push({ op: 'delete', part: 'connector', id })
   for (const [id] of page.notes) changes.push({ op: 'delete', part: 'note', id })
-  for (const [id] of page.refs) changes.push({ op: 'delete', part: 'ref', id })
-  for (const [id] of page.takes) changes.push({ op: 'delete', part: 'take', id })
+  for (const [id] of page.pictures) changes.push({ op: 'delete', part: 'picture', id })
   for (const [id] of page.sections) changes.push({ op: 'delete', part: 'section', id })
   if (content.pages?.[pageId]) changes.push({ op: 'delete', part: 'page', id: pageId })
   return changes
@@ -366,13 +419,12 @@ export function buildMoveToPageChanges(
     if (content.sections[id]) {
       movedSections.add(id)
       changes.push({ op: 'set', value: { part: 'section', id, key: 'pageId' }, to: targetPageId })
-      for (const [tid, t] of Object.entries(content.takes)) if (t.sectionId === id) moving.add(tid)
-      for (const [rid, r] of Object.entries(content.refs)) if (r.sectionId === id) moving.add(rid)
+      for (const [pid, p] of Object.entries(content.pictures)) if (p.sectionId === id) moving.add(pid)
       for (const [nid, n] of Object.entries(content.notes)) if (n.sectionId === id) moving.add(nid)
     }
   }
 
-  const moveItem = (part: Extract<BoardPart, 'take' | 'ref' | 'note'>, id: string, sectionId?: string) => {
+  const moveItem = (part: Extract<BoardPart, 'picture' | 'note'>, id: string, sectionId?: string) => {
     changes.push({ op: 'set', value: { part, id, key: 'pageId' }, to: targetPageId })
     if (sectionId && !movedSections.has(sectionId)) {
       changes.push({ op: 'set', value: { part, id, key: 'sectionId' }, to: undefined })
@@ -380,10 +432,8 @@ export function buildMoveToPageChanges(
   }
 
   for (const id of moving) {
-    const take = content.takes[id]
-    if (take) moveItem('take', id, take.sectionId)
-    const ref = content.refs[id]
-    if (ref) moveItem('ref', id, ref.sectionId)
+    const picture = content.pictures[id]
+    if (picture) moveItem('picture', id, picture.sectionId)
     const note = content.notes[id]
     if (note) moveItem('note', id, note.sectionId)
   }
@@ -395,6 +445,17 @@ export function buildMoveToPageChanges(
       changes.push({ op: 'set', value: { part: 'connector', id: cid, key: 'pageId' }, to: targetPageId })
     } else if (fromMoved || toMoved) {
       changes.push({ op: 'delete', part: 'connector', id: cid })
+    }
+  }
+
+  // A comment on a moved item, and its replies, go with it.
+  const threads = new Set<string>()
+  for (const [cid, comment] of Object.entries(content.comments)) {
+    if (comment.targetId !== undefined && moving.has(comment.targetId)) threads.add(cid)
+  }
+  for (const [cid, comment] of Object.entries(content.comments)) {
+    if (threads.has(cid) || (comment.parentId !== undefined && threads.has(comment.parentId))) {
+      changes.push({ op: 'set', value: { part: 'comment', id: cid, key: 'pageId' }, to: targetPageId })
     }
   }
 

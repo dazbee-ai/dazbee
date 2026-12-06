@@ -2583,7 +2583,7 @@ export const ar: Messages = {
       note: 'ملاحظة لاصقة',
       section: 'قسم',
       connector: 'رابط',
-      ref: 'صورة مرجعية',
+      picture: 'صورة',
       comment: 'تعليق',
     },
     pages: {
@@ -2593,9 +2593,9 @@ export const ar: Messages = {
       add: 'إضافة صفحة',
       newName: 'الصفحة {n}',
       copyName: 'نسخة من {name}',
-      counts: '{sections} · {takes}',
+      counts: '{sections} · {pictures}',
       sectionCount: { zero: 'لا أقسام', one: 'قسم واحد', two: 'قسمان', few: '{n} أقسام', other: '{n} قسمًا' },
-      takeCount: { zero: 'لا محاولات', one: 'محاولة واحدة', two: 'محاولتان', few: '{n} محاولات', other: '{n} محاولة' },
+      pictureCount: { zero: 'لا صور', one: 'صورة واحدة', two: 'صورتان', few: '{n} صور', other: '{n} صورة' },
       moreFor: 'المزيد لـ {name}',
       rename: 'إعادة التسمية',
       duplicate: 'تكرار',
@@ -2608,7 +2608,7 @@ export const ar: Messages = {
     },
     items: {
       takeEyebrow: 'محاولة، {w}×{h}',
-      refEyebrow: 'مرجع',
+      pictureName: 'صورة',
       openDesign: 'افتح التصميم',
       waiting: 'قيد الانتظار',
       failed: 'تعذّر إنشاء هذه المحاولة.',
@@ -2624,7 +2624,7 @@ export const ar: Messages = {
       resolvedBadge: 'محلول',
       delete: 'حذف',
       close: 'أغلق',
-      dropHint: 'أفلت الصور لوضعها كصور مرجعية',
+      dropHint: 'أفلت الصور لوضعها على اللوحة',
       uploadFailed: 'تعذّر رفع تلك الصورة.',
     },
     selection: {
@@ -2637,7 +2637,7 @@ export const ar: Messages = {
     },
     empty: {
       title: 'هذه الصفحة فارغة',
-      line: 'أفلت صورًا مرجعية أو أضف ملاحظة لاصقة أو ابدأ جولة جديدة.',
+      line: 'أفلت صورًا أو أضف ملاحظة لاصقة أو ابدأ جولة جديدة.',
       reviewerLine: 'لم يُوضع شيء في هذه الصفحة بعد.',
     },
     notFound: {
@@ -2648,6 +2648,7 @@ export const ar: Messages = {
     ai: {
       newRoundEyebrow: '# جولة جديدة',
       newRoundHint: '4 محاولات · تُضاف في قسم جديد',
+      newRoundInSection: '4 محاولات · تُضاف في {title}',
       newRoundPlaceholder: 'صف الجولة التالية، مثل يوم على الشاطئ مع عبوة التوت',
       startRound: 'ابدأ الجولة',
       moreLikeThis: 'المزيد مثل هذا',

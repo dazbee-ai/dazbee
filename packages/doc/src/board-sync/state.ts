@@ -1,5 +1,5 @@
-// A Board's synced state (ADR-0026): copy-on-write overlay over the seven flat record maps of
-// `BoardContent` (`pages`, `sections`, `takes`, `refs`, `notes`, `connectors`, `comments`),
+// A Board's synced state (ADR-0026): copy-on-write overlay over the six flat record maps of
+// `BoardContent` (`pages`, `sections`, `pictures`, `notes`, `connectors`, `comments`),
 // schema checks, size accounting, and journal replay.
 import {
   BOARD_SYNC_LIMITS,
@@ -11,12 +11,11 @@ import {
   BoardNote,
   BoardPage,
   BoardPart,
+  BoardPicture,
   type BoardRecords,
-  BoardRef,
   type BoardSaved,
   BoardSection,
   type BoardSize,
-  BoardTake,
   isRecord,
   type RejectReason,
   type SavedTab,
@@ -48,8 +47,7 @@ export const BOARD_PARTS: readonly BoardPart[] = BoardPart.options
 export const BOARD_RECORDS_OF: Readonly<Record<BoardPart, keyof BoardContent>> = {
   page: 'pages',
   section: 'sections',
-  take: 'takes',
-  ref: 'refs',
+  picture: 'pictures',
   note: 'notes',
   connector: 'connectors',
   comment: 'comments',
@@ -58,8 +56,7 @@ export const BOARD_RECORDS_OF: Readonly<Record<BoardPart, keyof BoardContent>> =
 const BOARD_PARSERS = {
   page: BoardPage,
   section: BoardSection,
-  take: BoardTake,
-  ref: BoardRef,
+  picture: BoardPicture,
   note: BoardNote,
   connector: BoardConnector,
   comment: BoardComment,
@@ -67,8 +64,7 @@ const BOARD_PARSERS = {
 
 const BOARD_PART_CAPS: Readonly<Record<BoardPart, number>> = {
   page: BOARD_SYNC_LIMITS.pages,
-  take: BOARD_SYNC_LIMITS.takes,
-  ref: BOARD_SYNC_LIMITS.refs,
+  picture: BOARD_SYNC_LIMITS.pictures,
   note: BOARD_SYNC_LIMITS.notes,
   section: BOARD_SYNC_LIMITS.sections,
   connector: BOARD_SYNC_LIMITS.connectors,
@@ -78,8 +74,7 @@ const BOARD_PART_CAPS: Readonly<Record<BoardPart, number>> = {
 const BOARD_KEYS: Readonly<Record<BoardPart, ReadonlySet<string>>> = {
   page: new Set(Object.keys(BoardPage.shape)),
   section: new Set(Object.keys(BoardSection.shape)),
-  take: new Set(Object.keys(BoardTake.shape)),
-  ref: new Set(Object.keys(BoardRef.shape)),
+  picture: new Set(Object.keys(BoardPicture.shape)),
   note: new Set(Object.keys(BoardNote.shape)),
   connector: new Set(Object.keys(BoardConnector.shape)),
   comment: new Set(Object.keys(BoardComment.shape)),
@@ -97,15 +92,12 @@ export class BoardState {
     this.#records = {
       page: new Map(),
       section: new Map(),
-      take: new Map(),
-      ref: new Map(),
+      picture: new Map(),
       note: new Map(),
       connector: new Map(),
       comment: new Map(),
     }
-    this.#counts = base
-      ? { ...base.#counts }
-      : { page: 0, section: 0, take: 0, ref: 0, note: 0, connector: 0, comment: 0 }
+    this.#counts = base ? { ...base.#counts } : { page: 0, section: 0, picture: 0, note: 0, connector: 0, comment: 0 }
   }
 
   static fromRecords(records: BoardRecords): BoardState {
@@ -213,8 +205,7 @@ export class BoardState {
     const out: Record<string, Record<string, BoardRec>> = {
       pages: {},
       sections: {},
-      takes: {},
-      refs: {},
+      pictures: {},
       notes: {},
       connectors: {},
       comments: {},
@@ -234,8 +225,7 @@ export class BoardState {
     const content = this.toContent()
     return {
       pages: this.#counts.page,
-      takes: this.#counts.take,
-      refs: this.#counts.ref,
+      pictures: this.#counts.picture,
       notes: this.#counts.note,
       sections: this.#counts.section,
       connectors: this.#counts.connector,
@@ -262,8 +252,7 @@ export function validateBoardChangeSet(
   touched: ReadonlyMap<string, { part: BoardPart; id: string }>,
   limits: {
     pages: number
-    takes: number
-    refs: number
+    pictures: number
     notes: number
     sections: number
     connectors: number
@@ -310,8 +299,7 @@ export function validateBoardChangeSet(
   const size = after.size()
   const maxes: [BoardPart, number, number][] = [
     ['page', size.pages, limits.pages],
-    ['take', size.takes, limits.takes],
-    ['ref', size.refs, limits.refs],
+    ['picture', size.pictures, limits.pictures],
     ['note', size.notes, limits.notes],
     ['section', size.sections, limits.sections],
     ['connector', size.connectors, limits.connectors],
@@ -335,8 +323,7 @@ export function boardCapIssue(
   const counts: Record<BoardPart, Set<string>> = {
     page: new Set(),
     section: new Set(),
-    take: new Set(),
-    ref: new Set(),
+    picture: new Set(),
     note: new Set(),
     connector: new Set(),
     comment: new Set(),

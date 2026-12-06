@@ -39,9 +39,9 @@ function sampleBoard(): BoardContent {
       p2: { name: 'Page 2', order: 'a1' },
     },
     sections: {
-      s1: { title: 'Summer', order: 'a0', pageId: 'p1' },
+      s1: { title: 'Summer', x: 68, y: 56, width: 304, height: 420, order: 'a0', pageId: 'p1' },
     },
-    takes: {
+    pictures: {
       t1: {
         name: 'Take 1',
         x: 100,
@@ -51,9 +51,8 @@ function sampleBoard(): BoardContent {
         order: 'a0',
         pageId: 'p1',
         sectionId: 's1',
-        state: 'ready',
         assetId: 'asset-1',
-        versions: [],
+        ai: { state: 'ready', versions: [] },
       },
       t2: {
         name: 'Take 2',
@@ -63,9 +62,7 @@ function sampleBoard(): BoardContent {
         height: 300,
         order: 'a1',
         pageId: 'p2',
-        state: 'ready',
         assetId: 'asset-2',
-        versions: [],
       },
     },
     notes: {
@@ -80,24 +77,25 @@ function sampleBoard(): BoardContent {
 describe('board-layout', () => {
   it('filters items by page and falls back legacy omitted pageId to the first page', () => {
     const content = sampleBoard()
-    if (content.takes.t1) delete content.takes.t1.pageId
+    if (content.pictures.t1) delete content.pictures.t1.pageId
     const p1 = itemsOnPage(content, 'p1')
     const p2 = itemsOnPage(content, 'p2')
-    expect(p1.takes.map(([id]) => id)).toEqual(['t1'])
-    expect(p2.takes.map(([id]) => id)).toEqual(['t2'])
+    expect(p1.pictures.map(([id]) => id)).toEqual(['t1'])
+    expect(p2.pictures.map(([id]) => id)).toEqual(['t2'])
   })
 
-  it('computes section bounds, hit-tests in z-order, and finds marquee intersections', () => {
+  it('reads section boxes as stored, hit-tests in z-order, and finds marquee intersections', () => {
     const content = sampleBoard()
     const page = itemsOnPage(content, 'p1')
     const sections = sectionBoxes(page)
-    expect(sections).toHaveLength(1)
-    expect(sections[0]?.rect.x).toBeLessThan(100)
+    expect(sections).toEqual([
+      { id: 's1', section: content.sections.s1, rect: { x: 68, y: 56, width: 304, height: 420 }, childIds: ['t1'] },
+    ])
     expect(boardWorldBounds(page, sections).width).toBeGreaterThan(240)
 
     const camera = { x: 0, y: 0, zoom: 1 }
     expect(hitTestBoard(page, { x: 150, y: 200 }, { x: 150, y: 200 }, camera, sections)).toEqual({
-      kind: 'take',
+      kind: 'picture',
       id: 't1',
     })
     expect(hitTestBoard(page, { x: 450, y: 250 }, { x: 450, y: 250 }, camera, sections)).toEqual({
@@ -110,12 +108,23 @@ describe('board-layout', () => {
   it('builds valid move, group-into-section, delete (cleaning dangling connectors), duplicate-page, delete-page, and move-to-page changes', () => {
     const content = sampleBoard()
 
-    // Move
-    const move = buildMoveChanges(content, ['t1'], 40, -20)
+    // Move, staying in its section
+    const move = buildMoveChanges(content, ['t1'], 10, -5)
     expect(move).toHaveLength(2)
 
     // Group into new section
-    const createSec = buildCreateSectionChanges(content, 'p1', 's2', 'New Direction', ['n1'])
+    const createSec = buildCreateSectionChanges(
+      content,
+      'p1',
+      's2',
+      'New Direction',
+      ['n1'],
+      { x: 0, y: 0 },
+      {
+        width: 10,
+        height: 10,
+      },
+    )
     expect(createSec).toHaveLength(2)
 
     // Delete take cleans up connector c1
@@ -130,7 +139,7 @@ describe('board-layout', () => {
     const touched = overlay.apply(dupChanges, 'strict')
     expect(validateBoardChangeSet(overlay, touched, BOARD_SYNC_LIMITS)).toBeUndefined()
     overlay.commit()
-    expect(itemsOnPage(state.toContent(), 'p3').takes).toHaveLength(1)
+    expect(itemsOnPage(state.toContent(), 'p3').pictures).toHaveLength(1)
     expect(itemsOnPage(state.toContent(), 'p3').connectors).toHaveLength(1)
 
     // Move item across pages drops cross-page connector c1
@@ -140,7 +149,7 @@ describe('board-layout', () => {
     const touched2 = ov2.apply(movePage, 'strict')
     expect(validateBoardChangeSet(ov2, touched2, BOARD_SYNC_LIMITS)).toBeUndefined()
     ov2.commit()
-    expect(state2.toContent().takes.t1?.pageId).toBe('p2')
+    expect(state2.toContent().pictures.t1?.pageId).toBe('p2')
     expect(state2.toContent().connectors.c1).toBeUndefined()
 
     // Delete page removes page and all its items atomically, and refuses deleting the last page
@@ -156,8 +165,8 @@ describe('board-layout', () => {
   it('stamps pageId onto legacy records when materializing pages: {} so reordering a new page cannot steal Page 1 items', () => {
     const legacy: BoardContent = {
       pages: {},
-      sections: { s1: { title: 'Legacy', order: 'a0' } },
-      takes: {
+      sections: { s1: { title: 'Legacy', x: 0, y: 0, width: 300, height: 300, order: 'a0' } },
+      pictures: {
         t1: {
           name: 'Legacy take',
           x: 0,
@@ -166,11 +175,9 @@ describe('board-layout', () => {
           height: 200,
           order: 'a0',
           sectionId: 's1',
-          state: 'ready',
-          versions: [],
+          assetId: 'asset-1',
         },
       },
-      refs: {},
       notes: {},
       connectors: {},
       comments: {},
@@ -185,8 +192,8 @@ describe('board-layout', () => {
     expect(validateBoardChangeSet(ov, touched, BOARD_SYNC_LIMITS)).toBeUndefined()
     ov.commit()
     const next = state.toContent()
-    expect(itemsOnPage(next, 'p1').takes.map(([id]) => id)).toEqual(['t1'])
-    expect(itemsOnPage(next, 'p2').takes).toEqual([])
+    expect(itemsOnPage(next, 'p1').pictures.map(([id]) => id)).toEqual(['t1'])
+    expect(itemsOnPage(next, 'p2').pictures).toEqual([])
   })
 })
 
@@ -258,14 +265,21 @@ describe('noteSizeAt', () => {
 describe('stackOf', () => {
   it('stacks pictures and notes by their order across kinds, so a picture added after a note sits over it', () => {
     const board = sampleBoard()
-    board.refs = {
-      r1: { name: 'Ref', x: 420, y: 220, width: 100, height: 80, order: 'a2', assetId: 'asset-3', pageId: 'p1' },
+    board.pictures.r1 = {
+      name: 'Ref',
+      x: 420,
+      y: 220,
+      width: 100,
+      height: 80,
+      order: 'a2',
+      assetId: 'asset-3',
+      pageId: 'p1',
     }
     const page = itemsOnPage(board, 'p1')
     expect(stackOf(page).map((item) => item.id)).toEqual(['n1', 't1', 'r1'])
     const camera = { x: 0, y: 0, zoom: 1 }
     expect(hitTestBoard(page, { x: 450, y: 250 }, { x: 450, y: 250 }, camera, sectionBoxes(page))).toEqual({
-      kind: 'ref',
+      kind: 'picture',
       id: 'r1',
     })
   })
@@ -277,7 +291,7 @@ describe('nextStackOrder', () => {
     board.notes = { n9: { x: 400, y: 200, width: 180, height: 140, order: 'a5', text: 'Old', pageId: 'p1' } }
     const order = nextStackOrder(board)
     expect(byCodeUnits(order, 'a5')).toBe(1)
-    board.refs = { r1: { name: 'Ref', x: 0, y: 0, width: 10, height: 10, order, assetId: 'asset-3', pageId: 'p1' } }
+    board.pictures.r1 = { name: 'Ref', x: 0, y: 0, width: 10, height: 10, order, assetId: 'asset-3', pageId: 'p1' }
     expect(stackOf(itemsOnPage(board, 'p1')).at(-1)?.id).toBe('r1')
   })
 })

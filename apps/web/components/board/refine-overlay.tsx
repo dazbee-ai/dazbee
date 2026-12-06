@@ -5,7 +5,7 @@
 // toggle) + right `RefineVersions` card. Sends mask PNG to `POST .../ai/parts` and starts `kind: 'refine'`.
 import { type FormEvent, useEffect, useState } from 'react'
 
-import { AiJobRefused, type AiMode, AssetSummary, type BoardTake } from '@dazbee/schema'
+import { AiJobRefused, type AiMode, AssetSummary, type BoardPicture } from '@dazbee/schema'
 
 import { ArrowUpIcon, CircleNotchIcon, MagicWandIcon, XIcon } from '@/components/ui/icons.tsx'
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
@@ -35,7 +35,7 @@ export function RefineOverlay({
   brandId: string
   boardId: string
   takeId: string
-  take: BoardTake
+  take: BoardPicture
   generating: boolean
   onSelectVersion: (assetId: string) => void
   onMakeNewTake: (assetId: string, versionNumber: number) => void
@@ -66,7 +66,7 @@ export function RefineOverlay({
 
   if (!take.assetId) return null
 
-  const versions = take.versions ?? []
+  const versions = take.ai?.versions ?? []
   const versionCount = Math.max(1, versions.length)
   const activeIdx = versions.findIndex((v) => v.assetId === take.assetId)
   const shownVersionNumber = activeIdx >= 0 ? activeIdx + 1 : versionCount

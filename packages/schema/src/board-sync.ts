@@ -25,8 +25,7 @@ export const BOARD_PARAM = 'board'
 /** Record count and byte limits of one synced Board. */
 export const BOARD_SYNC_LIMITS = {
   pages: 100,
-  takes: 2_000,
-  refs: 2_000,
+  pictures: 4_000,
   notes: 2_000,
   sections: 500,
   connectors: 5_000,
@@ -49,8 +48,8 @@ export const BOARD_SYNC_LIMITS = {
   foldBytes: SYNC_LIMITS.foldBytes,
 } as const
 
-/** The seven record parts of a Board: flat maps on `BoardContent`. */
-export const BoardPart = z.enum(['page', 'take', 'ref', 'note', 'section', 'connector', 'comment'])
+/** The six record parts of a Board: flat maps on `BoardContent`. */
+export const BoardPart = z.enum(['page', 'picture', 'note', 'section', 'connector', 'comment'])
 export type BoardPart = z.infer<typeof BoardPart>
 
 /** A record's id on the wire. */
@@ -135,8 +134,7 @@ export type BoardAccepted = z.infer<typeof BoardAccepted>
 /** A Board's record counts and JSON size against its limits. */
 export interface BoardSize {
   pages: number
-  takes: number
-  refs: number
+  pictures: number
   notes: number
   sections: number
   connectors: number
@@ -179,8 +177,7 @@ export type BoardServerMessage =
 export const BoardRecords = z.strictObject({
   pages: z.record(z.string(), z.unknown()).optional().default({}),
   sections: z.record(z.string(), z.unknown()),
-  takes: z.record(z.string(), z.unknown()),
-  refs: z.record(z.string(), z.unknown()),
+  pictures: z.record(z.string(), z.unknown()),
   notes: z.record(z.string(), z.unknown()),
   connectors: z.record(z.string(), z.unknown()),
   comments: z.record(z.string(), z.unknown()),

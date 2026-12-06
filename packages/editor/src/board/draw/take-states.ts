@@ -1,7 +1,7 @@
 // What a take shows on its picture, on screen at a fixed size: waiting, arriving with its percent,
 // failed with Try again, its version badge, its star and Open design. A take drawn too small shows
 // its picture alone.
-import type { BoardTake, Rect } from '@dazbee/schema'
+import type { BoardPicture, PictureAi, Rect } from '@dazbee/schema'
 
 import type { PageItems } from '../board-layout.ts'
 import { hexColour } from '../board-text.ts'
@@ -37,11 +37,13 @@ const STATE_TEXT = 12
 /** Draws every take's states, badges and chips on screen, and gives the chips drawn, which a press can run. */
 export function drawTakeStates(kit: DrawKit, input: TakeStatesInput): TakeChip[] {
   const chips: TakeChip[] = []
-  for (const [id, take] of input.page.takes) {
-    const rect = screenRect(kit.camera, take)
+  for (const [id, picture] of input.page.pictures) {
+    const take = picture.ai
+    if (!take) continue
+    const rect = screenRect(kit.camera, picture)
     if (!takeRoomy(rect)) continue
     drawState(kit, id, take, rect, input)
-    drawBadges(kit, take, rect, input.words)
+    drawBadges(kit, picture, take, rect, input.words)
     const retrying = input.retryingTakeId === id
     const shown = takeChips(id, take, rect, {
       canEdit: input.canEdit,
@@ -54,7 +56,7 @@ export function drawTakeStates(kit: DrawKit, input: TakeStatesInput): TakeChip[]
   return chips
 }
 
-function drawState(kit: DrawKit, id: string, take: BoardTake, rect: Rect, input: TakeStatesInput) {
+function drawState(kit: DrawKit, id: string, take: PictureAi, rect: Rect, input: TakeStatesInput) {
   if (take.state !== 'waiting' && take.state !== 'running' && take.state !== 'failed') return
   const { c, colours, text } = kit
   const middle = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
@@ -89,10 +91,10 @@ function drawState(kit: DrawKit, id: string, take: BoardTake, rect: Rect, input:
   if (words) text.draw(c, words, middle.x - words.width / 2, middle.y)
 }
 
-function drawBadges(kit: DrawKit, take: BoardTake, rect: Rect, words: TakeWords) {
+function drawBadges(kit: DrawKit, picture: BoardPicture, take: PictureAi, rect: Rect, words: TakeWords) {
   const versions = take.versions
   if (versions.length > 1 && take.state === 'ready') {
-    const index = versions.findIndex((v) => v.assetId === take.assetId)
+    const index = versions.findIndex((v) => v.assetId === picture.assetId)
     drawPill(
       kit,
       words.version(index >= 0 ? index + 1 : versions.length),
@@ -101,7 +103,7 @@ function drawBadges(kit: DrawKit, take: BoardTake, rect: Rect, words: TakeWords)
       'end',
     )
   }
-  if (take.starred) drawStar(kit, rect.x + INSET + 7, rect.y + INSET + 7, 7)
+  if (picture.starred) drawStar(kit, rect.x + INSET + 7, rect.y + INSET + 7, 7)
 }
 
 /** A dark pill with light words, as a badge: its top-right at (x, y), or its middle there. */

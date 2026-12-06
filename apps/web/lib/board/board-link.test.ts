@@ -93,7 +93,7 @@ describe('board-link', () => {
       seq: 2,
       secret: 'sec-1',
       access: 'edit',
-      size: { pages: 1, takes: 0, refs: 0, notes: 0, sections: 0, connectors: 0, comments: 0, bytes: 100 },
+      size: { pages: 1, pictures: 0, notes: 0, sections: 0, connectors: 0, comments: 0, bytes: 100 },
       tabs: { 1: 'Asha' },
       processed: { lastChangeSet: 0, rejected: [] },
       catchUp: { board: blankBoardContent() },

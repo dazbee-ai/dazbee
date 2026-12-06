@@ -15,8 +15,8 @@ import {
 
 const sampleContent = () => ({
   pages: { p1: { name: 'Page 1', order: 'a0' } },
-  sections: { sec_1: { title: 'Minimal Studio', order: 'a0' } },
-  takes: {
+  sections: { sec_1: { title: 'Minimal Studio', x: -40, y: -60, width: 2300, height: 1500, order: 'a0' } },
+  pictures: {
     take_1: {
       name: 'Glass Skin',
       x: 0,
@@ -25,9 +25,8 @@ const sampleContent = () => ({
       height: 1350,
       order: 'a0',
       sectionId: 'sec_1',
-      state: 'ready' as const,
       assetId: 'asset_1',
-      versions: [],
+      ai: { state: 'ready' as const, versions: [] },
     },
     take_2: {
       name: 'Night Repair',
@@ -37,11 +36,8 @@ const sampleContent = () => ({
       height: 1350,
       order: 'a1',
       sectionId: 'sec_1',
-      state: 'waiting' as const,
-      versions: [],
+      ai: { state: 'waiting' as const, versions: [] },
     },
-  },
-  refs: {
     ref_1: {
       name: 'Competitor Ref',
       x: 0,
@@ -77,7 +73,7 @@ describe('blankBoardContent', () => {
 })
 
 describe('parseBoardContent', () => {
-  it('accepts sections, takes, refs, notes, pages, threaded comments and connectors', () => {
+  it('accepts sections, pictures, notes, pages, threaded comments and connectors', () => {
     const content = {
       ...sampleContent(),
       pages: {
@@ -122,16 +118,40 @@ describe('parseBoardContent', () => {
   })
 
   it('rejects untrimmed section titles', () => {
-    const bad = { ...blankBoardContent(), sections: { s1: { title: '  Padded  ', order: 'a0' } } }
+    const bad = {
+      ...blankBoardContent(),
+      sections: { s1: { title: '  Padded  ', x: 0, y: 0, width: 10, height: 10, order: 'a0' } },
+    }
+    expect(parseBoardContent(bad).success).toBe(false)
+  })
+
+  it('rejects a picture with neither a picture shown nor an AI part', () => {
+    const bad = {
+      ...blankBoardContent(),
+      pictures: { r1: { name: 'Ref', x: 0, y: 0, width: 10, height: 10, order: 'a0' } },
+    }
+    expect(parseBoardContent(bad).success).toBe(false)
+  })
+
+  it('keeps a section grown by many rounds, wider than a hundred thousand', () => {
+    const wide = {
+      ...blankBoardContent(),
+      sections: { s1: { title: 'Ideas', x: 0, y: 0, width: 250_000, height: 120_000, order: 'a0' } },
+    }
+    expect(parseBoardContent(wide).success).toBe(true)
+  })
+
+  it('rejects a section without its box', () => {
+    const bad = { ...blankBoardContent(), sections: { s1: { title: 'Ideas', order: 'a0' } } }
     expect(parseBoardContent(bad).success).toBe(false)
   })
 })
 
 describe('summarizeBoardContent', () => {
-  it('counts takes and sections and fills up to 4 preview asset ids', () => {
+  it('counts every picture and section and fills up to 4 preview asset ids', () => {
     const summary = summarizeBoardContent(sampleContent())
     expect(summary).toEqual({
-      takeCount: 2,
+      pictureCount: 3,
       sectionCount: 1,
       previewAssetIds: ['asset_1', 'asset_ref'],
     })

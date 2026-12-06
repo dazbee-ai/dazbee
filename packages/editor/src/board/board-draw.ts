@@ -1,6 +1,6 @@
 // CanvasKit WebGL painter for the Board canvas (ADR-0026): everything on the board that follows the
 // camera, in one pass per frame: the dot grid, sections and their names, connectors, pictures with an
-// LRU GPU texture cache, a take's states and chips, sticky notes and their words, the picked items'
+// LRU GPU texture cache, an AI picture's states and chips, sticky notes and their words, the picked items'
 // outlines, handles and name, the marquee, comment pins and other people's cursors.
 import type { CanvasKit, Color, GrDirectContext, Image as CkImage, Surface } from '@dazbee/canvaskit'
 import { intersects } from '@dazbee/doc'
@@ -19,7 +19,7 @@ import { dotGridPainter } from './draw/dot-grid.ts'
 import type { BoardColours, DrawKit } from './draw/kit.ts'
 import { drawNote } from './draw/notes.ts'
 import { drawPicked } from './draw/picked.ts'
-import { drawRef, drawTake } from './draw/pictures.ts'
+import { drawPicture } from './draw/pictures.ts'
 import { drawPins } from './draw/pins.ts'
 import { drawSectionNames, drawSections } from './draw/sections.ts'
 import { drawTakeStates, type TakeWords } from './draw/take-states.ts'
@@ -198,24 +198,9 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     // Apply local drag offset in O(N) for smooth 60fps dragging
     const page = itemsOnPage(content, pageId)
     if (dragOffset && dragOffset.ids.size > 0) {
-      for (let i = 0; i < page.takes.length; i += 1) {
-        const entry = page.takes[i]
-        if (entry && dragOffset.ids.has(entry[0])) {
-          page.takes[i] = [entry[0], { ...entry[1], x: entry[1].x + dragOffset.dx, y: entry[1].y + dragOffset.dy }]
-        }
-      }
-      for (let i = 0; i < page.refs.length; i += 1) {
-        const entry = page.refs[i]
-        if (entry && dragOffset.ids.has(entry[0])) {
-          page.refs[i] = [entry[0], { ...entry[1], x: entry[1].x + dragOffset.dx, y: entry[1].y + dragOffset.dy }]
-        }
-      }
-      for (let i = 0; i < page.notes.length; i += 1) {
-        const entry = page.notes[i]
-        if (entry && dragOffset.ids.has(entry[0])) {
-          page.notes[i] = [entry[0], { ...entry[1], x: entry[1].x + dragOffset.dx, y: entry[1].y + dragOffset.dy }]
-        }
-      }
+      page.pictures = page.pictures.map((entry) => dragged(entry, dragOffset))
+      page.notes = page.notes.map((entry) => dragged(entry, dragOffset))
+      page.sections = page.sections.map((entry) => dragged(entry, dragOffset))
     }
 
     const sections = sectionBoxes(page)
@@ -244,8 +229,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     }
     for (const item of stackOf(page)) {
       if (!intersects(item.value, shownWorld)) continue
-      if (item.kind === 'take') drawTake(kit, item.value, ensureImage, imgPaint)
-      else if (item.kind === 'ref') drawRef(kit, item.value, ensureImage, imgPaint)
+      if (item.kind === 'picture') drawPicture(kit, item.value, ensureImage, imgPaint)
       else drawNote(kit, item.value, typing?.noteId === item.id ? typing : null, shown.words.newNote)
     }
     c.restore()
@@ -323,4 +307,13 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
   }
 
   return { resize, paint, chipUnder, layout: text.layout, destroy }
+}
+
+/** An item moved by the local drag offset when the drag carries it. */
+function dragged<T extends { x: number; y: number }>(
+  entry: [string, T],
+  offset: { ids: ReadonlySet<string>; dx: number; dy: number },
+): [string, T] {
+  const [id, item] = entry
+  return offset.ids.has(id) ? [id, { ...item, x: item.x + offset.dx, y: item.y + offset.dy }] : entry
 }

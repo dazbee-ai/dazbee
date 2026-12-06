@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
+import { MAX_SECTION_TITLE } from './board.ts'
 import { FRAME_GAP } from './frames.ts'
 import {
   Connector,
   connectorsOf,
   connectorsTouching,
   framesInSection,
-  MAX_SECTION_TITLE,
   Section,
   sectionBox,
   sectionOf,

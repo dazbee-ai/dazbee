@@ -28,8 +28,8 @@ describe('boards and make-editable', () => {
       name: 'Exploration',
       projectId: project.id,
       content: {
-        sections: { sec_1: { title: 'Minimal', order: 'a0' } },
-        takes: {
+        sections: { sec_1: { title: 'Minimal', x: -32, y: -64, width: 2264, height: 2040, order: 'a0' } },
+        pictures: {
           take_1: {
             name: 'Glass Skin Feed',
             x: 0,
@@ -38,9 +38,8 @@ describe('boards and make-editable', () => {
             height: 1350,
             order: 'a0',
             sectionId: 'sec_1',
-            state: 'ready',
             assetId: 'asset_feed',
-            versions: [],
+            ai: { state: 'ready', versions: [] },
           },
           take_2: {
             name: 'Glass Skin Story',
@@ -50,9 +49,8 @@ describe('boards and make-editable', () => {
             height: 1920,
             order: 'a1',
             sectionId: 'sec_1',
-            state: 'ready',
             assetId: 'asset_story',
-            versions: [],
+            ai: { state: 'ready', versions: [] },
           },
           take_wait: {
             name: 'Pending Take',
@@ -61,11 +59,9 @@ describe('boards and make-editable', () => {
             width: 1080,
             height: 1080,
             order: 'a2',
-            state: 'waiting',
-            versions: [],
+            ai: { state: 'waiting', versions: [] },
           },
         },
-        refs: {},
         notes: {},
         connectors: {},
         comments: {},
@@ -73,7 +69,7 @@ describe('boards and make-editable', () => {
     })
     expect(boardRes.status).toBe(201)
     const board = OpenedBoard.parse(boardRes.json)
-    expect(board.takeCount).toBe(3)
+    expect(board.pictureCount).toBe(3)
     expect(board.sectionCount).toBe(1)
     expect(board.previewAssetIds).toEqual(['asset_feed', 'asset_story'])
 
@@ -110,8 +106,8 @@ describe('boards and make-editable', () => {
     expect(promoted.design.projectId).toBe(project.id)
     expect(promoted.design.sourceBoardId).toBe(board.id)
     expect(promoted.design.sourceTakeId).toBe('take_1')
-    expect(promoted.board.content.takes.take_1?.designId).toBe(promoted.design.id)
-    expect(promoted.board.content.takes.take_2?.designId).toBe(promoted.design.id)
+    expect(promoted.board.content.pictures.take_1?.ai?.designId).toBe(promoted.design.id)
+    expect(promoted.board.content.pictures.take_2?.ai?.designId).toBe(promoted.design.id)
 
     // The newly stored Design has both frames on Page 1 with their picture layers linked.
     const doc = await storedDesign(db, promoted.design.id)
@@ -163,10 +159,10 @@ describe('boards and make-editable', () => {
     expect(snapshotRes.status).toBe(201)
     const snap = snapshotRes.json as { takeId: string; assetId: string; board: unknown }
     const snappedBoard = OpenedBoard.parse(snap.board)
-    expect(snappedBoard.content.takes[snap.takeId]?.assetId).toBe(snap.assetId)
-    expect(snappedBoard.content.takes[snap.takeId]?.name).toBe('Edited snapshot')
-    expect(snappedBoard.content.takes[snap.takeId]?.designId).toBe(draftDesign.id)
-    const snapSectionId = snappedBoard.content.takes[snap.takeId]?.sectionId
+    expect(snappedBoard.content.pictures[snap.takeId]?.assetId).toBe(snap.assetId)
+    expect(snappedBoard.content.pictures[snap.takeId]?.name).toBe('Edited snapshot')
+    expect(snappedBoard.content.pictures[snap.takeId]?.ai?.designId).toBe(draftDesign.id)
+    const snapSectionId = snappedBoard.content.pictures[snap.takeId]?.sectionId
     expect(snapSectionId).toBeTruthy()
     expect(snapSectionId && snappedBoard.content.sections[snapSectionId]?.title).toBe('Snapshots')
 
@@ -181,10 +177,10 @@ describe('boards and make-editable', () => {
     const snap2 = snapshotRes2.json as { takeId: string; assetId: string; board: unknown }
     expect(snap2.assetId).toBe(snap.assetId)
     const snappedBoard2 = OpenedBoard.parse(snap2.board)
-    expect(snappedBoard2.content.takes[snap2.takeId]?.sectionId).toBe(snapSectionId)
+    expect(snappedBoard2.content.pictures[snap2.takeId]?.sectionId).toBe(snapSectionId)
 
     // Update replaces the picture on the take the design last put on the board, in its place, from the cover frame.
-    const takeCount = Object.keys(snappedBoard2.content.takes).length
+    const pictureCount = Object.keys(snappedBoard2.content.pictures).length
     const updateRes = await call('a', 'POST', `/brands/${brand.id}/boards/${board.id}/snapshot`, {
       designId: draftDesign.id,
       update: true,
@@ -194,16 +190,16 @@ describe('boards and make-editable', () => {
     const updated = updateRes.json as { takeId: string; assetId: string; board: unknown }
     expect(updated.takeId).toBe(snap2.takeId)
     const updatedBoard = OpenedBoard.parse(updated.board)
-    expect(Object.keys(updatedBoard.content.takes)).toHaveLength(takeCount)
-    const updatedTake = updatedBoard.content.takes[snap2.takeId]
-    const before = snappedBoard2.content.takes[snap2.takeId]
+    expect(Object.keys(updatedBoard.content.pictures)).toHaveLength(pictureCount)
+    const updatedTake = updatedBoard.content.pictures[snap2.takeId]
+    const before = snappedBoard2.content.pictures[snap2.takeId]
     expect(updatedTake).toMatchObject({
       x: before?.x,
       y: before?.y,
       sectionId: snapSectionId,
       assetId: updated.assetId,
       name: 'Edited snapshot 2',
-      snapshotOf: draftDesign.id,
+      ai: { snapshotOf: draftDesign.id },
     })
 
     // Update for a design with no snapshot on the board lands a new take in a new section.
@@ -218,8 +214,8 @@ describe('boards and make-editable', () => {
     expect(freshRes.status).toBe(201)
     const fresh = freshRes.json as { takeId: string; board: unknown }
     const freshBoard = OpenedBoard.parse(fresh.board)
-    expect(Object.keys(freshBoard.content.takes)).toHaveLength(takeCount + 1)
-    const freshSection = freshBoard.content.takes[fresh.takeId]?.sectionId
+    expect(Object.keys(freshBoard.content.pictures)).toHaveLength(pictureCount + 1)
+    const freshSection = freshBoard.content.pictures[fresh.takeId]?.sectionId
     expect(freshSection && freshBoard.content.sections[freshSection]?.title).toBe('Fresh snapshots')
     await call('a', 'DELETE', `/brands/${brand.id}/designs/${freshDesign.id}`)
 
@@ -249,12 +245,12 @@ describe('boards and make-editable', () => {
   })
 
   it('keeps the edits open tabs made when Make editable and a whole-board save change the board', async () => {
-    const take = { name: 'Feed', x: 0, y: 0, width: 1080, height: 1080, order: 'a0', state: 'ready', versions: [] }
+    const take = { name: 'Feed', x: 0, y: 0, width: 1080, height: 1080, order: 'a0' }
     const board = OpenedBoard.parse(
       (
         await call('a', 'POST', `/brands/${brand.id}/boards`, {
           name: 'Live board',
-          content: { takes: { take_1: { ...take, assetId: 'asset_feed' } } },
+          content: { pictures: { take_1: { ...take, assetId: 'asset_feed' } } },
         })
       ).json,
     )
@@ -281,7 +277,14 @@ describe('boards and make-editable', () => {
     // A whole-board save that changes only the take keeps the note too: it writes the difference.
     const saved = await call('a', 'PATCH', `/brands/${brand.id}/boards/${board.id}`, {
       content: {
-        takes: { take_1: { ...take, assetId: 'asset_feed', designId: design.id, name: 'Renamed' } },
+        pictures: {
+          take_1: {
+            ...take,
+            assetId: 'asset_feed',
+            name: 'Renamed',
+            ai: { state: 'ready', versions: [], designId: design.id },
+          },
+        },
         notes: { note_1: note },
       },
     })
@@ -291,7 +294,7 @@ describe('boards and make-editable', () => {
     if (!rows) throw new Error('the board has no sync rows')
     const content = storedBoard(rows).content
     expect(content.notes.note_1?.text).toBe('Keep me')
-    expect(content.takes.take_1).toMatchObject({ designId: design.id, name: 'Renamed' })
+    expect(content.pictures.take_1).toMatchObject({ ai: { designId: design.id }, name: 'Renamed' })
     expect(rows.journal.map((e) => e.entry)).toEqual([1, 2, 3])
     // The tabs' resume keeps working: the sync id and the folded state are the same.
     expect(rows.saved.syncId).toBe(syncId)

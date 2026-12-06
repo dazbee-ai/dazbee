@@ -1,6 +1,6 @@
 // The project page's mini view of its board: the board's first page as boxes in world units, measured
-// from the page's top-left corner, so the page can draw it at any scale. Sections are their padded
-// boxes with their titles, takes and reference pictures their pictures, and sticky notes plain boxes.
+// from the page's top-left corner, so the page can draw it at any scale. Sections are their boxes
+// with their titles, pictures their pictures, and sticky notes plain boxes.
 import { boardWorldBounds, itemsOnPage, sectionBoxes } from '@dazbee/editor/board-layout'
 import { type BoardContent, defaultBoardPageId } from '@dazbee/schema'
 
@@ -16,7 +16,7 @@ export interface MiniSection extends MiniBox {
   title: string
 }
 
-/** A take or a reference picture; a take still being drawn has no picture yet. */
+/** A picture on the Board; an AI picture still being drawn has none yet. */
 export interface MiniPicture extends MiniBox {
   assetId: string | null
 }
@@ -39,7 +39,7 @@ export const MINI_VIEW_MOST_SCALE = 0.065
 /** The mini view of `content`'s first page, or null when that page holds nothing to draw. */
 export function boardMiniView(content: BoardContent): BoardMiniView | null {
   const page = itemsOnPage(content, defaultBoardPageId(content))
-  if (page.sections.length + page.takes.length + page.refs.length + page.notes.length === 0) return null
+  if (page.sections.length + page.pictures.length + page.notes.length === 0) return null
   const boxes = sectionBoxes(page)
   const bounds = boardWorldBounds(page, boxes)
   const at = (id: string, rect: { x: number; y: number; width: number; height: number }): MiniBox => ({
@@ -49,10 +49,9 @@ export function boardMiniView(content: BoardContent): BoardMiniView | null {
     width: rect.width,
     height: rect.height,
   })
-  const pictures: MiniPicture[] = [
-    ...page.takes.map(([id, take]) => ({ ...at(id, take), assetId: take.assetId ?? null })),
-    ...page.refs.map(([id, ref]) => ({ ...at(id, ref), assetId: ref.assetId })),
-  ].slice(0, MINI_VIEW_MOST_PICTURES)
+  const pictures: MiniPicture[] = page.pictures
+    .slice(0, MINI_VIEW_MOST_PICTURES)
+    .map(([id, picture]) => ({ ...at(id, picture), assetId: picture.assetId ?? null }))
   return {
     width: bounds.width,
     height: bounds.height,

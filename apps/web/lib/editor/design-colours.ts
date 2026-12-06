@@ -228,7 +228,9 @@ function gradientFrom(paint: Paint): Omit<DesignGradientUsage, 'layerCount'> | n
     .join(', ')
   const linearAngle =
     paint.from && paint.to
-      ? Math.round(((Math.atan2(paint.to.y - paint.from.y, paint.to.x - paint.from.x) * 180) / Math.PI + 90 + 360) % 360)
+      ? Math.round(
+          ((Math.atan2(paint.to.y - paint.from.y, paint.to.x - paint.from.x) * 180) / Math.PI + 90 + 360) % 360,
+        )
       : Math.round(paint.angle ?? 135)
   const angle = Math.round(paint.angle ?? 0)
   const css =

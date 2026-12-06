@@ -88,6 +88,7 @@ import {
   LockSlash,
   LogOut,
   MagicWand,
+  Mail,
   MediaImage,
   MediaImageList,
   Menu,
@@ -260,6 +261,7 @@ export const ListNumbersIcon = make(NumberedListLeft)
 export const LockSimpleIcon = make(Lock)
 export const LockSimpleOpenIcon = make(LockSlash)
 export const MagicWandIcon = make(MagicWand)
+export const MailIcon = make(Mail)
 export const MagnifyingGlassIcon = make(Search)
 export const MessageIcon = make(Message)
 export const MinusIcon = make(Minus)

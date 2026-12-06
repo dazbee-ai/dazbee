@@ -1,16 +1,14 @@
-// Studio Settings (`mocks/15-settings`): 5-tab split (You, Workspace, Members, Usage and billing,
-// Notifications) preserving every existing capability: Language, Theme, Leave workspace, Delete
-// account, /notices, Workspace Rename, MCP AgentsPanel, MembersPanel with BrandsMenu, InviteForm
-// with fromBrand, PendingInvites, real GET /usage allowance ruler, and persisted /me/preferences.
+// Studio Settings: 5-tab layout (You, Workspace, Members, Usage and billing, Notifications) backed
+// by real workspace, member, agent, allowance, and preference routes.
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 
-import { DEFAULT_NOTIFICATION_PREFERENCES } from '@dazbee/schema'
+import { DEFAULT_NOTIFICATION_PREFERENCES, type WorkspaceUsage } from '@dazbee/schema'
 
 import { LibraryFrame, LibraryShell } from '@/components/library/library-shell.tsx'
 import { AgentsPanel } from '@/components/settings/agents-panel.tsx'
-import { InviteForm } from '@/components/settings/invite-form.tsx'
+import { AloneInviteCard, InviteForm } from '@/components/settings/invite-form.tsx'
 import { MembersPanel } from '@/components/settings/members-panel.tsx'
 import { NotificationsPanel } from '@/components/settings/notifications-panel.tsx'
 import { PendingInvites } from '@/components/settings/pending-invites.tsx'
@@ -20,7 +18,8 @@ import { CheckIcon } from '@/components/ui/icons.tsx'
 import { workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { brandWords, type Messages } from '@/lib/i18n/index.ts'
-import { getMessages } from '@/lib/i18n/server.ts'
+import { getLocale, getMessages } from '@/lib/i18n/server.ts'
+import { initialsOf } from '@/lib/initials.ts'
 import { mcpAddress } from '@/lib/mcp-address.ts'
 import { getAccountDeletion } from '@/lib/server/account.ts'
 import { listAgentAccesses } from '@/lib/server/agents.ts'
@@ -34,6 +33,8 @@ export const dynamic = 'force-dynamic'
 const TABS = ['you', 'workspace', 'members', 'usage', 'notifications'] as const
 type SettingsTab = (typeof TABS)[number]
 
+const EMPTY_USAGE: WorkspaceUsage = { percentUsed: 0, resetsAt: null }
+
 export default async function SettingsPage({
   params,
   searchParams,
@@ -45,6 +46,7 @@ export default async function SettingsPage({
   const activeTab: SettingsTab = TABS.find((t) => t === tab) ?? (saved === 'name' ? 'workspace' : 'you')
   const accessRead = getAccess(workspaceId)
   const [
+    locale,
     t,
     workspace,
     brands,
@@ -58,6 +60,7 @@ export default async function SettingsPage({
     notifPrefs,
     requestHeaders,
   ] = await Promise.all([
+    getLocale(),
     getMessages(),
     getWorkspace(workspaceId),
     listBrands(workspaceId),
@@ -67,7 +70,7 @@ export default async function SettingsPage({
     accessRead.then(({ role }) => (canInvite(role) ? listInvites(workspaceId) : null)),
     getAccountDeletion(),
     listAgentAccesses(workspaceId),
-    getWorkspaceUsage(workspaceId).catch(() => ({ percentUsed: 0 })),
+    getWorkspaceUsage(workspaceId).catch(() => EMPTY_USAGE),
     getNotificationPreferences().catch(() => DEFAULT_NOTIFICATION_PREFERENCES),
     headers(),
   ])
@@ -87,23 +90,26 @@ export default async function SettingsPage({
     redirect(`${here}?tab=workspace&saved=name`)
   }
 
-  // Opened from a brand, Settings keeps that brand's sidebar, as long as the brand is still there.
   const sidebarBrand = brands.some((b) => b.id === brand) ? brand : undefined
+  const isAlone = members.length === 1 && invites !== null && invites.length === 0
+  const soleMember = isAlone ? members[0] : undefined
+  const soleName = soleMember ? soleMember.name || soleMember.email : me.name || me.email
+
   return (
     <LibraryFrame words={brandWords(t)} workspaceId={workspaceId} brandId={sidebarBrand}>
       <LibraryShell>
-        <div className="mx-auto flex w-full max-w-245 flex-col gap-5">
+        <div className="mx-auto flex w-full max-w-250 flex-col gap-6">
           <h1
-            className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"
+            className="font-display text-[2rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2.5rem] sm:leading-[2.875rem]"
             style={{ fontStretch: '96%' }}
           >
             {t.settings.title}
           </h1>
 
-          <div className="grid gap-6 md:grid-cols-[190px_minmax(0,1fr)] md:items-start">
+          <div className="grid gap-8 md:grid-cols-[200px_minmax(0,1fr)] md:items-start">
             <nav
               aria-label={t.settings.tabs.label}
-              className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible"
+              className="flex gap-1 overflow-x-auto md:flex-col md:gap-0.5 md:overflow-visible"
             >
               {TABS.map((id) => {
                 const current = activeTab === id
@@ -115,7 +121,7 @@ export default async function SettingsPage({
                     aria-current={current ? 'page' : undefined}
                     data-testid={`settings-tab-${id}`}
                     className={cn(
-                      'studio-ghost flex h-9 shrink-0 items-center rounded-[0.625rem] px-3 text-[0.8125rem] whitespace-nowrap transition-colors',
+                      'studio-ghost flex h-10 shrink-0 items-center rounded-[0.75rem] px-3 text-[0.875rem] whitespace-nowrap transition-colors',
                       current ? 'bg-surface font-semibold text-text' : 'font-medium text-muted',
                     )}
                   >
@@ -125,89 +131,110 @@ export default async function SettingsPage({
               })}
             </nav>
 
-            <div className="flex min-w-0 max-w-185 flex-col gap-4">
+            <div className="flex min-w-0 max-w-190 flex-col gap-4">
               {activeTab === 'you' && (
-                <>
-                  <YouPanel
-                    t={t}
-                    workspaces={me.workspaces}
-                    currentId={workspaceId}
-                    email={me.email}
-                    deletion={deletion}
-                  />
-                  <p className="px-1 text-[0.75rem] text-muted">
-                    <Link href="/notices" className="rounded-row hover:text-text hover:underline">
-                      {t.settings.notices}
-                    </Link>
-                  </p>
-                </>
+                <YouPanel
+                  t={t}
+                  name={me.name}
+                  email={me.email}
+                  workspaces={me.workspaces}
+                  currentId={workspaceId}
+                  deletion={deletion}
+                />
               )}
 
               {activeTab === 'workspace' && (
-                <section
-                  aria-labelledby="workspace-title"
-                  data-testid="workspace-panel"
-                  className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel"
-                >
-                  <h2 id="workspace-title" className="text-[1rem] font-semibold tracking-[-0.015em] text-text">
-                    {t.settings.thisWorkspace}
-                  </h2>
-                  {canRenameWorkspace(role) ? (
-                    <RenameForm t={t} name={workspace.name} saved={saved === 'name'} action={rename} />
-                  ) : (
-                    <div className="mt-4 flex flex-col gap-1.5">
-                      <span className="text-[0.78125rem] font-medium text-muted">{t.settings.workspaceName}</span>
-                      <p className="text-[0.875rem] font-medium text-text" data-testid="workspace-name">
+                <div data-testid="workspace-panel" className="flex flex-col gap-4">
+                  <section
+                    aria-labelledby="workspace-name-title"
+                    className="rounded-[1.25rem] border border-line bg-card p-5"
+                  >
+                    <h2
+                      id="workspace-name-title"
+                      className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text"
+                    >
+                      {t.settings.workspaceName}
+                    </h2>
+                    {canRenameWorkspace(role) ? (
+                      <RenameForm t={t} name={workspace.name} saved={saved === 'name'} action={rename} />
+                    ) : (
+                      <p className="mt-3 text-[0.9375rem] font-medium text-text" data-testid="workspace-name">
                         {workspace.name}
                       </p>
-                    </div>
-                  )}
+                    )}
+                  </section>
                   <AgentsPanel
                     workspaceId={workspaceId}
                     accesses={accesses}
                     brands={brands}
                     address={mcpAddress(requestHeaders)}
                   />
-                </section>
+                </div>
               )}
 
               {activeTab === 'members' && (
-                <>
-                  <section
-                    aria-label={t.settings.members}
-                    data-testid="members-section"
-                    className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel"
-                  >
-                    <MembersPanel
-                      workspaceId={workspaceId}
-                      members={members}
-                      brands={brands}
-                      viewerId={me.id}
-                      viewerRole={role}
-                      viewerLimited={limited}
-                    />
-                  </section>
-                  {invites && (
+                <div data-testid="members-section" className="flex flex-col gap-4">
+                  {isAlone && soleMember ? (
                     <>
-                      <section className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel">
-                        <InviteForm
-                          workspaceId={workspaceId}
-                          brands={brands}
-                          fromBrand={brands.find((each) => each.id === brand)?.id}
-                        />
+                      <AloneInviteCard workspaceId={workspaceId} viewerInitials={initialsOf(soleName)} />
+                      <section className="flex items-center gap-3 rounded-[1.25rem] border border-line bg-card px-5 py-4">
+                        <span
+                          aria-hidden
+                          className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-[0.8125rem] font-semibold text-on-accent"
+                        >
+                          {initialsOf(soleName)}
+                        </span>
+                        <div className="min-w-0 flex-1 leading-snug">
+                          <p className="truncate text-[0.875rem] font-medium text-text">
+                            {soleName} <span className="font-normal text-muted">{t.settings.youSuffix}</span>
+                          </p>
+                          {soleMember.name && (
+                            <p className="truncate text-[0.8125rem] text-muted">{soleMember.email}</p>
+                          )}
+                        </div>
+                        <span className="inline-flex h-8.5 shrink-0 items-center rounded-full border border-line px-3.5 text-[0.8125rem] font-medium text-text">
+                          {t.settings.roles[soleMember.role]}
+                        </span>
                       </section>
-                      {invites.length > 0 && (
-                        <section className="rounded-[1rem] border border-line bg-bg p-5 shadow-panel">
-                          <PendingInvites workspaceId={workspaceId} invites={invites} brands={brands} />
-                        </section>
+                    </>
+                  ) : (
+                    <>
+                      <MembersPanel
+                        workspaceId={workspaceId}
+                        workspaceName={workspace.name}
+                        members={members}
+                        brands={brands}
+                        viewerId={me.id}
+                        viewerRole={role}
+                        viewerLimited={limited}
+                      />
+                      {invites && (
+                        <>
+                          <InviteForm
+                            workspaceId={workspaceId}
+                            brands={brands}
+                            fromBrand={brands.find((each) => each.id === brand)?.id}
+                          />
+                          {invites.length > 0 && (
+                            <PendingInvites workspaceId={workspaceId} invites={invites} brands={brands} />
+                          )}
+                        </>
                       )}
                     </>
                   )}
-                </>
+                </div>
               )}
 
               {activeTab === 'usage' && (
-                <UsagePanel t={t} workspaceName={workspace.name} percentUsed={usage.percentUsed} />
+                <UsagePanel
+                  t={t}
+                  locale={locale}
+                  percentUsed={usage.percentUsed}
+                  resetsAt={usage.resetsAt}
+                  byAction={usage.byAction}
+                  memberCount={members.length}
+                  brandCount={brands.length}
+                />
               )}
 
               {activeTab === 'notifications' && <NotificationsPanel initial={notifPrefs} />}
@@ -219,7 +246,6 @@ export default async function SettingsPage({
   )
 }
 
-/** This workspace's name as a field, saved with Save, for an Owner or Admin. */
 function RenameForm({
   t,
   name,
@@ -232,10 +258,7 @@ function RenameForm({
   action: (form: FormData) => Promise<void>
 }) {
   return (
-    <form action={action} className="mt-4 flex flex-col gap-2">
-      <label htmlFor="workspace-name" className="text-[0.78125rem] font-medium text-muted">
-        {t.settings.workspaceName}
-      </label>
+    <form action={action} className="mt-3.5 flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2.5">
         <input
           id="workspace-name"
@@ -243,24 +266,25 @@ function RenameForm({
           required
           maxLength={120}
           defaultValue={name}
+          aria-label={t.settings.workspaceName}
           autoComplete="organization"
-          className="h-9.5 min-w-0 flex-1 basis-56 rounded-[0.625rem] border border-line bg-prompt-bg px-3 text-[0.84375rem] text-text outline-none hover:border-line-strong focus:border-accent"
+          className="h-11 min-w-0 flex-1 basis-56 rounded-full border border-line bg-bg px-4 text-[0.875rem] text-text outline-none hover:border-line-strong focus:border-[1.5px] focus:border-accent"
         />
         <button
           type="submit"
-          className="studio-btn inline-flex h-9.5 cursor-pointer items-center rounded-full border-[1.5px] border-text bg-text px-5 text-[0.8125rem] font-semibold text-bg"
+          className="studio-btn inline-flex h-11 cursor-pointer items-center rounded-full bg-text px-5.5 text-[0.875rem] font-semibold text-bg"
         >
           {t.settings.save}
         </button>
-        {saved && <Saved label={t.settings.saved} />}
       </div>
+      {saved && <Saved label={t.settings.saved} />}
     </form>
   )
 }
 
 function Saved({ label }: { label: string }) {
   return (
-    <span role="status" className="inline-flex items-center gap-1.5 text-[0.78125rem] text-muted">
+    <span role="status" className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted">
       <CheckIcon size={15} weight="bold" aria-hidden className="text-success" />
       {label}
     </span>

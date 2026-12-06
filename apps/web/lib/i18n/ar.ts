@@ -153,12 +153,6 @@ export const ar: Messages = {
         line: 'اقرأ الشعار والألوان والخطوط من الموقع في دقيقة، أو أضفها يدويًا أدناه.',
         secondary: 'أضف يدويًا',
       },
-      replace: 'استبدال',
-      uploadFile: 'ارفع ملفًا',
-      dropLogo: 'أفلت شعارك هنا',
-      upload: 'رفع',
-      coloursLine: 'اللون الرئيسي أولًا، ثم الألوان التي تناسبه.',
-      columns: { name: 'الاسم', font: 'الخط', weight: 'السماكة', line: 'السطر', letters: 'الأحرف', textCase: 'الحالة' },
     },
     review: {
       home: {

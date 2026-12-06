@@ -12,8 +12,8 @@ import { weightName } from './font-catalog.ts'
 import { kitEntryName } from './kit-names.ts'
 import { letterSpacingUnit } from './text-style-fields.ts'
 
-const HEADING = 'text-[0.84375rem] font-semibold text-text'
-const SECTION = 'flex min-w-0 flex-col gap-3 rounded-[1rem] border border-line bg-bg p-4.5 shadow-panel'
+const HEADING = 'text-ctl-lg font-semibold text-text'
+const SECTION = 'flex min-w-0 flex-col gap-3.5 rounded-[1.25rem] border border-line-strong bg-bg px-5 py-4.5'
 
 /** A text style's settings in a line: its family, weight and slant, line height, letter spacing and case. */
 function textStyleDetails(t: Messages, kit: BrandKit, style: BrandTextStyle) {
@@ -41,7 +41,7 @@ export function KitView({
 }) {
   const w = t.editor.brandKit
   return (
-    <div data-testid="kit-view" className="grid gap-3.5 md:grid-cols-2">
+    <div data-testid="kit-view" className="grid gap-4 md:grid-cols-2">
       {kit.colors.length > 0 && (
         <section aria-labelledby="kit-colors" className={SECTION}>
           <h3 id="kit-colors" className={HEADING}>

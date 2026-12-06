@@ -171,12 +171,6 @@ export const en = {
         line: 'Read the logo, colours and fonts from the website in a minute, or add them by hand below.',
         secondary: 'Add by hand',
       },
-      replace: 'Replace',
-      uploadFile: 'Upload a file',
-      dropLogo: 'Drop your logo here',
-      upload: 'Upload',
-      coloursLine: 'Main colour first, then the ones that go with it.',
-      columns: { name: 'Name', font: 'Font', weight: 'Weight', line: 'Line', letters: 'Letters', textCase: 'Case' },
     },
     /** A Reviewer's pages, which show the brand's work and nothing that changes it. */
     review: {

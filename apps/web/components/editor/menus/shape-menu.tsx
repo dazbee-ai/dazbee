@@ -19,7 +19,7 @@ import {
   RectangleIcon,
   StarIcon,
 } from '@/components/ui/icons.tsx'
-import { LIT_ROW, MENU_KEY, TOUCH_ROW } from '@/components/ui/looks.ts'
+import { MENU_ITEM, MENU_ITEM_ON, MENU_KEY } from '@/components/ui/looks.ts'
 import { Menu, MenuRadio, MenuRadios } from '@/components/ui/menu.tsx'
 import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -62,7 +62,7 @@ export function ShapeTools({
       role="group"
       aria-label={t.editor.shapes.menu}
       className={cn(
-        'flex items-center rounded-[0.75rem] transition-colors duration-[var(--chrome-fast)]',
+        'flex items-center rounded-full transition-colors duration-[var(--chrome-fast)]',
         active && DOCK_ON,
       )}
     >
@@ -74,7 +74,7 @@ export function ShapeTools({
           data-tool="shape"
           data-shape={current.id}
           onClick={() => onPick(current.id)}
-          className={cn(DOCK_BUTTON, 'w-9 ps-0.5', active ? 'text-on-accent' : DOCK_OFF)}
+          className={cn(DOCK_BUTTON, 'w-9 ps-0.5', active ? 'text-bg' : DOCK_OFF)}
         >
           <current.icon size={20} weight={active ? 'fill' : 'regular'} aria-hidden />
         </button>
@@ -88,9 +88,7 @@ export function ShapeTools({
             className={cn(
               DOCK_BUTTON,
               'w-4',
-              active
-                ? 'text-on-accent/80 hover:text-on-accent'
-                : 'text-subtle hover:bg-hover hover:text-text active:bg-pressed',
+              active ? 'text-bg/80 hover:text-bg' : 'text-subtle hover:bg-hover hover:text-text active:bg-pressed',
             )}
           >
             <CaretUpIcon size={10} weight="bold" aria-hidden />
@@ -101,7 +99,7 @@ export function ShapeTools({
         onOpenChange={setOpen}
         label={t.editor.shapes.menu}
         place={{ side: 'top', align: 'center', sideOffset: 10 }}
-        className="w-52 p-1"
+        className="w-52"
       >
         <MenuRadios value={shape} onValueChange={(id) => onPick(id as ShapeMenuTool)}>
           {SHAPES.map(({ id, icon: ShapeIcon, action }) => (
@@ -110,18 +108,9 @@ export function ShapeTools({
               value={id}
               label={t.editor.shapes[id]}
               data-shape={id}
-              className={cn(
-                `flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-row px-2 text-small outline-none transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} focus-visible:bg-hover focus-visible:lit`,
-                TOUCH_ROW,
-                id === shape ? 'text-text' : 'text-muted',
-              )}
+              className={cn(MENU_ITEM, 'justify-start', id === shape && MENU_ITEM_ON)}
             >
-              <ShapeIcon
-                size={16}
-                weight={id === shape ? 'fill' : 'regular'}
-                aria-hidden
-                className={cn(id === shape && 'text-accent-text')}
-              />
+              <ShapeIcon size={15} aria-hidden className="shrink-0 text-muted" />
               <span className="flex-1 text-start">{t.editor.shapes[id]}</span>
               {action && <kbd className={MENU_KEY}>{keyOf(action)}</kbd>}
             </MenuRadio>

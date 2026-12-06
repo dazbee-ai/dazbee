@@ -1,13 +1,12 @@
 'use client'
 
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { type Editor, HANDLE_SIZE } from '@dazbee/editor'
 import type { Rect } from '@dazbee/schema'
 
-import { Button } from '@/components/ui/button.tsx'
-import { InfoIcon, TrashIcon } from '@/components/ui/icons.tsx'
-import { TOUCH_FIELD } from '@/components/ui/looks.ts'
+import { CheckIcon, InfoIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, TOUCH_FIELD } from '@/components/ui/looks.ts'
 import { Mascot, type MascotPose } from '@/components/ui/mascot.tsx'
 import { sheetsHidden, sheetTop, useSheetsHidden, useSheetTop } from '@/components/ui/sheet-top.ts'
 import { cn } from '@/lib/cn.ts'
@@ -15,12 +14,11 @@ import { watchOnly } from '@/lib/editor/watch-boxes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
 import { CHROME } from './chrome.ts'
-import { useEditState } from './edit-store.ts'
 import { TOAST } from './styles.ts'
 
 const TOAST_MS = 8000
 /** The room a toast keeps from a control beside it, and from what it sits above. */
-const GAP = 8
+const GAP = 16
 
 /**
  * Where a toast sits: its distance from the stage's bottom edge, in pixels. It starts where its slot
@@ -79,7 +77,6 @@ function withHandles(stage: DOMRect, rect: Rect) {
  * it or the view moves.
  */
 export function ToastSlot({ editor, children }: { editor: Editor | null; children: ReactNode }) {
-  const { flyoutEnd } = useEditState()
   // A sheet opening, growing, closing, hiding or showing again renders the slot again, which places it.
   useSheetTop()
   useSheetsHidden()
@@ -149,16 +146,16 @@ export function ToastSlot({ editor, children }: { editor: Editor | null; childre
     <div
       data-toasts
       ref={slot}
-      // Past an open flyout, as far from it as from the stage's start without one.
-      style={flyoutEnd === null ? undefined : ({ '--flyout-end': `${flyoutEnd}px` } as CSSProperties)}
-      className="pointer-events-none absolute start-[calc(var(--flyout-end,0px)+1rem)] bottom-4 z-30 max-w-[calc(100%-var(--flyout-end,0px)-2rem)]"
+      className="pointer-events-none absolute start-1/2 bottom-4 z-30 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col items-center gap-2 rtl:translate-x-1/2"
     >
       {children}
     </div>
   )
 }
 
-/** After a page or a frame is deleted: says so, with undo, for a few seconds. */
+const TOAST_ACTION = `inline-flex h-8 ${TOUCH_FIELD} shrink-0 cursor-pointer items-center rounded-full px-2.5 text-[0.8125rem] font-semibold text-bg transition-opacity duration-[var(--chrome-fast)] hover:opacity-80 active:opacity-70 ${FOCUS_RING}`
+
+/** After a page or a frame is deleted, or a version is restored: says so, with undo, for a few seconds. */
 export function UndoToast({ editor, message, onDone }: { editor: Editor; message: string; onDone: () => void }) {
   const t = useMessages()
   // It stays while the pointer or focus is on it, so the undo can't vanish from under a click.
@@ -178,18 +175,17 @@ export function UndoToast({ editor, message, onDone }: { editor: Editor; message
       onBlur={() => setHeld(false)}
       className={TOAST}
     >
-      <TrashIcon size={14} aria-hidden className="text-subtle" />
       <span>{message}</span>
-      <Button
-        variant="ghost"
-        className="h-7 px-2.5 text-tiny font-semibold text-accent-text"
+      <button
+        type="button"
+        className={TOAST_ACTION}
         onClick={() => {
           editor.session.undo()
           onDone()
         }}
       >
         {t.editor.actions.undo}
-      </Button>
+      </button>
     </div>
   )
 }
@@ -198,7 +194,7 @@ export function UndoToast({ editor, message, onDone }: { editor: Editor; message
  * Says why a gesture did nothing, such as a nudge auto layout decides; it goes after a few seconds.
  * A `lasting` one, such as files uploading, stays until its message changes or it is taken away.
  * An `action`, such as Reload, is a button beside the words. A `pose` shows Daz, 48 px, in place of
- * the info sign.
+ * the icon.
  */
 export function NoticeToast({
   message,
@@ -219,17 +215,19 @@ export function NoticeToast({
     return () => clearTimeout(timer)
   }, [message, onDone, lasting])
   return (
-    <div role="status" data-testid="notice-toast" className={cn(TOAST, !action && 'pe-3.5', pose && 'ps-1.5')}>
-      {pose ? <Mascot pose={pose} size={48} /> : <InfoIcon size={14} aria-hidden className="shrink-0 text-subtle" />}
+    <div role="status" data-testid="notice-toast" className={cn(TOAST, !action && 'pe-4', pose && 'ps-1.5')}>
+      {pose ? (
+        <Mascot pose={pose} size={48} />
+      ) : action ? (
+        <CheckIcon size={15} aria-hidden className="shrink-0 text-bg/85" />
+      ) : (
+        <InfoIcon size={15} aria-hidden className="shrink-0 text-bg/85" />
+      )}
       <span>{message}</span>
       {action && (
-        <Button
-          variant="ghost"
-          className={`h-7 ${TOUCH_FIELD} shrink-0 px-2.5 text-tiny font-semibold text-accent-text`}
-          onClick={action.run}
-        >
+        <button type="button" className={TOAST_ACTION} onClick={action.run}>
           {action.label}
-        </Button>
+        </button>
       )}
     </div>
   )

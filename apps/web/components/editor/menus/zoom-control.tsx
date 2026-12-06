@@ -11,7 +11,7 @@ import { ALL_PLATFORMS, SAFE_ZONES, type SafeZoneChoice } from '@dazbee/schema'
 
 import { SWITCH, TAB_BAR_CHIP } from '@/components/editor/styles.ts'
 import { CheckIcon } from '@/components/ui/icons.tsx'
-import { Menu, MenuCheck, MenuDivider, MenuHeading, MenuItem, MenuRadio, MenuRadios } from '@/components/ui/menu.tsx'
+import { Menu, MenuCheck, MenuDivider, MenuItem, MenuRadio, MenuRadios, MenuSub } from '@/components/ui/menu.tsx'
 import { cn } from '@/lib/cn.ts'
 import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
@@ -65,14 +65,9 @@ export function ZoomControl({
     { label: t.editor.actions.zoomTo100, key: keyOf('zoomTo100'), run: () => editor?.zoomTo(1) },
   ]
   const toggles = [
-    {
-      label: t.editor.view.rulers,
-      key: keyOf('toggleRulers'),
-      on: view.rulers,
-      flip: () => editor?.perform('toggleRulers'),
-    },
     { label: t.editor.view.snap, on: view.snapping, flip: () => editor?.setSnapping(!view.snapping) },
-  ] satisfies { label: string; key?: string; on: boolean; flip: () => void }[]
+    { label: t.editor.view.rulers, on: view.rulers, flip: () => editor?.perform('toggleRulers') },
+  ]
   // The bands a platform's interface covers on each 9:16 frame, every platform's together or one's; never
   // exported. The platforms are `SAFE_ZONES`', under their own names.
   const safeZones: { value: string; label: string; choice: SafeZoneChoice | null }[] = [
@@ -80,6 +75,8 @@ export function ZoomControl({
     { value: ALL_PLATFORMS, label: t.editor.view.allPlatforms, choice: ALL_PLATFORMS },
     ...SAFE_ZONES.map((zone) => ({ value: zone.platform, label: zone.platform, choice: zone.platform })),
   ]
+  const safeZoneValue = view.safeZones ?? SAFE_ZONES_OFF
+  const safeZoneLabel = safeZones.find((row) => row.value === safeZoneValue)?.label ?? t.editor.view.safeZonesOff
   // The zoom, opening the menu of zooms and views.
   const menu = (className: string) => (
     <Menu
@@ -95,7 +92,7 @@ export function ZoomControl({
       label={t.editor.zoomMenu}
       testId="zoom-menu"
       place={{ side: 'top', align: 'end', sideOffset: 10, collisionPadding: 12 }}
-      className="w-60"
+      className="w-62.5"
     >
       {zooms.map((z) => (
         <MenuItem key={z.label} label={z.label} keys={z.key} onSelect={z.run} />
@@ -105,32 +102,31 @@ export function ZoomControl({
         <MenuCheck
           key={toggle.label}
           label={toggle.label}
-          {...('key' in toggle && { keys: toggle.key })}
           checked={toggle.on}
           onCheckedChange={toggle.flip}
           mark={<span aria-hidden className={SWITCH} />}
         />
       ))}
-      <MenuDivider />
-      <MenuHeading>{t.editor.view.safeZones}</MenuHeading>
-      <MenuRadios
-        value={view.safeZones ?? SAFE_ZONES_OFF}
-        label={t.editor.view.safeZones}
-        onValueChange={(value) => editor?.setSafeZones(safeZones.find((row) => row.value === value)?.choice ?? null)}
-      >
-        {safeZones.map((choice) => (
-          <MenuRadio
-            key={choice.value}
-            value={choice.value}
-            label={choice.label}
-            stayOpen
-            data-safe-zones={choice.value}
-          >
-            {choice.label}
-            <CheckIcon size={14} aria-hidden className="invisible shrink-0 group-aria-checked:visible" />
-          </MenuRadio>
-        ))}
-      </MenuRadios>
+      <MenuSub label={t.editor.view.safeZones} value={safeZoneLabel} testId="safe-zones">
+        <MenuRadios
+          value={safeZoneValue}
+          label={t.editor.view.safeZones}
+          onValueChange={(value) => editor?.setSafeZones(safeZones.find((row) => row.value === value)?.choice ?? null)}
+        >
+          {safeZones.map((choice) => (
+            <MenuRadio
+              key={choice.value}
+              value={choice.value}
+              label={choice.label}
+              stayOpen
+              data-safe-zones={choice.value}
+            >
+              {choice.label}
+              <CheckIcon size={14} aria-hidden className="invisible shrink-0 group-aria-checked:visible" />
+            </MenuRadio>
+          ))}
+        </MenuRadios>
+      </MenuSub>
     </Menu>
   )
   if (inBar)

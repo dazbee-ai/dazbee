@@ -106,13 +106,16 @@ export function ExportFrameList({
   const list = useRef<HTMLDivElement>(null)
   const listRef = useOverlayScroll(list, { shown: usePhone() })
   const frameIds = groups.flatMap((group) => group.frames.map(([frameId]) => frameId))
+  const tickedCount = frameIds.filter(isTicked).length
   return frameIds.length === 0 ? (
     <p className="text-small text-muted" data-testid="export-no-frames">
       {t.editor.exports.noFrames}
     </p>
   ) : (
     <div ref={listRef} className={FRAMES_LIST} data-testid="export-frames">
-      {frameIds.length > 1 && <AllFramesRow on={tickOf(frameIds, isTicked)} onTick={onTickAll} />}
+      {frameIds.length > 1 && (
+        <AllFramesRow on={tickOf(frameIds, isTicked)} ticked={tickedCount} total={frameIds.length} onTick={onTickAll} />
+      )}
       {groups.map(({ section, frames }) => {
         const ids = frames.map(([frameId]) => frameId)
         return (
@@ -145,13 +148,27 @@ export function ExportFrameList({
 }
 
 /** The row that ticks every frame of the page, or unticks them all; a dash while only some are ticked. */
-function AllFramesRow({ on, onTick }: { on: boolean | 'mixed'; onTick: (on: boolean) => void }) {
+function AllFramesRow({
+  on,
+  ticked,
+  total,
+  onTick,
+}: {
+  on: boolean | 'mixed'
+  ticked: number
+  total: number
+  onTick: (on: boolean) => void
+}) {
   const t = useMessages()
+  const summary = format(t.editor.exports.ofTotal, { ticked, total })
   return (
     <label className={ROW} title={t.editor.exports.allFrames}>
       <TickBox on={on} onTick={onTick} name="all-frames" testId="export-all-frames" />
       <span className="min-w-0 flex-1 truncate font-semibold" data-part="name">
         {t.editor.exports.allFrames}
+      </span>
+      <span className={cn(MENU_VALUE, 'shrink-0 tabular-nums')} data-part="count">
+        {summary}
       </span>
     </label>
   )

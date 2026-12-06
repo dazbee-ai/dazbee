@@ -1595,6 +1595,7 @@ export const ar: Messages = {
     },
     shortcuts: {
       title: 'اختصارات لوحة المفاتيح',
+      search: 'ابحث في الاختصارات',
       close: 'إغلاق',
       or: 'أو',
       groups: {
@@ -1760,6 +1761,7 @@ export const ar: Messages = {
       page: 'الصفحة',
       frames: 'الإطارات',
       allFrames: 'كل الإطارات',
+      ofTotal: '{ticked} من {total}',
       noFrames: 'لا إطارات في هذه الصفحة',
       fileNames: 'أسماء الملفات',
       type: 'نوع الملف',

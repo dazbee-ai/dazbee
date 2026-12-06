@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import type { Editor } from '@dazbee/editor'
 
 import { ICON_BUTTON } from '@/components/editor/styles.ts'
+import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { LockSimpleIcon } from '@/components/ui/icons.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -37,6 +38,8 @@ export function PanelHeader({
   children?: ReactNode
 }) {
   const t = useMessages()
+  const viewOnly = useViewOnly()
+  const showLocked = controls.includes('locked') || (viewOnly && !controls.includes('unlock'))
   return (
     <div className="flex min-h-12 shrink-0 items-center gap-2 py-1.5 ps-4 pe-2">
       <div className="flex min-w-0 flex-1 items-baseline gap-2">
@@ -62,14 +65,14 @@ export function PanelHeader({
           </button>
         </Tooltip>
       )}
-      {controls.includes('locked') && (
+      {showLocked && (
         <span
           role="img"
           aria-label={t.editor.editPanel.locked}
           data-testid="panel-locked"
           className="grid size-7 place-items-center text-muted"
         >
-          <LockSimpleIcon size={15} weight="fill" aria-hidden />
+          <LockSimpleIcon size={15} aria-hidden />
         </span>
       )}
       {children}

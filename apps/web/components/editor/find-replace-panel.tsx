@@ -1,24 +1,25 @@
 'use client'
 
-// Find and replace, a card in the edit panel as Pages is, opened with Ctrl+F (⌘F) or from Quick
-// actions: the shown page's texts holding what is typed in Find, matched whatever its case, counted
-// as it is typed; Select matches selects them, and Replace all replaces every match as one undo
-// step, as FigCraft's find and replace does. It stays open as what it selects changes. A tab that
-// may only view finds and selects, and replaces nothing.
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
+// Find and replace: a floating Studio card under the top-right buttons, opened with Ctrl+F (⌘F) or
+// from Quick actions. Counts matches across the shown page's texts as Find is typed; Select matches
+// selects them, and Replace all replaces every match as one undo step. Stays open as selection
+// changes. A tab that may only view finds and selects, and replaces nothing.
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { type Editor, shortcutFor } from '@dazbee/editor'
 import { composingKey, inField, isStageField } from '@dazbee/editor/dom-input'
 
-import { PanelFrame } from '@/components/editor/edit-panel/edit-panel.tsx'
+import { Button } from '@/components/ui/button.tsx'
 import { NoMatch } from '@/components/ui/empty-state.tsx'
+import { XIcon } from '@/components/ui/icons.tsx'
+import { POPOVER, TOUCH_FIELD } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
 
 import { editState, setOpen, useEditState } from './edit-store.ts'
 import { useShownPage } from './editor-hooks.ts'
-import { FIELD, FIELD_LABEL, PANEL_BUTTON, PANEL_PART } from './styles.ts'
+import { ICON_BUTTON } from './styles.ts'
 import { useLiveDesign } from './use-live-design.ts'
 import { useViewOnly } from './view-only.tsx'
 
@@ -26,6 +27,7 @@ import { useViewOnly } from './view-only.tsx'
 const FIND_FIELD = '[data-find-field]'
 /** The card's body, whose own fields Ctrl+F goes back to Find from. */
 const CARD = '[data-testid="find-replace"]'
+const ROW_BOX = `flex h-9 ${TOUCH_FIELD} items-center gap-2 rounded-[0.625rem] border border-line bg-bg px-2.5 transition-colors duration-[var(--chrome-fast)] focus-within:border-accent`
 
 /**
  * Ctrl+F (⌘F) opens the card, or goes back to its Find field, unless a field outside the card has
@@ -47,23 +49,19 @@ function useFindKey() {
 }
 
 export function FindReplacePanel({ editor }: { editor: Editor }) {
-  const t = useMessages()
   const { open } = useEditState()
   useFindKey()
   if (open !== 'findReplace') return null
-  return (
-    <PanelFrame id="findReplace" title={t.editor.findReplace.title} focus={false}>
-      <FindReplace editor={editor} />
-    </PanelFrame>
-  )
+  return <FindReplace editor={editor} />
 }
 
-/** The card's fields, what they find, and its two buttons. */
+/** The floating Find and replace card under the top-right buttons. */
 function FindReplace({ editor }: { editor: Editor }) {
   const t = useMessages()
   const f = t.editor.findReplace
   const locale = useLocale()
   const viewOnly = useViewOnly()
+  const titleId = useId()
   const [find, setFind] = useState('')
   const [replace, setReplace] = useState('')
   // What the last Replace all did, with what it found after, said while Find finds the same: an
@@ -71,6 +69,18 @@ function FindReplace({ editor }: { editor: Editor }) {
   const [said, setSaid] = useState<{ words: string; after: string } | null>(null)
   const findField = useRef<HTMLInputElement>(null)
   useEffect(() => findField.current?.focus({ preventScroll: true }), [])
+  // Esc closes Find and replace without clearing the stage selection.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || composingKey(event)) return
+      event.stopImmediatePropagation()
+      event.preventDefault()
+      setOpen(null)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
+
   // Counted again as the design changes or another page is shown.
   const { version } = useLiveDesign(editor)
   const page = useShownPage(editor)
@@ -93,8 +103,8 @@ function FindReplace({ editor }: { editor: Editor }) {
     run()
   }
   const saidNow = said && said.after === JSON.stringify(found) ? said.words : null
-  // Find finds nothing: Daz searching says so in place of the count.
   const noMatch = saidNow === null && find !== '' && found.matches === 0
+  const matchCount = find !== '' && found.matches > 0 ? counted(locale, f.matches, found.matches) : null
   const status =
     saidNow ??
     (find === ''
@@ -102,10 +112,36 @@ function FindReplace({ editor }: { editor: Editor }) {
       : noMatch
         ? format(t.editor.noMatch.title, { query: find })
         : `${counted(locale, f.matches, found.matches)} ${counted(locale, f.inTexts, found.layers.length)}`)
+
   return (
-    <div className={PANEL_PART} data-testid="find-replace">
-      <label className="flex flex-col gap-1.5">
-        <span className={FIELD_LABEL}>{f.find}</span>
+    <section
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby={titleId}
+      data-testid="find-replace"
+      data-panel="findReplace"
+      className={cn(
+        POPOVER,
+        'absolute end-4 top-16 z-30 flex w-[21.25rem] max-w-[calc(100vw-2rem)] flex-col gap-2.5 p-4 max-sm:inset-x-2 max-sm:w-auto',
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={titleId} className="font-display text-[1rem] font-semibold tracking-tight">
+          {f.title}
+        </h2>
+        <button
+          type="button"
+          aria-label={t.editor.closePanel}
+          data-testid="find-replace-close"
+          onClick={() => setOpen(null)}
+          className={cn(ICON_BUTTON, 'rounded-full')}
+        >
+          <XIcon size={15} aria-hidden />
+        </button>
+      </div>
+
+      <label className={ROW_BOX}>
+        <span className="min-w-14.5 shrink-0 whitespace-nowrap text-label text-muted">{f.find}</span>
         <input
           ref={findField}
           data-find-field=""
@@ -117,12 +153,18 @@ function FindReplace({ editor }: { editor: Editor }) {
             setSaid(null)
           }}
           onKeyDown={onEnter(selectMatches)}
-          className={cn(FIELD, 'px-2 font-sans text-small')}
+          className="h-full min-w-0 flex-1 bg-transparent text-small text-text outline-none placeholder:text-subtle focus-visible:outline-none! [&::-webkit-search-cancel-button]:hidden"
         />
+        {matchCount && (
+          <span className="shrink-0 font-mono text-tiny text-muted tabular-nums" data-testid="find-count">
+            {matchCount}
+          </span>
+        )}
       </label>
+
       {!viewOnly && (
-        <label className="flex flex-col gap-1.5">
-          <span className={FIELD_LABEL}>{f.replace}</span>
+        <label className={ROW_BOX}>
+          <span className="min-w-14.5 shrink-0 whitespace-nowrap text-label text-muted">{f.replace}</span>
           <input
             name="replace"
             type="text"
@@ -132,43 +174,43 @@ function FindReplace({ editor }: { editor: Editor }) {
               setSaid(null)
             }}
             onKeyDown={onEnter(replaceAll)}
-            className={cn(FIELD, 'px-2 font-sans text-small')}
+            className="h-full min-w-0 flex-1 bg-transparent text-small text-text outline-none placeholder:text-subtle focus-visible:outline-none!"
           />
         </label>
       )}
-      <p
-        aria-live="polite"
-        className={cn('min-h-4.5 text-label text-muted', noMatch && 'sr-only')}
-        data-testid="find-status"
-      >
+
+      <p aria-live="polite" className={cn(saidNow ? 'text-label text-muted' : 'sr-only')} data-testid="find-status">
         {status}
       </p>
+
       {noMatch && (
-        // The status line above says it to a screen reader.
         <div aria-hidden>
-          <NoMatch query={find} className="py-2" />
+          <NoMatch query={find} className="py-1" />
         </div>
       )}
-      <div className={cn('grid gap-1.5', viewOnly ? 'grid-cols-1' : 'grid-cols-2')}>
-        <button
-          type="button"
+
+      <div className="mt-0.5 flex items-center justify-end gap-2">
+        <Button
+          variant="secondary"
+          size="md"
           disabled={found.layers.length === 0}
           onClick={selectMatches}
-          className={cn(PANEL_BUTTON, 'justify-center')}
+          className={TOUCH_FIELD}
         >
-          <span>{f.selectMatches}</span>
-        </button>
+          {f.selectMatches}
+        </Button>
         {!viewOnly && (
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="md"
             disabled={found.layers.length === 0}
             onClick={replaceAll}
-            className={cn(PANEL_BUTTON, 'justify-center')}
+            className={TOUCH_FIELD}
           >
-            <span>{f.replaceAll}</span>
-          </button>
+            {f.replaceAll}
+          </Button>
         )}
       </div>
-    </div>
+    </section>
   )
 }

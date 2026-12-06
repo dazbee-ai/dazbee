@@ -178,6 +178,17 @@ describe('buildDuplicatePageChanges', () => {
     expect(copy).toMatchObject({ assetId: 'x', sectionId: 'c1' })
     expect(copy?.ai).toBeUndefined()
   })
+
+  it('keeps the stacking of the items it copies', () => {
+    const content = board()
+    content.pictures.b = { ...content.pictures.b!, x: 60, y: 90, sectionId: 's1', order: 'Zz' }
+    let n = 0
+    const made = buildCopyChanges(content, ['a', 'b'], 0, 600, () => `copy${(n += 1)}`)
+    const next = applied(content, made.changes)
+    const copyA = next.pictures[made.copies.get('a') ?? '']?.order ?? ''
+    const copyB = next.pictures[made.copies.get('b') ?? '']?.order ?? ''
+    expect(copyB < copyA).toBe(true)
+  })
 })
 
 describe('moving into a section grows it', () => {
@@ -240,5 +251,32 @@ describe('buildResizeChanges', () => {
     )
     expect(next.pictures.a).toMatchObject({ width: 400, height: 400, sectionId: 's1' })
     expect(next.sections.s1).toMatchObject({ height: 80 + 400 + 56 })
+  })
+
+  it('keeps a resized picture or note within the sizes the board stores, a picture keeping its shape', () => {
+    const content = board()
+    const picture = applied(
+      content,
+      buildResizeChanges(content, 'picture', 'b', { x: 800, y: 80, width: 16000, height: 8000 }),
+    )
+    expect(picture.pictures.b).toMatchObject({ width: 8192, height: 4096 })
+    const note = applied(
+      content,
+      buildResizeChanges(content, 'note', 'n', { x: 1100, y: 80, width: 3000, height: 500 }),
+    )
+    expect(note.notes.n).toMatchObject({ width: 2048, height: 500 })
+  })
+
+  it("leaves another section's items with it when a resized section grows over them", () => {
+    const content = board()
+    content.sections.s2 = { title: 'Other', x: 700, y: 0, width: 400, height: 400, order: 'a1', pageId: 'p1' }
+    if (content.pictures.b) content.pictures.b.sectionId = 's2'
+    content.sections.s1 = { ...content.sections.s1!, order: 'a2' }
+    const next = applied(
+      content,
+      buildResizeChanges(content, 'section', 's1', { x: 0, y: 0, width: 1200, height: 400 }),
+    )
+    expect(next.pictures.b?.sectionId).toBe('s2')
+    expect(next.notes.n?.sectionId).toBe('s1')
   })
 })

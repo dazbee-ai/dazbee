@@ -6,6 +6,7 @@ import {
   type BoardChange,
   type BoardContent,
   type BoardPreviewChange,
+  byCodeUnits,
   defaultBoardPageId,
   grownToFit,
   type Rect,
@@ -77,7 +78,11 @@ export function buildMoveChanges(
   // An item dropped into a section goes on top of the stack, so it shows over what the section holds.
   let top: string | null = null
   const landed = new Map<string, Rect[]>()
-  for (const item of targets) {
+  // Items keep their stacking among themselves.
+  const stacked = targets
+    .filter((item) => item.part !== 'section')
+    .sort((a, b) => byCodeUnits(orderOf(content, a), orderOf(content, b)))
+  for (const item of stacked) {
     if (item.part === 'section' || item.carriedBy) continue
     const record = item.part === 'picture' ? content.pictures[item.id] : content.notes[item.id]
     if (!record) continue
@@ -134,7 +139,11 @@ export function buildCopyChanges(
   const fallback = defaultBoardPageId(content)
   const landed = new Map<string, Rect[]>()
   let top: string | null = null
-  for (const item of targets) {
+  // Copies keep the stacking of what they copy.
+  const stacked = targets
+    .filter((item) => item.part !== 'section')
+    .sort((a, b) => byCodeUnits(orderOf(content, a), orderOf(content, b)))
+  for (const item of stacked) {
     if (item.part === 'section') continue
     const record = item.part === 'picture' ? content.pictures[item.id] : content.notes[item.id]
     if (!record) continue
@@ -176,7 +185,7 @@ export function buildResizeChanges(
 ): BoardChange[] {
   const record = part === 'picture' ? content.pictures[id] : part === 'note' ? content.notes[id] : content.sections[id]
   if (!record) return []
-  const box = wholeBox(rect)
+  const box = wholeBox(withinLimit(rect, MAX_SIDE[part], part === 'picture'))
   const changes: BoardChange[] = (['x', 'y', 'width', 'height'] as const).map((key) => ({
     op: 'set',
     value: { part, id, key },
@@ -190,9 +199,17 @@ export function buildResizeChanges(
       ['note', page.notes],
     ] as const) {
       for (const [itemId, item] of items) {
-        const into = sectionAt(sections, item) ?? undefined
-        if (into !== item.sectionId && (into === id || item.sectionId === id))
-          changes.push({ op: 'set', value: { part: kind, id: itemId, key: 'sectionId' }, to: into })
+        const covered = holdsCentre(box, item)
+        // The section takes in items in no section, and lets go of its own it no longer covers;
+        // another section's items stay with it.
+        if (covered && item.sectionId === undefined)
+          changes.push({ op: 'set', value: { part: kind, id: itemId, key: 'sectionId' }, to: id })
+        else if (!covered && item.sectionId === id)
+          changes.push({
+            op: 'set',
+            value: { part: kind, id: itemId, key: 'sectionId' },
+            to: sectionAt(sections, item) ?? undefined,
+          })
       }
     }
     return changes
@@ -251,4 +268,29 @@ export function buildMovePreview(
     )
   }
   return preview
+}
+
+/** The largest side each kind stores, as the board schema allows. */
+const MAX_SIDE = { picture: 8192, note: 2048, section: 10_000_000 } as const
+
+/** `rect` shrunk from its top left so no side passes `max`, keeping its shape when `keepRatio`. */
+function withinLimit(rect: Rect, max: number, keepRatio: boolean): Rect {
+  if (rect.width <= max && rect.height <= max) return rect
+  if (keepRatio) {
+    const scale = max / Math.max(rect.width, rect.height)
+    return { ...rect, width: rect.width * scale, height: rect.height * scale }
+  }
+  return { ...rect, width: Math.min(rect.width, max), height: Math.min(rect.height, max) }
+}
+
+/** A picture's or note's stacking order. */
+function orderOf(content: BoardContent, item: MovableTarget): string {
+  return (item.part === 'picture' ? content.pictures[item.id] : content.notes[item.id])?.order ?? ''
+}
+
+/** Whether `item`'s centre is inside `box`. */
+function holdsCentre(box: Rect, item: Rect): boolean {
+  const cx = item.x + item.width / 2
+  const cy = item.y + item.height / 2
+  return cx >= box.x && cx <= box.x + box.width && cy >= box.y && cy <= box.y + box.height
 }

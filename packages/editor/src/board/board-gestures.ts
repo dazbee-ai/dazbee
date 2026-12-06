@@ -33,6 +33,8 @@ export type GestureMode =
       ids: string[]
       clickedId: string
       shiftKey: boolean
+      /** Shift was held on an item already picked: a click without a move unpicks it. */
+      unpickOnClick: boolean
       moved: boolean
       /** The move so far, snapped. */
       dx: number
@@ -186,8 +188,11 @@ export function createBoardGestures(cb: GestureCallbacks) {
     if (hit) {
       const current = cb.selected()
       let nextSelected: string[]
-      if (event.shiftKey) {
-        nextSelected = current.includes(hit.id) ? current.filter((id) => id !== hit.id) : [...current, hit.id]
+      const unpickOnClick = event.shiftKey === true && current.includes(hit.id)
+      if (unpickOnClick) {
+        nextSelected = [...current]
+      } else if (event.shiftKey) {
+        nextSelected = [...current, hit.id]
         cb.setSelected(nextSelected)
       } else if (!current.includes(hit.id)) {
         nextSelected = [hit.id]
@@ -205,6 +210,7 @@ export function createBoardGestures(cb: GestureCallbacks) {
           ids: nextSelected,
           clickedId: hit.id,
           shiftKey: event.shiftKey,
+          unpickOnClick,
           moved: false,
           dx: 0,
           dy: 0,
@@ -298,6 +304,8 @@ export function createBoardGestures(cb: GestureCallbacks) {
       const done = active.moved ? dragTo(active, toWorld(camera, screen), camera, keys) : active
       if (done.moved && (done.dx !== 0 || done.dy !== 0)) {
         cb.onDragCommit(done.ids, done.dx, done.dy, done.copy)
+      } else if (!done.moved && done.unpickOnClick) {
+        cb.setSelected(done.ids.filter((id) => id !== done.clickedId))
       } else if (!done.moved && !done.shiftKey && done.ids.length > 1) {
         cb.setSelected([done.clickedId])
       }

@@ -143,7 +143,7 @@ function picked(content: BoardContent, selected: string[] = ['t1']) {
     onRequestPictureUpload: () => {},
     onGestureVisualChange: () => {},
   })
-  return { g, calls }
+  return { g, calls, selected: () => selected }
 }
 
 const press = (x: number, y: number, keys: { shiftKey?: boolean; altKey?: boolean } = {}) => ({
@@ -176,6 +176,23 @@ describe('board-gestures moving and resizing', () => {
     g.pointerMove({ x: 150, y: 260 }, held({ shiftKey: true }))
     g.pointerUp({ x: 170, y: 260 }, held({ shiftKey: true }))
     expect(calls.drag).toHaveBeenCalledWith(['t1'], 0, 110, false)
+  })
+
+  it('drags every picked item when Shift is held from the press on one of them', () => {
+    const { g, calls, selected } = picked(fixture(), ['t1', 't2'])
+    g.pointerDown(press(150, 150, { shiftKey: true }))
+    g.pointerMove({ x: 150, y: 260 }, held({ shiftKey: true }))
+    g.pointerUp({ x: 150, y: 260 }, held({ shiftKey: true }))
+    expect(calls.drag).toHaveBeenCalledWith(['t1', 't2'], 0, 110, false)
+    expect(selected()).toEqual(['t1', 't2'])
+  })
+
+  it('unpicks a picked item on a Shift-click that does not move', () => {
+    const { g, calls, selected } = picked(fixture(), ['t1', 't2'])
+    g.pointerDown(press(150, 150, { shiftKey: true }))
+    g.pointerUp({ x: 150, y: 150 }, held({ shiftKey: true }))
+    expect(calls.drag).not.toHaveBeenCalled()
+    expect(selected()).toEqual(['t2'])
   })
 
   it('copies on an Alt-drag', () => {

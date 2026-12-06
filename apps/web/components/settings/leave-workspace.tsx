@@ -5,8 +5,6 @@
 import { useState, useTransition } from 'react'
 
 import { leave } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
-import { buttonStyles } from '@/components/ui/button.tsx'
-import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
@@ -26,10 +24,7 @@ export function LeaveWorkspace({ workspace }: { workspace: { id: string; name: s
             type="button"
             disabled={busy}
             aria-label={label}
-            className={cn(
-              buttonStyles({ variant: 'ghost', size: 'md' }),
-              'h-8 shrink-0 px-2.5 text-label font-semibold text-danger hover:text-danger',
-            )}
+            className="studio-ghost inline-flex h-8.5 shrink-0 cursor-pointer items-center rounded-full border border-line px-3.5 text-[0.8125rem] font-medium text-text hover:border-line-strong hover:text-danger disabled:opacity-50"
           >
             {s.leave.leave}
           </button>
@@ -45,7 +40,7 @@ export function LeaveWorkspace({ workspace }: { workspace: { id: string; name: s
         }}
       />
       {refusal && (
-        <div className="basis-full px-2">
+        <div className="basis-full">
           <Note refused text={refusal} />
         </div>
       )}

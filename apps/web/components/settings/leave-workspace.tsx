@@ -4,7 +4,7 @@
 // workspace to open opens, or with none left they are signed out. Why the API refused shows under the row.
 import { useState, useTransition } from 'react'
 
-import { leave } from '@/app/w/[workspaceId]/(workspace)/settings/actions.ts'
+import { leave } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'

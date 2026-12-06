@@ -40,7 +40,7 @@ describe('BriefBox', () => {
     expect(controls.length).toBeGreaterThan(4)
     expect(controls.filter((tag) => !tag.includes('data-own-focus'))).toEqual([])
     const globals = readFileSync(join(import.meta.dirname, '..', '..', 'app', 'globals.css'), 'utf8')
-    expect(globals).toMatch(/:focus-visible:not\(\[data-own-focus\]\)\s*\{\s*outline: 2px solid var\(--ring\)/)
+    expect(globals).toMatch(/:focus-visible:not\(\s*\[data-own-focus\],[^{]*\)\s*\{\s*outline: 2px solid var\(--ring\)/)
     expect(globals).not.toMatch(/^:focus-visible \{/m)
   })
 

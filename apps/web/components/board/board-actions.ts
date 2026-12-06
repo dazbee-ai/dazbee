@@ -11,11 +11,15 @@ import {
   buildDeletePageChanges,
   buildDuplicatePageChanges,
   buildMoveToPageChanges,
+  commentAnchor,
   materializePagesChanges,
   nextBoardOrder,
   nextStackOrder,
   orderForMove,
+  sectionHolding,
+  sectionSizeAt,
 } from '@dazbee/editor/board'
+import { toWorld } from '@dazbee/editor/camera'
 import { type BoardChange, type BoardPageId, orderedBoardPages, type Point } from '@dazbee/schema'
 
 import type { BoardLink } from '@/lib/board/board-link.ts'
@@ -66,8 +70,7 @@ export function createBoardActions({
           part: 'comment',
           id,
           record: {
-            x: Math.round(at.x),
-            y: Math.round(at.y),
+            ...commentAnchor(content, pageIdRef.current, at),
             pageId: pageIdRef.current,
             author: userName,
             text: text.slice(0, 4000),
@@ -115,13 +118,15 @@ export function createBoardActions({
 
     groupInSection: () => {
       const content = linkRef.current?.state().content
-      const selectedIds = engineRef.current?.snapshot().selectedIds ?? []
-      if (!content) return
+      const shown = engineRef.current?.snapshot()
+      if (!content || !shown) return
       const id = crypto.randomUUID()
       const title = format(b.items.newSectionName, { n: Object.keys(content.sections).length + 1 })
+      const middle = toWorld(shown.camera, { x: shown.viewport.width / 2, y: shown.viewport.height / 2 })
+      const size = sectionSizeAt(shown.camera.zoom)
       const sent = linkRef.current?.edit([
         ...materializePagesChanges(content),
-        ...buildCreateSectionChanges(content, pageIdRef.current, id, title, selectedIds),
+        ...buildCreateSectionChanges(content, pageIdRef.current, id, title, shown.selectedIds, middle, size),
       ])
       if (sent !== null && sent !== undefined) engineRef.current?.setSelected([id])
     },
@@ -135,41 +140,42 @@ export function createBoardActions({
       engineRef.current?.setSelected([])
     },
 
-    toggleStar: (takeId: string) => {
-      const take = linkRef.current?.state().content.takes[takeId]
-      if (!take) return
+    toggleStar: (pictureId: string) => {
+      const picture = linkRef.current?.state().content.pictures[pictureId]
+      if (!picture) return
       linkRef.current?.edit([
-        { op: 'set', value: { part: 'take', id: takeId, key: 'starred' }, to: take.starred ? undefined : true },
+        {
+          op: 'set',
+          value: { part: 'picture', id: pictureId, key: 'starred' },
+          to: picture.starred ? undefined : true,
+        },
       ])
     },
 
     makeNewTakeFromVersion: (sourceTakeId: string, assetId: string, versionNumber: number) => {
       const content = linkRef.current?.state().content
-      const source = content?.takes[sourceTakeId]
+      const source = content?.pictures[sourceTakeId]
       if (!content || !source) return
       const newId = crypto.randomUUID()
       const displayW = Math.max(120, Math.min(340, Math.round(source.width)))
       const x = Math.round(source.x + displayW + 28)
       const name = `${source.name} v${versionNumber}`.slice(0, 120)
+      const pageId = source.pageId ?? pageIdRef.current
+      const place = { x, y: Math.round(source.y), width: source.width, height: source.height }
+      const sectionId = sectionHolding(content, pageId, place)
       const sent = linkRef.current?.edit([
         ...materializePagesChanges(content),
         {
           op: 'create',
-          part: 'take',
+          part: 'picture',
           id: newId,
           record: {
             name,
-            x,
-            y: Math.round(source.y),
-            width: source.width,
-            height: source.height,
+            ...place,
             order: nextStackOrder(content),
-            pageId: source.pageId ?? pageIdRef.current,
-            ...(source.sectionId ? { sectionId: source.sectionId } : {}),
-            state: 'ready',
+            pageId,
+            ...(sectionId ? { sectionId } : {}),
             assetId,
-            versions: [{ assetId, createdAt: new Date().toISOString() }],
-            ...(source.prompt ? { prompt: source.prompt } : {}),
           },
         },
       ])
@@ -259,7 +265,7 @@ export function createBoardActions({
       if (fallback && engineRef.current?.snapshot().pageId === pageId) engineRef.current.setPage(fallback)
     },
 
-    uploadRefsAt: async (files: FileList | null, startWorld: Point) => {
+    uploadPicturesAt: async (files: FileList | null, startWorld: Point) => {
       if (!files || files.length === 0 || !canEdit) return
       setToastError(null)
       let offset = 0
@@ -275,21 +281,26 @@ export function createBoardActions({
             1,
             Math.min(8192, asset.width && asset.height ? Math.round((w * asset.height) / asset.width) : 280),
           )
+          const place = {
+            x: Math.round(startWorld.x + offset),
+            y: Math.round(startWorld.y + offset),
+            width: w,
+            height: h,
+          }
+          const sectionId = sectionHolding(content, pageIdRef.current, place)
           linkRef.current?.edit([
             ...materializePagesChanges(content),
             {
               op: 'create',
-              part: 'ref',
+              part: 'picture',
               id: crypto.randomUUID(),
               record: {
-                name: file.name.replace(/\.[^.]+$/, '').slice(0, 120) || b.items.refEyebrow,
-                x: Math.round(startWorld.x + offset),
-                y: Math.round(startWorld.y + offset),
-                width: w,
-                height: h,
+                name: file.name.replace(/\.[^.]+$/, '').slice(0, 120) || b.items.pictureName,
+                ...place,
                 order: nextStackOrder(content),
                 assetId: asset.id,
                 pageId: pageIdRef.current,
+                ...(sectionId ? { sectionId } : {}),
               },
             },
           ])

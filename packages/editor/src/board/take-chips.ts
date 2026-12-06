@@ -1,6 +1,6 @@
 // Where a take's clickable chips sit on screen: Try again on a failed take, for an editor, and Open
 // design on a take that has a design; the painter draws them there and a press there runs them.
-import type { BoardTake, Point, Rect } from '@dazbee/schema'
+import type { PictureAi, Point, Rect } from '@dazbee/schema'
 
 export type TakeChipKind = 'tryAgain' | 'openDesign'
 
@@ -36,7 +36,7 @@ export function takeRoomy(screen: Rect): boolean {
  */
 export function takeChips(
   takeId: string,
-  take: Pick<BoardTake, 'state' | 'designId'>,
+  take: Pick<PictureAi, 'state' | 'designId'>,
   screen: Rect,
   options: { canEdit: boolean; retrying: boolean; wordsWidth: (kind: TakeChipKind) => number },
 ): TakeChip[] {

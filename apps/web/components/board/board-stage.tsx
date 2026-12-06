@@ -68,7 +68,7 @@ export function BoardStage({
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const refDropWorldRef = useRef<Point>({ x: 160, y: 160 })
+  const pictureDropWorldRef = useRef<Point>({ x: 160, y: 160 })
 
   const [commentDraft, setCommentDraft] = useState('')
   const [dragOver, setDragOver] = useState(false)
@@ -77,10 +77,10 @@ export function BoardStage({
   const [resizeTakeId, setResizeTakeId] = useState<string | null>(null)
   const [makeEditableIds, setMakeEditableIds] = useState<string[] | null>(null)
   const [arrivedSnapshot, setArrivedSnapshot] = useState<{ takeId: string; pageId: string } | null>(null)
-  const seenSnapshotsRef = useRef<Set<string>>(new Set(Object.keys(initialContent.takes)))
+  const seenSnapshotsRef = useRef<Set<string>>(new Set(Object.keys(initialContent.pictures)))
 
-  const handleRequestRefPicker = useCallback((world: Point) => {
-    refDropWorldRef.current = world
+  const handleRequestPicturePicker = useCallback((world: Point) => {
+    pictureDropWorldRef.current = world
     fileInputRef.current?.click()
   }, [])
 
@@ -96,7 +96,7 @@ export function BoardStage({
     userName,
     initialSectionId,
     canvasRef,
-    onRequestRefPicker: handleRequestRefPicker,
+    onRequestPicturePicker: handleRequestPicturePicker,
     onTryAgain: (takeId) => void aiRef.current?.handleTryAgain(takeId),
     onOpenDesign: (designId) => router.push(brandPath(workspaceId, brandId, 'designs', designId)),
   })
@@ -114,11 +114,13 @@ export function BoardStage({
   })
   aiRef.current = ai
   const activePageItems = itemsOnPage(activeContent, engineSnap.pageId)
+  const onlyPicked = engineSnap.selectedIds.length === 1 ? engineSnap.selectedIds[0] : undefined
+  const pickedSectionId = onlyPicked && activeContent.sections[onlyPicked] ? onlyPicked : null
 
   // What the canvas shows beside the board's content: other people, each take's progress, what is open, and its words.
   useEffect(() => {
     const arrivals = new Map<string, number>()
-    for (const id of Object.keys(linkState.content.takes)) {
+    for (const id of Object.keys(linkState.content.pictures)) {
       const percent = takeArrivalPercent(ai.boardAi, id)
       if (percent !== null) arrivals.set(id, percent)
     }
@@ -139,15 +141,15 @@ export function BoardStage({
       },
     })
   }, [engineRef, linkState.presences, linkState.content, ai.boardAi, ai.retryingTakeId, ctrl.openCommentId, canEdit, b])
-  const refineTake = refineTakeId ? activeContent.takes[refineTakeId] : undefined
-  const resizeTake = resizeTakeId ? activeContent.takes[resizeTakeId] : undefined
+  const refineTake = refineTakeId ? activeContent.pictures[refineTakeId] : undefined
+  const resizeTake = resizeTakeId ? activeContent.pictures[resizeTakeId] : undefined
 
   // Detect live snapshots arriving from the Editor while this board is open (new ready takes linked to a design).
   useEffect(() => {
-    for (const [id, tk] of Object.entries(linkState.content.takes)) {
+    for (const [id, tk] of Object.entries(linkState.content.pictures)) {
       if (seenSnapshotsRef.current.has(id)) continue
       seenSnapshotsRef.current.add(id)
-      if (!tk.designId || tk.state !== 'ready') continue
+      if (!tk.ai?.designId || tk.ai.state !== 'ready') continue
       const pageId = tk.pageId ?? defaultBoardPageId(linkState.content)
       setArrivedSnapshot({ takeId: id, pageId })
       const timer = window.setTimeout(() => {
@@ -164,8 +166,7 @@ export function BoardStage({
     ),
   )
   const pageEmpty =
-    activePageItems.takes.length === 0 &&
-    activePageItems.refs.length === 0 &&
+    activePageItems.pictures.length === 0 &&
     activePageItems.notes.length === 0 &&
     activePageItems.sections.length === 0 &&
     activePageItems.comments.length === 0
@@ -175,7 +176,7 @@ export function BoardStage({
     setDragOver(false)
     if (!canEdit || !event.dataTransfer.files.length) return
     const world = engineRef.current?.worldFromClient(event.clientX, event.clientY) ?? { x: 160, y: 160 }
-    void actions.uploadRefsAt(event.dataTransfer.files, world)
+    void actions.uploadPicturesAt(event.dataTransfer.files, world)
   }
 
   const handlePostNewComment = (event: FormEvent) => {
@@ -237,7 +238,7 @@ export function BoardStage({
           accept={IMAGE_ACCEPT}
           multiple
           onChange={(event) => {
-            void actions.uploadRefsAt(event.target.files, refDropWorldRef.current).finally(() => {
+            void actions.uploadPicturesAt(event.target.files, pictureDropWorldRef.current).finally(() => {
               if (fileInputRef.current) fileInputRef.current.value = ''
             })
           }}
@@ -357,8 +358,8 @@ export function BoardStage({
           canEdit={canEdit}
           onPick={(next) => {
             const shown = engineRef.current?.snapshot()
-            if (next === 'ref' && shown) {
-              refDropWorldRef.current = toWorld(shown.camera, {
+            if (next === 'picture' && shown) {
+              pictureDropWorldRef.current = toWorld(shown.camera, {
                 x: shown.viewport.width / 2,
                 y: shown.viewport.height / 2,
               })
@@ -377,6 +378,7 @@ export function BoardStage({
             brandId={brandId}
             boardId={boardId}
             activePageId={engineSnap.pageId}
+            pickedSectionId={pickedSectionId}
             onRoundStarted={(sectionId) => ai.kick(sectionId)}
           />
         )}
@@ -435,7 +437,7 @@ export function BoardStage({
             <button
               type="button"
               onClick={() => {
-                const tk = activeContent.takes[arrivedSnapshot.takeId]
+                const tk = activeContent.pictures[arrivedSnapshot.takeId]
                 engineRef.current?.setPage(arrivedSnapshot.pageId)
                 engineRef.current?.setSelected([arrivedSnapshot.takeId])
                 if (tk?.sectionId) engineRef.current?.fitSection(tk.sectionId)

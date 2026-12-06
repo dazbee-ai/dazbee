@@ -1,22 +1,25 @@
 import { describe, expect, it } from 'vitest'
 
-import { blankBoardContent, type BoardTake } from '@dazbee/schema'
+import { blankBoardContent, type BoardPicture, type PictureAi } from '@dazbee/schema'
 
 import { updatedSnapshot, withPicture } from './bridge.ts'
 
-const take = (order: string, patch: Partial<BoardTake> = {}): BoardTake => ({
+const take = (
+  order: string,
+  ai: Partial<PictureAi> = {},
+  patch: Partial<Omit<BoardPicture, 'ai'>> = {},
+): BoardPicture => ({
   name: 'Take',
   x: 10,
   y: 20,
   width: 1080,
   height: 1080,
   order,
-  state: 'ready',
-  versions: [],
   ...patch,
+  ai: { state: 'ready', versions: [], ...ai },
 })
 
-const boardWith = (takes: Record<string, BoardTake>) => ({ ...blankBoardContent(), takes })
+const boardWith = (pictures: Record<string, BoardPicture>) => ({ ...blankBoardContent(), pictures })
 
 const picture = { assetId: 'ast_new', width: 1080, height: 1350 }
 
@@ -29,11 +32,11 @@ describe('updatedSnapshot', () => {
     })
     const updated = updatedSnapshot(content, 'des_1', picture, '2026-12-06T10:00:00.000Z')
     expect(updated?.[0]).toBe('late')
-    expect(updated?.[1]).toMatchObject({ assetId: 'ast_new', snapshotAt: '2026-12-06T10:00:00.000Z' })
+    expect(updated?.[1]).toMatchObject({ assetId: 'ast_new', ai: { snapshotAt: '2026-12-06T10:00:00.000Z' } })
   })
 
   it('leaves a take Make editable linked to the design alone, so a new take lands', () => {
-    const content = boardWith({ ai: take('a0', { designId: 'des_1', assetId: 'ast_ai' }) })
+    const content = boardWith({ ai: take('a0', { designId: 'des_1' }, { assetId: 'ast_ai' }) })
     expect(updatedSnapshot(content, 'des_1', picture)).toBeUndefined()
   })
 
@@ -46,9 +49,9 @@ describe('updatedSnapshot', () => {
       snap: take('a0', { snapshotOf: 'des_1', snapshotAt: '2026-12-01T10:00:00.000Z' }),
     })
     expect(updatedSnapshot(content, 'des_1', picture)?.[0]).toBe('snap')
-    const takes: Record<string, BoardTake> = { ...content.takes }
-    delete takes.snap
-    expect(updatedSnapshot(boardWith(takes), 'des_1', picture)).toBeUndefined()
+    const pictures: Record<string, BoardPicture> = { ...content.pictures }
+    delete pictures.snap
+    expect(updatedSnapshot(boardWith(pictures), 'des_1', picture)).toBeUndefined()
   })
 
   it.each(['waiting', 'running', 'failed'] as const)('lands a new take when the latest snapshot is %s', (state) => {
@@ -60,7 +63,7 @@ describe('updatedSnapshot', () => {
 
   it('keeps a name the person gave the take unless a name is given', () => {
     const content = boardWith({
-      snap: take('a0', { name: 'Renamed', snapshotOf: 'des_1', snapshotAt: '2026-12-01T10:00:00.000Z' }),
+      snap: take('a0', { snapshotOf: 'des_1', snapshotAt: '2026-12-01T10:00:00.000Z' }, { name: 'Renamed' }),
     })
     expect(updatedSnapshot(content, 'des_1', picture)?.[1].name).toBe('Renamed')
     expect(updatedSnapshot(content, 'des_1', { ...picture, name: 'Given' })?.[1].name).toBe('Given')
@@ -69,15 +72,15 @@ describe('updatedSnapshot', () => {
 
 describe('withPicture', () => {
   it('keeps the take in its place and keeps its old picture among its versions', () => {
-    const old = take('a0', { assetId: 'ast_old', sectionId: 'sec_1', designId: 'des_1' })
+    const old = take('a0', { designId: 'des_1' }, { assetId: 'ast_old', sectionId: 'sec_1' })
     const next = withPicture(old, { assetId: 'ast_new', name: 'New', width: 1080, height: 1350 }, 'T')
     expect(next).toMatchObject({ x: 10, y: 20, sectionId: 'sec_1', assetId: 'ast_new', height: 1350, name: 'New' })
-    expect(next.versions.map((v) => v.assetId)).toEqual(['ast_old', 'ast_new'])
+    expect(next.ai?.versions.map((v) => v.assetId)).toEqual(['ast_old', 'ast_new'])
   })
 
   it('adds nothing to the versions for the picture the take already shows', () => {
-    const old = take('a0', { assetId: 'ast_same' })
-    expect(withPicture(old, { assetId: 'ast_same', name: 'Take', width: 1080, height: 1080 }).versions).toEqual([
+    const old = take('a0', {}, { assetId: 'ast_same' })
+    expect(withPicture(old, { assetId: 'ast_same', name: 'Take', width: 1080, height: 1080 }).ai?.versions).toEqual([
       { assetId: 'ast_same', createdAt: expect.any(String) },
     ])
   })

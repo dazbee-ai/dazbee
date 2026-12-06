@@ -10,7 +10,7 @@ function fixture(): BoardContent {
   const base = blankBoardContent()
   return {
     ...base,
-    takes: {
+    pictures: {
       t1: {
         name: 'Take 1',
         x: 100,
@@ -19,8 +19,7 @@ function fixture(): BoardContent {
         height: 200,
         order: 'a0',
         pageId: 'p1',
-        state: 'ready',
-        versions: [],
+        assetId: 'asset-1',
       },
       t2: {
         name: 'Take 2',
@@ -30,8 +29,7 @@ function fixture(): BoardContent {
         height: 200,
         order: 'a1',
         pageId: 'p1',
-        state: 'ready',
-        versions: [],
+        assetId: 'asset-1',
       },
     },
   }
@@ -72,7 +70,7 @@ describe('board-gestures', () => {
       onCreateConnector,
       onCreateComment: () => {},
       onPickComment: () => {},
-      onRequestRefUpload: () => {},
+      onRequestPictureUpload: () => {},
       onGestureVisualChange: () => {},
     })
 

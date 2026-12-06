@@ -83,15 +83,15 @@ export function BoardOverlays({
   const renamingBox = canEdit && renamingSectionId ? sectionBoxes(page).find((s) => s.id === renamingSectionId) : null
 
   const singleTakeId =
-    selectedIds.length === 1 && selectedIds[0] && content.takes[selectedIds[0]] ? selectedIds[0] : null
-  const singleTake = singleTakeId ? content.takes[singleTakeId] : null
+    selectedIds.length === 1 && selectedIds[0] && content.pictures[selectedIds[0]] ? selectedIds[0] : null
+  const singleTake = singleTakeId ? content.pictures[singleTakeId] : null
   const selectedReadyTakeIds = selectedIds.filter((id) => {
-    const tk = content.takes[id]
-    return Boolean(tk && tk.state === 'ready' && tk.assetId)
+    const picture = content.pictures[id]
+    return Boolean(picture?.assetId && (picture.ai?.state ?? 'ready') === 'ready')
   })
   const firstReadyTakeId = selectedReadyTakeIds[0] ?? null
   const hasMovableSelection = selectedIds.some((id) =>
-    Boolean(content.takes[id] || content.refs[id] || content.notes[id] || content.sections[id]),
+    Boolean(content.pictures[id] || content.notes[id] || content.sections[id]),
   )
 
   return (

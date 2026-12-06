@@ -21,7 +21,7 @@ const NOTE = 220
 const GAP = 40
 /** A section's room: its pictures' grid and its notes' column beside it, with a gap round them. */
 const SECTION_WIDTH = PICTURES_ACROSS * CELL + NOTE + GAP * 3
-const SECTION_HEIGHT = 3 * CELL + GAP * 4
+const SECTION_HEIGHT = 3 * CELL + GAP * 2
 
 /**
  * The seed board, its pictures showing the given assets in turn: every third picture is a take, an
@@ -32,8 +32,7 @@ export function seedBoard(assetIds: readonly string[] = []): BoardContent {
   const content: BoardContent = {
     pages: { [DEFAULT_BOARD_PAGE_ID]: { name: 'Page 1', order: 'a0' } },
     sections: {},
-    takes: {},
-    refs: {},
+    pictures: {},
     notes: {},
     connectors: {},
     comments: {},
@@ -46,6 +45,10 @@ export function seedBoard(assetIds: readonly string[] = []): BoardContent {
     const top = Math.floor(s / SECTIONS_ACROSS) * (SECTION_HEIGHT + GAP * 4)
     content.sections[sectionId] = {
       title: `Direction ${s + 1}: sunlit picnic by the lake with the can in hand, warm and not orange`,
+      x: left,
+      y: top,
+      width: SECTION_WIDTH,
+      height: SECTION_HEIGHT,
       order: `a${s}`,
       pageId: DEFAULT_BOARD_PAGE_ID,
     }
@@ -63,16 +66,18 @@ export function seedBoard(assetIds: readonly string[] = []): BoardContent {
       }
       const assetId = assetIds.length > 0 ? assetIds[n % assetIds.length] : undefined
       if (n % 3 === 0 || !assetId) {
-        content.takes[`t${n}`] = {
+        content.pictures[`t${n}`] = {
           ...place,
           name: `Take ${n + 1}, golden hour on the blanket`,
-          state: assetId ? 'ready' : 'waiting',
           ...(assetId ? { assetId } : {}),
-          versions: [],
-          prompt: 'A can of lemonade on a picnic blanket by a lake, golden hour',
+          ai: {
+            state: assetId ? 'ready' : 'waiting',
+            versions: [],
+            prompt: 'A can of lemonade on a picnic blanket by a lake, golden hour',
+          },
         }
       } else {
-        content.refs[`r${n}`] = { ...place, name: `Reference ${n + 1}.jpg`, assetId }
+        content.pictures[`r${n}`] = { ...place, name: `Reference ${n + 1}.jpg`, assetId }
       }
     }
     const perNotes = SEED_COUNTS.notes / SEED_COUNTS.sections

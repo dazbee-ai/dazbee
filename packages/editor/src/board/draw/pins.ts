@@ -1,6 +1,7 @@
 // The Board's comment pins on screen: a round pin with its author's initials at the comment's place,
-// a tick once resolved, the accent colour while its thread is open, and its count of replies.
-import type { PageItems } from '../board-layout.ts'
+// kept on its item when it is on one, a tick once resolved, the accent colour while its thread is
+// open, and its count of replies.
+import { commentPlace, connectableWorldBoxes, type PageItems } from '../board-layout.ts'
 import { hexColour } from '../board-text.ts'
 import type { DrawKit } from './kit.ts'
 
@@ -16,10 +17,12 @@ export function drawPins(kit: DrawKit, page: PageItems, openCommentId: string | 
   const replies = new Map<string, number>()
   for (const [, comment] of page.comments)
     if (comment.parentId) replies.set(comment.parentId, (replies.get(comment.parentId) ?? 0) + 1)
+  const boxes = page.comments.length > 0 ? connectableWorldBoxes(page) : new Map()
   for (const [id, comment] of page.comments) {
     if (comment.parentId) continue
-    const x = comment.x * camera.zoom + camera.x
-    const y = comment.y * camera.zoom + camera.y
+    const at = commentPlace(comment, boxes)
+    const x = at.x * camera.zoom + camera.x
+    const y = at.y * camera.zoom + camera.y
     const open = id === openCommentId
     const body = comment.resolved ? colours.surface : open ? colours.accent : colours.text
     const ink = comment.resolved ? colours.muted : open ? colours.onAccent : colours.bg

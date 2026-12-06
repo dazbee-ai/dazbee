@@ -1,8 +1,8 @@
 // Bidirectional bridges between Boards and editable Designs (ADR-0026):
 // - Make editable: promotes 1 Take (or a size batch of Takes) on a Board into a new editable Design
 //   in the same Project, seeding `aiFrames` so `layering` can run on the new Design immediately.
-// - Snapshot: renders one Frame of an editable Design on the CPU surface and appends it as a flat
-//   Take on a Board.
+// - Snapshot: renders one Frame of an editable Design on the CPU surface and places it on a Board as
+//   a picture with an AI part linking the design.
 import { createHash } from 'node:crypto'
 
 import { and, eq, inArray } from 'drizzle-orm'
@@ -13,21 +13,25 @@ import {
   blankDesign,
   type BoardContent,
   type BoardMakeEditable,
+  type BoardPicture,
   type BoardSnapshotFromDesign,
-  type BoardTake,
   byCodeUnits,
   coverFrame,
   defaultBoardPageId,
   designRecords,
   type DesignSummary,
-  FRAME_GAP,
+  grownToFit,
   type MakeEditableResult,
   type Member,
   type OpenedBoard,
   parseDesign,
   PICTURE_NAME,
   pictureLayerOf,
+  type Rect,
+  rowInEmptySpace,
+  rowInSection,
   SCHEMA_VERSION,
+  wholeBox,
 } from '@dazbee/schema'
 import { originalKey, type Storage } from '@dazbee/storage'
 
@@ -66,9 +70,9 @@ export async function makeEditableFromBoard(
   if (!board) throw new BoardRefusal(404, 'No such board')
 
   const uniqueTakeIds = [...new Set(input.takeIds)]
-  const selected: [string, BoardTake][] = []
+  const selected: [string, BoardPicture][] = []
   for (const takeId of uniqueTakeIds) {
-    const take = board.content.takes[takeId]
+    const take = board.content.pictures[takeId]
     if (!take) throw new BoardRefusal(400, `No such take "${takeId}" on this board`)
     if (!take.assetId) throw new BoardRefusal(400, `Take "${take.name}" has no picture yet`)
     selected.push([takeId, take])
@@ -150,7 +154,8 @@ export async function makeEditableFromBoard(
 
 /**
  * Renders one Frame of an editable Design on the CPU surface and drops the resulting PNG onto a
- * Board as a new flat Take (reverse Editor → Board brainstorm bridge).
+ * Board as a new picture (reverse Editor → Board brainstorm bridge): into section `sectionId` when
+ * the Board has it, growing it to fit, otherwise in empty space, in a new section when titled.
  */
 export async function snapshotDesignToBoard(
   db: Db,
@@ -241,47 +246,55 @@ export async function snapshotDesignToBoard(
         : undefined
       if (updated) {
         takeId = updated[0]
-        return { ...content, takes: { ...content.takes, [takeId]: updated[1] } }
+        return { ...content, pictures: { ...content.pictures, [takeId]: updated[1] } }
       }
       const fallbackPageId = defaultBoardPageId(content)
       const sections = { ...content.sections }
+      const size = { width: frame.width, height: frame.height }
       let targetSectionId: string | undefined
       let targetPageId: string
+      let spot: Rect
 
       const existingSection = input.sectionId ? content.sections[input.sectionId] : undefined
       if (existingSection && input.sectionId) {
         targetSectionId = input.sectionId
         targetPageId = existingSection.pageId ?? fallbackPageId
+        spot = rowInSection(content, existingSection, targetSectionId, [size])[0] ?? { x: 0, y: 0, ...size }
+        sections[targetSectionId] = { ...existingSection, ...wholeBox(grownToFit(existingSection, [spot])) }
       } else {
         targetPageId = input.pageId && content.pages[input.pageId] ? input.pageId : fallbackPageId
+        const placed = rowInEmptySpace(content, targetPageId, [size])
+        spot = placed.items[0] ?? { x: 0, y: 0, ...size }
         if (input.sectionTitle) {
           targetSectionId = newId()
           sections[targetSectionId] = {
             title: input.sectionTitle,
+            ...wholeBox(placed.section),
             order: nextOrder(Object.values(sections).map((s) => s.order)),
             pageId: targetPageId,
           }
         }
       }
 
-      const spot = nextTakeSpot(content, targetPageId, fallbackPageId, targetSectionId)
-      const take: BoardTake = {
+      const take: BoardPicture = {
         name: takeName,
-        x: spot.x,
-        y: spot.y,
+        x: Math.round(spot.x),
+        y: Math.round(spot.y),
         width: frame.width,
         height: frame.height,
         order: nextOrder(stackOrders(content)),
         pageId: targetPageId,
         ...(targetSectionId ? { sectionId: targetSectionId } : {}),
-        state: 'ready',
         assetId: resolvedAssetId,
-        versions: [],
-        designId: designSummary.id,
-        snapshotOf: designSummary.id,
-        snapshotAt: new Date().toISOString(),
+        ai: {
+          state: 'ready',
+          versions: [],
+          designId: designSummary.id,
+          snapshotOf: designSummary.id,
+          snapshotAt: new Date().toISOString(),
+        },
       }
-      return { ...content, sections, takes: { ...content.takes, [takeId]: take } }
+      return { ...content, sections, pictures: { ...content.pictures, [takeId]: take } }
     })
     return resolvedAssetId
   })
@@ -301,50 +314,52 @@ export function updatedSnapshot(
   designId: string,
   picture: { assetId: string; width: number; height: number; name?: string },
   now = new Date().toISOString(),
-): [string, BoardTake] | undefined {
-  let latest: [string, BoardTake] | undefined
-  for (const entry of Object.entries(content.takes)) {
-    if (entry[1].snapshotOf !== designId) continue
-    if (!latest || byCodeUnits(entry[1].snapshotAt ?? '', latest[1].snapshotAt ?? '') > 0) latest = entry
+): [string, BoardPicture] | undefined {
+  let latest: [string, BoardPicture] | undefined
+  for (const entry of Object.entries(content.pictures)) {
+    if (entry[1].ai?.snapshotOf !== designId) continue
+    if (!latest || byCodeUnits(entry[1].ai.snapshotAt ?? '', latest[1].ai?.snapshotAt ?? '') > 0) latest = entry
   }
-  if (!latest || latest[1].state !== 'ready') return undefined
+  if (!latest || latest[1].ai?.state !== 'ready') return undefined
   const [takeId, take] = latest
-  return [takeId, { ...withPicture(take, { name: take.name, ...picture }, now), snapshotAt: now }]
+  const shown = withPicture(take, { name: take.name, ...picture }, now)
+  return [takeId, { ...shown, ai: { ...(shown.ai ?? { state: 'ready', versions: [] }), snapshotAt: now } }]
 }
 
 /**
- * Take `take` showing a new picture in its place: its old picture and the new one join its versions,
- * as a refine's do, so the one it showed can be picked again.
+ * Picture `take` showing a new picture in its place: its old picture and the new one join its AI
+ * part's versions, as a refine's do, so the one it showed can be picked again.
  */
 export function withPicture(
-  take: BoardTake,
+  take: BoardPicture,
   picture: { assetId: string; name: string; width: number; height: number },
   now = new Date().toISOString(),
-): BoardTake {
+): BoardPicture {
+  const ai = take.ai ?? { state: 'ready' as const, versions: [] }
   const kept =
-    take.assetId && take.assetId !== picture.assetId && !take.versions.some((v) => v.assetId === take.assetId)
-      ? [...take.versions, { assetId: take.assetId, createdAt: now }]
-      : take.versions
+    take.assetId && take.assetId !== picture.assetId && !ai.versions.some((v) => v.assetId === take.assetId)
+      ? [...ai.versions, { assetId: take.assetId, createdAt: now }]
+      : ai.versions
   const versions = kept.some((v) => v.assetId === picture.assetId)
     ? kept
     : [...kept, { assetId: picture.assetId, createdAt: now }].slice(-40)
-  return { ...take, ...picture, state: 'ready', versions }
+  return { ...take, ...picture, ai: { ...ai, state: 'ready', versions } }
 }
 
-/** `content` with design `designId` linked on each of takes `takeIds` it still holds; null when it holds none. */
+/** `content` with design `designId` linked on each of pictures `takeIds` it still holds; null when it holds none. */
 function stampDesign(content: BoardContent, takeIds: string[], designId: string): BoardContent | null {
-  const takes = { ...content.takes }
+  const pictures = { ...content.pictures }
   let stamped = false
   for (const takeId of takeIds) {
-    const take = takes[takeId]
+    const take = pictures[takeId]
     if (!take) continue
-    takes[takeId] = { ...take, designId }
+    pictures[takeId] = { ...take, ai: { ...(take.ai ?? { state: 'ready', versions: [] }), designId } }
     stamped = true
   }
-  return stamped ? { ...content, takes } : null
+  return stamped ? { ...content, pictures } : null
 }
 
-function buildDesignFromTakes(designId: string, name: string, selected: [string, BoardTake][]) {
+function buildDesignFromTakes(designId: string, name: string, selected: [string, BoardPicture][]) {
   const base = blankDesign(
     { designId, name },
     selected.map(([, take]) => ({ name: take.name, width: take.width, height: take.height })),
@@ -379,53 +394,9 @@ function buildDesignFromTakes(designId: string, name: string, selected: [string,
   return { ...base, nodes }
 }
 
-function nextTakeSpot(
-  content: BoardContent,
-  pageId: string,
-  fallbackPageId: string,
-  sectionId?: string,
-): { x: number; y: number } {
-  if (sectionId) {
-    let right = -Infinity
-    let top = Infinity
-    let any = false
-    for (const take of Object.values(content.takes)) {
-      if (take.sectionId !== sectionId || (take.pageId ?? fallbackPageId) !== pageId) continue
-      right = Math.max(right, take.x + take.width)
-      top = Math.min(top, take.y)
-      any = true
-    }
-    for (const ref of Object.values(content.refs)) {
-      if (ref.sectionId !== sectionId || (ref.pageId ?? fallbackPageId) !== pageId) continue
-      right = Math.max(right, ref.x + ref.width)
-      top = Math.min(top, ref.y)
-      any = true
-    }
-    if (any) return { x: right + FRAME_GAP, y: Number.isFinite(top) ? top : 0 }
-  }
-  let right = -Infinity
-  let any = false
-  for (const take of Object.values(content.takes)) {
-    if ((take.pageId ?? fallbackPageId) !== pageId) continue
-    right = Math.max(right, take.x + take.width)
-    any = true
-  }
-  for (const ref of Object.values(content.refs)) {
-    if ((ref.pageId ?? fallbackPageId) !== pageId) continue
-    right = Math.max(right, ref.x + ref.width)
-    any = true
-  }
-  for (const note of Object.values(content.notes)) {
-    if ((note.pageId ?? fallbackPageId) !== pageId) continue
-    right = Math.max(right, note.x + note.width)
-    any = true
-  }
-  return { x: any ? right + FRAME_GAP : 0, y: 0 }
-}
-
 /** Every picture's and note's order: they stack together, so a new one goes after all of them. */
-function stackOrders(content: Pick<BoardContent, 'takes' | 'refs' | 'notes'>): string[] {
-  return [content.takes, content.refs, content.notes].flatMap((kind) => Object.values(kind).map((item) => item.order))
+function stackOrders(content: Pick<BoardContent, 'pictures' | 'notes'>): string[] {
+  return [content.pictures, content.notes].flatMap((kind) => Object.values(kind).map((item) => item.order))
 }
 
 function nextOrder(existing: string[]): string {

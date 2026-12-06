@@ -58,7 +58,7 @@ export interface GestureCallbacks {
   onCreateConnector(fromId: string, toId: string): void
   onCreateComment(world: Point): void
   onPickComment(commentId: string): void
-  onRequestRefUpload(world: Point): void
+  onRequestPictureUpload(world: Point): void
   onGestureVisualChange(): void
 }
 
@@ -67,8 +67,8 @@ const DRAG_THRESHOLD_WORLD = 3
 export function createBoardGestures(cb: GestureCallbacks) {
   let mode: GestureMode = { kind: 'idle' }
 
-  const isConnectable = (hit: BoardHit | null): hit is { kind: 'take' | 'ref' | 'note' | 'section'; id: string } =>
-    hit !== null && (hit.kind === 'take' || hit.kind === 'ref' || hit.kind === 'note' || hit.kind === 'section')
+  const isConnectable = (hit: BoardHit | null): hit is { kind: 'picture' | 'note' | 'section'; id: string } =>
+    hit !== null && (hit.kind === 'picture' || hit.kind === 'note' || hit.kind === 'section')
 
   function pointerDown(event: BoardPointerEvent): void {
     const camera = cb.camera()
@@ -105,8 +105,8 @@ export function createBoardGestures(cb: GestureCallbacks) {
         cb.setTool('select')
         return
       }
-      if (tool === 'ref') {
-        cb.onRequestRefUpload(world)
+      if (tool === 'picture') {
+        cb.onRequestPictureUpload(world)
         cb.setTool('select')
         return
       }

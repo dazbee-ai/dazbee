@@ -1,21 +1,18 @@
-// A Board's document and API contracts (ADR-0026): flat Takes, uploaded reference pictures,
-// sticky notes, Sections, Connectors and comments on an infinite moodboard, kept separate from
+// A Board's document and API contracts (ADR-0026): pictures (a Take is one with an AI part),
+// sticky notes, section boxes, connectors and comments on an infinite moodboard, kept separate from
 // editable Designs.
 import { z } from 'zod'
 
 import { DesignSummary, RecordId } from './api.ts'
 import { AssetId, byCodeUnits, FractionalIndex, Id } from './primitives.ts'
-import { MAX_SECTION_TITLE } from './sections.ts'
 import { Member } from './sync.ts'
 
 export const BoardId = RecordId
 export type BoardId = z.infer<typeof BoardId>
 export const BoardPageId = Id
 export type BoardPageId = z.infer<typeof BoardPageId>
-export const TakeId = Id
-export type TakeId = z.infer<typeof TakeId>
-export const BoardRefId = Id
-export type BoardRefId = z.infer<typeof BoardRefId>
+export const BoardPictureId = Id
+export type BoardPictureId = z.infer<typeof BoardPictureId>
 export const BoardNoteId = Id
 export type BoardNoteId = z.infer<typeof BoardNoteId>
 export const BoardSectionId = Id
@@ -28,6 +25,17 @@ export type BoardCommentId = z.infer<typeof BoardCommentId>
 /** The default page id seeded on every newly created Board. */
 export const DEFAULT_BOARD_PAGE_ID: BoardPageId = 'p1'
 
+/** The longest section title, as a frame's name. */
+export const MAX_SECTION_TITLE = 120
+
+/** The Board's fixed colours, which sticky notes and sections are drawn in (sections faintly). */
+export const BOARD_COLOURS = ['yellow', 'pink', 'green', 'blue', 'purple', 'grey'] as const
+export const BoardColour = z.enum(BOARD_COLOURS)
+export type BoardColour = z.infer<typeof BoardColour>
+
+/** Set on an item a person locked, so it isn't moved or resized by accident. */
+const Locked = z.literal(true).optional()
+
 /** One page of a Board: its name and fractional order among the Board's pages. */
 export const BoardPage = z.object({
   name: z
@@ -39,12 +47,12 @@ export const BoardPage = z.object({
 })
 export type BoardPage = z.infer<typeof BoardPage>
 
-/** The states a Take's generation passes through on the Board. */
+/** The states an AI picture's generation passes through on the Board. */
 export const TAKE_STATES = ['waiting', 'running', 'ready', 'failed'] as const
 export const TakeState = z.enum(TAKE_STATES)
 export type TakeState = z.infer<typeof TakeState>
 
-/** One refine version kept on a Take so a person can flip through Variations. */
+/** One refine version kept on an AI picture so a person can flip through Variations. */
 export const TakeVersion = z.object({
   assetId: AssetId,
   message: z.string().max(4000).optional(),
@@ -52,46 +60,48 @@ export const TakeVersion = z.object({
 })
 export type TakeVersion = z.infer<typeof TakeVersion>
 
-/** One flat AI-generated image placed on the Board. */
-export const BoardTake = z.object({
-  name: z.string().max(120),
-  x: z.number(),
-  y: z.number(),
-  width: z.number().int().positive().max(8192),
-  height: z.number().int().positive().max(8192),
-  order: FractionalIndex,
-  /** The Board page holding this Take; omitted on legacy Boards, where it defaults to the first page. */
-  pageId: BoardPageId.optional(),
-  sectionId: BoardSectionId.optional(),
+/**
+ * A picture's AI part, which makes it a Take: what the AI flow, Make editable and Snapshot write.
+ * Only the server writes it, so a tab's change to a picture never replaces it.
+ */
+export const PictureAi = z.object({
   state: TakeState.default('ready'),
-  /** Current picture's asset id; omitted while waiting or failed. */
-  assetId: AssetId.optional(),
   /** Refine versions shown in the Variations popover, oldest first. */
   versions: z.array(TakeVersion).max(40).default([]),
   prompt: z.string().max(4000).optional(),
-  starred: z.literal(true).optional(),
-  /** Set once Make editable has promoted this Take into a real Design. */
+  /** Set once Make editable has promoted this picture into a real Design. */
   designId: RecordId.optional(),
-  /** The Design this Take is a snapshot of, when Snapshot to board put it here. */
+  /** The Design this picture is a snapshot of, when Snapshot to board put it here. */
   snapshotOf: RecordId.optional(),
-  /** When the snapshot this Take shows was taken. */
+  /** When the snapshot this picture shows was taken. */
   snapshotAt: z.iso.datetime().optional(),
 })
-export type BoardTake = z.infer<typeof BoardTake>
+export type PictureAi = z.infer<typeof PictureAi>
 
-/** One uploaded or pasted reference picture on the Board. */
-export const BoardRef = z.object({
-  name: z.string().max(120),
-  x: z.number(),
-  y: z.number(),
-  width: z.number().int().positive().max(8192),
-  height: z.number().int().positive().max(8192),
-  order: FractionalIndex,
-  assetId: AssetId,
-  pageId: BoardPageId.optional(),
-  sectionId: BoardSectionId.optional(),
-})
-export type BoardRef = z.infer<typeof BoardRef>
+/** One picture on the Board: uploaded, pasted, or made by AI, which gives it an AI part. */
+export const BoardPicture = z
+  .object({
+    name: z.string().max(120),
+    x: z.number(),
+    y: z.number(),
+    width: z.number().int().positive().max(8192),
+    height: z.number().int().positive().max(8192),
+    order: FractionalIndex,
+    /** The Board page holding this picture; left out, the first page. */
+    pageId: BoardPageId.optional(),
+    sectionId: BoardSectionId.optional(),
+    /** The picture shown; an AI picture has none while it waits or after it failed. */
+    assetId: AssetId.optional(),
+    /** A tab writes it, so it sits beside the AI part, never in it. */
+    starred: z.literal(true).optional(),
+    locked: Locked,
+    ai: PictureAi.optional(),
+  })
+  .refine((picture) => picture.assetId !== undefined || picture.ai !== undefined, {
+    message: 'a picture without an AI part shows an asset',
+    path: ['assetId'],
+  })
+export type BoardPicture = z.infer<typeof BoardPicture>
 
 /** One sticky note on the Board. */
 export const BoardNote = z.object({
@@ -104,31 +114,47 @@ export const BoardNote = z.object({
   author: z.string().max(120).optional(),
   pageId: BoardPageId.optional(),
   sectionId: BoardSectionId.optional(),
+  locked: Locked,
 })
 export type BoardNote = z.infer<typeof BoardNote>
 
-/** One titled direction or prompt cluster on the Board. */
+/**
+ * One titled box on the Board, in world units. A picture or note belongs to it by naming it
+ * (`sectionId`), which a drop sets when the item's centre lands inside; sections never hold sections.
+ */
 export const BoardSection = z.object({
   title: z
     .string()
     .min(1)
     .max(MAX_SECTION_TITLE)
     .refine((title) => title === title.trim(), 'a section title has no space at either end'),
+  x: z.number(),
+  y: z.number(),
+  width: z.number().positive().max(100_000),
+  height: z.number().positive().max(100_000),
+  /** Drawn faintly in this colour; in the plain surface colour when left out. */
+  colour: BoardColour.optional(),
   order: FractionalIndex,
   pageId: BoardPageId.optional(),
+  locked: Locked,
 })
 export type BoardSection = z.infer<typeof BoardSection>
 
-/** A curve joining two Takes, Refs or Sections on the Board. */
+/** A curve joining two pictures, notes or sections on the Board. */
 export const BoardConnector = z.object({
   from: Id,
   to: Id,
   order: FractionalIndex,
   pageId: BoardPageId.optional(),
+  locked: Locked,
 })
 export type BoardConnector = z.infer<typeof BoardConnector>
 
-/** A pinned comment or threaded reply on the Board. */
+/**
+ * A pinned comment or threaded reply on the Board. Pinned on an item (`targetId`), its place is
+ * measured from the item's top-left corner, so the pin moves with the item; on empty space, it is a
+ * place on the board.
+ */
 export const BoardComment = z.object({
   x: z.number(),
   y: z.number(),
@@ -143,12 +169,11 @@ export const BoardComment = z.object({
 })
 export type BoardComment = z.infer<typeof BoardComment>
 
-/** Everything a Board stores: pages, flat exploration items, sections, connectors and comments. */
+/** Everything a Board stores: pages, pictures, notes, sections, connectors and comments. */
 export const BoardContent = z.object({
   pages: z.record(BoardPageId, BoardPage).optional().default({}),
   sections: z.record(BoardSectionId, BoardSection).default({}),
-  takes: z.record(TakeId, BoardTake).default({}),
-  refs: z.record(BoardRefId, BoardRef).default({}),
+  pictures: z.record(BoardPictureId, BoardPicture).default({}),
   notes: z.record(BoardNoteId, BoardNote).default({}),
   connectors: z.record(BoardConnectorId, BoardConnector).default({}),
   comments: z.record(BoardCommentId, BoardComment).default({}),
@@ -162,7 +187,7 @@ export const BoardSummary = z.object({
   /** The Project this Board belongs to, or null for a loose Draft Board. */
   projectId: RecordId.nullable(),
   name: z.string(),
-  takeCount: z.number().int().nonnegative(),
+  pictureCount: z.number().int().nonnegative(),
   sectionCount: z.number().int().nonnegative(),
   /** Up to 4 picture asset ids for the 2×2 Board collage thumbnail on Home and Project Hub. */
   previewAssetIds: z.array(AssetId).max(4),
@@ -203,7 +228,7 @@ export type UpdateBoard = z.infer<typeof UpdateBoard>
 
 /** Promotes one Take (or a size batch of Takes) on a Board into a new editable Design. */
 export const BoardMakeEditable = z.object({
-  takeIds: z.array(TakeId).min(1).max(20),
+  takeIds: z.array(BoardPictureId).min(1).max(20),
   name: z.string().trim().min(1).max(120).optional(),
 })
 export type BoardMakeEditable = z.infer<typeof BoardMakeEditable>
@@ -244,8 +269,7 @@ export function blankBoardContent(): BoardContent {
   return {
     pages: { [DEFAULT_BOARD_PAGE_ID]: { name: 'Page 1', order: 'a0' } },
     sections: {},
-    takes: {},
-    refs: {},
+    pictures: {},
     notes: {},
     connectors: {},
     comments: {},
@@ -281,24 +305,19 @@ export function parseBoardContent(
   }
 }
 
-/** Counts Takes, Sections and picks up to 4 picture asset ids for a Board's 2×2 collage preview. */
+/** Counts pictures and sections, and picks up to 4 picture asset ids for a Board's 2×2 collage preview. */
 export function summarizeBoardContent(content: BoardContent): {
-  takeCount: number
+  pictureCount: number
   sectionCount: number
   previewAssetIds: string[]
 } {
-  const takes = Object.values(content.takes)
+  const pictures = Object.values(content.pictures)
   const previewAssetIds: string[] = []
-  for (const take of takes) {
-    if (take.assetId && previewAssetIds.length < 4) previewAssetIds.push(take.assetId)
-  }
-  if (previewAssetIds.length < 4) {
-    for (const ref of Object.values(content.refs)) {
-      if (previewAssetIds.length < 4) previewAssetIds.push(ref.assetId)
-    }
+  for (const picture of pictures) {
+    if (picture.assetId && previewAssetIds.length < 4) previewAssetIds.push(picture.assetId)
   }
   return {
-    takeCount: takes.length,
+    pictureCount: pictures.length,
     sectionCount: Object.keys(content.sections).length,
     previewAssetIds,
   }

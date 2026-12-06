@@ -318,7 +318,7 @@ function toSummary(row: BoardRow): BoardSummary {
     brandId: row.brandId,
     projectId: row.projectId,
     name: row.name,
-    takeCount: stats.takeCount,
+    pictureCount: stats.pictureCount,
     sectionCount: stats.sectionCount,
     previewAssetIds: stats.previewAssetIds,
     createdAt: row.createdAt.toISOString(),

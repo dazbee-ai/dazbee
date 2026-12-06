@@ -11,18 +11,22 @@ import {
   type AiFrameState,
   type AiJobRefusal,
   type BoardContent,
-  type BoardTake,
+  type BoardPicture,
   type BrandFacts,
   briefTitle,
   defaultBoardPageId,
-  FRAME_GAP,
+  grownToFit,
   type Member,
   parseFeatureJob,
   pictureLayerOf,
+  type Rect,
   type RoundInput,
+  rowInEmptySpace,
+  rowInSection,
   type StartBoardAiJob,
   type StartBoardMoreLikeThis,
   type StartBoardRound,
+  wholeBox,
 } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 
@@ -120,6 +124,7 @@ export async function startBoardFlowJob(
                 sectionId: input.sectionId,
                 sectionTitle: briefTitle(input.words),
                 prompt: input.words,
+                ...(request.kind === 'more-like-this' && request.besideId ? { besideId: request.besideId } : {}),
                 takes: request.takeIds.map((takeId, n) => ({
                   takeId,
                   name: `Take ${n + 1}`,
@@ -389,21 +394,23 @@ async function pointBoardTakes(tx: Tx, boardId: string, member: Member, job: str
       .where(and(eq(aiBoardTakes.boardId, boardId), eq(aiBoardTakes.takeId, takeId)))
   }
   await writeBoard(tx, boardId, member, (content) => {
-    const takes = { ...content.takes }
+    const pictures = { ...content.pictures }
     let changed = false
     for (const { takeId } of targets) {
-      const existing = takes[takeId]
-      if (!existing || existing.state !== 'failed') continue
-      takes[takeId] = { ...existing, state: 'waiting' }
+      const existing = pictures[takeId]
+      if (!existing?.ai || existing.ai.state !== 'failed') continue
+      pictures[takeId] = { ...existing, ai: { ...existing.ai, state: 'waiting' } }
       changed = true
     }
-    return changed ? { ...content, takes } : null
+    return changed ? { ...content, pictures } : null
   })
 }
 
 /**
- * Ensures the target Section and waiting Takes exist in `boards.content` when starting a Board AI
- * job headlessly (e.g. from the Home prompt bar), leaving any client-placed items untouched.
+ * Puts a job's waiting AI pictures on the Board. Into section `sectionId` when the Board has it:
+ * right of picture `besideId` when that sits in it, otherwise in a row below what it holds, the
+ * section growing to fit. Without it, as a new section of that id in empty space right of
+ * everything on the page, so it covers nothing. Pictures already on the Board are left alone.
  */
 async function seedWaitingTakes(
   tx: Tx,
@@ -414,79 +421,61 @@ async function seedWaitingTakes(
     sectionId: string
     sectionTitle: string
     prompt?: string
+    besideId?: string
     takes: { takeId: string; name: string; width: number; height: number }[]
   },
 ) {
   await writeBoard(tx, boardId, member, (content) => {
-    const missingSection = !content.sections[seed.sectionId]
-    const missingTakes = seed.takes.filter((t) => !content.takes[t.takeId])
-    if (!missingSection && missingTakes.length === 0) return null
+    const missing = seed.takes.filter((t) => !content.pictures[t.takeId])
+    if (missing.length === 0) return null
 
     const fallbackPageId = defaultBoardPageId(content)
-    const existingSection = content.sections[seed.sectionId]
-    const targetPageId = existingSection
-      ? (existingSection.pageId ?? fallbackPageId)
-      : seed.pageId && content.pages[seed.pageId]
-        ? seed.pageId
-        : fallbackPageId
-
+    const existing = content.sections[seed.sectionId]
     const sections = { ...content.sections }
-    if (missingSection) {
+    let pageId: string
+    let rects: Rect[]
+    if (existing) {
+      pageId = existing.pageId ?? fallbackPageId
+      const beside = seed.besideId === undefined ? undefined : content.pictures[seed.besideId]
+      const besideInSection = beside?.sectionId === seed.sectionId ? beside : undefined
+      rects = rowInSection(content, existing, seed.sectionId, missing, besideInSection)
+      sections[seed.sectionId] = { ...existing, ...wholeBox(grownToFit(existing, rects)) }
+    } else {
+      pageId = seed.pageId && content.pages[seed.pageId] ? seed.pageId : fallbackPageId
+      const placed = rowInEmptySpace(content, pageId, missing)
+      rects = placed.items
       sections[seed.sectionId] = {
         title: seed.sectionTitle,
+        ...wholeBox(placed.section),
         order: nextOrder(Object.values(sections).map((s) => s.order)),
-        pageId: targetPageId,
+        pageId,
       }
     }
 
-    const takes: Record<string, BoardTake> = { ...content.takes }
-    let cursorX = nextRightEdge(content, targetPageId, fallbackPageId)
+    const pictures: Record<string, BoardPicture> = { ...content.pictures }
     let order = nextOrder(stackOrders(content))
-    for (const item of missingTakes) {
-      takes[item.takeId] = {
+    missing.forEach((item, n) => {
+      const at = rects[n] ?? { x: 0, y: 0 }
+      pictures[item.takeId] = {
         name: item.name,
-        x: cursorX,
-        y: 0,
+        x: Math.round(at.x),
+        y: Math.round(at.y),
         width: item.width,
         height: item.height,
         order,
-        pageId: targetPageId,
+        pageId,
         sectionId: seed.sectionId,
-        state: 'waiting',
-        ...(seed.prompt ? { prompt: seed.prompt } : {}),
-        versions: [],
+        ai: { state: 'waiting', versions: [], ...(seed.prompt ? { prompt: seed.prompt } : {}) },
       }
-      cursorX += item.width + FRAME_GAP
       order = `${order}1`
-    }
-    return { ...content, sections, takes }
+    })
+    return { ...content, sections, pictures }
   })
 }
 
-function nextRightEdge(content: BoardContent, pageId: string, fallbackPageId: string): number {
-  let right = -Infinity
-  let any = false
-  for (const take of Object.values(content.takes)) {
-    if ((take.pageId ?? fallbackPageId) !== pageId) continue
-    right = Math.max(right, take.x + take.width)
-    any = true
-  }
-  for (const ref of Object.values(content.refs)) {
-    if ((ref.pageId ?? fallbackPageId) !== pageId) continue
-    right = Math.max(right, ref.x + ref.width)
-    any = true
-  }
-  for (const note of Object.values(content.notes)) {
-    if ((note.pageId ?? fallbackPageId) !== pageId) continue
-    right = Math.max(right, note.x + note.width)
-    any = true
-  }
-  return any ? right + FRAME_GAP : 0
-}
-
 /** Every picture's and note's order: they stack together, so a new one goes after all of them. */
-function stackOrders(content: Pick<BoardContent, 'takes' | 'refs' | 'notes'>): string[] {
-  return [content.takes, content.refs, content.notes].flatMap((kind) => Object.values(kind).map((item) => item.order))
+function stackOrders(content: Pick<BoardContent, 'pictures' | 'notes'>): string[] {
+  return [content.pictures, content.notes].flatMap((kind) => Object.values(kind).map((item) => item.order))
 }
 
 function nextOrder(existing: string[]): string {

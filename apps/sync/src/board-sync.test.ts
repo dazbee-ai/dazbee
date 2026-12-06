@@ -19,8 +19,8 @@ import { firstBoardSaved, openBoardClient, serverBoardWrite } from '@dazbee/doc/
 import {
   blankBoardContent,
   BOARD_PARAM,
+  type BoardPicture,
   type BoardServerMessage,
-  type BoardTake,
   type MemberRole,
   PROTOCOL,
   SCHEMA_VERSION,
@@ -140,11 +140,11 @@ describe('board multiplayer sync server', () => {
     const welcomeR = await tabR.next('welcome')
     expect(welcomeR.access).toBe('view')
 
-    // Ann creates a Take and Bob concurrently creates a Sticky Note.
+    // Ann creates a picture and Bob concurrently creates a Sticky Note.
     clientA.edit([
       {
         op: 'create',
-        part: 'take',
+        part: 'picture',
         id: 'take_1',
         record: {
           name: 'Glass Skin Hero',
@@ -153,9 +153,7 @@ describe('board multiplayer sync server', () => {
           width: 1080,
           height: 1350,
           order: 'a0',
-          state: 'ready',
           assetId: 'asset_hero',
-          versions: [],
         },
       },
     ])
@@ -173,9 +171,9 @@ describe('board multiplayer sync server', () => {
     clientB.receive(await tabB.next('accepted'))
     clientB.receive(await tabB.next('accepted'))
 
-    expect(clientA.content().takes.take_1?.name).toBe('Glass Skin Hero')
+    expect(clientA.content().pictures.take_1?.name).toBe('Glass Skin Hero')
     expect(clientA.content().notes.note_1?.text).toBe('Ship this!')
-    expect(clientB.content().takes.take_1?.name).toBe('Glass Skin Hero')
+    expect(clientB.content().pictures.take_1?.name).toBe('Glass Skin Hero')
     expect(clientB.content().notes.note_1?.text).toBe('Ship this!')
 
     // Live presence & drag preview relay from Ann to Bob.
@@ -183,9 +181,9 @@ describe('board multiplayer sync server', () => {
     const presB = await tabB.next('presence')
     expect(presB.presence.pointer).toEqual([300, 400])
 
-    clientA.preview([['s', 'take', 'take_1', 'x', 260]])
+    clientA.preview([['s', 'picture', 'take_1', 'x', 260]])
     const prevB = await tabB.next('preview')
-    expect(prevB.changes).toEqual([['s', 'take', 'take_1', 'x', 260]])
+    expect(prevB.changes).toEqual([['s', 'picture', 'take_1', 'x', 260]])
 
     // Reviewer cannot mutate.
     tabR.send({
@@ -193,7 +191,7 @@ describe('board multiplayer sync server', () => {
       id: 1,
       base: 2,
       kind: 'edit',
-      changes: [{ op: 'delete', part: 'take', id: 'take_1' }],
+      changes: [{ op: 'delete', part: 'picture', id: 'take_1' }],
     })
     expect((await tabR.next('reject')).reason).toBe('viewOnly')
 
@@ -209,9 +207,9 @@ describe('board multiplayer sync server', () => {
     expect(rows?.journal).toHaveLength(0)
 
     const { rows: pgRows } = await db.$client.query<{
-      content: { takes: Record<string, { name: string }>; notes: Record<string, { text: string }> }
+      content: { pictures: Record<string, { name: string }>; notes: Record<string, { text: string }> }
     }>('select content from boards where id = $1', [boardId])
-    expect(pgRows[0]?.content.takes.take_1?.name).toBe('Glass Skin Hero')
+    expect(pgRows[0]?.content.pictures.take_1?.name).toBe('Glass Skin Hero')
     expect(pgRows[0]?.content.notes.note_1?.text).toBe('Ship this!')
   })
 
@@ -223,17 +221,16 @@ describe('board multiplayer sync server', () => {
     const boardId = `bd-${newId()}`
     await db.insert(workspaces).values({ id: wsId, name: 'Sync Agency' })
     await db.insert(brands).values({ id: brandId, workspaceId: wsId, name: 'Sync Brand' })
-    const take: BoardTake = {
+    const take: BoardPicture = {
       name: 'Take 1',
       x: 0,
       y: 0,
       width: 1080,
       height: 1080,
       order: 'a0',
-      state: 'waiting',
-      versions: [],
+      ai: { state: 'waiting', versions: [] },
     }
-    const content = { ...blankBoardContent(), takes: { take_1: take } }
+    const content = { ...blankBoardContent(), pictures: { take_1: take } }
     await db
       .insert(boards)
       .values({ id: boardId, workspaceId: wsId, brandId, name: 'Live Board', schemaVersion: SCHEMA_VERSION, content })
@@ -255,7 +252,7 @@ describe('board multiplayer sync server', () => {
       if (!rows) throw new Error('the board has no sync rows')
       const write = serverBoardWrite(rows, { userId: 'u-api', workspaceId: wsId }, (now) => ({
         ...now,
-        takes: { take_1: { ...take, state: 'ready', assetId: 'asset_new' } },
+        pictures: { take_1: { ...take, assetId: 'asset_new', ai: { state: 'ready', versions: [] } } },
       }))
       if (typeof write === 'string' || 'refused' in write) throw new Error('no write')
       await appendLockedBoardEntry(tx, boardId, write.entry, write.content)
@@ -272,7 +269,7 @@ describe('board multiplayer sync server', () => {
     client.receive(welcome)
     client.receive(await again.next('accepted'))
     expect(client.pendingCount()).toBe(0)
-    expect(client.content().takes.take_1).toMatchObject({ state: 'ready', assetId: 'asset_new' })
+    expect(client.content().pictures.take_1).toMatchObject({ assetId: 'asset_new', ai: { state: 'ready' } })
     expect(client.content().notes.note_1?.text).toBe('Kept offline')
 
     again.socket.close()
@@ -280,6 +277,6 @@ describe('board multiplayer sync server', () => {
     await run.server.destroy()
     const rows = await loadBoardRows(db, boardId)
     expect(rows?.saved.state.notes).toEqual({ note_1: { ...note, text: 'Kept offline' } })
-    expect(rows?.saved.state.takes).toMatchObject({ take_1: { state: 'ready', assetId: 'asset_new' } })
+    expect(rows?.saved.state.pictures).toMatchObject({ take_1: { assetId: 'asset_new', ai: { state: 'ready' } } })
   })
 })

@@ -7,10 +7,10 @@ describe('seedBoard', () => {
   it('holds 150 pictures, 40 notes and 10 sections on one page, the pictures showing the assets given', () => {
     const content = seedBoard(['asset-a', 'asset-b'])
     const page = itemsOnPage(content, 'p1')
-    expect(page.takes.length + page.refs.length).toBe(SEED_COUNTS.pictures)
+    expect(page.pictures).toHaveLength(SEED_COUNTS.pictures)
     expect(page.notes).toHaveLength(SEED_COUNTS.notes)
     expect(sectionBoxes(page)).toHaveLength(SEED_COUNTS.sections)
-    const assets = new Set([...page.takes, ...page.refs].map(([, picture]) => picture.assetId))
+    const assets = new Set(page.pictures.map(([, picture]) => picture.assetId))
     expect(assets).toEqual(new Set(['asset-a', 'asset-b']))
   })
 

@@ -61,11 +61,11 @@ describe('projects', () => {
     // Once created, Reviewers can open the existing Board.
     expect((await call('r', 'GET', `/brands/${brand.id}/projects/${project.id}/board`)).status).toBe(200)
 
-    // Populating a ready Take on the project's Board surfaces its asset in ProjectSummary.previewAssetIds.
-    await call('a', 'PATCH', `/brands/${brand.id}/boards/${board1.id}`, {
+    // A picture on the project's Board surfaces its asset in ProjectSummary.previewAssetIds.
+    const patched = await call('a', 'PATCH', `/brands/${brand.id}/boards/${board1.id}`, {
       content: {
         sections: {},
-        takes: {
+        pictures: {
           t_prev: {
             name: 'Preview',
             x: 0,
@@ -73,17 +73,15 @@ describe('projects', () => {
             width: 1080,
             height: 1080,
             order: 'a0',
-            state: 'ready',
             assetId: 'asset_proj_preview',
-            versions: [],
           },
         },
-        refs: {},
         notes: {},
         connectors: {},
         comments: {},
       },
     })
+    expect(patched.status).toBe(200)
 
     // Creating a design inside the project updates the project's designCount and boardId summary.
     const design = DesignSummary.parse(

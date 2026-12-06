@@ -3,7 +3,7 @@
 // Right Versions card inside the Board Refine overlay (`mocks/05-refine`): shows `vNext`
 // placeholder (or live generating state), full stack of versions newest-first with `Showing`/`Show`
 // switcher, and `+ Make vN a new take` button.
-import type { BoardTake } from '@dazbee/schema'
+import type { BoardPicture } from '@dazbee/schema'
 
 import { ClockIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
@@ -23,7 +23,7 @@ export function RefineVersions({
 }: {
   workspaceId: string
   brandId: string
-  take: BoardTake
+  take: BoardPicture
   generating: boolean
   onSelectVersion: (assetId: string) => void
   onMakeNewTake: (assetId: string, versionNumber: number) => void
@@ -34,7 +34,7 @@ export function RefineVersions({
   const r = t.board.refine
   const a = t.board.ai
 
-  const rawVersions = take.versions ?? []
+  const rawVersions = take.ai?.versions ?? []
   const versions =
     rawVersions.length > 0
       ? rawVersions

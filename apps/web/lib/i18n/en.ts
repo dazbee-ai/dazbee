@@ -2783,7 +2783,7 @@ export const en = {
       note: 'Sticky note',
       section: 'Section',
       connector: 'Connector',
-      ref: 'Reference picture',
+      picture: 'Picture',
       comment: 'Comment',
     },
     pages: {
@@ -2793,9 +2793,9 @@ export const en = {
       add: 'Add page',
       newName: 'Page {n}',
       copyName: '{name} copy',
-      counts: '{sections} · {takes}',
+      counts: '{sections} · {pictures}',
       sectionCount: { one: '{n} section', other: '{n} sections' } as Counted,
-      takeCount: { one: '{n} take', other: '{n} takes' } as Counted,
+      pictureCount: { one: '{n} picture', other: '{n} pictures' } as Counted,
       moreFor: 'More for {name}',
       rename: 'Rename',
       duplicate: 'Duplicate',
@@ -2808,7 +2808,7 @@ export const en = {
     },
     items: {
       takeEyebrow: 'Take, {w}×{h}',
-      refEyebrow: 'Reference',
+      pictureName: 'Picture',
       openDesign: 'Open design',
       waiting: 'Waiting',
       failed: 'Couldn’t make this take.',
@@ -2824,7 +2824,7 @@ export const en = {
       resolvedBadge: 'Resolved',
       delete: 'Delete',
       close: 'Close',
-      dropHint: 'Drop images to place as reference pictures',
+      dropHint: 'Drop images to place them on the board',
       uploadFailed: 'Could not upload that image.',
     },
     selection: {

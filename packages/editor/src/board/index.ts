@@ -13,14 +13,15 @@ export {
 } from './board-changes.ts'
 export { type BoardEngine, type BoardEngineSnapshot, createBoardEngine } from './board-engine.ts'
 export {
-  BOARD_SECTION_PAD,
-  BOARD_SECTION_TOP_PAD,
   type BoardTool,
   boardWorldBounds,
   hitTestBoard,
   itemsOnPage,
   noteSizeAt,
+  commentAnchor,
   sectionBoxes,
   sectionNameAt,
+  sectionHolding,
   sectionNameBox,
+  sectionSizeAt,
 } from './board-layout.ts'

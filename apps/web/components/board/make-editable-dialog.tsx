@@ -44,7 +44,7 @@ export function MakeEditableDialog({
   const router = useRouter()
 
   const takes = takeIds
-    .map((id) => ({ id, take: content.takes[id] }))
+    .map((id) => ({ id, take: content.pictures[id] }))
     .filter((entry): entry is { id: string; take: NonNullable<typeof entry.take> } => Boolean(entry.take))
 
   const firstTake = takes[0]?.take

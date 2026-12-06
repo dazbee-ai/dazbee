@@ -30,12 +30,15 @@ export function NewRoundBar({
   brandId,
   boardId,
   activePageId,
+  pickedSectionId,
   onRoundStarted,
 }: {
   workspaceId: string
   brandId: string
   boardId: string
   activePageId: BoardPageId
+  /** The section picked on the Board, which the round's pictures go into; null makes a new section. */
+  pickedSectionId: string | null
   onRoundStarted: (sectionId: string) => void
 }) {
   const t = useMessages()
@@ -79,7 +82,7 @@ export function NewRoundBar({
     setSubmitting(true)
     setError(null)
     try {
-      const sectionId = crypto.randomUUID()
+      const sectionId = pickedSectionId ?? crypto.randomUUID()
       const takeIds = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
       const res = await fetch(boardPath(workspaceId, brandId, boardId, 'ai', 'jobs'), {
         method: 'POST',

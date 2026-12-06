@@ -83,6 +83,8 @@ export function buildMoveChanges(
   }
   const fallback = defaultBoardPageId(content)
   const movedSections = new Set(targets.filter((t) => t.part === 'section').map((t) => t.id))
+  // An item dropped into a section goes on top of the stack, so it shows over what the section holds.
+  let top: string | null = null
   for (const item of targets) {
     if (item.part === 'section' || item.carriedBy) continue
     const record = item.part === 'picture' ? content.pictures[item.id] : content.notes[item.id]
@@ -94,6 +96,10 @@ export function buildMoveChanges(
     const into = sectionAt(boxes, { ...item, x: item.x + dx, y: item.y + dy })
     if ((into ?? undefined) !== record.sectionId) {
       changes.push({ op: 'set', value: { part: item.part, id: item.id, key: 'sectionId' }, to: into ?? undefined })
+      if (into) {
+        top = top === null ? nextStackOrder(content) : boardOrderBetween(top, null)
+        changes.push({ op: 'set', value: { part: item.part, id: item.id, key: 'order' }, to: top })
+      }
     }
   }
   return changes

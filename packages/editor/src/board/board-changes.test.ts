@@ -11,7 +11,7 @@ import {
   buildMoveToPageChanges,
   movableTargets,
 } from './board-changes.ts'
-import { commentPlace, connectableWorldBoxes, itemsOnPage } from './board-layout.ts'
+import { commentPlace, connectableWorldBoxes, itemsOnPage, stackOf } from './board-layout.ts'
 
 /** Section s1 at (0, 0) 600×400 holding picture a; picture b and note n outside it, to its right. */
 function board(): BoardContent {
@@ -52,6 +52,15 @@ describe('buildMoveChanges', () => {
   it('puts a picture dropped with its centre inside a section into it', () => {
     const next = applied(board(), buildMoveChanges(board(), ['b'], -700, 0))
     expect(next.pictures.b).toMatchObject({ x: 100, sectionId: 's1' })
+  })
+
+  it('stacks a picture dropped into a section over everything there', () => {
+    const content = board()
+    if (content.pictures.b) content.pictures.b.order = 'Zz'
+    if (content.notes.n) content.notes.n.order = 'a5'
+    const next = applied(content, buildMoveChanges(content, ['b'], -800, 0))
+    const ordered = stackOf(itemsOnPage(next, 'p1')).map((item) => item.id)
+    expect(ordered.at(-1)).toBe('b')
   })
 
   it('takes a picture dragged out of its section out of it', () => {

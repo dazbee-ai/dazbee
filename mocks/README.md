@@ -171,6 +171,46 @@ Board.
 2. Pages opens a card under a Pages pill beside the breadcrumb: the pages with their counts, then the sections on this page.
 3. With several takes picked, the take actions bar becomes the selection bar: the count, Group in section, Move to page, Star, Delete.
 
+### One item picked
+
+- [Board, a note picked, light](04-board/board-note-picked-light.png) ([HTML](04-board/board-note-picked-light.html))
+- [Board, a note picked, dark](04-board/board-note-picked-dark.png) ([HTML](04-board/board-note-picked-dark.html))
+- [Board, a section picked, light](04-board/board-section-picked-light.png) ([HTML](04-board/board-section-picked-light.html))
+- [Board, a section picked, dark](04-board/board-section-picked-dark.png) ([HTML](04-board/board-section-picked-dark.html))
+- [Board, a connector picked, light](04-board/board-connector-picked-light.png) ([HTML](04-board/board-connector-picked-light.html))
+- [Board, a connector picked, dark](04-board/board-connector-picked-dark.png) ([HTML](04-board/board-connector-picked-dark.html))
+- [Board, a reference picture picked, light](04-board/board-ref-picked-light.png) ([HTML](04-board/board-ref-picked-light.html))
+- [Board, a reference picture picked, dark](04-board/board-ref-picked-dark.png) ([HTML](04-board/board-ref-picked-dark.html))
+
+**One item picked: choices I made that the brief didn't cover**
+
+1. Picking one item shows one bar, in the take actions bar's style, under the item and lined up with its start; when that would run off the canvas it lines up with the item's end.
+2. Each bar has only what the item can do. A note stores only text, a section only its title, a connector only its two ends.
+3. Note: Edit, Group in section, Move to page, Delete. The note gets a blue outline.
+4. Section: Rename, Move to page, Delete. The section's card gets a blue border and its name turns blue; the name stays plain text with the # icon, no pill.
+5. Connector: Delete. The line, its arrowhead and both end dots turn blue.
+6. Reference picture: Group in section, Move to page, Download, Delete. It gets the take's blue frame and its name turns blue.
+7. The New round prompt hides while anything is picked.
+8. Where the bar would cover the next section's name, that section sits a little lower.
+9. No live cursors are drawn; who's here shows only as the avatars, top right.
+
+### Zoom
+
+- [Board, zoomed out to 25%, light](04-board/board-zoom-out-light.png) ([HTML](04-board/board-zoom-out-light.html))
+- [Board, zoomed out to 25%, dark](04-board/board-zoom-out-dark.png) ([HTML](04-board/board-zoom-out-dark.html))
+- [Board, zoomed in to 200%, light](04-board/board-zoom-in-light.png) ([HTML](04-board/board-zoom-in-light.html))
+- [Board, zoomed in to 200%, dark](04-board/board-zoom-in-dark.png) ([HTML](04-board/board-zoom-in-dark.html))
+
+**Zoom: choices I made that the brief didn't cover**
+
+1. Everything on the board is drawn as board content and scales with the zoom, as in FigJam.
+2. Section names are 14 px at 100% and stay between 11 and 20 px on screen. At 25% they sit at 11 px; at 200% they stop at 20 px.
+3. A picked take's label (its size, above it) is 12 px at 100% and stays between 10 and 16 px on screen; at 200% it stops at 16 px, in blue, as plain text.
+4. Take names, ages, the round's brief and note text scale freely. Under about 4 px on screen they are drawn as faint grey bars as long as the text, never hidden.
+5. At 25% the whole board fits: nine sections and the notes. Badges, chips, Try again and the waiting dots are left off takes this small; the comment pin keeps its size.
+6. At 200% the view is on the Sizes section with Square picked: name 28 px, age 26 px, and the take actions bar under its name.
+7. The zoom control reads 25% and 200%.
+
 ### Refine
 
 - [Refine a take, light](04-board/refine-light.png) ([HTML](04-board/refine-light.html))

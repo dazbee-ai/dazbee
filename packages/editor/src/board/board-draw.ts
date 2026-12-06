@@ -8,7 +8,13 @@ import { type Camera, toScreen, type Viewport } from '../canvas/camera.ts'
 import { connectorMeshes } from '../canvas/connector-mesh.ts'
 import { type ConnectorCurve, connectorCurve } from '../canvas/connectors.ts'
 import type { GestureMode } from './board-gestures.ts'
-import { boardConnectorsShown, connectableWorldBoxes, itemsOnPage, sectionBoxes } from './board-layout.ts'
+import {
+  boardConnectorsShown,
+  connectableWorldBoxes,
+  DEFAULT_NOTE_SIZE,
+  itemsOnPage,
+  sectionBoxes,
+} from './board-layout.ts'
 
 export interface BoardDrawDeps {
   ck: CanvasKit
@@ -319,7 +325,8 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
 
     // 5. Sticky notes (cards rendered on WebGL; text rendered crisply in thin DOM overlay)
     for (const [id, note] of page.notes) {
-      const r = NOTE_RADIUS / Math.max(camera.zoom, 0.4)
+      // The corners scale with the note, as its words do, so a note keeps its shape at every zoom.
+      const r = (NOTE_RADIUS * note.width) / DEFAULT_NOTE_SIZE.width
       const rr = ck.RRectXY(ck.XYWHRect(note.x, note.y, note.width, note.height), r, r)
       fillPaint.setColor(noteBg)
       c.drawRRect(rr, fillPaint)

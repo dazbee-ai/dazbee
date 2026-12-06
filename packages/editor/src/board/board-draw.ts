@@ -5,7 +5,6 @@ import type { Canvas, CanvasKit, Color, GrDirectContext, Image as CkImage, Surfa
 import type { BoardContent, BoardPageId, Rect } from '@dazbee/schema'
 
 import { type Camera, toScreen, type Viewport } from '../canvas/camera.ts'
-import { connectorMeshes } from '../canvas/connector-mesh.ts'
 import { type ConnectorCurve, connectorCurve } from '../canvas/connectors.ts'
 import type { GestureMode } from './board-gestures.ts'
 import {
@@ -15,6 +14,7 @@ import {
   itemsOnPage,
   sectionBoxes,
 } from './board-layout.ts'
+import { drawConnectors } from './draw/connectors.ts'
 
 export interface BoardDrawDeps {
   ck: CanvasKit
@@ -139,28 +139,6 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
     surface = ck.MakeOnScreenGLSurface(gl, pw, ph, ck.ColorSpace.SRGB)
   }
 
-  function drawConnectors(c: Canvas, curves: readonly ConnectorCurve[], colour: Color, width: number, dpr: number) {
-    if (curves.length === 0) return
-    const meshes = connectorMeshes(curves, width, 1 / Math.max(1, dpr))
-    for (const mesh of meshes) {
-      if (mesh.indices.length === 0) continue
-      const cols = new Float32Array(mesh.alphas.length * 4)
-      for (let i = 0; i < mesh.alphas.length; i += 1) {
-        const a = mesh.alphas[i] ?? 1
-        cols[i * 4] = colour[0] ?? 0
-        cols[i * 4 + 1] = colour[1] ?? 0
-        cols[i * 4 + 2] = colour[2] ?? 0
-        cols[i * 4 + 3] = (colour[3] ?? 1) * a
-      }
-      const verts = ck.MakeVertices(ck.VertexMode.Triangles, mesh.positions, null, cols, mesh.indices, false)
-      try {
-        c.drawVertices(verts, ck.BlendMode.Dst, vertexPaint)
-      } finally {
-        verts.delete()
-      }
-    }
-  }
-
   function paint(input: BoardPaintInput): boolean {
     if (!surface || destroyed) return false
     const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, gesture } = input
@@ -243,8 +221,8 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
       if (selectedIds.has(conn.id)) pickedCurves.push(conn.curve)
       else restingCurves.push(conn.curve)
     }
-    drawConnectors(c, restingCurves, connectorCol, 1.5, dpr)
-    drawConnectors(c, pickedCurves, accent, 2.25, dpr)
+    drawConnectors(ck, c, vertexPaint, restingCurves, connectorCol, 1.5, dpr)
+    drawConnectors(ck, c, vertexPaint, pickedCurves, accent, 2.25, dpr)
 
     // In-progress connector drag preview
     if (gesture.kind === 'connect') {
@@ -264,7 +242,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, onNeedsRedraw }: Boar
           width: 8,
           height: 8,
         }
-        drawConnectors(c, [connectorCurve(fromScreen, cursorBox)], accent, 2, dpr)
+        drawConnectors(ck, c, vertexPaint, [connectorCurve(fromScreen, cursorBox)], accent, 2, dpr)
       }
     }
 

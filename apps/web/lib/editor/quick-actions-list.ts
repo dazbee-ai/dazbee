@@ -3,7 +3,7 @@
 // something typed, the matches in one list without a heading, best first.
 import { SHORTCUT_GROUPS, type ShortcutAction, type ShortcutGroup, SHORTCUTS } from '@dazbee/editor'
 
-import { fold, searchActions } from './action-search.ts'
+import { fold, searchActions } from '@/lib/action-search.ts'
 
 /** A part of the list: Recent or a group of the shortcuts list, or, with something typed, every match unheaded. */
 export interface ActionSection {

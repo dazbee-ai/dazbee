@@ -200,6 +200,11 @@ describe('notTheBoards', () => {
     expect(notTheBoards(key, page(true))).toBe(true)
   })
 
+  it('leaves the keys typed into a note to the note', () => {
+    const noteField = { hasAttribute: (name: string) => name === 'data-stage-keys' }
+    expect(notTheBoards({ ...key, target: noteField as unknown as EventTarget }, page(false))).toBe(true)
+  })
+
   it('leaves a copy to the browser while text is highlighted on the page', () => {
     expect(notTheBoards(key, page(false, 'a reply'), { clipboard: true })).toBe(true)
     expect(notTheBoards(key, page(false, 'a reply'))).toBe(false)

@@ -27,7 +27,7 @@ import {
   pictureAsPng,
 } from '@dazbee/editor/board'
 import { toWorld } from '@dazbee/editor/camera'
-import { inField } from '@dazbee/editor/dom-input'
+import { inField, isStageField } from '@dazbee/editor/dom-input'
 import { NUDGES, type ShortcutAction } from '@dazbee/editor/shortcuts'
 import {
   BOARD_CLIPBOARD_TYPE,
@@ -95,7 +95,7 @@ let kept: BoardClipboard | null = null
 
 /**
  * Whether a key or a clipboard event is not the Board's: something heard it first and kept it, it
- * was pressed in a field, or a dialog, popover or menu is open, which keeps the keys while it is. A
+ * was pressed in a field or in a note being typed in, or a dialog, popover or menu is open, which keeps the keys while it is. A
  * copy or a cut (`clipboard`) is also the browser's while text is highlighted on the page, as in a
  * comment's thread; the canvas holds no text.
  */
@@ -104,7 +104,13 @@ export function notTheBoards(
   page: Pick<Document, 'querySelector' | 'getSelection'>,
   { clipboard = false }: { clipboard?: boolean } = {},
 ): boolean {
-  if (event.defaultPrevented || inField(event.target) || page.querySelector(ELSEWHERE) !== null) return true
+  if (
+    event.defaultPrevented ||
+    inField(event.target) ||
+    isStageField(event.target) ||
+    page.querySelector(ELSEWHERE) !== null
+  )
+    return true
   return clipboard && (page.getSelection()?.toString().trim() ?? '') !== ''
 }
 

@@ -1,45 +1,44 @@
 'use client'
 
-// Project hub page (`mocks/03-project-page`): breadcrumb, header with Share + overflow actions
-// (Rename, Archive/Unarchive, Delete), hero Board preview, inline-editable Brief card, Reference
-// pictures grid with `+ Add`, and the project's Designs + movable Drafts shelf.
+// The project page (`mocks/03-projects` project): the breadcrumb, the project's name with its counts,
+// Share (copy link) and ⋯ (Rename, Archive or Unarchive, Delete); the board's mini view beside the
+// brief and reference pictures; then the project's designs. Every change saves through the projects
+// route.
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { type FormEvent, useRef, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 
-import { type OpenedBoard, ProjectSummary } from '@dazbee/schema'
+import { ProjectSummary, type UpdateProject } from '@dazbee/schema'
 
 import { Button } from '@/components/ui/button.tsx'
+import { Field } from '@/components/ui/field.tsx'
 import {
   ArchiveIcon,
   CheckIcon,
   DotsThreeIcon,
   PencilSimpleIcon,
-  PlusIcon,
-  ShareFatIcon,
-  TextLinesIcon,
   TrashIcon,
-  XIcon,
+  UploadSimpleIcon,
 } from '@/components/ui/icons.tsx'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
 import { brandPath, projectPath, projectsPath, readJson } from '@/lib/brand-routes.ts'
+import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, designCount, format } from '@/lib/i18n/index.ts'
-import { formatRelativeTime } from '@/lib/relative-time.ts'
-import { sendAsset } from '@/lib/upload-asset.ts'
 
+import type { BoardMiniView } from './board-mini-view.ts'
 import { ProjectBoardHero } from './project-board-hero.tsx'
+import { ProjectBrief } from './project-brief.tsx'
 import { type ProjectDesignCard, ProjectDesignsSection } from './project-designs-section.tsx'
 
 export type { ProjectDesignCard }
-
-const MAX_REFS = 20
 
 export function ProjectView({
   workspaceId,
   brandId,
   initialProject,
-  board,
+  boardView,
   initialDesigns,
   initialDrafts,
   canEdit,
@@ -47,7 +46,8 @@ export function ProjectView({
   workspaceId: string
   brandId: string
   initialProject: ProjectSummary
-  board: OpenedBoard | null
+  /** The board's first page as a mini view, or null when the project has no board or it is empty. */
+  boardView: BoardMiniView | null
   initialDesigns: ProjectDesignCard[]
   initialDrafts: ProjectDesignCard[]
   canEdit: boolean
@@ -57,24 +57,18 @@ export function ProjectView({
   const p = t.projects
   const h = p.hub
   const router = useRouter()
-  const refInput = useRef<HTMLInputElement>(null)
 
   const [project, setProject] = useState(initialProject)
   const [designs, setDesigns] = useState(initialDesigns)
   const [drafts, setDrafts] = useState(initialDrafts)
-
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [nameDraft, setNameDraft] = useState(project.name)
-  const [editingBrief, setEditingBrief] = useState(false)
-  const [briefDraft, setBriefDraft] = useState(project.brief)
-  const [savingBrief, setSavingBrief] = useState(false)
-  const [uploadingRef, setUploadingRef] = useState(false)
   const [copied, setCopied] = useState(false)
   const [movingId, setMovingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  const patchProject = async (patch: Record<string, unknown>) => {
+  const saveProject = async (patch: UpdateProject) => {
     setActionError(null)
     const response = await fetch(projectPath(workspaceId, brandId, project.id, 'data'), {
       method: 'PATCH',
@@ -87,7 +81,7 @@ export function ProjectView({
     return updated
   }
 
-  const handleRenameSubmit = async (event: FormEvent) => {
+  const rename = async (event: FormEvent) => {
     event.preventDefault()
     const trimmed = nameDraft.trim()
     if (!trimmed || trimmed === project.name) {
@@ -96,39 +90,20 @@ export function ProjectView({
       return
     }
     try {
-      await patchProject({ name: trimmed })
+      await saveProject({ name: trimmed })
       setRenaming(false)
     } catch {
       setActionError(h.saveFailed)
     }
   }
 
-  const handleSaveBrief = async () => {
-    setSavingBrief(true)
-    try {
-      await patchProject({ brief: briefDraft.trim() })
-      setEditingBrief(false)
-    } catch {
-      setActionError(h.saveFailed)
-    } finally {
-      setSavingBrief(false)
-    }
-  }
+  const toggleArchive = () =>
+    saveProject({ archived: project.archivedAt === null }).catch(() => setActionError(h.saveFailed))
 
-  const handleToggleArchive = async () => {
-    try {
-      await patchProject({ archived: project.archivedAt === null })
-    } catch {
-      setActionError(h.saveFailed)
-    }
-  }
-
-  const handleDeleteProject = async () => {
+  const deleteProject = async () => {
     if (!window.confirm(format(h.deleteConfirm, { name: project.name }))) return
     try {
-      const response = await fetch(projectPath(workspaceId, brandId, project.id, 'data'), {
-        method: 'DELETE',
-      })
+      const response = await fetch(projectPath(workspaceId, brandId, project.id, 'data'), { method: 'DELETE' })
       if (!response.ok) throw new Error('delete failed')
       router.push(projectsPath(workspaceId, brandId))
       router.refresh()
@@ -137,49 +112,17 @@ export function ProjectView({
     }
   }
 
-  const handleAddRefs = async (files: FileList | null) => {
-    if (!files || files.length === 0) return
-    setUploadingRef(true)
-    setActionError(null)
-    try {
-      const remaining = Math.max(0, MAX_REFS - project.attachmentAssetIds.length)
-      const added: string[] = []
-      for (const file of [...files].slice(0, remaining)) {
-        const asset = await sendAsset(workspaceId, brandId, file, () => {})
-        added.push(asset.id)
-      }
-      if (added.length > 0) {
-        await patchProject({ attachmentAssetIds: [...project.attachmentAssetIds, ...added] })
-      }
-    } catch {
-      setActionError(p.dialog.uploadFailed)
-    } finally {
-      setUploadingRef(false)
-      if (refInput.current) refInput.current.value = ''
-    }
-  }
-
-  const handleRemoveRef = async (assetId: string) => {
-    try {
-      await patchProject({
-        attachmentAssetIds: project.attachmentAssetIds.filter((id) => id !== assetId),
-      })
-    } catch {
-      setActionError(h.saveFailed)
-    }
-  }
-
-  const handleShare = async () => {
+  const share = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1800)
     } catch {
-      // Clipboard may be unavailable in insecure contexts.
+      // The clipboard is out of reach outside a secure page; the address bar still holds the link.
     }
   }
 
-  const handleMoveDraftIn = async (draft: ProjectDesignCard) => {
+  const moveDraftIn = async (draft: ProjectDesignCard) => {
     setMovingId(draft.id)
     setActionError(null)
     try {
@@ -201,276 +144,135 @@ export function ProjectView({
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-3">
-        <nav aria-label={h.breadcrumb} className="flex items-center gap-2 text-small text-muted">
-          <Link href={projectsPath(workspaceId, brandId)} className="transition-colors hover:text-text">
-            {h.breadcrumb}
-          </Link>
-          <span aria-hidden className="text-subtle">
-            /
-          </span>
-          <span className="truncate font-medium text-text">{project.name}</span>
-        </nav>
+    <div className="flex flex-col">
+      <nav aria-label={h.breadcrumb} className="flex h-5 items-center gap-1.5 text-ctl-sm text-muted">
+        <Link
+          href={projectsPath(workspaceId, brandId)}
+          className={cn('rounded-sm transition-colors duration-[var(--chrome-fast)] hovered:text-text', FOCUS_RING)}
+        >
+          {h.breadcrumb}
+        </Link>
+        <span aria-hidden>/</span>
+        <span aria-current="page" className="truncate font-medium text-text">
+          {project.name}
+        </span>
+      </nav>
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            {renaming ? (
-              <form onSubmit={handleRenameSubmit} className="flex flex-wrap items-center gap-2">
-                <input
-                  id="project-rename-input"
-                  name="project-rename"
-                  type="text"
-                  maxLength={120}
-                  value={nameDraft}
-                  onChange={(event) => setNameDraft(event.target.value)}
-                  autoFocus
-                  className="h-11 w-full max-w-md rounded-[0.625rem] border border-accent bg-surface px-3 text-[1.5rem] font-semibold text-text focus:outline-none"
-                />
-                <Button type="submit" variant="primary" size="md" className="rounded-full">
-                  {h.save}
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="md"
-                  className="rounded-full"
-                  onClick={() => {
-                    setRenaming(false)
-                    setNameDraft(project.name)
-                  }}
-                >
-                  {h.cancel}
-                </Button>
-              </form>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <h1
-                  className="font-display text-[1.625rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2rem] sm:leading-[2.375rem]"
-                  style={{ fontStretch: '96%' }}
-                >
-                  {project.name}
-                </h1>
-                {project.archivedAt && (
-                  <span className="rounded-full border border-line-strong bg-surface px-2.5 py-0.5 font-mono text-[0.6875rem] text-muted">
-                    {h.archivedBadge}
-                  </span>
-                )}
-              </div>
-            )}
-            <p className="mt-1 font-mono text-[0.71875rem] text-muted tabular-nums">
-              {format(h.metaLine, {
-                designs: designCount(locale, t, designs.length),
-                boards: counted(locale, p.boardCount, project.boardId ? 1 : 0),
-                refs: counted(locale, p.referenceCount, project.attachmentAssetIds.length),
-                when: formatRelativeTime(locale, project.updatedAt),
-              })}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => void handleShare()}
-              className="studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent px-3 text-[0.78125rem] font-medium whitespace-nowrap text-text"
-            >
-              {copied ? <CheckIcon size={15} aria-hidden /> : <ShareFatIcon size={15} aria-hidden />}
-              <span>{copied ? h.copied : h.share}</span>
-            </button>
-
-            {canEdit && (
-              <Menu
-                open={menuOpen}
-                onOpenChange={setMenuOpen}
-                label={h.more}
-                place={{ side: 'bottom', align: 'end', sideOffset: 6 }}
-                trigger={
-                  <button
-                    type="button"
-                    aria-label={h.more}
-                    data-testid="project-more-menu"
-                    className="studio-btn grid size-9 cursor-pointer place-items-center rounded-full border border-line bg-bg text-text"
-                  >
-                    <DotsThreeIcon size={16} />
-                  </button>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        {renaming ? (
+          <form onSubmit={rename} className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <Field
+              name="project-name"
+              aria-label={h.rename}
+              maxLength={120}
+              value={nameDraft}
+              onChange={(event) => setNameDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  setRenaming(false)
+                  setNameDraft(project.name)
                 }
+              }}
+              autoFocus
+              className="h-11.5 max-w-xl font-display text-heading-lg font-medium"
+            />
+            <Button type="submit" variant="primary" size="md">
+              {h.save}
+            </Button>
+          </form>
+        ) : (
+          <h1 className="min-w-0 font-display text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-text [font-stretch:96%]">
+            {project.name}
+          </h1>
+        )}
+        {project.archivedAt && !renaming && (
+          <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-micro text-muted">
+            {h.archivedBadge}
+          </span>
+        )}
+        <div className="flex-1" />
+        <Button variant="secondary" size="lg" onClick={() => void share()} className="ps-3.5 pe-3 text-ctl-sm">
+          {copied ? <CheckIcon aria-hidden className="size-4" /> : <UploadSimpleIcon aria-hidden className="size-4" />}
+          <span aria-live="polite">{copied ? h.copied : h.share}</span>
+        </Button>
+        {canEdit && (
+          <Menu
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            label={h.more}
+            place={{ side: 'bottom', align: 'end', sideOffset: 6 }}
+            trigger={
+              <Button
+                variant="secondary"
+                size="icon"
+                aria-label={h.more}
+                data-testid="project-more-menu"
+                className="size-11 bg-bg"
               >
-                <MenuItem
-                  label={h.rename}
-                  onSelect={() => {
-                    setNameDraft(project.name)
-                    setRenaming(true)
-                  }}
-                >
-                  <span className="flex items-center gap-2">
-                    <PencilSimpleIcon size={14} aria-hidden />
-                    <span>{h.rename}</span>
-                  </span>
-                </MenuItem>
-                <MenuItem
-                  label={project.archivedAt ? h.unarchive : h.archive}
-                  onSelect={() => void handleToggleArchive()}
-                >
-                  <span className="flex items-center gap-2">
-                    <ArchiveIcon size={14} aria-hidden />
-                    <span>{project.archivedAt ? h.unarchive : h.archive}</span>
-                  </span>
-                </MenuItem>
-                <MenuDivider />
-                <MenuItem label={h.delete} danger onSelect={() => void handleDeleteProject()}>
-                  <span className="flex items-center gap-2">
-                    <TrashIcon size={14} aria-hidden />
-                    <span>{h.delete}</span>
-                  </span>
-                </MenuItem>
-              </Menu>
-            )}
-          </div>
-        </div>
-
-        {actionError && (
-          <p role="alert" className="text-small text-danger">
-            {actionError}
-          </p>
+                <DotsThreeIcon aria-hidden className="size-4" />
+              </Button>
+            }
+          >
+            <MenuItem
+              label={h.rename}
+              onSelect={() => {
+                setNameDraft(project.name)
+                setRenaming(true)
+              }}
+            >
+              <span className="flex items-center gap-2">
+                <PencilSimpleIcon aria-hidden className="size-3.5" />
+                {h.rename}
+              </span>
+            </MenuItem>
+            <MenuItem label={project.archivedAt ? h.unarchive : h.archive} onSelect={() => void toggleArchive()}>
+              <span className="flex items-center gap-2">
+                <ArchiveIcon aria-hidden className="size-3.5" />
+                {project.archivedAt ? h.unarchive : h.archive}
+              </span>
+            </MenuItem>
+            <MenuDivider />
+            <MenuItem label={h.delete} danger onSelect={() => void deleteProject()}>
+              <span className="flex items-center gap-2">
+                <TrashIcon aria-hidden className="size-3.5" />
+                {h.delete}
+              </span>
+            </MenuItem>
+          </Menu>
         )}
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <p className="mt-1.5 font-mono text-label text-muted tabular-nums">
+        {format(h.metaLine, {
+          designs: designCount(locale, t, designs.length),
+          boards: counted(locale, p.boardCount, project.boardId ? 1 : 0),
+          refs: counted(locale, p.referenceCount, project.attachmentAssetIds.length),
+        })}
+      </p>
+
+      {actionError && (
+        <p role="alert" className="mt-2 text-ctl-sm text-danger">
+          {actionError}
+        </p>
+      )}
+
+      <div className="mt-6.5 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
         <ProjectBoardHero
           workspaceId={workspaceId}
           brandId={brandId}
           projectId={project.id}
-          board={board}
+          boardId={project.boardId}
+          view={boardView}
           canEdit={canEdit}
         />
-
-        <div className="flex flex-col gap-4">
-          <section
-            aria-labelledby="project-brief-heading"
-            className="flex flex-col gap-2.5 rounded-[1.25rem] border border-line-strong bg-bg px-5 py-4.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-text">
-                <TextLinesIcon size={16} aria-hidden />
-                <h2 id="project-brief-heading" className="text-[0.875rem] font-semibold">
-                  {h.brief}
-                </h2>
-              </div>
-              {canEdit && !editingBrief && (
-                <button
-                  type="button"
-                  data-testid="edit-brief-button"
-                  onClick={() => {
-                    setBriefDraft(project.brief)
-                    setEditingBrief(true)
-                  }}
-                  className="cursor-pointer text-[0.8125rem] font-semibold text-text hover:text-accent-text"
-                >
-                  {h.edit}
-                </button>
-              )}
-            </div>
-
-            {editingBrief ? (
-              <div className="flex flex-col gap-2.5">
-                <textarea
-                  id="project-brief-edit"
-                  name="project-brief"
-                  rows={5}
-                  maxLength={8000}
-                  value={briefDraft}
-                  onChange={(event) => setBriefDraft(event.target.value)}
-                  placeholder={h.briefPlaceholder}
-                  autoFocus
-                  className="w-full resize-y rounded-[0.625rem] border border-line-strong bg-bg px-3 py-2 text-small leading-relaxed text-text placeholder:text-subtle focus:border-accent focus:outline-none"
-                />
-                <div className="flex items-center justify-end gap-2">
-                  <Button
-                    variant="ghost"
-                    size="md"
-                    className="rounded-full"
-                    disabled={savingBrief}
-                    onClick={() => setEditingBrief(false)}
-                  >
-                    {h.cancel}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="md"
-                    className="rounded-full"
-                    disabled={savingBrief}
-                    onClick={() => void handleSaveBrief()}
-                  >
-                    {savingBrief ? h.saving : h.save}
-                  </Button>
-                </div>
-              </div>
-            ) : project.brief.trim() ? (
-              <p className="whitespace-pre-wrap text-small leading-relaxed text-text">{project.brief}</p>
-            ) : (
-              <p className="text-small text-muted">{h.noBrief}</p>
-            )}
-          </section>
-
-          <section aria-labelledby="project-refs-heading" className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="project-refs-heading" className="text-small font-semibold text-text">
-                {h.references}
-              </h2>
-              <span className="font-mono text-caption text-muted tabular-nums">
-                {project.attachmentAssetIds.length}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2.5">
-              {project.attachmentAssetIds.map((assetId) => (
-                <div
-                  key={assetId}
-                  className="group relative aspect-square overflow-hidden rounded-[0.625rem] border border-line bg-raised"
-                >
-                  <img
-                    src={brandPath(workspaceId, brandId, 'assets', assetId, 'thumbnail')}
-                    alt=""
-                    loading="lazy"
-                    className="size-full object-cover"
-                  />
-                  {canEdit && (
-                    <button
-                      type="button"
-                      aria-label={h.removeRef}
-                      onClick={() => void handleRemoveRef(assetId)}
-                      className="absolute inset-e-1.5 top-1.5 grid size-6 cursor-pointer place-items-center rounded-full bg-bg/90 text-text opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                    >
-                      <XIcon size={12} />
-                    </button>
-                  )}
-                </div>
-              ))}
-
-              {canEdit && project.attachmentAssetIds.length < MAX_REFS && (
-                <label
-                  htmlFor="project-add-ref"
-                  className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-[0.625rem] border border-dashed border-line-strong bg-surface/40 text-muted transition-colors hover:border-accent hover:text-text"
-                >
-                  <PlusIcon size={16} aria-hidden />
-                  <span className="text-caption font-medium">{uploadingRef ? p.dialog.uploading : h.addRef}</span>
-                  <input
-                    ref={refInput}
-                    id="project-add-ref"
-                    name="project-add-ref"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    multiple
-                    disabled={uploadingRef}
-                    onChange={(event) => void handleAddRefs(event.target.files)}
-                    className="sr-only"
-                  />
-                </label>
-              )}
-            </div>
-
-            {project.attachmentAssetIds.length === 0 && !canEdit && <p className="text-small text-muted">{h.noRefs}</p>}
-          </section>
-        </div>
+        <ProjectBrief
+          workspaceId={workspaceId}
+          brandId={brandId}
+          project={project}
+          canEdit={canEdit}
+          onSave={saveProject}
+          onError={setActionError}
+        />
       </div>
 
       <ProjectDesignsSection
@@ -481,7 +283,7 @@ export function ProjectView({
         drafts={drafts}
         canEdit={canEdit}
         movingId={movingId}
-        onMoveDraftIn={(draft) => void handleMoveDraftIn(draft)}
+        onMoveDraftIn={(draft) => void moveDraftIn(draft)}
       />
     </div>
   )

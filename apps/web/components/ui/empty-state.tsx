@@ -2,7 +2,8 @@
 // what will go there in the theme's colours (never a mascot), a title saying what goes here, one line
 // on how it gets made, then one filled button for the next step and at most one outlined one beside
 // it. Every such place in the app draws it, so they all look alike; a panel draws it tight, with a
-// smaller drawing, smaller words and one quiet button.
+// smaller drawing, smaller words and one quiet button; a wide card draws it as a row, the drawing at
+// the start and the words beside it.
 import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/cn.ts'
@@ -18,6 +19,7 @@ export function EmptyState({
   action,
   secondary,
   tight = false,
+  row = false,
   titleAs = tight ? 'p' : 'h2',
   className,
 }: {
@@ -33,24 +35,18 @@ export function EmptyState({
   titleAs?: 'h1' | 'h2' | 'p'
   /** A panel's layout: less room round it, smaller words, the title a paragraph under the panel's heading. */
   tight?: boolean
+  /** A wide card's layout: the drawing at the start and the words beside it, lined up at their start. */
+  row?: boolean
   className?: string | undefined
 }) {
   const Title = titleAs
-  return (
-    <div
-      data-empty-state={art}
-      data-tight={tight ? '' : undefined}
-      className={cn(
-        'flex min-w-0 flex-col items-center text-center text-balance',
-        tight ? 'gap-1 px-4 py-6' : 'gap-1.5 px-6 py-10',
-        className,
-      )}
-    >
-      <EmptyArt kind={art} className={tight ? 'mb-2' : undefined} />
+  const words = (
+    <>
       <Title
         className={cn(
           'max-w-full font-semibold text-text [overflow-wrap:anywhere]',
-          tight ? 'text-body' : 'mt-3.5 text-xl tracking-[-0.02em]',
+          tight ? 'text-body' : 'text-xl tracking-[-0.02em]',
+          !tight && !row && 'mt-3.5',
         )}
       >
         {title}
@@ -66,11 +62,42 @@ export function EmptyState({
         </p>
       )}
       {(action || secondary) && (
-        <div className={cn('flex flex-wrap items-center justify-center gap-2.5', tight ? 'mt-2' : 'mt-3.5')}>
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-2.5',
+            row ? 'justify-start' : 'justify-center',
+            tight ? 'mt-2' : 'mt-3.5',
+          )}
+        >
           {action}
           {secondary}
         </div>
       )}
+    </>
+  )
+  if (row)
+    return (
+      <div
+        data-empty-state={art}
+        data-row=""
+        className={cn('flex min-w-0 items-center gap-10 p-7 text-start max-md:flex-col max-md:text-center', className)}
+      >
+        <EmptyArt kind={art} />
+        <div className="flex min-w-0 flex-col gap-1.5">{words}</div>
+      </div>
+    )
+  return (
+    <div
+      data-empty-state={art}
+      data-tight={tight ? '' : undefined}
+      className={cn(
+        'flex min-w-0 flex-col items-center text-center text-balance',
+        tight ? 'gap-1 px-4 py-6' : 'gap-1.5 px-6 py-10',
+        className,
+      )}
+    >
+      <EmptyArt kind={art} className={tight ? 'mb-2' : undefined} />
+      {words}
     </div>
   )
 }

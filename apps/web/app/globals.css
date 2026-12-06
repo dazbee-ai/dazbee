@@ -407,6 +407,35 @@ body {
   transform-origin: top center;
   animation: modal-in var(--enter) var(--ease-out) backwards;
 }
+/* A dialog that closes sinks back and fades, quicker than it came. */
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+.modal-in[data-state='closed'] {
+  animation: modal-out var(--chrome-fast) var(--ease-out) forwards;
+}
+
+/* What a dialog lays over the page fades in with it and out with it; its end tells the dialog it
+   has gone, under reduced motion too, where it lasts a moment. */
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+.backdrop-in {
+  animation: backdrop-in var(--enter) var(--ease-out) backwards;
+}
+.backdrop-in[data-state='closed'] {
+  animation: backdrop-out var(--chrome-fast) var(--ease-out) forwards;
+}
 
 /* Toasts come up from below with a little bounce (toastin). */
 @keyframes toast-in {

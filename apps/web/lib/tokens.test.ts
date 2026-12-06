@@ -357,3 +357,23 @@ describe('token names', () => {
     expect(sizes.filter((name) => colours.has(name))).toEqual([])
   })
 })
+
+describe('the keyboard focus ring', () => {
+  const rule = globals.slice(globals.indexOf(':focus-visible:not('), globals.indexOf('outline: 2px solid var(--ring)'))
+
+  it('is never drawn on a place to type, which shows focus by its caret and edge', () => {
+    for (const field of ['textarea', '[contenteditable]', 'input:not(']) expect(rule).toContain(field)
+  })
+
+  it('sits in the base layer, so a control’s own outline utility wins over it', () => {
+    expect(globals.slice(0, globals.indexOf(':focus-visible:not(')).trimEnd().endsWith('@layer base {')).toBe(true)
+  })
+})
+
+describe('a hidden file picker', () => {
+  it('rings what shows in its place when reached by keyboard', () => {
+    expect(globals).toMatch(
+      /label:has\(> input\[type='file'\]\.sr-only:focus-visible\)\s*\{\s*outline: 2px solid var\(--ring\)/,
+    )
+  })
+})

@@ -46,7 +46,7 @@ export async function LibraryFrame({
   words: BrandWords
   workspaceId: string
   /** The brand whose pages these are; none on workspace-level pages (Brands, Settings). */
-  brandId?: string
+  brandId?: string | undefined
   children: ReactNode
 }) {
   const [jar, me, workspace, brands, access, usage, projects] = await Promise.all([

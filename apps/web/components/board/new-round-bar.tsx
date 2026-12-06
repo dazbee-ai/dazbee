@@ -177,6 +177,7 @@ export function NewRoundBar({
           id="board-new-round-files"
           name="new-round-files"
           type="file"
+          tabIndex={-1}
           accept={IMAGE_ACCEPT}
           multiple
           onChange={(event) => void handleFiles(event.target.files)}

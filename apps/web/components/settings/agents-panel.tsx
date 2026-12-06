@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 
 import type { AgentAccessSummary, BrandSummary } from '@dazbee/schema'
 
-import { endAgentAccess } from '@/app/w/[workspaceId]/(workspace)/settings/actions.ts'
+import { endAgentAccess } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'

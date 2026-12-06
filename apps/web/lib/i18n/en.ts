@@ -109,8 +109,6 @@ export const en = {
       line: 'Add its colours, fonts and logo. Designs that use them follow along.',
       action: 'Edit kit',
     },
-    /** Over the brand home once, right after the brand is made. */
-    made: { title: '{brand} is ready', line: 'Start from a template, or write a brief.' },
     useTemplate: 'Use {name}',
     /** A Reviewer's pages, which show the brand's work and nothing that changes it. */
     review: {
@@ -228,6 +226,8 @@ export const en = {
         custom: 'Custom',
       },
       sizeLabel: '{name} {dims}',
+      /** Under the prompt box, as a design tool labels a picked frame: its size in mock px, hugging what it holds. */
+      hugSize: '{w} × {h}, hug',
       printMeta: 'A4',
       mode: {
         label: 'Generation mode',
@@ -245,12 +245,10 @@ export const en = {
       kitLabel: 'Brand kit',
       recents: {
         title: 'Recents',
-        emptyLead: 'Nothing yet. What you make for {brand} shows up here.',
         all: 'All',
         designs: 'Designs',
         boards: 'Boards',
         drafts: 'Drafts',
-        seeAllDesigns: 'See all designs',
         searchPlaceholder: 'Search recents…',
         searchAria: 'Search recents',
         designMeta: 'Design, {when}',
@@ -258,18 +256,6 @@ export const en = {
         boardMeta: 'Board, {when}',
         emptyFilter: 'Nothing here yet',
         emptyFilterLine: 'Try another filter, or start a new round above.',
-      },
-      emptyCards: {
-        eyebrow: 'Start here',
-        kitTitle: 'Set up the brand kit',
-        kitLine: 'Logo, colours, fonts and voice. Every take and design uses them.',
-        kitAction: 'Open brand kit',
-        projectTitle: 'Start a project',
-        projectLine: 'A brief, reference pictures and a board for one campaign.',
-        projectAction: 'New project',
-        draftTitle: 'Make a quick draft',
-        draftLine: 'No brief needed. Move it into a project later.',
-        draftAction: 'Start a draft',
       },
     },
   },
@@ -2670,6 +2656,8 @@ export const en = {
       tryAgain: 'Try again',
       retrying: 'Retrying…',
       progressTakes: 'Making {total} takes',
+      /** The progress pill right after a round was sent from Home. */
+      progressFromHome: 'Sent from Home. Making {total} takes',
       progressSizes: 'Making {total} sizes',
       progressRefine: 'Refining take',
       progressReady: '{ready} of {total} ready',

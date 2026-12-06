@@ -1,13 +1,11 @@
 'use client'
 
-// Studio Home shell (`mocks/01-home`): full-bleed architectural rulers + dotted studio horizon
-// backdrop, top-end Create from scratch menu, optional `?made=1` celebration banner, cobalt
-// PromptFrame + 8 format slots, unified HomeRecents grid, and NewProjectDialog.
-import { useRef, useState } from 'react'
+// A brand's Home (`mocks/02-home`): the dotted backdrop with its rulers and guides, Create from scratch
+// at the top end, the brief, and Recents once anything is made. A new brand goes straight to the brief.
+import { useState } from 'react'
 
 import type { ProjectSummary, StoredBrandKit } from '@dazbee/schema'
 
-import { BrandMade } from '@/components/brands/brand-made.tsx'
 import { NewProjectDialog } from '@/components/projects/new-project-dialog.tsx'
 import type { BriefSize } from '@/lib/brief.ts'
 
@@ -24,7 +22,6 @@ export function StudioHome({
   kit,
   references,
   recents,
-  justMade,
   startBlank,
 }: {
   workspaceId: string
@@ -34,55 +31,37 @@ export function StudioHome({
   kit: StoredBrandKit | null
   references: HomeReferenceDesign[]
   recents: HomeRecentEntry[]
-  justMade: boolean
   startBlank: (sizeId: BriefSize) => Promise<void>
 }) {
-  const hostRef = useRef<HTMLDivElement>(null)
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
   const [projects, setProjects] = useState(initialProjects)
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(initialProjects[0]?.id ?? null)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
 
-  const focusDraftPrompt = () => {
-    setSelectedProjectId(null)
-    document.getElementById('studio-prompt-words')?.focus()
-  }
-
   return (
-    <div ref={hostRef} className="studio-hero-bg relative min-h-dvh w-full overflow-x-clip">
-      <HomeRulers hostRef={hostRef} />
+    <div ref={setHost} className="studio-hero-bg relative min-h-dvh w-full overflow-x-clip">
+      <HomeRulers host={host} />
 
-      <div className="relative z-[5] mx-auto flex w-full max-w-340 flex-col px-5 pt-6 pb-12 sm:px-7 md:px-8 md:pt-6.5 md:pb-10">
-        {/* Top-end Create from scratch button */}
-        <div className="flex justify-end pb-2">
+      <div className="relative z-[5] mx-auto flex w-full flex-col px-5 pt-6 pb-12 sm:px-7 md:px-10 md:pt-9">
+        <div className="flex justify-end">
           <CreateScratchMenu workspaceId={workspaceId} brandId={brandId} startBlank={startBlank} />
         </div>
 
-        {justMade && (
-          <div className="mb-4">
-            <BrandMade brandName={brandName} />
-          </div>
-        )}
+        <div className="mx-auto mt-2 w-full max-w-278">
+          <PromptFrame
+            workspaceId={workspaceId}
+            brandId={brandId}
+            brandName={brandName}
+            projects={projects}
+            kit={kit}
+            references={references}
+            selectedProjectId={selectedProjectId}
+            onSelectProject={setSelectedProjectId}
+            onRequestNewProject={() => setNewProjectOpen(true)}
+          />
+        </div>
 
-        <PromptFrame
-          workspaceId={workspaceId}
-          brandId={brandId}
-          brandName={brandName}
-          projects={projects}
-          kit={kit}
-          references={references}
-          selectedProjectId={selectedProjectId}
-          onSelectProject={setSelectedProjectId}
-          onRequestNewProject={() => setNewProjectOpen(true)}
-        />
-
-        <HomeRecents
-          workspaceId={workspaceId}
-          brandId={brandId}
-          brandName={brandName}
-          items={recents}
-          onStartProject={() => setNewProjectOpen(true)}
-          onFocusDraftPrompt={focusDraftPrompt}
-        />
+        {recents.length > 0 && <HomeRecents workspaceId={workspaceId} brandId={brandId} items={recents} />}
       </div>
 
       <NewProjectDialog
@@ -90,6 +69,7 @@ export function StudioHome({
         onClose={() => setNewProjectOpen(false)}
         workspaceId={workspaceId}
         brandId={brandId}
+        stay
         onCreated={(created) => {
           setProjects((prev) => [created, ...prev])
           setSelectedProjectId(created.id)

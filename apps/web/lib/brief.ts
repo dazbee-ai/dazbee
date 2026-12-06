@@ -5,8 +5,10 @@ import {
   type AiMode,
   blankDesign,
   type DesignInput,
+  isAiSize,
   type KitPicks,
   MAX_REFERENCES,
+  SIZE_LIMITS,
   SIZE_PRESETS,
   type SizePreset,
   type StartRound,
@@ -19,19 +21,40 @@ export const BRIEF_SIZES = ['feed-square', 'feed-portrait', 'story', 'link-image
 
 export type BriefSize = (typeof BRIEF_SIZES)[number]
 
-/** The 8 proportional format slots shown under the Studio Home prompt frame (all AI-compatible 1:3..3:1). */
+/**
+ * The 8 sizes a Home round can make (all within the AI's 1:3 to 3:1), each with the size of its slot
+ * under the prompt box in mock px: its shape, at most 116 wide and 100 tall.
+ */
 export const STUDIO_FORMATS = [
-  { id: 'social', width: 1080, height: 1350, previewW: 66, previewH: 82 },
-  { id: 'ad', width: 1080, height: 1080, previewW: 82, previewH: 82 },
-  { id: 'video', width: 1920, height: 1080, previewW: 95, previewH: 54 },
-  { id: 'story', width: 1080, height: 1920, previewW: 46, previewH: 82 },
-  { id: 'email', width: 600, height: 900, previewW: 46, previewH: 82 },
-  { id: 'banner', width: 1200, height: 400, previewW: 95, previewH: 32 },
-  { id: 'thumbnail', width: 1280, height: 720, previewW: 95, previewH: 54 },
-  { id: 'print', width: 1240, height: 1754, previewW: 58, previewH: 82 },
+  { id: 'social', width: 1080, height: 1350, previewW: 80, previewH: 100 },
+  { id: 'ad', width: 1080, height: 1080, previewW: 100, previewH: 100 },
+  { id: 'video', width: 1920, height: 1080, previewW: 116, previewH: 65 },
+  { id: 'story', width: 1080, height: 1920, previewW: 56, previewH: 100 },
+  { id: 'email', width: 600, height: 900, previewW: 67, previewH: 100 },
+  { id: 'banner', width: 1200, height: 400, previewW: 116, previewH: 39 },
+  { id: 'thumbnail', width: 1280, height: 720, previewW: 116, previewH: 65 },
+  { id: 'print', width: 1240, height: 1754, previewW: 71, previewH: 100 },
 ] as const
 
 export type StudioFormatId = (typeof STUDIO_FORMATS)[number]['id']
+
+/** A size as the mocks write it: `1080×1350`. */
+export const sizeText = (width: number, height: number) => `${width}×${height}`
+
+/**
+ * The custom size typed as `width` and `height`, or null when it isn't whole numbers of px a round
+ * can make: each side within the size limits, and the shape within the AI's 1:3 to 3:1.
+ */
+export function customAiSize(width: string, height: string): { width: number; height: number } | null {
+  const size = { width: Number(width.trim()), height: Number(height.trim()) }
+  const side = (n: number) => Number.isInteger(n) && n >= SIZE_LIMITS.minSide && n <= SIZE_LIMITS.maxSide
+  return side(size.width) && side(size.height) && isAiSize(size) ? size : null
+}
+
+/** The Home size a design of `width` × `height` is made in, or null when it is none of them. */
+export function studioFormatOf(width: number, height: number): StudioFormatId | null {
+  return STUDIO_FORMATS.find((item) => item.width === width && item.height === height)?.id ?? null
+}
 
 /** Maps a structured API refusal code to the key `refusedWords` translates. */
 export function refusalKey(refusal: AiJobRefusal | null): string {

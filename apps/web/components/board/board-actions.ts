@@ -53,6 +53,12 @@ function pictureSize(asset: Pick<PlacedAsset, 'width' | 'height'>): { width: num
   return { width, height: Math.max(1, Math.min(8192, height)) }
 }
 
+/** Where a placed picture's top-left goes so that its middle sits on `middle`. */
+export function pictureCornerFor(asset: Pick<PlacedAsset, 'width' | 'height'>, middle: Point): Point {
+  const { width, height } = pictureSize(asset)
+  return { x: middle.x - width / 2, y: middle.y - height / 2 }
+}
+
 export function createBoardActions({
   workspaceId,
   brandId,
@@ -370,11 +376,10 @@ export function createBoardActions({
 
     /** Puts a brand asset on the board as a picture centred on `world`, as one undo step. */
     addAssetAt: (asset: PlacedAsset, world: Point) => {
-      if (canEdit)
-        placeAsset(asset, { x: world.x - pictureSize(asset).width / 2, y: world.y - pictureSize(asset).height / 2 })
+      if (canEdit) placeAsset(asset, pictureCornerFor(asset, world))
     },
 
-    /** Uploads picture files and puts each on the board from `startWorld` on, a step down and right each. */
+    /** Uploads picture files and puts each on the board centred on `startWorld`, each next one a step down and right. */
     uploadPicturesAt: async (files: readonly File[], startWorld: Point) => {
       if (files.length === 0 || !canEdit) return
       setToastError(null)
@@ -385,7 +390,8 @@ export function createBoardActions({
           const asset = await sendAsset(workspaceId, brandId, file, () => {})
           if (linkRef.current?.state().access !== 'edit') break
           const name = file.name.replace(/\.[^.]+$/, '').slice(0, 120) || b.items.pictureName
-          placeAsset({ ...asset, name }, { x: startWorld.x + offset, y: startWorld.y + offset })
+          const corner = pictureCornerFor(asset, startWorld)
+          placeAsset({ ...asset, name }, { x: corner.x + offset, y: corner.y + offset })
           offset += 32
         } catch {
           setToastError(b.items.uploadFailed)

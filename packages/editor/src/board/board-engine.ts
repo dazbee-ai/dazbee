@@ -20,7 +20,14 @@ import { loadCanvasKit } from '../vendor.ts'
 import { type BoardShown, createBoardPainter, NOTHING_SHOWN } from './board-draw.ts'
 import { boardFonts } from './board-fonts.ts'
 import { createBoardGestures, type GestureMode, type ResizablePart } from './board-gestures.ts'
-import { type BoardTool, boardWorldBounds, idsOnBoard, itemsOnPage, sectionBoxes } from './board-layout.ts'
+import {
+  type BoardTool,
+  boardWorldBounds,
+  idsOnBoard,
+  itemsOnPage,
+  type NoteKind,
+  sectionBoxes,
+} from './board-layout.ts'
 import { movableTargets } from './board-moves.ts'
 import { type BoardNoteField, boardNoteField } from './board-note-field.ts'
 import { noteFitHeight, noteWords } from './board-text.ts'
@@ -53,7 +60,7 @@ export interface BoardEngineOptions {
   onResizePreview?: (part: ResizablePart, id: string, rect: Rect | null) => void
   onResizeCommit?: (part: ResizablePart, id: string, rect: Rect) => void
   /** Makes a sticky note, or with `text` a text item, at a world point. */
-  onCreateNote?: (world: Point, zoom: number, text: boolean) => void
+  onCreateNote?: (world: Point, zoom: number, kind: NoteKind) => void
   onCreateSection?: (world: Point, selectedIds: readonly string[], zoom: number) => void
   onCreateConnector?: (fromId: string, toId: string) => void
   onCreateComment?: (world: Point) => void
@@ -232,7 +239,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       scheduleDraw()
     },
     onResizeCommit: (part, id, rect) => options.onResizeCommit?.(part, id, rect),
-    onCreateNote: (world, text) => options.onCreateNote?.(world, camera.zoom, text),
+    onCreateNote: (world, kind) => options.onCreateNote?.(world, camera.zoom, kind),
     onCreateSection: (world, ids) => options.onCreateSection?.(world, ids, camera.zoom),
     onCreateConnector: (from, to) => options.onCreateConnector?.(from, to),
     onCreateComment: (world) => options.onCreateComment?.(world),
@@ -526,7 +533,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     },
 
     editNote(noteId: string | null, client?: Point) {
-      if (!noteField || noteId === null) {
+      if (!noteField || noteId === null || content.notes[noteId]?.kind === 'swatch') {
         noteField?.stop()
         return
       }

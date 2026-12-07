@@ -1,14 +1,17 @@
 'use client'
 
-// A picked picture's settings: for a ready AI picture More like this, Refine, Resize, Make editable
-// and its versions; for every picture More, with Star, Download, Group in section, Move to page and
-// Delete.
+// A picked picture's settings. A picture with an AI part (`mood-take-picked`): its versions, More like
+// this, Refine and Resize, Pull colours, a More menu with Copy as PNG, Download, Star, Group in
+// section, Move to page, lock and Delete, and Make editable. Any other picture (`mood-picture-picked`):
+// Pull colours, Replace, Copy as PNG, Download, lock and Delete.
 import * as Popover from '@radix-ui/react-popover'
-import { useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
+import type { BoardAction } from '@dazbee/editor/board'
 import type { BoardPage, BoardPageId, BoardPicture } from '@dazbee/schema'
 
 import {
+  ArrowsClockwiseIcon,
   CaretDownIcon,
   CheckIcon,
   ClockIcon,
@@ -16,8 +19,11 @@ import {
   CornersOutIcon,
   DotsThreeIcon,
   DownloadSimpleIcon,
+  EyedropperIcon,
   FilesIcon,
   FrameCornersIcon,
+  ImageIcon,
+  LockSimpleIcon,
   MagicWandIcon,
   StackIcon,
   StarIcon,
@@ -27,6 +33,18 @@ import { Menu, MenuDivider, MenuItem, MenuSub } from '@/components/ui/menu.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
+
+import { BarButton, BarDivider } from './settings-bar.tsx'
+
+/** A More menu row: its icon and words. */
+function Row({ icon, label }: { icon: ReactNode; label: string }) {
+  return (
+    <span className="flex items-center gap-2">
+      {icon}
+      <span>{label}</span>
+    </span>
+  )
+}
 
 export function PictureSettings({
   workspaceId,
@@ -43,7 +61,9 @@ export function PictureSettings({
   onToggleStar,
   onGroupInSection,
   onMoveToPage,
-  onDelete,
+  onPullColours,
+  onReplace,
+  run,
 }: {
   workspaceId: string
   brandId: string
@@ -59,69 +79,101 @@ export function PictureSettings({
   onToggleStar: (takeId: string) => void
   onGroupInSection: () => void
   onMoveToPage: (targetPageId: BoardPageId) => void
-  onDelete: () => void
+  onPullColours: (pictureId: string) => void
+  onReplace: (pictureId: string, file: File) => void
+  run: (action: BoardAction) => void
 }) {
   const t = useMessages()
   const a = t.board.ai
   const sel = t.board.selection
+  const s = t.board.settings
   const [versionsOpen, setVersionsOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const versions = take.ai?.versions ?? []
-  const hasPicture = Boolean(take.assetId) && (take.ai?.state ?? 'ready') === 'ready'
+  const shown = Boolean(take.assetId) && (take.ai?.state ?? 'ready') === 'ready'
   const activeVersionIdx = versions.findIndex((v) => v.assetId === take.assetId)
   const shownVersionNum = activeVersionIdx >= 0 ? activeVersionIdx + 1 : versions.length
+  const locked = take.locked === true
+  const download = () => {
+    const link = document.createElement('a')
+    link.href = brandPath(workspaceId, brandId, 'assets', take.assetId ?? '')
+    link.download = `${take.name || 'picture'}.png`
+    link.click()
+  }
+  const pull = shown && (
+    <BarButton
+      icon={<EyedropperIcon size={14} aria-hidden />}
+      label={s.pullColours}
+      testId="picture-pull-colours"
+      onClick={() => onPullColours(takeId)}
+    />
+  )
+
+  if (!take.ai)
+    return (
+      <>
+        {pull}
+        <BarButton
+          icon={<ArrowsClockwiseIcon size={14} aria-hidden />}
+          label={s.replace}
+          disabled={locked}
+          testId="picture-replace"
+          onClick={() => fileRef.current?.click()}
+        />
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          hidden
+          name="replace-picture"
+          data-testid="picture-replace-file"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            if (file) onReplace(takeId, file)
+            event.target.value = ''
+          }}
+        />
+        <BarDivider />
+        {shown && (
+          <>
+            <BarButton
+              iconOnly
+              icon={<ImageIcon size={14} aria-hidden />}
+              label={s.copyPng}
+              testId="picture-copy-png"
+              onClick={() => run('copyPng')}
+            />
+            <BarButton
+              iconOnly
+              icon={<DownloadSimpleIcon size={14} aria-hidden />}
+              label={a.download}
+              testId="picture-download"
+              onClick={download}
+            />
+          </>
+        )}
+        <BarButton
+          iconOnly
+          icon={<LockSimpleIcon size={14} aria-hidden />}
+          label={locked ? s.unlock : s.lock}
+          pressed={locked}
+          testId="picture-lock"
+          onClick={() => run('lock')}
+        />
+        <BarButton
+          iconOnly
+          icon={<TrashIcon size={14} aria-hidden />}
+          label={sel.delete}
+          testId="picture-delete"
+          onClick={() => run('delete')}
+        />
+      </>
+    )
 
   return (
     <>
-      {hasPicture && (
-        <>
-          <button
-            type="button"
-            disabled={busy}
-            data-testid="take-action-more-like-this"
-            onClick={() => onMoreLikeThis(takeId)}
-            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[0.78125rem] font-medium whitespace-nowrap text-text disabled:opacity-50"
-          >
-            <CopyIcon size={14} aria-hidden />
-            <span>{a.moreLikeThis}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={busy}
-            data-testid="take-action-refine"
-            onClick={() => onOpenRefine(takeId)}
-            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[0.78125rem] font-medium whitespace-nowrap text-text disabled:opacity-50"
-          >
-            <MagicWandIcon size={14} aria-hidden />
-            <span>{a.refine}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={busy}
-            data-testid="take-action-resize"
-            onClick={() => onOpenResize(takeId)}
-            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[0.78125rem] font-medium whitespace-nowrap text-text disabled:opacity-50"
-          >
-            <CornersOutIcon size={14} aria-hidden />
-            <span>{a.resize}</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={busy}
-            data-testid="take-action-make-editable"
-            onClick={() => onMakeEditable([takeId])}
-            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[0.78125rem] font-medium whitespace-nowrap text-text disabled:opacity-50"
-          >
-            <StackIcon size={14} aria-hidden />
-            <span>{a.makeEditable}</span>
-          </button>
-        </>
-      )}
-
       {versions.length > 1 && (
         <>
           <span aria-hidden className="mx-0.75 h-4.5 w-px bg-line" />
@@ -182,6 +234,34 @@ export function PictureSettings({
         </>
       )}
 
+      {shown && (
+        <>
+          <BarButton
+            icon={<CopyIcon size={14} aria-hidden />}
+            label={a.moreLikeThis}
+            disabled={busy}
+            testId="take-action-more-like-this"
+            onClick={() => onMoreLikeThis(takeId)}
+          />
+          <BarButton
+            icon={<MagicWandIcon size={14} aria-hidden />}
+            label={a.refine}
+            disabled={busy}
+            testId="take-action-refine"
+            onClick={() => onOpenRefine(takeId)}
+          />
+          <BarButton
+            icon={<CornersOutIcon size={14} aria-hidden />}
+            label={a.resize}
+            disabled={busy}
+            testId="take-action-resize"
+            onClick={() => onOpenResize(takeId)}
+          />
+          <BarDivider />
+          {pull}
+        </>
+      )}
+
       <Menu
         open={moreOpen}
         onOpenChange={setMoreOpen}
@@ -198,64 +278,62 @@ export function PictureSettings({
           </button>
         }
       >
-        <MenuItem label={take.starred ? sel.unstar : sel.star} onSelect={() => onToggleStar(takeId)}>
-          <span className="flex items-center gap-2">
-            <StarIcon
-              size={14}
-              weight={take.starred ? 'fill' : 'regular'}
-              aria-hidden
-              className={take.starred ? 'text-accent-text' : 'text-muted'}
-            />
-            <span>{take.starred ? sel.unstar : sel.star}</span>
-          </span>
-        </MenuItem>
-
-        {take.assetId && (
-          <MenuItem
-            label={a.download}
-            onSelect={() => {
-              const link = document.createElement('a')
-              link.href = brandPath(workspaceId, brandId, 'assets', take.assetId ?? '')
-              link.download = `${take.name || 'take'}.png`
-              link.click()
-            }}
-          >
-            <span className="flex items-center gap-2">
-              <DownloadSimpleIcon size={14} aria-hidden className="text-muted" />
-              <span>{a.download}</span>
-            </span>
+        {shown && (
+          <MenuItem label={s.copyPng} onSelect={() => run('copyPng')}>
+            <Row icon={<ImageIcon size={14} aria-hidden className="text-muted" />} label={s.copyPng} />
           </MenuItem>
         )}
-
-        <MenuItem label={sel.groupSection} onSelect={onGroupInSection}>
-          <span className="flex items-center gap-2">
-            <FrameCornersIcon size={14} aria-hidden className="text-muted" />
-            <span>{sel.groupSection}</span>
-          </span>
+        {shown && (
+          <MenuItem label={a.download} onSelect={download}>
+            <Row icon={<DownloadSimpleIcon size={14} aria-hidden className="text-muted" />} label={a.download} />
+          </MenuItem>
+        )}
+        <MenuItem label={take.starred ? sel.unstar : sel.star} onSelect={() => onToggleStar(takeId)}>
+          <Row
+            icon={
+              <StarIcon
+                size={14}
+                weight={take.starred ? 'fill' : 'regular'}
+                aria-hidden
+                className={take.starred ? 'text-accent-text' : 'text-muted'}
+              />
+            }
+            label={take.starred ? sel.unstar : sel.star}
+          />
         </MenuItem>
-
+        <MenuItem label={sel.groupSection} onSelect={onGroupInSection}>
+          <Row icon={<FrameCornersIcon size={14} aria-hidden className="text-muted" />} label={sel.groupSection} />
+        </MenuItem>
         {otherPages.length > 0 && (
           <MenuSub label={sel.moveToPage} testId="take-move-page-sub">
             {otherPages.map((target) => (
               <MenuItem key={target.id} label={target.page.name} onSelect={() => onMoveToPage(target.id)}>
-                <span className="flex items-center gap-2">
-                  <FilesIcon size={13} aria-hidden className="text-muted" />
-                  <span>{target.page.name}</span>
-                </span>
+                <Row icon={<FilesIcon size={13} aria-hidden className="text-muted" />} label={target.page.name} />
               </MenuItem>
             ))}
           </MenuSub>
         )}
-
+        <MenuItem label={locked ? s.unlock : s.lock} onSelect={() => run('lock')}>
+          <Row
+            icon={<LockSimpleIcon size={14} aria-hidden className="text-muted" />}
+            label={locked ? s.unlock : s.lock}
+          />
+        </MenuItem>
         <MenuDivider />
-
-        <MenuItem label={sel.delete} danger onSelect={onDelete}>
-          <span className="flex items-center gap-2">
-            <TrashIcon size={14} aria-hidden />
-            <span>{sel.delete}</span>
-          </span>
+        <MenuItem label={sel.delete} danger onSelect={() => run('delete')}>
+          <Row icon={<TrashIcon size={14} aria-hidden />} label={sel.delete} />
         </MenuItem>
       </Menu>
+
+      {shown && (
+        <BarButton
+          icon={<StackIcon size={14} aria-hidden />}
+          label={a.makeEditable}
+          disabled={busy}
+          testId="take-action-make-editable"
+          onClick={() => onMakeEditable([takeId])}
+        />
+      )}
     </>
   )
 }

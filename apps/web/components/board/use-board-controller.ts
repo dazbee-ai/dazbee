@@ -21,12 +21,11 @@ import {
   buildResizePreview,
   createBoardEngine,
   materializePagesChanges,
+  newNoteRecord,
   nextBoardOrder,
   nextStackOrder,
-  noteSizeAt,
   sectionHolding,
   sectionSizeAt,
-  textSizeAt,
 } from '@dazbee/editor/board'
 import { isControl } from '@dazbee/editor/dom-input'
 import {
@@ -156,6 +155,8 @@ export function useBoardController({
   const [pendingCommentAt, setPendingCommentAt] = useState<Point | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  // The swatch just made, whose bar opens its colour picker.
+  const [freshSwatchId, setFreshSwatchId] = useState<string | null>(null)
   const commandsRef = useRef<BoardCommands | null>(null)
 
   const canEdit = linkState.access === 'edit'
@@ -294,18 +295,12 @@ export function useBoardController({
         const changes = buildResizeChanges(content, part, id, fitted ? { ...rect, height: fitted } : rect)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },
-      onCreateNote: (world, zoom, text) => {
+      onCreateNote: (world, zoom, kind) => {
         const content = linkRef.current?.state().content
         if (!content) return
         const id = crypto.randomUUID()
-        const size = text ? textSizeAt(zoom) : noteSizeAt(zoom)
-        const place = {
-          x: Math.round(world.x - size.width / 2),
-          y: Math.round(world.y - size.height / 2),
-          width: size.width,
-          height: size.height,
-        }
-        const sectionId = sectionHolding(content, pageIdRef.current, place)
+        const record = newNoteRecord(kind, world, zoom, userNameRef.current)
+        const sectionId = sectionHolding(content, pageIdRef.current, record)
         const sent = linkRef.current?.edit([
           ...materializePagesChanges(content),
           {
@@ -313,10 +308,8 @@ export function useBoardController({
             part: 'note',
             id,
             record: {
-              ...place,
+              ...record,
               order: nextStackOrder(content),
-              text: '',
-              ...(text ? { kind: 'text' as const } : { author: userNameRef.current }),
               pageId: pageIdRef.current,
               ...(sectionId ? { sectionId } : {}),
             },
@@ -324,8 +317,9 @@ export function useBoardController({
         ])
         if (sent === null || sent === undefined) return
         engine.setSelected([id])
-        // Typing starts once the press that made the note has ended.
-        requestAnimationFrame(() => engine.editNote(id))
+        // A swatch opens its colour picker; typing starts in a note once the press that made it has ended.
+        if (kind === 'swatch') setFreshSwatchId(id)
+        else requestAnimationFrame(() => engine.editNote(id))
       },
       onCreateSection: (world, selected, zoom) => {
         const content = linkRef.current?.state().content
@@ -496,5 +490,6 @@ export function useBoardController({
     commandsRef,
     shortcutsOpen,
     setShortcutsOpen,
+    freshSwatchId,
   }
 }

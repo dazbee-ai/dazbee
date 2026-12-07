@@ -13,7 +13,7 @@ export {
 export { type BoardAlign, buildAlignChanges, buildDistributeChanges, buildLockChanges } from './board-arrange.ts'
 export { boardClipboardOf, boardClipboardText, buildCutChanges, buildPasteChanges } from './board-clipboard.ts'
 export { pictureAsPng } from './board-png.ts'
-export { buildNoteChanges, type NotePatch } from './board-notes.ts'
+export { buildNoteChanges, NEW_SWATCH_INK, newNoteRecord, type NotePatch } from './board-notes.ts'
 export { buildFitSectionChanges, buildTidyChanges } from './board-tidy.ts'
 export {
   buildCopyChanges,
@@ -25,17 +25,16 @@ export {
 export { type BoardEngine, type BoardEngineSnapshot, createBoardEngine } from './board-engine.ts'
 export {
   type BoardTool,
+  type NoteKind,
   boardWorldBounds,
   hitTestBoard,
   itemsOnPage,
-  noteSizeAt,
   commentAnchor,
   sectionBoxes,
   sectionNameAt,
   sectionHolding,
   sectionNameBox,
   sectionSizeAt,
-  textSizeAt,
 } from './board-layout.ts'
 export {
   type BoardAction,
@@ -45,3 +44,4 @@ export {
   BOARD_TOOL_ACTIONS,
   boardViewAction,
 } from './board-shortcuts.ts'
+export { buildPullColoursChanges, pictureColours } from './pull-colours.ts'

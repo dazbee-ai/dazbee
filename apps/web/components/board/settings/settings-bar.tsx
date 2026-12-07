@@ -111,7 +111,7 @@ export function BarButton({
   icon: ReactNode
   label: string
   onClick: () => void
-  disabled?: boolean
+  disabled?: boolean | undefined
   pressed?: boolean
   testId?: string
   iconOnly?: boolean

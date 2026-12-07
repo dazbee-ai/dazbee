@@ -145,6 +145,7 @@ export function noteFitHeight(
   note: Pick<BoardNote, 'width' | 'author' | 'authorHidden' | 'kind'>,
   wordsHeight: number,
 ): number {
+  if (note.kind === 'swatch') return note.width
   if (note.kind === 'text') return Math.min(NOTE_MOST_HEIGHT, Math.max(1, Math.ceil(wordsHeight)))
   const { fontSize, padding } = noteInk({ width: note.width })
   const author = noteShowsAuthor(note) ? fontSize * NOTE_AUTHOR_SIZE * AUTHOR_LINE + padding : 0

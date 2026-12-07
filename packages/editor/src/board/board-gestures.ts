@@ -14,6 +14,7 @@ import {
   hitTestBoard,
   itemsInMarquee,
   itemsOnPage,
+  type NoteKind,
   type PageItems,
   sectionBoxes,
 } from './board-layout.ts'
@@ -96,7 +97,7 @@ export interface GestureCallbacks {
   /** An item resizing to `rect`; null when the resize ends. */
   onResizePreview(part: ResizablePart, id: string, rect: Rect | null): void
   onResizeCommit(part: ResizablePart, id: string, rect: Rect): void
-  onCreateNote(world: Point, text: boolean): void
+  onCreateNote(world: Point, kind: NoteKind): void
   onCreateSection(world: Point, selectedIds: readonly string[]): void
   onCreateConnector(fromId: string, toId: string): void
   onCreateComment(world: Point): void
@@ -134,8 +135,8 @@ export function createBoardGestures(cb: GestureCallbacks) {
 
     // Tool-specific creation (editors only)
     if (cb.canEdit()) {
-      if (tool === 'note' || tool === 'text') {
-        cb.onCreateNote(world, tool === 'text')
+      if (tool === 'note' || tool === 'text' || tool === 'swatch') {
+        cb.onCreateNote(world, tool)
         cb.setTool('select')
         return
       }

@@ -277,7 +277,9 @@ export function BoardStage({
           onGroupInSection={actions.groupInSection}
           onMoveSelectionToPage={actions.moveSelectionToPage}
           onToggleStar={actions.toggleStar}
-          onDeleteSelection={actions.deleteSelection}
+          onPullColours={(id) => void actions.pullColours(id)}
+          onReplacePicture={(id, file) => void actions.replacePicture(id, file)}
+          freshSwatchId={ctrl.freshSwatchId}
           aiBusy={ai.aiBusy}
           onMoreLikeThis={(id) => void ai.handleMoreLikeThis(id)}
           onOpenRefine={(id) => {

@@ -1,15 +1,32 @@
-// The Board's sticky notes in world units: the note, its words wrapped inside its inset and its
-// author at its foot, all scaling with the camera as one. The note being typed in shows the words as
-// typed, with the selected range, what an input method composes underlined, and the caret.
+// The Board's sticky notes, text items and colour swatches in world units: the note, its words wrapped
+// inside its inset and its author at its foot, all scaling with the camera as one. The note being
+// typed in shows the words as typed, with the selected range, what an input method composes
+// underlined, and the caret.
 import { caretPosition, compositionLines, selectionBoxes } from '@dazbee/renderer'
 import type { BoardNote } from '@dazbee/schema'
 
-import { DEFAULT_NOTE_SIZE } from '../board-layout.ts'
+import { DEFAULT_NOTE_SIZE, SWATCH_SIDE } from '../board-layout.ts'
 import type { NoteTyping } from '../board-note-field.ts'
-import { hexColour, noteAuthorWords, noteFitHeight, noteInk, noteShowsAuthor, noteWords } from '../board-text.ts'
+import { NEW_SWATCH_INK } from '../board-notes.ts'
+import {
+  type BoardWords,
+  FONT_STYLE_FAMILIES,
+  hexColour,
+  noteAuthorWords,
+  noteFitHeight,
+  noteInk,
+  noteShowsAuthor,
+  noteWords,
+} from '../board-text.ts'
 import type { DrawKit } from './kit.ts'
 
 const NOTE_RADIUS = 8
+/** A swatch's corner, its name's and hex code's size and the room above them, at `SWATCH_SIDE`. */
+const SWATCH_RADIUS = 8
+const SWATCH_LABEL = 11
+const SWATCH_LABEL_GAP = 6
+/** The family a swatch's hex code is set in. */
+const SWATCH_HEX_FAMILY = FONT_STYLE_FAMILIES.technical
 /** The caret's width and a composition's underline, in screen pixels. */
 const CARET_WIDTH = 1.5
 /** How strongly the selected range is tinted with the accent colour. */
@@ -25,6 +42,7 @@ export function drawNote(
   typing: NoteTyping | null,
   placeholders: { note: string; text: string },
 ) {
+  if (note.kind === 'swatch') return drawSwatch(kit, note)
   const { ck, c, fill, colours, camera, text } = kit
   const isText = note.kind === 'text'
   const ink = isText && note.ink ? `${note.ink}FF` : hexColour(colours.text)
@@ -79,4 +97,37 @@ export function drawNote(
     }
   }
   c.restore()
+}
+
+/**
+ * Draws one colour swatch, in world units: a square of its colour with a faint edge, and under it its
+ * name, if it has one, and its hex code, all in step with its width.
+ */
+function drawSwatch(kit: DrawKit, swatch: BoardNote) {
+  const { ck, c, fill, stroke, colours, camera, text } = kit
+  const scale = swatch.width / SWATCH_SIDE
+  const r = SWATCH_RADIUS * scale
+  const rr = ck.RRectXY(ck.XYWHRect(swatch.x, swatch.y, swatch.width, swatch.height), r, r)
+  fill.setColor(ck.parseColorString(swatch.ink ?? NEW_SWATCH_INK))
+  c.drawRRect(rr, fill)
+  stroke.setColor(colours.line)
+  stroke.setStrokeWidth(1 / camera.zoom)
+  c.drawRRect(rr, stroke)
+  const size = SWATCH_LABEL * scale
+  let y = swatch.y + swatch.height + SWATCH_LABEL_GAP * scale
+  const lines: BoardWords[] = [
+    ...(swatch.text ? [{ text: swatch.text, size, colour: hexColour(colours.text), weight: 600 }] : []),
+    {
+      text: swatch.ink ?? NEW_SWATCH_INK,
+      size: size * 0.92,
+      colour: hexColour(colours.muted),
+      family: SWATCH_HEX_FAMILY,
+    },
+  ]
+  for (const words of lines) {
+    const laid = text.layout({ ...words, width: swatch.width + 40 * scale, lines: 1 })
+    if (!laid) continue
+    text.draw(c, laid, swatch.x, y)
+    y += laid.height
+  }
 }

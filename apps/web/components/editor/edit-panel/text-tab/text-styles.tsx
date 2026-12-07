@@ -1,19 +1,16 @@
 'use client'
 
-// The text's Bold, Italic, Underline and Strikethrough, as four toggles in a row, each on, off or
-// mixed for the selected texts, or the selected run while one is being edited. Each toggle does what
-// its key does (`editor.perform`), and shows the editor's state for it, read again as font files
-// arrive: Bold sets each family's weight nearest Bold, and is greyed where a family has none.
+// The text's Bold, Italic, Underline and Strikethrough, as four tonal toggles in one compact well,
+// matching the h-9 control rhythm.
 import type { StyleToggle } from '@dazbee/editor'
 
 import { type Target } from '@/components/editor/edit-panel/target.ts'
 import { useFontArrivals } from '@/components/editor/editor-hooks.ts'
-import { BAR_TOGGLE } from '@/components/editor/styles.ts'
 import { TextBIcon, TextItalicIcon, TextStrikethroughIcon, TextUnderlineIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-/** One of the four text styles: whether it is on for the selection, whether it can be set, and setting it. */
 interface TextStyleToggle {
   id: StyleToggle
   on: boolean | 'mixed'
@@ -21,7 +18,6 @@ interface TextStyleToggle {
   onToggle: () => void
 }
 
-/** Each style's icon, drawn bold; the four toggles in order. */
 const ICONS = {
   bold: TextBIcon,
   italic: TextItalicIcon,
@@ -29,7 +25,7 @@ const ICONS = {
   strikethrough: TextStrikethroughIcon,
 }
 
-/** The four toggles, in order. */
+/** The four toggles in one flat tonal segmented well, matching h-9 control rhythm. */
 export function TextStyles({ target }: { target: Target }) {
   useFontArrivals(target.editor)
   const state = target.editor.textStyles()
@@ -41,7 +37,11 @@ export function TextStyles({ target }: { target: Target }) {
   }))
   const t = useMessages()
   return (
-    <div role="group" aria-label={t.editor.bar.textStyle} className="flex gap-1 max-sm:gap-[8px]">
+    <div
+      role="group"
+      aria-label={t.editor.bar.textStyle}
+      className="grid h-9 min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-lg bg-surface p-0.5"
+    >
       {toggles.map(({ id, on: pressed, disabled, onToggle }) => {
         const Icon = ICONS[id]
         return (
@@ -54,9 +54,12 @@ export function TextStyles({ target }: { target: Target }) {
             disabled={disabled}
             onClick={onToggle}
             data-testid={`text-${id}`}
-            className={cn(BAR_TOGGLE, 'max-sm:size-[44px]')}
+            className={cn(
+              'grid h-full min-w-0 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed aria-pressed:bg-accent-soft aria-pressed:text-accent-text hover:aria-pressed:bg-accent-soft disabled:cursor-default disabled:opacity-35',
+              FOCUS_RING,
+            )}
           >
-            <Icon size={16} weight="bold" aria-hidden />
+            <Icon size={15} weight="bold" aria-hidden />
           </button>
         )
       })}

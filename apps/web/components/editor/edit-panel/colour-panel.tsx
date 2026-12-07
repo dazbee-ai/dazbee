@@ -1,15 +1,17 @@
 'use client'
 
-// The Colour panel: the brand kit's and the design's colours, any paint by +, and every fill under
-// its heading Fills; its colour choices are the picked frame's Background panel's too.
+// The Colour / Fill section: a clickable field row showing the active paint swatch, hex or kit
+// colour name (or gradient/image summary), and opacity — opening the floating Solid / Gradient /
+// Image colour picker beside the edit panel (which handles Brand Kit, Design, and Recent colours).
+import * as Popover from '@radix-ui/react-popover'
 import { type ReactNode, useState } from 'react'
 
-import { type Editor, withImage } from '@dazbee/editor'
+import type { Editor } from '@dazbee/editor'
 import {
+  alphaOf,
   boundFillIndex,
   brandRef,
   changeFill,
-  type Design,
   inBrandRoleOrder,
   type Paint,
   paintColour,
@@ -18,30 +20,19 @@ import {
 
 import { kitEntryName } from '@/components/brand-kit/kit-names.ts'
 import { useBrandKit } from '@/components/brand-kit/use-brand-kit.ts'
-import { ImagePickerButton } from '@/components/editor/image-picker.tsx'
-import { assetThumbnail, PaintEditor, PaintRow } from '@/components/editor/paint/paint-stack.tsx'
-import { RecentSwatches, rememberColour, useShownRecent } from '@/components/editor/paint/recent-swatches.tsx'
-import { Swatch } from '@/components/editor/paint/swatch.tsx'
+import { useBesidePanel } from '@/components/editor/beside-panel.ts'
+import { isGradient, PaintEditor, PaintRow, PaintSwatch } from '@/components/editor/paint/paint-stack.tsx'
+import { rememberColour } from '@/components/editor/paint/recent-swatches.tsx'
+import { usePopoverFocus } from '@/components/editor/popover-focus.tsx'
 import { ListBody } from '@/components/editor/reorder-list.tsx'
-import {
-  PANEL_BUTTON,
-  PANEL_PART,
-  PANEL_SWATCH,
-  SWATCH_FACE,
-  SWATCH_ROW,
-  SWATCH_TARGET,
-  SWATCHES,
-} from '@/components/editor/styles.ts'
-import { ImageSquareIcon, PlusIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
+import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
-import { hexOf, holdsColour } from '@/lib/colour.ts'
-import { designColours } from '@/lib/editor/design-colours.ts'
+import { hexOf } from '@/lib/colour.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 
 import { EyedropperButton } from './eyedropper.tsx'
-import { PanelPart } from './fields.tsx'
 import { kindOf, type P, type PanelProps, set, shared, type Target } from './target.ts'
 import { colourTexts, firstTextPaint, pickTextPaint, shownTextPaint } from './text-paint.ts'
 
@@ -50,32 +41,18 @@ export const NEW_FILL: Paint = { type: 'solid', color: '#D9D9D9FF' }
 /** A fill + adds over others: a see-through wash, so what was there still shows through it. */
 export const FILL_ON_TOP: Paint = { type: 'solid', color: '#00000033' }
 
-/** The Colour panel: text's colour for text, else the colour of the fill that shows. */
-export function ColourPanel({ target, design, workspaceId, brandId }: PanelProps) {
+/** The Colour / Fill section: text's colour for text, else the active fill of shapes and boxes. */
+export function ColourPanel({ target, workspaceId, brandId }: PanelProps) {
   const t = useMessages()
   const p = t.editor.props
   return kindOf(target) === 'text' ? (
-    <TextColourPanel
-      target={target}
-      design={design}
-      workspaceId={workspaceId}
-      brandId={brandId}
-      p={p}
-      b={t.editor.bar}
-    />
+    <TextColourPanel target={target} workspaceId={workspaceId} brandId={brandId} p={p} b={t.editor.bar} />
   ) : (
-    <FillColourPanel
-      target={target}
-      design={design}
-      workspaceId={workspaceId}
-      brandId={brandId}
-      p={p}
-      b={t.editor.bar}
-    />
+    <FillColourPanel target={target} workspaceId={workspaceId} brandId={brandId} p={p} b={t.editor.bar} />
   )
 }
 
-/** The fills, under their heading with +: the Colour panel's, and a photo's in its Image switcher tab. */
+/** The extra fills list shown when a layer has 2+ fills. */
 export function FillsCard({
   target,
   workspaceId,
@@ -90,171 +67,201 @@ export function FillsCard({
   b: Messages['editor']['bar']
 }) {
   return (
-    <div className={PANEL_PART} data-testid="fill-card">
-      <FillBody target={target} workspaceId={workspaceId} brandId={brandId} p={p} title={b.colourPanel.fills} />
+    <div className="flex flex-col gap-2 border-t border-line pt-2.5" data-testid="fill-card">
+      <ListBody<Paint>
+        title={b.colourPanel.fills}
+        p={p}
+        target={target}
+        field="fills"
+        fresh={NEW_FILL}
+        onTop={FILL_ON_TOP}
+        topFirst
+        item={p.fill}
+        testId="fill-list"
+        render={(paint, n, change) => (
+          <PaintRow
+            paint={paint}
+            name={format(p.colour, { n })}
+            workspaceId={workspaceId}
+            brandId={brandId}
+            editor={target.editor}
+            p={p}
+            onSet={change}
+          />
+        )}
+      />
     </div>
   )
 }
 
 /**
- * The colours to pick from, simple first: the brand kit's, which `onBrand` binds to (paint without
- * it), and the colours already in the design, with + first, which opens `picker` under them: any
- * colour, gradient or image. While the layers show one image, its thumbnail `currentImage` leads
- * the kit's row as the paint they have now.
+ * The paint summary field row opening the floating colour picker beside the edit panel (which
+ * already provides Brand Kit swatches, Design colours, and Recent colours), paired with the
+ * eyedropper button. Shared by the picked frame's Background section.
  */
 export function ColourChoices({
   editor,
-  design,
   workspaceId,
   brandId,
   p,
   b,
   current,
-  currentImage,
+  activePaint,
   paint,
-  onBrand,
   picker,
 }: {
   editor: Editor
-  design: Design
   workspaceId: string
   brandId: string
   p: P
   b: Messages['editor']['bar']
   current: string | 'mixed' | undefined
-  currentImage?: string | undefined
+  activePaint?: Paint | undefined
   paint: (hex: string) => void
   onBrand?: (token: string, hex: string) => void
   picker: ReactNode
 }) {
-  const [picking, setPicking] = useState(false)
-  const kit = (useBrandKit(workspaceId, brandId)?.colors.length ?? 0) > 0
-  const now = current && current !== 'mixed' ? hexOf(current).toUpperCase() : null
-  const recent = useShownRecent(workspaceId, brandId)
+  const [open, setOpen] = useState(false)
+  const beside = useBesidePanel()
+  const focus = usePopoverFocus()
+  const kit = useBrandKit(workspaceId, brandId)
+  const roles = useMessages().editor.brandKit.brandRoles
+  const kitColors = inBrandRoleOrder('color', kit?.colors ?? [])
+
+  const shownPaint: Paint =
+    activePaint ??
+    (current && current !== 'mixed' ? { type: 'solid', color: current } : { type: 'solid', color: '#1B1E1CFF' })
+  const solidHex = shownPaint.type === 'solid' ? hexOf(shownPaint.color).toUpperCase() : null
+  const matchedKit = solidHex ? kitColors.find((c) => hexOf(c.value).toUpperCase() === solidHex) : undefined
+
+  const label =
+    current === 'mixed'
+      ? p.mixed
+      : shownPaint.type === 'solid'
+        ? matchedKit
+          ? kitEntryName(roles, 'color', matchedKit)
+          : (solidHex?.replace(/^#/, '') ?? '')
+        : isGradient(shownPaint)
+          ? format(b.colourPanel.stopsSummary, {
+              kind: p.paintShort[shownPaint.type],
+              n: shownPaint.stops.length,
+            })
+          : p.paintShort.image
+
+  const opacityPct =
+    current === 'mixed'
+      ? ''
+      : `${Math.round((shownPaint.type === 'solid' ? alphaOf(shownPaint.color) : (shownPaint.opacity ?? 1)) * 100)}%`
+
+  const monoLabel = shownPaint.type === 'solid' && !matchedKit && current !== 'mixed'
+
   return (
-    <>
-      {/* The kit's colours are headed Brand kit; the fixed set offered without them needs no heading of its own. */}
-      {kit ? (
-        <PanelPart id="brand-colours" title={b.colourPanel.brandKit}>
-          <Swatches
-            workspaceId={workspaceId}
-            brandId={brandId}
-            p={p}
-            current={current}
-            currentImage={currentImage}
-            paint={paint}
-            onBrand={onBrand}
-          />
-        </PanelPart>
-      ) : (
-        <div className={PANEL_PART} data-testid="brand-colours">
-          <Swatches
-            workspaceId={workspaceId}
-            brandId={brandId}
-            p={p}
-            current={current}
-            currentImage={currentImage}
-            paint={paint}
-            onBrand={onBrand}
-          />
-        </div>
-      )}
-      <PanelPart id="design-colours" title={b.colourPanel.inDesign}>
-        <div role="group" aria-label={b.colourPanel.inDesign} className={cn(SWATCH_ROW, 'gap-1.5')}>
+    <div className="flex items-center gap-2">
+      <Popover.Root
+        open={open}
+        onOpenChange={(next) => {
+          if (next) beside.measure(focus.button.current)
+          setOpen(next)
+        }}
+      >
+        <Popover.Trigger asChild>
           <button
+            ref={focus.button}
             type="button"
             aria-label={b.colourPanel.pick}
-            title={b.colourPanel.pick}
-            aria-pressed={picking}
             data-testid="colour-pick"
-            onClick={() => setPicking(!picking)}
-            className={cn(SWATCH_TARGET, FOCUS_RING)}
+            className={cn(
+              'flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg border bg-bg px-3 text-small font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong',
+              FOCUS_RING,
+              open ? 'border-accent' : 'border-line',
+            )}
           >
+            {current === 'mixed' ? (
+              <span
+                aria-hidden
+                className="size-4.5 shrink-0 rounded border border-line"
+                style={{ background: 'conic-gradient(var(--bg) 0 50%, var(--surface) 0)' }}
+              />
+            ) : (
+              <PaintSwatch
+                paint={shownPaint}
+                workspaceId={workspaceId}
+                brandId={brandId}
+                className="size-4.5 shrink-0 rounded"
+              />
+            )}
             <span
-              aria-hidden
               className={cn(
-                SWATCH_FACE,
-                PANEL_SWATCH,
-                'grid place-items-center border border-dashed border-line-strong text-muted transition-colors group-hover/swatch:border-accent group-hover/swatch:text-text group-aria-pressed/swatch:border-accent group-aria-pressed/swatch:text-accent-text',
+                'min-w-0 flex-1 truncate text-start',
+                current === 'mixed' && 'text-muted',
+                monoLabel && 'font-mono',
               )}
             >
-              <PlusIcon size={12} weight="bold" />
+              {label}
             </span>
+            {opacityPct && <span className="shrink-0 font-mono text-micro text-muted tabular-nums">{opacityPct}</span>}
           </button>
-          <EyedropperButton
-            editor={editor}
-            onPick={(hex) => {
-              rememberColour(brandId, hex)
-              paint(hex)
-            }}
-            fromKey
-            look="swatch"
-          />
-          {designColours(design).map((hex) => (
-            <Swatch key={hex} color={hex} label={hex} size={PANEL_SWATCH} on={now === hex} onPick={() => paint(hex)} />
-          ))}
-        </div>
-        {picking && (
-          <div className="rounded-[12px] border border-line" data-testid="colour-picker">
-            {picker}
-          </div>
-        )}
-      </PanelPart>
-      {/* The Recent part is hidden while empty. */}
-      {recent.length > 0 && (
-        <PanelPart id="recent-colours" title={b.colourPanel.recent}>
-          <RecentSwatches
-            brandId={brandId}
-            colours={recent}
-            label={b.colourPanel.recent}
-            size={PANEL_SWATCH}
-            gap="gap-1.5"
-            current={now}
-            onPick={paint}
-          />
-        </PanelPart>
-      )}
-    </>
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
+            side={beside.side}
+            align="start"
+            sideOffset={beside.sideOffset}
+            collisionPadding={12}
+            aria-label={b.colourPanel.pick}
+            data-testid="colour-picker"
+            {...focus.content}
+            className={cn(POPOVER, 'w-80 rounded-2xl border border-line-strong bg-bg shadow-none')}
+          >
+            {focus.back}
+            <ViewOnlyFieldset>{picker}</ViewOnlyFieldset>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
+      <div className="shrink-0">
+        <EyedropperButton
+          editor={editor}
+          onPick={(hex) => {
+            rememberColour(brandId, hex)
+            paint(hex)
+          }}
+          fromKey
+        />
+      </div>
+    </div>
   )
 }
 
-/**
- * The Colour panel of text: the kit's and the design's colours, which take a gradient or an image
- * fill off, and + with any colour, a linear, radial or angular gradient or an image fill, for the
- * texts or the selected characters.
- */
 function TextColourPanel({
   target,
-  design,
   workspaceId,
   brandId,
   p,
   b,
 }: {
   target: Target
-  design: Design
   workspaceId: string
   brandId: string
   p: P
   b: Messages['editor']['bar']
 }) {
-  // What the swatches mark: the colour every selected character shows, or the image.
   const shown = shownTextPaint(target)
   const color = shown === 'mixed' ? shown : shown.type === 'solid' ? shown.color : undefined
-  const image = shown !== 'mixed' && shown.type === 'image' ? shown : null
+  const activePaint = shown === 'mixed' ? firstTextPaint(target) : shown
   const paint = (hex: string) => colourTexts(target, hex)
+  const onBrand = (token: string, hex: string) =>
+    target.range ? paint(hex) : target.editor.bindSelection('color', brandRef(token))
   return (
     <ColourChoices
       editor={target.editor}
-      design={design}
       workspaceId={workspaceId}
       brandId={brandId}
       p={p}
       b={b}
       current={color}
-      currentImage={image ? assetThumbnail(workspaceId, brandId, image.assetId) : undefined}
+      activePaint={activePaint}
       paint={paint}
-      onBrand={(token, hex) => (target.range ? paint(hex) : target.editor.bindSelection('color', brandRef(token)))}
+      onBrand={onBrand}
       picker={
         <PaintEditor
           paint={firstTextPaint(target)}
@@ -263,7 +270,7 @@ function TextColourPanel({
           editor={target.editor}
           p={p}
           forText
-          colourName={p.textColour}
+          onBrand={onBrand}
           onSet={(to) => pickTextPaint(target, to)}
         />
       }
@@ -271,26 +278,19 @@ function TextColourPanel({
   )
 }
 
-/**
- * The Colour panel of shapes and boxes: the kit's and the design's colours, which paint the fill
- * that shows, + with any paint for it, Add image for layers without one, then every fill.
- */
 function FillColourPanel({
   target,
-  design,
   workspaceId,
   brandId,
   p,
   b,
 }: {
   target: Target
-  design: Design
   workspaceId: string
   brandId: string
   p: P
   b: Messages['editor']['bar']
 }) {
-  // The fill a colour paints: the topmost solid one that shows.
   const shown = shared(
     target.props.map((pr) => {
       const fills = (pr.fills ?? []) as Paint[]
@@ -303,28 +303,26 @@ function FillColourPanel({
       const fills = (now.fills ?? []) as Paint[]
       return { fills: changeFill(fills, boundFillIndex(fills), paintColour(hex), NEW_FILL) }
     })
-  // The picker edits the topmost fill that shows, whatever its type, so a gradient picked stays the one it shows.
   const pickFill = (to: (now: Paint) => Paint) =>
     set(target, (now) => {
       const fills = (now.fills ?? []) as Paint[]
       return { fills: changeFill(fills, showingFillIndex(fills), to, NEW_FILL) }
     })
-  // A picture goes into layers that have none; one that has a picture changes it with Replace in the Image tab.
-  const pictureless = target.props.every((pr) => !((pr.fills ?? []) as Paint[]).some((f) => f.type === 'image'))
   const firstFills = (target.props[0].fills ?? []) as Paint[]
   const first = firstFills[showingFillIndex(firstFills)] ?? NEW_FILL
+  const onBrand = (token: string) => target.editor.bindSelection('color', brandRef(token))
   return (
-    <>
+    <div className="flex flex-col gap-2">
       <ColourChoices
         editor={target.editor}
-        design={design}
         workspaceId={workspaceId}
         brandId={brandId}
         p={p}
         b={b}
         current={shown}
+        activePaint={first}
         paint={paint}
-        onBrand={(token) => target.editor.bindSelection('color', brandRef(token))}
+        onBrand={onBrand}
         picker={
           <PaintEditor
             paint={first}
@@ -332,130 +330,12 @@ function FillColourPanel({
             brandId={brandId}
             editor={target.editor}
             p={p}
+            onBrand={onBrand}
             onSet={pickFill}
           />
         }
       />
-      {pictureless && (
-        <ImagePickerButton
-          workspaceId={workspaceId}
-          brandId={brandId}
-          title={p.addImageTitle}
-          testId="add-image"
-          className={PANEL_BUTTON}
-          onPick={(asset) => set(target, (now) => ({ fills: withImage((now.fills ?? []) as Paint[], asset.id) }))}
-        >
-          <ImageSquareIcon size={14} aria-hidden className="shrink-0" />
-          <span aria-hidden>{p.addImage}</span>
-        </ImagePickerButton>
-      )}
-      <FillsCard target={target} workspaceId={workspaceId} brandId={brandId} p={p} b={b} />
-    </>
-  )
-}
-
-/**
- * The colours a look card offers: the brand's own, which the layers then follow (change the colour
- * in the kit and they change too), or, with no kit colours, a fixed set painted as it is.
- */
-function Swatches({
-  workspaceId,
-  brandId,
-  p,
-  current,
-  currentImage,
-  paint,
-  onBrand,
-}: {
-  workspaceId: string
-  brandId: string
-  p: P
-  current: string | 'mixed' | undefined
-  currentImage: string | undefined
-  paint: (hex: string) => void
-  onBrand?: ((token: string, hex: string) => void) | undefined
-}) {
-  const kit = useBrandKit(workspaceId, brandId)
-  const roles = useMessages().editor.brandKit.brandRoles
-  const now = current && current !== 'mixed' ? hexOf(current).toUpperCase() : null
-  const colors = inBrandRoleOrder('color', kit?.colors ?? [])
-  // The colour it has now leads the row when the row does not hold it, as in the mock, and so does an image it shows.
-  const offered = colors.length > 0 ? colors.map((c) => c.value) : SWATCHES
-  return (
-    <div role="group" aria-label={colors.length > 0 ? p.brandColours : p.colours} className={cn(SWATCH_ROW, 'gap-1.5')}>
-      {currentImage && (
-        <Swatch
-          color="transparent"
-          picture={currentImage}
-          label={p.currentImage}
-          size={PANEL_SWATCH}
-          on
-          onPick={() => undefined}
-        />
-      )}
-      {now && !holdsColour(offered, now) && (
-        <Swatch
-          color={now}
-          label={format(p.currentColour, { hex: now })}
-          size={PANEL_SWATCH}
-          on
-          onPick={() => undefined}
-        />
-      )}
-      {colors.length > 0
-        ? colors.map((c) => (
-            <Swatch
-              key={c.token}
-              color={hexOf(c.value)}
-              label={kitEntryName(roles, 'color', c)}
-              size={PANEL_SWATCH}
-              on={now === hexOf(c.value).toUpperCase()}
-              onPick={() => (onBrand ? onBrand(c.token, hexOf(c.value)) : paint(hexOf(c.value)))}
-            />
-          ))
-        : SWATCHES.map((hex) => (
-            <Swatch key={hex} color={hex} label={hex} size={PANEL_SWATCH} on={now === hex} onPick={() => paint(hex)} />
-          ))}
+      {firstFills.length > 1 && <FillsCard target={target} workspaceId={workspaceId} brandId={brandId} p={p} b={b} />}
     </div>
-  )
-}
-
-/** The fill list, under a heading with +, each fill with its editor. */
-function FillBody({
-  target,
-  workspaceId,
-  brandId,
-  p,
-  title,
-}: {
-  target: Target
-  workspaceId: string
-  brandId: string
-  p: P
-  title: string
-}) {
-  return (
-    <ListBody<Paint>
-      title={title}
-      p={p}
-      target={target}
-      field="fills"
-      fresh={NEW_FILL}
-      onTop={FILL_ON_TOP}
-      topFirst
-      item={p.fill}
-      testId="fill-list"
-      render={(paint, n, change) => (
-        <PaintRow
-          paint={paint}
-          name={format(p.colour, { n })}
-          workspaceId={workspaceId}
-          brandId={brandId}
-          editor={target.editor}
-          p={p}
-          onSet={change}
-        />
-      )}
-    />
   )
 }

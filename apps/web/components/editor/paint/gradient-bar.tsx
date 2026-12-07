@@ -57,7 +57,7 @@ function colourAt(stops: Stop[], at: number): string {
 /**
  * A gradient's stops on a bar: a click on the bar adds one there in the colour the gradient has,
  * a drag moves one (one undo step), the arrow keys move the focused one, Delete removes it. On a
- * phone each stop takes a touch area round it, and a press where two stops' areas overlap picks the
+ * touch screen each stop takes a touch area round it, and a press where two stops' areas overlap picks the
  * nearer stop.
  */
 export function GradientBar({
@@ -142,10 +142,10 @@ export function GradientBar({
   }
   return (
     // The gradient runs left to right in the design whatever the language, as the stage does. On a
-    // phone the bar's row is a touch area tall, with room at its sides for half of one past each end.
+    // touch screen the bar's row is a touch area tall, with room at its sides for half of one past each end.
     <div
       dir="ltr"
-      className="px-2 max-sm:flex [@media(hover:none)]:flex max-sm:h-[44px] [@media(hover:none)]:h-[44px] max-sm:flex-col [@media(hover:none)]:flex-col max-sm:justify-center [@media(hover:none)]:justify-center max-sm:px-[21px] [@media(hover:none)]:px-[21px]"
+      className="px-2 [@media(hover:none)]:flex [@media(hover:none)]:h-[44px] [@media(hover:none)]:flex-col [@media(hover:none)]:justify-center [@media(hover:none)]:px-[21px]"
     >
       <div
         ref={bar}

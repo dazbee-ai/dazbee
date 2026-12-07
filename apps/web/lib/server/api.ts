@@ -7,11 +7,16 @@ import { cache } from 'react'
 import { z } from 'zod'
 
 import {
+  type AddAssetFromUrl,
+  type AddBundledAsset,
+  type AddStockPhoto,
   ApiError,
   AssetInUse,
   AssetLink,
   AssetSummary,
   AssetUse,
+  type BrandFromWebsite,
+  BrandFromWebsiteAnswer,
   BrandSummary,
   DesignCover,
   DesignSummary,
@@ -24,9 +29,12 @@ import {
   FontUploadTicket,
   type ImageType,
   InvitationToken,
+  LinkCard,
   Me,
   type MemberRole,
   OpenedDesign,
+  ProjectSummary,
+  type ReadLinkCard,
   type SaveBrandKit,
   type SaveTemplate,
   type SaveVersion,
@@ -36,6 +44,8 @@ import {
   SignInLink,
   type SignInRefusal,
   SignInRefused,
+  StockResults,
+  type StockSearch,
   StoredBrandKit,
   SyncToken,
   TemplateSummary,
@@ -44,7 +54,11 @@ import {
   UploadTicket,
   VersionSummary,
   WorkspaceSummary,
+  WorkspaceUsage,
 } from '@dazbee/schema'
+
+/** Per-call overrides for `call`; Route Handlers pass `{ signIn: false }` to answer 401 instead of redirecting. */
+export type CallOptions = { signIn?: boolean }
 
 export class ApiFailure extends Error {
   readonly status: number
@@ -141,7 +155,30 @@ export const getWorkspace = cache((workspaceId: string) => call(WorkspaceSummary
 export const updateWorkspace = (workspaceId: string, patch: UpdateWorkspace) =>
   call(WorkspaceSummary, workspaceRoot(workspaceId), { method: 'PATCH', body: patch })
 
-export const listBrands = (workspaceId: string) => call(BrandSummary.array(), `${workspaceRoot(workspaceId)}/brands`)
+/** Member-facing AI allowance usage percentage for the workspace. */
+export const getWorkspaceUsage = cache((workspaceId: string) =>
+  call(WorkspaceUsage, `${workspaceRoot(workspaceId)}/usage`),
+)
+
+/** Lists projects of a brand filtered by archive state (`'false'` active by default), cached per request. */
+export const listProjects = cache(
+  (workspaceId: string, brandId: string, archived: 'false' | 'true' | 'all' = 'false') =>
+    call(
+      ProjectSummary.array(),
+      `${brandRoot(workspaceId, brandId)}/projects${archived === 'false' ? '' : `?archived=${archived}`}`,
+    ),
+)
+
+export const listBrands = cache((workspaceId: string) =>
+  call(BrandSummary.array(), `${workspaceRoot(workspaceId)}/brands`),
+)
+
+/** Checks whether the signed-in session may access `brandId` in `workspaceId` without redirecting (for Route Handlers). */
+export async function hasBrandAccess(workspaceId: string, brandId: string): Promise<boolean> {
+  const brands = await call(BrandSummary.array(), `${workspaceRoot(workspaceId)}/brands`, undefined, { signIn: false })
+  const want = brandId.toLowerCase()
+  return brands.some((brand) => brand.id.toLowerCase() === want)
+}
 
 /** Adds a brand, with the website it was started from when there was one (#203). */
 export const createBrand = (workspaceId: string, name: string, website?: string | null) =>
@@ -150,13 +187,32 @@ export const createBrand = (workspaceId: string, name: string, website?: string 
     body: website ? { name, website } : { name },
   })
 
-export const listDesigns = (workspaceId: string, brandId: string) =>
-  call(DesignSummary.array(), `${brandRoot(workspaceId, brandId)}/designs`)
+export const listDesigns = (
+  workspaceId: string,
+  brandId: string,
+  filter?: { projectId?: string; drafts?: boolean },
+) => {
+  const query = new URLSearchParams()
+  if (filter?.drafts) query.set('drafts', 'true')
+  else if (filter?.projectId) query.set('projectId', filter.projectId)
+  const suffix = query.size > 0 ? `?${query.toString()}` : ''
+  return call(DesignSummary.array(), `${brandRoot(workspaceId, brandId)}/designs${suffix}`)
+}
 
-export const createDesign = (workspaceId: string, brandId: string, name: string, content?: unknown) =>
+export const createDesign = (
+  workspaceId: string,
+  brandId: string,
+  name: string,
+  content?: unknown,
+  projectId?: string | null,
+) =>
   call(DesignSummary, `${brandRoot(workspaceId, brandId)}/designs`, {
     method: 'POST',
-    body: content === undefined ? { name } : { name, content },
+    body: {
+      name,
+      ...(content !== undefined && { content }),
+      ...(projectId !== undefined && { projectId }),
+    },
   })
 
 /** The brand and design, or null when the API has no such design for this session. */
@@ -299,30 +355,73 @@ export const startFromTemplate = (workspaceId: string, brandId: string, template
   })
 
 /** The brand's assets, newest first; with a query, those whose name or tags match every word of it (#52). */
-export const listAssets = (workspaceId: string, brandId: string, query = '') =>
-  call(
-    AssetSummary.array(),
-    `${brandRoot(workspaceId, brandId)}/assets${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`,
-  )
+/** Optional scope query for listing assets (Brand by default, or Project / Draft / All). */
+export interface ListAssetsQuery {
+  scope?: 'brand' | 'project' | 'draft' | 'all' | undefined
+  projectId?: string | undefined
+  designId?: string | undefined
+  boardId?: string | undefined
+}
 
-/** Uploads an image for the brand under a name: asks, PUTs the bytes to storage when asked to, records it (#52). */
+/** Optional ownership target when uploading an asset; omitted means Brand scope. */
+export interface UploadAssetOwner {
+  projectId?: string | undefined
+  designId?: string | undefined
+  boardId?: string | undefined
+}
+
+export const listAssets = (
+  workspaceId: string,
+  brandId: string,
+  query = '',
+  filter: ListAssetsQuery = {},
+  options?: CallOptions,
+) => {
+  const params = new URLSearchParams()
+  if (query.trim()) params.set('q', query.trim())
+  if (filter.scope) params.set('scope', filter.scope)
+  if (filter.projectId) params.set('projectId', filter.projectId)
+  if (filter.designId) params.set('designId', filter.designId)
+  if (filter.boardId) params.set('boardId', filter.boardId)
+  const qs = params.toString()
+  return call(
+    AssetSummary.array(),
+    `${brandRoot(workspaceId, brandId)}/assets${qs ? `?${qs}` : ''}`,
+    undefined,
+    options,
+  )
+}
+
+/** Uploads an image for the brand, project, or loose draft: asks, PUTs bytes to storage, records it (#52). */
 export async function uploadAsset(
   workspaceId: string,
   brandId: string,
   bytes: Uint8Array<ArrayBuffer>,
   contentType: ImageType,
   name: string,
+  owner: UploadAssetOwner = {},
+  options?: CallOptions,
 ) {
   const brand = `${brandRoot(workspaceId, brandId)}/assets`
   const sha256 = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex')
-  const ticket = await call(UploadTicket, `${brand}/uploads`, {
-    method: 'POST',
-    body: { sha256, byteSize: bytes.length, contentType, name },
-  })
+  const scopeFields = {
+    ...(owner.projectId ? { projectId: owner.projectId } : {}),
+    ...(owner.designId ? { designId: owner.designId } : {}),
+    ...(owner.boardId ? { boardId: owner.boardId } : {}),
+  }
+  const ticket = await call(
+    UploadTicket,
+    `${brand}/uploads`,
+    {
+      method: 'POST',
+      body: { sha256, byteSize: bytes.length, contentType, name, ...scopeFields },
+    },
+    options,
+  )
   if (ticket.asset) return ticket.asset
   const put = await fetch(ticket.upload.url, { method: 'PUT', body: bytes, headers: ticket.upload.headers })
   if (!put.ok) throw new ApiFailure(502, `Storage answered ${put.status} to the upload`)
-  return call(AssetSummary, brand, { method: 'POST', body: { sha256, name } })
+  return call(AssetSummary, brand, { method: 'POST', body: { sha256, name, ...scopeFields } }, options)
 }
 
 /** An asset and a signed URL to its original, or null when the API has no such asset for this session. */
@@ -370,6 +469,45 @@ export async function deleteAsset(workspaceId: string, brandId: string, assetId:
     throw e
   }
 }
+
+/** Fetches an image from an external https URL into the brand's asset library. */
+export const addAssetFromUrl = (workspaceId: string, brandId: string, input: AddAssetFromUrl) =>
+  call(AssetSummary, `${brandRoot(workspaceId, brandId)}/assets/from-url`, { method: 'POST', body: input })
+
+/** Reads the web page at `input.url` for a Board link card, its share picture saved as a hidden brand asset. */
+export const readLinkCard = (workspaceId: string, brandId: string, input: ReadLinkCard, options?: CallOptions) =>
+  call(LinkCard, `${brandRoot(workspaceId, brandId)}/boards/link-card`, { method: 'POST', body: input }, options)
+
+/** Copies a bundled graphic file from storage into the brand's asset library. */
+export const addBundledAsset = (workspaceId: string, brandId: string, input: AddBundledAsset, options?: CallOptions) =>
+  call(AssetSummary, `${brandRoot(workspaceId, brandId)}/assets/from-bundle`, { method: 'POST', body: input }, options)
+
+/** A signed URL to a bundled graphic file in storage, or null when storage doesn't hold it. */
+export async function bundledLink(workspaceId: string, sha256: string, options?: CallOptions) {
+  try {
+    return await call(
+      SignedLink,
+      `${workspaceRoot(workspaceId)}/bundled/${encodeURIComponent(sha256)}`,
+      undefined,
+      options,
+    )
+  } catch (e) {
+    if (e instanceof ApiFailure && e.status === 404) return null
+    throw e
+  }
+}
+
+/** Searches the stock photo library (Pixabay). */
+export function searchStockPhotos(workspaceId: string, input: StockSearch) {
+  const params = new URLSearchParams({ q: input.q })
+  if (input.orientation) params.set('orientation', input.orientation)
+  if (input.colour) params.set('colour', input.colour)
+  return call(StockResults, `${workspaceRoot(workspaceId)}/stock/photos?${params}`)
+}
+
+/** Saves a stock photo into the brand's asset library. */
+export const addStockPhoto = (workspaceId: string, brandId: string, input: AddStockPhoto) =>
+  call(AssetSummary, `${brandRoot(workspaceId, brandId)}/assets/from-stock`, { method: 'POST', body: input })
 
 /**
  * The fonts a brand picks from: Google Fonts copied into our storage and the brand's uploads; only the families
@@ -429,6 +567,15 @@ export async function getBrandKit(workspaceId: string, brandId: string): Promise
 export const saveBrandKit = (workspaceId: string, brandId: string, kit: SaveBrandKit) =>
   call(StoredBrandKit, `${brandRoot(workspaceId, brandId)}/kit`, { method: 'PUT', body: kit })
 
+/** Fills the brand's kit again from its website. */
+export const kitFromWebsite = (workspaceId: string, brandId: string, input: BrandFromWebsite, options?: CallOptions) =>
+  call(
+    BrandFromWebsiteAnswer,
+    `${brandRoot(workspaceId, brandId)}/kit/from-website`,
+    { method: 'POST', body: input },
+    options,
+  )
+
 /** A request to the API: its method, its body sent as JSON, and headers of its own. */
 type CallInit = { method: string; body?: unknown; headers?: Record<string, string> }
 
@@ -441,7 +588,7 @@ export async function call<T extends z.ZodType>(
   schema: T,
   path: string,
   init?: CallInit,
-  { signIn = true } = {},
+  { signIn = true }: CallOptions = {},
 ): Promise<z.infer<T>> {
   const response = await send(path, init, { signIn })
   const json: unknown = response.status === 204 ? null : await response.json()

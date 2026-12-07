@@ -32,22 +32,14 @@ export function AiSettings({ settings }: { settings: AiSettingsView }) {
     <form
       aria-labelledby="ai-settings-title"
       data-testid="ai-settings"
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3.5"
       onSubmit={(event) => {
         event.preventDefault()
         save()
       }}
     >
       <AiHeading id="ai-settings-title" title={w.title} />
-      <p
-        role="status"
-        data-stopped={settings.stopped || undefined}
-        className={cn('text-label', settings.stopped ? 'font-semibold text-danger' : 'text-muted')}
-      >
-        {format(w.spent, { spent: amount(settings.spentToday), stop: amount(settings.spendingStop) })}
-        {settings.stopped && <span className="block">{w.stopped}</span>}
-      </p>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-3">
         {FIELDS.map((field) => (
           <label key={field} className="flex flex-col gap-1 text-caption text-muted">
             {w[field]}
@@ -60,17 +52,27 @@ export function AiSettings({ settings }: { settings: AiSettingsView }) {
               step={field === 'jobLimit' ? 1 : 'any'}
               value={values[field]}
               onChange={(e) => setValues({ ...values, [field]: e.target.value })}
-              className={cn(FIELD, 'text-text')}
+              className={cn(FIELD, 'font-mono text-text')}
             />
           </label>
         ))}
       </div>
       <p className="text-caption text-muted">{w.usageRateHint}</p>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={busy} className={MAIN_BUTTON}>
-          {busy ? t.saving : t.save}
-        </button>
-        <ChangeShown note={noteAt('settings')} />
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+        <p
+          role="status"
+          data-stopped={settings.stopped || undefined}
+          className={cn('text-caption', settings.stopped ? 'font-semibold text-danger' : 'text-muted')}
+        >
+          {format(w.spent, { spent: amount(settings.spentToday), stop: amount(settings.spendingStop) })}
+          {settings.stopped && <span className="block">{w.stopped}</span>}
+        </p>
+        <div className="flex items-center gap-3">
+          <ChangeShown note={noteAt('settings')} />
+          <button type="submit" disabled={busy} className={MAIN_BUTTON}>
+            {busy ? t.saving : t.save}
+          </button>
+        </div>
       </div>
     </form>
   )

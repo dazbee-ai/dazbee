@@ -82,6 +82,7 @@ export function NumberField({
   max: most,
   fillRange,
   line = true,
+  showFill = true,
   scale = 1,
   unit = '',
   placeholder,
@@ -107,6 +108,8 @@ export function NumberField({
   fillRange?: readonly [number, number]
   /** Whether a line marks the value at the fill's end; a field too narrow for it beside its digits has none. */
   line?: boolean
+  /** Whether the field paints an inline progress wash behind the digits. */
+  showFill?: boolean
   /** Shown as the value times this, such as 100 for a percentage. */
   scale?: number
   /** Shown after the value: %, ° or px. */
@@ -115,7 +118,7 @@ export function NumberField({
   /** Makes a drag one undo step; without one, a drag is as many changes as it makes. */
   editor?: Editor | undefined
   testId?: string
-  /** Looks laid over the knob's, such as its height on a phone. */
+  /** Looks laid over the knob's. */
   className?: string
   onSet: (value: number) => void
   /**
@@ -158,7 +161,7 @@ export function NumberField({
   const hasEnds =
     least !== undefined && most !== undefined && Number.isFinite(least) && Number.isFinite(most) && most > least
   const range = fillRange ?? (least !== undefined && most !== undefined ? ([least, most] as const) : undefined)
-  const fill = fillOf(value, range)
+  const fill = showFill ? fillOf(value, range) : { from: 0, width: 0, at: null }
   const entry = useNumberInput({
     editor,
     scrub: {
@@ -300,14 +303,14 @@ function GreyedNumber({
 
 /**
  * A menu at a number field's end, past a line: a press on it opens the menu and scrubs nothing,
- * and its own field draws no border of its own. On a phone or a touch screen it is 44 px wide at least.
+ * and its own field draws no border of its own. On a touch screen it is 44 px wide at least.
  */
 function FieldMenu({ children }: { children: ReactNode }) {
   return (
     <span
       onPointerDown={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
-      className="relative -me-1.5 flex shrink-0 items-center self-stretch border-s border-line ps-1 [&>button]:justify-center max-sm:[&>button]:min-w-[44px] [@media(hover:none)]:[&>button]:min-w-[44px]"
+      className="relative -me-1.5 flex shrink-0 items-center self-stretch border-s border-line ps-1 [&>button]:justify-center [@media(hover:none)]:[&>button]:min-w-[44px]"
     >
       {children}
     </span>

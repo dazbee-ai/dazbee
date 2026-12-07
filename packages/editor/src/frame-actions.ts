@@ -46,7 +46,7 @@ export interface EditorFrameActions {
    */
   addFrame(size: Size, name?: string): string | null
   /**
-   * Add size: a frame of a size on a frame's page, named by its size, holding linked copies of its
+   * Add size: a frame of a size on a frame’s page, named as a new frame of that size is, holding linked copies of its
    * layers scaled to it and placed by their constraints, no text under the readable size there
    * (`frame.addSize`), where the frame rule puts it, each text whose width the placing changed or
    * whose letters were raised fitted to its words, and the groups around it to it, as one undo step,
@@ -172,6 +172,7 @@ export function editorFrameActions({
     return added(() =>
       session.gesture('addSize', () => {
         const id = session.run('frame.addSize', { frameId, width, height })
+        session.run('frame.update', { frameId: id, name: frameName(width, height) })
         const now = session.design()
         // A fixed box isn't fitted to its words, so the groups around one the placing changed are fitted to it here.
         const fixed: string[] = []

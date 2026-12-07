@@ -8,6 +8,8 @@
 import * as RadixRadio from '@radix-ui/react-radio-group'
 import type { ComponentProps, KeyboardEvent, ReactNode } from 'react'
 
+import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { cn } from '@/lib/cn.ts'
 import { useLocale } from '@/lib/i18n/client.tsx'
 import { dirOf } from '@/lib/i18n/index.ts'
 
@@ -66,5 +68,60 @@ export function Radio({ onKeyDown, ...props }: ComponentProps<typeof RadixRadio.
         if (event.key === 'Enter' && !event.defaultPrevented) event.currentTarget.click()
       }}
     />
+  )
+}
+
+/**
+ * The mocks' segmented control: a RadioGroup of short choices side by side. `ink` (the prompt's
+ * Fast and Precise) sits on one soft pill with the choice that is on filled in the text colour;
+ * `track` (a setting's choices) is a small sunken well with the choice that is on raised on a chip.
+ * `labels` gives each option its words, and `optionProps` anything else an option's radio needs.
+ */
+export function SegmentedControl<T extends string>({
+  labels,
+  options,
+  look = 'ink',
+  optionProps,
+  className,
+  ...group
+}: Omit<Parameters<typeof RadioGroup<T>>[0], 'children'> & {
+  labels: Record<T, ReactNode>
+  look?: 'ink' | 'track'
+  optionProps?: (option: T) => Omit<ComponentProps<typeof RadixRadio.Item>, 'value'>
+}) {
+  return (
+    <RadioGroup
+      options={options}
+      className={cn(
+        look === 'ink'
+          ? 'inline-flex shrink-0 gap-0.5 rounded-full bg-surface p-0.75'
+          : 'inline-flex shrink-0 gap-0.5 rounded-[0.625rem] bg-surface p-0.75',
+        className,
+      )}
+      {...group}
+    >
+      {options.map((option) => (
+        <Radio
+          key={option}
+          value={option}
+          {...optionProps?.(option)}
+          className={
+            look === 'ink'
+              ? cn(
+                  'h-9.5 cursor-pointer rounded-full px-3.25 text-body font-medium whitespace-nowrap text-muted',
+                  'transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
+                  `hovered:text-text aria-checked:bg-accent-soft aria-checked:text-accent-text ${FOCUS_RING}`,
+                )
+              : cn(
+                  'h-7 cursor-pointer rounded-[0.4375rem] px-2.5 text-ctl-sm font-medium whitespace-nowrap text-muted',
+                  'transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
+                  `hovered:text-text aria-checked:bg-accent-soft aria-checked:text-accent-text ${FOCUS_RING}`,
+                )
+          }
+        >
+          {labels[option]}
+        </Radio>
+      ))}
+    </RadioGroup>
   )
 }

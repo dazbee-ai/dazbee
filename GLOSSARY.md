@@ -45,8 +45,56 @@ A person's own records: their name and email, their memberships, invites to thei
 _Avoid_: Profile, user (a user is the person's row; the account is all that is theirs)
 
 **Brand**:
-What a workspace makes work for: a solo user's business, a company's product line or region, or an agency's client. Every design, brand kit and asset belongs to exactly one brand, and a brand is a wall: nothing crosses from one brand to another.
-_Avoid_: Client, customer, project (an agency's clients are brands too, ADR-0013)
+What a workspace makes work for: a solo user's business, a company's product line or region, or an agency's client. Every project, board, design, brand kit and asset belongs to exactly one brand, and a brand is a wall: nothing crosses from one brand to another.
+_Avoid_: Client, customer (an agency's clients are brands too, ADR-0013)
+
+**Project**:
+A campaign or creative folder inside a brand, holding a brief, reference attachments, at most one board and any number of editable designs. A project is optional: loose drafts live outside any project and can move into one later. See ADR-0026.
+_Avoid_: Campaign, workspace, folder (in code)
+
+**Board**:
+The exploration canvas organized into one or more board pages where pictures (uploaded or made by AI), sticky notes, sections, connectors and comments live before they become layered ads. A project holds at most one board; a loose board with no project is a draft. See ADR-0026.
+_Avoid_: Moodboard (in code), flow canvas, artboard
+
+**Board page**:
+One infinite space of a board, holding its own sections, pictures, sticky notes, connectors and comments. A board always keeps at least one page, switched from the bottom Pages pill and floating Pages panel. See ADR-0026.
+_Avoid_: Tab, sheet, sub-board
+
+**Board picture**:
+One flat picture on a board, uploaded or made by AI, with its place, size, name and the section it is in. Any picture with its picture drawn can be refined, resized, liked for More like this or made editable. A copy of a picture is a plain picture.
+_Avoid_: Reference (on the board), ref, image item
+
+**Take**:
+A board picture made by AI: its AI part (`ai`), written only by the server, holds its state (waiting, ready, failed), prompt, history of versions and optional link (`designId`) to the editable design promoted from it via Make editable.
+_Avoid_: Tile, card, candidate, frame (a frame lives in an editable design)
+
+**Board section**:
+A titled box on a board page with a size and colour of its own. A picture or sticky note is in it when its middle is inside the box as it is dropped or made; dragging the section carries what it holds, and an AI round started while it is picked lands in it, growing it to fit.
+_Avoid_: Group, frame, Section (that is the design one)
+
+**Settings bar**:
+The one floating bar above the picked board item (below it for a sticky note, or when above would leave the screen), at a fixed size on screen, holding only that item's settings. With several items picked it is the several-picked bar: how many, Align, Tidy up, Group in section, lock, delete and Clear.
+_Avoid_: Selection bar, toolbar (for this bar), action bar
+
+**Tidy up**:
+Putting the picked board items, or what a section picked alone holds, in a grid in reading order with even 24 px gaps, sizes kept, as one undo step.
+_Avoid_: Auto-arrange, auto-layout
+
+**Colour swatch**:
+A board item that is a square of one colour, with its hex code and an optional name under it. Made with the Colour swatch tool, whose picker offers the brand kit's colours first, or by Pull colours.
+_Avoid_: Colour chip, palette item
+
+**Link card**:
+A board item that shows a web page: its share picture, its title and its site name, made by pasting a link on the Board. Its picture is a brand asset the brand library leaves out.
+_Avoid_: Bookmark, embed, link preview
+
+**Pull colours**:
+Adding a picture's five main colours as colour swatches in a row beside it, in its section, worked out in the browser from the picture's stored bytes with no AI call.
+_Avoid_: Extract palette, colour AI
+
+**Draft**:
+A board or design that does not belong to any project (`projectId` is null). It shows in Recents and Drafts and can be moved into a project at any time.
+_Avoid_: Scratchpad, orphan, unfiled
 
 **Brand kit**:
 A brand's logo, colours, fonts, text styles and tone of voice, applied automatically. Its colours, fonts, logo and text styles are exposed to designs as variables, `brand:<token>`: a layer's fill, text colour, font family, picture or text's look bound to one follows the brand, so changing the brand colour, logo or a text style changes every design that uses it. Its colours and fonts are its brand roles (the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body), then the brand's own.
@@ -182,6 +230,10 @@ The edit panel's switcher tab for how the selection looks: its colour (a text's,
 The edit panel's switcher tab for how the selection sits: its size and place, rotation and the flips, constraints where they apply, its order, and lining up, with the frame for one layer and with each other for several, which also have Group and Box. A picked frame's Arrange holds its size and place.
 _Avoid_: Position (as the tab's name), transform
 
+**Spread** (in Arrange):
+Spacing three or more selected layers evenly across or down between the two at the ends, from Arrange's Line up buttons; shown turned off with the reason while fewer than three layers are selected. Distinct from a shadow's or glow's spread, which widens or narrows its silhouette.
+_Avoid_: Distribute (in UI copy)
+
 **Find and replace**:
 The card in the edit panel, opened with Ctrl+F (⌘F) or from Quick actions, that finds the shown page's texts holding what is typed, whatever its case, and counts the matches as it is typed. Select matches selects those texts; Replace all replaces every match in them as one undo step, each replacement taking the style of the first character it replaces. Texts locked against content changes are found but left as they are. It stays open as what it selects changes.
 _Avoid_: Search, search and replace
@@ -312,6 +364,14 @@ _Avoid_: Baseline shift, offset, superscript (a font feature)
 A text's 3D sides: its letters carried back along one angle to a depth, a share of its font size, and drawn behind them in a darker shade of their own paint or in a chosen colour. No light, bevel or perspective.
 Shown as: 3D
 _Avoid_: Shadow (a shadow is blurred and offset), depth effect, 3D text (in code and docs)
+
+**Echo**:
+An effect preset that draws stepped, sharp-edged shadow copies offset behind a layer (stored as stacked zero-blur drop shadows) so a headline or graphic repeats cleanly along a diagonal.
+_Avoid_: Offset copy, duplicate trail
+
+**Lift**:
+An effect preset that places a soft, wide ambient shadow behind a layer (stored as a centred, wide-blur drop shadow) so text or cards separate cleanly from busy photography without a hard cast edge.
+_Avoid_: Soft shadow, elevation, backdrop shadow
 
 **Wrap style**:
 Where a text's lines break when a paragraph wraps onto more than one line. Auto fits as many words on each line as fit; Balance breaks each paragraph at the narrowest width that adds no line, so a headline's lines come out near even; Pretty keeps the lines full but leaves no one word alone on a paragraph's last line. Set in the Text tab, below the case. Justified text, and a paragraph that the most lines cut off, break as Auto does.
@@ -636,12 +696,8 @@ _Avoid_: Board, workspace
 A titled part of a page that groups frames. Its outline fits around its frames; frames move in and out of it, and an empty section goes. A frame is in at most one section, a section is on one page, and sections never hold sections. Never exported.
 _Avoid_: Group (that is a layer group), board, folder, island
 
-**Section tool**:
-The tool, in the Frame button's menu or on Shift+S, that makes a section: a box dragged around frames groups those whose middle it holds, titled "Section 1" and the next free number, picked with its title ready to type. A box around no frame makes nothing.
-_Avoid_: Group tool, lasso
-
 **Connector**:
-A line with an arrowhead on a page, outside any frame, joining two different things (frames or sections) and following them as they move; it goes when either of them goes. It is drawn with the Arrow shape from one thing's edge to another; an arrow inside a frame is a layer. Never exported.
+A line with an arrowhead on a page, outside any frame, joining two different things (frames or sections) and following them as they move; it goes when either of them goes. The design editor draws no new ones; an arrow inside a frame is a layer. Never exported.
 _Avoid_: Arrow (inside a frame, that is a shape layer), link (that is a link id)
 
 **Star**:
@@ -653,7 +709,7 @@ What an input method is putting together at the caret before it is typed: pinyin
 _Avoid_: Preedit, marked text, IME text
 
 **Stage field**:
-The invisible text area beside the canvas that holds the focus while a text is being typed in, so that what the system types with no key lands in the text: an input method's composition and its commit, the emoji keyboard's pick, dictation, a key that types more than one letter, and a Backspace that came with no key. It holds the text around the caret, with the text’s selection, which a keyboard reads to predict, capitalise, correct and re-open the words before the caret, and it holds nothing the text doesn’t: what changes in it, and where its caret moves, goes to the text. It takes the focus as typing starts, from a touch too, so a phone’s keyboard opens; a touch that only selects, moves or pans leaves the keyboard down. It shows nothing: what an input method composes is drawn in the text (see **Composition**).
+The invisible text area beside the canvas that holds the focus while a text is being typed in, so that what the system types with no key lands in the text: an input method's composition and its commit, the emoji keyboard's pick, dictation, a key that types more than one letter, and a Backspace that came with no key. It holds the text around the caret, with the text’s selection, which a keyboard reads to predict, capitalise, correct and re-open the words before the caret, and it holds nothing the text doesn’t: what changes in it, and where its caret moves, goes to the text. It takes the focus as typing starts, from a touch too, so a phone’s keyboard opens; a touch that only selects, moves or pans leaves the keyboard down. It shows nothing: what an input method composes is drawn in the text (see **Composition**). A board's sticky note is typed through it too.
 _Avoid_: Hidden input, proxy textarea, IME field
 
 **Hidden layers shown**:
@@ -673,7 +729,7 @@ CPU renders of the same design in the browser and in Node being pixel-identical 
 ## AI flow
 
 **Brief**:
-What starts a round: a few words, the pictures to work from (a product, a logo, an ad whose style is wanted) and one size. On the brand home it opens a new design; inside a design it adds a section to the page.
+What starts a round on a board: a few words, the pictures to work from (a product, a logo, an ad whose style is wanted) and one size. On the brand home it opens a board in a project or draft; inside a board it adds a new section of takes to the page.
 
 **Tree**:
 Everything grown from one brief: its round, the sections made from its drafts with More like this and Other sizes, and the connectors between them.
@@ -698,27 +754,23 @@ An AI result a tab writes into a design: a brief's section and frames placed, or
 _Avoid_: Insert, AI edit, generation result
 
 **Glass bar**:
-The small frosted bar above a picked AI frame that holds its AI actions (More like this, Other sizes, Refine with AI, Make editable or Back to picture) and the star. A Reviewer gets none.
+The small floating action bar above a selected take on a board that holds its AI actions (More like this, Other sizes, Refine, Make editable) and the star. A Reviewer gets none.
 _Avoid_: AI toolbar, mini bar (that is the small menu by the selection)
 
 **Picture version**:
-One picture an AI frame's picture layer has shown: the picture its call made, then each refine's new version. They sit beside the picked frame, and a click puts one back. Not a Version of the design.
-_Avoid_: Version (that is a saved design), revision, take
+One picture a board take has shown: the picture its initial call made, then each refine's new version, switched from the take's version history on the board. Not a Version of an editable design.
+_Avoid_: Version (that is a saved design), revision
 
 **Make all editable**:
 Make editable on a section of AI sizes at once: a layer plan and a split per size, each from the size's own picture, and the layers of the same planned part linked across the sizes.
 _Avoid_: Batch layering, editable all
 
 **Make editable**:
-The glass bar's action that runs layering on an AI frame, turning its picture into real layers in the same frame with the picture kept hidden; Back to picture brings the picture back. A text piece becomes a live text, and a shape piece, a graphic piece and the backdrop become graphics, where the matchers rebuild them; a piece rebuilt as several graphics is one group of them, named after its planned part. A photo or shaded art among them stays a picture layer, as every other split piece does, and so does a text in custom lettering, and a text that doesn't look the same whose piece holds more than its planned part.
+The board take action that promotes a flat generated take into an editable design and runs layering on it, turning its picture into real layers in the design's frame with the picture kept hidden (so Back to picture can bring it back). A text piece becomes a live text, and a shape piece, a graphic piece and the backdrop become graphics, where the matchers rebuild them; a piece rebuilt as several graphics is one group of them, named after its planned part. A photo or shaded art among them stays a picture layer, as every other split piece does, and so does a text in custom lettering, and a text that doesn't look the same whose piece holds more than its planned part.
 _Avoid_: Layerize, convert, decompose
 
-**AI image**:
-A picture made from a person's own words and one of three ratios (square, wide or tall) with Make an image, in Assets. It is an image of the brand's asset library, placed as a layer or a fill like any other; it is on no design and is no draft.
-_Avoid_: Generated image, AI asset, background (that is one use of it)
-
 **Layering**:
-The AI job that turns a draft's picture into real layers in the same frame: the layer plan, the layer split with its split pieces, reading, live text (the text matcher), vectorise (the shape matcher), backdrop, place. The picture is kept, hidden, so Back to picture can bring it back.
+The AI job started on a design that turns a take's or AI frame's picture into real layers in the same frame: the layer plan, the layer split with its split pieces, reading, live text (the text matcher), vectorise (the shape matcher), backdrop, place. The picture is kept, hidden, so Back to picture can bring it back.
 _Avoid_: Decompose, editable-ize, convert
 
 **Mode**:
@@ -730,7 +782,7 @@ The shape of an AI call: text, picture (from 0 to 16 reference pictures) or laye
 _Avoid_: Block (that is the renderer's laid-out paragraph), type, modality
 
 **AI feature**:
-What a person asks the AI for in one go: a round, more like this, try again, a refine, other sizes, make editable or Make an image. Each is a short list of AI functions run in stages, and an AI job is one run of one.
+What a person asks the AI for in one go: a round, more like this, try again, a refine or other sizes on a board, or layering on a design. Each is a short list of AI functions run in stages, and an AI job is one run of one.
 _Avoid_: Job kind, action, feature alone (that is what a plan unlocks)
 
 **AI function**:

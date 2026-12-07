@@ -1,104 +1,148 @@
 'use client'
 
-// The round avatar at the top end, as in the final mock: the person's own initials, opening to
-// Settings, which on a brand's pages names that brand, and Sign out, so the top bar keeps to the work and
-// one action. In the editor its menu stands over the edit panel: Esc closes it first, and never clears the
-// selection.
-import Link from 'next/link'
-import { useId, useState } from 'react'
+// The account menu, as the mocks draw it: who is signed in, Settings (naming the brand it is opened
+// on, which Settings' Invite starts at), and Sign out while there is a session to end. It opens from
+// the person at the bottom of the sidebar, or from the avatar at the editor's top end, in the one
+// menu every menu is built on; in the editor its menu stands over the edit panel, so Esc closes it
+// first and never clears the selection.
+import { usePathname, useRouter } from 'next/navigation'
+import { type ReactElement, useRef, useState } from 'react'
 
+import { Avatar } from '@/components/ui/avatar.tsx'
 import { GearSixIcon, SignOutIcon } from '@/components/ui/icons.tsx'
-import { TOUCH_ROW } from '@/components/ui/looks.ts'
-import { useMenuClose } from '@/components/ui/menu-close.ts'
+import { Menu, MenuDivider, MenuItem, type MenuPlace } from '@/components/ui/menu.tsx'
 import { workspacePath } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
-import { initialsOf } from '@/lib/initials.ts'
+import type { Messages } from '@/lib/i18n/index.ts'
 
-const ROW = `flex h-10 w-full cursor-pointer items-center gap-3 rounded-row px-3 text-start text-small font-medium transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:lit active:bg-pressed active:lit focus-visible:bg-hover focus-visible:lit focus-visible:outline-none ${TOUCH_ROW}`
+/** A row of the account menu: what it is, its words, and the page it opens. */
+export interface AccountRow {
+  key: 'settings' | 'signOut'
+  label: string
+  href?: string
+}
+
+/**
+ * What the open menu holds: Settings (preserving the active brand and return path), and Sign out
+ * while there is a session to end.
+ */
+export function accountRows(
+  t: Messages,
+  {
+    workspaceId,
+    brandId,
+    from,
+    signedIn,
+  }: {
+    workspaceId: string
+    brandId?: string | undefined
+    brandName?: string | undefined
+    from?: string | undefined
+    signedIn: boolean
+  },
+): AccountRow[] {
+  const settings = workspacePath(workspaceId, 'settings')
+  const params = new URLSearchParams()
+  if (brandId) params.set('brand', brandId)
+  if (from && from.startsWith('/w/') && !from.startsWith(settings)) params.set('from', from)
+  const query = params.toString()
+  const rows: AccountRow[] = [
+    {
+      key: 'settings',
+      label: t.account.settings,
+      href: query ? `${settings}?${query}` : settings,
+    },
+  ]
+  if (signedIn) rows.push({ key: 'signOut', label: t.signIn.signOut })
+  return rows
+}
 
 export function AccountMenu({
   workspaceId,
   brandId,
+  brandName,
   name,
+  email,
   signedIn,
+  trigger,
+  place = { side: 'bottom', align: 'end', sideOffset: 8 },
 }: {
   /** The workspace whose Settings the menu opens. */
   workspaceId: string
   /** The brand whose page it is on, which Settings' Invite starts at. */
   brandId?: string | undefined
-  /** The person's name, shown as the avatar's initials. */
+  /** That brand's name, which the Settings row names. */
+  brandName?: string | undefined
+  /** The person's name, shown as the avatar's initials and over the rows. */
   name: string
+  /** The person's email, shown under their name over the rows. */
+  email?: string | undefined
   /** Whether there is a session to end, so Sign out shows (#58). */
   signedIn: boolean
+  /** The button it opens from; left out, the person's avatar. */
+  trigger?: ReactElement
+  place?: MenuPlace
 }) {
   const t = useMessages()
+  const router = useRouter()
+  const pathname = usePathname()
   const [open, setOpen] = useState(false)
-  // Closes on Esc, before what is under it, or a press outside, giving the focus back to the avatar.
-  const { box, button, overPanelMark } = useMenuClose(open, () => setOpen(false))
-  const id = useId()
-
+  const signOut = useRef<HTMLFormElement>(null)
+  const rows = accountRows(t, { workspaceId, brandId, brandName, from: pathname, signedIn })
   return (
-    <div ref={box} {...overPanelMark} className="relative">
-      <button
-        ref={button}
-        type="button"
-        aria-label={t.account.open}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-        data-testid="account-open"
-        className="grid size-9 cursor-pointer place-items-center rounded-full bg-[image:var(--ai-gradient)] text-small font-bold text-white shadow-[0_0_0_2px_var(--color-bg)] transition-transform duration-[var(--chrome-fast)] hover:scale-105"
+    <>
+      <Menu
+        open={open}
+        onOpenChange={setOpen}
+        label={t.account.open}
+        testId="account"
+        place={place}
+        className="w-56"
+        trigger={
+          trigger ?? (
+            <button
+              type="button"
+              aria-label={t.account.open}
+              data-testid="account-open"
+              className="cursor-pointer rounded-full transition-transform duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:scale-105"
+            >
+              <Avatar name={name} size="lg" />
+            </button>
+          )
+        }
       >
-        <span aria-hidden>{initialsOf(name)}</span>
-      </button>
-      {open && (
-        <div
-          id={id}
-          role="dialog"
-          aria-label={t.account.open}
-          data-testid="account"
-          className="pop-in-end absolute end-0 top-full z-40 mt-2 flex w-56 flex-col gap-0.5 rounded-card surface-frost p-1.5"
-        >
-          <AccountRows workspaceId={workspaceId} brandId={brandId} signedIn={signedIn} />
+        <div className="flex min-w-0 flex-col px-2.5 pt-2 pb-1.5 leading-[1.3]">
+          <span className="truncate font-semibold">{name}</span>
+          {email && email !== name && <span className="truncate text-label text-muted">{email}</span>}
         </div>
-      )}
-    </div>
+        {rows.map((row) => (
+          <AccountMenuRow
+            key={row.key}
+            row={row}
+            onSelect={() => (row.href ? router.push(row.href) : signOut.current?.requestSubmit())}
+          />
+        ))}
+      </Menu>
+      {signedIn && <form ref={signOut} action="/logout" method="post" hidden />}
+    </>
   )
 }
 
-/**
- * What the open menu holds: Settings, with the brand it is opened on, and Sign out while there is a
- * session to end.
- */
-export function AccountRows({
-  workspaceId,
-  brandId,
-  signedIn,
-}: {
-  workspaceId: string
-  brandId?: string | undefined
-  signedIn: boolean
-}) {
-  const t = useMessages()
-  const settings = workspacePath(workspaceId, 'settings')
+/** A row of the account menu after a hairline: its icon, then its words. */
+function AccountMenuRow({ row, onSelect }: { row: AccountRow; onSelect: () => void }) {
+  const Icon = row.key === 'settings' ? GearSixIcon : SignOutIcon
   return (
     <>
-      <Link
-        href={brandId ? `${settings}?brand=${encodeURIComponent(brandId)}` : settings}
-        className={ROW}
-        data-testid="settings-link"
+      <MenuDivider />
+      <MenuItem
+        label={row.label}
+        testId={row.key === 'settings' ? 'settings-link' : 'sign-out'}
+        onSelect={onSelect}
+        className="justify-start"
       >
-        <GearSixIcon size={18} aria-hidden className="text-muted" />
-        {t.account.settings}
-      </Link>
-      {signedIn && (
-        <form action="/logout" method="post">
-          <button type="submit" className={ROW} data-testid="sign-out">
-            <SignOutIcon size={18} aria-hidden className="text-muted rtl:-scale-x-100" />
-            {t.signIn.signOut}
-          </button>
-        </form>
-      )}
+        <Icon aria-hidden className="size-3.75 shrink-0 rtl:-scale-x-100" />
+        <span className="truncate">{row.label}</span>
+      </MenuItem>
     </>
   )
 }

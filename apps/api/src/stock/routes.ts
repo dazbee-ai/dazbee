@@ -61,7 +61,14 @@ export function stockRoutes({
         429,
       )
     const { workspaceId } = c.var.membership
-    return c.json(await addStockPhoto(db, storage, outsideFetch, stock, workspaceId, c.var.brand.id, input.id), 201)
+    return c.json(
+      await addStockPhoto(db, storage, outsideFetch, stock, workspaceId, c.var.brand.id, input.id, {
+        projectId: input.projectId,
+        designId: input.designId,
+        boardId: input.boardId,
+      }),
+      201,
+    )
   })
 
   return app

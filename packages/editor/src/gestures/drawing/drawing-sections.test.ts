@@ -12,15 +12,6 @@ afterEach(() => {
   opened = null
 })
 
-/** The sections' design with every frame in no section: five loose frames in a row. */
-const LOOSE: DesignInput = {
-  ...SECTIONS,
-  sections: {},
-  frames: Object.fromEntries(
-    Object.entries(SECTIONS.frames).map(([id, frame]) => [id, { ...frame, sectionId: undefined }]),
-  ) as DesignInput['frames'],
-}
-
 async function open(design: DesignInput) {
   opened = await testEditor(design)
   return opened
@@ -31,53 +22,6 @@ function dragOnPage(editor: TestEditor, from: { x: number; y: number }, to: { x:
   const camera = editor.core.camera()
   editor.mouse.drag(toScreen(camera, from), toScreen(camera, to))
 }
-
-describe('the Section tool', () => {
-  it('makes one section of the frames whose middle its box holds, named "Section 1", picked, with its title ready to type, and the select tool back', async () => {
-    const editor = await open(LOOSE)
-    const { core } = editor
-    const renames: string[] = []
-    core.onSectionRename((id) => renames.push(id))
-    editor.press('toolSection')
-    expect(core.tool()).toBe('section')
-    // Round the middles of f2, f3 and f4, short of f1's and f5's.
-    dragOnPage(editor, { x: 500, y: -100 }, { x: 2100, y: 500 })
-    const sections = Object.entries(core.design().sections)
-    expect(sections.map(([, s]) => s.title)).toEqual(['Section 1'])
-    const [id] = sections[0] ?? []
-    expect(['f1', 'f2', 'f3', 'f4', 'f5'].map((f) => placeOf(core, f)?.sectionId)).toEqual([
-      undefined,
-      id,
-      id,
-      id,
-      undefined,
-    ])
-    expect([core.pickedSection(), renames, core.tool()]).toEqual([id, [id], 'select'])
-    expect(core.undoName()).toBe('addSection')
-    editor.press('undo')
-    expect(core.design().sections).toEqual({})
-  })
-
-  it('makes nothing round no frame, says "Draw around frames" and keeps the tool', async () => {
-    const editor = await open(LOOSE)
-    const { core } = editor
-    editor.press('toolSection')
-    dragOnPage(editor, { x: 0, y: 600 }, { x: 900, y: 900 })
-    expect(core.design().sections).toEqual({})
-    expect(editor.told).toEqual([['drawAroundFrames']])
-    expect(core.tool()).toBe('section')
-    expect(core.canUndo()).toBe(false)
-  })
-
-  it('makes nothing and says nothing for a click, keeping the tool', async () => {
-    const editor = await open(LOOSE)
-    const { core } = editor
-    editor.press('toolSection')
-    const at = toScreen(core.camera(), { x: 200, y: 200 })
-    editor.mouse.click(at.x, at.y)
-    expect([core.design().sections, editor.told, core.tool()]).toEqual([{}, [], 'section'])
-  })
-})
 
 describe('a frame drawn with the Frame tool', () => {
   it('joins the section whose outline holds its middle, and one drawn outside joins none', async () => {

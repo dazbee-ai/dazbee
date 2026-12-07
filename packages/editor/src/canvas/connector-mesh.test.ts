@@ -37,6 +37,25 @@ describe('connectorMeshes', () => {
     expect(Math.max(...mesh.indices)).toBe(mesh.alphas.length - 1)
   })
 
+  it('draws an arrowhead at each end asked for, and the line between their bases', () => {
+    const heads = (ends: { start: boolean; end: boolean }) => {
+      const [mesh] = connectorMeshes([STRAIGHT], 2, 1, [ends])
+      if (!mesh) throw new Error('no mesh')
+      const xs = mesh.positions.filter((_, i) => i % 2 === 0)
+      return { corners: mesh.alphas.length, least: Math.min(...xs), most: Math.max(...xs) }
+    }
+    const none = heads({ start: false, end: false })
+    const both = heads({ start: true, end: true })
+    // Four corners at each point of the line, and nine for each head.
+    expect(none.corners % 4).toBe(0)
+    expect((heads({ start: false, end: true }).corners - 9) % 4).toBe(0)
+    expect((both.corners - 18) % 4).toBe(0)
+    expect([none.least, none.most]).toEqual([STRAIGHT.from.x, STRAIGHT.to.x])
+    // Each head's tip reaches its end of the curve, its fringe a pixel past it.
+    expect(Math.abs(both.least - STRAIGHT.from.x)).toBeLessThan(1)
+    expect(Math.abs(both.most - STRAIGHT.to.x)).toBeLessThan(1)
+  })
+
   it('draws a line thinner than the fringe fainter, as anti-aliasing would', () => {
     const [mesh] = connectorMeshes([STRAIGHT], 0.5, 1)
     expect(mesh?.alphas.slice(0, 4)).toEqual([0, 0.5, 0.5, 0])

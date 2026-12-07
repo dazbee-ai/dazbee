@@ -196,8 +196,8 @@ export interface CoreStart {
  * draw. Then what the connection tells: a change set the server rejected (C36), a step too big to send put back (C39),
  * change sets lost to a server that no longer knew the tab (C43), the device copy stopped or not
  * kept (D9), a design near its limits (D11), that the tab may only view the design (C35), that it
- * came to only view it while a drag held changes not yet saved, which were put back, that another
- * tab restored a version, and that the Section tool's box held no frame to make a section of.
+ * came to only view it while a drag held changes not yet saved, which were put back, and that
+ * another tab restored a version.
  */
 export type Notice =
   | 'placedByLayout'
@@ -225,7 +225,6 @@ export type Notice =
   | 'pickFailed'
   | 'pickTooBig'
   | 'restored'
-  | 'drawAroundFrames'
 
 /**
  * Why a key did nothing to the selection, by the reason the menus grey its item with: Group and

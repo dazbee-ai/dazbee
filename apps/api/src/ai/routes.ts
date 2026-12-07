@@ -12,24 +12,30 @@ import {
   AiEstimateQuery,
   AiFinishHolder,
   AiFrameWritten,
+  type AiJobCancelled,
   type AiJobRefusal,
   type AiJobRefused,
   type AiJobStarted,
   readSizes,
   StartAiJob,
+  StartBoardAiJob,
 } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 
+import { findBoard } from '../boards/boards.ts'
 import { body, type Env, error, issuesOf, requireWriter } from '../http.ts'
 import { findDesign } from '../workspace/designs.ts'
-import { designAi, designsWorking, frameRefines, markWritten, type Written } from './ai-frames.ts'
-import { claimFinish, endFinish, type FinishRefusal, layeringFile } from './finish-lease.ts'
+import { designAi, designsWorking, markWritten, type Written } from './ai-frames.ts'
+import { boardAi, boardsWorking, cancelBrandAiJob, markTakeWritten, takeRefines } from './board-ai.ts'
+import { startBoardFlowJob } from './board-flow.ts'
+import { claimFinish, endFinish, type FinishRefusal, keepBeforeSwap, layeringFile } from './finish-lease.ts'
 import { startFlowJob } from './flow.ts'
 import { myAiJobs } from './my-jobs.ts'
 import { StartRefused } from './start-job.ts'
 
 const BRAND = '/brands/:brandId'
 const DESIGN = `${BRAND}/designs/:designId/ai`
+const BOARD = `${BRAND}/boards/:boardId/ai`
 const JOB = `${BRAND}/ai/jobs/:jobId`
 
 /** What each refusal of the layering finish answers. */
@@ -38,6 +44,7 @@ const FINISH_REFUSED: Record<FinishRefusal, [string, 404 | 409]> = {
   'not-done': ['Its layers aren’t made yet', 409],
   finished: ['It is finished already', 409],
   held: ['Another tab is finishing it', 409],
+  full: ['The version history is full. Delete a version, then try again', 409],
 }
 
 /** What each refusal to save a job answers. */
@@ -71,6 +78,9 @@ export function aiRoutes({
   /** The route's design, in the membership's workspace and the route's brand; null for none. */
   const designOf = (c: Context<Env>) =>
     findDesign(db, c.var.membership.workspaceId, c.var.brand.id, c.req.param('designId') ?? '')
+  /** The route's board, in the membership's workspace and the route's brand; null for none. */
+  const boardOf = (c: Context<Env>) =>
+    findBoard(db, c.var.membership.workspaceId, c.var.brand.id, c.req.param('boardId') ?? '')
   /** The route's layering job. */
   const jobOf = (c: Context<Env>) => ({
     workspace: c.var.membership.workspaceId,
@@ -125,6 +135,23 @@ export function aiRoutes({
     return ended === 'ended' ? c.body(null, 204) : finishRefused(c, ended)
   })
 
+  // A version of the design kept before the finish swaps an earlier layering's layers out.
+  app.post(`${JOB}/version`, requireWriter, async (c) => {
+    const input = await body(c.req.raw, AiFinishHolder)
+    if (input instanceof Response) return input
+    const kept = await keepBeforeSwap(db, jobOf(c), input.holder)
+    return kept === 'kept' ? c.body(null, 204) : finishRefused(c, kept)
+  })
+
+  app.post(`${JOB}/cancel`, requireWriter, async (c) => {
+    const { workspaceId } = c.var.membership
+    const result = await cancelBrandAiJob(db, workspaceId, c.var.brand.id, c.req.param('jobId') ?? '', {
+      userId: c.var.session.userId,
+      workspaceId,
+    })
+    return result ? c.json(result satisfies AiJobCancelled) : c.json(error('No such job'), 404)
+  })
+
   app.get(`${JOB}/files/:index`, requireWriter, async (c) => {
     const index = Number(c.req.param('index'))
     if (!Number.isInteger(index) || index < 0) return c.json(error('No such file'), 404)
@@ -148,13 +175,6 @@ export function aiRoutes({
     return c.json(await designAi(db, c.var.membership.workspaceId, c.var.brand.id, design.id))
   })
 
-  app.get(`${DESIGN}/frames/:frameId/refines`, requireWriter, async (c) => {
-    const design = await designOf(c)
-    if (!design) return c.json(error('No such design'), 404)
-    const { workspaceId } = c.var.membership
-    return c.json(await frameRefines(db, workspaceId, c.var.brand.id, design.id, c.req.param('frameId')))
-  })
-
   // 204 once the call is marked written; 409 for a call not made yet or not the frame's.
   app.post(`${DESIGN}/frames/:frameId/written`, requireWriter, async (c) => {
     const design = await designOf(c)
@@ -162,6 +182,63 @@ export function aiRoutes({
     const input = await body(c.req.raw, AiFrameWritten)
     if (input instanceof Response) return input
     const written = await markWritten(db, c.var.membership.workspaceId, design.id, c.req.param('frameId'), input)
+    if (written === 'written') return c.body(null, 204)
+    const [message, status] = WRITTEN_REFUSED[written]
+    return c.json(error(message), status)
+  })
+
+  // Board AI flow routes: start a job on a Board, poll live AI state, list working Boards, read refines, mark arrived takes written.
+  app.post(`${BOARD}/jobs`, requireWriter, async (c) => {
+    if (!boss) return c.json(error('AI jobs can’t be started here'), 503)
+    const input = await body(c.req.raw, StartBoardAiJob)
+    if (input instanceof Response) return input
+    const starter = { workspace: c.var.membership.workspaceId, brand: c.var.brand, member: c.var.session.userId }
+    try {
+      const started = await startBoardFlowJob(
+        { db, storage, boss, queue },
+        starter,
+        c.req.param('boardId') ?? '',
+        input,
+      )
+      if (started.ok) return c.json({ job: started.job, briefId: started.briefId } satisfies AiJobStarted, 201)
+      const [message, status] = SAVE_REFUSED[started.refusal]
+      return c.json({ ...error(message), refusal: started.refusal } satisfies AiJobRefused, status)
+    } catch (refused) {
+      if (refused instanceof StartRefused) return c.json(error(refused.message), refused.status)
+      throw refused
+    }
+  })
+
+  app.get(`${BRAND}/ai/boards`, requireWriter, async (c) =>
+    c.json(await boardsWorking(db, c.var.membership.workspaceId, c.var.brand.id)),
+  )
+
+  app.get(BOARD, requireWriter, async (c) => {
+    const board = await boardOf(c)
+    if (!board) return c.json(error('No such board'), 404)
+    return c.json(await boardAi(db, c.var.membership.workspaceId, c.var.brand.id, board.id))
+  })
+
+  app.get(`${BOARD}/takes/:takeId/refines`, requireWriter, async (c) => {
+    const board = await boardOf(c)
+    if (!board) return c.json(error('No such board'), 404)
+    return c.json(await takeRefines(db, c.var.membership.workspaceId, c.var.brand.id, board.id, c.req.param('takeId')))
+  })
+
+  app.post(`${BOARD}/takes/:takeId/written`, requireWriter, async (c) => {
+    const board = await boardOf(c)
+    if (!board) return c.json(error('No such board'), 404)
+    const input = await body(c.req.raw, AiFrameWritten)
+    if (input instanceof Response) return input
+    const written = await markTakeWritten(
+      db,
+      c.var.membership.workspaceId,
+      c.var.brand.id,
+      board.id,
+      c.req.param('takeId'),
+      { userId: c.var.session.userId, workspaceId: c.var.membership.workspaceId },
+      input,
+    )
     if (written === 'written') return c.body(null, 204)
     const [message, status] = WRITTEN_REFUSED[written]
     return c.json(error(message), status)

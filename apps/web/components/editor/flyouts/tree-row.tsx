@@ -32,35 +32,33 @@ export interface RowApi {
 }
 
 /** A row's height in pixels: every row is the same, which is what lets only the rows in view render. */
-export const LAYER_ROW = 36
+export const LAYER_ROW = 30
 /**
- * A row's height on a phone or a touch screen: a pill 50 px tall holding 44 px targets, 8 px from
+ * A row's height on a touch screen: a pill 50 px tall holding 44 px targets, 8 px from
  * the next row's.
  */
 export const ROOMY_ROW = 52
 /** How much deeper each level of the tree starts, in pixels. */
-export const INDENT = 16
+export const INDENT = 14
 /** A row's inset from each side of the tree. */
-export const ROW_INSET = 4
+export const ROW_INSET = 0
 /** A row's start padding before its depth's indent. */
-export const ROW_PAD = 4
-/** A row's caret, as drawn, and its tap area on a phone or a touch screen. */
-export const CARET = 16
+export const ROW_PAD = 6
+/** A row's caret, as drawn, and its tap area on a touch screen. */
+export const CARET = 14
 export const CARET_TAP = 44
 /** The gap between a row's caret, picture, name and end. */
-export const ROW_GAP = 6
+export const ROW_GAP = 5
 /** A row's picture or icon tile. */
-export const PICTURE = 22
+export const PICTURE = 20
 /** A row's look: a pill, its focus ring inset; its place, inset, gap and start padding are in `rowPlace`. */
 export const ROW_LOOK =
-  'group absolute flex cursor-default items-center rounded-[8px] pe-1 text-small outline-none select-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset'
-/** A selected layer's row, and the picked frame's name in the stepper, are tinted pink, as in the mock. */
-export const ROW_SELECTED = 'bg-accent/20 text-text lit'
+  'group absolute flex cursor-default items-center rounded-[0.5rem] pe-1.5 text-small outline-none select-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset'
+/** A selected layer's row: tonal cobalt fill without an outline. */
+export const ROW_SELECTED = 'bg-accent-soft text-text lit'
 /** A row's end label in mono, at the row's end: Mask, a box's kind, "only here"; and the stepper's frame size. */
 export const ROW_LABEL = 'shrink-0 font-mono text-caption text-subtle'
-/** The screens whose rows are roomy: a phone's, and any a finger works without hover. */
-const ROOMY_SCREENS = '(max-width: 639px), (hover: none)'
-/** The screens a finger works without hover. */
+/** The screens a finger works without hover, whose rows are roomy. */
 const TOUCH_SCREENS = '(hover: none)'
 
 /** Where a row sits: its place in the list and its start padded by its depth, 2 px apart so each selected row reads as its own pill. */
@@ -77,7 +75,8 @@ export const rowPlace = (i: number, depth: number, pitch = LAYER_ROW) => ({
 export const rowMiddle = (i: number, pitch = LAYER_ROW) => i * pitch + pitch / 2
 
 /** How far from the tree's start edge the middle of a row's picture is, at a depth. */
-export const pictureMiddle = (depth: number) => ROW_INSET + ROW_PAD + depth * INDENT + CARET + ROW_GAP + PICTURE / 2
+export const pictureMiddle = (depth: number, reserveCaret = true) =>
+  ROW_INSET + ROW_PAD + depth * INDENT + (reserveCaret ? CARET + ROW_GAP : 0) + PICTURE / 2
 
 /** The keys a click or a key on a row was made with. */
 export const keysOf = (event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean }): ClickKeys => ({
@@ -110,9 +109,9 @@ export function rowHandlers(api: RowApi, row: Row, i: number) {
   }
 }
 
-/** The rows' height on this screen: ROOMY_ROW on a phone or a touch screen, else LAYER_ROW. */
+/** The rows' height on this screen: ROOMY_ROW on a touch screen, else LAYER_ROW. */
 export function useRowPitch() {
-  return useMatches(ROOMY_SCREENS) ? ROOMY_ROW : LAYER_ROW
+  return useMatches(TOUCH_SCREENS) ? ROOMY_ROW : LAYER_ROW
 }
 
 /** Whether this screen is one a finger works without hover. */
@@ -133,21 +132,23 @@ function useMatches(media: string) {
   return matches
 }
 
-/** A row's caret, which opens and closes it and never renames it; an empty space of its size on a row with nothing inside. */
+/** A row's caret, which opens and closes it and never renames it; an empty spacer only when the tree has expandable rows. */
 export function RowCaret({
   shown,
+  reserve = true,
   open,
   name,
   onToggle,
 }: {
   shown: boolean
+  reserve?: boolean
   open: boolean
   name: string
   onToggle: () => void
 }) {
   const t = useMessages()
   const size = { width: CARET, height: CARET }
-  if (!shown) return <span aria-hidden className="shrink-0" style={size} />
+  if (!shown) return reserve ? <span aria-hidden className="shrink-0" style={size} /> : null
   return (
     <button
       type="button"
@@ -161,13 +162,13 @@ export function RowCaret({
       onDoubleClick={(event) => event.stopPropagation()}
       style={size}
       // Above the picture, so a tap where its tap area overlaps the picture opens or closes the row.
-      className="relative z-[1] grid shrink-0 cursor-pointer place-items-center rounded-row text-subtle hover:text-text"
+      className="relative z-[1] grid shrink-0 cursor-pointer place-items-center rounded-row text-muted hover:text-text"
     >
-      {/* On a phone or a touch screen, a tap area a finger can hit, centred on the caret as drawn. */}
+      {/* On a touch screen, a tap area a finger can hit, centred on the caret as drawn. */}
       <span
         aria-hidden
         data-testid="caret-tap"
-        className="absolute hidden max-sm:block [@media(hover:none)]:block"
+        className="absolute hidden [@media(hover:none)]:block"
         style={{ inset: (CARET - CARET_TAP) / 2 }}
       />
       <CaretRightIcon

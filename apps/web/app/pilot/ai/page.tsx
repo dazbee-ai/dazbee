@@ -71,6 +71,9 @@ export default async function PilotAiPage({ searchParams }: { searchParams: Quer
         <AiSettings settings={page.settings} />
       </section>
       <section className={CARD}>
+        <AiFunctions functions={page.functions} picks={page.picks} />
+      </section>
+      <section className={CARD}>
         <AiCosts costs={page.costs} />
       </section>
       <section className={CARD}>
@@ -83,9 +86,6 @@ export default async function PilotAiPage({ searchParams }: { searchParams: Quer
       </section>
       <section className={CARD}>
         <AiGrants query={search} found={found} allowance={allowance} keep={days} />
-      </section>
-      <section className={CARD}>
-        <AiFunctions functions={page.functions} picks={page.picks} />
       </section>
       <section className={CARD}>
         <AiPriceList rates={page.rates} prices={page.prices} />

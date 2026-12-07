@@ -5,10 +5,13 @@ import preset, { adr0001Pattern, webAliasPatterns } from '@dazbee/config/eslint'
 
 // The paths after `@/` that a folder may import, as regexes.
 const UI = 'components/ui/'
+const ASSETS = 'components/assets/'
 const LIBRARY = 'components/library/'
 const BRANDS = 'components/brands/'
 const BRIEF = 'components/brief/'
+const PROJECTS = 'components/projects/'
 const BRAND_KIT = 'components/brand-kit/'
+const BOARD = 'components/board/'
 const EDITOR = 'components/editor/'
 const SETTINGS = 'components/settings/'
 const PILOT = 'components/pilot/'
@@ -17,6 +20,7 @@ const ACTIONS = String.raw`app/(.+/)?actions\.ts$`
 const LIB = 'lib/[^/]+$'
 const I18N = 'lib/i18n/'
 const SERVER = 'lib/server/'
+const LIB_BOARD = 'lib/board/'
 const LIB_EDITOR = 'lib/editor/'
 const SCRIPTS = 'scripts/'
 
@@ -29,16 +33,19 @@ const LABELS = { [ACTIONS]: 'app/**/actions.ts', [LIB]: 'lib/ root files' }
  */
 const FOLDERS = [
   [['components/ui/**'], [UI, LIB, I18N, ACTIONS]],
+  [['components/assets/**'], [ASSETS, UI, EDITOR, LIB, I18N, LIB_EDITOR, ACTIONS]],
   [
-    ['components/library/**', 'components/brands/**', 'components/brief/**'],
-    [LIBRARY, BRANDS, BRIEF, UI, BRAND_KIT, LIB, I18N, SERVER, ACTIONS],
+    ['components/library/**', 'components/brands/**', 'components/brief/**', 'components/projects/**'],
+    [LIBRARY, BRANDS, BRIEF, PROJECTS, UI, ASSETS, BRAND_KIT, LIB, I18N, SERVER, ACTIONS],
   ],
-  [['components/brand-kit/**'], [BRAND_KIT, UI, LIB, I18N, ACTIONS]],
-  [['components/editor/**'], [EDITOR, UI, BRAND_KIT, LIB, I18N, LIB_EDITOR, ACTIONS]],
+  [['components/brand-kit/**'], [BRAND_KIT, UI, ASSETS, LIB, I18N, ACTIONS]],
+  [['components/board/**'], [BOARD, UI, ASSETS, BRAND_KIT, LIB, I18N, LIB_BOARD, ACTIONS]],
+  [['components/editor/**'], [EDITOR, UI, ASSETS, BRAND_KIT, LIB, I18N, LIB_EDITOR, ACTIONS]],
   [['components/settings/**'], [SETTINGS, UI, LIBRARY, LIB, I18N, SERVER, ACTIONS]],
   [['components/charts/**'], [CHARTS, UI, LIB, I18N, ACTIONS]],
   [['components/pilot/**'], [PILOT, CHARTS, SETTINGS, UI, LIB, I18N, SERVER, ACTIONS]],
   [['lib/*'], [LIB, I18N]],
+  [['lib/board/**'], [LIB_BOARD, LIB, I18N]],
   [['lib/editor/**'], [LIB_EDITOR, LIB, I18N]],
   [['lib/server/**'], [SERVER, LIB, I18N]],
   [['lib/i18n/**'], [I18N]],

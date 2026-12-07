@@ -69,10 +69,10 @@ export async function startViewer(options: ViewerOptions): Promise<Viewer> {
     copyMaker: copying.make,
     hiddenShowable: false,
   })
-  const { view, selection, boxes, scenes, typing, pen, cropping, drawing, connecting } = modules
+  const { view, selection, boxes, scenes, typing, pen, cropping, drawing } = modules
   const { transformDrag, frameResize, frameMove, autoLayoutDrag, place, pointer, colourPick, guideDrag, presence } =
     modules
-  const { redrawing, selectPress } = modules
+  const { redrawing } = modules
   // What only a browser can run, as the editor builds it. A browser with no WebGL has no stage.
   let surface: EditorSurface
   try {
@@ -92,14 +92,12 @@ export async function startViewer(options: ViewerOptions): Promise<Viewer> {
     pen,
     cropping,
     drawing,
-    connecting,
     transformDrag,
     autoLayoutDrag,
     frameResize,
     place,
     frameMove,
     pointer,
-    selectPress,
     colourPick,
     guideDrag,
     presence,

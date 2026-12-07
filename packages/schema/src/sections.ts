@@ -3,15 +3,13 @@
 // a page's frames or sections. Their references are loose: readers take a missing one as absent.
 import { z } from 'zod'
 
+import { MAX_SECTION_TITLE } from './board.ts'
 import { FractionalIndex, Id, inOrder, PageId } from './primitives.ts'
 
 export const SectionId = Id
 export type SectionId = z.infer<typeof SectionId>
 export const ConnectorId = Id
 export type ConnectorId = z.infer<typeof ConnectorId>
-
-/** The longest section title, as a frame's name. */
-export const MAX_SECTION_TITLE = 120
 
 /** A titled group of a page's frames: each frame in it names it (`sectionId`). Its outline fits around them. */
 export const Section = z.object({

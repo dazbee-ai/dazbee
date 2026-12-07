@@ -17,7 +17,7 @@ const GAP = 28
 const OVERLAP = 24
 
 /**
- * `value` kept between `low` and `high`. When `low` is above `high`, as on a phone narrower than the
+ * `value` kept between `low` and `high`. When `low` is above `high`, as on a stage narrower than the
  * menu, `low` wins, so the menu keeps to the start edge.
  */
 const clampInto = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high))

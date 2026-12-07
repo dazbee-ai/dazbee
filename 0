@@ -1,0 +1,17 @@
+dazbee-worker-1	Up 5 days (healthy)
+dazbee-mcp-1	Up 5 days (healthy)
+dazbee-web-green-1	Up 5 days (healthy)
+dazbee-sync-1	Up 5 days (healthy)
+dazbee-api-green-1	Up 5 days (healthy)
+dazbee-postgres-1	Up 2 weeks (healthy)
+dazbee-router-1	Up 2 weeks
+dazbee-caddy-1	Up 2 weeks
+---MIGRATIONS---
+ applied_migrations |      max      
+--------------------+---------------
+                 28 | 1796073753212
+(1 row)
+
+--
+(1 row)
+

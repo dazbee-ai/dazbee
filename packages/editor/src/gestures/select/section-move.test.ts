@@ -182,8 +182,5 @@ describe('a Reviewer', () => {
       { x: 0, y: 0, sectionId: 'sale' },
       { x: 600, y: 0, sectionId: 'sale' },
     ])
-    expect(core.tool()).toBe('select')
-    editor.press('toolSection')
-    expect(core.tool()).toBe('select')
   })
 })

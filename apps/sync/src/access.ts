@@ -4,7 +4,7 @@
 // same member and design, carries the right on with the role it gives now. Without one the connection
 // ends when the token expires. Both timers are armed when the connection opens.
 import { roleWrites } from '@dazbee/schema'
-import type { SyncTokenPayload } from '@dazbee/sync-token'
+import type { BoardSyncTokenPayload, SyncTokenPayload } from '@dazbee/sync-token'
 
 /** What a connection may do, from its last valid token. */
 export interface Access {
@@ -44,7 +44,7 @@ export type Renewed = 'same' | 'renewed' | 'refused'
 export const RENEWAL: Renewal = { beforeMs: 60_000, everyMs: 15_000 }
 
 /** The access a valid token gives. */
-export function accessOf(payload: SyncTokenPayload, token: string): Access {
+export function accessOf(payload: SyncTokenPayload | BoardSyncTokenPayload, token: string): Access {
   return {
     userId: payload.userId,
     workspaceId: payload.workspaceId,
@@ -80,7 +80,7 @@ export function keepFresh(connection: TokenAsker, access: Access, renewal: Renew
 export function renew(
   connection: TokenAsker,
   access: Access,
-  payload: SyncTokenPayload,
+  payload: SyncTokenPayload | BoardSyncTokenPayload,
   token: string,
   renewal: Renewal,
   expire: () => void,

@@ -1,17 +1,15 @@
 'use client'
 
-// The frame stepper, the row at the top of the layers panel: ‹, the shown frame's swatch of its
-// background, its name and its size, and ›. The arrows step through the page's frames by order,
-// wrapping round, changing only the frame whose layers the panel lists; with one frame on the page
-// they don't show, their room kept so the name stays where it is. A click on the name picks the
-// frame and a double click renames it in place; a layer of the frame dropped on the row goes to the
-// frame's top.
+// The frame stepper, the row at the top of the layers panel: ‹, the shown frame's name and size,
+// and ›. The arrows step through the page's frames by order, wrapping round, changing only the
+// frame whose layers the panel lists; with one frame on the page they don't show, their room kept
+// so the name stays where it is. A click on the name picks the frame and a double click renames it
+// in place; a layer of the frame dropped on the row goes to the frame's top.
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
 
 import type { Frame } from '@dazbee/schema'
 
 import { SizeText } from '@/components/editor/size-text.tsx'
-import { MIXED_COLOUR } from '@/components/editor/styles.ts'
 import { CaretLeftIcon, CaretRightIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, LIT_ROW } from '@/components/ui/looks.ts'
 import { RenameField } from '@/components/ui/rename-field.tsx'
@@ -21,23 +19,25 @@ import { ARROW_KEYS } from '@/lib/editor/frame-stepper.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
-import { LAYER_ROW, PICTURE, ROW_INSET, ROW_LABEL, ROW_SELECTED } from './tree-row.tsx'
+import { LAYER_ROW, ROW_INSET } from './tree-row.tsx'
 
-/** An arrow's square, as drawn; on a phone or a touch screen, a 44 px target a finger can hit. */
-const ARROW = 28
+/** An arrow's circle, as drawn; on a touch screen, a 44 px target a finger can hit. */
+const ARROW = 32
 const ROOMY_ARROW = 44
 /** The arrows' look: a quiet icon that lights under the pointer and presses in. */
-const ARROW_LOOK = `grid shrink-0 cursor-pointer place-items-center rounded-[8px] text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${FOCUS_RING}`
+const ARROW_LOOK = `grid shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${FOCUS_RING}`
+/** Picked frame look: tonal accent fill without an outline or weight shift. */
+const FRAME_PICKED = 'bg-accent-soft text-text lit'
 
 /** The frame stepper. `onStep` shows the frame before (-1) or after (1) the shown one. */
 export function FrameStepper({
   frameId,
   frame,
   steps,
+  place,
   picked,
   renaming,
   dropInto,
-  swatch,
   pitch,
   onStep,
   onPick,
@@ -53,13 +53,13 @@ export function FrameStepper({
   frame: Frame
   /** The page has another frame to step to: the arrows show. */
   steps: boolean
+  /** Where the frame is among the page's frames: the nth of how many. */
+  place: { n: number; total: number }
   picked: boolean
   renaming: boolean
   /** A layer dragged over the row would go to the frame's top. */
   dropInto: boolean
-  /** The frame's background as its swatch shows it: a colour, see-through or not, mixed for an image, or none. */
-  swatch: string
-  /** The rows' height on this screen; roomier on a phone or a touch screen, with targets a finger can hit. */
+  /** The rows' height on this screen; roomier on a touch screen, with targets a finger can hit. */
   pitch: number
   onStep: (by: 1 | -1) => void
   onPick: () => void
@@ -93,11 +93,11 @@ export function FrameStepper({
         event.stopPropagation()
       }}
       className={cn(
-        'flex shrink-0 items-center gap-1 border-b border-line',
-        'max-sm:gap-2 [@media(hover:none)]:gap-2',
-        dropInto && 'ring-2 ring-accent ring-inset',
+        'mb-2 flex shrink-0 items-center gap-1',
+        '[@media(hover:none)]:gap-2',
+        dropInto && 'rounded-[0.5rem] ring-2 ring-accent ring-inset',
       )}
-      style={{ height: pitch, paddingInline: ROW_INSET + 6 }}
+      style={{ height: Math.max(44, pitch), paddingInline: ROW_INSET }}
     >
       <StepArrow shown={steps} label={t.editor.layersPanel.previousFrame} size={arrow} onClick={() => onStep(-1)}>
         <CaretLeftIcon size={13} weight="bold" aria-hidden className="rtl:-scale-x-100" />
@@ -108,7 +108,7 @@ export function FrameStepper({
           label={format(t.editor.frames.nameOf, { name: frame.name })}
           inputName="frame-name"
           maxLength={120}
-          className="h-7 min-w-0 flex-1 rounded-row border border-accent bg-raised px-1.5 text-small font-bold outline-none"
+          className="h-7 min-w-0 flex-1 rounded-row border border-accent bg-raised px-1.5 text-small font-medium outline-none"
           onDone={onRenamed}
         />
       ) : (
@@ -122,29 +122,23 @@ export function FrameStepper({
           onDoubleClick={onRename}
           onKeyDown={onNameKey}
           className={cn(
-            'flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] px-1.5 text-small transition-colors duration-[var(--chrome-fast)]',
+            'flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[0.5rem] px-2 transition-colors duration-[var(--chrome-fast)]',
             FOCUS_RING,
-            picked ? ROW_SELECTED : LIT_ROW,
+            picked ? FRAME_PICKED : LIT_ROW,
           )}
-          style={{ height: arrow }}
+          style={{ height: Math.max(40, arrow) }}
         >
-          {/* Over a checkerboard, so a see-through background shows as one; its edge stays neutral when picked. */}
-          <span
-            aria-hidden
-            data-testid="frame-swatch"
-            className="checker relative shrink-0 overflow-hidden rounded-[5px] border border-line"
-            style={{ width: PICTURE - 4, height: PICTURE - 4 }}
-          >
-            <span
-              className="absolute inset-0"
-              style={{ background: swatch === 'none' ? 'transparent' : swatch === 'mixed' ? MIXED_COLOUR : swatch }}
-            />
-          </span>
           {/* Its own direction, so a name in another script is cut at its end. */}
-          <span dir="auto" className="min-w-0 truncate font-bold">
-            {frame.name}
+          <span className="flex min-w-0 flex-col items-center leading-[1.2]">
+            <span dir="auto" className="max-w-full truncate text-[0.8125rem] font-medium">
+              {frame.name}
+            </span>
+            <span className="flex max-w-full items-center gap-1 overflow-hidden font-mono text-[0.625rem] font-normal whitespace-nowrap text-muted">
+              <SizeText size={frame} short />
+              <span aria-hidden>·</span>
+              <span className="shrink-0 whitespace-nowrap">{format(t.editor.layersPanel.place, place)}</span>
+            </span>
           </span>
-          <SizeText size={frame} short className={ROW_LABEL} />
         </button>
       )}
       <StepArrow shown={steps} label={t.editor.layersPanel.nextFrame} size={arrow} onClick={() => onStep(1)}>

@@ -10,7 +10,6 @@ import { fontUses, framesOf, imageAssetIds, inOrder, type Point, type Rect } fro
 import { type EditorArrivals, editorArrivals } from './ai/arrivals.ts'
 import { type EditorLayeringFinish, editorLayeringFinish } from './ai/layering-finish.ts'
 import { pieceMatcher } from './ai/piece-matcher.ts'
-import { fit } from './canvas/camera.ts'
 import { editorOverlay } from './canvas/overlay.ts'
 import { type EditorSurface, editorSurface } from './canvas/surface.ts'
 import type { Motion, Spot } from './canvas/view.ts'
@@ -164,7 +163,7 @@ function live(
     sampler: { sample: exporter.sample, cancel: exporter.cancelSample },
   })
   tab.bind(sync, signal)
-  const { view, resources, selection, boxes, scenes, typing, pen, cropping, drawing, connecting } = modules
+  const { view, resources, selection, boxes, scenes, typing, pen, cropping, drawing } = modules
   const {
     transformDrag,
     frameResize,
@@ -173,7 +172,6 @@ function live(
     place,
     pngCopy,
     pointer,
-    selectPress,
     brandKit,
     redrawing,
     colourPick,
@@ -191,17 +189,18 @@ function live(
     throw error
   }
   const exportingFiles = editorExportFiles({ session: core.session, resources, exporter, pngCopy })
+  const holder = options.holder ?? crypto.randomUUID()
+  const shown = pageShown(signal)
   const arrivals: EditorArrivals | null = options.ai
     ? editorArrivals({
         session,
         ai: options.ai,
         designId: options.designId,
-        newId: () => crypto.randomUUID(),
+        holder,
         after,
-        shown: pageShown(signal),
+        shown,
         connected: () => tab.link.status() === 'connected',
         synced: tab.synced,
-        zoomFor: (area) => Math.min(view.camera().zoom, fit(area, view.viewport(), undefined, view.insets()).zoom),
         readyPictures: resources.prepareImages,
         signal,
       })
@@ -215,7 +214,8 @@ function live(
           session,
           ai: options.ai,
           ck,
-          holder: crypto.randomUUID(),
+          holder,
+          shown: shown.now,
           read: arrivals.read,
           onRead: arrivals.onRead,
           after,
@@ -225,6 +225,8 @@ function live(
           readyFonts: resources.loadUses,
           fitText: typing.fitText,
           arrive: arrivals.land,
+          arriveTracked: arrivals.landTracked,
+          started: arrivals.started,
           poll: arrivals.poll,
           signal,
         })
@@ -239,14 +241,12 @@ function live(
     pen,
     cropping,
     drawing,
-    connecting,
     transformDrag,
     autoLayoutDrag,
     frameResize,
     place,
     frameMove,
     pointer,
-    selectPress,
     colourPick,
     guideDrag,
     presence,
@@ -364,13 +364,8 @@ function live(
     keptOnDevice: tab.flushed,
     fetchVersion: tab.fetchVersion,
     pauseInput,
-    startBrief: (request) => (arrivals ? arrivals.startBrief(request) : Promise.resolve(NO_AI)),
-    moreLikeThis: (request) => (arrivals ? arrivals.moreLikeThis(request) : Promise.resolve(NO_AI)),
-    refine: (request) => (arrivals ? arrivals.refine(request) : Promise.resolve(NO_AI)),
     makeEditable: (frameId) => (arrivals ? arrivals.makeEditable(frameId) : Promise.resolve(NO_AI)),
-    otherSizes: (request) => (arrivals ? arrivals.otherSizes(request) : Promise.resolve(NO_AI)),
     makeAllEditable: (frameIds) => (arrivals ? arrivals.makeAllEditable(frameIds) : Promise.resolve(NO_AI)),
-    tryAgain: (frameId) => (arrivals ? arrivals.tryAgain(frameId) : Promise.resolve(NO_AI)),
     designAi: () => arrivals?.read() ?? null,
     onDesignAi: (listener) => arrivals?.onRead(listener) ?? (() => {}),
     destroy() {

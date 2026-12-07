@@ -231,6 +231,19 @@ export function pieceGroupId(jobId: string, frameId: string, index: number): str
   return `${jobId}-${frameId}`.slice(0, ID_LENGTH - tail.length) + tail
 }
 
+/**
+ * The layering job whose finish placed layer or group `id` in frame `frameId` (`pieceId`, `pieceGroupId`); null for
+ * one no finish placed, such as a layer a person added. A job's id holds no dash.
+ */
+export function layeringJobOf(id: string, frameId: string): string | null {
+  const tail = /-\d+(?:_(?:\d+|group))?$/.exec(id)?.[0]
+  if (!tail) return null
+  const head = id.slice(0, -tail.length)
+  const jobId = head.slice(0, Math.max(0, head.indexOf('-')))
+  if (!jobId) return null
+  return `${jobId}-${frameId}`.slice(0, ID_LENGTH - tail.length) === head ? jobId : null
+}
+
 /** The planned part split piece `piece` is, in layer plan `plan`, when the plan has it. */
 function partOf(plan: LayerPlanAnswer | null, piece: Pick<MadePiece, 'part'>): PlanElement | undefined {
   return piece.part === null ? undefined : plan?.elements.find((e) => e.id === piece.part)

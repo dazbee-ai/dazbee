@@ -7,27 +7,24 @@
 // the tile (a TikTok video tile makes "TikTok video", though its size is a Story and Reel's), and
 // Add one named after its size. A picked frame's Add size opens the same card, titled for that
 // frame, where they add a frame of the size holding linked copies of its layers, under its name.
-// Either is one undo step; the new frame is picked and shown, and the card closes. An AI frame's Add size is the AI
-// sizes card, which redraws the frame at the sizes picked; a frame made editable keeps the card as on any frame, with
-// Redraw with AI to switch to the AI sizes card.
+// Either is one undo step; the new frame is picked and shown, and the card closes.
 import { type CSSProperties, useEffect, useId, useRef, useState } from 'react'
 
 import type { Editor, Tool } from '@dazbee/editor'
 import { SIZE_CHANNELS, SIZE_LIMITS, SIZE_PRESETS } from '@dazbee/schema'
 
 import { editState, setOpen, useEditState } from '@/components/editor/edit-store.ts'
-import { useDesignAi, usePickedFrame } from '@/components/editor/editor-hooks.ts'
+import { usePickedFrame } from '@/components/editor/editor-hooks.ts'
 import { NumberInput, useNumberInput } from '@/components/editor/number-input.tsx'
 import { SizeText } from '@/components/editor/size-text.tsx'
 import { PANEL_HEADING } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
-import { FOCUS_RING, LIT_ROW, TOUCH_FIELD, TOUCH_GAP } from '@/components/ui/looks.ts'
+import { FOCUS_RING, TOUCH_FIELD, TOUCH_GAP } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { type SideIssue, sizeYouAreOn, typedSize } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 
-import { AiSizesCard } from './ai-sizes-card.tsx'
 import { PanelFrame } from './edit-panel.tsx'
 
 type Size = { width: number; height: number }
@@ -38,15 +35,13 @@ interface PickedFrame extends Size {
   name: string
 }
 
-/** The sign between a size's two fields, as sizes are written in every locale. */
-const TIMES = '×'
 /** The longest side of a tile's outlined shape, in pixels. */
-const TILE_SHAPE = 40
+const TILE_SHAPE = 26
 /**
  * A size of your own's field: its letter, then the number; its edge is the accent while it is typed
  * in, and the danger colour on a side past the limits.
  */
-const SIZE_FIELD = `flex h-[34px] ${TOUCH_FIELD} min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-row border border-field-line bg-field px-2.5 data-typing:border-accent has-[[aria-invalid=true]]:border-danger`
+const SIZE_FIELD = `flex h-9.5 ${TOUCH_FIELD} min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-[0.625rem] border border-line bg-bg px-2.5 data-typing:border-accent has-[[aria-invalid=true]]:border-danger`
 
 /** A size's outline, as long as a tile's shape on its long side and never thinner than a hairline box. */
 const shapeStyle = ({ width, height }: Size): CSSProperties => {
@@ -81,20 +76,12 @@ export function useFrameToolCard(editor: Editor | null, tool: Tool) {
 }
 
 /** The Add a frame card while the Frame tool is picked, or the Add size card for the picked frame. */
-export function AddFramePanel({
-  editor,
-  workspaceId,
-  brandId,
-}: {
-  editor: Editor
-  workspaceId: string
-  brandId: string
-}) {
+export function AddFramePanel({ editor }: { editor: Editor }) {
   const { open } = useEditState()
   const picked = usePickedFrame(editor)
   if (open === 'addFrame') return <SizesCard editor={editor} picked={null} />
   if (open !== 'addSize' || !picked) return null
-  return <AddSize key={picked} editor={editor} frameId={picked} workspaceId={workspaceId} brandId={brandId} />
+  return <AddSize key={picked} editor={editor} frameId={picked} />
 }
 
 /**
@@ -103,16 +90,7 @@ export function AddFramePanel({
  * keys still work; from the dock's Frame button or a menu, it takes the focus as every edit panel
  * does.
  */
-function SizesCard({
-  editor,
-  picked,
-  onRedraw,
-}: {
-  editor: Editor
-  picked: PickedFrame | null
-  /** Switches to redrawing the frame at sizes with AI, offered on an AI frame made editable. */
-  onRedraw?: () => void
-}) {
+function SizesCard({ editor, picked }: { editor: Editor; picked: PickedFrame | null }) {
   const t = useMessages()
   const a = t.editor.addFrame
   const [focus] = useState(() => {
@@ -130,72 +108,81 @@ function SizesCard({
     const added = picked ? editor.addSize(picked.id, size) : editor.addFrame(size, name)
     if (added !== null) setOpen(null)
   }
+  const design = editor.design()
+  const pageId = picked ? design.frames[picked.id]?.pageId : undefined
+  const existingSizes = new Set(
+    pageId
+      ? Object.values(design.frames)
+          .filter((f) => f.pageId === pageId)
+          .map((f) => `${f.width}x${f.height}`)
+      : [],
+  )
   return (
     <PanelFrame
       id={picked ? 'addSize' : 'addFrame'}
       title={picked ? format(a.addSizeTitle, { name: picked.name }) : a.title}
       focus={focus}
     >
-      <p data-testid="add-frame-note" className="px-[8px] text-label leading-[1.4] text-subtle">
-        {picked ? format(a.addSizeNote, { name: picked.name }) : a.note}
-      </p>
-      {onRedraw && (
-        <button
-          type="button"
-          data-action="redraw-with-ai"
-          onClick={onRedraw}
-          className={cn(
-            'mx-[8px] h-[34px] cursor-pointer rounded-row border border-line px-[15px] text-label font-semibold text-text hover:bg-hover',
-            FOCUS_RING,
-          )}
-        >
-          {t.editor.aiSizes.redrawWithAi}
-        </button>
+      {!picked && (
+        <p data-testid="add-frame-note" className="text-caption leading-[1.4] text-muted">
+          {a.note}
+        </p>
       )}
       {SIZE_CHANNELS.map((channel) => (
-        <section key={channel} aria-label={t.editor.sizes.channel[channel]} className="flex flex-col gap-[8px]">
-          <h3 className={cn(PANEL_HEADING, 'px-[8px]')}>{t.editor.sizes.channel[channel]}</h3>
-          <div className="grid grid-cols-3 gap-0.5" data-testid={`sizes-${channel}`}>
+        <section key={channel} aria-label={t.editor.sizes.channel[channel]} className="flex flex-col gap-2">
+          <h3 className={PANEL_HEADING}>{t.editor.sizes.channel[channel]}</h3>
+          <div className="grid grid-cols-3 gap-1.5" data-testid={`sizes-${channel}`}>
             {SIZE_PRESETS.filter((preset) => preset.channel === channel).map((preset) => (
-              <SizeTile key={preset.id} size={preset} name={t.editor.sizes.preset[preset.id]} onAdd={add} />
+              <SizeTile
+                key={preset.id}
+                size={preset}
+                name={t.editor.sizes.preset[preset.id]}
+                existing={existingSizes.has(`${preset.width}x${preset.height}`)}
+                onAdd={add}
+              />
             ))}
           </div>
         </section>
       ))}
-      <OwnSize start={picked ?? sizeYouAreOn(editor, editor.design())} onAdd={add} />
+      <div className="border-t border-line pt-3">
+        <OwnSize start={picked ?? sizeYouAreOn(editor, design)} onAdd={add} />
+      </div>
     </PanelFrame>
   )
 }
 
-/** One size to add: its outlined shape, its name and its pixels. The frame it adds takes its name. */
+/** One size to add: its outlined shape, its name and its pixels. Sizes already on the page are faded. */
 function SizeTile({
   size,
   name,
+  existing,
   onAdd,
 }: {
   size: Size & { id: string }
   name: string
+  existing?: boolean
   onAdd: (size: Size, name: string) => void
 }) {
   return (
     <button
       type="button"
       data-preset={size.id}
+      data-existing={existing ? '' : undefined}
       onClick={() => onAdd({ width: size.width, height: size.height }, name)}
       className={cn(
-        'group flex min-w-0 cursor-pointer flex-col items-center gap-[4px] rounded-[10px] px-1 pt-[11px] pb-[11px] text-center text-text transition-colors duration-[var(--chrome-fast)]',
-        LIT_ROW,
+        'group flex min-h-21 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-line bg-bg px-1.5 py-2 text-center text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover active:bg-pressed',
+        existing && 'opacity-45 hover:opacity-80',
         FOCUS_RING,
       )}
     >
-      <span aria-hidden className="grid h-[40px] place-items-center">
+      <span aria-hidden className="grid h-7 place-items-center">
         <span
           style={shapeStyle(size)}
-          className="block rounded-[2px] border-[1.5px] border-subtle transition-colors duration-[var(--chrome-fast)] group-hover:border-accent group-focus-visible:border-accent"
+          className="block rounded-[3px] border-[1.5px] border-muted transition-colors duration-[var(--chrome-fast)] group-hover:border-accent group-focus-visible:border-accent"
         />
       </span>
-      <span className="flex min-h-[2.4em] max-w-full items-center text-caption leading-[1.2] font-medium">{name}</span>
-      <SizeText size={size} className="font-mono text-tiny leading-none text-subtle tabular-nums" />
+      <span className="max-w-full text-caption leading-[1.15] font-medium">{name}</span>
+      <SizeText size={size} className="font-mono text-micro leading-none text-muted tabular-nums" />
     </button>
   )
 }
@@ -216,7 +203,7 @@ function OwnSize({ start, onAdd }: { start: Size; onAdd: (size: Size) => void })
   const issueLines = useRef<HTMLDivElement>(null)
   const said = issues.map(({ side, issue }) => `${side} ${issue}`).join()
   // The lines saying why come into view as they show, past the body's padding and its faded edge:
-  // on a phone the sheet may end at the fields.
+  // the sheet may end at the fields.
   useEffect(() => {
     if (said) issueLines.current?.scrollIntoView({ block: 'nearest' })
   }, [said])
@@ -236,24 +223,21 @@ function OwnSize({ start, onAdd }: { start: Size; onAdd: (size: Size) => void })
     <form
       aria-label={a.ownSize}
       data-testid="own-size"
-      className="flex flex-col gap-1.5 px-[8px]"
+      className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault()
         if (typed && typed.issues.length === 0) onAdd({ width: typed.width, height: typed.height })
       }}
     >
       <h3 className={PANEL_HEADING}>{a.ownSize}</h3>
-      <div className={cn('flex items-center gap-1.5', TOUCH_GAP)}>
+      <div className={cn('flex items-center gap-2', TOUCH_GAP)}>
         {field('width', width, setWidth)}
-        <span aria-hidden className="text-label text-subtle">
-          {TIMES}
-        </span>
         {field('height', height, setHeight)}
         <button
           type="submit"
           disabled={!typed || issues.length > 0}
           className={cn(
-            'h-[34px] shrink-0 cursor-pointer rounded-row bg-accent-solid px-[15px] text-label font-semibold text-on-accent transition-colors duration-[var(--chrome-fast)] hover:bg-accent-solid-hover active:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45',
+            'h-9.5 shrink-0 cursor-pointer rounded-full bg-accent-solid px-4 text-small font-semibold text-on-accent transition-colors duration-[var(--chrome-fast)] hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45',
             TOUCH_FIELD,
             FOCUS_RING,
           )}
@@ -332,41 +316,12 @@ function OwnSide({
   )
 }
 
-/**
- * The Add size card for one frame, under its name as it is now; the AI sizes card for an AI frame that shows its
- * picture, or is made editable; none once the frame is gone.
- */
-function AddSize({
-  editor,
-  frameId,
-  workspaceId,
-  brandId,
-}: {
-  editor: Editor
-  frameId: string
-  workspaceId: string
-  brandId: string
-}) {
+/** The Add size card for one frame, under its name as it is now; none once the frame is gone. */
+function AddSize({ editor, frameId }: { editor: Editor; frameId: string }) {
   const { design } = useLiveDesign(editor)
-  const ai = useDesignAi(editor)
-  const [redrawing, setRedrawing] = useState(false)
   const frame = design.frames[frameId]
   if (!frame) return null
-  const state = ai?.frames.find((f) => f.frameId === frameId)?.state
-  if (state === 'arrived' || (state === 'editable' && redrawing))
-    return (
-      <AiSizesCard
-        workspaceId={workspaceId}
-        brandId={brandId}
-        editor={editor}
-        frame={{ id: frameId, name: frame.name }}
-      />
-    )
   return (
-    <SizesCard
-      editor={editor}
-      picked={{ id: frameId, name: frame.name, width: frame.width, height: frame.height }}
-      {...(state === 'editable' ? { onRedraw: () => setRedrawing(true) } : {})}
-    />
+    <SizesCard editor={editor} picked={{ id: frameId, name: frame.name, width: frame.width, height: frame.height }} />
   )
 }

@@ -5,16 +5,13 @@
 import { z } from 'zod'
 
 import { AiFeature, AiJobKind, AiJobRefusal, AiJobState, AiJobView, AiMode, MadePicture, MAX_REFERENCES } from './ai.ts'
-import { AiFrameKind, AiFrameState, AiFrameTarget, AiSize, AiSizeTarget, ImageRatio, ImageWords } from './ai-flow.ts'
+import { AiFrameKind, AiFrameState, AiSize, FinishHolderId } from './ai-flow.ts'
 import { ApiError } from './api.ts'
 import { AssetId, Id } from './primitives.ts'
 import { BrandToken } from './variables.ts'
 
 /** How long a tab holds the layering finish's lease unless it renews it: 2 minutes. */
 export const FINISH_LEASE_SECONDS = 120
-
-/** What every job a tab starts names: the design it fills. */
-const OnDesign = z.object({ designId: Id })
 
 /** A brief's reference ad: a picture of the brand's, or one of its designs, whose cover the API draws. */
 export const BriefReference = z.union([z.object({ assetId: AssetId }), z.object({ designId: Id })])
@@ -32,94 +29,30 @@ export const KitPicks = z.object({
 })
 export type KitPicks = z.infer<typeof KitPicks>
 
-/**
- * What a brief is: its section and four frames, its words, pictures, one size and a mode, and the kit's parts it uses:
- * none when `kit` is null, and the whole kit when it is left out.
- */
-const BriefFields = {
-  sectionId: Id,
-  frames: z.array(AiFrameTarget).length(4),
-  words: z.string().trim().min(1).max(4000),
-  pictures: z.array(AssetId).max(MAX_REFERENCES),
-  size: AiSize,
-  mode: AiMode,
-  kit: KitPicks.nullable().optional(),
-}
-
-/** Starts a round from a brief, with an optional reference ad. */
-export const StartRound = OnDesign.extend({
-  kind: z.literal('round'),
-  ...BriefFields,
-  reference: BriefReference.optional(),
-})
-export type StartRound = z.infer<typeof StartRound>
-
-/** Starts more like this: a round of a brief whose planner sees the liked draft's picture first. */
-export const StartMoreLikeThis = OnDesign.extend({
-  kind: z.literal('more-like-this'),
-  ...BriefFields,
-  likedAssetId: AssetId,
-})
-export type StartMoreLikeThis = z.infer<typeof StartMoreLikeThis>
-
-/**
- * Tries a failed AI frame again: one draft from its brief's stored plan, the whole round when its plan failed, or
- * one size of a resize.
- */
-export const StartTryAgain = OnDesign.extend({ kind: z.literal('try-again'), frameId: Id })
-export type StartTryAgain = z.infer<typeof StartTryAgain>
-
-/** Refines an AI frame's picture, or a picture layer of an editable one, with a message and optional marks. */
-export const StartRefine = OnDesign.extend({
-  kind: z.literal('refine'),
-  frameId: Id,
-  pictureLayerId: Id,
-  pictureAssetId: AssetId,
-  message: z.string().trim().min(1).max(4000),
-  marksAssetId: AssetId.optional(),
-  size: AiSize,
-})
-export type StartRefine = z.infer<typeof StartRefine>
-
-/** Redraws an AI frame's picture at each size picked, each into a new frame of a new section. */
-export const StartResize = OnDesign.extend({
-  kind: z.literal('resize'),
-  frameId: Id,
-  pictureAssetId: AssetId,
-  sectionId: Id,
-  sizes: z.array(AiSizeTarget).min(1).max(20),
-})
-export type StartResize = z.infer<typeof StartResize>
-
 /** Makes AI frames editable: each frame's picture split into layers, by a layer plan of its own. */
-export const StartLayering = OnDesign.extend({
+export const StartLayering = z.object({
+  designId: Id,
   kind: z.literal('layering'),
   frames: z
     .array(z.object({ frameId: Id, pictureAssetId: AssetId }))
     .min(1)
     .max(20),
+  /** The tab asking, by the id that holds its finishes' leases, so a retry of layers is left to it while it is open. */
+  requester: FinishHolderId.optional(),
 })
 export type StartLayering = z.infer<typeof StartLayering>
 
-/** Makes an image for the brand from the person's words, at a ratio; it is on no design. */
-export const StartImage = z.object({ kind: z.literal('image'), words: ImageWords, ratio: ImageRatio })
-export type StartImage = z.infer<typeof StartImage>
-
-/** A job a tab starts, of any AI feature. */
-export const StartAiJob = z.discriminatedUnion('kind', [
-  StartRound,
-  StartMoreLikeThis,
-  StartTryAgain,
-  StartRefine,
-  StartResize,
-  StartLayering,
-  StartImage,
-])
-export type StartAiJob = z.infer<typeof StartAiJob>
+/** A job a tab starts on a design: layering only (Board AI starts use `StartBoardAiJob`). */
+export const StartAiJob = StartLayering
+export type StartAiJob = StartLayering
 
 /** A started job: its id, and the brief it wrote, for a round or more like this. */
 export const AiJobStarted = z.object({ job: Id, briefId: Id.nullable() })
 export type AiJobStarted = z.infer<typeof AiJobStarted>
+
+/** Answer to cancelling an AI job: true if it was active and cancelled now, false if already ended. */
+export const AiJobCancelled = z.object({ cancelled: z.boolean() })
+export type AiJobCancelled = z.infer<typeof AiJobCancelled>
 
 /** A job refused before anything was held or written, with why. */
 export const AiJobRefused = ApiError.extend({ refusal: AiJobRefusal })
@@ -220,7 +153,7 @@ export const AiFrameWritten = z.object({ jobId: Id, callIndex: z.number().int().
 export type AiFrameWritten = z.infer<typeof AiFrameWritten>
 
 /** The tab that claims, renews or ends a layering finish: an id it made for itself. */
-export const AiFinishHolder = z.object({ holder: z.string().regex(/^[\w-]{8,64}$/) })
+export const AiFinishHolder = z.object({ holder: FinishHolderId })
 export type AiFinishHolder = z.infer<typeof AiFinishHolder>
 
 /** A layering finish's lease: its holder, and until when it holds it unless renewed. */
@@ -262,8 +195,8 @@ export const DesignWorking = z.object({ designId: Id, work: z.enum(['running', '
 export type DesignWorking = z.infer<typeof DesignWorking>
 
 /**
- * One of the person's AI feature jobs, running or just ended, with how many calls made or failed: the design it
- * fills, or for a job on no design nulls; and for an image job its words, its ratio and, once made, its image.
+ * One of the person's AI feature jobs, running or just ended, with how many calls made or failed: the design or
+ * board it fills.
  */
 export const MyAiJob = z.object({
   id: Id,
@@ -273,7 +206,8 @@ export const MyAiJob = z.object({
   brandId: Id,
   designId: Id.nullable(),
   designName: z.string().nullable(),
-  image: z.object({ words: ImageWords, ratio: ImageRatio, assetId: AssetId.nullable() }).nullable(),
+  boardId: Id.nullable().optional(),
+  boardName: z.string().nullable().optional(),
   made: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
   createdAt: z.iso.datetime(),
@@ -290,6 +224,126 @@ export function layeringFiles(job: Pick<AiJobView, 'calls'>): MadePicture[] {
     .sort((a, b) => a.index - b.index)
     .flatMap((call) => (call.state === 'done' && call.output.kind === 'layers' ? call.output.layers : []))
 }
+
+/** A size target on a Board: the take id to fill and its pixel dimensions (1:3 to 3:1). */
+export const BoardSizeTarget = z
+  .object({
+    takeId: Id,
+    width: z.number().int().positive().max(8192),
+    height: z.number().int().positive().max(8192),
+  })
+  .refine((s) => s.width <= s.height * 3 && s.height <= s.width * 3, {
+    message: 'the AI is offered sizes from 1:3 to 3:1',
+  })
+export type BoardSizeTarget = z.infer<typeof BoardSizeTarget>
+
+/** Shared brief fields for a Board round or more-like-this request. */
+const BoardBriefFields = {
+  pageId: Id.optional(),
+  sectionId: Id,
+  takeIds: z.array(Id).length(4),
+  words: z.string().trim().min(1).max(4000),
+  pictures: z.array(AssetId).max(MAX_REFERENCES),
+  size: AiSize,
+  mode: AiMode,
+  kit: KitPicks.nullable().optional(),
+}
+
+/**
+ * Starts a round of 4 Takes on a Board, with an optional reference ad. Its pictures land in section
+ * `sectionId` when the Board has it, growing it to fit, or as a new section of that id in empty space.
+ */
+export const StartBoardRound = z.object({
+  kind: z.literal('round'),
+  ...BoardBriefFields,
+  reference: BriefReference.optional(),
+})
+export type StartBoardRound = z.infer<typeof StartBoardRound>
+
+/**
+ * Starts More like this on a Board: 4 Takes planned from a liked Take's picture. Sent with the liked
+ * picture's section as `sectionId` and the picture as `besideId`, the new pictures land in that
+ * section to the picture's right.
+ */
+export const StartBoardMoreLikeThis = z.object({
+  kind: z.literal('more-like-this'),
+  ...BoardBriefFields,
+  likedAssetId: AssetId,
+  besideId: Id.optional(),
+})
+export type StartBoardMoreLikeThis = z.infer<typeof StartBoardMoreLikeThis>
+
+/** Retries a failed Take on a Board from its brief's stored plan (or the whole round if planning failed). */
+export const StartBoardTryAgain = z.object({ kind: z.literal('try-again'), takeId: Id })
+export type StartBoardTryAgain = z.infer<typeof StartBoardTryAgain>
+
+/** Refines a Board Take's picture with a message and optional brush marks. */
+export const StartBoardRefine = z.object({
+  kind: z.literal('refine'),
+  takeId: Id,
+  pictureAssetId: AssetId,
+  message: z.string().trim().min(1).max(4000),
+  marksAssetId: AssetId.optional(),
+  size: AiSize,
+  mode: AiMode.optional(),
+})
+export type StartBoardRefine = z.infer<typeof StartBoardRefine>
+
+/** Redraws a Board Take's picture at 1..20 other sizes as new Takes in a new section. */
+export const StartBoardResize = z.object({
+  kind: z.literal('resize'),
+  takeId: Id,
+  pictureAssetId: AssetId,
+  pageId: Id.optional(),
+  sectionId: Id,
+  sizes: z.array(BoardSizeTarget).min(1).max(20),
+})
+export type StartBoardResize = z.infer<typeof StartBoardResize>
+
+/** Any AI flow job started on a Board. */
+export const StartBoardAiJob = z.discriminatedUnion('kind', [
+  StartBoardRound,
+  StartBoardMoreLikeThis,
+  StartBoardTryAgain,
+  StartBoardRefine,
+  StartBoardResize,
+])
+export type StartBoardAiJob = z.infer<typeof StartBoardAiJob>
+
+/** An AI-tracked Take on a Board, as clients poll it. */
+export const AiBoardTakeView = z.object({
+  takeId: Id,
+  briefId: Id.nullable(),
+  jobId: Id,
+  callIndex: z.number().int().nonnegative(),
+  kind: AiFrameKind,
+  state: AiFrameState,
+  assetId: AssetId.nullable(),
+  updatedAt: z.iso.datetime(),
+})
+export type AiBoardTakeView = z.infer<typeof AiBoardTakeView>
+
+/** A refine of a Board Take, linking the Take to its refine job and resulting asset. */
+export const AiBoardRefineLink = z.object({
+  id: Id,
+  takeId: Id,
+  jobId: Id,
+  resultAssetId: AssetId.nullable(),
+})
+export type AiBoardRefineLink = z.infer<typeof AiBoardRefineLink>
+
+/** A Board's AI takes, jobs, briefs and refines. */
+export const BoardAi = z.object({
+  takes: z.array(AiBoardTakeView),
+  jobs: z.array(AiJobView),
+  briefs: z.array(AiBriefView),
+  refines: z.array(AiBoardRefineLink).default([]),
+})
+export type BoardAi = z.infer<typeof BoardAi>
+
+/** A Board of the brand with AI work running on it. */
+export const BoardWorking = z.object({ boardId: Id, work: z.literal('running') })
+export type BoardWorking = z.infer<typeof BoardWorking>
 
 /** The sizes the estimate is asked about, from `1080x1080,1080x1920`; null for a list it can't read. */
 export function readSizes(text: string): { width: number; height: number }[] | null {

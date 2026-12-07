@@ -2,12 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { childrenOf } from '@dazbee/doc'
 import { loadCanvasKit } from '@dazbee/renderer/node'
-import { FRAME_GAP, pictureLayerOf, sectionsOf } from '@dazbee/schema'
+import { pictureLayerOf } from '@dazbee/schema'
 
 import { WORDS } from '../test-actions.ts'
 import { editorLayeringFinish } from './layering-finish.ts'
 import { fakeAi } from './test-ai.ts'
-import { BRIEF, endTabs, fillsOf, pictureOf, pollAll, serve, settle, tabOn } from './test-arrivals.ts'
+import { endTabs, pollAll, serve, settle, tabOn } from './test-arrivals.ts'
+import { startRound, startSizes } from './test-round.ts'
 
 afterEach(endTabs)
 
@@ -32,44 +33,6 @@ const SIZES = [
 ]
 
 describe('editorArrivals', () => {
-  describe('otherSizes', () => {
-    it('redraws a draft at each size, in a section of its frames right of the draft’s section, joined to it, as no undo step', async () => {
-      serve(WORDS)
-      const ai = fakeAi()
-      const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
-      await settle(a.arrivals)
-      ai.make('job1', 0, 'pic1')
-      await pollAll(a)
-
-      const started = await a.arrivals.otherSizes({ frameId: 'ann-1', sizes: SIZES, title: 'Draft 1 sizes' })
-      await settle(a.arrivals)
-
-      expect(started).toEqual({ ok: true, job: 'job2', sectionId: 'ann-8' })
-      expect(ai.started[1]).toMatchObject({
-        kind: 'resize',
-        frameId: 'ann-1',
-        pictureAssetId: 'pic1',
-        sectionId: 'ann-8',
-        sizes: [
-          { frameId: 'ann-6', pictureLayerId: pictureLayerOf('ann-6'), width: 1080, height: 1920 },
-          { frameId: 'ann-7', pictureLayerId: pictureLayerOf('ann-7'), width: 1200, height: 628 },
-        ],
-      })
-      const design = a.editor.session.design()
-      const story = design.frames['ann-6']
-      expect(story).toMatchObject({ name: 'Story', width: 1080, height: 1920, sectionId: 'ann-8' })
-      expect(design.frames['ann-7']).toMatchObject({ name: 'Link image', x: (story?.x ?? 0) + 1080 + FRAME_GAP })
-      expect(sectionsOf(design, 'p1').map(([, s]) => s.title)).toContain('Draft 1 sizes')
-      expect(Object.values(design.connectors)).toMatchObject([{ from: 'ann-1', to: 'ann-8' }])
-      expect(a.editor.core.canUndo()).toBe(false)
-
-      ai.makeCall('job2', 1, 'wide')
-      await pollAll(a)
-      expect(fillsOf(a.editor.session.design(), 'ann-7')).toEqual(pictureOf('wide'))
-    })
-  })
-
   describe('makeAllEditable', () => {
     it('makes the sizes editable from one plan, their layers of the same split layer linked across the sizes', async () => {
       serve(WORDS)
@@ -81,6 +44,7 @@ describe('editorArrivals', () => {
         ai,
         ck,
         holder: 'ann-holder',
+        shown: () => true,
         read: a.arrivals.read,
         onRead: a.arrivals.onRead,
         after: () => () => {},
@@ -89,27 +53,30 @@ describe('editorArrivals', () => {
         readyFonts: a.editor.modules.resources.loadUses,
         fitText: a.editor.modules.typing.fitText,
         arrive: a.arrivals.land,
+        arriveTracked: a.arrivals.landTracked,
+        started: a.arrivals.started,
         poll: a.arrivals.poll,
         signal: stop.signal,
       })
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       ai.make('job1', 0, 'pic1')
       await pollAll(a)
-      await a.arrivals.otherSizes({ frameId: 'ann-1', sizes: SIZES, title: 'Draft 1 sizes' })
+      await startSizes(a, ai, 'ann-1', SIZES, 'Draft 1 sizes')
       await settle(a.arrivals)
       ai.makeCall('job2', 0, 'tall')
       ai.makeCall('job2', 1, 'wide')
       await pollAll(a)
 
       expect((await a.arrivals.makeAllEditable(['ann-6', 'ann-7'])).ok).toBe(true)
-      expect(ai.started[2]).toEqual({
+      expect(ai.started[0]).toEqual({
         kind: 'layering',
         designId: 'd',
         frames: [
           { frameId: 'ann-6', pictureAssetId: 'tall' },
           { frameId: 'ann-7', pictureAssetId: 'wide' },
         ],
+        requester: 'ann-holder',
       })
       ai.split('job3', 0, [splitLayer(), splitLayer()])
       ai.split('job3', 1, [splitLayer(), splitLayer()])
@@ -138,6 +105,7 @@ describe('editorArrivals', () => {
         ai,
         ck,
         holder: 'ann-holder',
+        shown: () => true,
         read: a.arrivals.read,
         onRead: a.arrivals.onRead,
         after: (_ms, run) => {
@@ -149,14 +117,16 @@ describe('editorArrivals', () => {
         readyFonts: a.editor.modules.resources.loadUses,
         fitText: a.editor.modules.typing.fitText,
         arrive: a.arrivals.land,
+        arriveTracked: a.arrivals.landTracked,
+        started: a.arrivals.started,
         poll: a.arrivals.poll,
         signal: new AbortController().signal,
       })
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       ai.make('job1', 0, 'pic1')
       await pollAll(a)
-      await a.arrivals.otherSizes({ frameId: 'ann-1', sizes: SIZES, title: 'Draft 1 sizes' })
+      await startSizes(a, ai, 'ann-1', SIZES, 'Draft 1 sizes')
       await settle(a.arrivals)
       ai.makeCall('job2', 0, 'tall')
       ai.makeCall('job2', 1, 'wide')
@@ -189,6 +159,7 @@ describe('editorArrivals', () => {
         ai,
         ck,
         holder: 'ann-holder',
+        shown: () => true,
         read: a.arrivals.read,
         onRead: a.arrivals.onRead,
         after: (_ms, run) => {
@@ -200,14 +171,16 @@ describe('editorArrivals', () => {
         readyFonts: a.editor.modules.resources.loadUses,
         fitText: a.editor.modules.typing.fitText,
         arrive: a.arrivals.land,
+        arriveTracked: a.arrivals.landTracked,
+        started: a.arrivals.started,
         poll: a.arrivals.poll,
         signal: new AbortController().signal,
       })
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       ai.make('job1', 0, 'pic1')
       await pollAll(a)
-      await a.arrivals.otherSizes({ frameId: 'ann-1', sizes: SIZES, title: 'Draft 1 sizes' })
+      await startSizes(a, ai, 'ann-1', SIZES, 'Draft 1 sizes')
       await settle(a.arrivals)
       ai.makeCall('job2', 0, 'tall')
       ai.makeCall('job2', 1, 'wide')
@@ -227,15 +200,14 @@ describe('editorArrivals', () => {
       expect(childrenOf(a.editor.session.design(), 'ann-7')).toHaveLength(1)
     })
 
-    it('starts nothing when a size shows no picture, and other sizes start nothing on a frame that shows none', async () => {
+    it('starts nothing when a size shows no picture', async () => {
       serve(WORDS)
       const ai = fakeAi()
       const a = await tabOn(ai)
-      await a.arrivals.startBrief(BRIEF)
+      await startRound(a, ai)
       await settle(a.arrivals)
       expect((await a.arrivals.makeAllEditable(['ann-1', 'ann-2'])).ok).toBe(false)
-      expect((await a.arrivals.otherSizes({ frameId: 'ann-1', sizes: SIZES, title: 'x' })).ok).toBe(false)
-      expect(ai.started).toHaveLength(1)
+      expect(ai.started).toHaveLength(0)
     })
   })
 })

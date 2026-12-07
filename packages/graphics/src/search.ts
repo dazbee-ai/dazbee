@@ -48,8 +48,17 @@ export type FoundGraphic = (
 export interface GraphicSearch {
   kind?: GraphicKind
   set?: GraphicSetId
+  sets?: readonly GraphicSetId[]
+  /** How many graphics to skip before returning items. */
+  offset?: number
   /** How many graphics it gives at most. */
   limit: number
+}
+
+/** A slice of matching graphics with the total number that matched, for paginated browsing. */
+export interface GraphicPage {
+  items: FoundGraphic[]
+  total: number
 }
 
 /** What a match on each part of a graphic scores, per word of the query. */
@@ -69,11 +78,18 @@ let artworkIndex: Partial<Record<ArtworkSetId, IndexedGraphic[]>> | undefined
  * The graphics that match every word of `query`, best first, the sets taking turns: every set's, or only those of
  * the kind or the set asked for.
  */
-export function searchGraphics(query: string, { kind, set, limit }: GraphicSearch): FoundGraphic[] {
+export function searchGraphics(query: string, search: GraphicSearch): FoundGraphic[] {
+  return searchGraphicsPage(query, search).items
+}
+
+/**
+ * A page of graphics matching every word of `query`, best first, the sets taking turns, with the total match count.
+ */
+export function searchGraphicsPage(query: string, { kind, set, sets, offset = 0, limit }: GraphicSearch): GraphicPage {
   const words = wordsOf(query)
-  if (words.length === 0) return []
-  const sets = GRAPHIC_SET_IDS.filter((id) => (set ? id === set : !kind || kindOfSet(id) === kind))
-  const ranked = sets.map((id) =>
+  if (words.length === 0) return { items: [], total: 0 }
+  const picked = matchingSets(kind, set, sets)
+  const ranked = picked.map((id) =>
     graphicsOf(id)
       .flatMap((graphic) => {
         const score = scoreOf(graphic, words, isIconSet(id) || kindOfSet(id) === 'sticker')
@@ -82,13 +98,16 @@ export function searchGraphics(query: string, { kind, set, limit }: GraphicSearc
       .sort((a, b) => b.score - a.score || simpler(a.graphic[0], b.graphic[0]))
       .map(({ graphic }) => found(id, graphic)),
   )
-  const merged: FoundGraphic[] = []
-  for (let rank = 0; merged.length < limit && ranked.some((list) => rank < list.length); rank++)
-    for (const list of ranked) {
-      const graphic = list[rank]
-      if (graphic && merged.length < limit) merged.push(graphic)
-    }
-  return merged
+  return interleavePage(ranked, offset, limit)
+}
+
+/**
+ * A page of graphics across the matching sets in deterministic round-robin order, for browsing without a query.
+ */
+export function listGraphics({ kind, set, sets, offset = 0, limit }: GraphicSearch): GraphicPage {
+  const picked = matchingSets(kind, set, sets)
+  const lists = picked.map((id) => graphicsOf(id).map((graphic) => found(id, graphic)))
+  return interleavePage(lists, offset, limit)
 }
 
 /** The icon, sticker or illustration with the id `id` (`tabler/shopping-cart`); undefined when no set has it. */
@@ -110,6 +129,36 @@ export function singular(word: string): string {
 /** A query's words: lowercase letters and digits. */
 function wordsOf(query: string): string[] {
   return query.toLowerCase().split(WORD_BREAK).filter(Boolean)
+}
+
+/** The sets included by `kind`, `set`, or an explicit `sets` list (preserving the caller's order when `sets` is given). */
+function matchingSets(kind?: GraphicKind, set?: GraphicSetId, sets?: readonly GraphicSetId[]): readonly GraphicSetId[] {
+  if (set) return GRAPHIC_SET_IDS.filter((id) => id === set)
+  if (sets) return sets.filter((id) => GRAPHIC_SET_IDS.includes(id))
+  return GRAPHIC_SET_IDS.filter((id) => !kind || kindOfSet(id) === kind)
+}
+
+/** Interleaves `lists` round-robin and returns the `[offset, offset + limit)` slice with total count. */
+function interleavePage(lists: readonly (readonly FoundGraphic[])[], offset: number, limit: number): GraphicPage {
+  const total = lists.reduce((sum, list) => sum + list.length, 0)
+  const start = Math.max(0, offset)
+  const take = Math.max(0, limit)
+  if (start >= total || take === 0) return { items: [], total }
+  const maxLen = lists.reduce((m, list) => Math.max(m, list.length), 0)
+  const items: FoundGraphic[] = []
+  let seen = 0
+  for (let rank = 0; rank < maxLen && items.length < take; rank++) {
+    for (const list of lists) {
+      const graphic = list[rank]
+      if (!graphic) continue
+      if (seen >= start) {
+        items.push(graphic)
+        if (items.length >= take) break
+      }
+      seen++
+    }
+  }
+  return { items, total }
 }
 
 /** A set's graphics, from its kind's index, read from `sets/` or its manifest the first time. */

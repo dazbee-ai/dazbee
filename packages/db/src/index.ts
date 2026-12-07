@@ -5,19 +5,27 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
 import pg from 'pg'
 
+import * as agentTables from './agent-tables.ts'
 import * as aiTables from './ai-tables.ts'
+import * as boardTables from './board-tables.ts'
 import * as tables from './tables.ts'
 
+export * from './agent-tables.ts'
 export * from './ai-tables.ts'
+export * from './board-journal.ts'
+export * from './board-tables.ts'
 export * from './ids.ts'
 export * from './journal.ts'
 export * from './tables.ts'
 export * from './versions.ts'
 
 /** Every table, as the query builder knows them. */
-const schema = { ...tables, ...aiTables }
+const schema = { ...tables, ...agentTables, ...aiTables, ...boardTables }
 
 export type Db = NodePgDatabase<typeof schema> & { $client: pg.Pool }
+
+/** A connection of its own, outside the pool, for what holds one open, such as a `listen`. */
+export type DbClient = pg.Client
 
 export interface Database {
   db: Db
@@ -33,6 +41,11 @@ const MIGRATION_LOCK = 4_120_917_351
 export function openDatabase(url: string, { max = 4 } = {}): Database {
   const pool = new pg.Pool({ connectionString: url, max })
   return { db: drizzle(pool, { schema }), close: () => pool.end() }
+}
+
+/** A new connection to `db`'s database outside its pool, not yet connected; its holder ends it. */
+export function openDbClient(db: Db): DbClient {
+  return new pg.Client(db.$client.options)
 }
 
 /**

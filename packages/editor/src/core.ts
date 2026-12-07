@@ -33,7 +33,6 @@ import { editorFrameActions } from './frame-actions.ts'
 import { editorColourPick, type FrameSampler } from './gestures/colour-pick.ts'
 import { editorCropping } from './gestures/crop/cropping.ts'
 import { editorDragStart } from './gestures/drag-start.ts'
-import { editorConnecting } from './gestures/drawing/connecting.ts'
 import { editorDrawing } from './gestures/drawing/drawing.ts'
 import { editorGuideDrag } from './gestures/guides/guide-drag.ts'
 import { editorHold } from './gestures/hold.ts'
@@ -127,7 +126,7 @@ export function buildCore({
   const draws = listenerSet<[design: Design, at: number, info: DrawInfo]>()
   /** Told of a frame to rename in place: its label was double-clicked, or the page asked. */
   const frameRenames = listenerSet<[frameId: string]>()
-  /** Told of a section to rename in place: its title was double-clicked, made with the Section tool, or the page asked. */
+  /** Told of a section to rename in place: its title was double-clicked, or the page asked. */
   const sectionRenames = listenerSet<[sectionId: string]>()
 
   // Layer 2: the state owners.
@@ -254,16 +253,6 @@ export function buildCore({
   })
   const frameMove = editorFrameMove({ session, view })
   const sectionMove = editorSectionMove({ session })
-  const connecting = editorConnecting({
-    hold: hold.hold,
-    session,
-    view,
-    tools,
-    selection,
-    typing,
-    frameMove,
-    shownChanged,
-  })
   const drawing = editorDrawing({
     hold: hold.hold,
     session,
@@ -272,14 +261,11 @@ export function buildCore({
     typing,
     boxes,
     page: view.page,
-    frames,
     camera,
     frameMove,
     frameName: options.frameName,
     frameActions,
     hug,
-    notify: notices.emit,
-    renameSection: (sectionId: string) => pickSection(sectionId, true),
     shownChanged,
   })
   const autoLayoutDrag = editorAutoLayoutDrag({
@@ -512,7 +498,6 @@ export function buildCore({
     autoLayoutDrag,
     frameResize,
     sectionMove,
-    connecting,
     guideDrag,
     selectPress,
     colourPick,
@@ -1066,7 +1051,6 @@ export function buildCore({
       typing,
       pen,
       drawing,
-      connecting,
       autoLayoutDrag,
       transformDrag,
       frameResize,

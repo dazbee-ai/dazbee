@@ -14,14 +14,17 @@ import { format } from '@/lib/i18n/index.ts'
 export function DesignName({
   name,
   onRename,
+  large = false,
 }: {
   name: string
   onRename?: ((name: string) => Promise<void>) | undefined
+  /** Atop the left panel, in its larger words. */
+  large?: boolean
 }) {
   const t = useMessages()
   const [editing, setEditing] = useState(false)
   const focusBack = useFocusBack()
-  const title = 'font-display text-label font-semibold tracking-tight'
+  const title = cn('font-display font-semibold tracking-tight', large ? 'text-[0.875rem]' : 'text-label')
   if (!onRename) return <h1 className={cn(title, 'truncate')}>{name}</h1>
   if (!editing) {
     // The button's hover fill reaches past the words on both sides, so the heading is pulled out by
@@ -33,7 +36,7 @@ export function DesignName({
           type="button"
           title={format(t.library.renameDesign, { name })}
           onClick={() => setEditing(true)}
-          className="max-w-full cursor-text truncate rounded-[6px] px-1 hover:bg-hover active:bg-pressed"
+          className="max-w-full cursor-text truncate rounded-[0.375rem] px-1 hover:bg-hover active:bg-pressed"
         >
           {name}
         </button>
@@ -46,7 +49,7 @@ export function DesignName({
       label={format(t.library.renameDesign, { name })}
       inputName="design-name"
       maxLength={120}
-      className="h-7 w-48 min-w-0 rounded-[6px] border border-accent bg-bg px-1.5 font-display text-label font-semibold tracking-tight outline-none"
+      className="h-7 w-48 min-w-0 rounded-[0.375rem] border border-accent bg-bg px-1.5 font-display text-label font-semibold tracking-tight outline-none"
       onDone={(next, byKey) => {
         if (byKey) focusBack.mark('name')
         setEditing(false)

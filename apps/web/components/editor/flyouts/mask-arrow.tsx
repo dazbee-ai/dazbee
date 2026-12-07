@@ -21,22 +21,40 @@ export function MaskArrows({
   arrows,
   rows,
   pitch,
+  reserveCaret,
 }: {
   arrows: readonly MaskArrow[]
   rows: readonly Row[]
   pitch: number
+  reserveCaret: boolean
 }) {
   return (
     <>
       {arrows.map((arrow) => (
-        <MaskArrowLine key={`${arrow.from} ${arrow.to}`} arrow={arrow} rows={rows} pitch={pitch} />
+        <MaskArrowLine
+          key={`${arrow.from} ${arrow.to}`}
+          arrow={arrow}
+          rows={rows}
+          pitch={pitch}
+          reserveCaret={reserveCaret}
+        />
       ))}
     </>
   )
 }
 
 /** One arrow, its top at the topmost masked row's picture and its tip at the mask's icon. */
-function MaskArrowLine({ arrow, rows, pitch }: { arrow: MaskArrow; rows: readonly Row[]; pitch: number }) {
+function MaskArrowLine({
+  arrow,
+  rows,
+  pitch,
+  reserveCaret,
+}: {
+  arrow: MaskArrow
+  rows: readonly Row[]
+  pitch: number
+  reserveCaret: boolean
+}) {
   const { from, to, depth } = arrow
   const middle = (i: number) => rowMiddle(i, pitch)
   const top = middle(from) + PICTURE / 2 + CLEARANCE
@@ -57,7 +75,12 @@ function MaskArrowLine({ arrow, rows, pitch }: { arrow: MaskArrow; rows: readonl
       data-mask={rows[to]?.id}
       data-from={from}
       className="pointer-events-none absolute text-muted"
-      style={{ insetInlineStart: pictureMiddle(depth) - HEAD_WIDTH / 2, top, width: HEAD_WIDTH, height: tip - top }}
+      style={{
+        insetInlineStart: pictureMiddle(depth, reserveCaret) - HEAD_WIDTH / 2,
+        top,
+        width: HEAD_WIDTH,
+        height: tip - top,
+      }}
     >
       {lines.map((line) => (
         <span

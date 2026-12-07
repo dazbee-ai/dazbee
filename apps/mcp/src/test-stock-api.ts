@@ -75,6 +75,9 @@ export function testStock(now: () => number): TestStock {
     const asset: AssetSummary = {
       id: `asset-stock-${id}`,
       brandId: c.req.param('brandId'),
+      projectId: null,
+      designId: null,
+      boardId: null,
       sha256: 'd'.repeat(64),
       contentType: 'image/jpeg',
       byteSize: 200_000,

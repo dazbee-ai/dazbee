@@ -226,6 +226,9 @@ export const TEST_ASSETS: AssetSummary[] = [
   {
     id: 'asset-logo',
     brandId: 'brand-summer',
+    projectId: null,
+    designId: null,
+    boardId: null,
     sha256: 'a'.repeat(64),
     contentType: 'image/svg+xml',
     byteSize: 1200,
@@ -238,6 +241,9 @@ export const TEST_ASSETS: AssetSummary[] = [
   {
     id: 'asset-bottle',
     brandId: 'brand-summer',
+    projectId: null,
+    designId: null,
+    boardId: null,
     sha256: 'b'.repeat(64),
     contentType: 'image/png',
     byteSize: 50_000,
@@ -250,6 +256,9 @@ export const TEST_ASSETS: AssetSummary[] = [
   {
     id: 'asset-mark',
     brandId: 'brand-summer',
+    projectId: null,
+    designId: null,
+    boardId: null,
     sha256: 'c'.repeat(64),
     contentType: 'image/png',
     byteSize: 50_000,
@@ -262,6 +271,9 @@ export const TEST_ASSETS: AssetSummary[] = [
   {
     id: 'asset-card',
     brandId: 'brand-summer',
+    projectId: null,
+    designId: null,
+    boardId: null,
     sha256: 'd'.repeat(64),
     contentType: 'image/svg+xml',
     byteSize: 900,
@@ -287,6 +299,9 @@ export const TEST_WEBSITE_ANSWER: BrandFromWebsiteAnswer = {
   logo: {
     id: 'asset-site-logo',
     brandId: 'brand-winter',
+    projectId: null,
+    designId: null,
+    boardId: null,
     sha256: 'e'.repeat(64),
     contentType: 'image/png',
     byteSize: 4_000,
@@ -439,6 +454,9 @@ export function testApi({ now = Date.now }: TestApiOptions = {}): TestApi {
     const asset: AssetSummary = {
       id: `asset-from-url-${addedFromUrl.length}`,
       brandId: c.req.param('brandId'),
+      projectId: null,
+      designId: null,
+      boardId: null,
       sha256: 'c'.repeat(64),
       contentType: 'image/png',
       byteSize: 30_000,

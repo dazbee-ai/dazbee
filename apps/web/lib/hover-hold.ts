@@ -1,6 +1,6 @@
 // Holds back the hover tint of the rows inside an element until a pointer that hovers moves in it:
 // rows that show up under a pointer at rest, as a row's short menu does when it opens in its menu's
-// place on a phone, aren't lit as if the pointer had moved onto them, and a finger, which never
+// place, aren't lit as if the pointer had moved onto them, and a finger, which never
 // hovers, lights none. The `hovered:` variant (app/globals.css) reads the mark this sets.
 
 /** The mark on what holds rows whose hover tint waits for the pointer to move. */

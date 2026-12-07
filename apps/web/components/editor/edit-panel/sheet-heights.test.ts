@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { draggedHeight, snapHeight } from './sheet-heights.ts'
 
-/** A sheet 300 px tall low and 620 px tall full, as on a 390 × 844 phone. */
+/** A sheet 300 px tall low and 620 px tall full. */
 const SHEET = { low: 300, full: 620 }
 
 describe('snapHeight', () => {

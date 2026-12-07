@@ -7,9 +7,11 @@ import { type ReactNode } from 'react'
 import { radiiAsDrawn } from '@dazbee/editor'
 
 import { CornersOutIcon } from '@/components/ui/icons.tsx'
+import { useMessages } from '@/lib/i18n/client.tsx'
 
 import { NumberField } from './number-field.tsx'
 import { OneOrFour } from './one-or-four.tsx'
+import { SliderField } from './slider-field.tsx'
 import { type P, shared, type Target } from './target.ts'
 
 /** The corners as they are drawn, from the top left clockwise; the editor maps a flipped layer's to the ones it stores. */
@@ -33,6 +35,7 @@ function radiiIn(target: Target) {
  * them, Corners unless it is said.
  */
 export function CornerFields({ target, p, label = p.cornerRadius }: { target: Target; p: P; label?: string }) {
+  const radiusLabel = useMessages().editor.editPanel.radius
   const all = radiiIn(target)
   return (
     <OneOrFour
@@ -41,7 +44,7 @@ export function CornerFields({ target, p, label = p.cornerRadius }: { target: Ta
       eachName={p.eachCorner}
       icon={<CornersOutIcon size={14} aria-hidden />}
       differ={all.some((r) => typeof r !== 'number' && shared([...r]) === 'mixed')}
-      one={<RadiusField target={target} p={p} label={<CornersOutIcon size={14} aria-hidden />} />}
+      one={<RadiusField target={target} p={p} label={radiusLabel} slider />}
       four={CORNER_FIELDS.map((i) => (
         <NumberField
           key={CORNERS[i]}
@@ -49,6 +52,9 @@ export function CornerFields({ target, p, label = p.cornerRadius }: { target: Ta
           name={p.corners[CORNERS[i]]}
           value={shared(all.map((r) => (typeof r === 'number' ? r : r[i])))}
           min={0}
+          line={false}
+          showFill={false}
+          className="h-9 bg-bg"
           editor={target.editor}
           onSet={(v) => target.editor.setRadius(target.ids, () => v, i)}
           onEach={(change) => target.editor.setRadius(target.ids, change, i)}
@@ -67,19 +73,39 @@ export function RadiusField({
   p,
   label,
   fillRange,
+  slider = false,
 }: {
   target: Target
   p: P
   label: ReactNode
   fillRange?: readonly [number, number]
+  slider?: boolean
 }) {
   const ones = radiiIn(target).map((r) => (typeof r === 'number' ? r : shared([...r])))
+  const value = ones.includes('mixed') ? 'mixed' : shared(ones)
+  if (slider) {
+    return (
+      <SliderField
+        label={typeof label === 'string' ? label : p.cornerRadius}
+        name={p.cornerRadius}
+        value={value}
+        min={0}
+        max={120}
+        editor={target.editor}
+        onSet={(n) => target.editor.setRadius(target.ids, () => n)}
+        onEach={(change) => target.editor.setRadius(target.ids, change)}
+      />
+    )
+  }
   return (
     <NumberField
       label={label}
       name={p.cornerRadius}
-      value={ones.includes('mixed') ? 'mixed' : shared(ones)}
+      value={value}
       min={0}
+      line={false}
+      showFill={false}
+      className="h-9 bg-bg"
       {...(fillRange ? { fillRange } : {})}
       editor={target.editor}
       onSet={(n) => target.editor.setRadius(target.ids, () => n)}

@@ -1,19 +1,17 @@
-// The AI flow's routes as the editor calls them from the browser: the design's AI frames, a frame's refines, starting
-// a job, marking a call written into the design, a layering finish's lease, end, split layers and parts, the estimate an AI action shows on hover, and the person's own jobs on the brand.
+// The AI flow's routes as the editor calls them from the browser: the design's AI frames, starting a job, marking a
+// call written into the design, and a layering finish's lease, version, end, split layers and parts; and the id a
+// tab holds finishes' leases by.
 // A job the API refuses comes back as its answer, never thrown.
 import { z } from 'zod'
 
 import type { AiStart, EditorAi } from '@dazbee/editor'
 import {
-  AiEstimate,
-  type AiEstimateQuery,
   type AiFrameWritten,
   AiJobRefused,
   AiJobStarted,
-  AiRefineView,
   AssetSummary,
   DesignAi,
-  MyAiJob,
+  FinishHolderId,
   type StartAiJob,
 } from '@dazbee/schema'
 
@@ -39,6 +37,9 @@ export function editorAi(workspaceId: string, brandId: string, designId: string,
     finished: async (jobId: string, holder: string) => {
       await readJson(await fetch(`${job(jobId)}/finished`, post({ holder })))
     },
+    keepVersion: async (jobId: string, holder: string) => {
+      await readJson(await fetch(`${job(jobId)}/version`, post({ holder })))
+    },
     file: async (jobId: string, index: number) => {
       const response = await fetch(`${job(jobId)}/files/${index}`)
       if (!response.ok) await readJson(response)
@@ -55,15 +56,43 @@ export function editorAi(workspaceId: string, brandId: string, designId: string,
   }
 }
 
-/** The refines of AI frame `frameId` of design `designId`, oldest first. */
-export async function aiRefines(
-  workspaceId: string,
-  brandId: string,
-  designId: string,
-  frameId: string,
-): Promise<AiRefineView[]> {
-  const path = brandPath(workspaceId, brandId, 'designs', designId, 'ai', 'frames', frameId, 'refines')
-  return AiRefineView.array().parse(await readJson(await fetch(path, { cache: 'no-store' })))
+/** Where a tab keeps the id it holds finishes' leases by while it reloads. */
+const HOLDER_KEY = 'dazbee.finish-holder'
+/** How long after a page goes the id it left is taken up by the page that follows: a reload's time. */
+export const RELOAD_MS = 10_000
+/** The id this page holds finishes' leases by, once read. */
+let pageHolder: string | undefined
+
+/**
+ * The id this tab holds layering finishes' leases by: the one it left as it last unloaded, when that was a moment ago,
+ * so a reload keeps it, else a new one. It is taken out of the tab's session storage as it is read, and put back only
+ * as the page goes, with when; a tab duplicated later, which copies that storage, finds it too old to share.
+ */
+export function tabHolder(): string {
+  if (pageHolder !== undefined) return pageHolder
+  const left = heldOver(sessionStorage.getItem(HOLDER_KEY), Date.now())
+  sessionStorage.removeItem(HOLDER_KEY)
+  const holder = left ?? crypto.randomUUID()
+  window.addEventListener('pagehide', () =>
+    sessionStorage.setItem(HOLDER_KEY, JSON.stringify({ id: holder, at: Date.now() })),
+  )
+  window.addEventListener('pageshow', () => sessionStorage.removeItem(HOLDER_KEY))
+  pageHolder = holder
+  return holder
+}
+
+/** The id a page left as `stored` when it went, if it went less than RELOAD_MS before `now`; null otherwise. */
+export function heldOver(stored: string | null, now: number): string | null {
+  if (stored === null) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stored)
+  } catch {
+    return null
+  }
+  const left = z.object({ id: FinishHolderId, at: z.number() }).safeParse(parsed)
+  if (!left.success || left.data.at > now || now - left.data.at >= RELOAD_MS) return null
+  return left.data.id
 }
 
 /** Starts `job` on the brand; how it came out, a refusal as the answer. */
@@ -71,32 +100,6 @@ export async function startAiJob(workspaceId: string, brandId: string, job: Star
   const response = await fetch(brandPath(workspaceId, brandId, 'ai', 'jobs'), post(job))
   if (response.ok) aiJobStarted()
   return startAnswer(response.status, await response.json().catch(() => null))
-}
-
-/** How much of the workspace's AI the action `query` names takes, and about how long. */
-export async function aiEstimate(
-  workspaceId: string,
-  brandId: string,
-  query: Pick<AiEstimateQuery, 'action'> & Partial<Pick<AiEstimateQuery, 'mode' | 'reference' | 'sizes'>>,
-): Promise<AiEstimate> {
-  const asked = new URLSearchParams(
-    Object.entries(query).map(([name, value]) => [
-      name,
-      name === 'sizes'
-        ? (value as AiEstimateQuery['sizes']).map((s) => `${s.width}x${s.height}`).join(',')
-        : String(value),
-    ]),
-  )
-  const response = await fetch(`${brandPath(workspaceId, brandId, 'ai', 'estimate')}?${asked.toString()}`, {
-    cache: 'no-store',
-  })
-  return AiEstimate.parse(await readJson(response))
-}
-
-/** The person's own AI jobs on the brand, running or just ended, newest first. */
-export async function myAiJobs(workspaceId: string, brandId: string): Promise<MyAiJob[]> {
-  const response = await fetch(brandPath(workspaceId, brandId, 'ai', 'my-jobs'), { cache: 'no-store' })
-  return MyAiJob.array().parse(await readJson(response))
 }
 
 /** A POST of `body` as JSON. */

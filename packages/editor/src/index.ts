@@ -10,17 +10,10 @@ export {
   type ViewerOptions,
 } from './editor-interface.ts'
 export { startEditor } from './editor.ts'
-export {
-  type AiStart,
-  type BriefRequest,
-  type BriefStarted,
-  type EditorAi,
-  type MoreLikeRequest,
-  type RefineRequest,
-  type SizesRequest,
-} from './ai/arrivals.ts'
+export { type AiStart, type EditorAi } from './ai/arrivals.ts'
+export { layeringJobOf } from './ai/layer-pieces.ts'
 export { type MatchSources } from './ai/piece-matcher.ts'
-export { briefPassesWarning, shownPicture } from './ai/place-brief.ts'
+export { shownPicture } from './ai/shown-picture.ts'
 export { type FontSources } from './font-loads.ts'
 export { startViewer } from './viewer.ts'
 export { VersionUnanswered } from './sync-link.ts'

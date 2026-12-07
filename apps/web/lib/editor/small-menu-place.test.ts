@@ -54,8 +54,8 @@ describe('smallMenuPlace', () => {
     expect(smallMenuPlace({ ...BASE, rect, blocked: [ISLANDS] })).toEqual({ left: 517, top: 136 })
   })
 
-  it('goes just past what covers the place below, then above, while every place by the selection and under the islands is covered, as on a phone', () => {
-    // Copies selected on a 390×844 phone: the frames' labels above, the islands, a label just below.
+  it('goes just past what covers the place below, then above, while every place by the selection and under the islands is covered, as on a narrow stage', () => {
+    // Copies selected on a 390×844 stage: the frames' labels above, the islands, a label just below.
     const kept = (left: number, top: number, right: number, bottom: number): Box => ({
       left: left - 8,
       top: top - 8,

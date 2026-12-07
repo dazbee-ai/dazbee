@@ -28,7 +28,7 @@ export async function kitLogo(
   logoAssetId: string | null,
 ): Promise<AssetSummary | undefined> {
   if (!logoAssetId || knownAsset(logoAssetId)) return knownAsset(logoAssetId)
-  const response = await fetch(brandPath(workspaceId, brandId, 'assets')).catch(() => null)
+  const response = await fetch(brandPath(workspaceId, brandId, 'assets', 'data')).catch(() => null)
   if (response?.ok) {
     const listed = AssetSummary.array().safeParse(await response.json().catch(() => null))
     if (listed.success) rememberAssets(listed.data)

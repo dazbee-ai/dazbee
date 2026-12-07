@@ -11,22 +11,19 @@ import type { Frame, NumberedName } from '@dazbee/schema'
 
 import type { ExportGroup } from '@/components/editor/menus/export-ticks.ts'
 import { SizeText } from '@/components/editor/size-text.tsx'
-import { StarIcon } from '@/components/ui/icons.tsx'
 import { LIT_ROW, MENU_VALUE } from '@/components/ui/looks.ts'
 import { useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { Tick } from '@/components/ui/tick.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
-import { usePhone } from '@/lib/phone.ts'
 
 /**
- * The frames list: its rows as tall as a menu's (MENU_ITEM), 44 px on a phone for a finger, and as
- * tall as eight and a half of them, five and a half on a phone, so the part of the next row at the
- * bottom edge shows that it scrolls.
+ * The frames list: its rows as tall as a menu's (MENU_ITEM), and as tall as eight and a half of
+ * them, so the part of the next row at the bottom edge shows that it scrolls.
  */
 const FRAMES_LIST =
-  '-mx-1 flex max-h-[calc(var(--frame-row)*8.5)] flex-col overflow-y-auto px-1 [--frame-row:calc(var(--spacing)*9)] max-sm:max-h-[calc(var(--frame-row)*5.5)] max-sm:[--frame-row:44px]'
+  '-mx-1 flex max-h-[calc(var(--frame-row)*8.5)] flex-col overflow-y-auto px-1 [--frame-row:calc(var(--spacing)*9)]'
 
 /**
  * A frame's row, its tick in a hidden checkbox: as tall as the list says (FRAMES_LIST), lit under the
@@ -102,17 +99,19 @@ export function ExportFrameList({
 }) {
   const t = useMessages()
   const lightsFrame = useLitFrame(editor)
-  // On a phone the list's bar stays shown, as no pointer hovers to bring it up.
   const list = useRef<HTMLDivElement>(null)
-  const listRef = useOverlayScroll(list, { shown: usePhone() })
+  const listRef = useOverlayScroll(list)
   const frameIds = groups.flatMap((group) => group.frames.map(([frameId]) => frameId))
+  const tickedCount = frameIds.filter(isTicked).length
   return frameIds.length === 0 ? (
     <p className="text-small text-muted" data-testid="export-no-frames">
       {t.editor.exports.noFrames}
     </p>
   ) : (
     <div ref={listRef} className={FRAMES_LIST} data-testid="export-frames">
-      {frameIds.length > 1 && <AllFramesRow on={tickOf(frameIds, isTicked)} onTick={onTickAll} />}
+      {frameIds.length > 1 && (
+        <AllFramesRow on={tickOf(frameIds, isTicked)} ticked={tickedCount} total={frameIds.length} onTick={onTickAll} />
+      )}
       {groups.map(({ section, frames }) => {
         const ids = frames.map(([frameId]) => frameId)
         return (
@@ -145,13 +144,27 @@ export function ExportFrameList({
 }
 
 /** The row that ticks every frame of the page, or unticks them all; a dash while only some are ticked. */
-function AllFramesRow({ on, onTick }: { on: boolean | 'mixed'; onTick: (on: boolean) => void }) {
+function AllFramesRow({
+  on,
+  ticked,
+  total,
+  onTick,
+}: {
+  on: boolean | 'mixed'
+  ticked: number
+  total: number
+  onTick: (on: boolean) => void
+}) {
   const t = useMessages()
+  const summary = format(t.editor.exports.ofTotal, { ticked, total })
   return (
     <label className={ROW} title={t.editor.exports.allFrames}>
       <TickBox on={on} onTick={onTick} name="all-frames" testId="export-all-frames" />
       <span className="min-w-0 flex-1 truncate font-semibold" data-part="name">
         {t.editor.exports.allFrames}
+      </span>
+      <span className={cn(MENU_VALUE, 'shrink-0 tabular-nums')} data-part="count">
+        {summary}
       </span>
     </label>
   )
@@ -204,7 +217,6 @@ function FrameRow({
   onTick: (on: boolean) => void
   lights: ReturnType<ReturnType<typeof useLitFrame>>
 }) {
-  const t = useMessages()
   return (
     <label
       className={cn(ROW, inSection && 'ps-6')}
@@ -219,12 +231,6 @@ function FrameRow({
         {number !== null && (
           <span className="shrink-0 text-muted" data-part="number">
             {number}
-          </span>
-        )}
-        {frame.starred && (
-          <span className="shrink-0 self-center text-star" data-part="star">
-            <StarIcon size={12} weight="fill" aria-hidden />
-            <span className="sr-only">{t.editor.exports.starred}</span>
           </span>
         )}
       </span>

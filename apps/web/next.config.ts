@@ -7,6 +7,16 @@ const config: NextConfig = {
   // The image runs the standalone server, traced from the repo's root so the workspace's packages come along.
   output: 'standalone',
   outputFileTracingRoot: join(import.meta.dirname, '..', '..'),
+  outputFileTracingIncludes: {
+    '/w/[workspaceId]/brands/[brandId]/graphics': [
+      '../../packages/graphics/sets/**/*',
+      '../../packages/graphics/src/*.json',
+    ],
+    '/w/[workspaceId]/brands/[brandId]/graphics/file': [
+      '../../packages/graphics/sets/**/*',
+      '../../packages/graphics/src/*.json',
+    ],
+  },
   // The commit the image is built from: a tab on an older build reloads rather than ask for chunks or actions this one lacks.
   ...(process.env.BUILD_ID ? { deploymentId: process.env.BUILD_ID } : {}),
   // next dev writes no AGENTS.md: the repo's own CLAUDE.md is the agents' guide.
@@ -14,6 +24,7 @@ const config: NextConfig = {
   experimental: {
     // next dev tells an agent to run `next upgrade` when the installed Next.js has a security advisory.
     agentUpgrade: 'security',
+    optimizePackageImports: ['iconoir-react'],
   },
   // No other site may frame a page of the app, so none can lay one under its own and have a button pressed, such
   // as Connect an agent's Allow. Every path takes it, since the rules match the address as written and a page

@@ -1,67 +1,123 @@
 'use client'
 
-// The edit panel for the picked section: its title in the header, then its actions as plain buttons,
-// Edit brief on a brief's section, Rename, Ungroup, Duplicate and Delete section and frames, each one undo step with no dialog. A tab
-// that may only view sees the title alone. None once the section is gone.
+// The edit panel for the picked section: header "Section", summary card with title & frame count,
+// and icon + shortcut action rows (Rename, Duplicate, Ungroup, Delete section and frames).
 import type { Editor } from '@dazbee/editor'
 
 import { SelectionPanel } from '@/components/editor/edit-panel/edit-panel.tsx'
 import { PanelHeader } from '@/components/editor/edit-panel/tabs/panel-header.tsx'
 import type { PanelLayout } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import { selectionPanelShows, useEditState } from '@/components/editor/edit-store.ts'
-import { useDesignAi } from '@/components/editor/editor-hooks.ts'
-import { pictureNamer, runSectionAction, sectionActionsOf } from '@/components/editor/menus/section-actions.tsx'
-import { PANEL_BUTTON } from '@/components/editor/styles.ts'
+import { runSectionAction, SECTION_ACTIONS, type SectionAction } from '@/components/editor/menus/section-actions.tsx'
+import { INSPECTOR_SECTION } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
+import { CopyIcon, FrameCornersIcon, type Icon, TextTIcon, TrashIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
-import { useMessages } from '@/lib/i18n/client.tsx'
+import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
+import { counted } from '@/lib/i18n/index.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
-/** The panel's one switcher tab, which shows no switcher: the section's actions. */
 const LAYOUT: PanelLayout<'section-actions'> = {
   header: [],
-  switcherTabs: [{ id: 'arrange', sections: [{ id: 'section-actions', controls: [] }] }],
+  switcherTabs: [{ id: 'design', sections: [{ id: 'section-actions', controls: [] }] }],
 }
+
+const ACTION_ICONS: Record<SectionAction, Icon> = {
+  rename: TextTIcon,
+  duplicate: CopyIcon,
+  ungroup: FrameCornersIcon,
+  deleteWithFrames: TrashIcon,
+}
+
+const ACTION_KEYS: Partial<Record<SectionAction, string>> = {
+  duplicate: keyOf('duplicate'),
+  ungroup: keyOf('ungroup'),
+}
+
+const ORDERED_ACTIONS: readonly SectionAction[] = ['rename', 'duplicate', 'ungroup', 'deleteWithFrames'].filter((a) =>
+  (SECTION_ACTIONS as readonly string[]).includes(a),
+) as SectionAction[]
 
 export function SectionPanel({ editor, sectionId }: { editor: Editor; sectionId: string }) {
   const { open } = useEditState()
   const { design } = useLiveDesign(editor)
+  const s = useMessages().editor.sections
   const section = design.sections[sectionId]
   if (!section || !selectionPanelShows(open, true)) return null
+  const frameTotal = Object.values(design.frames).filter(
+    (f) => f.pageId === section.pageId && f.sectionId === sectionId,
+  ).length
   return (
     <SelectionPanel
       editor={editor}
       layout={LAYOUT}
       named={{ 'data-section': sectionId }}
-      header={<PanelHeader editor={editor} name={section.title} controls={[]} />}
-      section={() => <SectionButtons key={sectionId} editor={editor} sectionId={sectionId} />}
+      header={<PanelHeader editor={editor} name={s.section} controls={[]} />}
+      section={() => (
+        <SectionButtons
+          key={sectionId}
+          editor={editor}
+          sectionId={sectionId}
+          title={section.title}
+          frameTotal={frameTotal}
+        />
+      )}
     />
   )
 }
 
-/** The section's actions, one button each, Delete section and frames last in the danger colour. */
-function SectionButtons({ editor, sectionId }: { editor: Editor; sectionId: string }) {
-  const t = useMessages()
-  const s = t.editor.sections
+function SectionButtons({
+  editor,
+  sectionId,
+  title,
+  frameTotal,
+}: {
+  editor: Editor
+  sectionId: string
+  title: string
+  frameTotal: number
+}) {
+  const locale = useLocale()
+  const s = useMessages().editor.sections
   const viewOnly = useViewOnly()
-  const ai = useDesignAi(editor)
-  const { design } = useLiveDesign(editor)
-  if (viewOnly) return null
+  const framesLabel = counted(locale, s.frameCount, frameTotal)
+
   return (
-    <div className="flex flex-col gap-1.5" data-testid="section-actions">
-      {sectionActionsOf(ai, sectionId, design).map((action) => (
-        <button
-          key={action}
-          type="button"
-          data-action={action}
-          onClick={(e) =>
-            runSectionAction(editor, sectionId, action, pictureNamer(t.editor.brief.pictureName), e.currentTarget)
-          }
-          className={cn(PANEL_BUTTON, action === 'deleteWithFrames' && 'text-danger')}
-        >
-          <span>{s[action]}</span>
-        </button>
-      ))}
+    <div className={INSPECTOR_SECTION} data-testid="section-actions">
+      <div className="flex h-9 items-center justify-between gap-2 rounded-lg border border-line bg-bg px-3 text-small">
+        <span className="min-w-0 flex-1 truncate font-medium text-text">{title}</span>
+        <span className="shrink-0 font-mono text-caption text-muted tabular-nums">{framesLabel}</span>
+      </div>
+      {!viewOnly && (
+        <div className="flex flex-col gap-0.5">
+          {ORDERED_ACTIONS.map((action) => {
+            const Icon = ACTION_ICONS[action]
+            const key = ACTION_KEYS[action]
+            const danger = action === 'deleteWithFrames'
+            return (
+              <div key={action} className="flex flex-col">
+                {danger && <div className="my-1.5 h-px bg-line" />}
+                <button
+                  type="button"
+                  data-action={action}
+                  onClick={(e) => runSectionAction(editor, sectionId, action, e.currentTarget)}
+                  className={cn(
+                    'flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-[0.5625rem] px-2.5 text-start text-small transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
+                    FOCUS_RING,
+                    danger ? 'text-danger' : 'text-text',
+                  )}
+                >
+                  <Icon size={15} aria-hidden className={cn('shrink-0', !danger && 'text-muted')} />
+                  <span className="min-w-0 flex-1 truncate">{s[action]}</span>
+                  {key && <span className="shrink-0 font-mono text-micro text-muted">{key}</span>}
+                </button>
+              </div>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

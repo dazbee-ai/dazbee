@@ -20,7 +20,7 @@ export function KitUnreadable({ brandId, tight = false }: { brandId: string; tig
   return (
     <div role="alert" data-testid="kit-unreadable">
       <EmptyState
-        pose="dizzy"
+        art="error"
         tight={tight}
         title={k.unreadable}
         {...(unsaved.length > 0 ? { line: format(k.unreadableUnsaved, { parts: partNames(t, locale, unsaved) }) } : {})}

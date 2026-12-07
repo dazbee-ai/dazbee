@@ -28,6 +28,21 @@ export function brandPath(workspaceId: string, brandId: string, ...segments: str
   return workspacePath(workspaceId, 'brands', brandId, ...segments)
 }
 
+/** The path of a brand's Projects page, `/w/<workspace>/brands/<brand>/projects`. */
+export function projectsPath(workspaceId: string, brandId: string): string {
+  return brandPath(workspaceId, brandId, 'projects')
+}
+
+/** The path of one Project page, `/w/<workspace>/brands/<brand>/projects/<project>`. */
+export function projectPath(workspaceId: string, brandId: string, projectId: string, ...segments: string[]): string {
+  return brandPath(workspaceId, brandId, 'projects', projectId, ...segments)
+}
+
+/** The path of one Board canvas page, `/w/<workspace>/brands/<brand>/boards/<board>`. */
+export function boardPath(workspaceId: string, brandId: string, boardId: string, ...segments: string[]): string {
+  return brandPath(workspaceId, brandId, 'boards', boardId, ...segments)
+}
+
 /** A route's answer read as JSON, null when it isn't JSON; a `RouteError` when the answer isn't ok. */
 export async function readJson<T = unknown>(response: Response): Promise<T> {
   const body: unknown = await response.json().catch(() => null)

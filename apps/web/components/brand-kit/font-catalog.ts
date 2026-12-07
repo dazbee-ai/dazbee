@@ -114,9 +114,17 @@ export function useFontCatalog(workspaceId: string, brandId: string) {
   }, [])
   const refresh = useCallback(async () => show(await loadCatalog(workspaceId, brandId)), [workspaceId, brandId, show])
   useEffect(() => {
+    let cancelled = false
     void sharedCatalogRead(workspaceId, brandId)
-      .then(show)
-      .finally(() => setFetched(true))
+      .then((families) => {
+        if (!cancelled) show(families)
+      })
+      .finally(() => {
+        if (!cancelled) setFetched(true)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [workspaceId, brandId, show])
   return { catalog, fetched, refresh }
 }

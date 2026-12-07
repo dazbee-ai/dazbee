@@ -1,71 +1,115 @@
-// The Brands page's cards, as in the final mock: each brand on a card in its own colours,
-// with its initials large and faint behind, its latest design's picture, its name and how many
-// designs it has. The last card adds a brand.
+// A brand's card on the Brands page, as the Brands mock draws it: its latest work as the picture
+// with the brand's square on it, then its name and how many designs and projects it has. A brand
+// with nothing made shows a few soft shapes, one of them selected, with Make the first ad. Under the
+// pointer, or reached by keyboard, the card is selected as a layer on the canvas is: a cobalt edge
+// and four handles.
 import Link from 'next/link'
 
 import type { BrandSummary } from '@dazbee/schema'
 
+import { Avatar } from '@/components/ui/avatar.tsx'
+import { CaretRightIcon } from '@/components/ui/icons.tsx'
+import { brandBadge } from '@/lib/brand-badge.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
-import { initialsOf } from '@/lib/initials.ts'
-import { tileOf } from '@/lib/tile.ts'
 
 export interface BrandCardData extends BrandSummary {
   designCount: number
-  /** The kit's colours, as #RRGGBB. */
-  colors: string[]
   /** The latest design's picture, when it has one. */
   latest: { src: string; width: number; height: number } | null
 }
 
-/** The card's ground: the kit's first two colours, or a calm tile steady for the brand. */
-function groundOf(brand: BrandCardData) {
-  const [a, b] = brand.colors
-  if (a && b) return `linear-gradient(140deg, ${a}, ${b})`
-  if (a) return `linear-gradient(140deg, ${a}, color-mix(in oklab, ${a} 55%, black))`
-  return tileOf(brand.id)
-}
+/** Where the handles of a selected card sit: its four corners. */
+const HANDLES = ['-start-1.25 -top-1.25', '-end-1.25 -top-1.25', '-start-1.25 -bottom-1.25', '-end-1.25 -bottom-1.25']
 
-export function BrandCard({ workspaceId, brand, count }: { workspaceId: string; brand: BrandCardData; count: string }) {
+export function BrandCard({
+  workspaceId,
+  brand,
+  stats,
+  words,
+}: {
+  workspaceId: string
+  brand: BrandCardData
+  /** The line under its name: its designs and projects, or that it has none. */
+  stats: string
+  words: { nothingMade: string; makeFirstAd: string }
+}) {
   return (
     <Link
       href={brandPath(workspaceId, brand.id)}
       data-brand={brand.id}
-      className="lift group relative isolate flex h-52 flex-col justify-end overflow-hidden rounded-[20px] p-5 text-white shadow-panel focus-visible:outline-offset-4"
-      style={{ backgroundImage: groundOf(brand) }}
+      className="group flex min-w-0 flex-col gap-1.5 rounded-md focus-visible:outline-none"
     >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -end-2 -top-9 -z-10 font-display text-[9rem] leading-none font-extrabold tracking-tighter opacity-20 select-none"
-      >
-        {initialsOf(brand.name)}
-      </span>
-      {brand.latest && (
-        <img
-          src={brand.latest.src}
-          alt=""
-          width={brand.latest.width}
-          height={brand.latest.height}
-          loading="lazy"
-          className="absolute end-5 top-5 -z-10 h-[56%] w-auto max-w-[42%] rotate-3 rounded-[8px] object-cover shadow-[0_14px_30px_-10px_rgb(0_0_0/0.6)] transition-transform duration-[var(--chrome)] ease-[var(--ease-out)] group-hover:rotate-0 group-hover:scale-105 rtl:-rotate-3"
-        />
-      )}
-      {/* A shade at the foot keeps the name readable on a light kit. */}
-      <span
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 -z-10 h-2/3 bg-gradient-to-t from-black/55 to-transparent"
-      />
-      <span className="truncate font-display text-heading font-extrabold tracking-tight">{brand.name}</span>
-      <span className="mt-2 flex items-center gap-2 text-tiny font-semibold">
-        <span className="rounded-full bg-black/30 px-2.5 py-0.5 tabular-nums">{count}</span>
-        {brand.colors.slice(0, 5).map((color, i) => (
+      <span className="relative block h-52.5 rounded-md border border-surface bg-surface transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:border-accent group-focus-visible:border-accent">
+        <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-[0.3125rem]">
+          {brand.latest ? (
+            <img
+              src={brand.latest.src}
+              alt=""
+              width={brand.latest.width}
+              height={brand.latest.height}
+              loading="lazy"
+              className="absolute inset-0 size-full object-cover"
+            />
+          ) : (
+            <NothingMade words={words} />
+          )}
+          <Avatar
+            name={brand.name}
+            shape="square"
+            colours={brandBadge(brand.id)}
+            className="absolute start-3 bottom-3 size-10 rounded-lg border-2 border-bg text-base font-bold"
+          />
+        </span>
+        {HANDLES.map((place) => (
           <span
-            key={`${color}-${i}`}
+            key={place}
             aria-hidden
-            className="size-3.5 rounded-full ring-1 ring-white/50"
-            style={{ backgroundColor: color }}
+            className={`absolute ${place} z-10 size-2 border-[1.5px] border-accent bg-bg opacity-0 transition-opacity duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:opacity-100 group-focus-visible:opacity-100`}
           />
         ))}
       </span>
+      <span className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
+        <span className="truncate text-body font-medium text-text">{brand.name}</span>
+        <span className="truncate text-ctl-sm text-muted">{stats}</span>
+      </span>
     </Link>
+  )
+}
+
+/** A brand's card picture before it has any design: soft shapes, the dot selected, and the first step. */
+function NothingMade({ words }: { words: { nothingMade: string; makeFirstAd: string } }) {
+  return (
+    <span className="-mt-4.5 flex flex-col items-center gap-3.5">
+      <svg aria-hidden viewBox="0 0 184 80" className="h-20 w-46 overflow-visible">
+        <rect x={0} y={20} width={58} height={58} rx={12} className="fill-hlc" />
+        <circle cx={90} cy={33} r={32} className="fill-accent" />
+        <rect x={58} y={1} width={64} height={64} fill="none" strokeWidth={1.2} className="stroke-accent" />
+        {[
+          [58, 1],
+          [122, 1],
+          [58, 65],
+          [122, 65],
+        ].map(([x = 0, y = 0]) => (
+          <rect
+            key={`${x}-${y}`}
+            x={x - 3.5}
+            y={y - 3.5}
+            width={7}
+            height={7}
+            strokeWidth={1.4}
+            className="fill-bg stroke-accent"
+          />
+        ))}
+        <rect x={134} y={4} width={40} height={11} rx={5.5} className="fill-line-strong" />
+        <path d="M154 30 L178 78 L130 78Z" className="fill-line-strong opacity-70" />
+      </svg>
+      <span className="flex flex-col items-center gap-0.5 leading-[1.3]">
+        <span className="text-ctl-sm text-muted">{words.nothingMade}</span>
+        <span className="inline-flex items-center gap-1 text-ctl-sm font-semibold text-accent-text">
+          {words.makeFirstAd}
+          <CaretRightIcon aria-hidden className="size-3 rtl:-scale-x-100" />
+        </span>
+      </span>
+    </span>
   )
 }

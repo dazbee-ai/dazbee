@@ -4,8 +4,8 @@ import {
   asPanelGoes,
   closesWithSelection,
   editState,
+  isMenuOpen,
   isPanel,
-  isSheet,
   keptBySelecting,
   newSelection,
   onF6,
@@ -22,7 +22,7 @@ const focusAt = (inPanel: boolean) => ({ inPanel, toStage: vi.fn(), toSwitcher: 
 
 describe('isPanel', () => {
   it('lets the font chooser and the design’s cards take the edit panel’s place', () => {
-    const cards = ['pages', 'versions', 'addFrame', 'addSize', 'findReplace']
+    const cards = ['addFrame', 'addSize', 'findReplace']
     expect(['font', ...cards].every(isPanel)).toBe(true)
   })
 
@@ -40,7 +40,7 @@ describe('isPanel', () => {
     expect(isPanel('box')).toBe(false)
   })
 
-  it('shows Style’s colour, outline and effects in the panel, not in its place', () => {
+  it('shows colour, outline and effects inline in the panel, never taking its place', () => {
     expect(['colour', 'outline', 'effects'].map(isPanel)).toEqual([false, false, false])
   })
 
@@ -53,22 +53,21 @@ describe('isPanel', () => {
   })
 })
 
-describe('isSheet', () => {
-  it('opens Pages and Versions above the phone’s tab bar, and every other edit panel and the full menu as a sheet', () => {
-    expect(['pages', 'versions'].map(isSheet)).toEqual([false, false])
-    expect(['findReplace', 'addSize', 'font', 'more'].map(isSheet)).toEqual([true, true, true, true])
-    expect([null, 'share'].map(isSheet)).toEqual([false, false])
-  })
-})
-
-describe('closesWithSelection', () => {
-  it('keeps Pages, Versions, Add a frame and Find and replace open as the selection goes, and closes the rest', () => {
-    expect(['pages', 'versions', 'addFrame', 'findReplace'].map(closesWithSelection)).toEqual([
-      false,
+describe('isMenuOpen', () => {
+  it('counts the full menu and the right-click menu, and no panel or other pop-up', () => {
+    expect(isMenuOpen({ open: 'more', rightClick: false })).toBe(true)
+    expect(isMenuOpen({ open: null, rightClick: true })).toBe(true)
+    expect(['font', 'share', null].map((open) => isMenuOpen({ open, rightClick: false }))).toEqual([
       false,
       false,
       false,
     ])
+  })
+})
+
+describe('closesWithSelection', () => {
+  it('keeps Add a frame and Find and replace open as the selection goes, and closes the rest', () => {
+    expect(['addFrame', 'findReplace'].map(closesWithSelection)).toEqual([false, false])
     expect(['frame-more', 'addSize', 'font', 'more'].map(closesWithSelection)).toEqual([true, true, true, true])
   })
 })
@@ -76,13 +75,7 @@ describe('closesWithSelection', () => {
 describe('keptBySelecting', () => {
   it('keeps only Find and replace open as layers are selected, since it selects what it finds', () => {
     expect(keptBySelecting('findReplace')).toBe(true)
-    expect(['pages', 'addFrame', 'font', 'more', null].map(keptBySelecting)).toEqual([
-      false,
-      false,
-      false,
-      false,
-      false,
-    ])
+    expect(['addFrame', 'font', 'more', null].map(keptBySelecting)).toEqual([false, false, false, false])
   })
 })
 
@@ -104,7 +97,7 @@ describe('selectionPanelShows', () => {
   })
 
   it('gives its place to the font chooser or a design card while one is open, and floats a pop-up or Share over it', () => {
-    expect(['font', 'pages', 'findReplace'].map((open) => selectionPanelShows(open, true))).toEqual([
+    expect(['font', 'addFrame', 'findReplace'].map((open) => selectionPanelShows(open, true))).toEqual([
       false,
       false,
       false,
@@ -185,31 +178,29 @@ describe('newSelection', () => {
     setOpen('findReplace')
     newSelection(true)
     expect(editState().open).toBe('findReplace')
-    setOpen('pages')
+    setOpen('addFrame')
     newSelection(false)
-    expect(editState().open).toBe('pages')
+    expect(editState().open).toBe('addFrame')
     setOpen(null)
   })
 })
 
 describe('toggleFlyout', () => {
   it('opens a flyout, closes it as its own key or button does again, and opens another in its place', () => {
-    toggleFlyout('assets', false)
+    toggleFlyout('assets')
     expect(editState().flyout).toBe('assets')
-    toggleFlyout('layers', false)
+    toggleFlyout('layers')
     expect(editState().flyout).toBe('layers')
-    toggleFlyout('layers', false)
+    toggleFlyout('layers')
     expect(editState().flyout).toBeNull()
   })
 
-  it('on a phone, closes the edit panel as it opens, and leaves it be as it closes', () => {
+  it('leaves the edit panel open as a flyout opens and closes', () => {
     setOpen('font')
-    toggleFlyout('assets', false)
-    expect(editState().open).toBe('font')
-    toggleFlyout('assets', true)
+    toggleFlyout('assets')
+    expect([editState().flyout, editState().open]).toEqual(['assets', 'font'])
+    toggleFlyout('assets')
     expect([editState().flyout, editState().open]).toEqual([null, 'font'])
-    toggleFlyout('assets', true)
-    expect([editState().flyout, editState().open]).toEqual(['assets', null])
-    toggleFlyout('assets', true)
+    setOpen(null)
   })
 })

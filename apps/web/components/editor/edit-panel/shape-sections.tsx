@@ -10,7 +10,7 @@ import { BooleanOp, type Design, LineEnd, type Shape } from '@dazbee/schema'
 import { COMBINE } from '@/components/editor/arrange-actions.ts'
 import { PanelAction } from '@/components/editor/edit-panel/arrange/panel-action.tsx'
 import type { SectionProps } from '@/components/editor/edit-panel/tabs/tabs.ts'
-import { FIELD_LABEL, KNOBS, PANEL_PART } from '@/components/editor/styles.ts'
+import { FIELD_LABEL, KNOBS } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
@@ -71,6 +71,9 @@ export function ShapeSection({ target, design }: SectionProps) {
         max={max}
         scale={scale}
         unit={unit}
+        line={false}
+        showFill={false}
+        className="h-9 bg-bg"
         editor={target.editor}
         onSet={(n) => setShape(() => ({ [key]: to(n) }))}
         onEach={(change) => setShape((now) => ({ [key]: to(change((now[key] as number | undefined) ?? min)) }))}
@@ -78,7 +81,7 @@ export function ShapeSection({ target, design }: SectionProps) {
     )
   }
   return (
-    <Part id="shape-card" title={p.shapeKinds[kind]} headed={false} why={lockedWhy(target, design, t)}>
+    <Part id="shape-card" title={p.shapeKinds[kind]} why={lockedWhy(target, design, t)}>
       {kind === 'line' ? (
         <div className="grid grid-cols-2 gap-x-3">
           {(['start', 'end'] as const).map((end) => (
@@ -111,13 +114,13 @@ export function ShapeSection({ target, design }: SectionProps) {
  * A boolean's operation, changed in place: its shapes added together, the rest cut from the first,
  * where they overlap, or where they don't.
  */
-export function CombineSection({ target, design, headed }: SectionProps) {
+export function CombineSection({ target, design }: SectionProps) {
   const t = useMessages()
   const p = t.editor.props
   const a = t.editor.actions
   const value = shared(target.props.map((pr) => pr.op as (typeof BooleanOp.options)[number]))
   return (
-    <Part id="combine-card" title={p.combine} headed={headed} why={lockedWhy(target, design, t)}>
+    <Part id="combine-card" title={p.combine} why={lockedWhy(target, design, t)}>
       <RadioGroup
         label={p.combine}
         options={BooleanOp.options}
@@ -151,12 +154,12 @@ export function CombineSection({ target, design, headed }: SectionProps) {
  * Combining several shapes into one combined shape: a button for each way to combine them, two to a
  * row, with its key in its tooltip.
  */
-export function CombineShapesSection({ target, design, headed }: SectionProps) {
+export function CombineShapesSection({ target, design }: SectionProps) {
   const t = useMessages()
   const why = lockedWhy(target, design, t)
   return (
-    <Part id="combine-shapes" title={t.editor.editPanel.sections.combineShapes} headed={headed} why={why}>
-      <div className="grid grid-cols-2 gap-1.5 max-sm:gap-[8px]">
+    <Part id="combine-shapes" title={t.editor.editPanel.sections.combineShapes} why={why}>
+      <div className="grid grid-cols-2 gap-1.5">
         {COMBINE.map(({ action, icon }) => (
           <PanelAction
             key={action}
@@ -181,35 +184,12 @@ function lockedWhy(target: Target, design: Design, t: Messages) {
  * A section titled `title`: as its heading where `headed`, else only to a screen reader. While `why`
  * says why, its controls are off and it says why.
  */
-function Part({
-  id,
-  title,
-  headed,
-  why,
-  children,
-}: {
-  id: string
-  title: string
-  headed: boolean
-  why: string | null
-  children: ReactNode
-}) {
-  const body = (
-    <ViewOnlyFieldset off={why !== null}>
-      {/* Turned off, its controls fade as a control turned off does (`DISABLED`). */}
-      <div className={cn(why && 'opacity-40')}>{children}</div>
-    </ViewOnlyFieldset>
-  )
-  if (headed)
-    return (
-      <PanelPart id={id} title={title} {...(why && { note: why })}>
-        {body}
-      </PanelPart>
-    )
+function Part({ id, title, why, children }: { id: string; title: string; why: string | null; children: ReactNode }) {
   return (
-    <section aria-label={title} data-testid={id} className={PANEL_PART}>
-      {why && <p className="text-caption font-medium text-muted">{why}</p>}
-      {body}
-    </section>
+    <PanelPart id={id} title={title}>
+      <ViewOnlyFieldset off={why !== null}>
+        <div className={cn(why && 'opacity-40')}>{children}</div>
+      </ViewOnlyFieldset>
+    </PanelPart>
   )
 }

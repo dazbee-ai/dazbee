@@ -19,7 +19,7 @@ export function usePopoverFocus() {
   const content = {
     // A pop-up takes the focus as it opens, as a menu does. When its first control is a field to
     // type in, the pop-up itself takes it: a click to open never leaves a field typing, and on a
-    // phone never brings the keyboard up. Tab goes on to the field.
+    // touch screen never brings the keyboard up. Tab goes on to the field.
     onOpenAutoFocus: (event: Event) => {
       const into = event.currentTarget
       if (!(into instanceof HTMLElement)) return
@@ -32,6 +32,14 @@ export function usePopoverFocus() {
     },
     onInteractOutside: () => {
       outside.current = true
+    },
+    // Stop Escape from bubbling up React's portal tree to the edit panel (which deselects) or
+    // reaching window stage shortcuts while the popover itself closes.
+    onKeyDown: (event: { key: string; stopPropagation: () => void }) => {
+      if (event.key === 'Escape') event.stopPropagation()
+    },
+    onEscapeKeyDown: (event: KeyboardEvent) => {
+      event.stopPropagation()
     },
     onCloseAutoFocus: (event: Event) => {
       if (!stageHasKeys(document.activeElement)) event.preventDefault()

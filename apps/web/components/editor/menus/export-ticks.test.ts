@@ -50,23 +50,14 @@ const SECTIONED = withFrames(
 const idsOf = (frames: [string, unknown][]) => frames.map(([id]) => id)
 
 describe('firstTicks', () => {
-  it("ticks the page's starred frames alone: two of five starred, those two", () => {
-    const ticks = firstTicks(withFrames({ b: { starred: true }, e: { starred: true } }), 'p1')
-    expect(ticks === 'all' ? ticks : [...ticks].sort()).toEqual(['b', 'e'])
-  })
-
-  it('ticks every frame when none of the page is starred', () => {
+  it('ticks every frame on the page', () => {
     expect(firstTicks(design(FIVE), 'p1')).toBe('all')
+    expect(firstTicks(withFrames({ b: { starred: true }, e: { starred: true } }), 'p1')).toBe('all')
   })
 
-  it('leaves the AI frames unticked when none is starred, and ticks a starred one', () => {
+  it('leaves AI frames unticked', () => {
     const ticks = firstTicks(design(FIVE), 'p1', new Set(['a', 'c']))
     expect(ticks === 'all' ? ticks : [...ticks].sort()).toEqual(['b', 'd', 'e'])
-    expect(firstTicks(withFrames({ a: { starred: true } }), 'p1', new Set(['a', 'c']))).toEqual(new Set(['a']))
-  })
-
-  it("reads only the page's own stars: one starred on another page leaves every frame ticked", () => {
-    expect(firstTicks(withFrames({ other: { starred: true } }), 'p1')).toBe('all')
   })
 })
 

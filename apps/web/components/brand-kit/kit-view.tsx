@@ -12,8 +12,8 @@ import { weightName } from './font-catalog.ts'
 import { kitEntryName } from './kit-names.ts'
 import { letterSpacingUnit } from './text-style-fields.ts'
 
-const HEADING = 'text-caption font-bold tracking-[0.08em] text-subtle uppercase'
-const SECTION = 'flex min-w-0 flex-col gap-2.5 rounded-[16px] border border-line bg-bg/40 p-4'
+const HEADING = 'text-ctl-lg font-semibold text-text'
+const SECTION = 'flex min-w-0 flex-col gap-3.5 rounded-[1.25rem] border border-line-strong bg-bg px-5 py-4.5'
 
 /** A text style's settings in a line: its family, weight and slant, line height, letter spacing and case. */
 function textStyleDetails(t: Messages, kit: BrandKit, style: BrandTextStyle) {
@@ -41,7 +41,7 @@ export function KitView({
 }) {
   const w = t.editor.brandKit
   return (
-    <div data-testid="kit-view" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+    <div data-testid="kit-view" className="grid gap-4 md:grid-cols-2">
       {kit.colors.length > 0 && (
         <section aria-labelledby="kit-colors" className={SECTION}>
           <h3 id="kit-colors" className={HEADING}>
@@ -52,7 +52,7 @@ export function KitView({
               <li key={colour.token} data-token={colour.token} className="flex items-center gap-2.5">
                 <span
                   aria-hidden
-                  className="h-12 w-10 shrink-0 rounded-[12px] border border-line-strong"
+                  className="h-12 w-10 shrink-0 rounded-[0.75rem] border border-line-strong"
                   style={{ background: hexOf(colour.value) }}
                 />
                 <span className="flex min-w-0 flex-col">
@@ -88,7 +88,7 @@ export function KitView({
             <img
               src={brandPath(workspaceId, brandId, 'assets', kit.logoAssetId, 'thumbnail')}
               alt={w.logo}
-              className="size-16 rounded-[12px] border border-line bg-bg/40 object-contain"
+              className="size-16 rounded-[0.75rem] border border-line bg-bg/40 object-contain"
             />
           ) : (
             <p className="text-small text-muted">{w.noLogo}</p>

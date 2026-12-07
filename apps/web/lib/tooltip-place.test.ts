@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { type Box, tooltipBox, tooltipPlace } from './tooltip-place.ts'
 
 const ROOM = { width: 1280, height: 760 }
-const PHONE = { width: 390, height: 844 }
 const TIP = { width: 240, height: 26 }
-const WIDE = { rtl: false, phone: false }
-const PHONE_SCREEN = { rtl: false, phone: true }
+const WIDE = { rtl: false }
 
 /** `count` rows of a menu, each `height` tall, stacked from its top inside its padding. */
 const rowsOf = (menu: Box, count: number, height: number): Box[] =>
@@ -41,10 +39,6 @@ const TEXT = { left: 794, top: 340, right: 1040, bottom: 376 }
 const LAYER = { left: 794, top: 376, right: 1040, bottom: 412 }
 const ROWS = [...MAIN_ROWS, STYLE, TEXT, LAYER]
 
-/** A phone's sheet at the bottom of the screen, 7 px in from its edges, with ten rows a finger's height. */
-const SHEET = { left: 7, top: 340, right: 383, bottom: 837 }
-const SHEET_ROWS = rowsOf(SHEET, 10, 44)
-
 describe('tooltipPlace', () => {
   it('puts the tooltip beside the row at its end when there is room', () => {
     const wide = { width: 1600, height: 760 }
@@ -58,7 +52,7 @@ describe('tooltipPlace', () => {
     const own = { left: 254, top: 300, right: 512, bottom: 420 }
     const main = { left: 520, top: 200, right: 800, bottom: 700 }
     const rows = [...rowsOf(main, 13, 36), row]
-    const place = tooltipPlace({ row, size: TIP, own, rows, room: ROOM, screen: { rtl: true, phone: false } })
+    const place = tooltipPlace({ row, size: TIP, own, rows, room: ROOM, screen: { rtl: true } })
     expect(place).toEqual({ side: 'left', align: 'center', offset: 8 })
     expect(covered(place, row, rows, ROOM, true)).toEqual([])
   })
@@ -77,7 +71,7 @@ describe('tooltipPlace', () => {
     const main = { left: 280, top: 200, right: 560, bottom: 700 }
     const rows = [...rowsOf(main, 13, 36), ...ownRows]
     for (const row of ownRows) {
-      const place = tooltipPlace({ row, size: TIP, own, rows, room: ROOM, screen: { rtl: true, phone: false } })
+      const place = tooltipPlace({ row, size: TIP, own, rows, room: ROOM, screen: { rtl: true } })
       expect(place).toEqual({ side: 'top', align: 'start', offset: row.top - own.top + 8 })
       expect(covered(place, row, rows, ROOM, true)).toEqual([])
     }
@@ -93,46 +87,6 @@ describe('tooltipPlace', () => {
       expect(place).toMatchObject({ side: 'top', offset: row.top - own.top + 8 })
       expect(covered(place, row, rows, room)).toEqual([])
     }
-  })
-
-  it('on a phone puts the first row’s tooltip above the sheet, clear of the row and of the finger on it', () => {
-    const first = SHEET_ROWS[0] as Box
-    const place = tooltipPlace({
-      row: first,
-      size: TIP,
-      own: SHEET,
-      rows: SHEET_ROWS,
-      room: PHONE,
-      screen: PHONE_SCREEN,
-    })
-    expect(place).toEqual({ side: 'top', align: 'start', offset: first.top - SHEET.top + 8 })
-    expect(tooltipBox(place, first, TIP, PHONE, false)?.bottom).toBe(SHEET.top - 8)
-    expect(covered(place, first, SHEET_ROWS, PHONE)).toEqual([])
-  })
-
-  it('on a phone puts a middle and the last row’s tooltip above the sheet too, even with room beside the row', () => {
-    for (const row of [SHEET_ROWS[4], SHEET_ROWS[9]] as Box[]) {
-      const place = tooltipPlace({ row, size: TIP, own: SHEET, rows: SHEET_ROWS, room: PHONE, screen: PHONE_SCREEN })
-      expect(place, `${row.top}`).toMatchObject({ side: 'top', offset: row.top - SHEET.top + 8 })
-      expect(tooltipBox(place, row, TIP, PHONE, false)?.bottom).toBe(SHEET.top - 8)
-      expect(covered(place, row, SHEET_ROWS, PHONE), `${row.top}`).toEqual([])
-    }
-    // A short reason by a narrow menu, with room at the row's end to hold it, goes above the menu as well.
-    const own = { left: 8, top: 300, right: 208, bottom: 600 }
-    const rows = rowsOf(own, 6, 44)
-    const row = rows[2] as Box
-    expect(
-      tooltipPlace({ row, size: { width: 120, height: 26 }, own, rows, room: PHONE, screen: PHONE_SCREEN }),
-    ).toMatchObject({ side: 'top', offset: row.top - own.top + 8 })
-  })
-
-  it('on a phone puts it below the menu only when the room above the menu can’t hold it', () => {
-    const own = { left: 7, top: 20, right: 383, bottom: 480 }
-    const rows = rowsOf(own, 10, 44)
-    const row = rows[3] as Box
-    const place = tooltipPlace({ row, size: TIP, own, rows, room: PHONE, screen: PHONE_SCREEN })
-    expect(place).toMatchObject({ side: 'bottom', offset: own.bottom - row.bottom + 8 })
-    expect(covered(place, row, rows, PHONE)).toEqual([])
   })
 
   it('in the edit panel, past its grid takes the side nearer the row, as for a control in the edit panel’s last row', () => {
@@ -166,7 +120,7 @@ describe('tooltipPlace', () => {
       const rows = controls(panel.left + 12, panel.right - 12)
       const row = (rtl ? rows[4] : rows[5]) as Box
       const own = { left: panel.left + 12, top: 240, right: panel.right - 12, bottom: 310 }
-      const screen = { rtl, phone: false }
+      const screen = { rtl }
       const place = tooltipPlace({ row, size: TIP, own, rows, room: ROOM, screen, panel })
       expect(place.side).toBe(rtl ? 'right' : 'left')
       const box = tooltipBox(place, row, TIP, ROOM, rtl)
@@ -180,7 +134,14 @@ describe('tooltipPlace', () => {
     const tall = { left: 0, top: 0, right: 390, bottom: 844 }
     const rows = rowsOf(tall, 19, 44)
     const row = rows[9] as Box
-    const place = tooltipPlace({ row, size: { width: 300, height: 26 }, own: tall, rows, room: PHONE, screen: WIDE })
+    const place = tooltipPlace({
+      row,
+      size: { width: 300, height: 26 },
+      own: tall,
+      rows,
+      room: { width: 390, height: 844 },
+      screen: WIDE,
+    })
     expect(['top', 'bottom', 'left', 'right']).toContain(place.side)
   })
 })

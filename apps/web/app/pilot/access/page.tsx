@@ -1,7 +1,6 @@
 // Early access's admin page, served at the pilot host's `/access` (pilot.dazbee.com, or PILOT_HOST for a
 // local run) and not found on any other host. It needs Dazbee's own sign-in, and is not found for anyone the
-// API doesn't take for an admin. It holds Invite, the Waiting list, the Pending invites and the people who
-// Joined.
+// API doesn't take for an admin. It holds Invite, the Waiting list, Pending invites and Joined as stacked Studio cards.
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 
@@ -30,15 +29,19 @@ export default async function PilotAccessPage() {
   if (!page) notFound()
   return (
     <AdminShell page="access" t={t} title={t.pilot.title} lead={t.pilot.lead}>
-      <section className={CARD}>
-        <PilotInviteForm />
-      </section>
-      <div className="grid min-w-0 gap-5 xl:grid-cols-2">
+      <div className="flex w-full max-w-[47.5rem] flex-col gap-4">
+        <section className={CARD}>
+          <PilotInviteForm />
+        </section>
         <section className={CARD}>
           <WaitingList requests={page.requests} />
         </section>
-        <section className={`${CARD} gap-6`}>
-          <PendingDazbeeInvites invites={page.invites.pending} />
+        {page.invites.pending.length > 0 && (
+          <section className={CARD}>
+            <PendingDazbeeInvites invites={page.invites.pending} />
+          </section>
+        )}
+        <section className={CARD}>
           <JoinedPeople people={page.invites.joined} />
         </section>
       </div>

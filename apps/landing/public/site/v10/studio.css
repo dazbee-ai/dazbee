@@ -1,0 +1,558 @@
+/* The Studio look: the app's stone and charcoal grounds, cobalt marks and the editor's own
+   furniture (dot canvas, rulers, selection boxes, frame labels, sticky notes) laid over the v9 page. */
+
+:root {
+  --cobalt: #3355ff;
+  --cobalt-deep: #2440e0;
+  --cobalt-pale: #93a7ff;
+  --dot: #d5dad7;
+  --dot-dark: #262b28;
+  --canvas: #f7f9f8;
+  --note-yellow: #ffefa3;
+  --note-blue: #d2e1ff;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---------- browser surfaces */
+::selection {
+  background: rgb(51 85 255 / 0.18);
+  color: inherit;
+}
+h1::selection,
+.hu h1 *::selection,
+.cta h2::selection,
+.pp__head h1::selection {
+  background: rgb(51 85 255 / 0.22);
+}
+:is(.cta, main > section.pz, .cm__t .us) ::selection {
+  background: #fff;
+  color: var(--cobalt);
+}
+.ground-inverse ::selection {
+  background: rgb(147 167 255 / 0.3);
+}
+html {
+  accent-color: var(--cobalt);
+  caret-color: var(--cobalt);
+  scrollbar-color: #c3c8c5 transparent;
+}
+:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 3px;
+}
+.ground-inverse :focus-visible,
+.cta :focus-visible {
+  outline-color: #fff;
+}
+body {
+  font-feature-settings: 'ss01' on;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* ---------- logo: the app's three stacked bars beside the lowercase name */
+.nav__logo {
+  gap: 9px;
+  font: 500 22px/1 var(--font-display);
+  letter-spacing: -0.03em;
+}
+.nav__logo svg.logo-mark {
+  width: 19px;
+  height: 20px;
+  transition: transform 0.6s var(--ease-out);
+}
+.nav__logo:hover .logo-mark rect:nth-child(3) {
+  transform: translateX(5px);
+}
+.nav__logo .logo-mark rect {
+  transition: transform 0.5s var(--ease-out);
+}
+.nav__logo:hover .logo-mark rect:nth-child(2) {
+  transform: translateX(3px);
+}
+
+/* ---------- buttons: pills, as the app draws them */
+.btn {
+  text-decoration: none;
+  border-radius: 999px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.btn--primary {
+  background: var(--cobalt);
+  color: #fff;
+}
+.btn--primary:hover {
+  background: var(--cobalt-deep);
+  box-shadow: 0 10px 22px -12px rgb(36 64 224 / 0.6);
+}
+.btn--secondary {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px #c3c8c5;
+}
+.btn--secondary:hover {
+  box-shadow: inset 0 0 0 1px var(--p-ink);
+}
+
+/* ---------- the dot canvas the board and the editor sit on */
+.hu,
+main > section.pz {
+  background-color: var(--canvas) !important;
+  background-image: radial-gradient(circle, var(--dot) 1.1px, transparent 1.4px) !important;
+  background-size: 22px 22px !important;
+}
+.ground-inverse:not(.ft) {
+  background-image: radial-gradient(circle, var(--dot-dark) 1.1px, transparent 1.4px) !important;
+  background-size: 22px 22px !important;
+}
+
+/* ---------- hero: a ruler under the nav, guides down to a selected headline */
+.ruler {
+  position: absolute;
+  z-index: 3;
+  inset: var(--nav) 0 auto 0;
+  height: 22px;
+  background:
+    repeating-linear-gradient(90deg, #c3c8c5 0 1px, transparent 1px 10px) 0 100% / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, #a3aaa6 0 1px, transparent 1px 50px) 0 100% / 100% 9px no-repeat,
+    rgb(255 255 255 / 0.75);
+  border-bottom: 1px solid #e4e7e5;
+  font: 400 10px/1 var(--font-mono);
+  color: #6f7672;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.ruler b {
+  position: absolute;
+  top: 4px;
+  font-weight: 400;
+  padding-left: 3px;
+}
+.ruler__on {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: rgb(51 85 255 / 0.12);
+  border-inline: 1px solid var(--cobalt);
+  opacity: 0;
+  transition:
+    opacity 0.4s ease,
+    left 0.3s var(--ease-out),
+    width 0.3s var(--ease-out);
+}
+.guide {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--nav) + 22px);
+  width: 0;
+  height: 0;
+  border-left: 1px dashed rgb(51 85 255 / 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.hu.is-measured .ruler__on,
+.hu.is-measured .guide {
+  opacity: 1;
+}
+
+.hu__copy h1 {
+  font-size: clamp(44px, min(6.2vw, 10vh), 92px);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  max-width: none;
+}
+.sel {
+  position: relative;
+  display: inline-block;
+  color: var(--cobalt);
+  padding: 0 0.06em;
+  margin: 0 -0.02em;
+}
+.sel::before {
+  content: '';
+  position: absolute;
+  inset: 0.1em -0.02em 0.02em;
+  border: 1.5px solid var(--cobalt);
+  pointer-events: none;
+}
+/* the four handles: white squares with a cobalt edge, one at each corner */
+.sel__h {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  background: #fff;
+  border: 1.5px solid var(--cobalt);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.sel__h[data-c='tl'] {
+  left: -0.02em;
+  top: 0.1em;
+}
+.sel__h[data-c='tr'] {
+  left: calc(100% + 0.02em);
+  top: 0.1em;
+}
+.sel__h[data-c='bl'] {
+  left: -0.02em;
+  top: calc(100% - 0.02em);
+}
+.sel__h[data-c='br'] {
+  left: calc(100% + 0.02em);
+  top: calc(100% - 0.02em);
+}
+.sel__size {
+  position: absolute;
+  font: 500 12px/1 var(--font-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  right: -0.02em;
+  top: calc(100% + 8px);
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: var(--cobalt);
+  color: #fff;
+  font-size: 11px;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.hu.is-measured .sel__size {
+  opacity: 1;
+}
+.hu__lead {
+  margin-top: 40px;
+}
+@media (max-width: 639px) {
+  .btn-row > .btn--secondary {
+    background: none;
+    box-shadow: none;
+  }
+  .hu__lead {
+    margin-top: 36px;
+  }
+}
+
+/* hero cards: pointed at, a card is selected the way a frame is in the editor */
+.ha__ad {
+  outline: 1.5px solid transparent;
+  outline-offset: 3px;
+  transition:
+    outline-color 0.2s ease,
+    transform 0.4s var(--ease-out);
+}
+.ha__card:hover .ha__ad {
+  outline-color: var(--cobalt);
+}
+.ha__card::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+  left: 0;
+  translate: 0 4px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--cobalt);
+  font: 500 11px/1 var(--font-text);
+}
+.ha__card:hover::after {
+  translate: 0 0;
+}
+
+/* ---------- the statement band: words light up in pale cobalt */
+.mo-wh strong .mo-w.is-on,
+.ground-inverse .mo-wh strong .mo-w {
+  color: var(--cobalt-pale);
+}
+
+/* ---------- concepts: a scene card is a frame; pointed at, it gets the selection ring */
+.sc {
+  outline: 1.5px solid transparent;
+  outline-offset: 4px;
+  transition: outline-color 0.2s ease;
+}
+.sc:hover {
+  outline-color: var(--cobalt);
+}
+
+/* ---------- partner: two board sticky notes say who does what */
+.pt__notes {
+  display: flex;
+  gap: 16px;
+  margin-top: 28px;
+}
+.note {
+  flex: 1;
+  min-height: 176px;
+  padding: 18px 18px 20px;
+  color: #1b1e1c;
+  box-shadow:
+    0 1px 2px rgb(27 30 28 / 0.08),
+    0 10px 24px -14px rgb(27 30 28 / 0.3);
+  transition:
+    rotate 0.5s var(--ease-out),
+    translate 0.5s var(--ease-out);
+}
+.note--blue {
+  background: var(--note-blue);
+  rotate: -1.6deg;
+}
+.note--yellow {
+  background: var(--note-yellow);
+  rotate: 1.4deg;
+  translate: 0 14px;
+}
+.note:hover {
+  rotate: 0deg;
+}
+.note b {
+  display: block;
+  font: 600 15px/1.2 var(--font-text);
+  letter-spacing: -0.01em;
+  margin-bottom: 10px;
+}
+.note ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.note li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  align-items: baseline;
+}
+.note li::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-bottom: 2px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+@media (max-width: 639px) {
+  .pt__notes {
+    gap: 12px;
+  }
+  .note {
+    min-height: 0;
+    padding: 14px;
+  }
+}
+
+/* ---------- icons: the app's soft square tiles, not cells of a comb */
+.wy__ic,
+.dl__ic {
+  clip-path: none;
+  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+}
+.wy li.is-on .wy__ic,
+.dl__it.is-on .dl__ic {
+  background: var(--cobalt);
+  color: #fff;
+}
+.wy li.is-on .wy__ic svg {
+  stroke: #fff;
+}
+
+/* ---------- every place it runs: frames on the canvas, each named when pointed at */
+main > section.pz {
+  color: var(--p-ink);
+  --muted: var(--p-muted);
+  --line: #e4e7e5;
+}
+.bn__c {
+  outline: 1.5px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color 0.2s ease;
+}
+.bn__c:hover {
+  outline-color: var(--cobalt);
+}
+.bn__any {
+  font-family: var(--font-text);
+  color: var(--p-muted);
+}
+
+/* ---------- compare: the Dazbee column in solid cobalt */
+.cm__t .us {
+  background: var(--cobalt);
+  color: #fff !important;
+  border-bottom-color: rgb(255 255 255 / 0.16);
+}
+.cm__t .us svg {
+  color: #fff;
+}
+.cm__t thead .us {
+  font: 400 22px/1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.cm__t thead .us .us__logo {
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  margin-right: 8px;
+  vertical-align: -2px;
+}
+.cm__t thead .us .us__logo svg {
+  width: 17px;
+  height: 18px;
+}
+.cm__t thead .us .us__logo rect:nth-child(3) {
+  fill: var(--cobalt-pale);
+}
+
+/* ---------- close: a cobalt band on the dot canvas */
+main + .cta,
+.cta {
+  background-color: var(--cobalt) !important;
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.16) 1.1px, transparent 1.4px) !important;
+  background-size: 22px 22px !important;
+  color: #fff;
+  --ink: #fff;
+  --muted: rgb(255 255 255 / 0.84);
+  --line: rgb(255 255 255 / 0.24);
+}
+.cta__text h2 {
+  max-width: 10ch;
+}
+.cta .field label {
+  color: #fff;
+}
+.cta .field input {
+  background: #fff;
+  color: #1b1e1c;
+  border-color: transparent;
+}
+.cta .field input:focus-visible {
+  outline-color: #0e100f;
+}
+.cta .btn--primary {
+  background: #0e100f;
+  color: #fff;
+}
+.cta .btn--primary:hover {
+  background: #000;
+  box-shadow: 0 12px 24px -12px rgb(0 0 0 / 0.6);
+}
+.cta .field__error,
+.cta .form__status {
+  color: #fff;
+}
+.cta__comb {
+  display: none;
+}
+
+/* ---------- footer */
+.ft .nav__logo .logo-mark rect:nth-child(3) {
+  fill: var(--cobalt-pale);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ruler__on,
+  .guide,
+  .sel__size,
+  .note {
+    transition: none;
+  }
+}
+
+/* the play button's triangle reads white on the cobalt disc */
+.mk__play::after {
+  border-left-color: #fff;
+}
+
+/* labels are words, set in the text face; DM Mono stays for sizes, files and the ruler */
+.flow li > span,
+.hw-doc b,
+.ft__cols h3,
+.dl .tag,
+.fan__doc,
+.pzt__l {
+  font-family: var(--font-text);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  text-transform: none;
+}
+.ft__cols h3 {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* why: the picture sits on the canvas, the active view selected like a frame */
+.wy__pic .wv {
+  outline: 1.5px solid var(--cobalt);
+  outline-offset: 6px;
+}
+
+/* compare on a phone: the row names stay put while the columns scroll, and the cut edge fades */
+@media (max-width: 767px) {
+  .cm__scroll {
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .cm__t {
+    min-width: 760px;
+  }
+  .cm__t tbody th,
+  .cm__t thead td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--bg);
+  }
+}
+
+/* why: the preview is as tall as its view, on the canvas; the hero cards fade out under a solid canvas veil, not frosted glass */
+.wy__pic {
+  height: 460px;
+  min-height: 0 !important;
+  background: var(--canvas) radial-gradient(circle, var(--dot) 1.1px, transparent 1.4px) 0 0 / 22px 22px !important;
+  border: 1px solid #e4e7e5 !important;
+}
+@media (max-width: 1023px) {
+  .wy__pic {
+    height: 360px;
+  }
+}
+.ha__veil {
+  background: var(--canvas);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* how, on charcoal: a picked row is the app's selection (a faint cobalt tint inside a cobalt edge, light words),
+   and the solid cobalt chips carry white words */
+.hw-copy span.is-on,
+.hw-edit li.is-on {
+  background: rgb(77 107 255 / 0.14);
+  box-shadow: inset 0 0 0 1.5px #4d6bff;
+  color: #ecefed;
+}
+.hw-review b,
+.hw-files b.w,
+.flow__ok,
+.rv__ok {
+  background: var(--cobalt);
+  color: #fff;
+}
+.hw-learn > p {
+  background: rgb(77 107 255 / 0.14);
+  color: #bdcbff;
+}
+.hw-learn__pair .is-ok figcaption {
+  color: var(--cobalt-pale);
+}

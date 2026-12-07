@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { brandPath, readJson, RouteError, workspacePath } from './brand-routes.ts'
+import { boardPath, brandPath, projectPath, projectsPath, readJson, RouteError, workspacePath } from './brand-routes.ts'
 
 const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status })
 
@@ -58,6 +58,16 @@ describe('brandPath', () => {
     expect(brandPath('w 1', 'a b/c', 'fonts', 'x?y#z', 'preview')).toBe(
       '/w/w%201/brands/a%20b%2Fc/fonts/x%3Fy%23z/preview',
     )
+  })
+})
+
+describe('projectsPath, projectPath & boardPath', () => {
+  it('builds encoded project and board paths under a brand', () => {
+    expect(projectsPath('w1', 'b1')).toBe('/w/w1/brands/b1/projects')
+    expect(projectPath('w1', 'b1', 'p 1')).toBe('/w/w1/brands/b1/projects/p%201')
+    expect(projectPath('w1', 'b1', 'p1', 'data')).toBe('/w/w1/brands/b1/projects/p1/data')
+    expect(boardPath('w1', 'b1', 'bd1')).toBe('/w/w1/brands/b1/boards/bd1')
+    expect(boardPath('w1', 'b1', 'bd1', 'ai', 'jobs')).toBe('/w/w1/brands/b1/boards/bd1/ai/jobs')
   })
 })
 

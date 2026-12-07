@@ -9,6 +9,9 @@ import { kitLogo, kitVariables, knownAsset, rememberAssets } from './kit-logo.ts
 const asset = (id: string, contentType: AssetSummary['contentType']): AssetSummary => ({
   id,
   brandId: 'brand-1',
+  projectId: null,
+  designId: null,
+  boardId: null,
   sha256: '0'.repeat(64),
   contentType,
   byteSize: 10,

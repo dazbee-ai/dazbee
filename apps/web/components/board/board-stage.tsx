@@ -293,6 +293,10 @@ export function BoardStage({
             setMakeEditableIds(ids)
           }}
           onSelectVersion={ai.handleSelectVersion}
+          dragging={engineSnap.dragOffset !== null}
+          run={(action) => ctrl.commandsRef.current?.run(action)}
+          onSectionColour={actions.sectionColour}
+          onFitSection={actions.fitSection}
         />
 
         {ctrl.pendingCommentAt && canEdit && (

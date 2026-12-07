@@ -28,7 +28,12 @@ export function BoardShortcutsList({
         name: t.editor.shortcuts.groups[group],
         rows: rows.map(({ action, keys }) => {
           const tool = BOARD_TOOL_ACTIONS[action]
-          return { action, keys, name: tool ? t.board.tools[tool] : t.editor.actions[action as ShortcutAction] }
+          const name = tool
+            ? t.board.tools[tool]
+            : action === 'tidyUp'
+              ? t.board.actions.tidyUp
+              : t.editor.actions[action as ShortcutAction]
+          return { action, keys, name }
         }),
       })),
     [canEdit, t],

@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest'
+
+import { settingsBarPlace } from './settings-bar-place.ts'
+
+const bar = { width: 200, height: 40 }
+const screen = { width: 1000, height: 800 }
+
+describe('settingsBarPlace', () => {
+  it('centres the bar above the item, clear of a name over it', () => {
+    const at = settingsBarPlace({ x: 300, y: 400, width: 200, height: 100 }, { x: 0, y: 0, zoom: 1 }, 20, bar, screen)
+    expect(at).toEqual({ x: 300, y: 400 - 20 - 12 - 40 })
+  })
+
+  it('follows the camera', () => {
+    const at = settingsBarPlace({ x: 300, y: 400, width: 200, height: 100 }, { x: 50, y: 10, zoom: 2 }, 0, bar, screen)
+    expect(at).toEqual({ x: 50 + 600 + 200 - 100, y: 10 + 800 - 12 - 40 })
+  })
+
+  it('goes below the item when above would go under the top bar, and stays on screen', () => {
+    const at = settingsBarPlace({ x: -150, y: 60, width: 200, height: 100 }, { x: 0, y: 0, zoom: 1 }, 0, bar, screen)
+    expect(at).toEqual({ x: 12, y: 60 + 100 + 12 })
+  })
+})

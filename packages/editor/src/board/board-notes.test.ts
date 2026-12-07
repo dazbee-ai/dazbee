@@ -84,11 +84,11 @@ describe('newNoteRecord', () => {
 describe('newLinkRecord', () => {
   const card = { url: 'https://a.test/', title: 'A page', site: 'A site', assetId: 'asset-1' }
 
-  it('makes a link card 280 wide on screen at its top-left, its height fitted, and keeps its page', () => {
+  it('makes a link card 250 wide on screen at its top-left, its height fitted, and keeps its page', () => {
     expect(newLinkRecord(card, { x: 10.4, y: 20.6 }, 0.5, () => 230)).toEqual({
       x: 10,
       y: 21,
-      width: 560,
+      width: 500,
       height: 230,
       text: 'A page',
       kind: 'link',
@@ -101,6 +101,6 @@ describe('newLinkRecord', () => {
   it('leaves out a picture it has none of, and starts at a card shape until its fonts are here', () => {
     const record = newLinkRecord({ ...card, assetId: null }, { x: 0, y: 0 }, 1, () => null)
     expect(record).not.toHaveProperty('assetId')
-    expect(record.height).toBe(210)
+    expect(record.height).toBe(188)
   })
 })

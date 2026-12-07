@@ -59,8 +59,8 @@ export const TEXT_STYLE_SIZES: Readonly<Record<TextStyleName, number>> = { headi
 /** A new text item's width at 100%, which its words' size is in step with. */
 export const TEXT_DEFAULT_WIDTH = 320
 /** A link card's width at 100%, its title's size and inset there, and its site line's size beside its title's. */
-export const LINK_DEFAULT_WIDTH = 280
-const LINK_TITLE_AT_DEFAULT = 14
+export const LINK_DEFAULT_WIDTH = 250
+const LINK_TITLE_AT_DEFAULT = 13
 const LINK_INSET_AT_DEFAULT = 12
 export const LINK_SITE_SIZE = 0.85
 /** A link card's page picture's shape, as pages share them: 1.91 times as wide as tall. */

@@ -6,6 +6,7 @@ import type { RefObject } from 'react'
 
 import {
   type BoardEngine,
+  buildConnectorChanges,
   buildCreateSectionChanges,
   buildDeleteChanges,
   buildDeletePageChanges,
@@ -15,6 +16,7 @@ import {
   buildNoteChanges,
   buildPullColoursChanges,
   commentAnchor,
+  type ConnectorPatch,
   materializePagesChanges,
   newLinkRecord,
   nextBoardOrder,
@@ -173,6 +175,13 @@ export function createBoardActions({
       const changes = content
         ? buildNoteChanges(content, noteId, patch, (note) => engineRef.current?.noteFit(note) ?? null)
         : []
+      if (changes.length > 0) linkRef.current?.edit(changes)
+    },
+
+    /** Gives connector `connectorId` the values in `patch`, a value left `undefined` clearing it, as one undo step. */
+    connectorSettings: (connectorId: string, patch: ConnectorPatch) => {
+      const content = linkRef.current?.state().content
+      const changes = content ? buildConnectorChanges(content, connectorId, patch) : []
       if (changes.length > 0) linkRef.current?.edit(changes)
     },
 

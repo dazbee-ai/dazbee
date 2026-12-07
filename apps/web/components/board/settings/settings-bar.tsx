@@ -139,10 +139,13 @@ export function BarButton({
 export function BarColours({
   value,
   names,
+  inks,
   onPick,
 }: {
   value: BoardColour | undefined
   names: Record<BoardColour, string>
+  /** Each colour's own ink, as a connector's line shows it; left out, the Board's note colours. */
+  inks?: Readonly<Record<BoardColour, string>> | undefined
   onPick: (colour: BoardColour) => void
 }) {
   return (
@@ -156,7 +159,7 @@ export function BarColours({
           title={names[colour]}
           data-testid={`bar-colour-${colour}`}
           onClick={() => onPick(colour)}
-          style={{ background: `var(--board-${colour})` }}
+          style={{ background: inks?.[colour] ?? `var(--board-${colour})` }}
           className={`size-5.5 cursor-pointer rounded-full border border-line-strong ${
             value === colour ? 'outline-2 outline-offset-2 outline-text' : ''
           }`}

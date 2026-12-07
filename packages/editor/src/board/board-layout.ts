@@ -15,8 +15,8 @@ import {
   type Rect,
 } from '@dazbee/schema'
 
-import { type Camera, toScreen } from '../canvas/camera.ts'
-import { connectorAt, connectorCurve, type ShownConnector } from '../canvas/connectors.ts'
+import { type Camera, toScreen, toWorld } from '../canvas/camera.ts'
+import { connectorAt, type ConnectorCurve, connectorCurve, type ShownConnector } from '../canvas/connectors.ts'
 
 /** What the Sticky note, Text and Colour swatch tools make: a note record of that kind. */
 export type NoteKind = 'note' | 'text' | 'swatch'
@@ -315,6 +315,23 @@ export function boardConnectorsShown(
     shown.push({ id, from: conn.from, to: conn.to, curve: connectorCurve(screenBox(a), screenBox(b)) })
   }
   return shown
+}
+
+/** The middle of a connector's curve, where its label sits. */
+export function connectorMiddle({ from, c1, c2, to }: ConnectorCurve): Point {
+  return {
+    x: (from.x + 3 * c1.x + 3 * c2.x + to.x) / 8,
+    y: (from.y + 3 * c1.y + 3 * c2.y + to.y) / 8,
+  }
+}
+
+/**
+ * Where a connector's settings bar stands, in world units: its middle, as `boardConnectorsShown` draws it
+ * with `camera`; null when either end is gone.
+ */
+export function connectorWorldMiddle(page: PageItems, id: string, camera: Camera): Point | null {
+  const shown = boardConnectorsShown(page, camera).find((conn) => conn.id === id)
+  return shown ? toWorld(camera, connectorMiddle(shown.curve)) : null
 }
 
 /** Hit-tests the Board in top-to-bottom paint order: comment pins → section names → pictures and notes → connectors → sections. */

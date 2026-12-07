@@ -1,6 +1,6 @@
-// A new sticky note, text item or colour swatch, and a note's settings and words written with the height
-// that fits them, as one change set.
-import type { BoardChange, BoardContent, BoardNote, LinkCard, Point } from '@dazbee/schema'
+// A new sticky note, text item, colour swatch or link card, a note's settings and words written with the
+// height that fits them, and a connector's settings, each as one change set.
+import type { BoardChange, BoardConnector, BoardContent, BoardNote, LinkCard, Point } from '@dazbee/schema'
 
 import { MAX_NOTE_SIDE, type NoteKind, noteSizeAt, swatchSizeAt, textSizeAt } from './board-layout.ts'
 import { LINK_DEFAULT_WIDTH } from './board-text.ts'
@@ -100,4 +100,23 @@ export function newLinkRecord(
   }
   const height = fit({ ...record, order: 'a0' })
   return { ...record, height: height ?? Math.round(width * 0.75) }
+}
+
+/** What a connector's bar changes. */
+export type ConnectorPatch = Partial<Pick<BoardConnector, 'colour' | 'startArrow' | 'endArrow' | 'label'>>
+
+/**
+ * Builds the changes giving connector `connectorId` the values in `patch` (a value left `undefined` clears
+ * the field); none for a locked or missing connector, or when nothing changes.
+ */
+export function buildConnectorChanges(
+  content: BoardContent,
+  connectorId: string,
+  patch: ConnectorPatch,
+): BoardChange[] {
+  const connector = content.connectors[connectorId]
+  if (!connector || connector.locked) return []
+  return (Object.keys(patch) as (keyof ConnectorPatch)[])
+    .filter((key) => patch[key] !== connector[key])
+    .map((key) => ({ op: 'set', value: { part: 'connector', id: connectorId, key }, to: patch[key] }))
 }

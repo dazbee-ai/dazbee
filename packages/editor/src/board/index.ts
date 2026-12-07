@@ -13,7 +13,15 @@ export {
 export { type BoardAlign, buildAlignChanges, buildDistributeChanges, buildLockChanges } from './board-arrange.ts'
 export { boardClipboardOf, boardClipboardText, buildCutChanges, buildPasteChanges } from './board-clipboard.ts'
 export { pictureAsPng } from './board-png.ts'
-export { buildNoteChanges, NEW_SWATCH_INK, newLinkRecord, newNoteRecord, type NotePatch } from './board-notes.ts'
+export {
+  buildConnectorChanges,
+  buildNoteChanges,
+  type ConnectorPatch,
+  NEW_SWATCH_INK,
+  newLinkRecord,
+  newNoteRecord,
+  type NotePatch,
+} from './board-notes.ts'
 export { buildFitSectionChanges, buildTidyChanges } from './board-tidy.ts'
 export {
   buildCopyChanges,
@@ -30,12 +38,14 @@ export {
   hitTestBoard,
   itemsOnPage,
   commentAnchor,
+  connectorWorldMiddle,
   sectionBoxes,
   sectionNameAt,
   sectionHolding,
   sectionNameBox,
   sectionSizeAt,
 } from './board-layout.ts'
+export { CONNECTOR_INKS } from './draw/connectors.ts'
 export {
   type BoardAction,
   boardKeyOf,

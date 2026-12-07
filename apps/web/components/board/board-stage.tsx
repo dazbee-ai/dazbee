@@ -298,6 +298,7 @@ export function BoardStage({
           onSectionColour={actions.sectionColour}
           onFitSection={actions.fitSection}
           onNoteSettings={actions.noteSettings}
+          onConnectorSettings={actions.connectorSettings}
         />
 
         {ctrl.pendingCommentAt && canEdit && (

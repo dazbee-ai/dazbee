@@ -195,12 +195,16 @@ export function boardText(ck: CanvasKit, resources: () => Resources | null) {
     return cut ? { laid: cut, scale } : null
   }
 
-  /** Draws laid-out words with their box's top-left at (x, y). */
-  function draw(c: Canvas, laid: TextLayout, x: number, y: number) {
-    for (const block of laid.blocks) c.drawParagraph(block.paragraph, x + block.x, y + laid.dy + block.y)
-  }
+  return { layout, name, draw: drawWords, delete: cache.delete }
+}
 
-  return { layout, name, draw, delete: cache.delete }
+/** Draws laid-out words with their box's top-left at (x, y), each list paragraph with its bullet. */
+export function drawWords(c: Pick<Canvas, 'drawParagraph'>, laid: TextLayout, x: number, y: number) {
+  for (const block of laid.blocks) {
+    const top = y + laid.dy + block.y
+    c.drawParagraph(block.paragraph, x + block.x, top)
+    if (block.marker) c.drawParagraph(block.marker, x + block.markerX, top + block.markerY)
+  }
 }
 
 /** The text props words are laid out with, in the Board's font. */

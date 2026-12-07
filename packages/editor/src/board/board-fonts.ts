@@ -41,9 +41,12 @@ export function boardFonts({ ck, sources, signal, arrived }: BoardFontsDeps) {
     return current
   }
 
-  /** Whether `family`'s own files are registered, so words in it are laid out as they will stay. */
+  /**
+   * Whether words in `family` are laid out as they will stay: its load is over, with its own files registered, or
+   * drawn in the fonts we ship when the catalog lacks it or its files failed to come.
+   */
   function has(family: string) {
-    return current !== null && (loads?.fonts().some((font) => font.family === family) ?? false)
+    return current !== null && loads !== null && !loads.pending(family)
   }
 
   function register() {
@@ -65,6 +68,8 @@ export function boardFonts({ ck, sources, signal, arrived }: BoardFontsDeps) {
         signal,
         arrived: register,
       })
+      // A load that brings no files, as of a family the catalog lacks, still lets the Board fit its words.
+      loads.onSettle(register)
       loads.ask(BOARD_USES)
       register()
     },

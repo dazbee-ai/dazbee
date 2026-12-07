@@ -13,6 +13,7 @@ import {
   boardViewAction,
   buildCopyChanges,
   buildCreateSectionChanges,
+  buildDeleteChanges,
   buildMoveChanges,
   buildMovePreview,
   buildNoteChanges,
@@ -172,8 +173,8 @@ export function useBoardController({
   onOpenDesignRef.current = onOpenDesign
   const newSectionNameRef = useRef(b.items.newSectionName)
   newSectionNameRef.current = b.items.newSectionName
-  const noteFieldLabelRef = useRef(b.items.newNotePlaceholder)
-  noteFieldLabelRef.current = b.items.newNotePlaceholder
+  const noteFieldLabelRef = useRef(b.items.fieldLabel)
+  noteFieldLabelRef.current = b.items.fieldLabel
 
   // Live role downgrade (Editor -> Reviewer): reset tool & close active inline editors cleanly.
   useEffect(() => {
@@ -245,9 +246,14 @@ export function useBoardController({
       assetUrl: (assetId) => brandPath(workspaceId, brandId, 'assets', assetId),
       fontSources: fontLoader(workspaceId, brandId),
       noteFieldLabel: noteFieldLabelRef.current,
-      onNoteTyped: (noteId, text) => {
+      onNoteTyped: (noteId, text, left) => {
         const content = linkRef.current?.state().content
         if (!content) return
+        // A text item left with no words leaves the board.
+        if (left && content.notes[noteId]?.kind === 'text' && text.trim() === '') {
+          linkRef.current?.edit(buildDeleteChanges(content, [noteId]))
+          return
+        }
         const changes = buildNoteChanges(content, noteId, { text }, (note) => engineRef.current?.noteFit(note) ?? null)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },

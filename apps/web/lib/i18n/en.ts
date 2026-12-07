@@ -2856,6 +2856,7 @@ export const en = {
       waiting: 'Waiting',
       failed: 'Couldn’t make this take.',
       newNotePlaceholder: 'Write a note…',
+      fieldLabel: 'Words on the board',
       newTextPlaceholder: 'Type something',
       newSectionName: 'Section {n}',
       commentPlaceholder: 'Leave a comment…',

@@ -2657,6 +2657,7 @@ export const ar: Messages = {
       waiting: 'قيد الانتظار',
       failed: 'تعذّر إنشاء هذه المحاولة.',
       newNotePlaceholder: 'اكتب ملاحظة…',
+      fieldLabel: 'كلمات على اللوحة',
       newTextPlaceholder: 'اكتب شيئًا',
       newSectionName: 'القسم {n}',
       commentPlaceholder: 'اترك تعليقًا…',

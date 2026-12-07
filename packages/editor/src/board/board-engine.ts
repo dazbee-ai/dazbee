@@ -64,7 +64,7 @@ export interface BoardEngineOptions {
   /** A press on a take's Open design chip. */
   onOpenDesign?: (takeId: string) => void
   /** A typing session in a note, or a burst of it ended by a pause, left new words, to write as one undo step. */
-  onNoteTyped?: (noteId: string, text: string) => void
+  onNoteTyped?: (noteId: string, text: string, left: boolean) => void
   /** The name of the field a note is typed through, for a screen reader. */
   noteFieldLabel?: string
   onPointerWorld?: (world: Point | null) => void
@@ -374,7 +374,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         },
         zoom: () => camera.zoom,
         changed: scheduleDraw,
-        ended: (noteId, text) => options.onNoteTyped?.(noteId, text),
+        ended: (noteId, text, left) => options.onNoteTyped?.(noteId, text, left),
       })
       const width = Math.max(1, canvas.clientWidth)
       const height = Math.max(1, canvas.clientHeight)

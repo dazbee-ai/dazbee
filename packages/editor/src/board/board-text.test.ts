@@ -87,6 +87,16 @@ describe('hexColour', () => {
 })
 
 describe('boardText', () => {
+  it("draws each list paragraph's bullet beside its words", () => {
+    const text = boardText(ck, () => fonts)
+    const laid = text.layout({ text: 'Copy\nArt', size: 14, colour: INK, width: 200, list: true })
+    if (!laid) throw new Error('not laid out')
+    const drawn: number[][] = []
+    text.draw({ drawParagraph: (_p, x, y) => drawn.push([x, y]) } as Parameters<typeof text.draw>[0], laid, 0, 0)
+    expect(drawn).toHaveLength(4)
+    text.delete()
+  })
+
   it('lays a text out once and draws it from the cache after', () => {
     const text = boardText(ck, () => fonts)
     const first = text.layout({ text: 'Summer picnic', size: 16, colour: INK })

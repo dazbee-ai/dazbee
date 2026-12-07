@@ -175,7 +175,7 @@ export function BoardOverlays({
           key={selectedIds.join(' ')}
           cameraStore={cameraStore}
           box={pickedBox}
-          below={onlyNote !== null}
+          below={onlyNote !== null && onlyNote.note.kind !== 'text'}
           lift={
             onlySection
               ? (camera) => sectionNameLift(onlySection.section, camera)

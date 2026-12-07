@@ -58,7 +58,6 @@ export interface BoardEngineOptions {
   onCreateConnector?: (fromId: string, toId: string) => void
   onCreateComment?: (world: Point) => void
   onPickComment?: (commentId: string) => void
-  onRequestPictureUpload?: (world: Point) => void
   /** A press on a failed take's Try again chip. */
   onTryAgain?: (takeId: string) => void
   /** A press on a take's Open design chip. */
@@ -237,7 +236,6 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     onCreateConnector: (from, to) => options.onCreateConnector?.(from, to),
     onCreateComment: (world) => options.onCreateComment?.(world),
     onPickComment: (id) => options.onPickComment?.(id),
-    onRequestPictureUpload: (world) => options.onRequestPictureUpload?.(world),
     onGestureVisualChange: () => scheduleDraw(),
   })
   currentGestureMode = () => gestures.mode()

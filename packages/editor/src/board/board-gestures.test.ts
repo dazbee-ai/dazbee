@@ -73,7 +73,6 @@ describe('board-gestures', () => {
       onCreateConnector,
       onCreateComment: () => {},
       onPickComment: () => {},
-      onRequestPictureUpload: () => {},
       onGestureVisualChange: () => {},
     })
 
@@ -140,7 +139,6 @@ function picked(content: BoardContent, selected: string[] = ['t1']) {
     onCreateConnector: () => {},
     onCreateComment: () => {},
     onPickComment: () => {},
-    onRequestPictureUpload: () => {},
     onGestureVisualChange: () => {},
   })
   return { g, calls, selected: () => selected }

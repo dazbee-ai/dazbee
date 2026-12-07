@@ -100,7 +100,6 @@ export function useBoardController({
   userName,
   initialSectionId,
   canvasRef,
-  onRequestPicturePicker,
   onTryAgain,
   onOpenDesign,
 }: {
@@ -113,7 +112,6 @@ export function useBoardController({
   userName: string
   initialSectionId?: string | undefined
   canvasRef: RefObject<HTMLCanvasElement | null>
-  onRequestPicturePicker: (world: Point) => void
   /** A press on a failed take's Try again chip on the canvas. */
   onTryAgain: (takeId: string) => void
   /** A press on a take's Open design chip on the canvas, with the take's design. */
@@ -166,8 +164,6 @@ export function useBoardController({
   const initialSectionIdRef = useRef(initialSectionId)
   const userNameRef = useRef(userName)
   userNameRef.current = userName
-  const onRequestPicturePickerRef = useRef(onRequestPicturePicker)
-  onRequestPicturePickerRef.current = onRequestPicturePicker
   const onTryAgainRef = useRef(onTryAgain)
   onTryAgainRef.current = onTryAgain
   const onOpenDesignRef = useRef(onOpenDesign)
@@ -360,7 +356,6 @@ export function useBoardController({
         setPendingCommentAt(null)
         setOpenCommentId((open) => (open === commentId ? null : commentId))
       },
-      onRequestPictureUpload: (world) => onRequestPicturePickerRef.current(world),
       onPointerWorld: (world) => {
         pointerWorldRef.current = world
         pushPresence()

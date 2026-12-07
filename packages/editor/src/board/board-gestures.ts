@@ -102,7 +102,6 @@ export interface GestureCallbacks {
   onCreateConnector(fromId: string, toId: string): void
   onCreateComment(world: Point): void
   onPickComment(commentId: string): void
-  onRequestPictureUpload(world: Point): void
   onGestureVisualChange(): void
 }
 
@@ -147,11 +146,6 @@ export function createBoardGestures(cb: GestureCallbacks) {
       }
       if (tool === 'section') {
         cb.onCreateSection(world, cb.selected())
-        cb.setTool('select')
-        return
-      }
-      if (tool === 'picture') {
-        cb.onRequestPictureUpload(world)
         cb.setTool('select')
         return
       }

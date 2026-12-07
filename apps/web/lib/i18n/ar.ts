@@ -2584,6 +2584,21 @@ export const ar: Messages = {
     actions: {
       tidyUp: 'ترتيب',
     },
+    addPicture: {
+      title: 'إضافة صورة',
+      close: 'إغلاق',
+      tabs: { upload: 'رفع', library: 'مكتبة العلامة', stock: 'صور مجانية' },
+      choose: 'اختر صورًا',
+      uploadLine: 'PNG أو JPEG أو WebP من هذا الجهاز',
+      foot: 'أفلت صورة أو الصقها لتتخطى هذا.',
+      stockFoot: 'صور مجانية من Pixabay. أفلت صورة أو الصقها لتتخطى هذا.',
+      searchLibrary: 'ابحث في صور هذه العلامة',
+      libraryEmpty: 'لا صور في هذه العلامة بعد.',
+      searchStock: 'ابحث في الصور المجانية',
+      stockEmpty: 'لا صور مطابقة.',
+      stockOff: 'الصور المجانية غير مفعّلة هنا.',
+      stockFailed: 'لم تُحفظ هذه الصورة. جرّب غيرها.',
+    },
     settings: {
       label: 'الإعدادات',
       colours: {

@@ -21,16 +21,7 @@ import { connectorAt, connectorCurve, type ShownConnector } from '../canvas/conn
 /** What the Sticky note, Text and Colour swatch tools make: a note record of that kind. */
 export type NoteKind = 'note' | 'text' | 'swatch'
 
-export type BoardTool =
-  | 'select'
-  | 'hand'
-  | 'note'
-  | 'text'
-  | 'swatch'
-  | 'section'
-  | 'connector'
-  | 'picture'
-  | 'comment'
+export type BoardTool = 'select' | 'hand' | 'note' | 'text' | 'swatch' | 'section' | 'connector' | 'picture' | 'comment'
 export type BoardItemKind = 'picture' | 'note' | 'section' | 'comment' | 'connector'
 
 export interface BoardHit {

@@ -39,6 +39,7 @@ import {
   type Point,
 } from '@dazbee/schema'
 
+import { pictureFiles } from '@/components/board/board-paste.ts'
 import type { BoardLink } from '@/lib/board/board-link.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 
@@ -56,7 +57,7 @@ export interface BoardCommandsDeps {
   setRenamingSectionId: (id: string | null) => void
   openShortcuts: () => void
   /** Pictures pasted as files, placed from `at` on. */
-  pasteFiles: (files: FileList, at: Point) => void
+  pasteFiles: (files: readonly File[], at: Point) => void
   /** Says Copy as PNG put nothing on the clipboard. */
   pngNotCopied: () => void
   /** Says a paste left out pictures whose asset the Board's brand doesn't own. */
@@ -369,9 +370,9 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
     const own = data?.getData(BOARD_CLIPBOARD_TYPE)
     const clip = own ? parsed(own) : null
     if (clip) return paste(kept && (kept.at ?? 0) > (clip.at ?? 0) ? kept : clip)
-    const files = data?.files
+    const files = pictureFiles(data)
     const engine = engineRef.current
-    if (files && files.length > 0 && engine && [...files].some((f) => f.type.startsWith('image/'))) {
+    if (files.length > 0 && engine) {
       deps.pasteFiles(files, viewMiddle(engine))
       return true
     }

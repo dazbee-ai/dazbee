@@ -26,6 +26,7 @@ import {
 } from '@dazbee/editor/board'
 import { toWorld } from '@dazbee/editor/camera'
 import {
+  type AssetSummary,
   type BoardChange,
   type BoardColour,
   type BoardPageId,
@@ -38,6 +39,19 @@ import type { BoardLink } from '@/lib/board/board-link.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 import { sendAsset } from '@/lib/upload-asset.ts'
+
+/** An asset put on the board: its id, size and the name its picture takes. */
+export type PlacedAsset = Pick<AssetSummary, 'id' | 'width' | 'height' | 'name'>
+
+/** The largest a placed picture is wide at first, in world units. */
+const PLACED_MOST_WIDTH = 360
+
+/** A placed picture's size: its asset's shape, at most `PLACED_MOST_WIDTH` wide. */
+function pictureSize(asset: Pick<PlacedAsset, 'width' | 'height'>): { width: number; height: number } {
+  const width = Math.max(1, Math.min(PLACED_MOST_WIDTH, Math.round(asset.width || 280)))
+  const height = asset.width && asset.height ? Math.round((width * asset.height) / asset.width) : 280
+  return { width, height: Math.max(1, Math.min(8192, height)) }
+}
 
 export function createBoardActions({
   workspaceId,
@@ -65,6 +79,30 @@ export function createBoardActions({
   setToastError: (msg: string | null) => void
 }) {
   const b = t.board
+
+  /** Puts `asset` on the board as a picture with its top-left at `at`, in the section there. */
+  function placeAsset(asset: PlacedAsset, at: Point) {
+    const content = linkRef.current?.state().content
+    if (!content) return
+    const place = { x: Math.round(at.x), y: Math.round(at.y), ...pictureSize(asset) }
+    const sectionId = sectionHolding(content, pageIdRef.current, place)
+    linkRef.current?.edit([
+      ...materializePagesChanges(content),
+      {
+        op: 'create',
+        part: 'picture',
+        id: crypto.randomUUID(),
+        record: {
+          name: asset.name.slice(0, 120) || b.items.pictureName,
+          ...place,
+          order: nextStackOrder(content),
+          assetId: asset.id,
+          pageId: pageIdRef.current,
+          ...(sectionId ? { sectionId } : {}),
+        },
+      },
+    ])
+  }
 
   return {
     edit: (changes: BoardChange[]) => linkRef.current?.edit(changes),
@@ -330,45 +368,24 @@ export function createBoardActions({
       }
     },
 
-    uploadPicturesAt: async (files: FileList | null, startWorld: Point) => {
-      if (!files || files.length === 0 || !canEdit) return
+    /** Puts a brand asset on the board as a picture centred on `world`, as one undo step. */
+    addAssetAt: (asset: PlacedAsset, world: Point) => {
+      if (canEdit)
+        placeAsset(asset, { x: world.x - pictureSize(asset).width / 2, y: world.y - pictureSize(asset).height / 2 })
+    },
+
+    /** Uploads picture files and puts each on the board from `startWorld` on, a step down and right each. */
+    uploadPicturesAt: async (files: readonly File[], startWorld: Point) => {
+      if (files.length === 0 || !canEdit) return
       setToastError(null)
       let offset = 0
-      for (const file of [...files]) {
+      for (const file of files) {
         if (linkRef.current?.state().access !== 'edit') break
         try {
           const asset = await sendAsset(workspaceId, brandId, file, () => {})
           if (linkRef.current?.state().access !== 'edit') break
-          const content = linkRef.current?.state().content
-          if (!content) continue
-          const w = Math.max(1, Math.min(360, Math.round(asset.width || 280)))
-          const h = Math.max(
-            1,
-            Math.min(8192, asset.width && asset.height ? Math.round((w * asset.height) / asset.width) : 280),
-          )
-          const place = {
-            x: Math.round(startWorld.x + offset),
-            y: Math.round(startWorld.y + offset),
-            width: w,
-            height: h,
-          }
-          const sectionId = sectionHolding(content, pageIdRef.current, place)
-          linkRef.current?.edit([
-            ...materializePagesChanges(content),
-            {
-              op: 'create',
-              part: 'picture',
-              id: crypto.randomUUID(),
-              record: {
-                name: file.name.replace(/\.[^.]+$/, '').slice(0, 120) || b.items.pictureName,
-                ...place,
-                order: nextStackOrder(content),
-                assetId: asset.id,
-                pageId: pageIdRef.current,
-                ...(sectionId ? { sectionId } : {}),
-              },
-            },
-          ])
+          const name = file.name.replace(/\.[^.]+$/, '').slice(0, 120) || b.items.pictureName
+          placeAsset({ ...asset, name }, { x: startWorld.x + offset, y: startWorld.y + offset })
           offset += 32
         } catch {
           setToastError(b.items.uploadFailed)

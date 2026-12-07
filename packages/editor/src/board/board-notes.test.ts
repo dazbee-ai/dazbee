@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { BoardState } from '@dazbee/doc/board-sync'
 import { blankBoardContent, type BoardChange, type BoardContent, type BoardNote } from '@dazbee/schema'
 
-import { buildNoteChanges, NEW_SWATCH_INK, newLinkRecord, newNoteRecord } from './board-notes.ts'
+import { buildConnectorChanges, buildNoteChanges, NEW_SWATCH_INK, newLinkRecord, newNoteRecord } from './board-notes.ts'
 
 /** Note n on page p1. */
 function board(): BoardContent {
@@ -102,5 +102,24 @@ describe('newLinkRecord', () => {
     const record = newLinkRecord({ ...card, assetId: null }, { x: 0, y: 0 }, 1, () => null)
     expect(record).not.toHaveProperty('assetId')
     expect(record.height).toBe(188)
+  })
+})
+
+describe('buildConnectorChanges', () => {
+  const withConnector = (locked = false): BoardContent => ({
+    ...board(),
+    connectors: { c: { from: 'n', to: 'm', order: 'a0', label: 'old', ...(locked ? { locked: true as const } : {}) } },
+  })
+
+  it('sets what changed, clearing a value left undefined, and nothing for a locked connector', () => {
+    expect(buildConnectorChanges(withConnector(), 'c', { colour: 'blue', startArrow: true, label: undefined })).toEqual(
+      [
+        { op: 'set', value: { part: 'connector', id: 'c', key: 'colour' }, to: 'blue' },
+        { op: 'set', value: { part: 'connector', id: 'c', key: 'startArrow' }, to: true },
+        { op: 'set', value: { part: 'connector', id: 'c', key: 'label' }, to: undefined },
+      ],
+    )
+    expect(buildConnectorChanges(withConnector(), 'c', { label: 'old' })).toEqual([])
+    expect(buildConnectorChanges(withConnector(true), 'c', { colour: 'blue' })).toEqual([])
   })
 })

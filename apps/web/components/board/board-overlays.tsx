@@ -2,7 +2,15 @@
 
 // The Board's panels that stay HTML over the canvas: a section's name field while it is renamed, the
 // open comment's thread card, and the settings bar of what is picked.
-import { type BoardAction, itemsOnPage, type NotePatch, sectionBoxes, sectionNameBox } from '@dazbee/editor/board'
+import {
+  type BoardAction,
+  type ConnectorPatch,
+  connectorWorldMiddle,
+  itemsOnPage,
+  type NotePatch,
+  sectionBoxes,
+  sectionNameBox,
+} from '@dazbee/editor/board'
 import { type Camera, toScreen } from '@dazbee/editor/camera'
 import {
   type BoardColour,
@@ -14,6 +22,7 @@ import {
   type Rect,
 } from '@dazbee/schema'
 
+import { ConnectorSettings } from '@/components/board/settings/connector-settings.tsx'
 import { LinkSettings } from '@/components/board/settings/link-settings.tsx'
 import { PictureSettings } from '@/components/board/settings/picture-settings.tsx'
 import { SectionSettings } from '@/components/board/settings/section-settings.tsx'
@@ -84,6 +93,7 @@ export function BoardOverlays({
   onSectionColour,
   onFitSection,
   onNoteSettings,
+  onConnectorSettings,
 }: {
   workspaceId: string
   brandId: string
@@ -122,6 +132,7 @@ export function BoardOverlays({
   onSectionColour: (sectionId: string, colour: BoardColour) => void
   onFitSection: (sectionId: string) => void
   onNoteSettings: (noteId: string, patch: NotePatch) => void
+  onConnectorSettings: (connectorId: string, patch: ConnectorPatch) => void
 }) {
   const t = useMessages()
   const b = t.board
@@ -138,11 +149,15 @@ export function BoardOverlays({
   const onlySection = only && onlySectionRecord ? { id: only, section: onlySectionRecord } : null
   const onlyNoteRecord = only ? content.notes[only] : undefined
   const onlyNote = only && onlyNoteRecord ? { id: only, note: onlyNoteRecord } : null
+  const onlyConnectorRecord = only ? content.connectors[only] : undefined
+  const onlyConnector = only && onlyConnectorRecord ? { id: only, connector: onlyConnectorRecord } : null
+  // A connector's bar stands at its middle, where its label sits.
+  const connectorMiddle = onlyConnector ? connectorWorldMiddle(page, onlyConnector.id, cameraStore.camera()) : null
   const picked = selectedIds.flatMap((id) => {
     const item = content.sections[id] ?? content.pictures[id] ?? content.notes[id]
     return item ? [item] : []
   })
-  const pickedBox = boxAround(picked)
+  const pickedBox = connectorMiddle ? { ...connectorMiddle, width: 0, height: 0 } : boxAround(picked)
   const allLocked = picked.length > 0 && picked.every((item) => item.locked === true)
   const hasMovableSelection = picked.length > 0
   const readyTakeIds = selectedIds.filter((id) => {
@@ -186,7 +201,7 @@ export function BoardOverlays({
           key={selectedIds.join(' ')}
           cameraStore={cameraStore}
           box={pickedBox}
-          below={onlyNote !== null && onlyNote.note.kind === undefined}
+          below={(onlyNote !== null && onlyNote.note.kind === undefined) || onlyConnector !== null}
           lift={
             onlySection
               ? (camera) => sectionNameLift(onlySection.section, camera)
@@ -198,14 +213,23 @@ export function BoardOverlays({
           testId={
             onlySection
               ? 'section-settings'
-              : onlyPicture
-                ? 'picture-settings'
-                : onlyNote
-                  ? `${onlyNote.note.kind ?? 'sticky'}-settings`
-                  : 'several-picked-settings'
+              : onlyConnector
+                ? 'connector-settings'
+                : onlyPicture
+                  ? 'picture-settings'
+                  : onlyNote
+                    ? `${onlyNote.note.kind ?? 'sticky'}-settings`
+                    : 'several-picked-settings'
           }
         >
-          {onlyPicture ? (
+          {onlyConnector ? (
+            <ConnectorSettings
+              key={onlyConnector.id}
+              connector={onlyConnector.connector}
+              onChange={(patch) => onConnectorSettings(onlyConnector.id, patch)}
+              run={run}
+            />
+          ) : onlyPicture ? (
             <PictureSettings
               workspaceId={workspaceId}
               brandId={brandId}

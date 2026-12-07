@@ -1,11 +1,11 @@
-// A large board to time the Board's drawing on: 150 pictures, 40 notes, 40 text items and 10 sections
-// on one page, laid out as ten sections in two rows, each holding 15 pictures of mixed sizes, 4 notes
-// and a row of 4 text items in each text style, with long names that must be cut, so zooming draws
-// every kind of item and name at once.
+// A large board to time the Board's drawing on: 150 pictures, 40 notes, 40 text items, 30 connectors
+// and 10 sections on one page, laid out as ten sections in two rows, each holding 15 pictures of mixed
+// sizes, 4 notes, a row of 4 text items in each text style and 3 connectors in each look, with long
+// names that must be cut, so zooming draws every kind of item and name at once.
 import { BoardContent, DEFAULT_BOARD_PAGE_ID } from '@dazbee/schema'
 
 /** How many of each item the seed board holds. */
-export const SEED_COUNTS = { pictures: 150, notes: 40, texts: 40, sections: 10 } as const
+export const SEED_COUNTS = { pictures: 150, notes: 40, texts: 40, connectors: 30, sections: 10 } as const
 
 /** The sections in a row, and the pictures in a row of a section. */
 const SECTIONS_ACROSS = 5
@@ -29,6 +29,12 @@ const TEXT_LOOKS = [
   { textStyle: 'subheading', fontStyle: 'bookish' },
   { italic: true },
   { list: true, strike: true },
+] as const
+/** The connectors' looks, in turn. */
+const CONNECTOR_LOOKS = [
+  {},
+  { colour: 'blue', label: 'same light' },
+  { colour: 'pink', startArrow: true, label: 'the can, bottom right, in every size' },
 ] as const
 /** A section's room: its pictures' grid and its notes' column beside it, with a gap round them. */
 const SECTION_WIDTH = PICTURES_ACROSS * CELL + NOTE + GAP * 3
@@ -105,6 +111,22 @@ export function seedBoard(assetIds: readonly string[] = []): BoardContent {
         sectionId,
       }
     }
+    // Each section's connectors: a note to a picture, a note to a text item, and a text item to the next.
+    const firstPicture = Object.keys(content.pictures).at(-perSection) ?? ''
+    const ends = [
+      [`n${s * perNotes}`, firstPicture],
+      [`n${s * perNotes + 1}`, `x${s * 4}`],
+      [`x${s * 4}`, `x${s * 4 + 1}`],
+    ] as const
+    ends.forEach(([from, to], k) => {
+      content.connectors[`c${s * ends.length + k}`] = {
+        from,
+        to,
+        order: `a${String(s * ends.length + k).padStart(3, '0')}`,
+        pageId: DEFAULT_BOARD_PAGE_ID,
+        ...CONNECTOR_LOOKS[k % CONNECTOR_LOOKS.length],
+      }
+    })
     const perTexts = SEED_COUNTS.texts / SEED_COUNTS.sections
     for (let k = 0; k < perTexts; k += 1) {
       const n = s * perTexts + k

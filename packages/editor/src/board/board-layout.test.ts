@@ -14,6 +14,7 @@ import {
 } from './board-changes.ts'
 import {
   boardWorldBounds,
+  connectorMiddle,
   DEFAULT_NOTE_SIZE,
   dotGrid,
   hitTestBoard,
@@ -305,5 +306,12 @@ describe('nextStackOrder', () => {
     expect(byCodeUnits(order, 'a5')).toBe(1)
     board.pictures.r1 = { name: 'Ref', x: 0, y: 0, width: 10, height: 10, order, assetId: 'asset-3', pageId: 'p1' }
     expect(stackOf(itemsOnPage(board, 'p1')).at(-1)?.id).toBe('r1')
+  })
+})
+
+describe('connectorMiddle', () => {
+  it('is the middle of the curve, where its label sits', () => {
+    const curve = { from: { x: 0, y: 0 }, c1: { x: 40, y: 0 }, c2: { x: 60, y: 100 }, to: { x: 100, y: 100 } }
+    expect(connectorMiddle(curve)).toEqual({ x: 50, y: 50 })
   })
 })

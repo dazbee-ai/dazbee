@@ -12,8 +12,14 @@ describe('settingsBarPlace', () => {
   })
 
   it('follows the camera', () => {
-    const at = settingsBarPlace({ x: 300, y: 400, width: 200, height: 100 }, { x: 50, y: 10, zoom: 2 }, 0, bar, screen)
-    expect(at).toEqual({ x: 50 + 600 + 200 - 100, y: 10 + 800 - 12 - 40 })
+    const at = settingsBarPlace(
+      { x: 300, y: 400, width: 200, height: 100 },
+      { x: 50, y: -200, zoom: 2 },
+      0,
+      bar,
+      screen,
+    )
+    expect(at).toEqual({ x: 50 + 600 + 200 - 100, y: -200 + 800 - 12 - 40 })
   })
 
   it('goes below the item when above would go under the top bar, and stays on screen', () => {

@@ -3,7 +3,7 @@
 // A picked colour swatch's settings (`mood-swatch-picked`): its colour and hex code, which open a
 // picker with the brand kit's colours first, its name, Copy hex, lock and Delete.
 import * as Popover from '@radix-ui/react-popover'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { BoardAction, NotePatch } from '@dazbee/editor/board'
 import { type BoardNote, inBrandRoleOrder } from '@dazbee/schema'
@@ -44,6 +44,7 @@ export function SwatchSettings({
   brandId,
   swatch,
   openPicker,
+  onPickerShown,
   onChange,
   run,
 }: {
@@ -52,6 +53,8 @@ export function SwatchSettings({
   swatch: BoardNote
   /** Opens the picker as the bar shows: the swatch was just made. */
   openPicker: boolean
+  /** Told once the picker has opened for a swatch just made, so it opens only that once. */
+  onPickerShown: () => void
   onChange: (patch: NotePatch) => void
   run: (action: BoardAction) => void
 }) {
@@ -64,6 +67,9 @@ export function SwatchSettings({
   const [hexDraft, setHexDraft] = useState<string | null>(null)
   const [nameDraft, setNameDraft] = useState(swatch.text)
   const hex = swatch.ink ?? ''
+  useEffect(() => {
+    if (openPicker) onPickerShown()
+  }, [openPicker, onPickerShown])
   const locked = swatch.locked === true
   const pick = (next: string) => onChange({ ink: hexOf(next).toUpperCase() })
   const chip = (colour: string, label: string, key: string) => (

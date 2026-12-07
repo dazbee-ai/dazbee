@@ -491,5 +491,6 @@ export function useBoardController({
     shortcutsOpen,
     setShortcutsOpen,
     freshSwatchId,
+    clearFreshSwatch: () => setFreshSwatchId(null),
   }
 }

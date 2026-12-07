@@ -70,6 +70,7 @@ export function BoardOverlays({
   onPullColours,
   onReplacePicture,
   freshSwatchId,
+  onFreshSwatchShown,
   aiBusy,
   onMoreLikeThis,
   onOpenRefine,
@@ -105,6 +106,7 @@ export function BoardOverlays({
   onReplacePicture: (pictureId: string, file: File) => void
   /** The swatch just made, whose bar opens its colour picker. */
   freshSwatchId: string | null
+  onFreshSwatchShown: () => void
   aiBusy: boolean
   onMoreLikeThis: (takeId: string) => void
   onOpenRefine: (takeId: string) => void
@@ -181,7 +183,7 @@ export function BoardOverlays({
           key={selectedIds.join(' ')}
           cameraStore={cameraStore}
           box={pickedBox}
-          below={onlyNote !== null && onlyNote.note.kind !== 'text'}
+          below={onlyNote !== null && onlyNote.note.kind === undefined}
           lift={
             onlySection
               ? (camera) => sectionNameLift(onlySection.section, camera)
@@ -226,6 +228,7 @@ export function BoardOverlays({
               brandId={brandId}
               swatch={onlyNote.note}
               openPicker={freshSwatchId === onlyNote.id}
+              onPickerShown={onFreshSwatchShown}
               onChange={(patch) => onNoteSettings(onlyNote.id, patch)}
               run={run}
             />

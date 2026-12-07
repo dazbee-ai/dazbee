@@ -280,6 +280,7 @@ export function BoardStage({
           onPullColours={(id) => void actions.pullColours(id)}
           onReplacePicture={(id, file) => void actions.replacePicture(id, file)}
           freshSwatchId={ctrl.freshSwatchId}
+          onFreshSwatchShown={ctrl.clearFreshSwatch}
           aiBusy={ai.aiBusy}
           onMoreLikeThis={(id) => void ai.handleMoreLikeThis(id)}
           onOpenRefine={(id) => {

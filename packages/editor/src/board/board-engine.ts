@@ -19,15 +19,8 @@ import { editorStageField } from '../gestures/stage-field.ts'
 import { loadCanvasKit } from '../vendor.ts'
 import { type BoardShown, createBoardPainter, NOTHING_SHOWN } from './board-draw.ts'
 import { boardFonts } from './board-fonts.ts'
-import { createBoardGestures, type GestureMode, type ResizablePart } from './board-gestures.ts'
-import {
-  type BoardTool,
-  boardWorldBounds,
-  idsOnBoard,
-  itemsOnPage,
-  type NoteKind,
-  sectionBoxes,
-} from './board-layout.ts'
+import { createBoardGestures, type GestureCallbacks, type GestureMode, type ResizablePart } from './board-gestures.ts'
+import { type BoardTool, boardWorldBounds, idsOnBoard, itemsOnPage, sectionBoxes } from './board-layout.ts'
 import { movableTargets } from './board-moves.ts'
 import { type BoardNoteField, boardNoteField } from './board-note-field.ts'
 import { noteFitHeight, noteWords } from './board-text.ts'
@@ -60,7 +53,7 @@ export interface BoardEngineOptions {
   onResizePreview?: (part: ResizablePart, id: string, rect: Rect | null) => void
   onResizeCommit?: (part: ResizablePart, id: string, rect: Rect) => void
   /** Makes a sticky note, or with `text` a text item, at a world point. */
-  onCreateNote?: (world: Point, zoom: number, kind: NoteKind) => void
+  onCreateNote?: (world: Point, zoom: number, kind: Parameters<GestureCallbacks['onCreateNote']>[1]) => void
   onCreateSection?: (world: Point, selectedIds: readonly string[], zoom: number) => void
   onCreateConnector?: (fromId: string, toId: string) => void
   onCreateComment?: (world: Point) => void
@@ -498,6 +491,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     fitSection,
     fitRect,
     noteFit(note: BoardNote): number | null {
+      if (note.kind === 'swatch') return note.width
       const words = noteWords(note, '#000000FF')
       const laid = fonts?.has(words.family ?? '') ? painter?.layout(words) : null
       return laid ? noteFitHeight(note, laid.height) : null

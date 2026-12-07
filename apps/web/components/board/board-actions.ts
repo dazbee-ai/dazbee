@@ -314,7 +314,7 @@ export function createBoardActions({
       try {
         const asset = await sendAsset(workspaceId, brandId, file, () => {})
         const picture = linkRef.current?.state().content.pictures[pictureId]
-        if (!picture) return
+        if (!picture || picture.locked) return
         const height =
           asset.width && asset.height
             ? Math.max(1, Math.min(8192, Math.round((picture.width * asset.height) / asset.width)))

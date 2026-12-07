@@ -1,6 +1,5 @@
-// The app outside the editor and the board: inside a brand, `LibraryFrame` draws the Studio sidebar
-// (248 px, or folded to the 84 px rail) beside the page; on workspace-level screens without an active
-// brand (Brands list, Welcome, workspace Settings), it draws a clean top header bar instead.
+// The app outside the editor and the board: `LibraryFrame` draws the Studio sidebar (folded to the
+// 84 px rail, or 248 px when unfoldable) beside workspace-level and brand pages alike.
 import { cookies } from 'next/headers'
 import type { ReactNode } from 'react'
 
@@ -15,7 +14,6 @@ import { foldPick, SIDEBAR_CAN_UNFOLD, SIDEBAR_FOLD_KEY } from '@/lib/sidebar-fo
 
 import { RulerCanvas } from './canvas-rulers.tsx'
 import { StudioSidebar } from './studio-sidebar.tsx'
-import { WorkspaceTopBar } from './workspace-top-bar.tsx'
 
 /** A page's content inside the Studio frame, on the Studio backdrop. */
 export function LibraryShell({
@@ -42,10 +40,7 @@ export function LibraryShell({
   )
 }
 
-/**
- * The frame workspace and brand pages outside the editor and the board share: the Studio sidebar
- * inside a brand, or a clean top header bar on workspace-level screens (Brands, Welcome, Settings).
- */
+/** The frame workspace and brand pages outside the editor and the board share: the Studio sidebar. */
 export async function LibraryFrame({
   words,
   workspaceId,
@@ -55,7 +50,7 @@ export async function LibraryFrame({
   /** The words for the workspace's brands. */
   words: BrandWords
   workspaceId: string
-  /** The brand whose pages these are; none on workspace-level pages (Brands, Settings). */
+  /** The brand whose pages these are; none on workspace-level pages (Brands, Welcome, Settings). */
   brandId?: string | undefined
   children: ReactNode
 }) {
@@ -65,9 +60,7 @@ export async function LibraryFrame({
     getWorkspace(workspaceId),
     listBrands(workspaceId),
     getAccess(workspaceId),
-    brandId
-      ? getWorkspaceUsage(workspaceId).catch(() => ({ percentUsed: 0, resetsAt: null }))
-      : Promise.resolve({ percentUsed: 0, resetsAt: null }),
+    getWorkspaceUsage(workspaceId).catch(() => ({ percentUsed: 0, resetsAt: null })),
     brandId && SIDEBAR_CAN_UNFOLD
       ? listProjects(workspaceId, brandId).catch((): ProjectSummary[] => [])
       : Promise.resolve([]),
@@ -76,22 +69,6 @@ export async function LibraryFrame({
   const userName = me.name || me.email
   const addsBrand = canAddBrand(access.role, access.limited)
   const signedIn = jar.has(SESSION_COOKIE)
-
-  if (!activeBrand) {
-    return (
-      <div className="studio-hero-bg relative isolate flex min-h-dvh flex-col text-text">
-        <WorkspaceTopBar
-          workspace={workspace}
-          workspaces={me.workspaces}
-          userName={userName}
-          userEmail={me.email}
-          signedIn={signedIn}
-        />
-        <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">{children}</div>
-        <AiNote />
-      </div>
-    )
-  }
 
   return (
     <div className="relative isolate flex min-h-dvh bg-bg text-text">

@@ -151,6 +151,21 @@ describe('Board undo and redo', () => {
     expect(bob.content().notes.n1?.x).toBe(0)
   })
 
+  it('keeps a delete of a record the last step didn’t make as a step of its own', () => {
+    const { ann, bob, flush } = twoTabs()
+    ann.edit(moveNote(40))
+    ann.edit(typeNote(''))
+    ann.edit([{ op: 'delete', part: 'note', id: 'n1' }], { join: true })
+    flush()
+    ann.undo()
+    flush()
+    expect(bob.content().notes.n1).toMatchObject({ x: 40, text: '' })
+    ann.undo()
+    ann.undo()
+    flush()
+    expect(bob.content().notes.n1).toMatchObject({ x: 0, text: 'Hello' })
+  })
+
   it('makes a joined edit a step of its own after an undo', () => {
     const { ann, bob, flush } = twoTabs()
     ann.edit(moveNote(40))

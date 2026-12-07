@@ -4,7 +4,7 @@
 // the Dazbee mark with search and fold, the brand (or, before a brand is open, the workspace) and its
 // switcher, Home, Projects, Templates and Brand kit, the brand's projects with the current one marked,
 // this month's usage as a meter, and the person with their account menu and Settings. Folded, it is
-// the 84 px rail: the mark (which opens it again), the brand's square, the four pages as labelled
+// the 84 px rail: the mark (which opens it again, or leads home while it can't be opened), the brand's square, search, the four pages as labelled
 // tiles, the usage ring, Settings and the person.
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -71,6 +71,12 @@ const TOP_BUTTON = 'studio-ghost grid h-11 w-10 shrink-0 cursor-pointer place-it
 const RAIL_TILE =
   'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[0.875rem] text-[0.6875rem] font-medium'
 
+/**
+ * Whether the person may open the sidebar out of the rail. Off, every page shows the rail, the mark leads home, and a
+ * pick kept by an earlier visit is ignored; on, the mark opens the sidebar and the pick is kept as `useFold` says.
+ */
+const CAN_UNFOLD = false
+
 /** The narrowest screen the sidebar opens on by itself, where the person hasn't picked. */
 const NARROW = '(max-width: 1023px)'
 
@@ -80,9 +86,9 @@ const NARROW = '(max-width: 1023px)'
  * localStorage, by an earlier tab, is moved into the cookie; with no pick it follows the screen.
  */
 function useFold(initialFolded: boolean, remember: boolean) {
-  const [folded, setFolded] = useState(initialFolded)
+  const [folded, setFolded] = useState(CAN_UNFOLD ? initialFolded : true)
   useEffect(() => {
-    if (!remember || foldPick(foldCookieValue(document.cookie)) !== null) return
+    if (!CAN_UNFOLD || !remember || foldPick(foldCookieValue(document.cookie)) !== null) return
     let kept: boolean | null = null
     try {
       kept = foldPick(localStorage.getItem(SIDEBAR_FOLD_KEY))
@@ -101,6 +107,7 @@ function useFold(initialFolded: boolean, remember: boolean) {
     return () => narrow.removeEventListener('change', follow)
   }, [remember])
   const set = (next: boolean) => {
+    if (!CAN_UNFOLD) return
     setFolded(next)
     if (!remember) return
     document.cookie = foldCookie(next)
@@ -186,6 +193,7 @@ export function StudioSidebar({
     ]
   }, [brandId, activeProjectId, brands.length, workspace.id, words.title, settingsBase, t])
 
+  const homeHref = brandId ? brandPath(workspace.id, brandId) : workspacePath(workspace.id)
   const isActive = (item: NavItem) => isNavCurrent(pathname, item)
   const account = {
     workspaceId: workspace.id,
@@ -209,16 +217,27 @@ export function StudioSidebar({
       >
         {folded ? (
           <div className="flex h-full flex-col items-center gap-1 py-3.5">
-            <button
-              type="button"
-              aria-label={t.library.sidebar.unfold}
-              title={t.library.sidebar.unfold}
-              onClick={() => setFolded(false)}
-              data-testid="sidebar-unfold"
-              className="studio-ghost grid h-11 w-13 shrink-0 cursor-pointer place-items-center rounded-xl"
-            >
-              <DazbeeMark ringed className="h-5.75 w-5.5" />
-            </button>
+            {CAN_UNFOLD ? (
+              <button
+                type="button"
+                aria-label={t.library.sidebar.unfold}
+                title={t.library.sidebar.unfold}
+                onClick={() => setFolded(false)}
+                data-testid="sidebar-unfold"
+                className="studio-ghost grid h-11 w-13 shrink-0 cursor-pointer place-items-center rounded-xl"
+              >
+                <DazbeeMark ringed className="h-5.75 w-5.5" />
+              </button>
+            ) : (
+              <Link
+                href={homeHref}
+                aria-label={t.app.name}
+                title={t.app.name}
+                className="studio-ghost grid h-11 w-13 shrink-0 place-items-center rounded-xl"
+              >
+                <DazbeeMark ringed className="h-5.75 w-5.5" />
+              </Link>
+            )}
             <SidebarBrandSwitcher
               workspace={workspace}
               workspaces={workspaces}
@@ -228,6 +247,18 @@ export function StudioSidebar({
               words={words}
               folded
             />
+            <button
+              ref={searchButtonRef}
+              type="button"
+              aria-label={t.library.sidebar.search}
+              title={t.library.sidebar.search}
+              data-testid="rail-search-open"
+              onClick={() => setSearchOpen(true)}
+              className={cn(RAIL_TILE, 'studio-ghost text-muted')}
+            >
+              <MagnifyingGlassIcon aria-hidden className="size-5" />
+              <span className="max-w-full truncate px-1">{t.library.search.title}</span>
+            </button>
             {navItems.map((item) => (
               <RailLink key={item.key} item={item} current={isActive(item)} />
             ))}
@@ -252,10 +283,7 @@ export function StudioSidebar({
         ) : (
           <div className="flex h-full min-h-0 flex-col gap-0.5 px-3 py-3.5">
             <div className="flex h-11 shrink-0 items-center gap-2.5 ps-2.5">
-              <Link
-                href={brandId ? brandPath(workspace.id, brandId) : workspacePath(workspace.id)}
-                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg"
-              >
+              <Link href={homeHref} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg">
                 <DazbeeMark className="h-4.75 w-4.5" />
                 <span className="truncate text-lead font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
               </Link>

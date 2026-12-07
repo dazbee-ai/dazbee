@@ -40,7 +40,7 @@ export function TextStyles({ target }: { target: Target }) {
     <div
       role="group"
       aria-label={t.editor.bar.textStyle}
-      className="grid h-9 min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-lg bg-surface p-0.5 max-sm:h-[44px]"
+      className="grid h-9 min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-lg bg-surface p-0.5"
     >
       {toggles.map(({ id, on: pressed, disabled, onToggle }) => {
         const Icon = ICONS[id]

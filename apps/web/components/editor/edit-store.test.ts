@@ -4,8 +4,8 @@ import {
   asPanelGoes,
   closesWithSelection,
   editState,
+  isMenuOpen,
   isPanel,
-  isSheet,
   keptBySelecting,
   newSelection,
   onF6,
@@ -53,10 +53,15 @@ describe('isPanel', () => {
   })
 })
 
-describe('isSheet', () => {
-  it('opens every edit panel and the full menu as a sheet', () => {
-    expect(['findReplace', 'addSize', 'font', 'more'].map(isSheet)).toEqual([true, true, true, true])
-    expect([null, 'share'].map(isSheet)).toEqual([false, false])
+describe('isMenuOpen', () => {
+  it('counts the full menu and the right-click menu, and no panel or other pop-up', () => {
+    expect(isMenuOpen({ open: 'more', rightClick: false })).toBe(true)
+    expect(isMenuOpen({ open: null, rightClick: true })).toBe(true)
+    expect(['font', 'share', null].map((open) => isMenuOpen({ open, rightClick: false }))).toEqual([
+      false,
+      false,
+      false,
+    ])
   })
 })
 
@@ -182,22 +187,20 @@ describe('newSelection', () => {
 
 describe('toggleFlyout', () => {
   it('opens a flyout, closes it as its own key or button does again, and opens another in its place', () => {
-    toggleFlyout('assets', false)
+    toggleFlyout('assets')
     expect(editState().flyout).toBe('assets')
-    toggleFlyout('layers', false)
+    toggleFlyout('layers')
     expect(editState().flyout).toBe('layers')
-    toggleFlyout('layers', false)
+    toggleFlyout('layers')
     expect(editState().flyout).toBeNull()
   })
 
-  it('on a phone, closes the edit panel as it opens, and leaves it be as it closes', () => {
+  it('leaves the edit panel open as a flyout opens and closes', () => {
     setOpen('font')
-    toggleFlyout('assets', false)
-    expect(editState().open).toBe('font')
-    toggleFlyout('assets', true)
+    toggleFlyout('assets')
+    expect([editState().flyout, editState().open]).toEqual(['assets', 'font'])
+    toggleFlyout('assets')
     expect([editState().flyout, editState().open]).toEqual([null, 'font'])
-    toggleFlyout('assets', true)
-    expect([editState().flyout, editState().open]).toEqual(['assets', null])
-    toggleFlyout('assets', true)
+    setOpen(null)
   })
 })

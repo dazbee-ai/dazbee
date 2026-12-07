@@ -85,7 +85,7 @@ export function HomeFormatStrip({
       <div
         role="radiogroup"
         aria-label={s.sizeHeading}
-        className="grid grid-cols-2 justify-items-center gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-[repeat(8,7.75rem)] lg:justify-between"
+        className="grid grid-cols-4 justify-items-center gap-x-3 gap-y-5 lg:grid-cols-[repeat(8,7.75rem)] lg:justify-between"
       >
         {STUDIO_FORMATS.map((preset) => {
           const active = selectedId === preset.id

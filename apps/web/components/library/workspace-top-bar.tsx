@@ -46,7 +46,7 @@ export function WorkspaceTopBar({
   return (
     <>
       <header data-testid="workspace-top-bar" className="relative z-20 shrink-0 pt-3">
-        <div className="mx-auto flex h-11 w-full max-w-360 items-center justify-between gap-3 px-5 sm:px-8 md:px-10">
+        <div className="mx-auto flex h-11 w-full max-w-360 items-center justify-between gap-3 px-8 md:px-10">
           <div className="flex min-w-0 items-center gap-2">
             <Link
               href={homeHref}

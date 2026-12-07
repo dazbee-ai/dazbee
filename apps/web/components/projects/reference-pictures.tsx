@@ -70,7 +70,7 @@ export function AddPicture({
       aria-disabled={disabled || undefined}
       className={cn(
         DASHED_BUTTON,
-        'h-auto flex-col gap-0.5 rounded-[0.625rem] font-normal max-sm:h-auto aria-disabled:pointer-events-none aria-disabled:opacity-60 [@media(hover:none)]:h-auto',
+        'h-auto flex-col gap-0.5 rounded-[0.625rem] font-normal aria-disabled:pointer-events-none aria-disabled:opacity-60 [@media(hover:none)]:h-auto',
         className,
       )}
     >

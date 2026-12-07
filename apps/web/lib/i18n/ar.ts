@@ -592,7 +592,6 @@ export const ar: Messages = {
     noMatch: { title: 'لا شيء يطابق «{query}»', line: 'جرّب كلمة أقصر.' },
     brandEmpty: 'ستظهر ألوان هذه العلامة التجارية وخطوطها وشعاراتها هنا.',
     tools: 'الأدوات',
-    toolInUse: 'الأدوات: {tool}',
     /** Each action of the shortcut table by its name, for every menu, tooltip and the shortcuts list. */
     actions: {
       undo: 'تراجع',
@@ -1105,7 +1104,6 @@ export const ar: Messages = {
       title: 'الصفحات',
       button: 'الصفحات {n}/{total}',
       buttonLabel: 'الصفحات: الصفحة {n} من {total}',
-      count: '{n}/{total}',
       more: 'المزيد لـ {name}',
       add: 'إضافة صفحة',
       numbered: '{n}. {name}',

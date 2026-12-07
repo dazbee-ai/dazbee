@@ -7,8 +7,7 @@
 // Delete for the connector it picked by its curve;
 // or, outside every frame, Show hidden layers alone. Each ends with Show hidden layers after a line
 // while the design has hidden layers or they show, ticked while they show: it turns the view on
-// or off, never the layers. It opens at the right-click, or on a phone as the sheet at the bottom
-// of the screen, as the full menu does.
+// or off, never the layers. It opens at the right-click.
 import { type ReactElement, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Editor, LayerAt, Point } from '@dazbee/editor'
@@ -57,9 +56,9 @@ const MENU_WIDTH: Record<StageMenuOpen['on'], string> = {
 /**
  * How far from the window's start edge the menu keeps: past the open flyout when the room past
  * it, on the side of the right-click it opens or the other, holds it, else MENU_EDGE from the edge,
- * over the flyout. Measured once the menu shows, and again as the flyout changes.
+ * over the flyout. Measured once the menu shows.
  */
-function useStartInset(at: Point | null, rtl: boolean, flyoutEnd: number | null) {
+function useStartInset(at: Point | null, rtl: boolean) {
   const [inset, setInset] = useState(MENU_EDGE)
   // Bumped while the menu is open but not yet in the page: its portal puts it there a render later.
   const [looked, setLooked] = useState(0)
@@ -75,7 +74,7 @@ function useStartInset(at: Point | null, rtl: boolean, flyoutEnd: number | null)
     const reach = flyoutReach(rtl)
     const x = rtl ? width - at.x : at.x
     setInset(menuStartInset(reach, Math.max(width - MENU_EDGE - x, x - reach), content.offsetWidth))
-  }, [at, rtl, flyoutEnd, looked])
+  }, [at, rtl, looked])
   return inset
 }
 
@@ -134,8 +133,8 @@ export function StageMenu({
 }) {
   const t = useMessages().editor
   const rtl = dirOf(useLocale()) === 'rtl'
-  const { islandsBottom, flyoutEnd } = useEditState()
-  const start = useStartInset(menu?.at ?? null, rtl, flyoutEnd)
+  const { islandsBottom } = useEditState()
+  const start = useStartInset(menu?.at ?? null, rtl)
   const kind = menu?.on ?? 'layer'
   return (
     <RightClickMenu
@@ -154,7 +153,6 @@ export function StageMenu({
         }[kind]
       }
       testId="stage-menu"
-      sheet
       // Kept between the top islands and the bottom controls, scrolling inside when it has less room, and
       // off the open flyout at its start side.
       place={{
@@ -186,7 +184,7 @@ function StageMenuRows({ editor, menu, onClose }: { editor: Editor; menu: StageM
   useEffect(() => {
     if (ids !== openedFor || picked !== pickedFor) onClose()
   }, [ids, openedFor, picked, pickedFor, onClose])
-  // The shell hides the tab bar and the dock under it on a phone, as under every sheet.
+  // While it is open the stage keeps the selection where it is (`isMenuOpen`).
   useEffect(() => {
     setRightClick(true)
     return () => setRightClick(false)

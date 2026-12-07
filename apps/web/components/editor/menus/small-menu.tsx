@@ -8,8 +8,7 @@
 // never off the selection (small-menu-place). It keeps off the islands, the edit panel, the open
 // flyout, the bottom controls and the frames' labels, and hides while a gesture runs or Alt shows a
 // measure, a pop-up or the right-click menu is open, or the selection is off the stage. ⋯ opens the
-// full menu beside it, clear of the open flyout, or on a phone as the sheet at the
-// bottom of the screen, while the small menu hides. The wheel over it pans and zooms the stage, as
+// full menu beside it, clear of the open flyout. The wheel over it pans and zooms the stage, as
 // over the canvas.
 import { useEffect, useLayoutEffect, useState } from 'react'
 
@@ -20,7 +19,7 @@ import { CHROME, flyoutReach, menuStartInset, shownBox } from '@/components/edit
 import { useTarget } from '@/components/editor/edit-panel/target.ts'
 import { editState, isPanel, setOpen, useEditState } from '@/components/editor/edit-store.ts'
 import { useSelection } from '@/components/editor/editor-hooks.ts'
-import { BAR_BUTTON, BAR_TOGGLE, BAR_TOUCH } from '@/components/editor/styles.ts'
+import { BAR_BUTTON, BAR_TOGGLE } from '@/components/editor/styles.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { useWheelThrough } from '@/components/editor/wheel-through.ts'
 import {
@@ -40,7 +39,6 @@ import { cn } from '@/lib/cn.ts'
 import { type Box, CLEAR, smallMenuPlace } from '@/lib/editor/small-menu-place.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { dirOf, format } from '@/lib/i18n/index.ts'
-import { usePhone } from '@/lib/phone.ts'
 import { keyOf } from '@/lib/shortcut-keys.ts'
 
 import { LayerActions } from './layer-actions.tsx'
@@ -94,7 +92,7 @@ function obstacles(stage: HTMLElement): Box[] {
  */
 function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean): Place | null {
   const [place, setPlace] = useState<Place | null>(null)
-  const { open, islandsBottom, flyoutEnd, fullSheet } = useEditState()
+  const { open, islandsBottom, fullSheet } = useEditState()
   const sheetTop = useSheetTop()
   const popup = open !== null && open !== 'more' && !isPanel(open)
   useEffect(() => {
@@ -114,7 +112,7 @@ function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean)
       const width = menu.offsetWidth
       const height = menu.offsetHeight
       const blocked = obstacles(stage)
-      // Above a phone's open sheet, else the stage's bottom edge.
+      // Above the open sheet, else the stage's bottom edge.
       const floor = (sheetTopIn(stage) ?? room.height) - CLEAR
       // Under the top islands.
       const under = editState().islandsBottom + CLEAR
@@ -147,32 +145,31 @@ function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean)
       window.removeEventListener('pointerup', later)
       window.removeEventListener('keyup', later)
     }
-  }, [editor, menu, popup, rightClick, islandsBottom, sheetTop, open, flyoutEnd, fullSheet])
+  }, [editor, menu, popup, rightClick, islandsBottom, sheetTop, open, fullSheet])
   return place
 }
 
 /**
- * Where the full menu opens on tablet and desktop: beside the small menu on its end side when there
+ * Where the full menu opens: beside the small menu on its end side when there
  * is room for it and the widest menu beside its rows, else on its start side, kept off the open
  * flyout; under it, centred, when neither side has room. Under it, the menu keeps off the flyout
  * only when the room past the flyout holds it. It hangs from ⋯
  * (`more`), so each place is measured from ⋯ to the small menu's edges. Measured once the full menu
- * shows, and again as the small menu, the flyout or the window changes; a phone shows it as a sheet.
+ * shows, and again as the small menu or the window changes.
  */
 function useFullMenuPlace(
   menu: HTMLElement | null,
   more: HTMLElement | null,
   shown: boolean,
   place: Place | null,
-  phone: boolean,
   rtl: boolean,
 ): MenuPlace {
   const [at, setAt] = useState<FullMenuPlace>({ side: 'end', startInset: MENU_EDGE, beside: 0, along: 0 })
-  const { flyoutEnd, islandsBottom } = useEditState()
+  const { islandsBottom } = useEditState()
   // Bumped while the full menu is shown but not yet in the page: its portal puts it there a render later.
   const [looked, setLooked] = useState(0)
   useLayoutEffect(() => {
-    if (!menu || !more || !shown || phone) return
+    if (!menu || !more || !shown) return
     const content = document.querySelector<HTMLElement>('[data-testid="bar-more-menu"]')
     if (!content) {
       const frame = requestAnimationFrame(() => setLooked((n) => n + 1))
@@ -207,7 +204,7 @@ function useFullMenuPlace(
     update()
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
-  }, [menu, more, shown, place, phone, rtl, flyoutEnd, looked])
+  }, [menu, more, shown, place, rtl, looked])
   const under = at.side === 'under'
   // Wholly inside the room between the top islands, the bottom controls and the open flyout,
   // even moving off ⋯.
@@ -237,9 +234,8 @@ export function SmallMenu({ editor, rightClick }: { editor: Editor; rightClick: 
   const { open } = useEditState()
   const [more, setMore] = useState<HTMLButtonElement | null>(null)
   const rtl = dirOf(useLocale()) === 'rtl'
-  const phone = usePhone()
   const focused = useRovingTab(menu)
-  const fullMenu = useFullMenuPlace(menu, more, open === 'more', place, phone, rtl)
+  const fullMenu = useFullMenuPlace(menu, more, open === 'more', place, rtl)
   const [toldWhy, setToldWhy] = useState(false)
   // A tab that may only view keeps the buttons whose action only looks (`viewAction`, C35): ⋯ alone.
   const viewOnly = useViewOnly()
@@ -255,8 +251,6 @@ export function SmallMenu({ editor, rightClick }: { editor: Editor; rightClick: 
   const hidden = target.props.every((props) => props.visible === false)
   const withKey = (label: string, action: Parameters<typeof keyOf>[0]) =>
     format(t.editor.arrange.withKey, { label, key: keyOf(action, { design, ids: target.ids }) })
-  // On a phone the full menu is a sheet, and the small menu hides while it shows, as the mock draws it.
-  const sheet = phone && open === 'more'
   return (
     <div
       ref={setMenu}
@@ -268,8 +262,7 @@ export function SmallMenu({ editor, rightClick }: { editor: Editor; rightClick: 
       style={place ? { left: place.left, top: place.top } : undefined}
       className={cn(
         'absolute z-20 flex items-center gap-0.5 rounded-full surface-frost p-1',
-        BAR_TOUCH,
-        place && !sheet ? 'visible' : 'invisible',
+        place ? 'visible' : 'invisible',
       )}
     >
       {shows('lock') && (
@@ -371,7 +364,6 @@ export function SmallMenu({ editor, rightClick }: { editor: Editor; rightClick: 
         }}
         label={b.more}
         testId="bar-more-menu"
-        sheet
         place={fullMenu}
         className="w-80"
       >

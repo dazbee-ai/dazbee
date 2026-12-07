@@ -1,10 +1,8 @@
 // Where a greyed menu row's tooltip goes so it covers no row of any open menu, its own menu's and a
-// back row included. On tablet and desktop it goes beside the row, at its end when the window has
-// room there, else at its start; otherwise past the top or the bottom of the row's own menu, lined
-// up with the row's start, middle or end. A control in the edit panel's grids tries beside the panel
-// too, level with the control, before past its grid. On a phone it goes just above the row's menu (the sheet),
-// clear of every row and of the finger that tapped it, and below the menu only when the room above
-// can't hold it. Whichever comes first that fits the window and covers no row wins; when each
+// back row included. It goes beside the row, at its end when the window has room there, else at its
+// start; otherwise past the top or the bottom of the row's own menu, lined up with the row's start,
+// middle or end. A control in the edit panel's grids tries beside the panel too, level with the
+// control, before past its grid. Whichever comes first that fits the window and covers no row wins; when each
 // covers some, the one that covers least.
 
 /** A box in the window, in CSS pixels. */
@@ -15,10 +13,9 @@ export interface Box {
   bottom: number
 }
 
-/** The screen a tooltip shows on: whether the page reads right to left, and whether it is a phone's. */
+/** The screen a tooltip shows on: whether the page reads right to left. */
 export interface TipScreen {
   rtl: boolean
-  phone: boolean
 }
 
 /**
@@ -40,8 +37,7 @@ const ALIGNS = ['start', 'center', 'end'] as const
 /**
  * The first place that fits in the window and covers none of `rows`, trying beside the row at its
  * end, then at its start, then beside the edit panel (`panel`) level with the row, then past the top
- * and the bottom of its own menu (`own`), or on a phone only past the top and the bottom of its
- * menu; when each covers some, the one that covers least. A right-to-left screen puts the end on the
+ * and the bottom of its own menu (`own`); when each covers some, the one that covers least. A right-to-left screen puts the end on the
  * left, and lines a tooltip's start up with the row's right edge, as Radix does in a right-to-left
  * page.
  */
@@ -51,17 +47,16 @@ export function tooltipPlace({
   own,
   rows,
   room,
-  screen: { rtl, phone },
+  screen: { rtl },
   panel,
 }: {
   row: Box
   size: { width: number; height: number }
-  /** The menu the row is in: on a phone, the sheet. */
+  /** The menu the row is in. */
   own: Box
   /** Every row that shows in the open menus, the row's own menu, its back row and the row itself included. */
   rows: readonly Box[]
   room: { width: number; height: number }
-  /** On a phone's screen, tapped with a finger, the tooltip goes past its menu, clear of every row. */
   screen: TipScreen
   /**
    * The edit panel, when the row is a control in one of its grids (`own`): the tooltip may sit
@@ -93,8 +88,8 @@ export function tooltipPlace({
       : []),
   ]
   let best: { place: TooltipPlace; covered: number } | null = null
-  const past = panel && !phone ? [...pastMenu].sort((one, other) => one.offset - other.offset) : pastMenu
-  for (const place of phone ? pastMenu : [...beside, ...past]) {
+  const past = panel ? [...pastMenu].sort((one, other) => one.offset - other.offset) : pastMenu
+  for (const place of [...beside, ...past]) {
     const box = tooltipBox(place, row, size, room, rtl)
     if (!box) continue
     const covered = rows.reduce((sum, one) => sum + area(box, one), 0)

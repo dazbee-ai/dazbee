@@ -9,7 +9,7 @@ import { onMac } from '@dazbee/editor'
 
 import { NoMatch } from '@/components/ui/empty-state.tsx'
 import { MagnifyingGlassIcon, XIcon } from '@/components/ui/icons.tsx'
-import { TOUCH_FIELD, TOUCH_SQUARE } from '@/components/ui/looks.ts'
+import { TOUCH_FIELD } from '@/components/ui/looks.ts'
 import { overlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { fold } from '@/lib/action-search.ts'
 import { cn } from '@/lib/cn.ts'
@@ -86,7 +86,7 @@ export function ShortcutsDialog({
             type="button"
             aria-label={t.close}
             onClick={() => dialog.current?.close()}
-            className={`grid size-8 ${TOUCH_SQUARE} cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed`}
+            className={`grid size-8 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed`}
           >
             <XIcon size={16} aria-hidden />
           </button>
@@ -119,7 +119,7 @@ export function ShortcutsDialog({
           {shown.length === 0 ? (
             <NoMatch query={query.trim()} />
           ) : (
-            <div className="columns-1 gap-8 sm:columns-2">
+            <div className="columns-2 gap-8">
               {shown.map(({ group, name, rows }) => (
                 <section key={group} aria-labelledby={`shortcuts-${group}`} className="mb-5 break-inside-avoid">
                   <h3 id={`shortcuts-${group}`} className="mb-2 text-small font-semibold text-text">

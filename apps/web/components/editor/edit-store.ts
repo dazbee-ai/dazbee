@@ -4,9 +4,8 @@
 // panel's place, never two at once, since they share this one value. Opening any of them closes
 // what was open. The edit panel follows the selection and the picked frame: it shows their switcher
 // tabs, on the one last picked, unless the font chooser or a design card takes its place; pop-ups
-// and menus float over it. The shell reads it too: on a phone an edit panel, the full menu and the
-// right-click menu are sheets, and a flyout and a sheet close each other. Also the open flyout,
-// which its button, I for Assets, and Quick actions open and close. Below
+// and menus float over it. Also the open flyout, which its button, I for Assets, and Quick actions
+// open and close. Below
 // EDIT_SHEET_WIDTH the edit panel is a sheet at the bottom, low or full: each new selection starts
 // it low and scrolled to its top. Also where the top islands end, which the edit panel and the menus
 // stay under; whether something stands over the edit panel, which Esc closes first; the menu's
@@ -17,7 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import type { SwitcherTabId } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import { OVER_PANEL } from '@/components/ui/menu-close.ts'
 
-/** The left panel's flyouts, each opened by its rail button, or on a phone the tab bar's start. */
+/** The left panel's flyouts, each opened by its rail button. */
 export type Flyout = 'layers' | 'assets' | 'brand' | 'pages' | 'versions'
 
 /** The font chooser, which Typography's font button opens in the edit panel's place, for the selected texts. */
@@ -35,8 +34,6 @@ const DESIGN_PANELS = {
   findReplace: { ofPickedFrame: false, keptBySelecting: true },
 } as const satisfies Record<string, { ofPickedFrame: boolean; keptBySelecting: boolean }>
 type DesignPanelId = keyof typeof DESIGN_PANELS
-/** The pop-ups that open as a sheet at the bottom on a phone, as an edit panel does: the full menu. */
-const SHEET_POPUPS = ['more'] as const
 export type PanelId = typeof FONT_CHOOSER | DesignPanelId
 /** The edit panel's sheet's two heights: low, its first rows, and full, all of it. */
 export type SheetHeight = 'low' | 'full'
@@ -56,17 +53,15 @@ interface EditState {
   open: string | null
   /** The top islands' bottom edge, in the stage's pixels: the edit panel and the menus stay under it. */
   islandsBottom: number
-  /** How far the open flyout reaches from the stage's start edge on tablet and desktop, in pixels; null with none open. */
-  flyoutEnd: number | null
-  /** Whether the right-click menu is open, which is a sheet on a phone as the full menu is. */
+  /** Whether the right-click menu is open. */
   rightClick: boolean
   /** The switcher tab last picked, for this session only. */
   pickedSwitcherTab: SwitcherTabId | null
   /** The edit panel's sheet's height, low for each new selection. */
   sheetHeight: SheetHeight
-  /** Whether the edit panel shows as a sheet at its full height, which hides the phone's tab bar as a sheet does. */
+  /** Whether the edit panel shows as a sheet at its full height, which the small menu keeps away from. */
   fullSheet: boolean
-  /** The open flyout, or null; on a phone the edit panel's sheet waits for it to close. */
+  /** The open flyout, or null. */
   flyout: Flyout | null
   /** How many times the selection or the picked frame has changed, so the panel starts each new one at its top. */
   selections: number
@@ -75,7 +70,6 @@ interface EditState {
 let state: EditState = {
   open: null,
   islandsBottom: 0,
-  flyoutEnd: null,
   rightClick: false,
   pickedSwitcherTab: null,
   sheetHeight: 'low',
@@ -98,15 +92,9 @@ const subscribe = (listener: () => void) => {
 
 /** Whether what is open takes the edit panel's place: the font chooser, or a design card. */
 export const isPanel = (id: string | null): id is PanelId => (PANELS as readonly string[]).includes(id ?? '')
-/** Whether what is open is a sheet at the bottom on a phone: every edit panel, and the full menu. */
-export const isSheet = (id: string | null) => isPanel(id) || (SHEET_POPUPS as readonly string[]).includes(id ?? '')
-/**
- * Whether a menu is open as a sheet on a phone: the full menu or the right-click menu, which the
- * header's islands give way to. An edit panel's sheet stops lower and keeps the
- * header, so undo, redo and Share stay in reach.
- */
-export const isMenuSheet = ({ open, rightClick }: Pick<EditState, 'open' | 'rightClick'>) =>
-  (SHEET_POPUPS as readonly string[]).includes(open ?? '') || rightClick
+/** Whether a menu is open over the stage: the full menu or the right-click menu. */
+export const isMenuOpen = ({ open, rightClick }: Pick<EditState, 'open' | 'rightClick'>) =>
+  open === 'more' || rightClick
 /**
  * Whether what is open closes when the selection or the picked frame changes: a pop-up, the full
  * menu, the font chooser, or a panel of the picked frame.
@@ -157,7 +145,6 @@ export function newSelection(layers: boolean) {
 export const setOpen = (open: string | null) => update({ open })
 /** Notes where the top islands end, as the shell measures them. */
 export const setIslandsBottom = (islandsBottom: number) => update({ islandsBottom })
-export const setFlyoutEnd = (flyoutEnd: number | null) => update({ flyoutEnd })
 export const setRightClick = (rightClick: boolean) => update({ rightClick })
 /** Sets the edit panel's sheet's height, as its handle is dragged or pressed. */
 export const setSheetHeight = (sheetHeight: SheetHeight) => update({ sheetHeight })
@@ -165,10 +152,9 @@ export const setSheetHeight = (sheetHeight: SheetHeight) => update({ sheetHeight
 export const setFullSheet = (fullSheet: boolean) => update({ fullSheet })
 /** Opens a flyout, or closes it with null. */
 export const setFlyout = (flyout: Flyout | null) => update({ flyout })
-/** Opens a flyout, or closes it when it is the one open; on a phone opening it closes the edit panel, which waits for it. */
-export function toggleFlyout(id: Flyout, phone: boolean) {
-  const open = state.flyout === id
-  update({ flyout: open ? null : id, ...(phone && !open && { open: null }) })
+/** Opens a flyout, or closes it when it is the one open. */
+export function toggleFlyout(id: Flyout) {
+  update({ flyout: state.flyout === id ? null : id })
 }
 /** Picks a switcher tab, which later selections open on while they have it. */
 export const pickSwitcherTab = (pickedSwitcherTab: SwitcherTabId) => update({ pickedSwitcherTab })

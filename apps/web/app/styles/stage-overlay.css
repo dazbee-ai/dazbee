@@ -209,7 +209,7 @@
 }
 /* Cropping an image fill (#48): the window, with white brackets on its corners and bars on its
    sides that size it; and the whole image, faint where the window doesn't show it, with a round
-   handle on each corner that zooms it. On a phone or by touch the handles are bigger. */
+   handle on each corner that zooms it. By touch the handles are bigger. */
 .stage-overlay .crop-image {
   position: absolute;
   transform-origin: center;
@@ -283,7 +283,7 @@
   width: var(--crop-weight);
   height: var(--crop-bar);
 }
-@media (max-width: 640px), (pointer: coarse) {
+@media (pointer: coarse) {
   .stage-overlay .crop-zoom {
     width: 16px;
     height: 16px;

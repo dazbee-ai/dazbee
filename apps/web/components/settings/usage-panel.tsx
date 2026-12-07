@@ -112,7 +112,7 @@ export function UsagePanel({
           {breakdown.map((row) => (
             <li key={row.action} className="flex items-center gap-3 py-2.5 last:pb-0">
               <span className="min-w-0 flex-1 truncate text-[0.875rem] text-text">{row.label}</span>
-              <div className="h-1.5 w-40 shrink-0 overflow-hidden rounded-full bg-surface sm:w-60">
+              <div className="h-1.5 w-60 shrink-0 overflow-hidden rounded-full bg-surface">
                 <div
                   className="h-full rounded-full bg-accent transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]"
                   style={{ width: `${row.percent}%` }}

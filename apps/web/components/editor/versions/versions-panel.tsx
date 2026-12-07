@@ -19,7 +19,6 @@ import {
   versionsOf,
 } from '@/app/w/[workspaceId]/brands/[brandId]/designs/[designId]/actions.ts'
 import { CardMenu } from '@/components/editor/card.tsx'
-import { setFlyout } from '@/components/editor/edit-store.ts'
 import { RENAME_IN_ROW } from '@/components/editor/styles.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -42,7 +41,6 @@ import {
 } from '@/lib/editor/versions.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
-import { usePhone } from '@/lib/phone.ts'
 
 import { SaveVersionForm } from './save-version-form.tsx'
 import {
@@ -152,7 +150,6 @@ function VersionList({
   const words = t.versions
   const { versions, failed, setFailed, reload } = useVersionList(editor, workspaceId, brandId, designId)
   const viewed = useValue(viewing)?.version.id
-  const phone = usePhone()
   // What viewing a version said: it couldn't be fetched (for no version), or how many layers the read
   // left out (for the version, said while it shows).
   const [viewNote, setViewNote] = useState<{ text: string; forId: string | null } | null>(null)
@@ -163,8 +160,6 @@ function VersionList({
     if (outcome === 'failed') setViewNote({ text: words.notOpened, forId: null })
     else if (outcome.leftOut > 0)
       setViewNote({ text: counted(locale, t.notices.layersLeftOut, outcome.leftOut), forId: version.id })
-    // On a phone the panel covers the bar: it gives way once the version shows, unless it has more to say.
-    else if (phone) setFlyout(null)
   }
   // A Reviewer's tab, or one whose link ended, only looks.
   const items = versionItems(!useViewOnly())

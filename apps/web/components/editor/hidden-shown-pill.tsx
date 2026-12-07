@@ -13,7 +13,6 @@ import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { dirOf } from '@/lib/i18n/index.ts'
 
-import { useEditState } from './edit-store.ts'
 import { useHiddenShown } from './editor-hooks.ts'
 import type { ChromeInsets } from './stage-insets.ts'
 
@@ -23,7 +22,6 @@ export function HiddenShownPill({ editor, insets }: { editor: Editor; insets: Ch
   const t = useMessages().editor.view
   const rtl = dirOf(useLocale()) === 'rtl'
   const shown = useHiddenShown(editor)
-  const { flyoutEnd } = useEditState()
   const row = useRef<HTMLDivElement>(null)
   const sheetTop = useSheetTop()
   const [underSheet, setUnderSheet] = useState(false)
@@ -39,7 +37,7 @@ export function HiddenShownPill({ editor, insets }: { editor: Editor; insets: Ch
       className="pointer-events-none absolute z-[5] flex justify-center px-3"
       style={{
         top: insets?.top ?? 0,
-        insetInlineStart: flyoutEnd ?? 0,
+        insetInlineStart: 0,
         insetInlineEnd: end,
         visibility: underSheet ? 'hidden' : undefined,
       }}

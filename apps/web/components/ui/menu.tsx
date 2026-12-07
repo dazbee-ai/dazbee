@@ -1,15 +1,14 @@
 'use client'
-/* eslint-disable max-lines -- one deep module: every menu's keys, focus, greyed rows, submenus and phone sheet, written once */
+/* eslint-disable max-lines -- one deep module: every menu's keys, focus, greyed rows and submenus, written once */
 
 // The one menu every menu of the app is built on, over Radix's menus: a menu under its button
 // (`Menu`) or at a right-click (`RightClickMenu`), its rows (`MenuItem`, `MenuCheck`, `MenuRadio`),
 // a row that opens a menu beside it (`MenuSub`), and its lines and headings. Radix gives the arrows
 // round from the ends, Home, End, typing to jump, the focus and Esc; this adds the app's look (smooth
-// glass, tinted hover, no row outlines, rows 44 px on a phone, keys shown beside rows except on a
-// phone), a greyed row that stays in the arrow order and says why in a tooltip beside it, the menu as
-// a sheet along a phone's bottom edge, which publishes its top edge (sheet-top.ts), a row's menu
-// shown in the menu's place there under a back row, and the app's direction, so all of it mirrors in
-// Arabic.
+// glass, tinted hover, no row outlines, rows 44 px on a touch screen, keys shown beside rows), a
+// greyed row that stays in the arrow order and says why in a tooltip beside it, a row's menu shown in
+// the menu's place under a back row where there is no room beside it, and the app's direction, so all
+// of it mirrors in Arabic.
 import * as ContextMenu from '@radix-ui/react-context-menu'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {
@@ -44,17 +43,14 @@ import {
   MENU_VALUE,
 } from '@/components/ui/looks.ts'
 import { useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
-import { fadedEdges, linedEdges, useScrollEdges } from '@/components/ui/scroll-edges.ts'
+import { fadedEdges, useScrollEdges } from '@/components/ui/scroll-edges.ts'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { holdHover } from '@/lib/hover-hold.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { dirOf, format } from '@/lib/i18n/index.ts'
-import { usePhone } from '@/lib/phone.ts'
 
-import { useSheet } from './sheet-top.ts'
-
-/** Where a menu under its button opens, as Radix places it, while it is no phone's sheet. */
+/** Where a menu under its button opens, as Radix places it. */
 export interface MenuPlace {
   side?: 'top' | 'right' | 'bottom' | 'left'
   align?: 'start' | 'center' | 'end'
@@ -73,8 +69,6 @@ type Side = 'top' | 'right' | 'bottom' | 'left'
 /** What a menu's rows share with it. */
 interface Shared {
   parts: Parts
-  /** It shows as a phone's sheet, where a row's menu opens in the menu's place. */
-  sheet: boolean
   /** The way back from the row's menu shown in this menu's place, which Esc takes; null while none shows. */
   back: RefObject<(() => void) | null>
   /** How far the menu keeps from the window's edges, which a menu beside a row keeps too. */
@@ -92,12 +86,6 @@ const BESIDE_GAP = 8
 /** How wide a menu beside a row is at least, unless it is a wide one. */
 const BESIDE_WIDTH = 208
 
-/**
- * A menu shown as a phone's sheet: as wide as the screen less 7 px each side, as tall as what it holds
- * up to the screen's height less those 7 px top and bottom, scrolling past that. Its place along the
- * screen's bottom edge is app/globals.css's, for whatever Radix placed it by.
- */
-const SHEET = 'w-full max-h-[calc(100dvh-14px)] overflow-y-auto rounded-[1.375rem]'
 /** A menu's room by its button or right-click, as Radix measures it, scrolling past that. */
 const ROOM = {
   dropdown: 'max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto',
@@ -115,10 +103,10 @@ let watching = false
 
 /**
  * A row's pointer handlers so that only a press that starts on the row runs it. Radix also runs the
- * row a pointer is let go over after a press elsewhere, and a phone sends a tap's click to what lies
- * under the finger once the tap ends: either way the press that opened a menu would run the row
- * the menu put under it, as on a phone, where the sheet covers its button. A click the keyboard
- * makes (Enter on a row) comes from no press, and runs.
+ * row a pointer is let go over after a press elsewhere, and a touch screen sends a tap's click to
+ * what lies under the finger once the tap ends: either way the press that opened a menu would run
+ * the row the menu put under it. A click the keyboard makes (Enter on a row) comes from no press, and
+ * runs.
  */
 const PRESS = {
   onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -146,17 +134,15 @@ const placedIn = (menu: HTMLElement) => menu.getBoundingClientRect().bottom > 0
 const caret = <CaretRightIcon size={12} weight="bold" aria-hidden className="text-subtle rtl:-scale-x-100" />
 
 /**
- * A menu that scrolls when it is longer than its room, and shows that it does: its overlay bar,
- * kept shown on a phone, and its cut edges faded, or on a phone lined, so a cut row never reads as
- * a greyed one. The ref goes on the scrolling element, and `also` gets the element too.
+ * A menu that scrolls when it is longer than its room, and shows that it does: its overlay bar and
+ * its cut edges faded. The ref goes on the scrolling element, and `also` gets the element too.
  */
 function useScrollingMenu(also?: (element: HTMLDivElement | null) => void) {
-  const phone = usePhone()
   const area = useRef<HTMLDivElement | null>(null)
   // A portal puts the menu in the page after its owner has rendered: the owner renders again once
   // it is there, so its edges are measured however the menu opened.
   const [, setShown] = useState<HTMLDivElement | null>(null)
-  const bars = useOverlayScroll(area, { shown: phone })
+  const bars = useOverlayScroll(area)
   const edges = useScrollEdges(area)
   const ref = useCallback(
     (element: HTMLDivElement | null) => {
@@ -171,7 +157,7 @@ function useScrollingMenu(also?: (element: HTMLDivElement | null) => void) {
     },
     [bars, also],
   )
-  return { ref, onScroll: edges.measure, className: phone ? linedEdges(edges) : fadedEdges(edges) }
+  return { ref, onScroll: edges.measure, className: fadedEdges(edges) }
 }
 
 /** What the rows of the menu they are in share with it. */
@@ -213,18 +199,13 @@ function useArrows() {
     : { toward: 'ArrowRight', back: 'ArrowLeft' }
 }
 
-/**
- * A menu under its button (`trigger`, a button element), opened and closed by its owner. With
- * `sheet` it shows on a phone as a sheet along the screen's bottom edge; elsewhere, and on a phone
- * without it, where `place` says.
- */
+/** A menu under its button (`trigger`, a button element), opened and closed by its owner, where `place` says. */
 export function Menu({
   trigger,
   open,
   onOpenChange,
   label,
   testId,
-  sheet = false,
   place,
   tooltip,
   className,
@@ -235,11 +216,10 @@ export function Menu({
   onOpenChange: (open: boolean) => void
   label: string
   testId?: string
-  sheet?: boolean
   place?: MenuPlace
   /** A tooltip its button shows on hover and keyboard focus, naming it. */
   tooltip?: string
-  /** Its width, and any look of its own, while it is no sheet. */
+  /** Its width, and any look of its own. */
   className?: string
   children: ReactNode
 }) {
@@ -271,7 +251,6 @@ export function Menu({
         button={button}
         label={label}
         testId={testId}
-        sheet={sheet}
         place={place}
         className={className}
       >
@@ -284,7 +263,7 @@ export function Menu({
 /**
  * A menu at a right-click on `area` (an element), opened by Radix as the right-click lands unless the
  * area's own `onContextMenu` prevents it, and closed by its owner. A press-and-hold opens it only as
- * the owner says, through `onOpenChange`. With `sheet` it shows on a phone as a sheet.
+ * the owner says, through `onOpenChange`.
  */
 export function RightClickMenu({
   area,
@@ -292,7 +271,6 @@ export function RightClickMenu({
   onOpenChange,
   label,
   testId,
-  sheet = false,
   place,
   className,
   children,
@@ -302,7 +280,6 @@ export function RightClickMenu({
   onOpenChange: (open: boolean) => void
   label: string
   testId?: string
-  sheet?: boolean
   place?: Pick<MenuPlace, 'collisionPadding' | 'sticky' | 'alignOffset'>
   className?: string
   children: ReactNode
@@ -311,7 +288,7 @@ export function RightClickMenu({
   return (
     <ContextMenu.Root open={open} onOpenChange={onOpenChange} dir={dir} modal={false}>
       <ContextMenu.Trigger asChild>{area}</ContextMenu.Trigger>
-      <MenuContent parts={ContextMenu} label={label} testId={testId} sheet={sheet} place={place} className={className}>
+      <MenuContent parts={ContextMenu} label={label} testId={testId} place={place} className={className}>
         {children}
       </MenuContent>
     </ContextMenu.Root>
@@ -506,8 +483,7 @@ export function MenuHeading({ className, children }: { className?: string; child
  * A row that opens a menu beside it on tablet and desktop, by the pointer, Enter or the arrow towards
  * it, lit while the menu shows, scrolling inside past the room it has, as far from the window's
  * edges as the menu it is beside keeps; the arrow back and Esc close it, back onto the row. Where
- * the menu, as placed, has no room beside it on either side, the row is the one a phone's sheet
- * shows (`SubInPlace`), which opens the menu in the menu's place under a back row naming the row,
+ * the menu, as placed, has no room beside it on either side, the row is `SubInPlace`, which opens the menu in the menu's place under a back row naming the row,
  * keeping the focus on the row as it changes. Its test id names the row, and `<testId>-menu` its menu.
  */
 export function MenuSub({
@@ -531,7 +507,7 @@ export function MenuSub({
   value?: string
   children: ReactNode
 }) {
-  const { parts, sheet, back, inset, placed } = useShared()
+  const { parts, back, inset, placed } = useShared()
   const [open, setOpen] = useState(false)
   // Whether its menu opens in the menu's place, as the menu has no room beside it on either side.
   const [inPlace, setInPlace] = useState(false)
@@ -548,7 +524,7 @@ export function MenuSub({
   // Measured each time the menu is placed, as it may first be placed for a moment before its owner
   // places it where it stays, while neither its menu beside it nor one in its place shows.
   useLayoutEffect(() => {
-    if (sheet || open || back.current) return
+    if (open || back.current) return
     const menu = row.current?.closest<HTMLElement>('[data-menu]')
     if (!menu || !placedIn(menu)) return
     const box = menu.getBoundingClientRect()
@@ -558,14 +534,14 @@ export function MenuSub({
     if (next === inPlace) return
     refocus.current = document.activeElement === row.current
     setInPlace(next)
-  }, [sheet, open, inPlace, placed, wide, inset, back])
+  }, [open, inPlace, placed, wide, inset, back])
   // The row the focus was on gives it to the one that takes its place.
   useLayoutEffect(() => {
     if (!refocus.current) return
     refocus.current = false
     row.current?.focus({ focusVisible: keyed } as FocusOptions)
   }, [inPlace])
-  if (sheet || inPlace)
+  if (inPlace)
     return (
       <SubInPlace label={label} testId={testId} row={row} icon={icon} value={value}>
         {rows}
@@ -635,7 +611,6 @@ function MenuContent({
   button,
   label,
   testId,
-  sheet: asSheet,
   place,
   className,
   children,
@@ -645,24 +620,12 @@ function MenuContent({
   button?: RefObject<HTMLElement | null>
   label: string
   testId?: string | undefined
-  sheet: boolean
   place?: MenuPlace | undefined
   className?: string | undefined
   children: ReactNode
 }) {
-  const phone = usePhone()
-  const sheet = asSheet && phone
-  // As a sheet, its top edge is published, so what sits at the bottom of the stage stands above it.
-  const sheetRef = useSheet(sheet)
   const [shown, setShown] = useState<HTMLDivElement | null>(null)
-  const also = useCallback(
-    (element: HTMLDivElement | null) => {
-      sheetRef(element)
-      setShown(element)
-    },
-    [sheetRef],
-  )
-  const scroll = useScrollingMenu(also)
+  const scroll = useScrollingMenu(setShown)
   const [placed, setPlaced] = useState(0)
   // Each time Radix places it, or places it again, it moves its wrapper: the rows hear of it.
   useLayoutEffect(() => {
@@ -680,7 +643,7 @@ function MenuContent({
     <parts.Portal>
       <parts.Content
         loop
-        {...(sheet ? {} : place)}
+        {...place}
         ref={scroll.ref}
         onScroll={scroll.onScroll}
         // Named by its own words, not its button's: Share's menu is "Share and export".
@@ -688,7 +651,6 @@ function MenuContent({
         aria-labelledby={undefined}
         data-testid={testId}
         data-menu
-        data-menu-sheet={sheet || undefined}
         onFocus={(event: FocusEvent<HTMLDivElement>) => {
           // As it opens, by a click or a key: the focus on the picked row, or the first.
           if (event.target !== event.currentTarget || entered.current) return
@@ -720,18 +682,18 @@ function MenuContent({
           event.preventDefault()
           back.current()
         }}
-        className={cn(MENU, dropdown ? ROOM.dropdown : ROOM.context, className, scroll.className, sheet && SHEET)}
+        className={cn(MENU, dropdown ? ROOM.dropdown : ROOM.context, className, scroll.className)}
       >
-        <SharedContext value={{ parts, sheet, back, inset: insetOf(place), placed }}>{children}</SharedContext>
+        <SharedContext value={{ parts, back, inset: insetOf(place), placed }}>{children}</SharedContext>
       </parts.Content>
     </parts.Portal>
   )
 }
 
 /**
- * A row's menu in the place of the phone's sheet it is in: the row, until it opens by a tap, Enter
+ * A row's menu in the place of the menu it is in: the row, until it opens by a tap, Enter
  * or the arrow towards it; then a back row naming the row, then the menu's rows, while every other
- * piece of the sheet hides (app/globals.css hides what in a `data-menu` neither is the
+ * piece of the menu hides (app/globals.css hides what in a `data-menu` neither is the
  * `data-menu-in-place` nor holds it). It takes the focus at its back row, so a greyed first row
  * doesn't say why unasked; the back row, the arrow back and Esc go back to the row, Esc once a
  * greyed row's tooltip that shows has closed. Rows that show up under a pointer at rest take no

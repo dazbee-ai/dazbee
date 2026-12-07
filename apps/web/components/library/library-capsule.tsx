@@ -23,7 +23,7 @@ const ICONS: Record<CapsuleEntry, Icon> = {
   kit: PaletteIcon,
 }
 
-/** The spring of the editor's flyout blob (components/editor/flyout-buttons.tsx). */
+/** The spring the lit entry's blob slides on, so it overshoots a little. */
 const BLOB = { type: 'spring', stiffness: 520, damping: 34, mass: 0.9 } as const
 
 /** On arrival the blob is stretched along its travel and settles round: the squish. */
@@ -93,7 +93,7 @@ export function LibraryCapsule({
       data-testid="library-capsule"
       className={cn(
         'fixed z-40 flex gap-2 rounded-full surface-frost p-2 md:p-2.5',
-        // A vertical capsule at the start edge, as in the editor; on phones a tab bar at the bottom.
+        // A vertical capsule at the start edge, as in the editor; below 48rem a bar at the bottom.
         'start-5 top-1/2 -translate-y-1/2 flex-col max-md:start-1/2 max-md:top-auto max-md:bottom-3 max-md:translate-y-0 max-md:flex-row max-md:-translate-x-1/2 max-md:rtl:translate-x-1/2',
       )}
     >

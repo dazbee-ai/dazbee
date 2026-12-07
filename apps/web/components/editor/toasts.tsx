@@ -8,7 +8,7 @@ import type { Rect } from '@dazbee/schema'
 import { CheckIcon, InfoIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, TOUCH_FIELD } from '@/components/ui/looks.ts'
 import { Mascot, type MascotPose } from '@/components/ui/mascot.tsx'
-import { sheetsHidden, sheetTop, useSheetsHidden, useSheetTop } from '@/components/ui/sheet-top.ts'
+import { sheetTop, useSheetTop } from '@/components/ui/sheet-top.ts'
 import { cn } from '@/lib/cn.ts'
 import { watchOnly } from '@/lib/editor/watch-boxes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -23,7 +23,7 @@ const GAP = 16
 /**
  * Where a toast sits: its distance from the stage's bottom edge, in pixels. It starts where its slot
  * rests, `rest`, and stays there unless that covers a control, `controls`; then it rises above it.
- * It keeps off each box of `rather` too, in turn (a phone's open sheet, then the selection), while
+ * It keeps off each box of `rather` too, in turn (the open sheet, then the selection), while
  * it still fits on the stage above it; where it doesn't, it covers that box as it would without it.
  */
 function toastBottom(stage: DOMRect, rest: DOMRect, controls: DOMRect[], rather: (DOMRect | null)[]) {
@@ -71,15 +71,14 @@ function withHandles(stage: DOMRect, rect: Rect) {
 /**
  * Holds the toast over the stage, the one place every toast is placed: at the bottom start, past an
  * open flyout, beside the dock when it fits, above the chrome it would cover when it doesn't,
- * above a phone's open sheet (but one hidden while a colour is picked), and above the selection and
+ * above the open sheet, and above the selection and
  * its handles. Its class sets where it rests; it reads the chrome's boxes on screen as they are now,
  * so it follows them as they change, and the selection as each frame is drawn, so it follows it as
  * it or the view moves.
  */
 export function ToastSlot({ editor, children }: { editor: Editor | null; children: ReactNode }) {
-  // A sheet opening, growing, closing, hiding or showing again renders the slot again, which places it.
+  // A sheet opening, growing or closing renders the slot again, which places it.
   useSheetTop()
-  useSheetsHidden()
   const shown = Boolean(children)
   const slot = useRef<HTMLDivElement>(null)
   // Places the slot: on the element itself, so it is in place before the frame is drawn, never a
@@ -117,8 +116,7 @@ export function ToastSlot({ editor, children }: { editor: Editor | null; childre
       el.style.bottom = ''
       bottom = ''
       const room = stage.getBoundingClientRect()
-      // A sheet hidden while a colour is picked from the stage under it is no sheet.
-      const top = sheetsHidden() ? null : sheetTop()
+      const top = sheetTop()
       measured = {
         room,
         rest: el.getBoundingClientRect(),

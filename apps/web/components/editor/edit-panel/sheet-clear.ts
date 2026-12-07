@@ -1,7 +1,7 @@
-// Where the edit panel is a sheet at the bottom, on a phone or a tablet, the stage glides the least
-// to keep the selection clear of the low sheet, or of a sheet in the panel's place, and a crop clear
-// of the low sheet whole; and the presses, drags, wheel turns and keys the page has heard, which tell
-// whether the person has acted since the move was asked for.
+// Where the edit panel is a sheet at the bottom, on a stage narrower than EDIT_SHEET_WIDTH, the
+// stage glides the least to keep the selection clear of the low sheet, or of a sheet in the panel's
+// place, and a crop clear of the low sheet whole; and the presses, drags, wheel turns and keys the
+// page has heard, which tell whether the person has acted since the move was asked for.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Editor, Insets } from '@dazbee/editor'
@@ -10,13 +10,13 @@ import type { Rect } from '@dazbee/schema'
 
 import {
   editState,
-  isMenuSheet,
+  isMenuOpen,
   isPanel,
   setSheetHeight,
   type SheetHeight,
   useEditState,
 } from '@/components/editor/edit-store.ts'
-import { sheetsHidden, sheetTop, useSheetsHidden, useSheetTop } from '@/components/ui/sheet-top.ts'
+import { sheetTop, useSheetTop } from '@/components/ui/sheet-top.ts'
 
 /** The selection as it was made: how many acts the page had heard, and whether a press made it. */
 type Made = { acts: number; byPress: boolean }
@@ -51,8 +51,8 @@ export const press = {
  * The stage's bottom edge a sheet over it covers, CLEAR past its top edge (`sheetAt`, in the
  * window's pixels, as `sheetTop` gives it), for the stage at `stage`, while it covers `rect`, in the
  * stage's pixels: none for a part it leaves clear, with no sheet open, for the edit panel's sheet at
- * its full height, which the person dragged up to see all of it, or for a menu's sheet, which acts
- * and closes.
+ * its full height, which the person dragged up to see all of it, or while a menu is open over it,
+ * which acts and closes.
  */
 export function sheetCover(
   stage: { top: number; bottom: number },
@@ -60,7 +60,7 @@ export function sheetCover(
   state: { open: string | null; rightClick: boolean; sheetHeight: SheetHeight },
   rect: Rect,
 ): Partial<Insets> | null {
-  if (sheetAt === null || isMenuSheet(state)) return null
+  if (sheetAt === null || isMenuOpen(state)) return null
   if (state.sheetHeight === 'full' && !isPanel(state.open)) return null
   const bottom = stage.bottom - sheetAt + CLEAR
   return rect.y + rect.height > stage.bottom - stage.top - bottom ? { bottom } : null
@@ -81,9 +81,8 @@ export function sheetCover(
 export function useSheetClear(editor: Editor, ids: string[], on: boolean) {
   const key = ids.join(' ')
   const { open, rightClick, sheetHeight } = useEditState()
-  // Where the open sheet starts, which the selection is kept clear of, and whether the sheets are hidden.
+  // Where the open sheet starts, which the selection is kept clear of.
   const sheetAt = useSheetTop()
-  const hidden = useSheetsHidden()
   // The selection as it was made.
   const made = useRef<Made>({ acts: 0, byPress: false })
   const [cropping, setCropping] = useState(false)
@@ -103,7 +102,7 @@ export function useSheetClear(editor: Editor, ids: string[], on: boolean) {
     if (on && cropping) setSheetHeight('low')
   }, [on, cropping])
   useLayoutEffect(() => {
-    if (!on || key === '' || hidden) return
+    if (!on || key === '') return
     const asked = press.acts
     const clear = () => {
       if (press.held || press.acts !== asked) return
@@ -111,7 +110,7 @@ export function useSheetClear(editor: Editor, ids: string[], on: boolean) {
       const crop = cropRect()
       const rect = crop ?? editor.selectionRect()
       if (!overlay || !rect) return
-      const cover = sheetCover(overlay.getBoundingClientRect(), sheetsHidden() ? null : sheetTop(), editState(), rect)
+      const cover = sheetCover(overlay.getBoundingClientRect(), sheetTop(), editState(), rect)
       if (cover) editor.showOnStage(rect, cover, crop !== null)
     }
     // Only the press that made the selection waits for a second tap.
@@ -130,7 +129,7 @@ export function useSheetClear(editor: Editor, ids: string[], on: boolean) {
       window.removeEventListener('dblclick', clear)
       clearTimeout(timer)
     }
-  }, [editor, key, on, hidden, sheetAt, cropping, open, rightClick, sheetHeight])
+  }, [editor, key, on, sheetAt, cropping, open, rightClick, sheetHeight])
 }
 
 /**

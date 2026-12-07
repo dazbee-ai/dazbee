@@ -333,9 +333,7 @@ export function SearchDialog({
                       </span>
                       <span className="block truncate text-tiny text-muted">{hit.meta}</span>
                     </span>
-                    {isSelected && (
-                      <kbd className="shrink-0 font-mono text-micro text-muted max-sm:hidden">{s.enter}</kbd>
-                    )}
+                    {isSelected && <kbd className="shrink-0 font-mono text-micro text-muted">{s.enter}</kbd>}
                   </button>
                 )
               })}

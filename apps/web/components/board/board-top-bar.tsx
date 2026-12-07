@@ -93,7 +93,7 @@ export function BoardTopBar({
   }
 
   return (
-    <header className="pointer-events-none absolute inset-x-4 top-4 z-20 flex items-center justify-between gap-3 sm:inset-x-5 md:inset-s-7 md:inset-e-5 md:top-5">
+    <header className="pointer-events-none absolute inset-x-5 top-4 z-20 flex items-center justify-between gap-3 md:inset-s-7 md:inset-e-5 md:top-5">
       {/* Start: Back + Breadcrumb pill */}
       <div className="pointer-events-auto flex min-w-0 items-center gap-1.5">
         <Link

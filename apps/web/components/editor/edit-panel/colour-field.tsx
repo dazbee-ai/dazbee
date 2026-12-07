@@ -64,10 +64,10 @@ export function ColorField({
   // it is not read from the field.
   const moved = useRef<string | null>(null)
   return (
-    // Its hex and opacity are fields, 44 px tall and 8 px apart on a phone or a touch screen.
+    // Its hex and opacity are fields, 44 px tall and 8 px apart on a touch screen.
     <div className={cn('flex min-w-0 flex-1 items-center gap-1', TOUCH_GAP)}>
       {swatch && (
-        // The label is the box's target: on a phone a press round the box opens the picker too.
+        // The label is the box's target: on a touch screen a press round the box opens the picker too.
         <label className={SQUARE_SWATCH_TARGET}>
           <input
             name="colour"

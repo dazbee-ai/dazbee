@@ -21,7 +21,7 @@ import { format } from '@/lib/i18n/index.ts'
 
 import { LAYER_ROW, ROW_INSET } from './tree-row.tsx'
 
-/** An arrow's circle, as drawn; on a phone or a touch screen, a 44 px target a finger can hit. */
+/** An arrow's circle, as drawn; on a touch screen, a 44 px target a finger can hit. */
 const ARROW = 32
 const ROOMY_ARROW = 44
 /** The arrows' look: a quiet icon that lights under the pointer and presses in. */
@@ -59,7 +59,7 @@ export function FrameStepper({
   renaming: boolean
   /** A layer dragged over the row would go to the frame's top. */
   dropInto: boolean
-  /** The rows' height on this screen; roomier on a phone or a touch screen, with targets a finger can hit. */
+  /** The rows' height on this screen; roomier on a touch screen, with targets a finger can hit. */
   pitch: number
   onStep: (by: 1 | -1) => void
   onPick: () => void
@@ -94,7 +94,7 @@ export function FrameStepper({
       }}
       className={cn(
         'mb-2 flex shrink-0 items-center gap-1',
-        'max-sm:gap-2 [@media(hover:none)]:gap-2',
+        '[@media(hover:none)]:gap-2',
         dropInto && 'rounded-[0.5rem] ring-2 ring-accent ring-inset',
       )}
       style={{ height: Math.max(44, pitch), paddingInline: ROW_INSET }}

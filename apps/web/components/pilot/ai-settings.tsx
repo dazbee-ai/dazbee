@@ -39,7 +39,7 @@ export function AiSettings({ settings }: { settings: AiSettingsView }) {
       }}
     >
       <AiHeading id="ai-settings-title" title={w.title} />
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-3">
         {FIELDS.map((field) => (
           <label key={field} className="flex flex-col gap-1 text-caption text-muted">
             {w[field]}

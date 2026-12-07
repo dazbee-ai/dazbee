@@ -2,8 +2,8 @@ import { MENU_EDGE } from '@/components/ui/menu.tsx'
 
 /**
  * The editor's chrome that a piece floating over the stage, the small menu or a toast, keeps clear
- * of, as selectors: the edit panel, the open flyout, the dock with the flyouts' buttons, the zoom
- * pill, Pages, the phone's tab bar and the two islands.
+ * of, as selectors: the edit panel, the open flyout, the dock, the zoom pill, Pages and the end
+ * island.
  */
 export const CHROME = [
   '#edit-panel',
@@ -11,8 +11,6 @@ export const CHROME = [
   '[data-dock]',
   '[data-zoom]',
   '[data-pages]',
-  '[data-testid="tab-bar"]',
-  '[data-testid="island-start"]',
   '[data-testid="island-end"]',
 ]
 

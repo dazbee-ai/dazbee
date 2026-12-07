@@ -149,7 +149,7 @@ export function AloneInviteCard({ workspaceId, viewerInitials }: { workspaceId: 
     <section
       aria-labelledby="alone-invite-title"
       data-testid="members-alone"
-      className="flex flex-col items-center gap-7 rounded-[1.25rem] border border-line bg-card p-6 sm:flex-row"
+      className="flex flex-row items-center gap-7 rounded-[1.25rem] border border-line bg-card p-6"
     >
       <AloneIllustration initials={viewerInitials} />
       <div className="min-w-0 flex-1">

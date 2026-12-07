@@ -17,15 +17,13 @@ import { Tick } from '@/components/ui/tick.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
-import { usePhone } from '@/lib/phone.ts'
 
 /**
- * The frames list: its rows as tall as a menu's (MENU_ITEM), 44 px on a phone for a finger, and as
- * tall as eight and a half of them, five and a half on a phone, so the part of the next row at the
- * bottom edge shows that it scrolls.
+ * The frames list: its rows as tall as a menu's (MENU_ITEM), and as tall as eight and a half of
+ * them, so the part of the next row at the bottom edge shows that it scrolls.
  */
 const FRAMES_LIST =
-  '-mx-1 flex max-h-[calc(var(--frame-row)*8.5)] flex-col overflow-y-auto px-1 [--frame-row:calc(var(--spacing)*9)] max-sm:max-h-[calc(var(--frame-row)*5.5)] max-sm:[--frame-row:44px]'
+  '-mx-1 flex max-h-[calc(var(--frame-row)*8.5)] flex-col overflow-y-auto px-1 [--frame-row:calc(var(--spacing)*9)]'
 
 /**
  * A frame's row, its tick in a hidden checkbox: as tall as the list says (FRAMES_LIST), lit under the
@@ -101,9 +99,8 @@ export function ExportFrameList({
 }) {
   const t = useMessages()
   const lightsFrame = useLitFrame(editor)
-  // On a phone the list's bar stays shown, as no pointer hovers to bring it up.
   const list = useRef<HTMLDivElement>(null)
-  const listRef = useOverlayScroll(list, { shown: usePhone() })
+  const listRef = useOverlayScroll(list)
   const frameIds = groups.flatMap((group) => group.frames.map(([frameId]) => frameId))
   const tickedCount = frameIds.filter(isTicked).length
   return frameIds.length === 0 ? (

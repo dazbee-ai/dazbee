@@ -122,7 +122,7 @@ function FindReplace({ editor }: { editor: Editor }) {
       data-panel="findReplace"
       className={cn(
         POPOVER,
-        'absolute end-4 top-16 z-30 flex w-[21.25rem] max-w-[calc(100vw-2rem)] flex-col gap-2.5 p-4 max-sm:inset-x-2 max-sm:w-auto',
+        'absolute end-4 top-16 z-30 flex w-[21.25rem] max-w-[calc(100vw-2rem)] flex-col gap-2.5 p-4',
       )}
     >
       <div className="flex items-center justify-between gap-2">

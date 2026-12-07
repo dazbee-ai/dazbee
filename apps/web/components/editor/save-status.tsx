@@ -94,7 +94,7 @@ export function SaveStatus({
       data-opens="versions"
       data-testid="versions-button"
       disabled={!fitted}
-      onClick={() => toggleFlyout('versions', false)}
+      onClick={() => toggleFlyout('versions')}
       className={cn(
         '-mx-1.5 flex shrink-0 cursor-pointer items-center rounded-full px-1.5 transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed aria-expanded:bg-hover disabled:cursor-default disabled:hover:bg-transparent',
         FOCUS_RING,

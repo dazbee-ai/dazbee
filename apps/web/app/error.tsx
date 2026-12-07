@@ -12,7 +12,7 @@ export default function PageError({ retry }: { error: unknown; retry: () => void
   const words = useMessages().pages.error
   return (
     <main className="studio-hero-bg relative grid min-h-dvh place-items-center px-6 pb-20 text-text">
-      <div className="absolute start-6 top-6 flex items-center gap-2.5 text-[1.125rem] font-bold tracking-[-0.02em] sm:start-10 sm:top-9">
+      <div className="absolute start-10 top-9 flex items-center gap-2.5 text-[1.125rem] font-bold tracking-[-0.02em]">
         <DazbeeMark size={18} />
         <span>{WORDMARK}</span>
       </div>

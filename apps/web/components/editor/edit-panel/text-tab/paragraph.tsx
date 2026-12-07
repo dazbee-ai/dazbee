@@ -47,7 +47,7 @@ export function TextAlignRow({ target }: { target: Target }) {
   const value = <T extends string>(key: string, unset: T) => shared(target.props.map((pr) => (pr[key] ?? unset) as T))
   const curved = anyCurved(target.props)
   return (
-    <div className="grid grid-cols-[minmax(0,4fr)_minmax(0,3fr)] gap-2 [&>*]:min-w-0 max-sm:[&_[role=radio]]:h-[44px] max-sm:[&_[role=radio]]:min-w-[44px]">
+    <div className="grid grid-cols-[minmax(0,4fr)_minmax(0,3fr)] gap-2 [&>*]:min-w-0">
       <Segments
         name={rows.align}
         testId="text-align"

@@ -12,7 +12,7 @@ import { CaretDownIcon, CheckIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
 
 import { GreyedButton } from './greyed.tsx'
-import { POPOVER, TOUCH_FIELD, TOUCH_ROW } from './looks.ts'
+import { POPOVER, TOUCH_FIELD } from './looks.ts'
 import { useOverlayScroll } from './overlay-scroll.ts'
 
 export interface SelectOption {
@@ -64,7 +64,7 @@ export function Select({
   why?: string | null
   /** The field shows its caret alone, the options named in the list only, as a number field's menu beside it. */
   caretOnly?: boolean
-  /** The field's size and look; it comes with a border, the label and a caret, and is 44 px tall on a phone or a touch screen. */
+  /** The field's size and look; it comes with a border, the label and a caret, and is 44 px tall on a touch screen. */
   className?: string
   testId?: string | undefined
 }) {
@@ -267,7 +267,6 @@ export function Select({
                 className={cn(
                   'flex cursor-pointer items-center gap-2.5 rounded-[0.5625rem] px-2.5 text-body text-text',
                   option.hint ? 'py-1.5' : 'h-8.5',
-                  TOUCH_ROW,
                   i === picked && 'bg-surface font-medium',
                   i === active && 'bg-hover lit',
                   option.disabled && 'cursor-default opacity-40',

@@ -159,7 +159,7 @@ export function CombineShapesSection({ target, design }: SectionProps) {
   const why = lockedWhy(target, design, t)
   return (
     <Part id="combine-shapes" title={t.editor.editPanel.sections.combineShapes} why={why}>
-      <div className="grid grid-cols-2 gap-1.5 max-sm:gap-[8px]">
+      <div className="grid grid-cols-2 gap-1.5">
         {COMBINE.map(({ action, icon }) => (
           <PanelAction
             key={action}

@@ -42,7 +42,7 @@ type Toggle = 'hide' | 'lock'
 type Slots = Record<Toggle, number>
 
 const DRAG_TYPE = 'application/x-dazbee-layer'
-/** A row's hide and lock toggles: their size and the gap between them; on a phone or a touch screen, a finger's. */
+/** A row's hide and lock toggles: their size and the gap between them; on a touch screen, a finger's. */
 const TOGGLE = { size: 22, gap: 2 }
 const ROOMY_TOGGLE = { size: 44, gap: 6 }
 /** A toggle's icon, centred in its button. */
@@ -86,7 +86,7 @@ export const LayerRow = memo(function LayerRow({
   hidden: boolean
   drop: Where | null
   picture: string | null
-  /** The rows' height on this screen; roomier on a phone or a touch screen, with targets a finger can hit. */
+  /** The rows' height on this screen; roomier on a touch screen, with targets a finger can hit. */
   pitch: number
   /** The screen is one a finger works without hover: both toggles always show. */
   touch: boolean

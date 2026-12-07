@@ -15,7 +15,7 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 /*
  * Pressed: under a mouse press (:active), or holding the mark a finger or pen press leaves on what it
- * holds (`data-pressed`, set by lib/press.ts), which phones don't reliably show as :active. As with
+ * holds (`data-pressed`, set by lib/press.ts), which touch screens don't reliably show as :active. As with
  * :active, an element is pressed while anything inside it is.
  */
 @custom-variant active (&:is(:active, [data-pressed], :has([data-pressed])));
@@ -304,22 +304,12 @@ body {
 }
 
 /*
- * A menu (`data-menu`, a menu's content) showing a row's short menu in its own place, as a phone
- * does (MenuSub in components/ui/menu.tsx): only that short menu shows, under its back row, and the rest of the menu hides,
+ * A menu (`data-menu`, a menu's content) showing a row's short menu in its own place, where there is
+ * no room beside it (MenuSub in components/ui/menu.tsx): only that short menu shows, under its back row, and the rest of the menu hides,
  * however deep in the menu the short menu sits.
  */
 [data-menu]:has([data-menu-in-place]) :not([data-menu-in-place], [data-menu-in-place] *, :has([data-menu-in-place])) {
   display: none;
-}
-
-/*
- * A menu shown as a phone's sheet (`data-menu-sheet`, a menu's content): along the screen's bottom edge,
- * 7 px in from it and from each side, wherever Radix placed it by its button or right-click.
- */
-[data-radix-popper-content-wrapper]:has(> [data-menu-sheet]) {
-  transform: none !important;
-  inset: auto 7px 7px !important;
-  min-width: 0 !important;
 }
 
 /*
@@ -619,14 +609,6 @@ body {
 /* Drawn in software, each frame of the drifting outline redraws the glass behind it, so it holds still too. */
 [data-render='software'] .blob {
   animation-play-state: paused;
-}
-
-/* While a phone picks a colour, the edit panel's sheet and the pop-ups over the stage are
-   hidden, never unmounted, so the stage under them can be picked from; they show again after. Their
-   scroll bars, which show themselves while they can scroll, are hidden with them. */
-[data-picking-colour] :is(#edit-panel, [data-radix-popper-content-wrapper]),
-[data-picking-colour] :is(#edit-panel, [data-radix-popper-content-wrapper]) .os-scrollbar {
-  visibility: hidden;
 }
 
 /* A see-through paint's swatch shows over a checkerboard, as design tools draw one. */

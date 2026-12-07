@@ -96,16 +96,8 @@ export function StageOverlays({
   )
 }
 
-/** The zoom at the dock's end, reading it from the store; on a phone (`inBar`) a chip of the tab bar. */
-export function Zoom({
-  editor,
-  store,
-  inBar,
-}: {
-  editor: Editor | null
-  store: ValueStore<number | null>
-  inBar: boolean
-}) {
+/** The zoom at the dock's end, reading it from the store. */
+export function Zoom({ editor, store }: { editor: Editor | null; store: ValueStore<number | null> }) {
   const zoom = useValue(store)
-  return <ZoomControl zoom={editor ? zoom : null} editor={editor} inBar={inBar} />
+  return <ZoomControl zoom={editor ? zoom : null} editor={editor} />
 }

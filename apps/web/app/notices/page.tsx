@@ -28,7 +28,7 @@ export default async function NoticesPage() {
   const words = (await getMessages()).pages.notices
   return (
     <main className="studio-hero-bg min-h-dvh text-text">
-      <div className="mx-auto flex w-full max-w-[52.5rem] flex-col px-6 pt-9 pb-16 sm:px-10">
+      <div className="mx-auto flex w-full max-w-[52.5rem] flex-col px-10 pt-9 pb-16">
         <Link
           href="/"
           aria-label={words.action}

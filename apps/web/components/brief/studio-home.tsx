@@ -42,7 +42,7 @@ export function StudioHome({
     <div ref={setHost} className="studio-hero-bg relative min-h-dvh w-full overflow-x-clip">
       <HomeRulers host={host} />
 
-      <div className="relative z-[5] mx-auto flex w-full flex-col px-5 pt-6 pb-12 sm:px-7 md:px-10 md:pt-9">
+      <div className="relative z-[5] mx-auto flex w-full flex-col px-7 pt-6 pb-12 md:px-10 md:pt-9">
         <div className="flex justify-end">
           <CreateScratchMenu workspaceId={workspaceId} brandId={brandId} startBlank={startBlank} />
         </div>

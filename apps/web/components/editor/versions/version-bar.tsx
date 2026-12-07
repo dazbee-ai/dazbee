@@ -192,7 +192,7 @@ function VersionBar({
         <span className="min-w-0 truncate text-[0.8125rem] font-medium text-text">
           {viewingWords(locale, version, words)}
         </span>
-        <span aria-hidden className="w-1 shrink-0 max-sm:hidden" />
+        <span aria-hidden className="w-1 shrink-0" />
         <Button
           variant="ghost"
           size="sm"

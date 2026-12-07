@@ -13,7 +13,7 @@ export default function ProjectsLoading() {
         <Skeleton className="h-9 w-24 rounded-full" />
         <Skeleton className="h-9 w-28 rounded-full" />
       </div>
-      <div className="mt-6 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3">
         {Array.from({ length: CARDS }, (_, index) => (
           <div key={index} className="flex flex-col gap-1.5">
             <Skeleton className="h-67.5 rounded-[0.875rem]" />

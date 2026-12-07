@@ -180,7 +180,7 @@ export function ProjectDesignsSection({
         ) : shown.length === 0 ? (
           <EmptyState art="find" title={h.noKind.title} line={h.noKind.line} />
         ) : (
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <ul className="grid grid-cols-3 gap-x-4 gap-y-5 md:grid-cols-4 lg:grid-cols-6">
             {shown.map((design) => (
               <li key={design.id}>
                 <ProjectTile
@@ -211,7 +211,7 @@ export function ProjectDesignsSection({
             </h2>
             <span className="text-ctl-sm text-muted">{p.drafts.moveSubtitle}</span>
           </div>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <ul className="grid grid-cols-3 gap-x-4 gap-y-5 md:grid-cols-4 lg:grid-cols-6">
             {drafts.map((draft) => (
               <li key={draft.id} className="flex flex-col gap-2">
                 <ProjectTile

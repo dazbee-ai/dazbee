@@ -7,16 +7,16 @@ import { composingKey, inField, isStageField } from '@dazbee/editor/dom-input'
 
 import { toggleFlyout } from './edit-store.ts'
 
-/** Opens or closes Assets on its key; `phone` as the flyout's button takes it. */
-export function useAssetsKey(phone: boolean) {
+/** Opens or closes Assets on its key. */
+export function useAssetsKey() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat || composingKey(e) || shortcutFor(e) !== 'assets') return
       if (inField(e.target) || isStageField(e.target) || document.querySelector('dialog[open]')) return
       e.preventDefault()
-      toggleFlyout('assets', phone)
+      toggleFlyout('assets')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [phone])
+  }, [])
 }

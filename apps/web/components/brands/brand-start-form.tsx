@@ -73,7 +73,7 @@ export function BrandStartForm({
           </span>
         </p>
         <h1
-          className="text-center text-[2rem] leading-[1.15] font-medium tracking-[-0.035em] text-balance sm:text-[2.5rem] sm:leading-[2.875rem]"
+          className="text-center text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-balance"
           style={{ fontStretch: '96%' }}
         >
           {titleBefore}

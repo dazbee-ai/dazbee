@@ -83,15 +83,11 @@ export function OpeningHeaderActions() {
       <span className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-bg text-text">
         <CameraIcon size={17} />
       </span>
-      <Button
-        variant="outline"
-        tabIndex={-1}
-        className="h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:size-[34px] max-sm:px-0"
-      >
+      <Button variant="outline" tabIndex={-1} className="h-10 ps-3.5 pe-4.5 text-[0.8125rem]">
         <ShareFatIcon size={18} className="rtl:-scale-x-100" />
-        <span className="max-sm:sr-only">{t.editor.share.open}</span>
+        <span>{t.editor.share.open}</span>
       </Button>
-      <Button variant="primary" tabIndex={-1} className="h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:hidden">
+      <Button variant="primary" tabIndex={-1} className="h-10 ps-3.5 pe-4.5 text-[0.8125rem]">
         <DownloadSimpleIcon size={18} />
         <span>{t.editor.exports.open}</span>
       </Button>

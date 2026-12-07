@@ -224,7 +224,7 @@ export function ProjectsGrid({
           className="mt-6"
         />
       ) : (
-        <ul data-testid="projects-grid" className="mt-6 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul data-testid="projects-grid" className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3">
           {visible.map((project) => (
             <li key={project.id}>
               <ProjectCard

@@ -158,7 +158,7 @@ export function HomeRecents({
           <EmptyState art="pictures" title={r.emptyFilter} line={r.emptyFilterLine} />
         )
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+        <ul className="grid grid-cols-3 gap-x-4 gap-y-5 md:grid-cols-4 xl:grid-cols-6">
           {shown.map((entry) => (
             <li key={`${entry.kind}-${entry.item.id}`}>
               {entry.kind === 'board' ? (

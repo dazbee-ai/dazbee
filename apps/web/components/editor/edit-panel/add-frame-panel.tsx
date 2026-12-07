@@ -203,7 +203,7 @@ function OwnSize({ start, onAdd }: { start: Size; onAdd: (size: Size) => void })
   const issueLines = useRef<HTMLDivElement>(null)
   const said = issues.map(({ side, issue }) => `${side} ${issue}`).join()
   // The lines saying why come into view as they show, past the body's padding and its faded edge:
-  // on a phone the sheet may end at the fields.
+  // the sheet may end at the fields.
   useEffect(() => {
     if (said) issueLines.current?.scrollIntoView({ block: 'nearest' })
   }, [said])

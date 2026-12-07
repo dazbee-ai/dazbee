@@ -655,8 +655,6 @@ export const en = {
     noMatch: { title: 'Nothing matches “{query}”', line: 'Try a shorter word.' },
     brandEmpty: 'This brand’s colours, fonts and logos will show here.',
     tools: 'Tools',
-    /** The phone's tool button, naming the tool in use; it opens the tools above the tab bar. */
-    toolInUse: 'Tools: {tool}',
     /** Each action of the shortcut table by its name, for every menu, tooltip and the shortcuts list. */
     actions: {
       undo: 'Undo',
@@ -944,7 +942,7 @@ export const en = {
       pickingTouch: 'Drag to a colour and lift to pick.',
       picked: 'Picked {hex}',
       cancelled: 'Cancelled',
-      /** The picking notice's action, which stops picking where no Esc is, on a phone. */
+      /** The picking notice's action, which stops picking where no Esc is, on a touch screen. */
       cancel: 'Cancel',
     },
     /** What an SVG file had that no layer shows, for the notice after placing it. */
@@ -1012,7 +1010,7 @@ export const en = {
       /** The header's lock while the layer is locked: the name of the button that unlocks it, and what a tab that may only view sees. */
       unlock: 'Unlock',
       locked: 'Locked',
-      /** The sheet's handle, on a phone or a tablet, named for what a press on it does at each height; it drags too. */
+      /** The sheet's handle, named for what a press on it does at each height; it drags too. */
       showAll: 'Show all of the panel',
       showLess: 'Show less of the panel',
     },
@@ -1215,8 +1213,6 @@ export const en = {
       title: 'Pages',
       button: 'Pages {n}/{total}',
       buttonLabel: 'Pages: page {n} of {total}',
-      /** Pages as the phone's tab bar shows it, after its icon. */
-      count: '{n}/{total}',
       more: 'More for {name}',
       add: 'Add page',
       numbered: '{n}. {name}',
@@ -2144,7 +2140,7 @@ export const en = {
     light: 'Light',
     dark: 'Dark',
   },
-  /** What every menu shows: the back row of a menu shown in its menu's place on a phone, naming the row it opened from. */
+  /** What every menu shows: the back row of a menu shown in its menu's place, naming the row it opened from. */
   menu: { backFrom: 'Back from {menu}' },
   language: { label: 'Language' },
   account: { open: 'Your account', settings: 'Settings', settingsOf: 'Settings · {brand}' },

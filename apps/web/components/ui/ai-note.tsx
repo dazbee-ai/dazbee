@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
 import { XIcon } from './icons.tsx'
-import { FOCUS_RING, TOUCH_SQUARE } from './looks.ts'
+import { FOCUS_RING } from './looks.ts'
 
 export function AiNote({
   openDesignId,
@@ -118,7 +118,6 @@ export function AiNote({
               onClick={() => closeNotes((n) => n.jobId === note.jobId)}
               className={cn(
                 'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted hover:bg-hover hover:text-text',
-                TOUCH_SQUARE,
                 FOCUS_RING,
               )}
             >

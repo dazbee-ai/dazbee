@@ -1,9 +1,8 @@
 'use client'
 
-// The editor's rail on a tablet or desktop, as mocks/06-editor draws it: the Dazbee mark, the brand's tile, one button
-// for each panel of the left panel (Layers, Assets, Brand, Pages and Versions), lit while its panel is open, and the
-// account at the foot. Each button opens its panel, or closes it when it is the one open. On a phone the tab bar
-// holds these buttons instead.
+// The editor's rail, as mocks/06-editor draws it: the Dazbee mark, the brand's tile, one button for each panel of the
+// left panel (Layers, Assets, Brand, Pages and Versions), lit while its panel is open, and the account at the foot.
+// Each button opens its panel, or closes it when it is the one open.
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
@@ -55,7 +54,7 @@ export function EditorRail({
     <nav
       aria-label={t.editor.tools}
       data-testid="editor-rail"
-      className="z-20 flex h-full w-21 shrink-0 flex-col items-center gap-1 border-e border-side-edge bg-side py-3.5 text-text max-sm:hidden"
+      className="z-20 flex h-full w-21 shrink-0 flex-col items-center gap-1 border-e border-side-edge bg-side py-3.5 text-text"
     >
       <Link
         href={homeHref}
@@ -88,7 +87,7 @@ export function EditorRail({
               aria-controls="editor-flyout"
               data-panel={id}
               data-testid={`rail-${id}`}
-              onClick={() => toggleFlyout(id, false)}
+              onClick={() => toggleFlyout(id)}
               className={cn(
                 'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[0.875rem]',
                 active ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted',

@@ -27,9 +27,6 @@ const SELECT_TOOLS: { id: SelectTool; icon: Icon; action: 'toolSelect' | 'toolHa
 const toolOf = (tool: SelectTool) =>
   SELECT_TOOLS.find((t) => t.id === tool) ?? (SELECT_TOOLS[0] as (typeof SELECT_TOOLS)[number])
 
-/** The icon of the tool the Select button picks, as its dock button shows it. */
-export const selectToolIcon = (tool: SelectTool): Icon => toolOf(tool).icon
-
 export function SelectTools({
   active,
   tool,

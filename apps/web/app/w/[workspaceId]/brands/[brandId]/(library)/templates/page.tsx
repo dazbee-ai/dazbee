@@ -311,7 +311,7 @@ function TemplatesEmpty({
         }
       />
       {changes && (
-        <div className="mt-6 flex items-center gap-6 max-sm:flex-col max-sm:items-start">
+        <div className="mt-6 flex items-center gap-6">
           <span className="w-30 text-tiny text-muted">{e.where}</span>
           <div aria-hidden className="flex w-62.5 flex-col rounded-[0.875rem] border border-line bg-card p-2">
             {rows.map(({ icon: Icon, label, on }) => (

@@ -63,8 +63,8 @@ export default async function ConnectAgentPage({ searchParams }: { searchParams:
 /** The Studio canvas around the request card, following the active theme with the wordmark at top-start. */
 function Page({ children }: { children: ReactNode }) {
   return (
-    <main className="studio-hero-bg relative grid min-h-dvh place-items-center px-4 py-16 text-text sm:px-6">
-      <div className="absolute start-6 top-6 flex items-center gap-2.5 text-[1.125rem] font-bold tracking-[-0.02em] sm:start-10 sm:top-9">
+    <main className="studio-hero-bg relative grid min-h-dvh place-items-center px-6 py-16 text-text">
+      <div className="absolute start-10 top-9 flex items-center gap-2.5 text-[1.125rem] font-bold tracking-[-0.02em]">
         <DazbeeMark size={18} />
         <span>{WORDMARK}</span>
       </div>

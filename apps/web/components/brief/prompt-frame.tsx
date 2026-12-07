@@ -153,7 +153,7 @@ export function PromptFrame({
     <section aria-labelledby="studio-home-title" className="relative z-10 flex flex-col items-center">
       <h1
         id="studio-home-title"
-        className="mx-auto max-w-4xl text-center font-display text-[1.75rem] leading-[1.15] font-medium tracking-[-0.035em] text-text [font-stretch:96%] sm:text-[2.5rem] sm:leading-[2.875rem]"
+        className="mx-auto max-w-4xl text-center font-display text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-text [font-stretch:96%]"
       >
         <span>{titleBefore}</span>
         <span className="inline-block whitespace-nowrap">
@@ -161,7 +161,7 @@ export function PromptFrame({
             <span>{brandName}</span>
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-[calc(100%+1px)] hidden h-2.25 border-x border-accent opacity-35 sm:block"
+              className="pointer-events-none absolute inset-x-0 top-[calc(100%+1px)] h-2.25 border-x border-accent opacity-35"
             >
               <span className="absolute inset-x-0 top-1 border-t border-accent" />
               <span className="absolute start-1/2 top-2.5 -translate-x-1/2 rounded-[0.1875rem] bg-accent-solid px-1.5 py-0.25 font-mono text-[0.625rem] leading-[0.875rem] font-normal tracking-normal text-on-accent [font-stretch:100%] rtl:translate-x-1/2">
@@ -248,7 +248,7 @@ export function PromptFrame({
             aria-hidden
           />
 
-          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+          <div className="flex flex-nowrap items-center gap-2">
             <HomeAttachMenu
               workspaceId={workspaceId}
               brandId={brandId}

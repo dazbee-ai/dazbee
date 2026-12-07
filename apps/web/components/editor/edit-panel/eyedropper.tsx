@@ -5,9 +5,6 @@
 // selection's Style or the picked frame's Background and starts the eyedropper of its colour's "In
 // this design" row; and what is said as picking starts (the stage's notice, which is a live region)
 // and ends (a live region of its own).
-// On a phone the panel or pop-up it sits in is hidden while it picks, never unmounted, so the stage
-// under it can be picked from; the notice's Cancel stops it there, and once it ends it takes the
-// focus back, so Esc closes the pop-up it is in.
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { type Editor, shortcutFor } from '@dazbee/editor'
@@ -18,19 +15,14 @@ import { overPanel, pickSwitcherTab, setOpen } from '@/components/editor/edit-st
 import { ICON_BUTTON, PANEL_SWATCH, SWATCH_FACE, SWATCH_TARGET } from '@/components/editor/styles.ts'
 import { EyedropperIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
-import { hideSheets } from '@/components/ui/sheet-top.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
-import { usePhone } from '@/lib/phone.ts'
 
 import { factsOf, kindOf, targetOf } from './target.ts'
 
 /** What was last said about picking: its start, or its end. */
 type Said = { text: string; start: boolean }
-
-/** The attribute on the page's root that hides, on a phone, the panel and pop-ups over the stage while a colour is picked. */
-const HIDES_POPUPS = 'data-picking-colour'
 
 /**
  * An ask that the rows showing in the frame it was made in hear, every one of them, and no row
@@ -60,8 +52,6 @@ const askedByKey = frameAsk((then) => requestAnimationFrame(then))
 let hearer: ((said: Said) => void) | null = null
 /** The row's eyedropper, told when Shift+I asks while it is there. */
 let keyListener: (() => void) | null = null
-/** How many eyedroppers hide the pop-ups now: one ending as another starts leaves them hidden. */
-let hiders = 0
 
 /**
  * The eyedropper: picks a colour from the design and gives `onPick` its `#RRGGBB`, as typing that hex
@@ -85,8 +75,6 @@ export function EyedropperButton({
 }) {
   const t = useMessages().editor.eyedropper
   const [on, setOn] = useState(false)
-  const phone = usePhone()
-  const button = useRef<HTMLButtonElement>(null)
   const picks = useRef(onPick)
   const words = useRef(t)
   const picking = useRef(false)
@@ -135,21 +123,9 @@ export function EyedropperButton({
       if (keyListener === asked) keyListener = null
     }
   }, [fromKey, start])
-  // On a phone the panel or pop-up it sits in stands over the stage: it is hidden while it picks. The
-  // tap that picks ends with no click (the editor cancels its touchend), so it shows again at once.
-  useEffect(() => {
-    if (!on || !phone) return
-    hidePopUps()
-    return () => {
-      showPopUps()
-      // Hidden, it let the focus go to the page: it takes it back, so Esc closes the pop-up it is in.
-      if (document.activeElement === document.body) button.current?.focus({ preventScroll: true })
-    }
-  }, [on, phone])
   const label = name ? format(t.pickFor, { name }) : t.pick
   return (
     <button
-      ref={button}
       type="button"
       aria-label={label}
       title={label}
@@ -279,19 +255,4 @@ export function EyedropperChrome({
       {ended}
     </p>
   )
-}
-
-/** Hides the panel and pop-ups over a phone's stage while a colour is picked, and their sheets with them. */
-function hidePopUps() {
-  hiders += 1
-  document.documentElement.setAttribute(HIDES_POPUPS, '')
-  hideSheets(true)
-}
-
-/** Shows the panel and pop-ups again once picking has ended, unless another eyedropper picks now. */
-function showPopUps() {
-  hiders -= 1
-  if (hiders > 0) return
-  document.documentElement.removeAttribute(HIDES_POPUPS)
-  hideSheets(false)
 }

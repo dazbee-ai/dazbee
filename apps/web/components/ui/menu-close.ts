@@ -1,9 +1,9 @@
 'use client'
 
-// How a pop-up opened from its own button closes, as Share's forms, the account menu and the phone's
-// tool tray do: on Esc or a press outside it and its button. While it is open it stands over the
-// edit panel and the stage's selection, so Esc closes it before them, and closes the menu opened
-// last before one opened earlier; a pop-up opened over it, with the focus in it, closes before it.
+// How a pop-up opened from its own button closes, as Share's forms and the account menu do: on Esc
+// or a press outside it and its button. While it is open it stands over the edit panel and the
+// stage's selection, so Esc closes it before them, and closes the menu opened last before one opened
+// earlier; a pop-up opened over it, with the focus in it, closes before it.
 import { useEffect, useEffectEvent, useRef } from 'react'
 
 import { composingKey, stageHasKeys } from '@dazbee/editor/dom-input'
@@ -21,9 +21,8 @@ const shown: object[] = []
 
 /**
  * Closes a menu on Esc or a press outside `box`, which holds the menu, and its `button`, which `box`
- * holds too unless the button sits elsewhere, as the tool tray's sits in the tab bar. A press in a
- * pop-up drawn over the page, such as a menu opened from inside it, or in a dialog opened over the
- * menu, is no press outside. Esc is the menu's before anything under it, unless a pop-up or a dialog
+ * holds too unless the button sits elsewhere. A press in a pop-up drawn over the page, such as a
+ * menu opened from inside it, or in a dialog opened over the menu, is no press outside. Esc is the menu's before anything under it, unless a pop-up or a dialog
  * with the focus in it, or a list open in the menu, as a select's, takes it to close first; it gives
  * the focus back to the button when it was in the menu, or nowhere. `overPanelMark` goes on `box`,
  * marking it as standing over the panel while the menu is open.
@@ -66,8 +65,8 @@ export function useMenuClose(open: boolean, close: () => void) {
 }
 
 /**
- * Whether an element is in a dialog opened over a menu, such as Quick actions opened from the tool
- * tray: the dialog takes its own Esc and presses, its backdrop's too, and the menu stays open under it.
+ * Whether an element is in a dialog opened over a menu: the dialog takes its own Esc and presses, its
+ * backdrop's too, and the menu stays open under it.
  */
 function inDialogOver(at: Element | null, box: Element | null) {
   const dialog = at?.closest('dialog[open]')

@@ -40,7 +40,7 @@ export function AdminShell({
 }) {
   return (
     <div className="studio-hero-bg min-h-dvh text-text">
-      <main className="mx-auto flex w-full max-w-[72.5rem] flex-col px-6 pt-9 pb-16 sm:px-10">
+      <main className="mx-auto flex w-full max-w-[72.5rem] flex-col px-10 pt-9 pb-16">
         <div className="mb-5 flex items-center gap-2.5 text-[1.0625rem] font-semibold tracking-[-0.02em]">
           <DazbeeMark size={18} />
           <span>{WORDMARK}</span>

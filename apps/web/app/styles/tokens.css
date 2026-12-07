@@ -290,9 +290,7 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --chrome-fast: 160ms;
   --chrome: 200ms;
-  /* On a phone, how far up from the stage's bottom what opens above the tab bar rests: the tool tray, a flyout, Pages. */
-  --above-tab-bar: 5rem;
-  /* Off a phone, how far up from the stage's bottom what rests above the tool dock starts: a flyout's
+  /* How far up from the stage's bottom what rests above the tool dock starts: a flyout's
      end, and on a tablet the zoom pill and Pages. */
   --above-dock: 4.75rem;
   /* On a tablet, how far up what rests above the zoom pill and Pages starts: the edit panel's sheet, the version bar and a

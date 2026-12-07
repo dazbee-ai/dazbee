@@ -38,9 +38,6 @@ const SHAPES: { id: ShapeMenuTool; icon: Icon; action?: ShortcutAction }[] = [
 /** The shape the shape tool draws, as the menu lists it; the first for one it doesn't. */
 const shapeOf = (shape: ShapeMenuTool) => SHAPES.find((s) => s.id === shape) ?? (SHAPES[0] as (typeof SHAPES)[number])
 
-/** The icon of the shape the shape tool draws, as its dock button shows it. */
-export const shapeIcon = (shape: ShapeMenuTool): Icon => shapeOf(shape).icon
-
 export function ShapeTools({
   active,
   shape,

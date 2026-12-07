@@ -34,7 +34,7 @@ export interface RowApi {
 /** A row's height in pixels: every row is the same, which is what lets only the rows in view render. */
 export const LAYER_ROW = 30
 /**
- * A row's height on a phone or a touch screen: a pill 50 px tall holding 44 px targets, 8 px from
+ * A row's height on a touch screen: a pill 50 px tall holding 44 px targets, 8 px from
  * the next row's.
  */
 export const ROOMY_ROW = 52
@@ -44,7 +44,7 @@ export const INDENT = 14
 export const ROW_INSET = 0
 /** A row's start padding before its depth's indent. */
 export const ROW_PAD = 6
-/** A row's caret, as drawn, and its tap area on a phone or a touch screen. */
+/** A row's caret, as drawn, and its tap area on a touch screen. */
 export const CARET = 14
 export const CARET_TAP = 44
 /** The gap between a row's caret, picture, name and end. */
@@ -58,9 +58,7 @@ export const ROW_LOOK =
 export const ROW_SELECTED = 'bg-accent-soft text-text lit'
 /** A row's end label in mono, at the row's end: Mask, a box's kind, "only here"; and the stepper's frame size. */
 export const ROW_LABEL = 'shrink-0 font-mono text-caption text-subtle'
-/** The screens whose rows are roomy: a phone's, and any a finger works without hover. */
-const ROOMY_SCREENS = '(max-width: 639px), (hover: none)'
-/** The screens a finger works without hover. */
+/** The screens a finger works without hover, whose rows are roomy. */
 const TOUCH_SCREENS = '(hover: none)'
 
 /** Where a row sits: its place in the list and its start padded by its depth, 2 px apart so each selected row reads as its own pill. */
@@ -111,9 +109,9 @@ export function rowHandlers(api: RowApi, row: Row, i: number) {
   }
 }
 
-/** The rows' height on this screen: ROOMY_ROW on a phone or a touch screen, else LAYER_ROW. */
+/** The rows' height on this screen: ROOMY_ROW on a touch screen, else LAYER_ROW. */
 export function useRowPitch() {
-  return useMatches(ROOMY_SCREENS) ? ROOMY_ROW : LAYER_ROW
+  return useMatches(TOUCH_SCREENS) ? ROOMY_ROW : LAYER_ROW
 }
 
 /** Whether this screen is one a finger works without hover. */
@@ -166,11 +164,11 @@ export function RowCaret({
       // Above the picture, so a tap where its tap area overlaps the picture opens or closes the row.
       className="relative z-[1] grid shrink-0 cursor-pointer place-items-center rounded-row text-muted hover:text-text"
     >
-      {/* On a phone or a touch screen, a tap area a finger can hit, centred on the caret as drawn. */}
+      {/* On a touch screen, a tap area a finger can hit, centred on the caret as drawn. */}
       <span
         aria-hidden
         data-testid="caret-tap"
-        className="absolute hidden max-sm:block [@media(hover:none)]:block"
+        className="absolute hidden [@media(hover:none)]:block"
         style={{ inset: (CARET - CARET_TAP) / 2 }}
       />
       <CaretRightIcon

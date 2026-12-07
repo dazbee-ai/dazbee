@@ -413,10 +413,7 @@ export function AssetBrowser({
             {fetched === null && !loadFailed && (
               <div
                 aria-busy
-                className={cn(
-                  'grid gap-3',
-                  isPage ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5' : 'grid-cols-2 gap-2',
-                )}
+                className={cn('grid gap-3', isPage ? 'grid-cols-3 md:grid-cols-4 lg:grid-cols-5' : 'grid-cols-2 gap-2')}
               >
                 {Array.from({ length: isPage ? 5 : 4 }, (_, i) => (
                   <Skeleton key={i} className="aspect-square rounded-lg" />
@@ -467,7 +464,7 @@ export function AssetBrowser({
             )}
 
             {filtered && filtered.length > 0 && isPage && (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div className="grid grid-cols-3 gap-3 md:grid-cols-4 lg:grid-cols-5">
                 {filtered.map((asset) => (
                   <AssetBrowserTile key={asset.id} {...tileProps(asset, true)} />
                 ))}

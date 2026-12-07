@@ -102,7 +102,7 @@ export function PanelPart({
   const shell = inInspector && !nested ? INSPECTOR_SECTION : PANEL_PART
   return (
     <section aria-labelledby={`${id}-title`} className={cn(shell, className)} data-testid={id}>
-      {/* As tall as its heading, or as its action where that is taller, as on a phone. */}
+      {/* As tall as its heading, or as its action where that is taller. */}
       <div className="flex min-h-6 items-center gap-2">
         <PanelTitle id={`${id}-title`} className="min-w-0 flex-1 truncate">
           {title}
@@ -255,7 +255,7 @@ export function Segments<T extends string>({
   offChoices?: readonly T[] | undefined
   onSet: (to: T) => void
 }) {
-  const look = cn(SEGMENT, icons && 'flex h-auto flex-col items-center gap-1 py-2 max-sm:h-auto')
+  const look = cn(SEGMENT, icons && 'flex h-auto flex-col items-center gap-1 py-2')
   const face = (option: T) =>
     icons ? (
       <>

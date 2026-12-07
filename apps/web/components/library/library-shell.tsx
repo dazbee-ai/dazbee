@@ -20,9 +20,7 @@ import { WorkspaceTopBar } from './workspace-top-bar.tsx'
 export function LibraryShell({ children }: { children: ReactNode }) {
   return (
     <div className="studio-hero-bg w-full flex-1">
-      <main className="mx-auto w-full min-w-0 max-w-360 px-5 pt-7 pb-12 sm:px-8 md:px-10 md:pt-9 md:pb-12">
-        {children}
-      </main>
+      <main className="mx-auto w-full min-w-0 max-w-360 px-8 pt-7 pb-12 md:px-10 md:pt-9 md:pb-12">{children}</main>
     </div>
   )
 }

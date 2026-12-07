@@ -3,16 +3,15 @@
 // The zoom at the tool dock's end, as a percent in mono.
 // The zoom opens a menu with every zoom and how the stage is shown: rulers, snapping and which platform's
 // safe zones, if any. The same zooms are on Ctrl/Cmd+=, Ctrl/Cmd+-, Shift+1, Shift+2 and Ctrl/Cmd+0, the
-// rulers on Shift+R. On a phone the zoom alone is a chip of the tab bar, opening the same menu.
+// rulers on Shift+R.
 import { useEffect, useMemo, useState } from 'react'
 
 import { type Editor, zoomPercent } from '@dazbee/editor'
 import { ALL_PLATFORMS, SAFE_ZONES, type SafeZoneChoice } from '@dazbee/schema'
 
-import { SWITCH, TAB_BAR_CHIP } from '@/components/editor/styles.ts'
+import { SWITCH } from '@/components/editor/styles.ts'
 import { CheckIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuCheck, MenuDivider, MenuItem, MenuRadio, MenuRadios, MenuSub } from '@/components/ui/menu.tsx'
-import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { keyOf } from '@/lib/shortcut-keys.ts'
 
@@ -41,16 +40,8 @@ function useView(editor: Editor | null) {
   return view
 }
 
-/** The zoom at the dock's end, or on a phone (`inBar`) the zoom chip of the tab bar. */
-export function ZoomControl({
-  zoom,
-  editor,
-  inBar = false,
-}: {
-  zoom: number | null
-  editor: Editor | null
-  inBar?: boolean
-}) {
+/** The zoom at the dock's end. */
+export function ZoomControl({ zoom, editor }: { zoom: number | null; editor: Editor | null }) {
   const t = useMessages()
   const locale = useLocale()
   const percent = useMemo(() => new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }), [locale])
@@ -77,72 +68,66 @@ export function ZoomControl({
   ]
   const safeZoneValue = view.safeZones ?? SAFE_ZONES_OFF
   const safeZoneLabel = safeZones.find((row) => row.value === safeZoneValue)?.label ?? t.editor.view.safeZonesOff
-  // The zoom, opening the menu of zooms and views.
-  const menu = (className: string) => (
-    <Menu
-      trigger={
-        <button type="button" aria-label={t.editor.zoomMenu} disabled={off} data-testid="zoom" className={className}>
-          {/* The editor's whole percent, which zooming in and out steps from. */}
-          {zoom === null ? '' : percent.format(zoomPercent(zoom) / 100)}
-        </button>
-      }
-      tooltip={t.editor.zoomMenu}
-      open={open}
-      onOpenChange={setOpen}
-      label={t.editor.zoomMenu}
-      testId="zoom-menu"
-      place={{ side: 'top', align: 'end', sideOffset: 10, collisionPadding: 12 }}
-      className="w-62.5"
-    >
-      {zooms.map((z) => (
-        <MenuItem key={z.label} label={z.label} keys={z.key} onSelect={z.run} />
-      ))}
-      <MenuDivider />
-      {toggles.map((toggle) => (
-        <MenuCheck
-          key={toggle.label}
-          label={toggle.label}
-          checked={toggle.on}
-          onCheckedChange={toggle.flip}
-          mark={<span aria-hidden className={SWITCH} />}
-        />
-      ))}
-      <MenuSub label={t.editor.view.safeZones} value={safeZoneLabel} testId="safe-zones">
-        <MenuRadios
-          value={safeZoneValue}
-          label={t.editor.view.safeZones}
-          onValueChange={(value) => editor?.setSafeZones(safeZones.find((row) => row.value === value)?.choice ?? null)}
-        >
-          {safeZones.map((choice) => (
-            <MenuRadio
-              key={choice.value}
-              value={choice.value}
-              label={choice.label}
-              stayOpen
-              data-safe-zones={choice.value}
-            >
-              {choice.label}
-              <CheckIcon size={14} aria-hidden className="invisible shrink-0 group-aria-checked:visible" />
-            </MenuRadio>
-          ))}
-        </MenuRadios>
-      </MenuSub>
-    </Menu>
-  )
-  if (inBar)
-    return (
-      <>
-        {/* As wide as 100%, so the bar stays put as the zoom changes. */}
-        {menu(cn(TAB_BAR_CHIP, 'min-w-[3.5rem]'))}
-        {/* A phone has no keyboard, so the bar leaves out the list of its shortcuts; ? still opens it. */}
-        <ShortcutsButton className="hidden" />
-      </>
-    )
   return (
     <span data-zoom className="contents">
-      {menu(
-        'flex h-10 min-w-14 cursor-pointer items-center justify-center rounded-full px-3 font-mono text-[0.75rem] text-text tabular-nums transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover active:bg-pressed disabled:cursor-default disabled:opacity-40',
-      )}
+      {/* The zoom, opening the menu of zooms and views. */}
+      <Menu
+        trigger={
+          <button
+            type="button"
+            aria-label={t.editor.zoomMenu}
+            disabled={off}
+            data-testid="zoom"
+            className="flex h-10 min-w-14 cursor-pointer items-center justify-center rounded-full px-3 font-mono text-[0.75rem] text-text tabular-nums transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover active:bg-pressed disabled:cursor-default disabled:opacity-40"
+          >
+            {/* The editor's whole percent, which zooming in and out steps from. */}
+            {zoom === null ? '' : percent.format(zoomPercent(zoom) / 100)}
+          </button>
+        }
+        tooltip={t.editor.zoomMenu}
+        open={open}
+        onOpenChange={setOpen}
+        label={t.editor.zoomMenu}
+        testId="zoom-menu"
+        place={{ side: 'top', align: 'end', sideOffset: 10, collisionPadding: 12 }}
+        className="w-62.5"
+      >
+        {zooms.map((z) => (
+          <MenuItem key={z.label} label={z.label} keys={z.key} onSelect={z.run} />
+        ))}
+        <MenuDivider />
+        {toggles.map((toggle) => (
+          <MenuCheck
+            key={toggle.label}
+            label={toggle.label}
+            checked={toggle.on}
+            onCheckedChange={toggle.flip}
+            mark={<span aria-hidden className={SWITCH} />}
+          />
+        ))}
+        <MenuSub label={t.editor.view.safeZones} value={safeZoneLabel} testId="safe-zones">
+          <MenuRadios
+            value={safeZoneValue}
+            label={t.editor.view.safeZones}
+            onValueChange={(value) =>
+              editor?.setSafeZones(safeZones.find((row) => row.value === value)?.choice ?? null)
+            }
+          >
+            {safeZones.map((choice) => (
+              <MenuRadio
+                key={choice.value}
+                value={choice.value}
+                label={choice.label}
+                stayOpen
+                data-safe-zones={choice.value}
+              >
+                {choice.label}
+                <CheckIcon size={14} aria-hidden className="invisible shrink-0 group-aria-checked:visible" />
+              </MenuRadio>
+            ))}
+          </MenuRadios>
+        </MenuSub>
+      </Menu>
       {/* The list of shortcuts opens on ? and from the menus; its button stays out of the dock. */}
       <ShortcutsButton className="hidden" />
     </span>

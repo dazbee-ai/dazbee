@@ -228,7 +228,7 @@ export function AssetCompactToolbar({
           )}
         </label>
 
-        {isPage && <div className="hidden flex-1 sm:block" />}
+        {isPage && <div className="flex-1" />}
 
         {showFilter && (
           <AssetFilterPopover

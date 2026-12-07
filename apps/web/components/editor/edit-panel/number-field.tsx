@@ -118,7 +118,7 @@ export function NumberField({
   /** Makes a drag one undo step; without one, a drag is as many changes as it makes. */
   editor?: Editor | undefined
   testId?: string
-  /** Looks laid over the knob's, such as its height on a phone. */
+  /** Looks laid over the knob's. */
   className?: string
   onSet: (value: number) => void
   /**
@@ -303,14 +303,14 @@ function GreyedNumber({
 
 /**
  * A menu at a number field's end, past a line: a press on it opens the menu and scrubs nothing,
- * and its own field draws no border of its own. On a phone or a touch screen it is 44 px wide at least.
+ * and its own field draws no border of its own. On a touch screen it is 44 px wide at least.
  */
 function FieldMenu({ children }: { children: ReactNode }) {
   return (
     <span
       onPointerDown={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
-      className="relative -me-1.5 flex shrink-0 items-center self-stretch border-s border-line ps-1 [&>button]:justify-center max-sm:[&>button]:min-w-[44px] [@media(hover:none)]:[&>button]:min-w-[44px]"
+      className="relative -me-1.5 flex shrink-0 items-center self-stretch border-s border-line ps-1 [&>button]:justify-center [@media(hover:none)]:[&>button]:min-w-[44px]"
     >
       {children}
     </span>

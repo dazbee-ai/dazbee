@@ -179,7 +179,7 @@ export function ConnectAgent({
       }}
       aria-labelledby={`${ids}-title`}
       data-testid="connect-agent"
-      className="flex w-full max-w-[28.75rem] flex-col gap-4 rounded-[1.25rem] border border-line bg-card p-6 sm:p-7"
+      className="flex w-full max-w-[28.75rem] flex-col gap-4 rounded-[1.25rem] border border-line bg-card p-7"
     >
       <input type="hidden" name="request" value={request} />
       <input type="hidden" name="workspace" value={workspace.id} />
@@ -283,7 +283,7 @@ export function ConnectAgent({
           <span className="min-w-0">{refused}</span>
         </p>
       )}
-      <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="mt-2 flex flex-row justify-end gap-2">
         <button
           type="submit"
           name="answer"

@@ -2,24 +2,16 @@
 // editor control that looks like one of these takes it from here instead of spelling its classes again.
 // Looks that controls outside the editor share live in components/ui/looks.ts.
 
-import {
-  DISABLED,
-  FOCUS_RING,
-  LIT_ROW,
-  TOUCH_FIELD,
-  TOUCH_GAP,
-  TOUCH_ROW,
-  TOUCH_SQUARE,
-} from '@/components/ui/looks.ts'
+import { DISABLED, FOCUS_RING, LIT_ROW, TOUCH_FIELD, TOUCH_GAP } from '@/components/ui/looks.ts'
 
 /**
  * A small pill button, as the mock's chips under a list, lit by the tints under the pointer and while
- * pressed; 44 px tall on a phone or a touch screen.
+ * pressed; 44 px tall on a touch screen.
  */
 export const CHIP = `inline-flex h-7 ${TOUCH_FIELD} cursor-pointer items-center gap-1 rounded-full border border-line px-3 text-tiny font-semibold text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong ${LIT_ROW} ${DISABLED}`
 
-/** A small square icon button in a card's row; 44 px each way on a phone. */
-export const ICON_BUTTON = `grid size-7 ${TOUCH_SQUARE} shrink-0 cursor-pointer place-items-center rounded-row text-subtle transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed disabled:pointer-events-none disabled:opacity-30`
+/** A small square icon button in a card's row. */
+export const ICON_BUTTON = `grid size-7 shrink-0 cursor-pointer place-items-center rounded-row text-subtle transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed disabled:pointer-events-none disabled:opacity-30`
 
 /** A chip on the accent's tint, for a choice that is set: the header card's sizes. Its words are in the text colour. */
 export const CHIP_ACCENT = `${CHIP} border-transparent bg-accent-soft text-accent-text hover:border-transparent`
@@ -41,45 +33,35 @@ export const DOCK_OFF = 'text-muted hover:bg-hover hover:text-text active:bg-pre
 export const dockTool = (on: boolean) => `${DOCK_BUTTON} w-10 ${on ? DOCK_ON : DOCK_OFF}`
 
 /**
- * A chip of the phone's tab bar, after the panels' buttons: the tool in use, Pages and the zoom. As
- * tall as the panels' buttons, its words in the text colour, lit by the hover tint while what it
- * opens shows. Its focus ring is drawn inside it, as the tab bar clips what reaches past it.
- */
-export const TAB_BAR_CHIP = `inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-full px-2 text-small font-semibold whitespace-nowrap text-text tabular-nums transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed aria-expanded:bg-hover disabled:cursor-default disabled:opacity-40 ${FOCUS_RING} focus-visible:outline-offset-[-2px]`
-/** On a phone, what rests above the tab bar where the tool tray opens, a flyout and Pages, hidden while the tray is open. */
-export const UNDER_TOOL_TRAY = 'max-sm:group-data-[tray]/shell:invisible'
-
-/**
  * What a swatch-like control's target is, the box a pointer or finger hits: as big as what it draws,
- * and on a phone or a touch screen 44 px across, a touch target a finger can hit, with the pressed tint showing round
+ * and on a touch screen 44 px across, a touch target a finger can hit, with the pressed tint showing round
  * its drawing while pressed. What holds it keeps it TOUCH_GAP from the next target.
  */
 const SWATCH_HIT =
-  'group/swatch grid shrink-0 cursor-pointer place-items-center transition-colors duration-[var(--chrome-fast)] max-sm:size-[44px] [@media(hover:none)]:size-[44px] max-sm:rounded-row [@media(hover:none)]:rounded-row max-sm:active:bg-pressed [@media(hover:none)]:active:bg-pressed'
+  'group/swatch grid shrink-0 cursor-pointer place-items-center transition-colors duration-[var(--chrome-fast)] [@media(hover:none)]:size-[44px] [@media(hover:none)]:rounded-row [@media(hover:none)]:active:bg-pressed'
 /** A round swatch's target. A row of them is a SWATCH_ROW. */
 export const SWATCH_TARGET = `${SWATCH_HIT} rounded-full`
 /** A square swatch's target: a paint's swatch in its row, a colour field's box beside its hex. */
 export const SQUARE_SWATCH_TARGET = `${SWATCH_HIT} rounded-[0.4375rem]`
-/** How big a swatch target draws what it holds on a phone or a touch screen; elsewhere that size is the caller's. */
-export const FACE_SIZE = 'shrink-0 max-sm:size-[32px] [@media(hover:none)]:size-[32px]'
-/** What a round swatch target draws: round, as big as its caller says, and 32 px on a phone or a touch screen. */
+/** How big a swatch target draws what it holds on a touch screen; elsewhere that size is the caller's. */
+export const FACE_SIZE = 'shrink-0 [@media(hover:none)]:size-[32px]'
+/** What a round swatch target draws: round, as big as its caller says, and 32 px on a touch screen. */
 export const SWATCH_FACE = `${FACE_SIZE} rounded-full`
-/** How big the Colour and Background panels draw their swatches, their + and their eyedropper, off a phone. */
+/** How big the Colour and Background panels draw their swatches, their + and their eyedropper. */
 export const PANEL_SWATCH = 'size-5.5'
-/** A round colour swatch, drawn in a SWATCH_TARGET; its size off a phone is the caller's. */
+/** A round colour swatch, drawn in a SWATCH_TARGET; its size is the caller's. */
 export const SWATCH = `${SWATCH_FACE} border border-swatch-ring transition-transform duration-[var(--chrome-fast)] group-hover/swatch:scale-110`
 /**
- * A row of swatch targets, wrapping onto more lines; on a phone or a touch screen TOUCH_GAP apart at
+ * A row of swatch targets, wrapping onto more lines; on a touch screen TOUCH_GAP apart at
  * the least, spread across the row in columns of 44 px targets, each line lined up with the one above.
  */
-export const SWATCH_ROW = `flex flex-wrap items-center ${TOUCH_GAP} max-sm:grid max-sm:grid-cols-[repeat(auto-fill,44px)] max-sm:justify-between [@media(hover:none)]:grid [@media(hover:none)]:grid-cols-[repeat(auto-fill,44px)] [@media(hover:none)]:justify-between`
+export const SWATCH_ROW = `flex flex-wrap items-center ${TOUCH_GAP} [@media(hover:none)]:grid [@media(hover:none)]:grid-cols-[repeat(auto-fill,44px)] [@media(hover:none)]:justify-between`
 /**
  * A touch area for a control drawn smaller than a finger, such as a gradient's stop: an empty element
- * inside the control, shown only on a phone or a touch screen, 44 px across and centred on it, so a press anywhere in
+ * inside the control, shown only on a touch screen, 44 px across and centred on it, so a press anywhere in
  * it lands on the control.
  */
-export const TOUCH_AREA =
-  'absolute top-1/2 left-1/2 hidden size-11 -translate-1/2 max-sm:block [@media(hover:none)]:block'
+export const TOUCH_AREA = 'absolute top-1/2 left-1/2 hidden size-11 -translate-1/2 [@media(hover:none)]:block'
 
 /** Colours a click away when the brand's kit has none; the hex fields take any colour. */
 export const SWATCHES = [
@@ -139,7 +121,7 @@ export const SELECT = 'h-9 w-full rounded-lg bg-field px-2.5 text-label'
  * and a soft fill behind them showing where the value sits in its range: from `--fill-from`, `--fill` wide,
  * with a line at the value (`--fill-at`) on a field that has a range (`data-ranged`). While it is
  * typed in (`data-typing`) its edge is the accent, under the pointer too; while it is dragged
- * (`data-scrubbing`) the fill keeps up with the pointer. On a phone or a touch screen it is 44 px tall.
+ * (`data-scrubbing`) the fill keeps up with the pointer. On a touch screen it is 44 px tall.
  */
 export const KNOB = `relative flex h-9 min-w-0 cursor-ew-resize touch-pan-y select-none items-center gap-2 overflow-hidden rounded-lg border border-line bg-bg px-2.5 text-label font-normal text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent ${TOUCH_FIELD} data-scrubbing:before:transition-none before:pointer-events-none before:absolute before:inset-y-0 before:start-[var(--fill-from,0%)] before:w-[var(--fill,0%)] before:bg-accent-soft before:transition-[width] before:duration-75 data-ranged:after:pointer-events-none data-ranged:after:absolute data-ranged:after:inset-y-1.5 data-ranged:after:start-[clamp(3px,var(--fill-at),calc(100%-3px))] data-ranged:after:w-0.5 data-ranged:after:-translate-x-1/2 data-ranged:after:rounded-full data-ranged:after:bg-accent data-ranged:after:shadow-[0_0_8px_rgb(51_85_255/0.45)] rtl:data-ranged:after:translate-x-1/2`
 /** Knobs two to a row, 8 px apart; a lone last one takes the whole row. */
@@ -152,14 +134,14 @@ export const SWITCH =
 /**
  * A choice as a small chip: an icon and a short name on the well, tinted when active.
  */
-export const ICON_CHIP = `flex h-8 ${TOUCH_ROW} min-w-0 cursor-pointer items-center gap-1 rounded-lg bg-well px-2 text-label font-normal whitespace-nowrap text-muted transition-colors duration-[var(--chrome-fast)] [--icon-ground:var(--color-well)] hover:text-text aria-pressed:bg-accent-soft aria-pressed:text-accent-text aria-checked:bg-accent-soft aria-checked:text-accent-text ${FOCUS_RING}`
+export const ICON_CHIP = `flex h-8 min-w-0 cursor-pointer items-center gap-1 rounded-lg bg-well px-2 text-label font-normal whitespace-nowrap text-muted transition-colors duration-[var(--chrome-fast)] [--icon-ground:var(--color-well)] hover:text-text aria-pressed:bg-accent-soft aria-pressed:text-accent-text aria-checked:bg-accent-soft aria-checked:text-accent-text ${FOCUS_RING}`
 
 export const TILE = `group flex min-w-0 cursor-pointer flex-col items-center gap-1 text-caption font-normal text-muted aria-pressed:text-text aria-checked:text-text ${FOCUS_RING}`
 const TILE_FACE_BASE =
   'grid w-full place-items-center overflow-hidden rounded-lg border border-line bg-bg/60 transition-colors duration-[var(--chrome-fast)] group-hover:border-line-strong group-aria-pressed:border-transparent group-aria-pressed:bg-accent-soft group-aria-checked:border-transparent group-aria-checked:bg-accent-soft'
 /** The picture of a TILE, wider than tall. */
 export const TILE_FACE_WIDE = `${TILE_FACE_BASE} aspect-[3/2]`
-/** A row that turns something on or off, with role="switch": its words, then the switch; 44 px tall on a phone or a touch screen. */
+/** A row that turns something on or off, with role="switch": its words, then the switch; 44 px tall on a touch screen. */
 export const SWITCH_ROW = `group flex h-9 ${TOUCH_FIELD} w-full cursor-pointer items-center justify-between gap-3 rounded-lg text-small font-normal text-text ${FOCUS_RING}`
 
 /** A top-level inspector section with generous breathing room and crisp full-bleed hairline separation. */
@@ -172,7 +154,7 @@ export const PANEL_HEADING = 'text-tiny font-medium text-muted'
 export const SECTION_TITLE = 'text-caption font-semibold text-text'
 /**
  * A boxed button of an edit panel that acts at once: its icon, then its words, or its icon alone,
- * 44 px tall on a phone or a touch screen.
+ * 44 px tall on a touch screen.
  */
 export const PANEL_BUTTON = `flex h-9 ${TOUCH_FIELD} min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-line bg-bg px-3 text-small font-normal whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover active:bg-pressed disabled:cursor-not-allowed disabled:opacity-45 [&>span]:truncate ${FOCUS_RING}`
 /** An edit panel's button among many that act at once, as Position's moves: unfilled, lit by the tints. */
@@ -180,17 +162,14 @@ export const PANEL_ACTION = `flex h-9 min-w-0 cursor-pointer items-center gap-2 
 /** A switch shaped as a knob, its name at the start: Lock ratio among the size fields; as tall as a knob. */
 export const KNOB_SWITCH = `group flex h-9 ${TOUCH_FIELD} min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-line bg-bg px-3 text-label font-normal whitespace-nowrap text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong aria-checked:text-text ${FOCUS_RING}`
 
-/** On a phone, a row of bar buttons (the small menu's) makes each a 44 px target, 8 px from the next. */
-export const BAR_TOUCH =
-  'max-sm:gap-[8px] max-sm:[&_[data-bar-item]]:h-[44px] max-sm:[&_[data-bar-item]]:min-w-[44px] max-sm:[&_[data-bar-item]]:px-[6px]'
 /** One button of a bar, such as the small menu: words or an icon, lit by the hover tint while its menu is open and by the pressed tint while pressed. */
 export const BAR_BUTTON = `flex h-7.5 min-w-7.5 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-row px-2 text-label font-semibold whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed aria-expanded:bg-hover aria-expanded:active:bg-pressed ${FOCUS_RING}`
 /** A button that turns something on or off, such as the small menu's lock and the Text tab's bold: on the accent's tint while it is on, its icon in the text colour. */
 export const BAR_TOGGLE = `${BAR_BUTTON} aria-pressed:bg-accent-soft aria-pressed:active:bg-pressed ${DISABLED}`
 /** The swatch shown for a colour the selected layers don't share. */
 export const MIXED_COLOUR = 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)'
-/** The upright hairline between a bar's groups of buttons: the tool dock's, and the phone's tab bar's. */
-export const BAR_DIVIDER = 'mx-0.5 h-5 w-px shrink-0 bg-line max-sm:mx-0'
+/** The upright hairline between a bar's groups of buttons, as the tool dock's. */
+export const BAR_DIVIDER = 'mx-0.5 h-5 w-px shrink-0 bg-line'
 
 /**
  * A small notice floating above the tool dock: inverted ink pill in Studio style.

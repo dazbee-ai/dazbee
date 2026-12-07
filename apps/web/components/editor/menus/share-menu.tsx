@@ -136,17 +136,14 @@ export function ShareMenu({
               ref={button}
               variant="outline"
               data-testid="share-open"
-              className={cn(
-                'h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:size-[34px] max-sm:px-0',
-                open === 'menu' && 'bg-hover',
-              )}
+              className={cn('h-10 ps-3.5 pe-4.5 text-[0.8125rem]', open === 'menu' && 'bg-hover')}
             >
               <ShareFatIcon
                 size={18}
                 aria-hidden
                 className={cn('rtl:-scale-x-100', open === 'menu' && 'text-accent-text')}
               />
-              <span className="max-sm:sr-only">{t.editor.share.open}</span>
+              <span>{t.editor.share.open}</span>
             </Button>
           )
         }
@@ -192,10 +189,10 @@ export function ShareMenu({
           setAsked(null)
           setOpen((was) => (was === 'export' ? null : 'export'))
         }}
-        className="h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:size-[34px] max-sm:px-0"
+        className="h-10 ps-3.5 pe-4.5 text-[0.8125rem]"
       >
         <DownloadSimpleIcon size={18} aria-hidden />
-        <span className="max-sm:sr-only">{t.editor.exports.open}</span>
+        <span>{t.editor.exports.open}</span>
       </Button>
       {open === 'export' && (
         <ExportForm

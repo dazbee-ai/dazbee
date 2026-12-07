@@ -1,8 +1,8 @@
 'use client'
 
-// The edit panel as a sheet at the bottom of a stage narrower than EDIT_SHEET_WIDTH, on a phone or
-// a tablet: its two heights, low (its first rows, at most LOW_SHARE of the stage) and full (all of
-// it, up to the panel's top), and the drag of its handle between them. A drag follows the finger
+// The edit panel as a sheet at the bottom of a stage narrower than EDIT_SHEET_WIDTH: its two
+// heights, low (its first rows, at most LOW_SHARE of the stage) and full (all of it, up to the
+// panel's top), and the drag of its handle between them. A drag follows the finger
 // and settles on the height it is nearer, or the way a flick goes; a press on the handle without a
 // drag, or Enter or Space on it, goes to the other height.
 import { type PointerEvent as ReactPointerEvent, type RefObject, useLayoutEffect, useRef, useState } from 'react'
@@ -63,9 +63,8 @@ export function draggedHeight({ low, full, from, by }: { low: number; full: numb
 }
 
 /**
- * Whether the edit panel is a sheet at the bottom: on a stage narrower than EDIT_SHEET_WIDTH, a
- * tablet's or a phone's. Read as the caller first renders, so a sheet never first shows, and grows
- * from, the side panel's place.
+ * Whether the edit panel is a sheet at the bottom: on a stage narrower than EDIT_SHEET_WIDTH. Read
+ * as the caller first renders, so a sheet never first shows, and grows from, the side panel's place.
  */
 export function useEditSheet() {
   const [sheet, setSheet] = useState(() => typeof window !== 'undefined' && window.matchMedia(SHEET_QUERY).matches)

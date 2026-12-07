@@ -365,12 +365,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
   )
   const reserveCaret = rows.some((row) => row.hasChildren)
   return (
-    // On a phone the panel is no taller than the mock's, so the frames stay in view above it.
-    <div
-      ref={panel}
-      className="flex min-h-0 flex-1 flex-col max-sm:max-h-[calc(56dvh-3.5rem-2px)]"
-      data-testid="layers"
-    >
+    <div ref={panel} className="flex min-h-0 flex-1 flex-col" data-testid="layers">
       {header}
       {frameId === null || !frame ? (
         <p className="p-4 text-small text-muted">{t.editor.frames.noFrames}</p>

@@ -28,7 +28,8 @@ export async function generateMetadata() {
 const NOTICE =
   'flex max-w-90 items-center gap-2 rounded-xl border border-line-strong px-3.5 py-2.5 text-[0.8125rem] text-text'
 
-// Sign-in has the form on the start half and the city with the ad on its screens on the end half. Phones show the form alone.
+// Sign-in has the form on the start half and the city with the ad on its screens on the end half. Below 48rem the
+// form shows alone.
 export default async function LoginPage({
   searchParams,
 }: {
@@ -59,14 +60,14 @@ export default async function LoginPage({
   const [aiBefore = '', aiAfter = ''] = t.signIn.headlineEnd.split('{ai}')
   return (
     <main className="relative isolate grid min-h-dvh overflow-hidden bg-bg text-text md:grid-cols-2">
-      <section className="studio-board-bg flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-24">
+      <section className="studio-board-bg flex flex-col justify-center px-12 py-12 lg:px-24">
         <form action={start} className="flex w-full max-w-115 flex-col gap-5.5">
           <div className="flex items-center gap-2.5">
             <DazbeeMark className="h-6.75 w-6.5" />
             <span className="text-[1.375rem] font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
           </div>
           <h1
-            className="text-[2.25rem] leading-[1.05] font-medium tracking-[-0.035em] text-balance sm:text-[3rem]"
+            className="text-[3rem] leading-[1.05] font-medium tracking-[-0.035em] text-balance"
             style={{ fontStretch: '96%' }}
           >
             {t.signIn.headline}

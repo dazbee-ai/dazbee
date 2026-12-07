@@ -76,7 +76,7 @@ export function DraftsShelf({
           </Link>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <ul className="grid grid-cols-3 gap-x-4 gap-y-5 md:grid-cols-4 lg:grid-cols-6">
           {shelf.map((entry) =>
             entry.kind === 'design' ? (
               <li key={`design-${entry.item.id}`}>

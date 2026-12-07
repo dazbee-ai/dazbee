@@ -4,15 +4,7 @@
 // opens it outside a field, the stage field and another dialog, and the editor page keeps those keys
 // from the browser everywhere, so Ctrl+K never goes to the address bar. Which actions can run is
 // worked out once, as it opens: it is modal, so the selection can't change under it. A row runs its action as its key does, one undo step.
-import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  type RefObject,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { type Editor, goInWay, onMac, type ShortcutAction, shortcutFor } from '@dazbee/editor'
 import { composingKey, inField, isStageField, stageHasKeys } from '@dazbee/editor/dom-input'
@@ -30,7 +22,6 @@ import { groupOf, LISTED_ACTIONS, quickActionsList } from '@/lib/editor/quick-ac
 import { recentActions } from '@/lib/editor/recent-actions.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { CATALOGS, counted, format } from '@/lib/i18n/index.ts'
-import { usePhone } from '@/lib/phone.ts'
 import { firstKeyOf, keysOf, type SelectedLayers } from '@/lib/shortcut-keys.ts'
 
 /** What it found as it opened: the actions that can run now, those run lately, and the selected layers they run on. */
@@ -38,14 +29,6 @@ interface Opened {
   ready: readonly ShortcutAction[]
   recent: readonly ShortcutAction[]
   on: SelectedLayers
-}
-
-/** The phone's tool tray (`useToolTray`). */
-interface Tray {
-  open: boolean
-  setOpen: (open: boolean) => void
-  box: RefObject<HTMLDivElement | null>
-  button: RefObject<HTMLButtonElement | null>
 }
 
 /** The actions run lately from here, on this device. */
@@ -61,11 +44,10 @@ function letGo() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }
 
-/** The dialog, opened by its keys; `tray` is the phone's tool tray. */
-export function QuickActions({ editor, tray }: { editor: Editor | null; tray: Tray }) {
+/** The dialog, opened by its keys. */
+export function QuickActions({ editor }: { editor: Editor | null }) {
   const t = useMessages()
   const locale = useLocale()
-  const phone = usePhone()
   const q = t.editor.quickActions
   const names = t.editor.actions
   const id = useId()
@@ -133,20 +115,14 @@ export function QuickActions({ editor, tray }: { editor: Editor | null; tray: Tr
 
   /**
    * Gives the focus back, then closes. Opened while the stage had the keys, the search lets the focus
-   * go, so the next key is the stage's at once; else the focus goes back to what opened it. Running an
-   * action from the tool tray closes the tray as picking a tool does, its button taking the focus.
-   * Go in on a text lets the focus go wherever it opened, so the stage field takes it and the next
+   * go, so the next key is the stage's at once; else the focus goes back to what opened it. Go in on a text lets the focus go wherever it opened, so the stage field takes it and the next
    * key types.
    */
   const close = (running: ShortcutAction | null) => {
     const from = opener.current
-    const inTray = tray.open && from !== null && tray.box.current?.contains(from) === true
     const types = running === 'goIn' && opened !== null && goInWay(opened.on.design, opened.on.ids) === 'type'
-    const closesTray = running !== null && inTray
-    if (closesTray) tray.setOpen(false)
     if (!types) {
-      if (closesTray) tray.button.current?.focus()
-      else if (from instanceof HTMLElement && from.isConnected && !stageHasKeys(from)) from.focus()
+      if (from instanceof HTMLElement && from.isConnected && !stageHasKeys(from)) from.focus()
       else letGo()
     }
     dialog.current?.close()
@@ -186,7 +162,7 @@ export function QuickActions({ editor, tray }: { editor: Editor | null; tray: Tr
         showVersions()
         break
       case 'assets':
-        toggleFlyout('assets', phone)
+        toggleFlyout('assets')
         break
       case 'pickColour':
         pickFromPanel(editor)
@@ -244,8 +220,7 @@ export function QuickActions({ editor, tray }: { editor: Editor | null; tray: Tr
           {!grouped && group && <span className="ms-2 text-label text-muted">{t.editor.shortcuts.groups[group]}</span>}
         </span>
         {shortcutLabel && (
-          // A phone has no keyboard, so its rows leave the keys out, as the menus do.
-          <kbd dir="ltr" className="shrink-0 font-mono text-micro font-normal text-muted max-sm:hidden">
+          <kbd dir="ltr" className="shrink-0 font-mono text-micro font-normal text-muted">
             {shortcutLabel}
           </kbd>
         )}
@@ -272,7 +247,7 @@ export function QuickActions({ editor, tray }: { editor: Editor | null; tray: Tr
       className="visible mx-auto mt-[7.5rem] mb-auto w-[min(35rem,100vw-24px)] overflow-hidden rounded-2xl border border-line-strong bg-card p-0 text-text backdrop:bg-bg/55"
     >
       <div className="flex max-h-[min(32rem,calc(100dvh-9rem))] flex-col p-2.5">
-        <div className="flex h-11.5 shrink-0 items-center gap-2.5 border-b border-line px-2.5 pb-1 max-sm:h-13">
+        <div className="flex h-11.5 shrink-0 items-center gap-2.5 border-b border-line px-2.5 pb-1">
           <MagnifyingGlassIcon size={17} aria-hidden className="shrink-0 text-muted" />
           <input
             ref={search}

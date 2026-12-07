@@ -4,7 +4,7 @@
 // canvas and `openBoardLink` real-time sync via `useBoardController`, rendering the top bar,
 // 7-tool rail, the panels that stay HTML, bottom-end Board Pages pill/panel, and drag-drop upload zone.
 import { useRouter } from 'next/navigation'
-import { type DragEvent, type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type DragEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { hitTestBoard, itemsOnPage, sectionBoxes, sectionNameAt } from '@dazbee/editor/board'
 import { toWorld } from '@dazbee/editor/camera'
@@ -18,11 +18,12 @@ import { takeArrivalPercent } from '@/lib/board/board-ai-poll.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
-import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
 
+import { AddPicturePanel } from './add-picture-panel.tsx'
 import { BoardContextMenu } from './board-context-menu.tsx'
 import { BoardOverlays } from './board-overlays.tsx'
 import { BoardPagesPill } from './board-pages-panel.tsx'
+import { pictureFiles } from './board-paste.ts'
 import { BoardProgressPill } from './board-progress-pill.tsx'
 import { BoardShortcutsList } from './board-shortcuts-list.tsx'
 import { BoardToolRail } from './board-tool-rail.tsx'
@@ -69,8 +70,7 @@ export function BoardStage({
   const router = useRouter()
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const pictureDropWorldRef = useRef<Point>({ x: 160, y: 160 })
+  const [addPictureOpen, setAddPictureOpen] = useState(false)
 
   const [commentDraft, setCommentDraft] = useState('')
   const [dragOver, setDragOver] = useState(false)
@@ -80,11 +80,6 @@ export function BoardStage({
   const [makeEditableIds, setMakeEditableIds] = useState<string[] | null>(null)
   const [arrivedSnapshot, setArrivedSnapshot] = useState<{ takeId: string; pageId: string } | null>(null)
   const seenSnapshotsRef = useRef<Set<string>>(new Set(Object.keys(initialContent.pictures)))
-
-  const handleRequestPicturePicker = useCallback((world: Point) => {
-    pictureDropWorldRef.current = world
-    fileInputRef.current?.click()
-  }, [])
 
   const aiRef = useRef<ReturnType<typeof useBoardAi> | null>(null)
 
@@ -98,7 +93,6 @@ export function BoardStage({
     userName,
     initialSectionId,
     canvasRef,
-    onRequestPicturePicker: handleRequestPicturePicker,
     onTryAgain: (takeId) => void aiRef.current?.handleTryAgain(takeId),
     onOpenDesign: (designId) => router.push(brandPath(workspaceId, brandId, 'designs', designId)),
   })
@@ -177,10 +171,26 @@ export function BoardStage({
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
     setDragOver(false)
-    if (!canEdit || !event.dataTransfer.files.length) return
+    const files = pictureFiles(event.dataTransfer)
+    if (!canEdit || files.length === 0) return
     const world = engineRef.current?.worldFromClient(event.clientX, event.clientY) ?? { x: 160, y: 160 }
-    void actions.uploadPicturesAt(event.dataTransfer.files, world)
+    void actions.uploadPicturesAt(files, world)
   }
+
+  /** The middle of the view, in world units: where the Add picture panel puts a picture. */
+  const viewMiddle = (): Point => {
+    const shown = engineRef.current?.snapshot()
+    return shown
+      ? toWorld(shown.camera, { x: shown.viewport.width / 2, y: shown.viewport.height / 2 })
+      : { x: 160, y: 160 }
+  }
+
+  // The picture tool, by the toolbar or I, opens the Add picture panel; the canvas goes back to Select.
+  useEffect(() => {
+    if (engineSnap.tool !== 'picture') return
+    setAddPictureOpen(true)
+    engineRef.current?.setTool('select')
+  }, [engineSnap.tool, engineRef])
 
   const handlePostNewComment = (event: FormEvent) => {
     event.preventDefault()
@@ -241,21 +251,6 @@ export function BoardStage({
             />
           </BoardContextMenu>
         </div>
-
-        <input
-          ref={fileInputRef}
-          id="board-ref-upload"
-          name="board-ref-upload"
-          type="file"
-          accept={IMAGE_ACCEPT}
-          multiple
-          onChange={(event) => {
-            void actions.uploadPicturesAt(event.target.files, pictureDropWorldRef.current).finally(() => {
-              if (fileInputRef.current) fileInputRef.current.value = ''
-            })
-          }}
-          className="sr-only"
-        />
 
         <BoardOverlays
           workspaceId={workspaceId}
@@ -373,21 +368,20 @@ export function BoardStage({
           onZoomHundred={() => engineRef.current?.zoomTo(1)}
         />
 
+        {addPictureOpen && canEdit && (
+          <AddPicturePanel
+            workspaceId={workspaceId}
+            brandId={brandId}
+            onAdd={(asset) => actions.addAssetAt(asset, viewMiddle())}
+            onUpload={(files) => void actions.uploadPicturesAt(files, viewMiddle())}
+            onClose={() => setAddPictureOpen(false)}
+          />
+        )}
+
         <BoardToolRail
-          tool={engineSnap.tool}
+          tool={addPictureOpen ? 'picture' : engineSnap.tool}
           canEdit={canEdit}
-          onPick={(next) => {
-            const shown = engineRef.current?.snapshot()
-            if (next === 'picture' && shown) {
-              pictureDropWorldRef.current = toWorld(shown.camera, {
-                x: shown.viewport.width / 2,
-                y: shown.viewport.height / 2,
-              })
-              fileInputRef.current?.click()
-              return
-            }
-            engineRef.current?.setTool(next)
-          }}
+          onPick={(next) => engineRef.current?.setTool(next)}
         />
 
         <BoardProgressPill jobs={ai.activeJobs} canEdit={canEdit} fromHome={fromHome} onStop={ai.handleStopJob} />

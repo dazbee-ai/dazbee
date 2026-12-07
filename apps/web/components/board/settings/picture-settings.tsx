@@ -34,6 +34,7 @@ import { brandPath } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
+import { downloadName } from './download-name.ts'
 import { BarButton, BarDivider } from './settings-bar.tsx'
 
 /** A More menu row: its icon and words. */
@@ -96,11 +97,15 @@ export function PictureSettings({
   const activeVersionIdx = versions.findIndex((v) => v.assetId === take.assetId)
   const shownVersionNum = activeVersionIdx >= 0 ? activeVersionIdx + 1 : versions.length
   const locked = take.locked === true
-  const download = () => {
+  const download = async () => {
+    const response = await fetch(brandPath(workspaceId, brandId, 'assets', take.assetId ?? ''))
+    if (!response.ok) return
+    const blob = await response.blob()
     const link = document.createElement('a')
-    link.href = brandPath(workspaceId, brandId, 'assets', take.assetId ?? '')
-    link.download = `${take.name || 'picture'}.png`
+    link.href = URL.createObjectURL(blob)
+    link.download = downloadName(take.name, blob.type)
     link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 0)
   }
   const pull = shown && (
     <BarButton
@@ -150,7 +155,7 @@ export function PictureSettings({
               icon={<DownloadSimpleIcon size={14} aria-hidden />}
               label={a.download}
               testId="picture-download"
-              onClick={download}
+              onClick={() => void download()}
             />
           </>
         )}
@@ -284,7 +289,7 @@ export function PictureSettings({
           </MenuItem>
         )}
         {shown && (
-          <MenuItem label={a.download} onSelect={download}>
+          <MenuItem label={a.download} onSelect={() => void download()}>
             <Row icon={<DownloadSimpleIcon size={14} aria-hidden className="text-muted" />} label={a.download} />
           </MenuItem>
         )}

@@ -2783,6 +2783,21 @@ export const en = {
     actions: {
       tidyUp: 'Tidy up',
     },
+    addPicture: {
+      title: 'Add picture',
+      close: 'Close',
+      tabs: { upload: 'Upload', library: 'Brand library', stock: 'Stock' },
+      choose: 'Choose pictures',
+      uploadLine: 'PNG, JPEG or WebP from this computer',
+      foot: 'Drop or paste a picture to skip this.',
+      stockFoot: 'Free photos from Pixabay. Drop or paste a picture to skip this.',
+      searchLibrary: 'Search this brand’s pictures',
+      libraryEmpty: 'No pictures in this brand yet.',
+      searchStock: 'Search free photos',
+      stockEmpty: 'No photos match.',
+      stockOff: 'Free photos aren’t set up here.',
+      stockFailed: 'That photo didn’t save. Try another.',
+    },
     settings: {
       label: 'Settings',
       colours: {

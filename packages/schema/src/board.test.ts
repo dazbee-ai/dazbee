@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   blankBoardContent,
   BoardMakeEditable,
+  BoardNote,
   BoardSnapshotFromDesign,
   CreateBoard,
   DEFAULT_BOARD_PAGE_ID,
@@ -237,5 +238,13 @@ describe('rowInSection', () => {
     const board = content()
     board.pictures.b.x = 2000
     expect(rowInSection(board, board.sections.s1, 's1', [size])).toEqual([{ x: 32, y: 64 + 200 + 48, ...size }])
+  })
+})
+
+describe('a link card', () => {
+  it('keeps only a web link, so its Open link opens no script', () => {
+    const card = { x: 0, y: 0, width: 250, height: 100, order: 'a0', text: 'A', kind: 'link' as const }
+    expect(BoardNote.safeParse({ ...card, url: 'https://a.test/' }).success).toBe(true)
+    expect(BoardNote.safeParse({ ...card, url: 'javascript:alert(1)' }).success).toBe(false)
   })
 })

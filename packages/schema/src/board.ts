@@ -177,7 +177,11 @@ export const BoardNote = z.object({
   /** Left out, the start. */
   align: z.enum(['center', 'end']).optional(),
   /** A link card's page, an https or http link. */
-  url: z.string().max(MAX_URL_LENGTH).optional(),
+  url: z
+    .string()
+    .max(MAX_URL_LENGTH)
+    .regex(/^https?:\/\//i)
+    .optional(),
   /** A link card's site name. */
   site: z.string().max(MAX_LINK_SITE).optional(),
   /** A link card's page picture, saved as a brand asset the brand library leaves out. */
@@ -309,7 +313,10 @@ export type ReadLinkCard = z.infer<typeof ReadLinkCard>
 
 /** A web page as a link card shows it: its title, site name and page picture, saved as a brand asset. */
 export const LinkCard = z.object({
-  url: z.string().max(MAX_URL_LENGTH),
+  url: z
+    .string()
+    .max(MAX_URL_LENGTH)
+    .regex(/^https?:\/\//i),
   title: z.string().max(MAX_LINK_TITLE),
   site: z.string().max(MAX_LINK_SITE),
   assetId: AssetId.nullable(),

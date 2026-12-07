@@ -61,6 +61,9 @@ export function pictureCornerFor(asset: Pick<PlacedAsset, 'width' | 'height'>, m
   return { x: middle.x - width / 2, y: middle.y - height / 2 }
 }
 
+/** How many quarter seconds a new link card waits for the Board's fonts before its height is guessed. */
+const LINK_FONT_WAITS = 12
+
 export function createBoardActions({
   workspaceId,
   brandId,
@@ -87,6 +90,14 @@ export function createBoardActions({
   setToastError: (msg: string | null) => void
 }) {
   const b = t.board
+
+  /** Whether the Board's fonts lay out a link card's title, so its height fits. */
+  function fontsHere() {
+    return (
+      (engineRef.current?.noteFit({ x: 0, y: 0, width: 250, height: 1, order: 'a0', text: 'A', kind: 'link' }) ??
+        null) !== null
+    )
+  }
 
   /** Puts `asset` on the board as a picture with its top-left at `at`, in the section there. */
   function placeAsset(asset: PlacedAsset, at: Point) {
@@ -387,6 +398,9 @@ export function createBoardActions({
           body: JSON.stringify({ url }),
         })
         const card = LinkCard.parse(await readJson(res))
+        // The card's height fits its title once the Board's fonts are here: wait a moment for them.
+        for (let wait = 0; wait < LINK_FONT_WAITS && !fontsHere(); wait++)
+          await new Promise((resolve) => setTimeout(resolve, 250))
         const content = linkRef.current?.state().content
         const engine = engineRef.current
         if (!content || !engine || linkRef.current?.state().access !== 'edit') return

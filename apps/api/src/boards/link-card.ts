@@ -2,7 +2,14 @@
 // the brand library leaves out, all fetched through the safe fetch. A page that can't be read still makes a card,
 // named by its host.
 import type { Db } from '@dazbee/db'
-import { LINK_PICTURE_TAG, type LinkCard, MAX_LINK_SITE, MAX_LINK_TITLE, MAX_UPLOAD_BYTES } from '@dazbee/schema'
+import {
+  LINK_PICTURE_TAG,
+  type LinkCard,
+  MAX_LINK_SITE,
+  MAX_LINK_TITLE,
+  MAX_UPLOAD_BYTES,
+  MAX_URL_LENGTH,
+} from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 
 import { InvalidUpload } from '../assets/assets.ts'
@@ -63,6 +70,7 @@ function withScheme(link: string): URL {
     throw new NotALink()
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new NotALink()
+  if (url.href.length > MAX_URL_LENGTH) throw new NotALink()
   return url
 }
 

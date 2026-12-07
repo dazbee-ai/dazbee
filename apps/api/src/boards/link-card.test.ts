@@ -73,7 +73,8 @@ describe('POST /brands/:brandId/boards/link-card', { timeout: 30_000 }, () => {
     })
   })
 
-  it('refuses a link that isn’t a web address', async () => {
+  it('refuses a link that isn’t a web address, or that runs past the longest link once it is written out', async () => {
     expect((await readCard('ftp://files.test/a')).status).toBe(400)
+    expect((await readCard(`cards.test/${'é'.repeat(1000)}`)).status).toBe(400)
   })
 })

@@ -19,7 +19,10 @@ export function LinkSettings({ card, run }: { card: BoardNote; run: (action: Boa
         icon={<OpenLinkIcon size={14} aria-hidden />}
         label={s.openLink}
         testId="link-open"
-        onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+        disabled={!/^https?:\/\//i.test(url)}
+        onClick={() => {
+          if (/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer')
+        }}
       />
       <BarButton
         iconOnly

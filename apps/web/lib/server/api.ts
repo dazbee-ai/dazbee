@@ -29,10 +29,12 @@ import {
   FontUploadTicket,
   type ImageType,
   InvitationToken,
+  LinkCard,
   Me,
   type MemberRole,
   OpenedDesign,
   ProjectSummary,
+  type ReadLinkCard,
   type SaveBrandKit,
   type SaveTemplate,
   type SaveVersion,
@@ -414,6 +416,10 @@ export async function deleteAsset(workspaceId: string, brandId: string, assetId:
 /** Fetches an image from an external https URL into the brand's asset library. */
 export const addAssetFromUrl = (workspaceId: string, brandId: string, input: AddAssetFromUrl) =>
   call(AssetSummary, `${brandRoot(workspaceId, brandId)}/assets/from-url`, { method: 'POST', body: input })
+
+/** Reads the web page at `input.url` for a Board link card, its share picture saved as a hidden brand asset. */
+export const readLinkCard = (workspaceId: string, brandId: string, input: ReadLinkCard) =>
+  call(LinkCard, `${brandRoot(workspaceId, brandId)}/boards/link-card`, { method: 'POST', body: input })
 
 /** Copies a bundled graphic file from storage into the brand's asset library. */
 export const addBundledAsset = (workspaceId: string, brandId: string, input: AddBundledAsset) =>

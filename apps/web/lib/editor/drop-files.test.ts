@@ -46,6 +46,9 @@ function assetOf(file: File, n: number): AssetSummary {
   return {
     id: `asset-${n}`,
     brandId: BRAND,
+    projectId: null,
+    designId: null,
+    boardId: null,
     sha256: n.toString(16).padStart(64, '0'),
     contentType: file.type === 'image/svg+xml' ? 'image/svg+xml' : 'image/jpeg',
     byteSize: file.size,

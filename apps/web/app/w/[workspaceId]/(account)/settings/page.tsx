@@ -14,8 +14,8 @@ import { NotificationsPanel } from '@/components/settings/notifications-panel.ts
 import { PendingInvites } from '@/components/settings/pending-invites.tsx'
 import { UsagePanel } from '@/components/settings/usage-panel.tsx'
 import { YouPanel } from '@/components/settings/you-panel.tsx'
-import { CheckIcon } from '@/components/ui/icons.tsx'
-import { workspacePath } from '@/lib/brand-routes.ts'
+import { ArrowLeftIcon, CheckIcon } from '@/components/ui/icons.tsx'
+import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { brandWords, type Messages } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
@@ -40,9 +40,9 @@ export default async function SettingsPage({
   searchParams,
 }: {
   params: Promise<{ workspaceId: string }>
-  searchParams: Promise<{ saved?: string; brand?: string; tab?: string }>
+  searchParams: Promise<{ saved?: string; brand?: string; tab?: string; from?: string }>
 }) {
-  const [{ workspaceId }, { saved, brand, tab }] = await Promise.all([params, searchParams])
+  const [{ workspaceId }, { saved, brand, tab, from }] = await Promise.all([params, searchParams])
   const activeTab: SettingsTab = TABS.find((t) => t === tab) ?? (saved === 'name' ? 'workspace' : 'you')
   const accessRead = getAccess(workspaceId)
   const [
@@ -75,10 +75,13 @@ export default async function SettingsPage({
     headers(),
   ])
   const here = workspacePath(workspaceId, 'settings')
+  const safeFrom = from && from.startsWith('/w/') && !from.startsWith('//') && !from.startsWith(here) ? from : undefined
+
   const tabHref = (next: SettingsTab) => {
     const query = new URLSearchParams()
     query.set('tab', next)
     if (brand) query.set('brand', brand)
+    if (safeFrom) query.set('from', safeFrom)
     return `${here}?${query.toString()}`
   }
 
@@ -91,6 +94,7 @@ export default async function SettingsPage({
   }
 
   const sidebarBrand = brands.some((b) => b.id === brand) ? brand : undefined
+  const backHref = safeFrom ?? (sidebarBrand ? brandPath(workspaceId, sidebarBrand) : workspacePath(workspaceId))
   const isAlone = members.length === 1 && invites !== null && invites.length === 0
   const soleMember = isAlone ? members[0] : undefined
   const soleName = soleMember ? soleMember.name || soleMember.email : me.name || me.email
@@ -99,12 +103,22 @@ export default async function SettingsPage({
     <LibraryFrame words={brandWords(t)} workspaceId={workspaceId} brandId={sidebarBrand}>
       <LibraryShell>
         <div className="mx-auto flex w-full max-w-250 flex-col gap-6">
-          <h1
-            className="font-display text-[2rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2.5rem] sm:leading-[2.875rem]"
-            style={{ fontStretch: '96%' }}
-          >
-            {t.settings.title}
-          </h1>
+          <div className="flex flex-col items-start gap-2">
+            <Link
+              href={backHref}
+              data-testid="settings-back"
+              className="studio-ghost -ms-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-small font-medium text-muted hover:text-text"
+            >
+              <ArrowLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
+              {t.home.back}
+            </Link>
+            <h1
+              className="font-display text-[2rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2.5rem] sm:leading-[2.875rem]"
+              style={{ fontStretch: '96%' }}
+            >
+              {t.settings.title}
+            </h1>
+          </div>
 
           <div className="grid gap-8 md:grid-cols-[200px_minmax(0,1fr)] md:items-start">
             <nav
@@ -121,8 +135,8 @@ export default async function SettingsPage({
                     aria-current={current ? 'page' : undefined}
                     data-testid={`settings-tab-${id}`}
                     className={cn(
-                      'studio-ghost flex h-10 shrink-0 items-center rounded-[0.75rem] px-3 text-[0.875rem] whitespace-nowrap transition-colors',
-                      current ? 'bg-surface font-semibold text-text' : 'font-medium text-muted',
+                      'flex h-10 shrink-0 items-center rounded-[0.75rem] px-3 text-[0.875rem] whitespace-nowrap transition-colors',
+                      current ? 'bg-accent-soft font-semibold text-accent-text' : 'studio-ghost font-medium text-muted',
                     )}
                   >
                     {t.settings.tabs[id]}
@@ -272,7 +286,7 @@ function RenameForm({
         />
         <button
           type="submit"
-          className="studio-btn inline-flex h-11 cursor-pointer items-center rounded-full bg-text px-5.5 text-[0.875rem] font-semibold text-bg"
+          className="studio-btn inline-flex h-11 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-[0.875rem] font-semibold text-on-accent hovered:bg-accent-solid-hover"
         >
           {t.settings.save}
         </button>

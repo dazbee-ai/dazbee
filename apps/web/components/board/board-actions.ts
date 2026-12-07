@@ -43,7 +43,7 @@ import {
 import type { BoardLink } from '@/lib/board/board-link.ts'
 import { brandPath, readJson } from '@/lib/brand-routes.ts'
 import { format, type Messages } from '@/lib/i18n/index.ts'
-import { sendAsset } from '@/lib/upload-asset.ts'
+import { type AssetUploadOwner, sendAsset } from '@/lib/upload-asset.ts'
 
 /** An asset put on the board: its id, size and the name its picture takes. */
 export type PlacedAsset = Pick<AssetSummary, 'id' | 'width' | 'height' | 'name'>
@@ -93,6 +93,7 @@ export function createBoardActions({
   readingLinks,
   workspaceId,
   brandId,
+  uploadOwner,
   userName,
   t,
   linkRef,
@@ -107,6 +108,7 @@ export function createBoardActions({
   readingLinks: Set<string>
   workspaceId: string
   brandId: string
+  uploadOwner?: AssetUploadOwner | undefined
   userName: string
   t: Messages
   linkRef: RefObject<BoardLink | null>
@@ -415,7 +417,7 @@ export function createBoardActions({
       if (!canEdit) return
       setToastError(null)
       try {
-        const asset = await sendAsset(workspaceId, brandId, file, () => {})
+        const asset = await sendAsset(workspaceId, brandId, file, () => {}, uploadOwner)
         const picture = linkRef.current?.state().content.pictures[pictureId]
         if (!picture || picture.locked) return
         const height =
@@ -506,7 +508,7 @@ export function createBoardActions({
       for (const file of files) {
         if (linkRef.current?.state().access !== 'edit') break
         try {
-          const asset = await sendAsset(workspaceId, brandId, file, () => {})
+          const asset = await sendAsset(workspaceId, brandId, file, () => {}, uploadOwner)
           if (linkRef.current?.state().access !== 'edit') break
           const name = file.name.replace(/\.[^.]+$/, '').slice(0, 120) || b.items.pictureName
           const corner = pictureCornerFor(asset, startWorld)

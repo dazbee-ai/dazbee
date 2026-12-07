@@ -19,6 +19,8 @@ import {
   buildNoteChanges,
   buildResizeChanges,
   buildResizePreview,
+  buildRotateChanges,
+  buildRotatePreview,
   createBoardEngine,
   materializePagesChanges,
   newNoteRecord,
@@ -39,6 +41,7 @@ import {
   SyncToken,
 } from '@dazbee/schema'
 
+import { defaultUploadOwner } from '@/components/assets/asset-context.ts'
 import { fontLoader } from '@/components/brand-kit/font-loader.ts'
 import { type BoardLink, type BoardLinkState, openBoardLink } from '@/lib/board/board-link.ts'
 import { boardPath, brandPath, readJson } from '@/lib/brand-routes.ts'
@@ -94,6 +97,7 @@ export function useBoardController({
   workspaceId,
   brandId,
   boardId,
+  projectId,
   initialContent,
   initialAccess,
   syncUrl,
@@ -106,6 +110,7 @@ export function useBoardController({
   workspaceId: string
   brandId: string
   boardId: string
+  projectId: string | null
   initialContent: BoardContent
   initialAccess: Access
   syncUrl: string
@@ -281,16 +286,31 @@ export function useBoardController({
         const changes = buildMoveChanges(content, ids, dx, dy)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },
-      onResizePreview: (part, id, rect) => {
-        linkRef.current?.preview(rect ? buildResizePreview(part, id, rect) : [])
+      onResizePreview: (part, id, rect, scale) => {
+        linkRef.current?.preview(rect ? buildResizePreview(part, id, rect, scale) : [])
       },
-      onResizeCommit: (part, id, rect) => {
+      onResizeCommit: (part, id, rect, scale) => {
         const content = linkRef.current?.state().content
         if (!content) return
-        // A note's height always fits its words at its new width.
+        // A note's height always fits its words at its new width (and text scale when corner-scaled).
         const note = part === 'note' ? content.notes[id] : undefined
-        const fitted = note ? engineRef.current?.noteFit({ ...note, width: Math.round(rect.width) }) : null
-        const changes = buildResizeChanges(content, part, id, fitted ? { ...rect, height: fitted } : rect)
+        const fitted = note
+          ? engineRef.current?.noteFit({
+              ...note,
+              width: Math.round(rect.width),
+              ...(scale !== undefined ? { scale } : {}),
+            })
+          : null
+        const changes = buildResizeChanges(content, part, id, fitted ? { ...rect, height: fitted } : rect, scale)
+        if (changes.length > 0) linkRef.current?.edit(changes)
+      },
+      onRotatePreview: (part, id, rotation) => {
+        linkRef.current?.preview(rotation !== null ? buildRotatePreview(part, id, rotation) : [])
+      },
+      onRotateCommit: (part, id, rotation) => {
+        const content = linkRef.current?.state().content
+        if (!content) return
+        const changes = buildRotateChanges(content, part, id, rotation)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },
       onCreateNote: (world, zoom, kind) => {
@@ -357,6 +377,10 @@ export function useBoardController({
       onPickComment: (commentId) => {
         setPendingCommentAt(null)
         setOpenCommentId((open) => (open === commentId ? null : commentId))
+      },
+      onDismissComment: () => {
+        setOpenCommentId(null)
+        setPendingCommentAt(null)
       },
       onPointerWorld: (world) => {
         pointerWorldRef.current = world
@@ -439,10 +463,12 @@ export function useBoardController({
     }
   }, [])
 
+  const uploadOwner = defaultUploadOwner({ workspaceId, brandId, projectId, boardId })
   const actions = createBoardActions({
     readingLinks,
     workspaceId,
     brandId,
+    uploadOwner,
     userName,
     t,
     linkRef,

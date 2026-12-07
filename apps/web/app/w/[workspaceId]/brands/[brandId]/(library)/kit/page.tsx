@@ -5,14 +5,11 @@ import { notFound } from 'next/navigation'
 
 import { kitIsEmpty } from '@/components/brand-kit/kit-empty.ts'
 import { KitPage } from '@/components/brand-kit/kit-page.tsx'
-import { KitReadSite } from '@/components/brand-kit/kit-read-site.tsx'
 import { KitUnreadable } from '@/components/brand-kit/kit-unreadable.tsx'
 import { KitView } from '@/components/brand-kit/kit-view.tsx'
 import { LibraryShell } from '@/components/library/library-shell.tsx'
 import { PageHead } from '@/components/library/page-head.tsx'
-import { Button } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
-import { MagnifyingGlassIcon } from '@/components/ui/icons.tsx'
 import { getMessages } from '@/lib/i18n/server.ts'
 import { getBrandKit, getRole, listBrands } from '@/lib/server/api.ts'
 import { canChange } from '@/lib/settings-rights.ts'
@@ -29,20 +26,7 @@ export default async function BrandKitPage({ params }: { params: Promise<{ works
 
   return (
     <LibraryShell>
-      <PageHead title={t.home.brandKit} meta={brand.name}>
-        {changes && (
-          <KitReadSite
-            workspaceId={workspaceId}
-            brandId={brand.id}
-            trigger={
-              <Button variant="secondary" size="lg" className="ps-3.5">
-                <MagnifyingGlassIcon size={16} aria-hidden />
-                {t.library.kitPage.readSite}
-              </Button>
-            }
-          />
-        )}
-      </PageHead>
+      <PageHead title={t.home.brandKit} />
       <div className="mt-6">
         {changes ? (
           <KitPage workspaceId={workspaceId} brandId={brand.id} brandName={brand.name} kit={kit} />

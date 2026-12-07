@@ -25,7 +25,7 @@ export interface StageChrome {
 }
 
 /** The edit panel's width, in CSS pixels. It can't be resized. */
-export const EDIT_PANEL_WIDTH = 300
+export const EDIT_PANEL_WIDTH = 304
 /** How far the edit panel sits in from the stage's end edge, in CSS pixels. */
 export const EDIT_PANEL_INSET = 12
 /** Below this stage width, in CSS pixels, the edit panel is a sheet at the bottom, on a tablet as on a phone. */

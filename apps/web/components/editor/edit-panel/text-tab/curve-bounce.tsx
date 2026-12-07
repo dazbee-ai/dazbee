@@ -37,7 +37,7 @@ import {
 } from './curves.ts'
 
 const CURVE_PATHS: Record<CurveChoice, string> = {
-  none: 'M5 19L19 5',
+  none: 'M4 12h16',
   arcUp: 'M3 17c3-8 15-8 18 0',
   arcDown: 'M3 7c3 8 15 8 18 0',
   circle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z',
@@ -67,11 +67,11 @@ export function CurveRows({ target }: { target: Target }) {
               title={p.curveShapes[shape]}
               data-value={shape}
               className={cn(
-                'grid h-13 cursor-pointer place-items-center rounded-xl border bg-bg transition-colors duration-[var(--chrome-fast)]',
+                'grid h-11 cursor-pointer place-items-center rounded-lg border transition-colors duration-[var(--chrome-fast)]',
                 FOCUS_RING,
                 active
-                  ? 'border-accent text-text shadow-[inset_0_0_0_1px_var(--accent)]'
-                  : 'border-line text-muted hover:border-line-strong hover:text-text',
+                  ? 'border-transparent bg-accent-soft text-accent-text'
+                  : 'border-line bg-bg text-muted hover:border-line-strong hover:text-text',
               )}
             >
               <CurvePicture choice={shape} />

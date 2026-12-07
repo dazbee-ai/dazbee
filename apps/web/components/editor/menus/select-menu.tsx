@@ -60,7 +60,7 @@ export function SelectTools({
           aria-pressed={active}
           data-tool={current.id}
           onClick={() => onPick(current.id)}
-          className={cn(DOCK_BUTTON, 'w-9 ps-0.5', active ? 'text-bg' : DOCK_OFF)}
+          className={cn(DOCK_BUTTON, 'w-9 ps-0.5', active ? 'text-accent-text' : DOCK_OFF)}
         >
           <current.icon size={20} weight={active ? 'fill' : 'regular'} aria-hidden />
         </button>
@@ -74,7 +74,9 @@ export function SelectTools({
             className={cn(
               DOCK_BUTTON,
               'w-4',
-              active ? 'text-bg/80 hover:text-bg' : 'text-subtle hover:bg-hover hover:text-text active:bg-pressed',
+              active
+                ? 'text-accent-text/80 hover:text-accent-text'
+                : 'text-subtle hover:bg-hover hover:text-text active:bg-pressed',
             )}
           >
             <CaretUpIcon size={10} weight="bold" aria-hidden />

@@ -10,21 +10,15 @@ import { fontSizeChange, parseTyped, type Typed } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
 /**
- * The text's size in the Font section, across its row: smaller, the size as a number input, bigger; Mixed where the
- * selected texts differ, the field growing to fit the word. What is typed is read as every number field reads
- * it (`parseTyped`): a sum sets the size, and a leading `+`, `*` or `/` shifts or scales each text's
- * own. The size takes the number input's press and caret, selected in the stronger tint as it lies
- * on the panel's glass, and the stepper's edge is the accent while it is typed in.
+ * Comfortable font size stepper (h-9): sits cleanly beside the B I U S style well on one row.
  */
 export function SizeStepper({ target }: { target: Target }) {
   const t = useMessages()
   const { style, changeStyle } = textStyle(target)
   const size = style('fontSize') as number | 'mixed'
   const shown = size === 'mixed' ? '' : String(Math.round(size * 10) / 10)
-  // What is being typed, until Enter, leaving the field or Esc; the size shows otherwise.
   const [draft, setDraft] = useState<string | null>(null)
   const entry = useNumberInput()
-  /** Sets, shifts or scales each text's size through the one write: held between 1 and the largest size, in tenths. */
   const write = (typed: Typed) => changeStyle('fontSize', fontSizeChange(typed))
   const commit = (text: string) => {
     const asked = parseTyped(text)
@@ -37,19 +31,18 @@ export function SizeStepper({ target }: { target: Target }) {
       aria-label={t.editor.props.fontSize}
       data-testid="bar-size"
       data-typing={entry.typing ? '' : undefined}
-      // On a phone smaller, the size and bigger are three 44 px targets 8 px apart, the size boxed.
-      className="flex h-8 min-w-0 flex-1 items-center rounded-row border border-line transition-colors duration-[var(--chrome-fast)] data-typing:border-accent max-sm:h-[44px] max-sm:gap-[8px] max-sm:border-0"
+      className="flex h-9 w-[7rem] shrink-0 items-center rounded-lg border border-line bg-bg transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent max-sm:h-[44px] max-sm:w-auto max-sm:flex-1 max-sm:gap-[8px] max-sm:border-0"
     >
       <StepButton
         label={t.editor.bar.smaller}
         onClick={() => write({ shift: -1 })}
-        className="grid h-full w-8 shrink-0 cursor-pointer place-items-center rounded-s-row text-muted hover:bg-hover hover:text-text"
+        className="grid h-full w-7 shrink-0 cursor-pointer place-items-center rounded-s-lg text-muted hover:bg-hover hover:text-text max-sm:w-9"
       >
         <MinusIcon size={12} aria-hidden />
       </StepButton>
       <div
         {...entry.knob}
-        className="flex h-full min-w-10 flex-1 cursor-text items-center justify-center overflow-hidden px-1 max-sm:min-w-[44px] max-sm:rounded-row max-sm:border max-sm:border-line max-sm:in-data-typing:border-accent"
+        className="flex h-full min-w-8 flex-1 cursor-text items-center justify-center overflow-hidden px-0.5 max-sm:min-w-[44px] max-sm:rounded-lg max-sm:border max-sm:border-line max-sm:in-data-typing:border-accent"
       >
         <NumberInput
           entry={entry}
@@ -75,7 +68,7 @@ export function SizeStepper({ target }: { target: Target }) {
       <StepButton
         label={t.editor.bar.bigger}
         onClick={() => write({ shift: 1 })}
-        className="grid h-full w-8 shrink-0 cursor-pointer place-items-center rounded-e-row text-muted hover:bg-hover hover:text-text"
+        className="grid h-full w-7 shrink-0 cursor-pointer place-items-center rounded-e-lg text-muted hover:bg-hover hover:text-text max-sm:w-9"
       >
         <PlusIcon size={12} aria-hidden />
       </StepButton>
@@ -83,13 +76,11 @@ export function SizeStepper({ target }: { target: Target }) {
   )
 }
 
-/** A button named by `label` and showing `children`, its icon. */
 function StepButton({
   label,
   children,
   ...button
 }: Omit<ComponentProps<'button'>, 'type' | 'aria-label' | 'title'> & {
-  /** The button's name: its accessible name and its tooltip. */
   label: string
 }) {
   return (

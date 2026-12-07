@@ -24,7 +24,7 @@ import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { PlusIcon } from '@/components/ui/icons.tsx'
 import { brandPath, projectsPath } from '@/lib/brand-routes.ts'
-import { counted, designCount, format } from '@/lib/i18n/index.ts'
+import { format } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
 import { designsWorking } from '@/lib/server/ai-flow.ts'
 import { designCover, getRole, listBrands, listDesigns, listProjects } from '@/lib/server/api.ts'
@@ -85,7 +85,6 @@ export default async function DesignsPage({
         : designs
   const filtered = pickedShape ? byProject.filter((d) => chipOf(d.cover) === pickedShape) : byProject
   const shown = byName ? filtered.toSorted((a, b) => a.name.localeCompare(b.name, locale)) : filtered
-  const draftTotal = designs.filter((d) => !d.projectId).length
 
   const here = brandPath(workspaceId, brand.id, 'designs')
   const urlOf = (next: { shape?: Shape | null; project?: string | null; sort?: string | null }) => {
@@ -105,7 +104,7 @@ export default async function DesignsPage({
 
   const newDesign = changes && (
     <form action={startDesignAction.bind(null, workspaceId, brand.id, l.untitled)}>
-      <button type="submit" className={buttonStyles({ variant: 'outline', size: 'lg', className: 'ps-3.5' })}>
+      <button type="submit" className={buttonStyles({ variant: 'primary', size: 'lg', className: 'ps-3.5' })}>
         <PlusIcon size={18} aria-hidden />
         {l.newDesign}
       </button>
@@ -114,15 +113,7 @@ export default async function DesignsPage({
 
   return (
     <LibraryShell>
-      <PageHead
-        title={l.designs}
-        {...(!empty && {
-          meta: format(t.projects.summaryLine, {
-            projects: designCount(locale, t, designs.length),
-            drafts: counted(locale, t.projects.draftCount, draftTotal),
-          }),
-        })}
-      >
+      <PageHead title={l.designs}>
         {!empty && (
           <SortMenu
             label={l.sort.label}

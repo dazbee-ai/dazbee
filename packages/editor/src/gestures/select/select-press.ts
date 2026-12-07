@@ -15,11 +15,10 @@ import type { Point } from '@dazbee/schema'
 import { toggled } from '../../across-frames.ts'
 import { toWorld } from '../../canvas/camera.ts'
 import { connectorAt, connectorsShown } from '../../canvas/connectors.ts'
-import { type Frame, frameAt, labelAt } from '../../canvas/frames.ts'
+import { type Frame, frameAt } from '../../canvas/frames.ts'
 import { sectionAt } from '../../canvas/sections.ts'
 import type { EditorView } from '../../canvas/view.ts'
 import { type EditorBoxes, lockedInPlace } from '../../layers/boxes.ts'
-import { runQuietly } from '../../run-quietly.ts'
 import { type EditorSelection, firstFrameOf, type Picked, samePick, selectInto } from '../../selection.ts'
 import { deepKeyHeld } from '../../shortcuts.ts'
 import type { EditorTyping } from '../../text/typing.ts'
@@ -121,14 +120,6 @@ export interface EditorSelectPress {
   /** Forgets what a press would select as a click, for a press the browser took away or Escape cancelled. */
   cancel(): void
   /**
-   * Follows a hover of the select tool, `e` being where the pointer is, or null with none or while a
-   * drag runs: a mouse or a pen over a frame label's row, in a tab that may edit, has that label
-   * offer its star (`starOffered`). Returns whether the label offering it changed.
-   */
-  hoverStar(e: PointerInput | null): boolean
-  /** The frame whose label offers its star, hollow while the frame isn't starred; null with none. */
-  starOffered(): string | null
-  /**
    * The drag of the selection a press at a stage point would start, `handle` being what it grabs
    * there (`handleUnder`): a reorder along the one flow that places it, a move of the layers no
    * flow places, or none, as on a handle, outside the selection's box, for a selection locked in
@@ -180,8 +171,6 @@ export function editorSelectPress({
   /** The text selected alone when the last press went down, and when the last run of clicks began. */
   let pressedText: Picked | null = null
   let runText: Picked | null = null
-  /** The frame whose label offers its star, as the last hover found it. */
-  let starOffered: string | null = null
 
   function press(
     e: PointerInput,
@@ -341,7 +330,6 @@ export function editorSelectPress({
       pressedText = textSelected()
       return resize
     }
-    if (e.star === frameId && e.pointerType !== 'touch' && !session.readOnly()) return pressStar(frameId, e.detail)
     pressedText = textSelected()
     const frame = frameOf(frameId)
     if (!frame) return null
@@ -351,14 +339,6 @@ export function editorSelectPress({
     selection.pickFrame(frame.id)
     hold()
     return frameMove.start(frame, toWorld(view.camera(), screen))
-  }
-  function pressStar(frameId: string, clicks: number): true {
-    typing.stop()
-    clickedAlone = null
-    if (clicks >= 2) return true
-    const starred = view.design().frames[frameId]?.starred === true
-    runQuietly(() => session.run('frame.update', { frameId, starred: !starred }))
-    return true
   }
   function pressSection(e: PointerInput, screen: Point, at: { frame: Frame; p: Point } | null, title?: string) {
     const outlines = frameMove.shownSections(null).outlines
@@ -412,16 +392,6 @@ export function editorSelectPress({
     clickedLabel = null
     pressedFrame = null
   }
-  function hoverStar(e: PointerInput | null) {
-    const offers = e !== null && e.pointerType !== 'touch' && !session.readOnly()
-    const next = offers ? (labelAt(view.frames(), view.camera(), e.at)?.id ?? null) : null
-    const moved = next !== starOffered
-    starOffered = next
-    return moved
-  }
-  function offeredStar() {
-    return starOffered
-  }
   function cancel() {
     lockedClick = null
     clickedAlone = null
@@ -461,8 +431,6 @@ export function editorSelectPress({
     pressSection,
     release,
     cancel,
-    hoverStar,
-    starOffered: offeredStar,
     dragAt,
     clicked,
     textBeforeClicks,

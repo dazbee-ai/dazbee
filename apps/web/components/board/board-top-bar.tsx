@@ -1,23 +1,21 @@
 'use client'
 
 // Floating top chrome on the Board canvas (`mocks/04-board`): back button, breadcrumb pill with
-// live sync status, active collaborator avatars, Share copy-link button, and Zoom menu pill.
+// live sync status, active collaborator avatars, Comments menu, and Share copy-link button.
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 
 import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
-import { zoomPercent } from '@dazbee/editor/camera'
-import { type Access, type BoardContent, orderedBoardPages, PEOPLE_COLOURS } from '@dazbee/schema'
+import { type Access, type BoardContent, type BoardPageId, orderedBoardPages, PEOPLE_COLOURS } from '@dazbee/schema'
 
-import { CaretDownIcon, CaretLeftIcon, CheckIcon, FolderIcon, ShareFatIcon } from '@/components/ui/icons.tsx'
-import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
+import { CaretLeftIcon, CheckIcon, FolderIcon, ShareFatIcon } from '@/components/ui/icons.tsx'
 import type { BoardLinkStatus } from '@/lib/board/board-link.ts'
 import { projectPath, projectsPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { initialsOf } from '@/lib/initials.ts'
 
-import { type BoardCameraStore, useBoardCamera } from './use-board-camera.ts'
+import { BoardCommentsMenu } from './board-comments-menu.tsx'
 
 export function collaboratorColour(colourIndex: number): string {
   return PEOPLE_COLOURS[Math.abs(colourIndex) % PEOPLE_COLOURS.length] ?? PEOPLE_COLOURS[0]
@@ -34,11 +32,10 @@ export function BoardTopBar({
   access,
   pendingCount,
   presences,
-  cameraStore,
-  onZoomIn,
-  onZoomOut,
-  onZoomFit,
-  onZoomHundred,
+  openCommentId,
+  canEdit,
+  onSelectComment,
+  onToggleResolveComment,
 }: {
   workspaceId: string
   brandId: string
@@ -50,16 +47,14 @@ export function BoardTopBar({
   access: Access
   pendingCount: number
   presences: readonly RemoteBoardPresence[]
-  cameraStore: BoardCameraStore
-  onZoomIn: () => void
-  onZoomOut: () => void
-  onZoomFit: () => void
-  onZoomHundred: () => void
+  openCommentId: string | null
+  canEdit: boolean
+  onSelectComment: (commentId: string, pageId: BoardPageId) => void
+  onToggleResolveComment: (commentId: string, resolved: boolean) => void
 }) {
   const t = useMessages()
   const b = t.board
   const [copied, setCopied] = useState(false)
-  const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
   const copiedTimer = useRef<number | null>(null)
 
   useEffect(() => {
@@ -140,7 +135,7 @@ export function BoardTopBar({
         </div>
       </div>
 
-      {/* End: Collaborators + Share + Zoom pill */}
+      {/* End: Collaborators + Comments + Share */}
       <div className="pointer-events-auto flex items-center gap-1.5">
         {presences.length > 0 && (
           <div className="flex items-center -space-x-1.25 pe-1" data-testid="board-collaborators">
@@ -161,44 +156,23 @@ export function BoardTopBar({
           </div>
         )}
 
+        <BoardCommentsMenu
+          content={content}
+          openCommentId={openCommentId}
+          canEdit={canEdit}
+          onSelectComment={onSelectComment}
+          onToggleResolve={onToggleResolveComment}
+        />
+
         <button
           type="button"
           onClick={() => void handleShare()}
-          className="studio-btn inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-text bg-bg ps-3 pe-3.5 text-[0.8125rem] font-semibold whitespace-nowrap text-text"
+          className="studio-btn inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-accent-soft ps-3 pe-3.5 text-[0.8125rem] font-semibold whitespace-nowrap text-accent-text"
         >
           {copied ? <CheckIcon size={15} aria-hidden /> : <ShareFatIcon size={15} aria-hidden />}
           <span>{copied ? b.copied : b.share}</span>
         </button>
-
-        <Menu
-          open={zoomMenuOpen}
-          onOpenChange={setZoomMenuOpen}
-          label={b.zoom.label}
-          place={{ side: 'bottom', align: 'end', sideOffset: 6 }}
-          trigger={
-            <button
-              type="button"
-              data-testid="board-zoom-pill"
-              className="studio-ghost inline-flex h-9 cursor-pointer items-center justify-center gap-1.25 rounded-full border border-line bg-bg ps-3 pe-2.5 font-mono text-[0.71875rem] text-text tabular-nums"
-            >
-              <ZoomPercent cameraStore={cameraStore} />
-              <CaretDownIcon size={12} aria-hidden className="text-muted" />
-            </button>
-          }
-        >
-          <MenuItem label={b.zoom.in} onSelect={onZoomIn} />
-          <MenuItem label={b.zoom.out} onSelect={onZoomOut} />
-          <MenuDivider />
-          <MenuItem label={b.zoom.fit} onSelect={onZoomFit} />
-          <MenuItem label={b.zoom.hundred} onSelect={onZoomHundred} />
-        </Menu>
       </div>
     </header>
   )
-}
-
-/** The zoom in percent, alone re-rendered as the camera moves, so the menu round it is not. */
-function ZoomPercent({ cameraStore }: { cameraStore: BoardCameraStore }) {
-  const text = `${zoomPercent(useBoardCamera(cameraStore).zoom)}%`
-  return <span>{text}</span>
 }

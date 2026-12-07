@@ -2,8 +2,7 @@
 
 // One layer's row in the layers panel's tree: its picture (`LayerPicture`) and name, and at its end
 // a label and its hide and lock toggles, which act on this layer alone. A mask's label is Mask;
-// else the label is "only here" when none of its frame's linked frames holds a copy of it, or the
-// kind: a box's layout (Row, Column, Grid, or Box while Free), or Group. The toggles that are on sit
+// else the kind: a box's layout (Row, Column, Grid, or Box while Free), or Group. The toggles that are on sit
 // at the row's end, the label just before them; hovered, the toggles that are off show before them,
 // and a click keeps the toggles where they are until the pointer leaves. The panel hands every row
 // one set of handlers, so a row renders again only when what it shows changes.
@@ -44,12 +43,10 @@ type Slots = Record<Toggle, number>
 
 const DRAG_TYPE = 'application/x-dazbee-layer'
 /** A row's hide and lock toggles: their size and the gap between them; on a phone or a touch screen, a finger's. */
-const TOGGLE = { size: 24, gap: 6 }
-const ROOMY_TOGGLE = { size: 44, gap: 8 }
-/** The room between the end label and the toggles that show. */
-const LABEL_GAP = 5
+const TOGGLE = { size: 22, gap: 2 }
+const ROOMY_TOGGLE = { size: 44, gap: 6 }
 /** A toggle's icon, centred in its button. */
-const TOGGLE_ICON = 14
+const TOGGLE_ICON = 13
 const TOGGLES: readonly Toggle[] = ['hide', 'lock']
 
 /**
@@ -77,6 +74,7 @@ export const LayerRow = memo(function LayerRow({
   picture,
   pitch,
   touch: touchScreen,
+  reserveCaret,
   api,
 }: {
   row: Row
@@ -92,6 +90,8 @@ export const LayerRow = memo(function LayerRow({
   pitch: number
   /** The screen is one a finger works without hover: both toggles always show. */
   touch: boolean
+  /** Whether the frame has any expandable row, so leaf rows align with its caret column. */
+  reserveCaret: boolean
   api: RowApi
 }) {
   const t = useMessages()
@@ -124,9 +124,9 @@ export const LayerRow = memo(function LayerRow({
       : node.type === 'group'
         ? t.editor.layouts.group
         : null
-  // The end label: Mask for a mask, else "only here" when the layer is, else a box's or group's kind.
-  const label = mask ? t.editor.layersPanel.mask : row.onlyHere ? t.editor.layersPanel.onlyHere : kind
-  const labelId = mask ? 'layer-mask' : row.onlyHere ? 'layer-only-here' : 'layer-kind'
+  // The end label: Mask for a mask, else a box's or group's kind.
+  const label = mask ? t.editor.layersPanel.mask : kind
+  const labelId = mask ? 'layer-mask' : 'layer-kind'
   return (
     <div
       key={id}
@@ -163,7 +163,13 @@ export const LayerRow = memo(function LayerRow({
     >
       {drop === 'above' && <span aria-hidden className={cn(DROP_LINE, '-top-px')} />}
       {drop === 'below' && <span aria-hidden className={cn(DROP_LINE, '-bottom-px')} />}
-      <RowCaret shown={row.hasChildren} open={open} name={shownName} onToggle={() => api.toggle(id)} />
+      <RowCaret
+        shown={row.hasChildren}
+        reserve={reserveCaret}
+        open={open}
+        name={shownName}
+        onToggle={() => api.toggle(id)}
+      />
       <LayerPicture node={node} picture={picture} selected={selected} />
       {renaming ? (
         <RenameField
@@ -179,50 +185,61 @@ export const LayerRow = memo(function LayerRow({
           {shownName}
         </span>
       )}
-      {/* The row's end, always as wide as both toggles, so the name never shortens as they show. */}
       {!renaming && (
-        <span
-          className="relative flex shrink-0 items-center justify-end self-stretch"
-          style={{ minWidth: 2 * toggle.size + toggle.gap }}
-        >
+        <span className="flex shrink-0 items-center" style={{ gap: toggle.gap }}>
           {label !== null && (
             <span
               data-testid={labelId}
-              className={cn(
-                ROW_LABEL,
-                'transition-opacity duration-[var(--chrome-fast)]',
-                fades && 'group-hover:opacity-0 group-focus-visible:opacity-0',
-              )}
-              // With no toggle showing, it ends where the toggles' icons end.
-              style={{
-                marginInlineEnd:
-                  atRest > 0
-                    ? atRest * toggle.size + (atRest - 1) * toggle.gap + LABEL_GAP
-                    : (toggle.size - TOGGLE_ICON) / 2,
-              }}
+              className={cn(ROW_LABEL, 'pe-1', fades && 'group-hover:hidden group-focus-visible:hidden')}
             >
               {label}
             </span>
           )}
-          <RowToggle
-            on={hidden}
-            label={format(hidden ? t.editor.layersPanel.show : t.editor.layersPanel.hide, { name: shownName })}
-            state={hidden ? 'hidden' : 'shown'}
-            onToggle={holding(() => api.hide(id, !hidden))}
-            icon={hidden ? EyeSlashIcon : EyeIcon}
-            end={slots.hide * (toggle.size + toggle.gap)}
-            size={toggle.size}
-            testId="layer-hide"
-          />
-          <RowToggle
-            on={locked}
-            label={format(locked ? t.editor.layersPanel.unlock : t.editor.layersPanel.lock, { name: shownName })}
-            onToggle={holding(() => api.lock(id, !locked))}
-            icon={locked ? LockSimpleIcon : LockSimpleOpenIcon}
-            end={slots.lock * (toggle.size + toggle.gap)}
-            size={toggle.size}
-            testId="layer-lock"
-          />
+          {slots.hide > slots.lock ? (
+            <>
+              <RowToggle
+                on={hidden}
+                held={held !== null}
+                label={format(hidden ? t.editor.layersPanel.show : t.editor.layersPanel.hide, { name: shownName })}
+                state={hidden ? 'hidden' : 'shown'}
+                onToggle={holding(() => api.hide(id, !hidden))}
+                icon={hidden ? EyeSlashIcon : EyeIcon}
+                size={toggle.size}
+                testId="layer-hide"
+              />
+              <RowToggle
+                on={locked}
+                held={held !== null}
+                label={format(locked ? t.editor.layersPanel.unlock : t.editor.layersPanel.lock, { name: shownName })}
+                onToggle={holding(() => api.lock(id, !locked))}
+                icon={locked ? LockSimpleIcon : LockSimpleOpenIcon}
+                size={toggle.size}
+                testId="layer-lock"
+              />
+            </>
+          ) : (
+            <>
+              <RowToggle
+                on={locked}
+                held={held !== null}
+                label={format(locked ? t.editor.layersPanel.unlock : t.editor.layersPanel.lock, { name: shownName })}
+                onToggle={holding(() => api.lock(id, !locked))}
+                icon={locked ? LockSimpleIcon : LockSimpleOpenIcon}
+                size={toggle.size}
+                testId="layer-lock"
+              />
+              <RowToggle
+                on={hidden}
+                held={held !== null}
+                label={format(hidden ? t.editor.layersPanel.show : t.editor.layersPanel.hide, { name: shownName })}
+                state={hidden ? 'hidden' : 'shown'}
+                onToggle={holding(() => api.hide(id, !hidden))}
+                icon={hidden ? EyeSlashIcon : EyeIcon}
+                size={toggle.size}
+                testId="layer-hide"
+              />
+            </>
+          )}
         </span>
       )}
     </div>
@@ -230,25 +247,25 @@ export const LayerRow = memo(function LayerRow({
 })
 
 /**
- * Lock or hide on a row, `end` pixels from the row's end: shown while the row is hovered or
- * focused, on a touch screen, and always while it is on.
+ * Lock or hide on a row: takes no room at rest when off, shows while hovered or focused,
+ * on a touch screen, and always while it is on.
  */
 function RowToggle({
   on,
+  held,
   label,
   state,
   onToggle,
   icon: ToggleIcon,
-  end,
   size,
   testId,
 }: {
   on: boolean
+  held: boolean
   label: string
   state?: string
   onToggle: () => void
   icon: Icon
-  end: number
   size: number
   testId: string
 }) {
@@ -269,12 +286,11 @@ function RowToggle({
         onToggle()
       }}
       onDoubleClick={(event) => event.stopPropagation()}
-      style={{ insetInlineEnd: end, width: size, height: size }}
+      style={{ width: size, height: size }}
       className={cn(
-        'absolute inset-y-0 my-auto grid cursor-pointer place-items-center rounded-[0.375rem] text-subtle hover:bg-hover hover:text-text active:bg-pressed',
-        // Off, it shows while the row is hovered or focused, and always on a screen without hover,
-        // so nothing a finger can't see acts on a tap.
-        !on && 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
+        'shrink-0 cursor-pointer place-items-center rounded-[0.375rem] text-muted hover:bg-hover hover:text-text active:bg-pressed',
+        // Off, it takes no room at rest so the layer name gets full width; shows on hover/focus or touch.
+        on || held ? 'grid' : 'hidden group-hover:grid group-focus-visible:grid [@media(hover:none)]:grid',
       )}
     >
       <ToggleIcon size={TOGGLE_ICON} aria-hidden />

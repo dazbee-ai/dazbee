@@ -29,6 +29,7 @@ import {
   type UpdateBoard,
 } from '@dazbee/schema'
 
+import { rollDraftAssetsToProject } from '../assets/assets.ts'
 import { hasProject } from '../projects/projects.ts'
 
 /** Refusal with an HTTP status for Board operations (missing target, invalid take, conflict). */
@@ -248,6 +249,9 @@ export async function updateBoard(
       }
       return true
     })
+    if (found && input.projectId) {
+      await rollDraftAssetsToProject(db, workspaceId, brandId, { boardId }, input.projectId)
+    }
     return found ? findBoard(db, workspaceId, brandId, boardId) : null
   } catch (err) {
     if (isUniqueViolation(err)) throw new BoardRefusal(409, 'This project already has a board')

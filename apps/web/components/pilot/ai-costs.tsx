@@ -92,7 +92,7 @@ export function AiRange({
               href={`?${new URLSearchParams({ ...keep, from: start, to: today })}`}
               aria-current={from === start && to === today ? 'true' : undefined}
               className={cn(
-                'inline-flex h-8 items-center rounded-full border border-line bg-card px-3 text-[0.8125rem] whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hovered:bg-hover aria-[current=true]:border-text aria-[current=true]:bg-text aria-[current=true]:font-medium aria-[current=true]:text-bg',
+                'inline-flex h-8 items-center rounded-full border border-line bg-card px-3 text-[0.8125rem] whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hovered:bg-hover aria-[current=true]:border-transparent aria-[current=true]:bg-accent-soft aria-[current=true]:font-medium aria-[current=true]:text-accent-text',
                 FOCUS_RING,
               )}
             >

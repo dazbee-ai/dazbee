@@ -58,6 +58,7 @@ import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { usePhone } from '@/lib/phone.ts'
 
+import { InInspector } from './fields.tsx'
 import { typingIn } from './number-field.tsx'
 import { FRAME_SHEET, SheetHandle, useSelectionSheet, useSheetStart } from './sheet.tsx'
 import { useEditSheet } from './sheet-heights.ts'
@@ -72,9 +73,8 @@ const CARD =
 const SIDE_CARD = 'end-0 bottom-0 w-(--edit-panel-width) rounded-none border-0 border-s pt-(--panel-top) shadow-none'
 /** A card in the edit panel's place: at the side, and on a phone across the screen. */
 const PANEL_CARD = cn(CARD, 'max-sm:inset-x-2 max-sm:end-2 max-sm:w-auto max-sm:rounded-[22px]')
-/** The card's body, which scrolls: a field scrolled into view stops above the faded edge, past its 28 px. */
-const PANEL_BODY =
-  'flex min-h-0 scroll-pb-[28px] flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-4 [&>*]:shrink-0'
+/** The unified inspector's scrolling body: full-bleed hairline sections with clean bottom clearance. */
+const INSPECTOR_BODY = 'flex min-h-0 scroll-pb-[28px] flex-col overflow-y-auto overscroll-contain pb-4 [&>*]:shrink-0'
 /** The card's body holding one part that fills it and scrolls inside, as the font chooser's list does. */
 const FILLED_BODY = 'overflow-hidden [&>*]:min-h-0 [&>*]:shrink'
 /** The body's end fading out while there is more to scroll to. */
@@ -328,7 +328,10 @@ export function PanelFrame({
       <div
         ref={bodyRef}
         onScroll={scroll.measure}
-        className={cn(PANEL_BODY, fills ? FILLED_BODY : scroll.more && FADED_END)}
+        className={cn(
+          'flex min-h-0 scroll-pb-[28px] flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-4 [&>*]:shrink-0',
+          fills ? FILLED_BODY : scroll.more && FADED_END,
+        )}
       >
         {children}
       </div>
@@ -352,6 +355,8 @@ export function SelectionPanel<Id extends string>({
   layout,
   named,
   header,
+  tabEnd,
+  banner,
   section,
 }: {
   editor: Editor
@@ -359,7 +364,11 @@ export function SelectionPanel<Id extends string>({
   /** What the panel shows, named on it: the selected layers, or the picked frame, section or connector. */
   named:
     { 'data-selection': string } | { 'data-frame': string } | { 'data-section': string } | { 'data-connector': string }
-  header: ReactNode
+  header?: ReactNode
+  /** Trailing controls rendered on the right end of the underline tab bar (e.g. Lock/Unlock). */
+  tabEnd?: ReactNode
+  /** Optional subtle notice strip rendered below the header and underline tabs (e.g. locked layer). */
+  banner?: ReactNode
   /** Draws one section of the shown switcher tab, keyed, with whether it shows its heading. */
   section: (section: Section<Id>, headed: boolean) => ReactNode
 }) {
@@ -419,22 +428,22 @@ export function SelectionPanel<Id extends string>({
       className={cn(CARD, sheet.className ?? SIDE_CARD, UNDER_TOOL_TRAY)}
     >
       {sheet.on && <SheetHandle full={sheet.full} handle={sheet.handle} />}
-      {header}
-      {switcher && <Switcher switcherTabs={switcherTabs} shown={shown} onPick={pickSwitcherTab} />}
+      <div className="shrink-0 border-b border-line">
+        {header}
+        {switcher && <Switcher switcherTabs={switcherTabs} shown={shown} onPick={pickSwitcherTab} end={tabEnd} />}
+      </div>
+      {banner}
       <div
         ref={bodyRef}
         id={SWITCHER_PANEL_ID}
         tabIndex={-1}
         {...(switcher ? { role: 'tabpanel', 'aria-labelledby': switcherTabId(shown) } : {})}
         onScroll={scroll.measure}
-        className={cn(
-          PANEL_BODY,
-          'border-t pt-3 outline-none transition-colors',
-          scroll.down ? 'border-line' : 'border-transparent',
-          scroll.more && FADED_END,
-        )}
+        className={cn(INSPECTOR_BODY, 'outline-none', scroll.more && FADED_END)}
       >
-        <ViewOnlyFieldset>{sections.map((one) => section(one, headed.has(one.id)))}</ViewOnlyFieldset>
+        <InInspector.Provider value>
+          <ViewOnlyFieldset>{sections.map((one) => section(one, headed.has(one.id)))}</ViewOnlyFieldset>
+        </InInspector.Provider>
       </div>
     </section>
   )

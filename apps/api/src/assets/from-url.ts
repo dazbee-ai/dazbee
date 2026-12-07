@@ -17,7 +17,7 @@ import { originalKey, type Storage } from '@dazbee/storage'
 import { SVG_TYPE, svgMarkup } from '@dazbee/svg'
 
 import { type FetchedFile, safeFetch, type SafeFetchSettings } from '../fetch/safe-fetch.ts'
-import { InvalidUpload, recordAsset, withTags } from './assets.ts'
+import { type AssetOwner, InvalidUpload, recordAsset, withTags } from './assets.ts'
 
 /** Another picture is being added from a link; this one is refused until it ends. */
 export class AddingFromUrlBusy extends Error {
@@ -63,6 +63,7 @@ export function addAssetFromUrl(
     return recordFetched(db, storage, workspaceId, brandId, file, {
       name: input.name ?? nameOf(input.url),
       tags: input.tags ?? [],
+      owner: { projectId: input.projectId, designId: input.designId, boardId: input.boardId },
     })
   })
 }
@@ -92,7 +93,7 @@ export async function recordFetched(
   workspaceId: string,
   brandId: string,
   file: FetchedFile,
-  named: { name: string; tags: readonly string[] },
+  named: { name: string; tags: readonly string[]; owner?: AssetOwner | undefined },
 ): Promise<AssetSummary> {
   return recordPicture(db, storage, workspaceId, brandId, file.bytes, pictureType(file), named)
 }
@@ -109,12 +110,12 @@ export async function recordPicture(
   brandId: string,
   bytes: Uint8Array,
   contentType: ImageType,
-  { name, tags }: { name: string; tags: readonly string[] },
+  { name, tags, owner }: { name: string; tags: readonly string[]; owner?: AssetOwner | undefined },
 ): Promise<AssetSummary> {
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   const key = originalKey(workspaceId, sha256)
   if (!(await storage.exists(key))) await storage.put(key, bytes, contentType)
-  const asset = await recordAsset(db, storage, workspaceId, brandId, sha256, name, bytes)
+  const asset = await recordAsset(db, storage, workspaceId, brandId, sha256, name, bytes, owner)
   return withTags(db, workspaceId, brandId, asset, tags)
 }
 

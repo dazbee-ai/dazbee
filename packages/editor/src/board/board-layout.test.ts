@@ -315,3 +315,64 @@ describe('connectorMiddle', () => {
     expect(connectorMiddle(curve)).toEqual({ x: 50, y: 50 })
   })
 })
+
+describe('comment pin visibility & hit-testing', () => {
+  it('hides resolved comment pins from hit-testing and page bounds unless currently open for inspection', () => {
+    const content = sampleBoard()
+    content.comments = {
+      openPin: {
+        x: 40,
+        y: 50,
+        targetId: 't1',
+        pageId: 'p1',
+        author: 'Dev User',
+        text: 'Open thread',
+        createdAt: '2026-12-07T10:00:00Z',
+      },
+      resolvedPin: {
+        x: 80,
+        y: 90,
+        targetId: 't1',
+        pageId: 'p1',
+        author: 'Dev User',
+        text: 'Resolved thread',
+        resolved: true,
+        createdAt: '2026-12-07T09:00:00Z',
+      },
+      farResolved: {
+        x: 5000,
+        y: 5000,
+        pageId: 'p1',
+        author: 'Dev User',
+        text: 'Far away resolved pin',
+        resolved: true,
+        createdAt: '2026-12-07T08:00:00Z',
+      },
+    }
+    const page = itemsOnPage(content, 'p1')
+    const sections = sectionBoxes(page)
+    const camera = { x: 0, y: 0, zoom: 1 }
+
+    // Open pin on t1 (100+40, 120+50) is hit
+    expect(hitTestBoard(page, { x: 140, y: 170 }, { x: 140, y: 170 }, camera, sections)).toEqual({
+      kind: 'comment',
+      id: 'openPin',
+    })
+
+    // Resolved pin on t1 (100+80, 120+90) is skipped by default, hitting t1 underneath
+    expect(hitTestBoard(page, { x: 180, y: 210 }, { x: 180, y: 210 }, camera, sections)).toEqual({
+      kind: 'picture',
+      id: 't1',
+    })
+
+    // Resolved pin IS hit when explicitly open for inspection
+    expect(hitTestBoard(page, { x: 180, y: 210 }, { x: 180, y: 210 }, camera, sections, 'resolvedPin')).toEqual({
+      kind: 'comment',
+      id: 'resolvedPin',
+    })
+
+    // Far-away resolved pin does not stretch page world bounds
+    const bounds = boardWorldBounds(page, sections)
+    expect(bounds.x + bounds.width).toBeLessThan(2000)
+  })
+})

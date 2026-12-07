@@ -79,7 +79,7 @@ export function BrandKitInlineEdit({
   const logoInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    fetch(brandPath(workspaceId, brandId, 'assets'))
+    fetch(brandPath(workspaceId, brandId, 'assets', 'data'))
       .then(async (res) => {
         if (!res.ok) return
         const listed = AssetSummary.array().parse(await res.json())
@@ -118,7 +118,7 @@ export function BrandKitInlineEdit({
           <button
             type="button"
             onClick={onDone}
-            className="inline-flex h-7.5 cursor-pointer items-center rounded-full bg-text px-3.5 text-tiny font-medium text-bg hover:opacity-90"
+            className="inline-flex h-7.5 cursor-pointer items-center rounded-full bg-accent-solid px-3.5 text-tiny font-semibold text-on-accent hover:bg-accent-solid-hover"
           >
             {t.done}
           </button>

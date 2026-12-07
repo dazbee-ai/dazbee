@@ -10,7 +10,7 @@ const LIFTS =
 
 /**
  * The app's one button, in the mocks' pill shape. `primary` is the ink-filled main action, `outline`
- * the ink-edged one beside it, `secondary` the quiet outlined one, `ghost` a borderless one in muted
+ * the tonal accent one beside it, `secondary` the quiet bordered one, `ghost` a borderless one in muted
  * words, `accent` the cobalt one that sends, and `danger` the one that confirms a delete. Sizes are
  * the mocks' 52, 44, 36 and 32 px; `icon` and `rail` are square.
  */
@@ -21,8 +21,8 @@ export const buttonStyles = cva(
   {
     variants: {
       variant: {
-        primary: `border-[1.5px] border-text bg-text font-semibold text-bg ${LIFTS}`,
-        outline: `border-[1.5px] border-text bg-bg font-semibold text-text ${LIFTS}`,
+        primary: `bg-accent-solid font-semibold text-on-accent hovered:bg-accent-solid-hover ${LIFTS}`,
+        outline: `bg-accent-soft font-semibold text-accent-text ${LIFTS}`,
         secondary: 'border border-line font-medium text-text hovered:bg-hover active:bg-pressed',
         ghost: 'font-medium text-muted hovered:bg-hover hovered:text-text active:bg-pressed active:text-text',
         accent: `bg-accent-solid font-semibold text-on-accent hovered:bg-accent-solid-hover ${LIFTS}`,

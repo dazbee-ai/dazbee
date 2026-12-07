@@ -145,37 +145,39 @@ function PageList({ editor, onRemoved }: { editor: Editor; onRemoved: (message: 
                   setLanding(null)
                 }}
                 className={cn(
-                  'relative flex items-center gap-2.5 rounded-xl p-2 transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover',
+                  'relative flex items-center gap-2 rounded-xl p-1.5 transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover',
                   !viewOnly && 'cursor-grab active:cursor-grabbing',
-                  'aria-[current]:bg-cur aria-[current]:ring-[1.5px] aria-[current]:ring-accent aria-[current]:ring-inset data-[dragging]:opacity-40',
+                  'aria-[current]:bg-accent-soft aria-[current]:hover:bg-accent-soft aria-[current]:lit data-[dragging]:opacity-40',
                 )}
               >
                 {moves && landing?.before === id && <span aria-hidden className={cn(DROP_LINE, '-top-1')} />}
                 {moves && landing?.before === null && i === pages.length - 1 && (
                   <span aria-hidden className={cn(DROP_LINE, '-bottom-1')} />
                 )}
-                <span aria-hidden className="relative grid h-11 w-14 shrink-0 place-items-center">
-                  {/* The first frame's picture on white, as the canvas draws it, under the frame's colour while
-                    the picture is drawn; a page with no frames shows an empty well. */}
-                  <span
-                    data-testid="page-thumbnail"
-                    className={cn(
-                      'relative grid place-items-center overflow-hidden rounded-md',
-                      first ? 'bg-white' : 'bg-well',
-                    )}
-                    style={{ ...tile, backgroundColor: fill?.type === 'solid' ? fill.color : undefined }}
-                  >
-                    {picture && <img src={picture} alt="" draggable={false} className="absolute inset-0 size-full" />}
-                  </span>
-                </span>
                 {editing === id ? (
-                  <RenameField
-                    name={page.name}
-                    label={g.rename}
-                    inputName="page-name"
-                    className={RENAME_IN_ROW}
-                    onDone={(name, byKey) => rename(id, name, byKey)}
-                  />
+                  <>
+                    <span aria-hidden className="relative grid h-11 w-14 shrink-0 place-items-center">
+                      <span
+                        data-testid="page-thumbnail"
+                        className={cn(
+                          'relative grid place-items-center overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--line)]',
+                          first ? 'bg-white' : 'bg-well',
+                        )}
+                        style={{ ...tile, backgroundColor: fill?.type === 'solid' ? fill.color : undefined }}
+                      >
+                        {picture && (
+                          <img src={picture} alt="" draggable={false} className="absolute inset-0 size-full" />
+                        )}
+                      </span>
+                    </span>
+                    <RenameField
+                      name={page.name}
+                      label={g.rename}
+                      inputName="page-name"
+                      className={RENAME_IN_ROW}
+                      onDone={(name, byKey) => rename(id, name, byKey)}
+                    />
+                  </>
                 ) : (
                   <button
                     ref={focusBack.ref(id)}
@@ -185,22 +187,35 @@ function PageList({ editor, onRemoved }: { editor: Editor; onRemoved: (message: 
                     onKeyDown={(e) => !viewOnly && e.key === 'F2' && setRenaming(id)}
                     aria-label={format(g.show, { name: page.name })}
                     className={cn(
-                      'flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-[0.375rem] text-start',
+                      'flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg text-start',
                       FOCUS_RING,
                     )}
                   >
-                    <span
-                      className={cn(
-                        'w-full truncate text-[0.8125rem] leading-tight text-text',
-                        current === id && 'font-semibold',
-                      )}
-                    >
-                      {format(g.numbered, { n: i + 1, name: page.name })}
+                    <span aria-hidden className="relative grid h-11 w-14 shrink-0 place-items-center">
+                      {/* The first frame's picture on white, as the canvas draws it, under the frame's colour while
+                        the picture is drawn; a page with no frames shows an empty well. */}
+                      <span
+                        data-testid="page-thumbnail"
+                        className={cn(
+                          'relative grid place-items-center overflow-hidden rounded-md shadow-[inset_0_0_0_1px_var(--line)]',
+                          first ? 'bg-white' : 'bg-well',
+                        )}
+                        style={{ ...tile, backgroundColor: fill?.type === 'solid' ? fill.color : undefined }}
+                      >
+                        {picture && (
+                          <img src={picture} alt="" draggable={false} className="absolute inset-0 size-full" />
+                        )}
+                      </span>
                     </span>
-                    <span className="w-full truncate text-[0.6875rem] leading-tight text-muted">
-                      {format(frames.length === 0 ? g.framesNone : frames.length === 1 ? g.framesOne : g.framesMany, {
-                        n: frames.length,
-                      })}
+                    <span className="flex min-w-0 flex-1 flex-col items-start">
+                      <span className="w-full truncate text-[0.8125rem] leading-tight font-medium text-text">
+                        {format(g.numbered, { n: i + 1, name: page.name })}
+                      </span>
+                      <span className="w-full truncate text-[0.6875rem] leading-tight text-muted">
+                        {format(frames.length === 0 ? g.framesNone : frames.length === 1 ? g.framesOne : g.framesMany, {
+                          n: frames.length,
+                        })}
+                      </span>
                     </span>
                   </button>
                 )}

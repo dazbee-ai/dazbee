@@ -8,9 +8,10 @@ import { Fragment, useState } from 'react'
 
 import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
 import { itemsOnPage } from '@dazbee/editor/board'
+import { zoomPercent } from '@dazbee/editor/camera'
 import { type BoardContent, type BoardPageId, orderedBoardPages } from '@dazbee/schema'
 
-import { DotsThreeIcon, FilesIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
+import { CaretDownIcon, DotsThreeIcon, FilesIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
@@ -20,6 +21,7 @@ import { counted, format } from '@/lib/i18n/index.ts'
 import { initialsOf } from '@/lib/initials.ts'
 
 import { collaboratorColour } from './board-top-bar.tsx'
+import { type BoardCameraStore, useBoardCamera } from './use-board-camera.ts'
 
 export function BoardPagesPill({
   workspaceId,
@@ -35,6 +37,11 @@ export function BoardPagesPill({
   onReorderPage,
   onDeletePage,
   onJumpSection,
+  cameraStore,
+  onZoomIn,
+  onZoomOut,
+  onZoomFit,
+  onZoomHundred,
 }: {
   workspaceId: string
   brandId: string
@@ -49,12 +56,19 @@ export function BoardPagesPill({
   onReorderPage: (pageId: BoardPageId, beforeId: BoardPageId | null) => void
   onDeletePage: (pageId: BoardPageId) => void
   onJumpSection: (sectionId: string) => void
+  cameraStore: BoardCameraStore
+  onZoomIn: () => void
+  onZoomOut: () => void
+  onZoomFit: () => void
+  onZoomHundred: () => void
 }) {
   const t = useMessages()
   const locale = useLocale()
-  const g = t.board.pages
+  const b = t.board
+  const g = b.pages
 
   const [open, setOpen] = useState(false)
+  const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
   const [renamingId, setRenamingId] = useState<BoardPageId | null>(null)
   const [menuPageId, setMenuPageId] = useState<BoardPageId | null>(null)
   const [draggingId, setDraggingId] = useState<BoardPageId | null>(null)
@@ -149,8 +163,8 @@ export function BoardPagesPill({
                       setLandingBefore(undefined)
                     }}
                     className={cn(
-                      'group relative flex items-center gap-2.5 rounded-[0.75rem] border px-2 py-2 transition-colors',
-                      active ? 'border-accent bg-accent-soft' : 'border-transparent hover:bg-hover',
+                      'group relative flex items-center gap-2.5 rounded-[0.75rem] px-2 py-2 transition-colors',
+                      active ? 'bg-accent-soft' : 'hover:bg-hover',
                       canEdit && !editing && 'cursor-grab active:cursor-grabbing',
                       draggingId === id && 'opacity-40',
                     )}
@@ -351,21 +365,52 @@ export function BoardPagesPill({
         </section>
       )}
 
-      {/* Bottom-end floating `Pages n/total` pill */}
-      <button
-        type="button"
-        data-testid="board-pages-pill"
-        aria-label={format(g.buttonLabel, counts)}
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-        className={cn(
-          'studio-ghost pointer-events-auto inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.25 text-[0.78125rem] font-semibold tabular-nums',
-          open ? 'border-accent bg-accent-soft text-accent-text' : 'border-line bg-bg text-text',
-        )}
-      >
-        <FilesIcon size={14} aria-hidden />
-        <span>{format(g.button, counts)}</span>
-      </button>
+      {/* Bottom-end floating `Pages n/total` + Zoom pills */}
+      <div className="pointer-events-auto flex items-center gap-1.5">
+        <button
+          type="button"
+          data-testid="board-pages-pill"
+          aria-label={format(g.buttonLabel, counts)}
+          aria-expanded={open}
+          onClick={() => setOpen((prev) => !prev)}
+          className={cn(
+            'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.25 text-[0.78125rem] font-semibold tabular-nums',
+            open ? 'border-transparent bg-accent-soft text-accent-text' : 'border-line bg-bg text-text',
+          )}
+        >
+          <FilesIcon size={14} aria-hidden />
+          <span>{format(g.button, counts)}</span>
+        </button>
+
+        <Menu
+          open={zoomMenuOpen}
+          onOpenChange={setZoomMenuOpen}
+          label={b.zoom.label}
+          place={{ side: 'top', align: 'end', sideOffset: 6 }}
+          trigger={
+            <button
+              type="button"
+              data-testid="board-zoom-pill"
+              className="studio-ghost inline-flex h-9 cursor-pointer items-center justify-center gap-1.25 rounded-full border border-line bg-bg ps-3 pe-2.5 font-mono text-[0.71875rem] text-text tabular-nums"
+            >
+              <ZoomPercent cameraStore={cameraStore} />
+              <CaretDownIcon size={12} aria-hidden className="text-muted" />
+            </button>
+          }
+        >
+          <MenuItem label={b.zoom.in} onSelect={onZoomIn} />
+          <MenuItem label={b.zoom.out} onSelect={onZoomOut} />
+          <MenuDivider />
+          <MenuItem label={b.zoom.fit} onSelect={onZoomFit} />
+          <MenuItem label={b.zoom.hundred} onSelect={onZoomHundred} />
+        </Menu>
+      </div>
     </div>
   )
+}
+
+/** The zoom in percent, alone re-rendered as the camera moves, so the menu round it is not. */
+function ZoomPercent({ cameraStore }: { cameraStore: BoardCameraStore }) {
+  const text = `${zoomPercent(useBoardCamera(cameraStore).zoom)}%`
+  return <span>{text}</span>
 }

@@ -9,8 +9,10 @@ import { caretAt, caretPosition, type TextLayout } from '@dazbee/renderer'
 import { BoardNote, type Point } from '@dazbee/schema'
 
 import type { FieldCaret, StageField, StageFieldDeps } from '../gestures/stage-field.ts'
+import { centreOf, holdsPoint, turn } from '../layers/transform.ts'
 import type { FieldState } from '../text/field-change.ts'
 import { TYPING_PAUSE_MS } from '../text/typing.ts'
+import { boardItemBox } from './board-layout.ts'
 import { type BoardWords, noteInk, noteWords } from './board-text.ts'
 
 /** The note being typed in: its words as typed so far, their selection, and what an input method composes. */
@@ -172,11 +174,11 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
     cancelPause = (deps.after ?? afterTimer)(TYPING_PAUSE_MS, pause)
   }
 
-  /** Whether a world point is on the note being typed in. */
+  /** Whether a world point is on the note being typed in (respecting rotation). */
   function holds(world: Point): boolean {
     const note = session && deps.note(session.noteId)
     if (!note) return false
-    return world.x >= note.x && world.x <= note.x + note.width && world.y >= note.y && world.y <= note.y + note.height
+    return holdsPoint(boardItemBox(note), world)
   }
 
   /** A press in the note: the caret goes there, or with `extend` the selection reaches there. */
@@ -313,18 +315,24 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
     return { laid, x: note.x + padding, y: note.y + padding + laid.dy }
   }
 
-  /** The offset in the words a world point lands on; null while none can be found. */
+  /** The offset in the words a world point lands on (un-rotating into note space); null while none can be found. */
   function offsetAt(world: Point): number | null {
+    const note = session && deps.note(session.noteId)
     const at = laidOut()
-    return at ? caretAt(ck, at.laid, world.x - at.x, world.y - at.y) : null
+    if (!note || !at) return null
+    const local = note.rotation ? turn(world, centreOf(boardItemBox(note)), -note.rotation) : world
+    return caretAt(ck, at.laid, local.x - at.x, local.y - at.y)
   }
 
   /** Where the caret is drawn, in client pixels, for the field to stand at. */
   function fieldCaret(): FieldCaret | null {
+    const note = session && deps.note(session.noteId)
     const at = laidOut()
-    if (!session || !at) return null
+    if (!session || !note || !at) return null
     const line = caretPosition(ck, at.laid, session.focus)
-    const client = deps.clientOf({ x: at.x + line.x, y: at.y + line.y })
+    const pt = { x: at.x + line.x, y: at.y + line.y }
+    const world = note.rotation ? turn(pt, centreOf(boardItemBox(note)), note.rotation) : pt
+    const client = deps.clientOf(world)
     return { x: client.x, top: client.y, height: line.height * deps.zoom() }
   }
 }

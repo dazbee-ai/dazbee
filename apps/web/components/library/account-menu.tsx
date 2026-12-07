@@ -5,7 +5,7 @@
 // the person at the bottom of the sidebar, or from the avatar at the editor's top end, in the one
 // menu every menu is built on; in the editor its menu stands over the edit panel, so Esc closes it
 // first and never clears the selection.
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { type ReactElement, useRef, useState } from 'react'
 
 import { Avatar } from '@/components/ui/avatar.tsx'
@@ -13,7 +13,7 @@ import { GearSixIcon, SignOutIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuDivider, MenuItem, type MenuPlace } from '@/components/ui/menu.tsx'
 import { workspacePath } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
-import { format, type Messages } from '@/lib/i18n/index.ts'
+import type { Messages } from '@/lib/i18n/index.ts'
 
 /** A row of the account menu: what it is, its words, and the page it opens. */
 export interface AccountRow {
@@ -23,7 +23,7 @@ export interface AccountRow {
 }
 
 /**
- * What the open menu holds: Settings, naming and opening at the brand it is opened on, and Sign out
+ * What the open menu holds: Settings (preserving the active brand and return path), and Sign out
  * while there is a session to end.
  */
 export function accountRows(
@@ -31,16 +31,26 @@ export function accountRows(
   {
     workspaceId,
     brandId,
-    brandName,
+    from,
     signedIn,
-  }: { workspaceId: string; brandId?: string | undefined; brandName?: string | undefined; signedIn: boolean },
+  }: {
+    workspaceId: string
+    brandId?: string | undefined
+    brandName?: string | undefined
+    from?: string | undefined
+    signedIn: boolean
+  },
 ): AccountRow[] {
   const settings = workspacePath(workspaceId, 'settings')
+  const params = new URLSearchParams()
+  if (brandId) params.set('brand', brandId)
+  if (from && from.startsWith('/w/') && !from.startsWith(settings)) params.set('from', from)
+  const query = params.toString()
   const rows: AccountRow[] = [
     {
       key: 'settings',
-      label: brandName ? format(t.account.settingsOf, { brand: brandName }) : t.account.settings,
-      href: brandId ? `${settings}?brand=${encodeURIComponent(brandId)}` : settings,
+      label: t.account.settings,
+      href: query ? `${settings}?${query}` : settings,
     },
   ]
   if (signedIn) rows.push({ key: 'signOut', label: t.signIn.signOut })
@@ -75,9 +85,10 @@ export function AccountMenu({
 }) {
   const t = useMessages()
   const router = useRouter()
+  const pathname = usePathname()
   const [open, setOpen] = useState(false)
   const signOut = useRef<HTMLFormElement>(null)
-  const rows = accountRows(t, { workspaceId, brandId, brandName, signedIn })
+  const rows = accountRows(t, { workspaceId, brandId, brandName, from: pathname, signedIn })
   return (
     <>
       <Menu

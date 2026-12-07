@@ -42,13 +42,13 @@ export function NoteMarks({
     bold: <TextBIcon size={14} aria-hidden />,
     italic: <TextItalicIcon size={14} aria-hidden />,
     strike: <TextStrikethroughIcon size={14} aria-hidden />,
-    list: <ListBulletsIcon size={14} aria-hidden mirrored />,
+    list: <ListBulletsIcon size={14} aria-hidden className="rtl:-scale-x-100" />,
   }
   const align = note.align ?? 'start'
   const alignIcon = {
-    start: <TextAlignLeftIcon size={14} aria-hidden mirrored />,
+    start: <TextAlignLeftIcon size={14} aria-hidden className="rtl:-scale-x-100" />,
     center: <TextAlignCenterIcon size={14} aria-hidden />,
-    end: <TextAlignRightIcon size={14} aria-hidden mirrored />,
+    end: <TextAlignRightIcon size={14} aria-hidden className="rtl:-scale-x-100" />,
   }[align]
   return (
     <>

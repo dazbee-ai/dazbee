@@ -24,7 +24,7 @@ import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { CopyIcon, DownloadSimpleIcon, InfoIcon, PencilSimpleIcon, TextAaIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
-import { brandWords, counted, format, type Messages } from '@/lib/i18n/index.ts'
+import { brandWords, format, type Messages } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
 import { getAccess, listBrands, listTemplates } from '@/lib/server/api.ts'
 import { canChange, canChangeTemplate } from '@/lib/settings-rights.ts'
@@ -83,7 +83,7 @@ export default async function TemplatesPage({
 
   return (
     <LibraryShell>
-      <PageHead title={l.templates} {...(!noneHere && { meta: counted(locale, l.templateCount, inScope.length) })}>
+      <PageHead title={l.templates}>
         {!noneHere && (
           <SortMenu
             label={l.sort.label}
@@ -252,7 +252,7 @@ function TemplateCard({
         {starts && (
           <span
             aria-hidden
-            className="pointer-events-none absolute start-1/2 bottom-3.5 inline-flex h-9 -translate-x-1/2 items-center rounded-full bg-text px-4 text-ctl-sm font-semibold whitespace-nowrap text-bg opacity-0 transition-opacity duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:opacity-100 group-focus-visible:opacity-100 rtl:translate-x-1/2"
+            className="pointer-events-none absolute start-1/2 bottom-3.5 inline-flex h-9 -translate-x-1/2 items-center rounded-full bg-accent-solid px-4 text-ctl-sm font-semibold whitespace-nowrap text-on-accent opacity-0 transition-opacity duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:opacity-100 group-focus-visible:opacity-100 rtl:translate-x-1/2"
           >
             {useLabel}
           </span>

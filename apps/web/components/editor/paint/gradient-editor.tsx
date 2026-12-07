@@ -131,7 +131,7 @@ export function GradientEditor({
                 className={cn(
                   'h-7 cursor-pointer rounded-full border px-2.5 text-caption font-medium transition-colors duration-[var(--chrome-fast)]',
                   FOCUS_RING,
-                  on ? 'border-text bg-text text-bg' : 'border-line bg-bg text-muted hover:text-text',
+                  on ? 'border-transparent bg-accent-soft text-accent-text' : 'border-line bg-bg text-muted hover:text-text',
                 )}
               >
                 {p.paintShort[type]}

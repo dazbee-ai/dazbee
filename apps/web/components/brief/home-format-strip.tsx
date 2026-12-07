@@ -69,7 +69,7 @@ export function HomeFormatStrip({
           aria-hidden
           width={curve.width}
           height={curve.endY + 4}
-          className="pointer-events-none absolute inset-x-0 top-0 z-[3] hidden overflow-visible lg:block"
+          className="pointer-events-none absolute inset-x-0 top-0 z-[3] hidden overflow-visible opacity-35 lg:block"
         >
           <path
             d={`M ${curve.startX} 0 C ${curve.startX} ${curve.endY * 0.6}, ${curve.endX} ${curve.endY * 0.3}, ${curve.endX} ${curve.endY}`}

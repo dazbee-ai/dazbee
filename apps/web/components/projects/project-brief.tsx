@@ -63,7 +63,7 @@ export function ProjectBrief({
   const addRefs = async (files: File[]) => {
     setUploading(true)
     const { added, failed } = await uploadEach(files, MAX_PROJECT_ATTACHMENTS - refs.length, (file) =>
-      sendAsset(workspaceId, brandId, file, () => {}),
+      sendAsset(workspaceId, brandId, file, () => {}, { projectId: project.id }),
     )
     if (failed) onError(t.projects.dialog.uploadFailed)
     try {

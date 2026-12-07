@@ -98,7 +98,7 @@ export function InviteForm({
               <Radio
                 key={each}
                 value={each}
-                className="grid h-9 cursor-pointer place-items-center rounded-full px-3.5 text-[0.8125rem] font-medium text-muted transition-colors hover:text-text aria-checked:bg-text aria-checked:font-semibold aria-checked:text-bg"
+                className="grid h-9 cursor-pointer place-items-center rounded-full px-3.5 text-[0.8125rem] font-medium text-muted transition-colors hover:text-text aria-checked:bg-accent-soft aria-checked:font-semibold aria-checked:text-accent-text"
               >
                 {t.roles[each]}
               </Radio>
@@ -107,7 +107,7 @@ export function InviteForm({
           <button
             type="submit"
             disabled={sending || !loaded}
-            className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-text px-5.5 text-[0.875rem] font-semibold text-bg disabled:cursor-not-allowed disabled:opacity-50"
+            className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-[0.875rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {sending ? w.sending : w.send}
           </button>
@@ -192,7 +192,7 @@ export function AloneInviteCard({ workspaceId, viewerInitials }: { workspaceId: 
             <button
               type="submit"
               disabled={sending || !loaded}
-              className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-text px-5.5 text-[0.875rem] font-semibold text-bg disabled:cursor-not-allowed disabled:opacity-50"
+              className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-[0.875rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {sending ? w.sending : w.send}
             </button>

@@ -19,9 +19,9 @@ import {
   GearSixIcon,
   HouseIcon,
   type Icon,
+  ImagesIcon,
   MagnifyingGlassIcon,
   PaletteIcon,
-  PlusIcon,
   SidebarCollapseIcon,
   SquaresFourIcon,
 } from '@/components/ui/icons.tsx'
@@ -35,6 +35,7 @@ import { isNavCurrent, type NavTarget } from '@/lib/sidebar-nav.ts'
 import { AccountMenu } from './account-menu.tsx'
 import { SearchDialog } from './search-dialog.tsx'
 import { SidebarBrandSwitcher } from './sidebar-brand-switcher.tsx'
+import { ThemeToggleButton } from './theme-switch.tsx'
 import { UsageMeter } from './usage-meter.tsx'
 
 export interface StudioSidebarProps {
@@ -42,6 +43,7 @@ export interface StudioSidebarProps {
   workspaces: readonly WorkspaceSummary[]
   brands: readonly BrandSummary[]
   activeBrand?: BrandSummary | undefined
+  activeProjectId?: string | null | undefined
   projects?: readonly ProjectSummary[] | undefined
   percentUsed: number
   userName: string
@@ -67,7 +69,7 @@ interface NavItem extends NavTarget {
 const TOP_BUTTON = 'studio-ghost grid h-11 w-10 shrink-0 cursor-pointer place-items-center rounded-xl text-muted'
 /** A labelled tile of the rail: 68 × 60, its icon over its name. */
 const RAIL_TILE =
-  'studio-ghost flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[0.875rem] text-[0.6875rem] font-medium'
+  'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[0.875rem] text-[0.6875rem] font-medium'
 
 /** The narrowest screen the sidebar opens on by itself, where the person hasn't picked. */
 const NARROW = '(max-width: 1023px)'
@@ -116,6 +118,7 @@ export function StudioSidebar({
   workspaces,
   brands,
   activeBrand,
+  activeProjectId = null,
   projects = [],
   percentUsed,
   userName,
@@ -135,8 +138,10 @@ export function StudioSidebar({
 
   const brandId = activeBrand?.id
   const settingsBase = workspacePath(workspace.id, 'settings')
-  const settingsHref = brandId ? `${settingsBase}?brand=${encodeURIComponent(brandId)}` : settingsBase
-  const usageHref = `${settingsHref}${brandId ? '&' : '?'}tab=usage`
+  const usageParams = new URLSearchParams({ tab: 'usage' })
+  if (brandId) usageParams.set('brand', brandId)
+  if (pathname.startsWith('/w/') && !pathname.startsWith(settingsBase)) usageParams.set('from', pathname)
+  const usageHref = `${settingsBase}?${usageParams.toString()}`
 
   const navItems = useMemo<NavItem[]>(() => {
     // Before the workspace's first brand, its page is Welcome, which the sidebar calls Home.
@@ -164,17 +169,24 @@ export function StudioSidebar({
       icon,
       exact: !path,
     })
+    const boardsBase = brandPath(workspace.id, brandId, 'boards')
+    const designsBase = brandPath(workspace.id, brandId, 'designs')
     return [
-      { ...page('home', t.library.home, HouseIcon), also: [brandPath(workspace.id, brandId, 'designs')] },
-      page('projects', t.library.projects, FolderIcon, 'projects'),
+      {
+        ...page('home', t.library.home, HouseIcon),
+        also: activeProjectId ? [designsBase] : [designsBase, boardsBase],
+      },
+      {
+        ...page('projects', t.library.projects, FolderIcon, 'projects'),
+        ...(activeProjectId ? { also: [boardsBase] } : {}),
+      },
       page('templates', t.library.templates, SquaresFourIcon, 'templates'),
+      page('assets', t.library.assets, ImagesIcon, 'assets'),
       page('kit', t.home.brandKit, PaletteIcon, 'kit'),
     ]
-  }, [brandId, brands.length, workspace.id, words.title, settingsBase, t])
+  }, [brandId, activeProjectId, brands.length, workspace.id, words.title, settingsBase, t])
 
   const isActive = (item: NavItem) => isNavCurrent(pathname, item)
-  // Settings in the nav (no brand open) is the page the gear opens too, so the gear says so once.
-  const settingsCurrent = pathname.startsWith(settingsBase)
   const account = {
     workspaceId: workspace.id,
     brandId,
@@ -221,17 +233,7 @@ export function StudioSidebar({
             ))}
             <div className="flex-1" />
             <UsageMeter percentUsed={percentUsed} href={usageHref} compact />
-            {brandId && (
-              <Link
-                href={settingsHref}
-                aria-current={settingsCurrent ? 'page' : undefined}
-                data-testid="settings-link"
-                className={cn(RAIL_TILE, settingsCurrent ? 'bg-cur text-text' : 'text-muted')}
-              >
-                <GearSixIcon aria-hidden className="size-5" />
-                {t.library.settings}
-              </Link>
-            )}
+            <ThemeToggleButton className="size-11 rounded-xl" />
             <AccountMenu
               {...account}
               place={{ side: 'right', align: 'end', sideOffset: 8 }}
@@ -294,8 +296,14 @@ export function StudioSidebar({
               <NavLink key={item.key} item={item} current={isActive(item)} />
             ))}
 
-            {activeBrand && (
-              <ProjectList workspaceId={workspace.id} brand={activeBrand} projects={projects} pathname={pathname} />
+            {activeBrand && projects.length > 0 && (
+              <ProjectList
+                workspaceId={workspace.id}
+                brand={activeBrand}
+                projects={projects}
+                activeProjectId={activeProjectId}
+                pathname={pathname}
+              />
             )}
 
             <div className="flex-1" />
@@ -321,18 +329,7 @@ export function StudioSidebar({
                   </button>
                 }
               />
-              <Link
-                href={settingsHref}
-                aria-label={t.account.settings}
-                aria-current={settingsCurrent ? 'page' : undefined}
-                data-testid="settings-link"
-                className={cn(
-                  'studio-ghost grid size-11 shrink-0 place-items-center rounded-xl',
-                  settingsCurrent ? 'bg-cur text-text' : 'text-muted',
-                )}
-              >
-                <GearSixIcon aria-hidden className="size-4.75" />
-              </Link>
+              <ThemeToggleButton className="size-11 rounded-xl" />
             </div>
           </div>
         )}
@@ -356,8 +353,8 @@ function NavLink({ item, current }: { item: NavItem; current: boolean }) {
       href={href}
       aria-current={current ? 'page' : undefined}
       className={cn(
-        'studio-ghost flex h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-body',
-        current ? 'bg-cur font-semibold text-text' : 'font-medium text-muted',
+        'flex h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-body',
+        current ? 'bg-accent-soft font-semibold text-accent-text' : 'studio-ghost font-medium text-muted',
       )}
     >
       <ItemIcon aria-hidden className="size-4.5 shrink-0" />
@@ -373,7 +370,7 @@ function RailLink({ item, current }: { item: NavItem; current: boolean }) {
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
-      className={cn(RAIL_TILE, current ? 'bg-cur text-text' : 'text-muted')}
+      className={cn(RAIL_TILE, current ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted')}
     >
       <ItemIcon aria-hidden className="size-5" />
       <span className="max-w-full truncate px-1">{label}</span>
@@ -383,73 +380,65 @@ function RailLink({ item, current }: { item: NavItem; current: boolean }) {
 
 /**
  * The brand's projects under "<brand> projects", each with its square marker and design count, the
- * current one's marker filled in cobalt and its name in bold; with none yet, "No projects yet" and
- * New project.
+ * current one's marker filled in cobalt and its name in bold. Only shown when the brand has projects.
  */
 function ProjectList({
   workspaceId,
   brand,
   projects,
+  activeProjectId,
   pathname,
 }: {
   workspaceId: string
   brand: BrandSummary
   projects: readonly ProjectSummary[]
+  activeProjectId: string | null
   pathname: string
 }) {
   const t = useMessages()
   const s = t.library.sidebar
-  const listHref = brandPath(workspaceId, brand.id, 'projects')
   return (
     <div className="mt-5.5 flex min-h-0 flex-col gap-0.5">
       <span className="mx-3 mb-1.5 truncate text-ctl-sm text-muted">
         {format(s.brandProjects, { brand: brand.name })}
       </span>
-      {projects.length === 0 ? (
-        <>
-          <span className="mx-3 mb-1 text-ctl-sm text-muted">{s.noProjects}</span>
-          <Link
-            href={`${listHref}?new=1`}
-            className="studio-ghost flex h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-body text-muted"
-          >
-            <span aria-hidden className="grid w-4.5 shrink-0 place-items-center">
-              <PlusIcon className="size-3.5" />
-            </span>
-            {s.newProject}
-          </Link>
-        </>
-      ) : (
-        <div className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1">
-          {projects.map((project) => {
-            const href = brandPath(workspaceId, brand.id, 'projects', project.id)
-            const current = pathname === href || pathname.startsWith(`${href}/`)
-            return (
-              <Link
-                key={project.id}
-                href={href}
-                aria-current={current ? 'page' : undefined}
+      <div className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1">
+        {projects.map((project) => {
+          const href = brandPath(workspaceId, brand.id, 'projects', project.id)
+          const current = pathname === href || pathname.startsWith(`${href}/`) || project.id === activeProjectId
+          return (
+            <Link
+              key={project.id}
+              href={href}
+              aria-current={current ? 'page' : undefined}
+              className={cn(
+                'flex h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-body',
+                current ? 'bg-accent-soft font-semibold text-accent-text' : 'studio-ghost font-normal text-text',
+              )}
+            >
+              <span aria-hidden className="grid w-4.5 shrink-0 place-items-center">
+                <span
+                  className={cn(
+                    'size-2 rounded-[0.125rem] border-[1.5px]',
+                    current ? 'border-accent bg-accent' : 'border-text bg-transparent',
+                  )}
+                />
+              </span>
+              <span title={project.name} className="min-w-0 flex-1 truncate">
+                {project.name}
+              </span>
+              <span
                 className={cn(
-                  'studio-ghost flex h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-body text-text',
-                  current ? 'bg-cur font-semibold' : 'font-normal',
+                  'font-mono text-label font-normal tabular-nums',
+                  current ? 'text-accent-text/80' : 'text-muted',
                 )}
               >
-                <span aria-hidden className="grid w-4.5 shrink-0 place-items-center">
-                  <span
-                    className={cn(
-                      'size-2 rounded-[0.125rem] border-[1.5px] border-text',
-                      current ? 'bg-accent' : 'bg-transparent',
-                    )}
-                  />
-                </span>
-                <span title={project.name} className="min-w-0 flex-1 truncate">
-                  {project.name}
-                </span>
-                <span className="font-mono text-label font-normal text-muted tabular-nums">{project.designCount}</span>
-              </Link>
-            )
-          })}
-        </div>
-      )}
+                {project.designCount}
+              </span>
+            </Link>
+          )
+        })}
+      </div>
     </div>
   )
 }

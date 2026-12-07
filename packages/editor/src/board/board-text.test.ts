@@ -29,9 +29,10 @@ describe('noteInk', () => {
     expect(noteInk({ width: 220, size: 'small' })).toEqual({ fontSize: 10, padding: 12 })
   })
 
-  it("sizes a text item's words by its text style and width, with no inset", () => {
-    expect(noteInk({ width: 320, kind: 'text' })).toEqual({ fontSize: 14, padding: 0 })
-    expect(noteInk({ width: 640, kind: 'text', textStyle: 'heading' })).toEqual({ fontSize: 72, padding: 0 })
+  it("sizes a text item's words by its text style and scale, decoupled from wrapping width", () => {
+    expect(noteInk({ width: 180, kind: 'text' })).toEqual({ fontSize: 14, padding: 0 })
+    expect(noteInk({ width: 400, scale: 1, kind: 'text' })).toEqual({ fontSize: 14, padding: 0 })
+    expect(noteInk({ width: 360, scale: 2, kind: 'text', textStyle: 'heading' })).toEqual({ fontSize: 72, padding: 0 })
   })
 })
 

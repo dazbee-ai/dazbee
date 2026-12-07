@@ -207,9 +207,24 @@ export type ImageType = z.infer<typeof ImageType>
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/, 'a SHA-256 is 64 lowercase hex digits')
 
+/** Which tier an asset lives in: reusable brand library, campaign project, or isolated loose draft. */
+export const AssetScope = z.enum(['brand', 'project', 'draft'])
+export type AssetScope = z.infer<typeof AssetScope>
+
+/** Optional ownership target passed when uploading or recording an asset; omitted means brand scope. */
+export const AssetOwnerInput = z.object({
+  projectId: RecordId.optional(),
+  designId: RecordId.optional(),
+  boardId: RecordId.optional(),
+})
+export type AssetOwnerInput = z.infer<typeof AssetOwnerInput>
+
 export const AssetSummary = z.object({
   id: RecordId,
   brandId: RecordId,
+  projectId: RecordId.nullable().optional().default(null),
+  designId: RecordId.nullable().optional().default(null),
+  boardId: RecordId.nullable().optional().default(null),
   sha256: Sha256,
   contentType: ImageType,
   byteSize: z.number().int().positive(),
@@ -250,6 +265,9 @@ export const StartUpload = z
     contentType: ImageType,
     /** The asset's name, used when the API records it straight away. */
     name: z.string().trim().min(1).max(120).optional(),
+    projectId: RecordId.optional(),
+    designId: RecordId.optional(),
+    boardId: RecordId.optional(),
   })
   .refine((u) => u.contentType !== 'image/svg+xml' || u.byteSize <= MAX_SVG_BYTES, {
     message: `An SVG file is at most ${MAX_SVG_BYTES / 1_000_000} MB`,
@@ -271,7 +289,13 @@ export type UploadTicket = z.infer<typeof UploadTicket>
 export const AssetName = z.string().trim().min(1).max(120)
 export type AssetName = z.infer<typeof AssetName>
 
-export const RecordAsset = z.object({ sha256: Sha256, name: AssetName.optional() })
+export const RecordAsset = z.object({
+  sha256: Sha256,
+  name: AssetName.optional(),
+  projectId: RecordId.optional(),
+  designId: RecordId.optional(),
+  boardId: RecordId.optional(),
+})
 export type RecordAsset = z.infer<typeof RecordAsset>
 
 /** A word a brand finds assets by: lowercase, without spaces at either end (#52). */
@@ -285,13 +309,17 @@ const AssetTags = z
   .max(MAX_ASSET_TAGS)
   .transform((tags) => [...new Set(tags)])
 
-/** Renames an asset or sets its tags (#52); tags are kept once each, in the order given. */
+/** Renames an asset, sets its tags, or promotes its scope (projectId: null -> Brand; projectId: id -> Project). */
 export const UpdateAsset = z
   .object({
     name: AssetName.optional(),
     tags: AssetTags.optional(),
+    projectId: RecordId.nullable().optional(),
   })
-  .refine((u) => u.name !== undefined || u.tags !== undefined, 'send a name, tags or both')
+  .refine(
+    (u) => u.name !== undefined || u.tags !== undefined || u.projectId !== undefined,
+    'send a name, tags or scope',
+  )
 export type UpdateAsset = z.infer<typeof UpdateAsset>
 
 /** The longest link a picture is added from. */
@@ -307,6 +335,9 @@ export const AddAssetFromUrl = z.object({
   url: z.string().trim().min(1).max(MAX_URL_LENGTH),
   name: AssetName.optional(),
   tags: AssetTags.optional(),
+  projectId: RecordId.optional(),
+  designId: RecordId.optional(),
+  boardId: RecordId.optional(),
 })
 export type AddAssetFromUrl = z.infer<typeof AddAssetFromUrl>
 
@@ -318,6 +349,9 @@ export const AddBundledAsset = z.object({
   sha256: Sha256,
   name: AssetName,
   tags: AssetTags.optional(),
+  projectId: RecordId.optional(),
+  designId: RecordId.optional(),
+  boardId: RecordId.optional(),
 })
 export type AddBundledAsset = z.infer<typeof AddBundledAsset>
 

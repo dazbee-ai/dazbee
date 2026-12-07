@@ -22,13 +22,13 @@ const DOCK = box(440, 832, 560, 52)
 describe('measureInsets', () => {
   it('keeps the edit panel and the gap clear on the end side, the dock at the bottom, and nothing on the start side', () => {
     const insets = measureInsets(DESKTOP, { islands: ISLANDS, tabBar: null, dock: [DOCK] }, false)
-    // 12 px from the edge, 300 px wide, and 12 px of gap; the dock's 68 px and the gap.
-    expect(insets).toEqual({ top: 88, right: 324, bottom: 80, left: 0 })
+    // 12 px from the edge, 304 px wide, and 12 px of gap; the dock's 68 px and the gap.
+    expect(insets).toEqual({ top: 88, right: 328, bottom: 80, left: 0 })
   })
 
   it('keeps the panel clear on the left in right-to-left, and nothing on the right', () => {
     const insets = measureInsets(DESKTOP, { islands: ISLANDS, tabBar: null, dock: [DOCK] }, true)
-    expect(insets).toEqual({ top: 88, right: 0, bottom: 80, left: 324 })
+    expect(insets).toEqual({ top: 88, right: 0, bottom: 80, left: 328 })
   })
 
   it('keeps the top clear of the islands, and of none while they are hidden', () => {
@@ -46,7 +46,7 @@ describe('measureInsets', () => {
     // Nothing on the start side; the zoom pill and Pages, the highest of the bottom pieces, and the gap at the bottom.
     expect(measureInsets(tablet, chrome, false)).toEqual({ top: 76, right: 0, bottom: 128, left: 0 })
     expect(measureInsets(box(0, 0, 1023, 1024), chrome, true).left).toBe(0)
-    expect(measureInsets(box(0, 0, 1024, 1024), chrome, true).left).toBe(324)
+    expect(measureInsets(box(0, 0, 1024, 1024), chrome, true).left).toBe(328)
   })
 
   it('adds no panel on a phone, where the panel is a sheet, keeps the islands clear, and counts only the tab bar', () => {

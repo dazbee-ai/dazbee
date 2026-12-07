@@ -20,12 +20,8 @@ import { OVER_PANEL } from '@/components/ui/menu-close.ts'
 /** The left panel's flyouts, each opened by its rail button, or on a phone the tab bar's start. */
 export type Flyout = 'layers' | 'assets' | 'brand' | 'pages' | 'versions'
 
-/** The font chooser, which the Text switcher tab's font opens in the edit panel's place, for the selected texts. */
+/** The font chooser, which Typography's font button opens in the edit panel's place, for the selected texts. */
 export const FONT_CHOOSER = 'font'
-/** The outline sub-panel, which Style's Outline opens in the edit panel's place. */
-export const OUTLINE_PANEL = 'outline'
-/** The effects sub-panel, which Style's Effects opens in the edit panel's place. */
-export const EFFECTS_PANEL = 'effects'
 /**
  * The design's own panels, each with whether it belongs to the picked frame it was opened for, so
  * picking another frame or letting it go closes it: Add a frame, open while the Frame tool is,
@@ -41,7 +37,7 @@ const DESIGN_PANELS = {
 type DesignPanelId = keyof typeof DESIGN_PANELS
 /** The pop-ups that open as a sheet at the bottom on a phone, as an edit panel does: the full menu. */
 const SHEET_POPUPS = ['more'] as const
-export type PanelId = typeof FONT_CHOOSER | typeof OUTLINE_PANEL | typeof EFFECTS_PANEL | DesignPanelId
+export type PanelId = typeof FONT_CHOOSER | DesignPanelId
 /** The edit panel's sheet's two heights: low, its first rows, and full, all of it. */
 export type SheetHeight = 'low' | 'full'
 /** The page as the edit panel's focus rules read it: whether the focus is inside the panel, and where it can go. */
@@ -53,12 +49,7 @@ export interface PanelFocus {
   toSwitcher: () => void
 }
 /** Every id that opens a panel in the edit panel's place; every other id is a pop-up or a menu, floating over it. */
-const PANELS: readonly PanelId[] = [
-  FONT_CHOOSER,
-  OUTLINE_PANEL,
-  EFFECTS_PANEL,
-  ...(Object.keys(DESIGN_PANELS) as DesignPanelId[]),
-]
+const PANELS: readonly PanelId[] = [FONT_CHOOSER, ...(Object.keys(DESIGN_PANELS) as DesignPanelId[])]
 
 interface EditState {
   /** The open pop-up, full menu or card in the edit panel's place, by its id. */
@@ -121,14 +112,10 @@ export const isMenuSheet = ({ open, rightClick }: Pick<EditState, 'open' | 'righ
  * menu, the font chooser, or a panel of the picked frame.
  */
 export const closesWithSelection = (id: string | null) =>
-  !isPanel(id) || id === FONT_CHOOSER || id === OUTLINE_PANEL || id === EFFECTS_PANEL || DESIGN_PANELS[id].ofPickedFrame
+  !isPanel(id) || id === FONT_CHOOSER || DESIGN_PANELS[id].ofPickedFrame
 /** Whether what is open stays open as layers are selected: Find and replace, which selects what it finds. */
 export const keptBySelecting = (id: string | null) =>
-  isPanel(id) &&
-  id !== FONT_CHOOSER &&
-  id !== OUTLINE_PANEL &&
-  id !== EFFECTS_PANEL &&
-  DESIGN_PANELS[id].keptBySelecting
+  isPanel(id) && id !== FONT_CHOOSER && DESIGN_PANELS[id].keptBySelecting
 /**
  * What the edit panel is for: the selected layers while there are any, else the picked frame, from
  * the pick until it is let go; else nothing, and no panel.

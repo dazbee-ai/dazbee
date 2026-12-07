@@ -452,6 +452,12 @@ export const assets = pgTable(
       .notNull()
       .references(() => workspaces.id),
     brandId: text('brand_id').notNull(),
+    /** Project scope: shared across the project's page, board, and all designs. Null for brand or loose draft assets. */
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    /** Loose draft design scope: keeps unattached draft uploads out of the brand library until promoted or moved to a project. */
+    designId: text('design_id').references(() => designs.id, { onDelete: 'set null' }),
+    /** Loose draft board scope: keeps unattached draft board uploads out of the brand library until promoted or moved to a project. */
+    boardId: text('board_id').references(() => boards.id, { onDelete: 'set null' }),
     sha256: text().notNull(),
     contentType: text('content_type', { enum: IMAGE_TYPES }).notNull(),
     byteSize: integer('byte_size').notNull(),
@@ -473,7 +479,21 @@ export const assets = pgTable(
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (t) => [
-    unique('assets_brand_sha256').on(t.brandId, t.sha256),
+    uniqueIndex('assets_brand_scope_sha256')
+      .on(t.brandId, t.sha256)
+      .where(sql`${t.projectId} is null and ${t.designId} is null and ${t.boardId} is null`),
+    uniqueIndex('assets_project_scope_sha256')
+      .on(t.brandId, t.projectId, t.sha256)
+      .where(sql`${t.projectId} is not null`),
+    uniqueIndex('assets_design_scope_sha256')
+      .on(t.brandId, t.designId, t.sha256)
+      .where(sql`${t.designId} is not null`),
+    uniqueIndex('assets_board_scope_sha256')
+      .on(t.brandId, t.boardId, t.sha256)
+      .where(sql`${t.boardId} is not null`),
+    index('assets_project').on(t.workspaceId, t.brandId, t.projectId),
+    index('assets_design').on(t.workspaceId, t.brandId, t.designId),
+    index('assets_board').on(t.workspaceId, t.brandId, t.boardId),
     foreignKey({
       name: 'assets_brand_in_workspace',
       columns: [t.brandId, t.workspaceId],

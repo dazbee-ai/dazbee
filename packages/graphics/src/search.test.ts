@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ARTWORK_SETS, type ArtworkKind } from './artwork-sets.ts'
-import { findGraphic, searchGraphics } from './search.ts'
+import { findGraphic, listGraphics, searchGraphics, searchGraphicsPage } from './search.ts'
 import { ILLUSTRATION_SET_IDS, ILLUSTRATION_SETS } from './sets.ts'
 
 /** The words an ad's scene is most often asked for by. */
@@ -147,5 +147,30 @@ describe('findGraphic', () => {
       'fluent-emoji/../tabler',
     ])
       expect(findGraphic(id)).toBeUndefined()
+  })
+})
+
+describe('listGraphics and searchGraphicsPage', () => {
+  it('lists icons across sets in round-robin order with offset pagination and total count', () => {
+    const first = listGraphics({ kind: 'icon', offset: 0, limit: 10 })
+    const second = listGraphics({ kind: 'icon', offset: 10, limit: 10 })
+    expect(first.total).toBeGreaterThan(5000)
+    expect(second.total).toBe(first.total)
+    expect(first.items).toHaveLength(10)
+    expect(second.items).toHaveLength(10)
+    expect(first.items.slice(0, 4).map(({ set }) => set)).toEqual(['tabler', 'phosphor', 'tabler', 'phosphor'])
+    const firstIds = new Set(first.items.map(({ id }) => id))
+    expect(second.items.every(({ id }) => !firstIds.has(id))).toBe(true)
+  })
+
+  it('paginates search results with consistent totals and no overlap between pages', () => {
+    const page1 = searchGraphicsPage('arrow', { kind: 'icon', offset: 0, limit: 12 })
+    const page2 = searchGraphicsPage('arrow', { kind: 'icon', offset: 12, limit: 12 })
+    expect(page1.total).toBeGreaterThan(24)
+    expect(page2.total).toBe(page1.total)
+    expect(page1.items).toHaveLength(12)
+    expect(page2.items).toHaveLength(12)
+    const ids = new Set(page1.items.map(({ id }) => id))
+    expect(page2.items.every(({ id }) => !ids.has(id))).toBe(true)
   })
 })

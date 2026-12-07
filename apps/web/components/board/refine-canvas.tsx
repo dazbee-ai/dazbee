@@ -119,7 +119,7 @@ export function RefineCanvas({
           onClick={() => setMode('brush')}
           className={cn(
             'grid size-10 cursor-pointer place-items-center rounded-full',
-            mode === 'brush' ? 'bg-text text-bg' : 'studio-ghost text-muted',
+            mode === 'brush' ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted',
           )}
         >
           <MagicWandIcon size={18} aria-hidden />
@@ -132,7 +132,7 @@ export function RefineCanvas({
           onClick={() => setMode('eraser')}
           className={cn(
             'grid size-10 cursor-pointer place-items-center rounded-full',
-            mode === 'eraser' ? 'bg-text text-bg' : 'studio-ghost text-muted',
+            mode === 'eraser' ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted',
           )}
         >
           <MinusIcon size={18} aria-hidden />

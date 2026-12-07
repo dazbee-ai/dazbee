@@ -23,7 +23,6 @@ import { useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { canStep, nameKey } from '@/lib/editor/frame-stepper.ts'
 import { arrowStep, type ClickKeys, opensFor, type Row, rowClick, treeRows } from '@/lib/editor/layer-tree.ts'
 import { renameFrame } from '@/lib/editor/rename-frame.ts'
-import { swatchOf } from '@/lib/editor/swatch.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { dirOf, format } from '@/lib/i18n/index.ts'
 
@@ -364,6 +363,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
     shown.flatMap(({ row }) => (pictured(row.node) ? [row.id] : [])),
     scrolledAt,
   )
+  const reserveCaret = rows.some((row) => row.hasChildren)
   return (
     // On a phone the panel is no taller than the mock's, so the frames stay in view above it.
     <div
@@ -384,7 +384,6 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
             picked={picked === frameId}
             renaming={renaming === frameId}
             dropInto={drop?.id === frameId}
-            swatch={swatchOf(frame.fills)}
             pitch={pitch}
             onStep={stepShown}
             onPick={pickShown}
@@ -433,7 +432,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
               scrolledAt.current = performance.now()
               follow(event.currentTarget)
             }}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pt-1 pb-2"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-0.5 pt-1 pb-2"
             data-testid="layers-scroller"
           >
             <div
@@ -443,7 +442,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
               className="relative"
               style={{ height: rows.length * pitch }}
             >
-              <MaskArrows arrows={arrows} rows={rows} pitch={pitch} />
+              <MaskArrows arrows={arrows} rows={rows} pitch={pitch} reserveCaret={reserveCaret} />
               {shown.map(({ row, i }) => (
                 <LayerRow
                   key={row.id}
@@ -458,6 +457,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
                   picture={pictures[row.id] ?? null}
                   pitch={pitch}
                   touch={touch}
+                  reserveCaret={reserveCaret}
                   api={api}
                 />
               ))}

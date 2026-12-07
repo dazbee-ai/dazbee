@@ -11,7 +11,6 @@ import type { Frame, NumberedName } from '@dazbee/schema'
 
 import type { ExportGroup } from '@/components/editor/menus/export-ticks.ts'
 import { SizeText } from '@/components/editor/size-text.tsx'
-import { StarIcon } from '@/components/ui/icons.tsx'
 import { LIT_ROW, MENU_VALUE } from '@/components/ui/looks.ts'
 import { useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { Tick } from '@/components/ui/tick.tsx'
@@ -221,7 +220,6 @@ function FrameRow({
   onTick: (on: boolean) => void
   lights: ReturnType<ReturnType<typeof useLitFrame>>
 }) {
-  const t = useMessages()
   return (
     <label
       className={cn(ROW, inSection && 'ps-6')}
@@ -236,12 +234,6 @@ function FrameRow({
         {number !== null && (
           <span className="shrink-0 text-muted" data-part="number">
             {number}
-          </span>
-        )}
-        {frame.starred && (
-          <span className="shrink-0 self-center text-star" data-part="star">
-            <StarIcon size={12} weight="fill" aria-hidden />
-            <span className="sr-only">{t.editor.exports.starred}</span>
           </span>
         )}
       </span>

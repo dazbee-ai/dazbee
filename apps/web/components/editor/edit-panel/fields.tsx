@@ -2,10 +2,19 @@
 
 // The edit panels' fields and parts: a choice from a list, a part of a panel under its heading and
 // how that heading looks, a switch, and a row of segments.
-import { createContext, type ReactNode, useContext } from 'react'
+import { createContext, type ReactNode, useContext, useState } from 'react'
 
-import { PANEL_HEADING, PANEL_PART, SECTION_TITLE, SELECT, SWITCH, SWITCH_ROW } from '@/components/editor/styles.ts'
-import { SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
+import {
+  INSPECTOR_SECTION,
+  PANEL_HEADING,
+  PANEL_PART,
+  SECTION_TITLE,
+  SELECT,
+  SWITCH,
+  SWITCH_ROW,
+} from '@/components/editor/styles.ts'
+import { CaretRightIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
 import { Select } from '@/components/ui/select.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -13,6 +22,8 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 
 /** Whether what is inside stands under a title, so a heading in it heads a part. */
 const UnderTitle = createContext(false)
+/** Whether top-level sections live directly inside the unified inspector scroll container (full-bleed hairlines). */
+export const InInspector = createContext(false)
 
 /**
  * How a heading in a switcher tab looks: at the top, a section's title, 13 px bold, in every
@@ -86,10 +97,13 @@ export function PanelPart({
   className?: string
   children?: ReactNode
 }) {
+  const nested = useContext(UnderTitle)
+  const inInspector = useContext(InInspector)
+  const shell = inInspector && !nested ? INSPECTOR_SECTION : PANEL_PART
   return (
-    <section aria-labelledby={`${id}-title`} className={cn(PANEL_PART, className)} data-testid={id}>
+    <section aria-labelledby={`${id}-title`} className={cn(shell, className)} data-testid={id}>
       {/* As tall as its heading, or as its action where that is taller, as on a phone. */}
-      <div className="flex min-h-7 items-center gap-2">
+      <div className="flex min-h-6 items-center gap-2">
         <PanelTitle id={`${id}-title`} className="min-w-0 flex-1 truncate">
           {title}
         </PanelTitle>
@@ -98,6 +112,62 @@ export function PanelPart({
       </div>
       <UnderTitle.Provider value>{children}</UnderTitle.Provider>
     </section>
+  )
+}
+
+/**
+ * Progressive-disclosure row inside an inspector section: quiet toggle button showing an optional
+ * tonal active badge, expanding nested options in a clean flat surface well when opened.
+ */
+export function CollapsibleGroup({
+  label,
+  activeCount = 0,
+  defaultOpen = false,
+  testId,
+  children,
+}: {
+  label: string
+  /** Number of non-default settings inside; shown as a subtle tonal badge when collapsed. */
+  activeCount?: number
+  defaultOpen?: boolean
+  testId?: string
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <div className="flex flex-col gap-2" data-testid={testId}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+        className={cn(
+          '-mx-2 flex h-8 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 text-caption font-medium text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text',
+          FOCUS_RING,
+        )}
+      >
+        <span className="truncate">{label}</span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {!open && activeCount > 0 && (
+            <span className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-accent-soft px-1 font-mono text-[0.625rem] font-medium text-accent-text tabular-nums">
+              {activeCount}
+            </span>
+          )}
+          <CaretRightIcon
+            size={12}
+            aria-hidden
+            className={cn(
+              'text-subtle transition-transform duration-150 rtl:-scale-x-100',
+              open && 'rotate-90 rtl:rotate-90',
+            )}
+          />
+        </span>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-3 rounded-xl bg-surface p-3">
+          <UnderTitle.Provider value>{children}</UnderTitle.Provider>
+        </div>
+      )}
+    </div>
   )
 }
 

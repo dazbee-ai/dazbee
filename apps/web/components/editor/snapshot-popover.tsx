@@ -269,7 +269,7 @@ export function SnapshotPopover({
                   disabled={!chosenProjectId || moving}
                   onClick={() => void handleMoveIntoProject()}
                   data-testid="snapshot-move-project"
-                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-text px-3.5 text-[0.78125rem] font-semibold text-bg disabled:opacity-50"
+                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-accent-solid px-3.5 text-[0.78125rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:opacity-50"
                 >
                   {moving && <CircleNotchIcon size={13} className="animate-spin" aria-hidden />}
                   <span>{moving ? b.moving : b.moveAndContinue}</span>
@@ -421,7 +421,7 @@ export function SnapshotPopover({
                   disabled={!board || !selectedFrameId || sending}
                   onClick={() => void handleSendSnapshot()}
                   data-testid="snapshot-send-button"
-                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-text bg-text ps-3 pe-3.5 text-[0.78125rem] font-semibold text-bg disabled:opacity-50"
+                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-accent-solid ps-3 pe-3.5 text-[0.78125rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:opacity-50"
                 >
                   {sending ? (
                     <CircleNotchIcon size={14} className="animate-spin" aria-hidden />

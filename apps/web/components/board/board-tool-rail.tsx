@@ -82,7 +82,7 @@ export function BoardToolRail({
               className={cn(
                 'grid size-8.5 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                 'cursor-pointer',
-                active ? 'bg-text text-bg' : 'studio-ghost text-muted',
+                active ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted',
               )}
             >
               <Glyph size={16} aria-hidden />

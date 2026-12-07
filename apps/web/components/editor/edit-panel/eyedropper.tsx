@@ -182,7 +182,7 @@ export function EyedropperButton({
           className={cn(
             SWATCH_FACE,
             PANEL_SWATCH,
-            'grid place-items-center border border-line-strong text-muted transition-colors group-hover/swatch:border-accent group-hover/swatch:text-text group-aria-pressed/swatch:border-accent group-aria-pressed/swatch:bg-accent-soft group-aria-pressed/swatch:text-accent-text',
+            'grid place-items-center border border-line-strong text-muted transition-colors group-hover/swatch:border-line-strong group-hover/swatch:text-text group-aria-pressed/swatch:border-transparent group-aria-pressed/swatch:bg-accent-soft group-aria-pressed/swatch:text-accent-text',
           )}
         >
           <EyedropperIcon size={12} weight="bold" />
@@ -224,9 +224,9 @@ export function pickFromPanel(editor: Editor) {
   } else {
     if (!editor.pickedFrame()) return
     askedByKey.ask()
-    // The picked frame's panel gives back its place, or comes out from under a menu, showing Background.
+    // The picked frame's panel gives back its place, or comes out from under a menu.
     setOpen(null)
-    pickSwitcherTab('background')
+    pickSwitcherTab('design')
   }
   keyListener?.()
 }

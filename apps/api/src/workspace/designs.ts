@@ -15,6 +15,7 @@ import {
   type UpdateDesign,
 } from '@dazbee/schema'
 
+import { rollDraftAssetsToProject } from '../assets/assets.ts'
 import { hasProject, ProjectRefusal } from '../projects/projects.ts'
 
 export class InvalidContent extends Error {}
@@ -107,6 +108,9 @@ export async function updateDesign(
     .set(patch)
     .where(and(eq(designs.id, designId), eq(designs.workspaceId, workspaceId), eq(designs.brandId, brandId)))
     .returning(summary)
+  if (row && input.projectId) {
+    await rollDraftAssetsToProject(db, workspaceId, brandId, { designId }, input.projectId)
+  }
   return row ? toSummary(row) : null
 }
 

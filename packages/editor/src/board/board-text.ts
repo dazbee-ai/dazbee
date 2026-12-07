@@ -28,7 +28,18 @@ export interface BoardWords {
 /** A note or text item as its words are laid out. */
 export type NoteLook = Pick<
   BoardNote,
-  'text' | 'width' | 'size' | 'fontStyle' | 'kind' | 'textStyle' | 'bold' | 'italic' | 'strike' | 'list' | 'align'
+  | 'text'
+  | 'width'
+  | 'scale'
+  | 'size'
+  | 'fontStyle'
+  | 'kind'
+  | 'textStyle'
+  | 'bold'
+  | 'italic'
+  | 'strike'
+  | 'list'
+  | 'align'
 >
 
 export type BoardText = ReturnType<typeof boardText>
@@ -54,10 +65,8 @@ export const FONT_STYLE_FAMILIES: Readonly<Record<FontStyle, string>> = {
 export const NOTE_SIZE_SCALE: Readonly<Record<NoteSize, number>> = { small: 0.8, medium: 1, large: 1.4 }
 /** The shortest a note is, as a share of its width: a new note's shape. */
 export const NOTE_MIN_HEIGHT = 124 / 220
-/** A text item's words' size in each text style, at `TEXT_DEFAULT_WIDTH`. */
+/** A text item's words' size in each text style, at `scale = 1`. */
 export const TEXT_STYLE_SIZES: Readonly<Record<TextStyleName, number>> = { heading: 36, subheading: 22, body: 14 }
-/** A new text item's width at 100%, which its words' size is in step with. */
-export const TEXT_DEFAULT_WIDTH = 320
 /** A link card's width at 100%, its title's size and inset there, and its site line's size beside its title's. */
 export const LINK_DEFAULT_WIDTH = 250
 const LINK_TITLE_AT_DEFAULT = 13
@@ -93,12 +102,12 @@ const BASE = TextProps.parse({
  * words as on paper: a sticky note's words stepped by its note size, a text item's by its text
  * style, with no inset.
  */
-export function noteInk(note: Pick<BoardNote, 'width' | 'size' | 'kind' | 'textStyle'>): {
+export function noteInk(note: Pick<BoardNote, 'width' | 'scale' | 'size' | 'kind' | 'textStyle'>): {
   fontSize: number
   padding: number
 } {
   if (note.kind === 'text')
-    return { fontSize: (TEXT_STYLE_SIZES[note.textStyle ?? 'body'] * note.width) / TEXT_DEFAULT_WIDTH, padding: 0 }
+    return { fontSize: TEXT_STYLE_SIZES[note.textStyle ?? 'body'] * (note.scale ?? 1), padding: 0 }
   if (note.kind === 'link') {
     const scale = note.width / LINK_DEFAULT_WIDTH
     return { fontSize: LINK_TITLE_AT_DEFAULT * scale, padding: LINK_INSET_AT_DEFAULT * scale }

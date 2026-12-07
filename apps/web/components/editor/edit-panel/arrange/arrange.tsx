@@ -1,17 +1,15 @@
 'use client'
 
-// Arrange's sections, the one home of how the selected layers sit. Position: their size, each
-// side's sizing and, where auto layout sizes them, its least and most, place, turn and flip, then
-// their constraints where the rule reads them, and whether a layer in a laid-out box is kept where it
-// is put. Order: their order in the stack. Line up: one layer with its frame, several with each
-// other and spread. A lock turns all but Order off, each control saying why. Position and Line up
-// show only the controls their `controls` name.
+// Arrange's sections in the unified inspector: QuickAlign at the top (frame align for 1 layer,
+// align + distribute + Group/Box for 2+), Position (X/Y, W/H + Lock ratio, Rotate + Flip, plus
+// contextual Constraints and In auto layout), and compact 1-line Order at the bottom.
 import { useEffect } from 'react'
 
-import { type ShortcutAction, stackEnds } from '@dazbee/editor'
+import { type ShortcutAction, SPREAD_MIN, stackEnds } from '@dazbee/editor'
 import { type Constraints } from '@dazbee/schema'
 
 import { ALIGN, DISTRIBUTE } from '@/components/editor/arrange-actions.ts'
+import { HOLDER_ICONS } from '@/components/editor/box-layouts.ts'
 import { Choice, PanelTitle, SwitchRow } from '@/components/editor/edit-panel/fields.tsx'
 import type { SectionProps } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import {
@@ -24,23 +22,30 @@ import {
   shared,
   type Target,
 } from '@/components/editor/edit-panel/target.ts'
-import { FIELD_LABEL, PANEL_PART, SWITCH, SWITCH_ROW } from '@/components/editor/styles.ts'
+import { useSelectionState } from '@/components/editor/editor-hooks.ts'
+import { wrapWhy } from '@/components/editor/menus/layer-actions.tsx'
+import { FIELD_LABEL, INSPECTOR_SECTION, SWITCH, SWITCH_ROW } from '@/components/editor/styles.ts'
 import { GreyedButton } from '@/components/ui/greyed.tsx'
 import { ArrowDownIcon, ArrowLineDownIcon, ArrowLineUpIcon, ArrowUpIcon, type Icon } from '@/components/ui/icons.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 
-import { LineUpEachOther } from './line-up.tsx'
 import { PanelAction } from './panel-action.tsx'
 import { PlaceCard } from './place-card.tsx'
 
-/** The four moves along the stack, in one bar: front, forward, backward, back. */
+/** The four moves along the stack, in one compact bar: front, forward, backward, back. */
 const MOVES = [
   { action: 'bringToFront', icon: ArrowLineUpIcon, front: true },
   { action: 'bringForward', icon: ArrowUpIcon, front: true },
   { action: 'sendBackward', icon: ArrowDownIcon, front: false },
   { action: 'sendToBack', icon: ArrowLineDownIcon, front: false },
 ] as const satisfies readonly { action: ShortcutAction; icon: Icon; front: boolean }[]
+
+/** The ways to wrap several layers, side by side: Group and Box. */
+const WRAPS = [
+  { action: 'group', Icon: HOLDER_ICONS.group },
+  { action: 'boxSelection', Icon: HOLDER_ICONS.box },
+] as const
 
 /** Each axis's constraints, in FigCraft's order. */
 const ACROSS = ['left', 'right', 'leftRight', 'center', 'scale'] as const satisfies readonly Constraints['horizontal'][]
@@ -57,8 +62,102 @@ function offWhys({ placed, locked }: Facts, t: Messages) {
 }
 
 /**
- * Position: the numbers, with the flips where `controls` has them, then Constraints where the rule
- * reads them for every layer, then for a layer in a laid-out box Keep where I put it.
+ * Top utility strip: 6-icon quick align bar (align to frame for 1 layer, align with each other for
+ * 2+), distribute buttons only when 3+ layers are selected (no dead disabled spread bar), and
+ * compact Group / Box action buttons for multi-select.
+ */
+export function QuickAlignSection({ target, design, controls }: SectionProps) {
+  const t = useMessages()
+  const { lock, placedWhy } = offWhys(factsOf(target, design), t)
+  const frame = controls.includes('line-up-frame')
+  const multi = controls.includes('line-up')
+  const alignWhy = frame ? placedWhy : lock
+  const canSpread = multi && target.ids.length >= SPREAD_MIN
+  const showWrap = controls.includes('group') || controls.includes('boxSelection')
+  const horizontal = ALIGN.slice(0, 3)
+  const vertical = ALIGN.slice(3, 6)
+
+  return (
+    <section
+      aria-label={t.editor.arrange.align}
+      data-testid="line-up-part"
+      className="flex flex-col gap-2.5 border-b border-line px-4 py-3"
+    >
+      <div
+        dir="ltr"
+        role="group"
+        aria-label={t.editor.arrange.align}
+        className="flex items-center gap-0.5 rounded-lg bg-surface p-1"
+      >
+        {horizontal.map(({ action, icon }) => (
+          <PanelAction
+            key={action}
+            target={target}
+            action={action}
+            name={t.editor.shortActions[action]}
+            icon={icon}
+            why={alignWhy}
+            bar
+          />
+        ))}
+        <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-line" />
+        {vertical.map(({ action, icon }) => (
+          <PanelAction
+            key={action}
+            target={target}
+            action={action}
+            name={t.editor.shortActions[action]}
+            icon={icon}
+            why={alignWhy}
+            bar
+          />
+        ))}
+        {canSpread && (
+          <>
+            <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-line" />
+            {DISTRIBUTE.map(({ action, icon }) => (
+              <PanelAction
+                key={action}
+                target={target}
+                action={action}
+                name={t.editor.shortActions[action]}
+                icon={icon}
+                why={lock}
+                bar
+              />
+            ))}
+          </>
+        )}
+      </div>
+      {showWrap && <WrapButtons target={target} design={design} locked={lock !== null} />}
+    </section>
+  )
+}
+
+/** Compact Group and Box buttons for multi-selection. */
+function WrapButtons({ target, locked }: { target: Target; design: SectionProps['design']; locked: boolean }) {
+  const t = useMessages()
+  const wrapState = useSelectionState(target.editor, target.ids, 'wrapState')
+  const why = locked ? t.editor.bar.lockedRow : wrapWhy(wrapState, t.editor)
+  return (
+    <div className="grid grid-cols-2 gap-2" data-testid="wrap-in-part">
+      {WRAPS.map(({ action, Icon }) => (
+        <PanelAction
+          key={action}
+          target={target}
+          action={action}
+          name={t.editor.actions[action]}
+          icon={Icon}
+          why={why}
+          tile
+        />
+      ))}
+    </div>
+  )
+}
+
+/**
+ * Position: X/Y, W/H + inline Lock ratio, Rotate + Flip, plus contextual Constraints and In auto layout.
  */
 export function PositionSection({ target, design, controls }: SectionProps) {
   const t = useMessages()
@@ -85,15 +184,19 @@ export function PositionSection({ target, design, controls }: SectionProps) {
   )
 }
 
-/** Order: the moves along the stack, which a lock leaves on; each greyed at the end it moves to. */
+/** Compact single-row stack Order section at the bottom of the inspector; stays enabled on locked layers. */
 export function OrderSection({ target, design }: SectionProps) {
   const t = useMessages()
   const b = t.editor.bar
   const ends = stackEnds(design, target.ids)
   return (
-    <section aria-labelledby="order-part-title" className={PANEL_PART} data-testid="order-part">
+    <section
+      aria-labelledby="order-part-title"
+      className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 last:border-b-0"
+      data-testid="order-part"
+    >
       <PanelTitle id="order-part-title">{b.order}</PanelTitle>
-      <div className="grid grid-cols-4 gap-0.5 rounded-[0.625rem] bg-surface p-0.5">
+      <div className="grid w-40 grid-cols-4 gap-0.5 rounded-lg bg-surface p-0.5">
         {MOVES.map(({ action, icon, front }) => (
           <PanelAction
             key={action}
@@ -111,82 +214,7 @@ export function OrderSection({ target, design }: SectionProps) {
 }
 
 /**
- * Line up: one layer with its frame (`line-up-frame`) plus Spread shown disabled with its reason,
- * or several layers with each other and Spread (`line-up`).
- */
-export function LineUpSection({ target, design, controls }: SectionProps) {
-  const t = useMessages()
-  const { lock, placedWhy } = offWhys(factsOf(target, design), t)
-  const frame = controls.includes('line-up-frame')
-  const horizontal = ALIGN.slice(0, 3)
-  const vertical = ALIGN.slice(3, 6)
-  return (
-    <section aria-labelledby="line-up-part-title" className={PANEL_PART} data-testid="line-up-part">
-      {frame ? (
-        <h3 id="line-up-part-title" className="flex items-baseline gap-1.5 text-small font-semibold text-text">
-          <span>{t.editor.bar.lineUp}</span>
-          <span className="text-caption font-normal text-muted">{t.editor.bar.placing.withFrame}</span>
-        </h3>
-      ) : (
-        <PanelTitle id="line-up-part-title">{t.editor.bar.lineUp}</PanelTitle>
-      )}
-      {frame && (
-        <div className="flex flex-col gap-1.5">
-          <div dir="ltr" className="grid grid-cols-3 gap-0.5 rounded-[0.625rem] bg-surface p-0.5">
-            {horizontal.map(({ action, icon }) => (
-              <PanelAction
-                key={action}
-                target={target}
-                action={action}
-                name={t.editor.shortActions[action]}
-                icon={icon}
-                why={placedWhy}
-                bar
-              />
-            ))}
-          </div>
-          <div dir="ltr" className="grid grid-cols-3 gap-0.5 rounded-[0.625rem] bg-surface p-0.5">
-            {vertical.map(({ action, icon }) => (
-              <PanelAction
-                key={action}
-                target={target}
-                action={action}
-                name={t.editor.shortActions[action]}
-                icon={icon}
-                why={placedWhy}
-                bar
-              />
-            ))}
-          </div>
-          <div
-            dir="ltr"
-            data-testid="spread-bar"
-            className="grid grid-cols-2 gap-0.5 rounded-[0.625rem] bg-surface p-0.5 opacity-55"
-          >
-            {DISTRIBUTE.map(({ action, icon }) => (
-              <PanelAction
-                key={action}
-                target={target}
-                action={action}
-                name={t.editor.shortActions[action]}
-                icon={icon}
-                why={t.editor.bar.needsThree}
-                bar
-              />
-            ))}
-          </div>
-        </div>
-      )}
-      {controls.includes('line-up') && <LineUpEachOther target={target} why={lock} />}
-    </section>
-  )
-}
-
-/**
- * How the layers follow their parent's edges as it is resized: Across and Down, each the value the
- * layers share or Mixed. A pick sets that axis on every layer, each keeping its own other axis, as
- * one undo step. While it shows, the stage draws the layers' constraint lines. Greyed while `why`
- * says the layers are locked, each select saying so.
+ * How the layers follow their parent's edges as it is resized: Across and Down.
  */
 function ConstraintsPart({
   target,
@@ -205,9 +233,9 @@ function ConstraintsPart({
     return () => editor.showConstraints(false)
   }, [editor])
   return (
-    <section aria-labelledby="constraints-part-title" className={PANEL_PART} data-testid="constraints-part">
+    <section aria-labelledby="constraints-part-title" className={INSPECTOR_SECTION} data-testid="constraints-part">
       <PanelTitle id="constraints-part-title">{c.constraints}</PanelTitle>
-      <div className="grid grid-cols-2 gap-1.5 max-sm:gap-[8px]">
+      <div className="grid grid-cols-2 gap-2">
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className={FIELD_LABEL}>{c.across}</span>
           <Choice
@@ -238,13 +266,12 @@ function ConstraintsPart({
 }
 
 /**
- * A layer in a laid-out box, last in Position: kept where it is put, out of the flow. Greyed while
- * `why` says the layers are locked, saying so.
+ * A layer in a laid-out box: kept where it is put, out of the flow.
  */
 function FlowPart({ target, p, why }: { target: Target; p: P; why: string | null }) {
   const on = shared(target.props.map((pr) => pr.absolute === true))
   return (
-    <section aria-labelledby="flow-card-title" data-testid="flow-card" className={PANEL_PART}>
+    <section aria-labelledby="flow-card-title" data-testid="flow-card" className={INSPECTOR_SECTION}>
       <PanelTitle id="flow-card-title">{p.inAutoLayout}</PanelTitle>
       {why ? (
         <GreyedButton why={why} role={on === 'mixed' ? 'checkbox' : 'switch'} aria-checked={on} className={SWITCH_ROW}>

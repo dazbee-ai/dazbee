@@ -9,6 +9,7 @@ import { SelectionPanel } from '@/components/editor/edit-panel/edit-panel.tsx'
 import { PanelHeader } from '@/components/editor/edit-panel/tabs/panel-header.tsx'
 import type { PanelLayout } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import { selectionPanelShows, useEditState } from '@/components/editor/edit-store.ts'
+import { INSPECTOR_SECTION } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { CaretRightIcon, TrashIcon } from '@/components/ui/icons.tsx'
@@ -19,7 +20,7 @@ import { keyOf } from '@/lib/shortcut-keys.ts'
 
 const LAYOUT: PanelLayout<'connector-actions'> = {
   header: [],
-  switcherTabs: [{ id: 'arrange', sections: [{ id: 'connector-actions', controls: [] }] }],
+  switcherTabs: [{ id: 'design', sections: [{ id: 'connector-actions', controls: [] }] }],
 }
 
 function endName(design: Design, id: string) {
@@ -61,8 +62,8 @@ function ConnectorCard({
   const viewOnly = useViewOnly()
   const deleteKey = keyOf('delete')
   return (
-    <div className="flex flex-col gap-3" data-testid="connector-actions">
-      <div className="flex h-9 items-center gap-2 rounded-[0.625rem] border border-line bg-bg px-3 text-small text-text">
+    <div className={INSPECTOR_SECTION} data-testid="connector-actions">
+      <div className="flex h-9 items-center gap-2 rounded-lg border border-line bg-bg px-3 text-small text-text">
         <span className="min-w-0 flex-1 truncate font-medium">{from}</span>
         <CaretRightIcon size={14} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />
         <span className="min-w-0 flex-1 truncate text-end font-medium">{to}</span>

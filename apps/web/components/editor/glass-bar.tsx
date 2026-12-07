@@ -16,8 +16,8 @@ import { useRetryLayers } from '@/components/editor/retry-layers.tsx'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { useWheelThrough } from '@/components/editor/wheel-through.ts'
-import { ArrowsClockwiseIcon, CircleNotchIcon, StarIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
-import { Tooltip, TooltipRow } from '@/components/ui/tooltip.tsx'
+import { ArrowsClockwiseIcon, CircleNotchIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
+import { TooltipRow } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { type FrameOffer, frameOffer, type GlassPlace, glassPlace, warmingUp } from '@/lib/editor/glass-bar.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -85,12 +85,12 @@ export function GlassBar({ editor }: { editor: Editor }) {
   const { design } = useLiveDesign(editor)
   const offer = viewOnly ? null : frameOffer(ai, design, frameId)
   const isAi = !viewOnly && frameId !== null && ai?.frames.some((f) => f.frameId === frameId) && design.frames[frameId]
-  if (!isAi || frameId === null) return null
+  if (!isAi || frameId === null || offer === null) return null
   return <FrameBar key={frameId} editor={editor} frameId={frameId} offer={offer} />
 }
 
 /** The bar of the picked AI frame `frameId`, offering what `offer` says. */
-function FrameBar({ editor, frameId, offer }: { editor: Editor; frameId: string; offer: FrameOffer | null }) {
+function FrameBar({ editor, frameId, offer }: { editor: Editor; frameId: string; offer: FrameOffer }) {
   const t = useMessages()
   const g = t.editor.glass
   const { design } = useLiveDesign(editor)
@@ -101,7 +101,6 @@ function FrameBar({ editor, frameId, offer }: { editor: Editor; frameId: string;
   useWheelThrough(bar)
   const { busy, said, retry } = useRetryLayers(editor)
   if (!frame) return null
-  const starred = frame.starred === true
   const job = ai?.jobs.find((j) => j.id === ai.frames.find((f) => f.frameId === frameId)?.jobId)
 
   return (
@@ -138,18 +137,6 @@ function FrameBar({ editor, frameId, offer }: { editor: Editor; frameId: string;
               {offer === 'retry' ? g.retryLayers : g.tryAgain}
             </button>
           )}
-          <Tooltip plain label={starred ? t.editor.frames.unstar : t.editor.frames.star}>
-            <button
-              type="button"
-              data-action="star"
-              aria-label={starred ? t.editor.frames.unstar : t.editor.frames.star}
-              aria-pressed={starred}
-              onClick={() => editor.session.run('frame.update', { frameId, starred: !starred })}
-              className={cn(ACTION, 'px-2', starred && 'text-(--star)')}
-            >
-              {starred ? <StarIcon size={16} weight="fill" aria-hidden /> : <StarIcon size={16} aria-hidden />}
-            </button>
-          </Tooltip>
         </div>
         {said && (
           <p

@@ -26,7 +26,7 @@ import { cn } from '@/lib/cn.ts'
 import { BrandNaming, type NamingWords } from './brand-naming.tsx'
 
 /** A guide from a ruler to the field's edge: a faint dashed cobalt line. */
-const GUIDE = 'absolute z-1 border-dashed border-accent opacity-55'
+const GUIDE = 'absolute z-1 border-dashed border-accent opacity-20'
 /** A ruler's ticks for each 100 mock pixels, along it and down it: long at 0, half at 50. */
 const TICKS_ACROSS =
   'M0.5 6v14M10.5 15v5M20.5 15v5M30.5 15v5M40.5 15v5M50.5 12v8M60.5 15v5M70.5 15v5M80.5 15v5M90.5 15v5'
@@ -82,7 +82,7 @@ export function BrandStartForm({
         </h1>
         <label
           htmlFor="brand-start-input"
-          className="mt-5.5 flex items-center gap-1.5 px-0.5 pb-1.5 text-[0.6875rem] leading-[0.875rem] font-semibold text-accent-text"
+          className="mt-5.5 flex items-center gap-1.5 px-0.5 pb-1.5 text-[0.6875rem] leading-[0.875rem] font-semibold text-accent-text opacity-55"
         >
           <FrameCornersIcon aria-hidden size={12} className="shrink-0" />
           {words.frame}
@@ -122,7 +122,7 @@ export function BrandStartForm({
           <svg
             aria-hidden
             viewBox="0 0 820 120"
-            className="pointer-events-none absolute -top-17.5 start-0 z-1 hidden h-30 w-205 overflow-visible lg:block"
+            className="pointer-events-none absolute -top-17.5 start-0 z-1 hidden h-30 w-205 overflow-visible opacity-35 lg:block"
           >
             <path d="M410 6 C410 70, 125 40, 125 100" fill="none" stroke="var(--accent)" strokeWidth="1.2" />
             <circle cx="125" cy="102" r="3.5" fill="var(--bg)" stroke="var(--accent)" strokeWidth="1.2" />
@@ -200,7 +200,7 @@ function Rulers() {
   const down = Array.from({ length: 20 }, (_, i) => (i - 2) * 100)
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block">
-      <div className="absolute inset-x-0 top-0 z-8 h-5 overflow-hidden border-b border-side-edge bg-ruler-bg">
+      <div className="absolute inset-x-0 top-0 z-8 h-5 overflow-hidden border-b border-side-edge bg-ruler-bg opacity-35">
         {/* 2400 mock pixels wide, centred, so its 0 at 790 sits on the field's start edge. */}
         <svg viewBox="0 0 2400 20" className="absolute top-0 start-1/2 h-5 w-600 -translate-x-1/2 rtl:translate-x-1/2">
           <defs>
@@ -208,7 +208,7 @@ function Rulers() {
               <path d={TICKS_ACROSS} stroke="var(--line-strong)" strokeWidth="1" />
             </pattern>
           </defs>
-          <rect x="790" width="820" height="20" fill="var(--accent)" opacity=".18" />
+          <rect x="790" width="820" height="20" fill="var(--accent)" opacity=".14" />
           <rect width="2400" height="20" fill="url(#ruler-across)" />
           <path d="M790.5 0v20M1610 0v20" stroke="var(--accent)" strokeWidth="1.5" />
           {across.map((n) => (
@@ -225,14 +225,14 @@ function Rulers() {
           ))}
         </svg>
       </div>
-      <div className="absolute inset-y-0 start-0 z-8 w-5 overflow-hidden border-e border-side-edge bg-ruler-bg">
+      <div className="absolute inset-y-0 start-0 z-8 w-5 overflow-hidden border-e border-side-edge bg-ruler-bg opacity-35">
         <svg viewBox="0 0 20 2000" className="absolute top-0 start-0 h-500 w-5">
           <defs>
             <pattern id="ruler-down" y="94" width="20" height="100" patternUnits="userSpaceOnUse">
               <path d={TICKS_DOWN} stroke="var(--line-strong)" strokeWidth="1" />
             </pattern>
           </defs>
-          <rect y="294" width="20" height="84" fill="var(--accent)" opacity=".18" />
+          <rect y="294" width="20" height="84" fill="var(--accent)" opacity=".14" />
           <rect width="20" height="2000" fill="url(#ruler-down)" />
           <path d="M0 294.5h20M0 378h20" stroke="var(--accent)" strokeWidth="1.5" />
           {down.map((n) => (
@@ -248,7 +248,7 @@ function Rulers() {
           ))}
         </svg>
       </div>
-      <span className="absolute top-0 start-0 z-9 grid size-5 place-items-center border-e border-b border-side-edge bg-bg">
+      <span className="absolute top-0 start-0 z-9 grid size-5 place-items-center border-e border-b border-side-edge bg-bg opacity-35">
         <span className="size-1.5 rounded-[0.0625rem] border border-accent" />
       </span>
       <span className={cn(GUIDE, 'top-5 start-[calc(50%-25.625rem)] h-68.5 border-s')} />

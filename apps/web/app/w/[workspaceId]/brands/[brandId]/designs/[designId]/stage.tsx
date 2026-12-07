@@ -7,6 +7,8 @@ import { type Editor, SHAPE_MENU_TOOLS, type ShapeMenuTool, startEditor, TabStop
 import { labelTextAt, sectionTitleAt } from '@dazbee/editor/dom-input'
 import { isVectorAsset, type Member } from '@dazbee/schema'
 
+import { defaultUploadOwner } from '@/components/assets/asset-context.ts'
+import { AssetScopeProvider } from '@/components/assets/asset-scope-context.tsx'
 import { ASSET_DRAG_TYPE, draggedAsset, VECTOR_DRAG_TYPE } from '@/components/editor/asset-drag.ts'
 import { useFrameToolCard } from '@/components/editor/edit-panel/add-frame-panel.tsx'
 import { setOpen } from '@/components/editor/edit-store.ts'
@@ -251,7 +253,8 @@ export function EditorStage({
       uploads.current = { ...uploads.current, files: still }
       showUploads()
     }
-    void placeDroppedFiles(editor, workspaceId, brandId, take, dropAt(editor, client, files), sent).then(
+    const uploadOwner = defaultUploadOwner({ workspaceId, brandId, projectId, designId })
+    void placeDroppedFiles(editor, workspaceId, brandId, take, dropAt(editor, client, files), sent, uploadOwner).then(
       ({ failed, unplaced }) => {
         setUploaded((n) => n + 1)
         const didntUpload =
@@ -353,7 +356,8 @@ export function EditorStage({
   }, [brandId, designId, syncUrl, status, zoom, userId, workspaceId])
 
   return (
-    <ViewOnlyProvider value={viewOnly || viewingVersion}>
+    <AssetScopeProvider value={{ workspaceId, brandId, projectId, designId }}>
+      <ViewOnlyProvider value={viewOnly || viewingVersion}>
       <EditorShell
         workspaceId={workspaceId}
         brandId={brandId}
@@ -441,7 +445,7 @@ export function EditorStage({
                     }
                   />
                 ),
-                assets: <AssetLibrary {...{ editor, workspaceId, brandId, brandName }} changed={uploaded} />,
+                assets: <AssetLibrary {...{ editor, workspaceId, brandId, projectId, designId }} changed={uploaded} />,
                 brand: <BrandKitPanel {...{ editor, workspaceId, brandId }} />,
                 pages: <PagesPanel key={shownKey} editor={shown} onRemoved={setRemoved} />,
                 versions: <VersionsPanel {...{ editor, workspaceId, brandId, designId, status }} />,
@@ -549,5 +553,6 @@ export function EditorStage({
         <OpeningSkeleton status={status} ready={editor !== null && fittedTo === editor} name={name} />
       </EditorShell>
     </ViewOnlyProvider>
+    </AssetScopeProvider>
   )
 }

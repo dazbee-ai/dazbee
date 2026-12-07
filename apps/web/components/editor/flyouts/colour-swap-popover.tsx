@@ -263,7 +263,7 @@ export function ColourSwapPopover({
               disabled={impact === 0 || sameColour}
               onClick={runSwap}
               data-testid="swap-colour-confirm"
-              className="inline-flex h-8.5 cursor-pointer items-center rounded-full bg-text px-4 text-small font-medium text-bg hover:opacity-90 disabled:cursor-default disabled:opacity-40"
+              className="inline-flex h-8.5 cursor-pointer items-center rounded-full bg-accent-solid px-4 text-small font-semibold text-on-accent hover:bg-accent-solid-hover disabled:cursor-default disabled:opacity-40"
             >
               {t.swapAction}
             </button>

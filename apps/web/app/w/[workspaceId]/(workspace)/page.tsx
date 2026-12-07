@@ -90,7 +90,7 @@ export default async function HomePage({
   return (
     <LibraryShell>
       <NewBrandProvider>
-        <PageHead title={words.title} meta={counted(locale, l.brandCount, brands.length)}>
+        <PageHead title={words.title}>
           <SortMenu
             label={l.sort.label}
             picked={byName ? 'name' : 'latest'}

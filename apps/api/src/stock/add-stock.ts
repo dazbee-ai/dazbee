@@ -5,6 +5,7 @@ import type { Db } from '@dazbee/db'
 import { AddAssetFromUrl, type AssetSummary, type StockPhotoId } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 
+import type { AssetOwner } from '../assets/assets.ts'
 import { addAssetFromUrl } from '../assets/from-url.ts'
 import { FetchRefused, type SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { type StockDownload, type StockLibrary, StockRefused } from './pixabay.ts'
@@ -27,11 +28,12 @@ export async function addStockPhoto(
   workspaceId: string,
   brandId: string,
   id: StockPhotoId,
+  owner?: AssetOwner,
 ): Promise<AssetSummary> {
   let photo = await stock.photo(id)
   for (;;) {
     try {
-      return await addAssetFromUrl(db, storage, outside, workspaceId, brandId, fromUrlOf(photo))
+      return await addAssetFromUrl(db, storage, outside, workspaceId, brandId, fromUrlOf(photo, owner))
     } catch (error) {
       if (!(error instanceof FetchRefused)) throw error
       if (!photo.kept)
@@ -45,11 +47,14 @@ export async function addStockPhoto(
 }
 
 /** What adding `photo` from its link sends: its link, its name, and the stock tags with its photographer. */
-function fromUrlOf(photo: StockDownload): AddAssetFromUrl {
+function fromUrlOf(photo: StockDownload, owner?: AssetOwner): AddAssetFromUrl {
   const photographer = photo.photographer.trim().slice(0, MAX_TAG_LENGTH)
   return AddAssetFromUrl.parse({
     url: photo.link,
     name: photo.name,
     tags: [...SOURCE_TAGS, ...(photographer ? [photographer] : [])],
+    ...(owner?.projectId ? { projectId: owner.projectId } : {}),
+    ...(owner?.designId ? { designId: owner.designId } : {}),
+    ...(owner?.boardId ? { boardId: owner.boardId } : {}),
   })
 }

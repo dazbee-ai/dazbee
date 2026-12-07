@@ -1,9 +1,7 @@
 'use client'
 
-// The picked frame's Background: the kit's and the design's colours, which paint the frame's top
-// fill that shows, + with any paint for it, then all its fills, which a fill is added to, reordered
-// in and removed from. Each change is the frame's alone and one undo step; a kit colour paints as it
-// is, with no binding.
+// The picked frame's Background section: top fill colour/gradient picker, plus a '+' header button
+// to stack extra fills (the multi-fill list appears once there are 2+ fills, avoiding duplication).
 import { boundFillIndex, changeFill, type Paint, paintColour, showingFillIndex } from '@dazbee/schema'
 
 import { ColourChoices, FILL_ON_TOP, NEW_FILL } from '@/components/editor/edit-panel/colour-panel.tsx'
@@ -15,15 +13,13 @@ import { format } from '@/lib/i18n/index.ts'
 
 import type { FrameSectionProps } from './types.ts'
 
-/** The Background switcher tab's section: the frame's colours, then its fills. */
+/** The frame's Background section: single clean fill row, or stacked fills list when 2+ fills exist. */
 export function BackgroundSection({ editor, design, frameId, workspaceId, brandId }: FrameSectionProps) {
   const t = useMessages()
   const p = t.editor.props
   const b = t.editor.bar
   const f = t.editor.frames
   const fills = design.frames[frameId]?.fills ?? []
-  // Each change runs on the frame's fills as the document holds them then, and leaves a frame
-  // another tab deleted a moment ago be.
   const writeFills = (to: (now: Paint[]) => Paint[]) => {
     const now = editor.design().frames[frameId]
     if (now) editor.session.run('frame.update', { frameId, fills: to(now.fills) })
@@ -34,7 +30,18 @@ export function BackgroundSection({ editor, design, frameId, workspaceId, brandI
     writeFills((now) => changeFill(now, showingFillIndex(now), to, NEW_FILL))
   const top = fills[showingFillIndex(fills)] ?? NEW_FILL
   return (
-    <>
+    <PanelPart
+      id="frame-fills"
+      title={t.editor.editPanel.background}
+      action={
+        <AddButton
+          label={f.addFill}
+          onClick={() =>
+            writeFills((now) => [...now, now.length === 0 ? { type: 'solid', color: '#FFFFFFFF' } : FILL_ON_TOP])
+          }
+        />
+      }
+    >
       <ColourChoices
         editor={editor}
         workspaceId={workspaceId}
@@ -48,18 +55,7 @@ export function BackgroundSection({ editor, design, frameId, workspaceId, brandI
           <PaintEditor paint={top} workspaceId={workspaceId} brandId={brandId} editor={editor} p={p} onSet={pickFill} />
         }
       />
-      <PanelPart
-        id="frame-fills"
-        title={b.colourPanel.fills}
-        action={
-          <AddButton
-            label={f.addFill}
-            onClick={() =>
-              writeFills((now) => [...now, now.length === 0 ? { type: 'solid', color: '#FFFFFFFF' } : FILL_ON_TOP])
-            }
-          />
-        }
-      >
+      {fills.length > 1 && (
         <ReorderList
           items={fills}
           field="fills"
@@ -78,7 +74,7 @@ export function BackgroundSection({ editor, design, frameId, workspaceId, brandI
             />
           )}
         />
-      </PanelPart>
-    </>
+      )}
+    </PanelPart>
   )
 }

@@ -20,17 +20,18 @@ describe('accountRows', () => {
     expect(accountRows(en, { workspaceId: 'workspace-1', signedIn: true })[0]?.href).toBe('/w/workspace-1/settings')
   })
 
-  it('names the brand it was opened on, and opens Settings there, so an invite starts at that brand', () => {
+  it('keeps the Settings label plain and carries brand and return path in the query string', () => {
     const [settings] = accountRows(en, {
       workspaceId: 'workspace-1',
       brandId: 'brand 1',
       brandName: 'Snickers',
+      from: '/w/workspace-1/brands/brand%201/assets',
       signedIn: true,
     })
     expect(settings).toEqual({
       key: 'settings',
-      label: 'Settings · Snickers',
-      href: '/w/workspace-1/settings?brand=brand%201',
+      label: 'Settings',
+      href: '/w/workspace-1/settings?brand=brand+1&from=%2Fw%2Fworkspace-1%2Fbrands%2Fbrand%25201%2Fassets',
     })
   })
 })

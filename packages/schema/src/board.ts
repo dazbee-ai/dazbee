@@ -99,6 +99,8 @@ export const BoardPicture = z
     y: z.number(),
     width: z.number().int().positive().max(8192),
     height: z.number().int().positive().max(8192),
+    /** Clockwise rotation about its centre, in degrees; omitted when upright. */
+    rotation: z.number().finite().optional(),
     order: FractionalIndex,
     /** The Board page holding this picture; left out, the first page. */
     pageId: BoardPageId.optional(),
@@ -149,6 +151,10 @@ export const BoardNote = z.object({
   y: z.number(),
   width: z.number().positive().max(2048),
   height: z.number().positive().max(2048),
+  /** Clockwise rotation about its centre, in degrees; omitted when upright. */
+  rotation: z.number().finite().optional(),
+  /** A text item's world-units-per-screen-pixel font scale, decoupled from its wrapping width. */
+  scale: z.number().positive().max(20).optional(),
   order: FractionalIndex,
   text: z.string().max(4000),
   author: z.string().max(120).optional(),

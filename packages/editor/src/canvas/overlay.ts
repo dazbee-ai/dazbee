@@ -30,7 +30,6 @@ import { dragParts } from '../gestures/select/drag-parts.ts'
 import type { EditorFrameMove } from '../gestures/select/frame-move.ts'
 import type { EditorFrameResize } from '../gestures/select/frame-resize.ts'
 import { radiusDotParts, type RadiusPillParts, radiusPillParts } from '../gestures/select/radius-drag-parts.ts'
-import type { EditorSelectPress } from '../gestures/select/select-press.ts'
 import type { EditorTransformDrag } from '../gestures/select/transform-drag.ts'
 import type { EditorBoxes } from '../layers/boxes.ts'
 import { boundsOf, type Box, type Handle, handleAt, HANDLES, round } from '../layers/transform.ts'
@@ -91,8 +90,6 @@ export interface OverlayDeps {
   /** The sections as the stage shows them, whose titles it draws. */
   frameMove: Pick<EditorFrameMove, 'shownSections'>
   pointer: Pick<EditorPointer, 'gesture' | 'measured' | 'pointerAt'>
-  /** The frame whose label offers its star. */
-  selectPress: Pick<EditorSelectPress, 'starOffered'>
   colourPick: Pick<EditorColourPick, 'shown'>
   guideDrag: Pick<EditorGuideDrag, 'shown' | 'rulerFrame'>
   presence: Pick<EditorPresence, 'shown'>
@@ -146,7 +143,6 @@ export function editorOverlay({
   place,
   frameMove,
   pointer,
-  selectPress,
   colourPick,
   guideDrag,
   presence,
@@ -476,7 +472,6 @@ export function editorOverlay({
         selection,
         typing,
         camera: view.camera(),
-        starOffered: selectPress.starOffered(),
         editable: aiEditable(),
       })
       if (label) parts.push(label)

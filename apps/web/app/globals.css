@@ -493,6 +493,11 @@ body {
     0 0;
 }
 
+/* Nested studio-hero-bg inside an outer studio-hero-bg stays transparent so the horizon wash never restarts. */
+.studio-hero-bg .studio-hero-bg {
+  background: transparent;
+}
+
 /* Studio Board dot grid (no top horizon wash). */
 .studio-board-bg {
   background-color: var(--bg);

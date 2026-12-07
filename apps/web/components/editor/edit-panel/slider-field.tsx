@@ -126,7 +126,7 @@ export function SliderField({
             style={{ insetInlineStart: `${fillStart}%`, width: `${fillWidth}%` }}
           />
           <span
-            className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bg shadow-[0_0_0_1.5px_var(--accent)] rtl:translate-x-1/2"
+            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent bg-bg rtl:translate-x-1/2"
             style={{ insetInlineStart: `${pct}%` }}
           />
         </span>
@@ -149,7 +149,7 @@ export function SliderField({
             line={false}
             showFill={false}
             editor={editor}
-            className="h-8 bg-bg"
+            className="h-9 bg-bg"
             onSet={onSet}
             onEach={onEach}
           />

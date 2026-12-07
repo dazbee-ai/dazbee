@@ -21,9 +21,9 @@ import {
 const focusAt = (inPanel: boolean) => ({ inPanel, toStage: vi.fn(), toSwitcher: vi.fn() })
 
 describe('isPanel', () => {
-  it('lets the font chooser, outline and effects sub-panels and the design’s cards take the edit panel’s place', () => {
+  it('lets the font chooser and the design’s cards take the edit panel’s place', () => {
     const cards = ['addFrame', 'addSize', 'findReplace']
-    expect(['font', 'outline', 'effects', ...cards].every(isPanel)).toBe(true)
+    expect(['font', ...cards].every(isPanel)).toBe(true)
   })
 
   it('shows Spacing in the Text switcher tab, not in its place', () => {
@@ -40,9 +40,8 @@ describe('isPanel', () => {
     expect(isPanel('box')).toBe(false)
   })
 
-  it('shows Style’s colour in the panel, while outline and effects open in its place', () => {
-    expect(isPanel('colour')).toBe(false)
-    expect(['outline', 'effects'].map(isPanel)).toEqual([true, true])
+  it('shows colour, outline and effects inline in the panel, never taking its place', () => {
+    expect(['colour', 'outline', 'effects'].map(isPanel)).toEqual([false, false, false])
   })
 
   it("shows a picked frame's Background and Position in the panel, and floats its ⋯ over it", () => {

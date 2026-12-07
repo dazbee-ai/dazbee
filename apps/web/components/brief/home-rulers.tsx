@@ -98,7 +98,7 @@ export function HomeRulers({ host }: { host: HTMLDivElement | null }) {
 
   return (
     <div dir="ltr" aria-hidden className="pointer-events-none absolute inset-0 hidden overflow-hidden md:block">
-      <svg className="absolute inset-x-0 top-0 z-[8] h-5 w-full border-b border-side-edge bg-[var(--ruler-bg)]">
+      <svg className="absolute inset-x-0 top-0 z-[8] h-5 w-full border-b border-side-edge bg-[var(--ruler-bg)] opacity-35">
         <defs>
           <pattern
             id="studio-rtx"
@@ -111,7 +111,7 @@ export function HomeRulers({ host }: { host: HTMLDivElement | null }) {
             <path d={X_TICKS} transform={`scale(${scale})`} stroke="var(--line-strong)" strokeWidth={1 / scale} />
           </pattern>
         </defs>
-        <rect x={geo.boxLeft} y="0" width={geo.boxW} height={edge} fill="var(--accent)" opacity="0.18" />
+        <rect x={geo.boxLeft} y="0" width={geo.boxW} height={edge} fill="var(--accent)" opacity="0.14" />
         <rect width="100%" height={edge} fill="url(#studio-rtx)" />
         {xTicks.map((v) => {
           const x = geo.boxLeft + v * scale + 3
@@ -124,13 +124,13 @@ export function HomeRulers({ host }: { host: HTMLDivElement | null }) {
         })}
       </svg>
 
-      <svg className="absolute inset-y-0 inset-s-0 z-[8] h-full w-5 border-e border-side-edge bg-[var(--ruler-bg)]">
+      <svg className="absolute inset-y-0 inset-s-0 z-[8] h-full w-5 border-e border-side-edge bg-[var(--ruler-bg)] opacity-35">
         <defs>
           <pattern id="studio-rty" x="0" y={geo.boxTop % step} width={edge} height={step} patternUnits="userSpaceOnUse">
             <path d={Y_TICKS} transform={`scale(${scale})`} stroke="var(--line-strong)" strokeWidth={1 / scale} />
           </pattern>
         </defs>
-        <rect x="0" y={geo.boxTop} width={edge} height={geo.boxH} fill="var(--accent)" opacity="0.18" />
+        <rect x="0" y={geo.boxTop} width={edge} height={geo.boxH} fill="var(--accent)" opacity="0.14" />
         <rect width={edge} height="100%" fill="url(#studio-rty)" />
         {yTicks.map((v) => {
           const y = geo.boxTop + v * scale - 3
@@ -150,29 +150,29 @@ export function HomeRulers({ host }: { host: HTMLDivElement | null }) {
         })}
       </svg>
 
-      <span className="absolute inset-s-0 top-0 z-[9] grid size-5 place-items-center border-e border-b border-side-edge bg-bg">
+      <span className="absolute inset-s-0 top-0 z-[9] grid size-5 place-items-center border-e border-b border-side-edge bg-bg opacity-35">
         <span className="size-1.5 rounded-[0.0625rem] border border-accent" />
       </span>
 
       <span
-        className="absolute top-5 z-[1] border-s border-dashed border-accent opacity-55"
+        className="absolute top-5 z-[1] border-s border-dashed border-accent opacity-20"
         style={{ left: geo.boxLeft, height: guideBottom }}
       />
       <span
-        className="absolute top-5 z-[1] border-s border-dashed border-accent opacity-55"
+        className="absolute top-5 z-[1] border-s border-dashed border-accent opacity-20"
         style={{ left: geo.boxLeft + geo.boxW - 1, height: guideBottom }}
       />
       <span
-        className="absolute inset-e-0 inset-s-5 z-[1] border-t border-dashed border-accent opacity-55"
+        className="absolute inset-e-0 inset-s-5 z-[1] border-t border-dashed border-accent opacity-20"
         style={{ top: geo.boxTop }}
       />
       <span
-        className="absolute inset-e-0 inset-s-5 z-[1] border-t border-dashed border-accent opacity-55"
+        className="absolute inset-e-0 inset-s-5 z-[1] border-t border-dashed border-accent opacity-20"
         style={{ top: geo.boxTop + geo.boxH - 1 }}
       />
 
       <span
-        className="absolute z-[6] -translate-x-full rounded-[0.25rem] bg-accent-solid px-2 py-0.75 font-mono text-micro whitespace-nowrap text-on-accent"
+        className="absolute z-[6] -translate-x-full rounded-[0.25rem] bg-accent-solid px-2 py-0.75 font-mono text-micro whitespace-nowrap text-on-accent opacity-40"
         style={{ left: geo.boxLeft + geo.boxW, top: geo.boxTop + geo.boxH + 10 * scale }}
       >
         {format(hug, { w: Math.round(geo.boxW / scale), h: Math.round(geo.boxH / scale) })}
@@ -190,7 +190,7 @@ export function SpaceMark({ label, className }: { label: string; className?: str
     <span
       aria-hidden
       dir="ltr"
-      className={cn('pointer-events-none relative z-[6] w-2.25 border-y border-accent', className)}
+      className={cn('pointer-events-none relative z-[6] w-2.25 border-y border-accent opacity-35', className)}
     >
       <span className="absolute inset-y-0 start-1 border-s border-accent" />
       <span className="absolute start-2.5 top-1/2 -translate-y-1/2 rounded-[0.1875rem] bg-accent-solid px-1.25 py-0.25 font-mono text-[0.625rem] leading-[0.875rem] text-on-accent">

@@ -4,6 +4,7 @@
 // open comment's thread card, and the settings bar of what is picked.
 import {
   type BoardAction,
+  boardItemBounds,
   type ConnectorPatch,
   connectorWorldMiddle,
   itemsOnPage,
@@ -19,6 +20,7 @@ import {
   type BoardSection,
   boxAround,
   orderedBoardPages,
+  type Point,
   type Rect,
 } from '@dazbee/schema'
 
@@ -70,10 +72,13 @@ export function BoardOverlays({
   canEdit,
   renamingSectionId,
   openCommentId,
+  pendingCommentAt,
   onSelectIds,
   onRenameSection,
   onRenamingSection,
   onCloseComment,
+  onCancelPendingComment,
+  onPostComment,
   onPostReply,
   onToggleResolve,
   onDeleteComment,
@@ -107,10 +112,13 @@ export function BoardOverlays({
   canEdit: boolean
   renamingSectionId: string | null
   openCommentId: string | null
+  pendingCommentAt: Point | null
   onSelectIds: (ids: string[]) => void
   onRenameSection: (sectionId: string, title: string) => void
   onRenamingSection: (sectionId: string | null) => void
   onCloseComment: () => void
+  onCancelPendingComment: () => void
+  onPostComment: (at: Point, text: string) => void
   onPostReply: (parentId: string, text: string) => void
   onToggleResolve: (commentId: string, resolved: boolean) => void
   onDeleteComment: (commentId: string) => void
@@ -164,7 +172,7 @@ export function BoardOverlays({
   const labelRoom = CONNECTOR_LABEL_ROOM / cameraStore.camera().zoom
   const pickedBox = connectorMiddle
     ? { x: connectorMiddle.x, y: connectorMiddle.y - labelRoom / 2, width: 0, height: labelRoom }
-    : boxAround(picked)
+    : boxAround(picked.map((item) => boardItemBounds(item)))
   const allLocked = picked.length > 0 && picked.every((item) => item.locked === true)
   const hasMovableSelection = picked.length > 0
   const readyTakeIds = selectedIds.filter((id) => {
@@ -192,11 +200,14 @@ export function BoardOverlays({
 
       {/* Pinned comments & threaded replies */}
       <BoardCommentsOverlay
-        comments={page.comments}
+        page={page}
         cameraStore={cameraStore}
         openCommentId={openCommentId}
+        pendingCommentAt={pendingCommentAt}
         canEdit={canEdit}
         onCloseComment={onCloseComment}
+        onCancelPendingComment={onCancelPendingComment}
+        onPostComment={onPostComment}
         onPostReply={onPostReply}
         onToggleResolve={onToggleResolve}
         onDeleteComment={onDeleteComment}

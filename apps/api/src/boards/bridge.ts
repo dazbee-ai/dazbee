@@ -195,11 +195,14 @@ export async function snapshotDesignToBoard(
   const takeName = input.name ?? `${designSummary.name} · ${frame.name}`.slice(0, 120)
 
   const assetId = await db.transaction(async (tx) => {
+    const scopeWhere = board.projectId ? eq(assets.projectId, board.projectId) : eq(assets.boardId, board.id)
     let resolvedAssetId: string
     const [existing] = await tx
       .select({ id: assets.id, deletedAt: assets.deletedAt })
       .from(assets)
-      .where(and(eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId), eq(assets.sha256, sha256)))
+      .where(
+        and(eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId), eq(assets.sha256, sha256), scopeWhere),
+      )
       .limit(1)
     if (existing) {
       resolvedAssetId = existing.id
@@ -214,6 +217,9 @@ export async function snapshotDesignToBoard(
           id: candidateId,
           workspaceId,
           brandId,
+          projectId: board.projectId,
+          designId: null,
+          boardId: board.projectId ? null : board.id,
           sha256,
           contentType: 'image/png',
           byteSize: png.byteLength,
@@ -222,11 +228,13 @@ export async function snapshotDesignToBoard(
           name: takeName,
           tags: ['board-snapshot'],
         })
-        .onConflictDoNothing({ target: [assets.brandId, assets.sha256] })
+        .onConflictDoNothing()
       const [stored] = await tx
         .select({ id: assets.id, deletedAt: assets.deletedAt })
         .from(assets)
-        .where(and(eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId), eq(assets.sha256, sha256)))
+        .where(
+          and(eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId), eq(assets.sha256, sha256), scopeWhere),
+        )
         .limit(1)
       if (!stored) throw new Error('snapshot asset insert returned no row')
       resolvedAssetId = stored.id

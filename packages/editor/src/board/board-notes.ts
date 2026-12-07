@@ -2,7 +2,7 @@
 // height that fits them, and a connector's settings, each as one change set.
 import type { BoardChange, BoardConnector, BoardContent, BoardNote, LinkCard, Point } from '@dazbee/schema'
 
-import { MAX_NOTE_SIDE, type NoteKind, noteSizeAt, swatchSizeAt, textSizeAt } from './board-layout.ts'
+import { MAX_NOTE_SIDE, type NoteKind, noteSizeAt, swatchSizeAt, TEXT_ITEM_SIZE, textSizeAt } from './board-layout.ts'
 import { LINK_DEFAULT_WIDTH } from './board-text.ts'
 
 /** What a note's settings bar and typing change. */
@@ -63,7 +63,7 @@ export function newNoteRecord(
   world: Point,
   zoom: number,
   author: string,
-): Pick<BoardNote, 'x' | 'y' | 'width' | 'height' | 'text' | 'kind' | 'author' | 'ink'> {
+): Pick<BoardNote, 'x' | 'y' | 'width' | 'height' | 'text' | 'kind' | 'author' | 'ink' | 'scale'> {
   const size = kind === 'text' ? textSizeAt(zoom) : kind === 'swatch' ? swatchSizeAt(zoom) : noteSizeAt(zoom)
   const place = {
     x: Math.round(world.x - size.width / 2),
@@ -73,7 +73,9 @@ export function newNoteRecord(
     text: '',
   }
   if (kind === 'note') return { ...place, author }
-  return kind === 'swatch' ? { ...place, kind, ink: NEW_SWATCH_INK } : { ...place, kind }
+  if (kind === 'swatch') return { ...place, kind, ink: NEW_SWATCH_INK }
+  const scale = Math.round((1 / Math.max(zoom, TEXT_ITEM_SIZE.width / MAX_NOTE_SIDE)) * 1000) / 1000
+  return { ...place, kind, scale }
 }
 
 /**

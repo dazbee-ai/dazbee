@@ -90,8 +90,8 @@ export function EditorRail({
               data-testid={`rail-${id}`}
               onClick={() => toggleFlyout(id, false)}
               className={cn(
-                'studio-ghost flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[0.875rem]',
-                active ? 'bg-cur text-text' : 'text-muted',
+                'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[0.875rem]',
+                active ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted',
               )}
             >
               <Glyph size={20} aria-hidden />

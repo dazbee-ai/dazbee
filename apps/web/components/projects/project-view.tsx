@@ -10,6 +10,7 @@ import { type FormEvent, useState } from 'react'
 
 import { ProjectSummary, type UpdateProject } from '@dazbee/schema'
 
+import { AssetBrowser } from '@/components/assets/asset-browser.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import {
@@ -68,6 +69,7 @@ export function ProjectView({
   const [copied, setCopied] = useState(false)
   const [movingId, setMovingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [assetsVersion, setAssetsVersion] = useState(0)
 
   const saveProject = async (patch: UpdateProject) => {
     setActionError(null)
@@ -78,6 +80,7 @@ export function ProjectView({
     })
     const updated = ProjectSummary.parse(await readJson(response))
     setProject(updated)
+    setAssetsVersion((v) => v + 1)
     router.refresh()
     return updated
   }
@@ -136,6 +139,7 @@ export function ProjectView({
       setDrafts((prev) => prev.filter((item) => item.id !== draft.id))
       setDesigns((prev) => [{ ...draft, projectId: project.id }, ...prev])
       setProject((prev) => ({ ...prev, designCount: prev.designCount + 1 }))
+      setAssetsVersion((v) => v + 1)
       router.refresh()
     } catch {
       setActionError(h.saveFailed)
@@ -282,6 +286,16 @@ export function ProjectView({
         movingId={movingId}
         onMoveDraftIn={(draft) => void moveDraftIn(draft)}
       />
+
+      <section aria-labelledby="project-assets-heading" className="mt-10 flex flex-col">
+        <AssetBrowser
+          mode="page"
+          context={{ workspaceId, brandId, projectId: project.id }}
+          viewOnly={!canEdit}
+          changed={assetsVersion}
+          pageHeader={{ title: h.assets, headingId: 'project-assets-heading', level: 'h2' }}
+        />
+      </section>
     </div>
   )
 }

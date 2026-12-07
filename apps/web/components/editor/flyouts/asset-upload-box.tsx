@@ -13,7 +13,7 @@ import { cn } from '@/lib/cn.ts'
 import type { AssetSort } from '@/lib/editor/asset-filter.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
-import { ASSET_ACCEPT as ACCEPT } from '@/lib/upload-asset.ts'
+import { ASSET_ACCEPT as ACCEPT, type AssetUploadOwner } from '@/lib/upload-asset.ts'
 
 export interface AssetUploadItem {
   key: string
@@ -25,6 +25,7 @@ export interface AssetUploadItem {
 export function AssetFilterPopover({
   workspaceId,
   brandId,
+  owner,
   sort,
   onSort,
   anyAi,
@@ -32,9 +33,12 @@ export function AssetFilterPopover({
   onMadeWithAi,
   viewOnly,
   onUrlAdded,
+  triggerClassName,
+  iconSize = 15,
 }: {
   workspaceId: string
   brandId: string
+  owner?: AssetUploadOwner | undefined
   sort: AssetSort
   onSort: (sort: AssetSort) => void
   anyAi: boolean
@@ -42,6 +46,8 @@ export function AssetFilterPopover({
   onMadeWithAi: (value: boolean) => void
   viewOnly: boolean
   onUrlAdded: (asset: AssetSummary) => void
+  triggerClassName?: string
+  iconSize?: number
 }) {
   const t = useMessages().editor.assetLibrary
   const [open, setOpen] = useState(false)
@@ -59,7 +65,16 @@ export function AssetFilterPopover({
       const res = await fetch(brandPath(workspaceId, brandId, 'assets', 'from-url'), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ url: trimmed }),
+        body: JSON.stringify({
+          url: trimmed,
+          ...(owner?.projectId
+            ? { projectId: owner.projectId }
+            : owner?.designId
+              ? { designId: owner.designId }
+              : owner?.boardId
+                ? { boardId: owner.boardId }
+                : {}),
+        }),
       })
       const asset = AssetSummary.parse(await readJson(res))
       setUrlValue('')
@@ -78,19 +93,22 @@ export function AssetFilterPopover({
         <button
           type="button"
           aria-label={t.filtersAndSort}
-          className={cn(
-            'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-line bg-bg text-muted hover:border-line-strong hover:text-text',
-            (sort !== 'newest' || madeWithAi) && 'border-accent text-accent-text',
-          )}
+          className={
+            triggerClassName ??
+            cn(
+              'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-line bg-bg text-muted hover:border-line-strong hover:text-text',
+              (sort !== 'newest' || madeWithAi) && 'border-transparent bg-accent-soft text-accent-text',
+            )
+          }
         >
-          <SortListIcon size={15} aria-hidden />
+          <SortListIcon size={iconSize} aria-hidden />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="pop-in z-30 flex w-64 flex-col gap-3 rounded-2xl border border-line bg-bg p-3 text-text shadow-panel"
+          className="pop-in z-50 flex w-64 flex-col gap-3 rounded-xl border border-line-strong bg-bg p-3 text-text"
         >
           <div className="flex flex-col gap-1.5">
             <span className="text-tiny font-medium text-muted">{t.sort.label}</span>
@@ -102,8 +120,8 @@ export function AssetFilterPopover({
                   aria-pressed={sort === mode}
                   onClick={() => onSort(mode)}
                   className={cn(
-                    'h-7 flex-1 cursor-pointer rounded-full px-2.5 text-tiny font-medium',
-                    sort === mode ? 'bg-text text-bg' : 'bg-surface text-muted hover:text-text',
+                    'h-8 flex-1 cursor-pointer rounded-md px-2.5 text-tiny font-medium',
+                    sort === mode ? 'bg-accent-soft text-accent-text' : 'bg-surface text-muted hover:text-text',
                   )}
                 >
                   {t.sort[mode]}
@@ -124,8 +142,8 @@ export function AssetFilterPopover({
                     data-filter={ai ? 'ai' : 'all'}
                     onClick={() => onMadeWithAi(ai)}
                     className={cn(
-                      'h-7 flex-1 cursor-pointer rounded-full px-2.5 text-tiny font-medium',
-                      madeWithAi === ai ? 'bg-text text-bg' : 'bg-surface text-muted hover:text-text',
+                      'h-8 flex-1 cursor-pointer rounded-md px-2.5 text-tiny font-medium',
+                      madeWithAi === ai ? 'bg-accent-soft text-accent-text' : 'bg-surface text-muted hover:text-text',
                     )}
                   >
                     {ai ? t.madeWithAi : t.images}
@@ -148,12 +166,12 @@ export function AssetFilterPopover({
                   value={urlValue}
                   onChange={(e) => setUrlValue(e.target.value)}
                   placeholder={t.urlPlaceholder}
-                  className="h-8 min-w-0 flex-1 rounded-[0.5rem] border border-line bg-surface px-2 text-tiny text-text outline-none focus:border-accent"
+                  className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-tiny text-text outline-none focus:border-accent"
                 />
                 <button
                   type="submit"
                   disabled={urlBusy || !urlValue.trim()}
-                  className="h-8 shrink-0 cursor-pointer rounded-[0.5rem] bg-text px-2.5 text-tiny font-medium text-bg disabled:opacity-40"
+                  className="h-8 shrink-0 cursor-pointer rounded-md bg-accent-soft px-2.5 text-tiny font-medium text-accent-text hover:opacity-90 disabled:opacity-40"
                 >
                   {urlBusy ? t.addingUrl : t.addUrl}
                 </button>
@@ -276,14 +294,16 @@ export function UploadButton({
   className,
   label,
   onFiles,
+  iconSize = 14,
 }: {
   className: string
   label: string
   onFiles: (files: File[]) => void
+  iconSize?: number
 }) {
   return (
     <label className={className}>
-      <UploadSimpleIcon size={14} aria-hidden />
+      <UploadSimpleIcon size={iconSize} aria-hidden />
       {label}
       <input
         name="images"

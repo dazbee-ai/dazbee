@@ -71,6 +71,7 @@ export default async function BoardPage({
           workspaces={me.workspaces}
           brands={brands}
           activeBrand={brand}
+          activeProjectId={project?.id ?? board.projectId}
           projects={projects}
           percentUsed={usage.percentUsed}
           userName={me.name || me.email}

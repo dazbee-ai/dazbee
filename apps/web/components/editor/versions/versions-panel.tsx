@@ -287,10 +287,7 @@ function VersionDays({
 function NowRow() {
   const words = useMessages().editor.versions
   return (
-    <li
-      data-testid="version-now"
-      className="flex items-center gap-2.5 rounded-xl bg-cur p-2 font-semibold shadow-[inset_0_0_0_1.5px_var(--accent)]"
-    >
+    <li data-testid="version-now" className="flex items-center gap-2.5 rounded-xl bg-accent-soft p-2 lit">
       <span aria-hidden className="size-13 shrink-0 rounded-[0.375rem] bg-well" />
       <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
         <span className="text-small font-medium text-text">{words.now}</span>

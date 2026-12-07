@@ -4,17 +4,16 @@
 // text styles, the logo and the tone of voice. Each change shows at once and is saved a moment
 // later. The editor's Brand flyout shows it in its Edit mode, with buttons that bind the selected
 // layers to a colour or font; the Brand kit page shows it laid out wide, without them.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { AssetSummary, type BrandKit } from '@dazbee/schema'
 
-import { UploadSimpleIcon } from '@/components/ui/icons.tsx'
-import { Select } from '@/components/ui/select.tsx'
+import { AssetPickerButton } from '@/components/assets/asset-picker-button.tsx'
+import { ImagesIcon, XIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
-import { format } from '@/lib/i18n/index.ts'
-import { ASSET_ACCEPT, sendAsset } from '@/lib/upload-asset.ts'
 
 import { useFontCatalog } from './font-catalog.ts'
 import { KitColours } from './kit-colours.tsx'
@@ -22,7 +21,7 @@ import { KitFonts } from './kit-fonts.tsx'
 import { rememberAssets } from './kit-logo.ts'
 import { heading, iconButton, type KitBinding } from './kit-parts.ts'
 import { KitTextStyles } from './kit-text-styles.tsx'
-import { changeKit, saveWaitingKit, shownKit } from './use-brand-kit.ts'
+import { changeKit, saveWaitingKit } from './use-brand-kit.ts'
 
 /**
  * Shows a kit change at once and saves it a moment later; a change still waiting is saved when the
@@ -52,12 +51,10 @@ export function KitEditor({
 }) {
   const t = useMessages().editor.brandKit
   const [assets, setAssets] = useState<AssetSummary[]>([])
-  const [upload, setUpload] = useState<{ progress: number } | { error: string } | null>(null)
-  const files = useRef<HTMLInputElement>(null)
   const { catalog } = useFontCatalog(workspaceId, brandId)
 
   useEffect(() => {
-    fetch(brandPath(workspaceId, brandId, 'assets'))
+    fetch(brandPath(workspaceId, brandId, 'assets', 'data'))
       .then(async (response) => {
         if (!response.ok) return
         const listed = AssetSummary.array().parse(await response.json())
@@ -71,19 +68,12 @@ export function KitEditor({
   const section = wide
     ? 'flex min-w-0 flex-col gap-3.5 rounded-[1.25rem] border border-line-strong bg-bg px-5 py-4.5 [&>h3]:text-ctl-lg [&>h3]:font-semibold [&>h3]:tracking-normal [&>h3]:text-text [&>h3]:normal-case'
     : 'flex flex-col gap-2.5 border-t border-line px-4.5 py-4'
-  const uploadLogo = (file: File) => {
-    setUpload({ progress: 0 })
-    sendAsset(workspaceId, brandId, file, (progress) => setUpload({ progress }))
-      .then((asset) => {
-        rememberAssets([asset])
-        setAssets((all) => [asset, ...all])
-        setUpload(null)
-        // The kit as it shows once the upload ends, with the changes and any newer kit since it started.
-        const now = shownKit(brandId)
-        if (now) change({ ...now, logoAssetId: asset.id })
-      })
-      .catch((e: unknown) => setUpload({ error: e instanceof Error ? e.message : String(e) }))
+  const pickLogo = (asset: AssetSummary) => {
+    rememberAssets([asset])
+    setAssets((all) => [asset, ...all.filter((a) => a.id !== asset.id)])
+    change({ ...kit, logoAssetId: asset.id })
   }
+  const logoAsset = kit.logoAssetId ? assets.find((a) => a.id === kit.logoAssetId) : undefined
   const families = [...new Set(catalog.map((f) => f.family))]
   const colours = <KitColours key="colours" kit={kit} change={change} binding={binding} section={section} />
 
@@ -125,47 +115,33 @@ export function KitEditor({
             />
           )}
         </div>
-        <Select
-          name="logo"
-          label={t.logo}
-          value={kit.logoAssetId ?? ''}
-          options={[{ value: '', label: t.noLogo }, ...assets.map((a) => ({ value: a.id, label: a.name || a.id }))]}
-          onChange={(id) => change({ ...kit, logoAssetId: id || null })}
-          className="h-8 min-w-0 flex-1 bg-bg/40 px-2 text-small"
-        />
-        <button
-          type="button"
-          aria-label={t.uploadLogo}
-          title={t.uploadLogo}
-          disabled={upload !== null && 'progress' in upload}
-          onClick={() => files.current?.click()}
-          className={iconButton}
+        <AssetPickerButton
+          context={{ workspaceId, brandId }}
+          title={t.logo}
+          testId="kit-logo-picker"
+          showStock={false}
+          side={wide ? 'bottom' : undefined}
+          className={cn(
+            'inline-flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border border-line bg-bg px-3 text-start text-small font-medium text-text transition-colors hover:border-line-strong hover:bg-hover',
+            FOCUS_RING,
+          )}
+          onPick={pickLogo}
         >
-          <UploadSimpleIcon size={15} aria-hidden />
-        </button>
-        <input
-          ref={files}
-          name="logo-file"
-          type="file"
-          accept={ASSET_ACCEPT}
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            e.target.value = ''
-            if (file) uploadLogo(file)
-          }}
-        />
+          <ImagesIcon size={14} aria-hidden className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1 truncate">{logoAsset?.name || (kit.logoAssetId ? t.logo : t.noLogo)}</span>
+        </AssetPickerButton>
+        {kit.logoAssetId && (
+          <button
+            type="button"
+            aria-label={t.noLogo}
+            title={t.noLogo}
+            onClick={() => change({ ...kit, logoAssetId: null })}
+            className={iconButton}
+          >
+            <XIcon size={14} aria-hidden />
+          </button>
+        )}
       </div>
-      {upload && 'progress' in upload && (
-        <p role="status" className="text-tiny text-muted tabular-nums">
-          {format(t.uploading, { percent: Math.round(upload.progress * 100) })}
-        </p>
-      )}
-      {upload && 'error' in upload && (
-        <p role="alert" className="text-tiny text-danger">
-          {format(t.uploadFailed, { reason: upload.error })}
-        </p>
-      )}
     </section>
   )
 

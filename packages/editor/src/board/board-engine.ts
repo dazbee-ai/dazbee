@@ -13,92 +13,22 @@ import {
 } from '@dazbee/schema'
 
 import { type Camera, fit, type Insets, toScreen, toWorld, type Viewport, zoomAt, zoomStep } from '../canvas/camera.ts'
-import type { FontSources } from '../font-loads.ts'
 import { isStageField } from '../gestures/dom-input.ts'
 import { editorStageField } from '../gestures/stage-field.ts'
 import { loadCanvasKit } from '../vendor.ts'
 import { type BoardShown, createBoardPainter, NOTHING_SHOWN } from './board-draw.ts'
+import type { BoardEngine, BoardEngineBaseOptions, BoardEngineSnapshot } from './board-engine-types.ts'
 import { boardFonts } from './board-fonts.ts'
-import { createBoardGestures, type GestureCallbacks, type GestureMode, type ResizablePart } from './board-gestures.ts'
+import { createBoardGestures, type GestureMode } from './board-gestures.ts'
 import { type BoardTool, boardWorldBounds, idsOnBoard, itemsOnPage, sectionBoxes } from './board-layout.ts'
 import { movableTargets } from './board-moves.ts'
 import { type BoardNoteField, boardNoteField } from './board-note-field.ts'
 import { noteFitHeight, noteWords } from './board-text.ts'
 
-export interface BoardEngineSnapshot {
-  pageId: BoardPageId
-  camera: Camera
-  viewport: Viewport
-  tool: BoardTool
-  selectedIds: readonly string[]
-  ready: boolean
-  error: string | null
-  dragOffset: { ids: readonly string[]; dx: number; dy: number; copy: boolean } | null
-}
+export type { BoardEngine, BoardEngineSnapshot } from './board-engine-types.ts'
 
-export interface BoardEngineOptions {
+export interface BoardEngineOptions extends BoardEngineBaseOptions {
   canvas: HTMLCanvasElement
-  initialContent: BoardContent
-  initialPageId?: BoardPageId
-  initialSectionId?: string | undefined
-  canEdit: () => boolean
-  assetUrl: (assetId: string) => string
-  /** Where the Board's font comes from: the brand's font catalog. */
-  fontSources: FontSources
-  insets?: Insets
-  /** The picked items moving by `(dx, dy)`, or with `copy` a copy of them; no ids when the drag ends. */
-  onDragPreview?: (ids: readonly string[], dx: number, dy: number, copy: boolean) => void
-  onDragCommit?: (ids: readonly string[], dx: number, dy: number, copy: boolean) => void
-  /** An item resizing to `rect`; null when the resize ends. */
-  onResizePreview?: (part: ResizablePart, id: string, rect: Rect | null) => void
-  onResizeCommit?: (part: ResizablePart, id: string, rect: Rect) => void
-  /** Makes a sticky note, or with `text` a text item, at a world point. */
-  onCreateNote?: (world: Point, zoom: number, kind: Parameters<GestureCallbacks['onCreateNote']>[1]) => void
-  onCreateSection?: (world: Point, selectedIds: readonly string[], zoom: number) => void
-  onCreateConnector?: (fromId: string, toId: string) => void
-  onCreateComment?: (world: Point) => void
-  onPickComment?: (commentId: string) => void
-  /** A press on a failed take's Try again chip. */
-  onTryAgain?: (takeId: string) => void
-  /** A press on a take's Open design chip. */
-  onOpenDesign?: (takeId: string) => void
-  /** A typing session in a note, or a burst of it ended by a pause, left new words, to write as one undo step. */
-  onNoteTyped?: (noteId: string, text: string, left: boolean) => void
-  /** The name of the field a note is typed through, for a screen reader. */
-  noteFieldLabel?: string
-  onPointerWorld?: (world: Point | null) => void
-  onSelectionChange?: (ids: readonly string[]) => void
-  onPageChange?: (pageId: BoardPageId) => void
-}
-
-export interface BoardEngine {
-  snapshot(): BoardEngineSnapshot
-  subscribe(listener: () => void): () => void
-  setContent(content: BoardContent): void
-  setTool(tool: BoardTool): void
-  setSelected(ids: readonly string[]): void
-  /** Sets what the board shows beside its content: other people, a take's progress, what is open, and its words. */
-  setShown(shown: Partial<BoardShown>): void
-  setPage(pageId: BoardPageId): void
-  setCamera(camera: Camera): void
-  fitPage(): void
-  fitSection(sectionId: string): void
-  fitRect(rect: Rect): void
-  /** The height `note` fits its words in, laid out in the Board's fonts; null while they load. */
-  noteFit(note: BoardNote): number | null
-  zoomIn(): void
-  zoomOut(): void
-  zoomTo(zoom: number): void
-  worldFromClient(clientX: number, clientY: number): Point
-  /**
-   * Starts typing in a note on the canvas, with the caret at a client point in it; again in the
-   * note typed in, selects the word there. With null, ends the typing session.
-   */
-  editNote(noteId: string | null, client?: Point): void
-  /** Writes the words typed so far in a note and keeps typing, as a pause does: the tab was hidden. */
-  pauseNote(): void
-  setSpaceHeld(held: boolean): void
-  destroy(): void
 }
 
 const DEFAULT_INSETS: Insets = { top: 80, right: 48, bottom: 112, left: 96 }
@@ -121,7 +51,9 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   let ready = false
   let error: string | null = null
   let dragOffset: { ids: string[]; dx: number; dy: number; copy: boolean } | null = null
-  let resizing: { id: string; rect: Rect } | null = null
+  let resizing: { id: string; rect: Rect; scale?: number | undefined } | null = null
+  let rotating: { id: string; rotation: number } | null = null
+  let lastScreen: Point | null = null
   let rafId = 0
   let destroyed = false
   let hasFittedInitial = false
@@ -158,6 +90,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         selectedIds: new Set(selectedIds),
         dragOffset: dragOffset && { ...dragOffset, ids: new Set(dragOffset.ids) },
         resizing,
+        rotating,
         gesture: currentGestureMode(),
         shown,
         typing: noteField?.typing() ?? null,
@@ -225,17 +158,25 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     },
     // The drag's end clears its offset, by an empty preview.
     onDragCommit: (ids, dx, dy, copy) => options.onDragCommit?.(ids, dx, dy, copy),
-    onResizePreview: (part, id, rect) => {
-      resizing = rect && { id, rect }
-      options.onResizePreview?.(part, id, rect)
+    onResizePreview: (part, id, rect, scale) => {
+      resizing = rect && { id, rect, scale }
+      options.onResizePreview?.(part, id, rect, scale)
       scheduleDraw()
     },
-    onResizeCommit: (part, id, rect) => options.onResizeCommit?.(part, id, rect),
+    onResizeCommit: (part, id, rect, scale) => options.onResizeCommit?.(part, id, rect, scale),
+    onRotatePreview: (part, id, rotation) => {
+      rotating = rotation !== null ? { id, rotation } : null
+      options.onRotatePreview?.(part, id, rotation)
+      scheduleDraw()
+    },
+    onRotateCommit: (part, id, rotation) => options.onRotateCommit?.(part, id, rotation),
     onCreateNote: (world, kind) => options.onCreateNote?.(world, camera.zoom, kind),
     onCreateSection: (world, ids) => options.onCreateSection?.(world, ids, camera.zoom),
     onCreateConnector: (from, to) => options.onCreateConnector?.(from, to),
     onCreateComment: (world) => options.onCreateComment?.(world),
     onPickComment: (id) => options.onPickComment?.(id),
+    openCommentId: () => shown.openCommentId,
+    onDismissComment: () => options.onDismissComment?.(),
     onGestureVisualChange: () => scheduleDraw(),
   })
   currentGestureMode = () => gestures.mode()
@@ -245,8 +186,18 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     return { x: clientX - rect.left, y: clientY - rect.top }
   }
 
+  function updateCursor(screen: Point | null = lastScreen) {
+    const mode = gestures.mode()
+    if (mode.kind === 'pan') canvas.style.cursor = 'grabbing'
+    else if (spaceHeld || tool === 'hand') canvas.style.cursor = 'grab'
+    else if (tool !== 'select') canvas.style.cursor = 'crosshair'
+    else canvas.style.cursor = (screen && gestures.cursorAt(screen)) || 'default'
+  }
+
   const onPointerDown = (event: PointerEvent) => {
-    const world = toWorld(camera, screenFromEvent(event.clientX, event.clientY))
+    const screen = screenFromEvent(event.clientX, event.clientY)
+    lastScreen = screen
+    const world = toWorld(camera, screen)
     if (noteField?.typing() && event.button === 0 && !spaceHeld && noteField.holds(world)) {
       canvas.setPointerCapture(event.pointerId)
       selectingWords = true
@@ -254,8 +205,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       return
     }
     noteField?.stop()
-    const chip =
-      event.button === 0 && !spaceHeld ? painter?.chipUnder(screenFromEvent(event.clientX, event.clientY)) : null
+    const chip = event.button === 0 && !spaceHeld ? painter?.chipUnder(screen) : null
     if (chip) {
       if (chip.kind === 'tryAgain') options.onTryAgain?.(chip.takeId)
       else options.onOpenDesign?.(chip.takeId)
@@ -263,18 +213,21 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     }
     canvas.setPointerCapture(event.pointerId)
     gestures.pointerDown({
-      screen: screenFromEvent(event.clientX, event.clientY),
+      screen,
       button: event.button,
       shiftKey: event.shiftKey,
       spaceKey: spaceHeld,
       altKey: event.altKey,
     })
+    updateCursor(screen)
   }
 
   const onPointerMove = (event: PointerEvent) => {
     const screen = screenFromEvent(event.clientX, event.clientY)
+    lastScreen = screen
     if (selectingWords) noteField?.dragTo(toWorld(camera, screen))
     else gestures.pointerMove(screen, event)
+    updateCursor(screen)
     options.onPointerWorld?.(toWorld(camera, screen))
   }
 
@@ -284,16 +237,21 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       selectingWords = false
       return
     }
-    gestures.pointerUp(screenFromEvent(event.clientX, event.clientY), event)
+    const screen = screenFromEvent(event.clientX, event.clientY)
+    lastScreen = screen
+    gestures.pointerUp(screen, event)
+    updateCursor(screen)
   }
 
   const onPointerCancel = (event: PointerEvent) => {
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId)
     selectingWords = false
     gestures.cancel()
+    updateCursor()
   }
 
   const onPointerLeave = () => {
+    lastScreen = null
     options.onPointerWorld?.(null)
   }
 
@@ -392,6 +350,13 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       emit()
     })
 
+  function zoomTo(zoom: number) {
+    camera = zoomAt(camera, { x: viewport.width / 2, y: viewport.height / 2 }, zoom)
+    pageCameras.set(activePageId, camera)
+    scheduleDraw()
+    emit()
+  }
+
   return {
     snapshot() {
       cachedSnapshot ??= {
@@ -423,6 +388,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         gestures.cancel()
         dragOffset = null
         resizing = null
+        rotating = null
         activePageId = pages[0]?.id ?? defaultBoardPageId(content)
         const remembered = pageCameras.get(activePageId)
         if (remembered) {
@@ -442,12 +408,14 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     setTool(next: BoardTool) {
       noteField?.stop()
       tool = next
+      updateCursor()
       emit()
     },
 
     setSelected(ids: readonly string[]) {
       selectedIds = [...ids]
       options.onSelectionChange?.(selectedIds)
+      updateCursor()
       scheduleDraw()
       emit()
     },
@@ -497,28 +465,15 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
 
     zoomIn() {
       const next = zoomStep(camera.zoom, 'in')
-      if (next === null) return
-      camera = zoomAt(camera, { x: viewport.width / 2, y: viewport.height / 2 }, next)
-      pageCameras.set(activePageId, camera)
-      scheduleDraw()
-      emit()
+      if (next !== null) zoomTo(next)
     },
 
     zoomOut() {
       const next = zoomStep(camera.zoom, 'out')
-      if (next === null) return
-      camera = zoomAt(camera, { x: viewport.width / 2, y: viewport.height / 2 }, next)
-      pageCameras.set(activePageId, camera)
-      scheduleDraw()
-      emit()
+      if (next !== null) zoomTo(next)
     },
 
-    zoomTo(zoom: number) {
-      camera = zoomAt(camera, { x: viewport.width / 2, y: viewport.height / 2 }, zoom)
-      pageCameras.set(activePageId, camera)
-      scheduleDraw()
-      emit()
-    },
+    zoomTo,
 
     worldFromClient(clientX: number, clientY: number) {
       return toWorld(camera, screenFromEvent(clientX, clientY))
@@ -539,6 +494,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
 
     setSpaceHeld(held: boolean) {
       spaceHeld = held
+      updateCursor()
     },
 
     destroy() {

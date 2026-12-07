@@ -323,8 +323,7 @@ export function editorPointer({
     // The radius dot under the pointer, which the deep key passes over, is drawn big.
     const dot = transformDrag.hoverDot(pointer && !gesture && !panning() && !held.deep() ? pointer.at : null)
     const guide = guideDrag.hover(pointer && !gesture && !panning() ? pointer.at : null)
-    const star = selectPress.hoverStar(!gesture && !panning() && tools.tool() === 'select' ? pointer : null)
-    return selection.hover(next) || dot || guide || star
+    return selection.hover(next) || dot || guide
   }
   /** Once a drag has ended: the cursor, the hover outline and the radius dot under the pointer follow where it is, and what is shown is told. */
   function dragEnded() {

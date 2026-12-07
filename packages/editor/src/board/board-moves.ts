@@ -185,6 +185,7 @@ export function buildResizeChanges(
   part: 'picture' | 'note' | 'section',
   id: string,
   rect: Rect,
+  scale?: number,
 ): BoardChange[] {
   const record = part === 'picture' ? content.pictures[id] : part === 'note' ? content.notes[id] : content.sections[id]
   if (!record) return []
@@ -194,6 +195,9 @@ export function buildResizeChanges(
     value: { part, id, key },
     to: box[key],
   }))
+  if (part === 'note' && scale !== undefined && scale !== content.notes[id]?.scale) {
+    changes.push({ op: 'set', value: { part: 'note', id, key: 'scale' }, to: scale })
+  }
   const page = itemsOnPage(content, pageOfItem(record.pageId, defaultBoardPageId(content)))
   const sections = sectionBoxes(page).map((sec) => (sec.id === id ? { ...sec, rect: box } : sec))
   if (part === 'section') {
@@ -225,9 +229,41 @@ export function buildResizeChanges(
 }
 
 /** Builds lightweight live preview changes while resizing an item to `rect`. */
-export function buildResizePreview(part: 'picture' | 'note' | 'section', id: string, rect: Rect): BoardPreviewChange[] {
+export function buildResizePreview(
+  part: 'picture' | 'note' | 'section',
+  id: string,
+  rect: Rect,
+  scale?: number,
+): BoardPreviewChange[] {
   const box = wholeBox(rect)
-  return (['x', 'y', 'width', 'height'] as const).map((key) => ['s', part, id, key, box[key]])
+  const preview: BoardPreviewChange[] = (['x', 'y', 'width', 'height'] as const).map((key) => [
+    's',
+    part,
+    id,
+    key,
+    box[key],
+  ])
+  if (part === 'note' && scale !== undefined) preview.push(['s', 'note', id, 'scale', scale])
+  return preview
+}
+
+/** Builds atomic changes setting rotation (in degrees; 0 clears the field) on a picture or note. */
+export function buildRotateChanges(
+  content: BoardContent,
+  part: 'picture' | 'note',
+  id: string,
+  rotation: number,
+): BoardChange[] {
+  const record = part === 'picture' ? content.pictures[id] : content.notes[id]
+  if (!record || record.locked) return []
+  const normalized = Math.abs(rotation) < 0.05 ? undefined : Math.round(rotation * 10) / 10
+  if (normalized === record.rotation) return []
+  return [{ op: 'set', value: { part, id, key: 'rotation' }, to: normalized }]
+}
+
+/** Builds lightweight live preview changes while rotating a picture or note. */
+export function buildRotatePreview(part: 'picture' | 'note', id: string, rotation: number): BoardPreviewChange[] {
+  return [['s', part, id, 'rotation', Math.round(rotation * 10) / 10]]
 }
 
 /**

@@ -33,7 +33,7 @@ export const SEGMENTS = `grid auto-cols-auto grid-flow-col gap-0.5 ${TOUCH_GAP} 
  * phone or a touch screen it is 44 px tall, with less room beside its words, so a row of them fits
  * with TOUCH_GAP between.
  */
-export const SEGMENT = `h-7 ${TOUCH_FIELD} min-w-0 cursor-pointer truncate rounded-[0.4375rem] px-2 max-sm:px-1.5 [@media(hover:none)]:px-1.5 text-label font-semibold text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} aria-checked:bg-chip aria-checked:text-text aria-pressed:bg-chip aria-pressed:text-text ${FOCUS_RING}`
+export const SEGMENT = `h-7 ${TOUCH_FIELD} min-w-0 cursor-pointer truncate rounded-[0.4375rem] px-2 max-sm:px-1.5 [@media(hover:none)]:px-1.5 text-label font-semibold text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} aria-checked:bg-accent-soft aria-checked:text-accent-text aria-pressed:bg-accent-soft aria-pressed:text-accent-text ${FOCUS_RING}`
 
 /**
  * A button that confirms a delete: solid red under white words, which read whatever lies behind the
@@ -63,7 +63,7 @@ export const MENU = `${POPOVER} flex flex-col p-1.5`
 /** A row of a menu: an icon and its words at the start, a shortcut, a value or a tick at the end. */
 export const MENU_ITEM = `group flex h-8.5 w-full shrink-0 cursor-pointer items-center justify-between gap-2.5 rounded-[0.5625rem] px-2.5 text-start text-body text-text transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${TOUCH_ROW} ${DISABLED} ${FOCUS_RING}`
 /** A menu row that stands for what is picked now, as the open brand in the brand switcher. */
-export const MENU_ITEM_ON = 'bg-surface'
+export const MENU_ITEM_ON = 'bg-accent-soft text-accent-text'
 /**
  * A menu row that applies but has nothing to do: faded and unlit, still reachable by the pointer and
  * the keyboard so its tooltip can say why. It goes on a MENU_ITEM marked aria-disabled.

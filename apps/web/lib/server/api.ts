@@ -341,30 +341,56 @@ export const startFromTemplate = (workspaceId: string, brandId: string, template
   })
 
 /** The brand's assets, newest first; with a query, those whose name or tags match every word of it (#52). */
-export const listAssets = (workspaceId: string, brandId: string, query = '') =>
-  call(
-    AssetSummary.array(),
-    `${brandRoot(workspaceId, brandId)}/assets${query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''}`,
-  )
+/** Optional scope query for listing assets (Brand by default, or Project / Draft / All). */
+export interface ListAssetsQuery {
+  scope?: 'brand' | 'project' | 'draft' | 'all' | undefined
+  projectId?: string | undefined
+  designId?: string | undefined
+  boardId?: string | undefined
+}
 
-/** Uploads an image for the brand under a name: asks, PUTs the bytes to storage when asked to, records it (#52). */
+/** Optional ownership target when uploading an asset; omitted means Brand scope. */
+export interface UploadAssetOwner {
+  projectId?: string | undefined
+  designId?: string | undefined
+  boardId?: string | undefined
+}
+
+export const listAssets = (workspaceId: string, brandId: string, query = '', filter: ListAssetsQuery = {}) => {
+  const params = new URLSearchParams()
+  if (query.trim()) params.set('q', query.trim())
+  if (filter.scope) params.set('scope', filter.scope)
+  if (filter.projectId) params.set('projectId', filter.projectId)
+  if (filter.designId) params.set('designId', filter.designId)
+  if (filter.boardId) params.set('boardId', filter.boardId)
+  const qs = params.toString()
+  return call(AssetSummary.array(), `${brandRoot(workspaceId, brandId)}/assets${qs ? `?${qs}` : ''}`)
+}
+
+/** Uploads an image for the brand, project, or loose draft: asks, PUTs bytes to storage, records it (#52). */
 export async function uploadAsset(
   workspaceId: string,
   brandId: string,
   bytes: Uint8Array<ArrayBuffer>,
   contentType: ImageType,
   name: string,
+  owner: UploadAssetOwner = {},
 ) {
   const brand = `${brandRoot(workspaceId, brandId)}/assets`
   const sha256 = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex')
+  const scopeFields = {
+    ...(owner.projectId ? { projectId: owner.projectId } : {}),
+    ...(owner.designId ? { designId: owner.designId } : {}),
+    ...(owner.boardId ? { boardId: owner.boardId } : {}),
+  }
   const ticket = await call(UploadTicket, `${brand}/uploads`, {
     method: 'POST',
-    body: { sha256, byteSize: bytes.length, contentType, name },
+    body: { sha256, byteSize: bytes.length, contentType, name, ...scopeFields },
   })
   if (ticket.asset) return ticket.asset
   const put = await fetch(ticket.upload.url, { method: 'PUT', body: bytes, headers: ticket.upload.headers })
   if (!put.ok) throw new ApiFailure(502, `Storage answered ${put.status} to the upload`)
-  return call(AssetSummary, brand, { method: 'POST', body: { sha256, name } })
+  return call(AssetSummary, brand, { method: 'POST', body: { sha256, name, ...scopeFields } })
 }
 
 /** An asset and a signed URL to its original, or null when the API has no such asset for this session. */

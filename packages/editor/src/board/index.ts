@@ -29,15 +29,22 @@ export {
   buildMovePreview,
   buildResizeChanges,
   buildResizePreview,
+  buildRotateChanges,
+  buildRotatePreview,
 } from './board-moves.ts'
 export { type BoardEngine, type BoardEngineSnapshot, createBoardEngine } from './board-engine.ts'
 export {
   type BoardTool,
   type NoteKind,
+  type PageItems,
+  boardItemBounds,
+  boardItemBox,
   boardWorldBounds,
   hitTestBoard,
   itemsOnPage,
   commentAnchor,
+  commentPlace,
+  connectableWorldBoxes,
   connectorWorldMiddle,
   sectionBoxes,
   sectionNameAt,

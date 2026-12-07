@@ -35,7 +35,7 @@ export function BoardCollage({
     return (
       <div
         className={cn(
-          'grid place-items-center rounded-[0.875rem] border border-dashed border-line-strong bg-bg px-6 text-center',
+          'grid place-items-center rounded-md border border-dashed border-line-strong bg-bg px-6 text-center',
           aspectClass,
           className,
         )}
@@ -49,13 +49,7 @@ export function BoardCollage({
   }
 
   return (
-    <div
-      className={cn(
-        'relative overflow-hidden rounded-[0.875rem] border border-surface bg-surface',
-        aspectClass,
-        className,
-      )}
-    >
+    <div className={cn('relative overflow-hidden rounded-md border border-surface bg-surface', aspectClass, className)}>
       <CollageGrid>
         {shown.map((assetId) => (
           <img
@@ -80,7 +74,7 @@ export function CollageGrid({ inset = 'p-2.5', children }: { inset?: string; chi
   return (
     <span
       className={cn(
-        'absolute inset-0 grid gap-1 [&>*]:overflow-hidden [&>*]:rounded-md',
+        'absolute inset-0 grid gap-1 [&>*]:overflow-hidden [&>*]:rounded-[0.25rem]',
         count === 1 ? 'grid-cols-1 grid-rows-1' : 'grid-cols-2',
         count > 2 ? 'grid-rows-2' : 'grid-rows-1',
         inset,

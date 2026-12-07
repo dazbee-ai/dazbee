@@ -398,7 +398,7 @@ export function ResizePanel({
           />
           <button
             type="submit"
-            className="h-8 cursor-pointer rounded-full bg-text px-3 text-caption font-semibold text-bg hover:opacity-90"
+            className="h-8 cursor-pointer rounded-full bg-accent-solid px-3 text-caption font-semibold text-on-accent hover:bg-accent-solid-hover"
           >
             {rz.addCustom}
           </button>
@@ -458,7 +458,7 @@ export function ResizePanel({
           disabled={count === 0 || sending || !take.assetId}
           data-testid="resize-submit"
           onClick={() => void handleSubmit()}
-          className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border-[1.5px] border-text bg-text px-4.5 text-[0.875rem] font-semibold whitespace-nowrap text-bg disabled:cursor-not-allowed disabled:opacity-45"
+          className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-accent-solid px-4.5 text-[0.875rem] font-semibold whitespace-nowrap text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {sending && <CircleNotchIcon size={14} className="animate-spin" aria-hidden />}
           <span>{makeLabel}</span>

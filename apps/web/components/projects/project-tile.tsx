@@ -1,18 +1,18 @@
 'use client'
 
-// A card of the Projects page and the project page, as the mocks draw them: a grey label above (a
-// design's kind and size, or Board), the picture in a rounded box that lifts under the pointer, and
-// the name and one muted line under it. A design's picture is its thumbnail, or a grey box with a
-// picture mark while it has nothing to show.
+// A card of the Projects page and the project page: a grey label above (a design's kind and size,
+// or Board), the picture in a crisp 6px-rounded frame that gets the designer's cobalt selection
+// edge and four corner handles on hover/focus, and the name and muted meta line under it.
 import Link from 'next/link'
 import { type ReactNode, useState } from 'react'
 
 import type { DesignSummary } from '@dazbee/schema'
 
 import { ImageIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { designPictureSrc } from '@/lib/design-picture.ts'
+
+const HANDLES = ['-start-1.25 -top-1.25', '-end-1.25 -top-1.25', '-start-1.25 -bottom-1.25', '-end-1.25 -bottom-1.25']
 
 export function ProjectTile({
   href,
@@ -38,16 +38,23 @@ export function ProjectTile({
       href={href}
       prefetch={false}
       data-testid={testId}
-      className={cn('studio-card group flex min-w-0 flex-col gap-1.5 rounded-[0.875rem]', FOCUS_RING)}
+      className="group flex min-w-0 flex-col gap-1.5 rounded-md focus-visible:outline-none"
     >
       {eyebrow && <span className="truncate px-0.5 text-label text-muted">{eyebrow}</span>}
       <span
         className={cn(
-          'studio-card-box relative grid place-items-center overflow-hidden rounded-[0.875rem] border border-surface bg-surface text-muted',
+          'relative block rounded-md border border-surface bg-surface text-muted transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:border-accent group-focus-visible:border-accent',
           box,
         )}
       >
-        {children}
+        <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-[0.3125rem]">{children}</span>
+        {HANDLES.map((place) => (
+          <span
+            key={place}
+            aria-hidden
+            className={`absolute ${place} z-10 size-2 border-[1.5px] border-accent bg-bg opacity-0 transition-opacity duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:opacity-100 group-focus-visible:opacity-100`}
+          />
+        ))}
       </span>
       <span className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
         <span title={name} className="truncate text-body font-medium text-text">

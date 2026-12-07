@@ -66,7 +66,7 @@ export function editorDoubleClick({
   const { target, lockedAt } = boxes
 
   function doubleClick(e: PointerInput) {
-    if (panning() || e.star !== undefined) return
+    if (panning()) return
     const label = labelUnder(e)
     if (label && tools.tool() === 'select') {
       renameFrame(label)

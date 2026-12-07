@@ -35,7 +35,6 @@ export function FrameActions({
   const f = t.editor.frames
   const viewOnly = useViewOnly()
   const from = () => opener?.current ?? null
-  const starred = design.frames[frameId]?.starred === true
   return (
     <>
       {!viewOnly && (
@@ -55,13 +54,6 @@ export function FrameActions({
             setRenameOpener(from())
             editor.renameFrame(frameId)
           }}
-        />
-      )}
-      {!viewOnly && (
-        <MenuItem
-          action="star"
-          label={starred ? f.unstar : f.star}
-          onSelect={() => editor.session.run('frame.update', { frameId, starred: !starred })}
         />
       )}
       <MenuItem action="export" label={f.export} onSelect={() => askExport([frameId], from())} />

@@ -5,6 +5,7 @@ import preset, { adr0001Pattern, webAliasPatterns } from '@dazbee/config/eslint'
 
 // The paths after `@/` that a folder may import, as regexes.
 const UI = 'components/ui/'
+const ASSETS = 'components/assets/'
 const LIBRARY = 'components/library/'
 const BRANDS = 'components/brands/'
 const BRIEF = 'components/brief/'
@@ -32,13 +33,14 @@ const LABELS = { [ACTIONS]: 'app/**/actions.ts', [LIB]: 'lib/ root files' }
  */
 const FOLDERS = [
   [['components/ui/**'], [UI, LIB, I18N, ACTIONS]],
+  [['components/assets/**'], [ASSETS, UI, EDITOR, LIB, I18N, LIB_EDITOR, ACTIONS]],
   [
     ['components/library/**', 'components/brands/**', 'components/brief/**', 'components/projects/**'],
-    [LIBRARY, BRANDS, BRIEF, PROJECTS, UI, BRAND_KIT, LIB, I18N, SERVER, ACTIONS],
+    [LIBRARY, BRANDS, BRIEF, PROJECTS, UI, ASSETS, BRAND_KIT, LIB, I18N, SERVER, ACTIONS],
   ],
-  [['components/brand-kit/**'], [BRAND_KIT, UI, LIB, I18N, ACTIONS]],
-  [['components/board/**'], [BOARD, UI, BRAND_KIT, LIB, I18N, LIB_BOARD, ACTIONS]],
-  [['components/editor/**'], [EDITOR, UI, BRAND_KIT, LIB, I18N, LIB_EDITOR, ACTIONS]],
+  [['components/brand-kit/**'], [BRAND_KIT, UI, ASSETS, LIB, I18N, ACTIONS]],
+  [['components/board/**'], [BOARD, UI, ASSETS, BRAND_KIT, LIB, I18N, LIB_BOARD, ACTIONS]],
+  [['components/editor/**'], [EDITOR, UI, ASSETS, BRAND_KIT, LIB, I18N, LIB_EDITOR, ACTIONS]],
   [['components/settings/**'], [SETTINGS, UI, LIBRARY, LIB, I18N, SERVER, ACTIONS]],
   [['components/charts/**'], [CHARTS, UI, LIB, I18N, ACTIONS]],
   [['components/pilot/**'], [PILOT, CHARTS, SETTINGS, UI, LIB, I18N, SERVER, ACTIONS]],

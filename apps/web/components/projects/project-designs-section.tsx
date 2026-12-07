@@ -78,7 +78,7 @@ export function ProjectDesignsSection({
 
   const newDesign = canEdit && (
     <Button
-      variant={designs.length === 0 ? 'outline' : 'secondary'}
+      variant="primary"
       size="lg"
       disabled={creating}
       data-testid="project-new-design-button"

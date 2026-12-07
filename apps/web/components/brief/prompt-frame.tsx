@@ -161,7 +161,7 @@ export function PromptFrame({
             <span>{brandName}</span>
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-[calc(100%+1px)] hidden h-2.25 border-x border-accent sm:block"
+              className="pointer-events-none absolute inset-x-0 top-[calc(100%+1px)] hidden h-2.25 border-x border-accent opacity-35 sm:block"
             >
               <span className="absolute inset-x-0 top-1 border-t border-accent" />
               <span className="absolute start-1/2 top-2.5 -translate-x-1/2 rounded-[0.1875rem] bg-accent-solid px-1.5 py-0.25 font-mono text-[0.625rem] leading-[0.875rem] font-normal tracking-normal text-on-accent [font-stretch:100%] rtl:translate-x-1/2">
@@ -176,7 +176,7 @@ export function PromptFrame({
       <SpaceMark label="50" className="hidden h-12.5 lg:block" />
 
       <div className="relative mt-8 w-full max-w-205 lg:mt-0">
-        <div className="absolute inset-x-0 bottom-full mb-1 flex items-baseline justify-between gap-2 text-micro leading-[0.875rem]">
+        <div className="absolute inset-x-0 bottom-full mb-1 flex items-baseline justify-between gap-2 text-micro leading-[0.875rem] opacity-55">
           <span className="truncate font-semibold text-accent-text">
             {format(s.promptEyebrow, { target: activeProject ? activeProject.name : s.drafts })}
           </span>

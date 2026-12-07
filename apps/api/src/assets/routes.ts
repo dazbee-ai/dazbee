@@ -62,7 +62,19 @@ export function assetRoutes({
     const { workspaceId } = c.var.membership
     const query = c.req.query('q') ?? ''
     if (query.length > 200) return c.json(error('A search is at most 200 characters'), 400)
-    return c.json(await listAssets(db, workspaceId, c.var.brand.id, query))
+    const rawScope = c.req.query('scope')
+    const scope =
+      rawScope === 'brand' || rawScope === 'project' || rawScope === 'draft' || rawScope === 'all'
+        ? rawScope
+        : undefined
+    return c.json(
+      await listAssets(db, workspaceId, c.var.brand.id, query, {
+        scope,
+        projectId: c.req.query('projectId'),
+        designId: c.req.query('designId'),
+        boardId: c.req.query('boardId'),
+      }),
+    )
   })
 
   app.post('/brands/:brandId/assets/uploads', requireWriter, async (c) => {
@@ -76,7 +88,14 @@ export function assetRoutes({
     const { workspaceId } = c.var.membership
     const input = await body(c.req.raw, RecordAsset)
     if (input instanceof Response) return input
-    return c.json(await recordAsset(db, storage, workspaceId, c.var.brand.id, input.sha256, input.name), 201)
+    return c.json(
+      await recordAsset(db, storage, workspaceId, c.var.brand.id, input.sha256, input.name, undefined, {
+        projectId: input.projectId,
+        designId: input.designId,
+        boardId: input.boardId,
+      }),
+      201,
+    )
   })
 
   // A picture from an outside https link, fetched by the API and recorded as an upload is; an agent's way in.

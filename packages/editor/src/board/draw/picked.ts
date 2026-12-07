@@ -1,15 +1,26 @@
-// The picked items on screen: each one's outline in the accent colour, the one picked item's corner
-// handles, a picked picture's name above it, in full on up to 2 lines at the picked name's size, and
-// the snap lines of a move or resize.
+// The picked items on screen: each one's outline in the accent colour (rotated with the item),
+// the one picked item's corner handles plus side width pills on text/note boxes, a picked picture's
+// name above it, in full on up to 2 lines at the picked name's size, and the snap lines of a move or resize.
 import type { Rect } from '@dazbee/schema'
 
-import { type BoardSectionBox, NAME_GAP, nameScreenSize, type PageItems, PICKED_NAME_SIZE } from '../board-layout.ts'
+import type { Box } from '../../layers/transform.ts'
+import {
+  boardItemBounds,
+  boardItemBox,
+  type BoardSectionBox,
+  NAME_GAP,
+  nameScreenSize,
+  type PageItems,
+  PICKED_NAME_SIZE,
+} from '../board-layout.ts'
 import type { SnapLine } from '../board-snap.ts'
 import { hexColour } from '../board-text.ts'
 import { type DrawKit, screenRect, strokeRound } from './kit.ts'
 
-/** A handle's side and its outline's width, in screen pixels. */
+/** A handle's side, a side pill's dimensions, and outline width, in screen pixels. */
 const HANDLE = 7
+const PILL_W = 4
+const PILL_H = 16
 const OUTLINE = 1.5
 /** The narrowest a picked name wraps at, in screen pixels, so it shows in full on a picture drawn small. */
 const NAME_MIN_WIDTH = 160
@@ -26,7 +37,7 @@ export function pickedName(kit: DrawKit, page: PageItems, picked: ReadonlySet<st
   const picture = picked.size === 1 && id !== undefined ? page.pictures.find(([pid]) => pid === id)?.[1] : undefined
   if (!picture) return null
   const { camera, colours, text } = kit
-  const rect = screenRect(camera, picture)
+  const rect = screenRect(camera, boardItemBounds(picture))
   const name = text.name({
     text: picture.name,
     size: nameScreenSize(PICKED_NAME_SIZE, camera.zoom),
@@ -49,19 +60,34 @@ export function drawPicked(
   name: PickedName | null,
 ) {
   if (picked.size === 0) return
-  const boxes: Rect[] = []
-  for (const sec of sections) if (picked.has(sec.id)) boxes.push(sec.rect)
-  for (const [id, picture] of page.pictures) if (picked.has(id)) boxes.push(picture)
-  for (const [id, note] of page.notes) if (picked.has(id)) boxes.push(note)
+  const entries: { box: Box; sidePills: boolean; locked: boolean }[] = []
+  for (const sec of sections)
+    if (picked.has(sec.id))
+      entries.push({ box: boardItemBox(sec.rect), sidePills: false, locked: Boolean(sec.section.locked) })
+  for (const [id, picture] of page.pictures)
+    if (picked.has(id)) entries.push({ box: boardItemBox(picture), sidePills: false, locked: Boolean(picture.locked) })
+  for (const [id, note] of page.notes)
+    if (picked.has(id))
+      entries.push({
+        box: boardItemBox(note),
+        sidePills: note.kind !== 'swatch',
+        locked: Boolean(note.locked),
+      })
 
-  const screens = boxes.map((rect) => screenRect(kit.camera, rect))
-  for (const rect of screens) strokeRound(kit, rect, 2, kit.colours.accent, OUTLINE)
-  const [only] = screens
-  if (screens.length === 1 && only) drawHandles(kit, only)
+  const single = entries.length === 1
+  for (const entry of entries) {
+    const rect = screenRect(kit.camera, entry.box)
+    const { c } = kit
+    c.save()
+    if (entry.box.rotation) c.rotate(entry.box.rotation, rect.x + rect.width / 2, rect.y + rect.height / 2)
+    strokeRound(kit, rect, 2, kit.colours.accent, OUTLINE)
+    if (single && !entry.locked) drawHandles(kit, rect, entry.sidePills)
+    c.restore()
+  }
   if (name) drawPickedName(kit, name)
 }
 
-function drawHandles(kit: DrawKit, rect: Rect) {
+function drawHandles(kit: DrawKit, rect: Rect, sidePills: boolean) {
   const { ck, c, fill, stroke, colours } = kit
   fill.setColor(colours.bg)
   stroke.setColor(colours.accent)
@@ -72,6 +98,15 @@ function drawHandles(kit: DrawKit, rect: Rect) {
       c.drawRect(handle, fill)
       c.drawRect(handle, stroke)
     }
+  if (sidePills && rect.height >= 16) {
+    const pillH = Math.min(PILL_H, Math.max(8, rect.height * 0.45))
+    const midY = rect.y + rect.height / 2
+    for (const x of [rect.x, rect.x + rect.width]) {
+      const rr = ck.RRectXY(ck.XYWHRect(x - PILL_W / 2, midY - pillH / 2, PILL_W, pillH), PILL_W / 2, PILL_W / 2)
+      c.drawRRect(rr, fill)
+      c.drawRRect(rr, stroke)
+    }
+  }
 }
 
 function drawPickedName(kit: DrawKit, { name, box }: PickedName) {

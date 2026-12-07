@@ -67,7 +67,7 @@ describe('newNoteRecord', () => {
       text: '',
       author: 'Ravi',
     })
-    expect(newNoteRecord('text', { x: 0, y: 0 }, 1, 'Ravi')).toMatchObject({ kind: 'text', width: 320 })
+    expect(newNoteRecord('text', { x: 0, y: 0 }, 1, 'Ravi')).toMatchObject({ kind: 'text', width: 180, scale: 1 })
     expect(newNoteRecord('text', { x: 0, y: 0 }, 1, 'Ravi')).not.toHaveProperty('author')
     expect(newNoteRecord('swatch', { x: 100, y: 100 }, 0.5, 'Ravi')).toEqual({
       x: 28,

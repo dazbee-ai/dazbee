@@ -1,6 +1,6 @@
-// The app outside the editor and the board: the layout's `LibraryFrame` draws the Studio sidebar
-// (248 px, or folded to the 84 px rail as the person picked) beside the page, and each page draws its
-// content inside `LibraryShell`.
+// The app outside the editor and the board: inside a brand, `LibraryFrame` draws the Studio sidebar
+// (248 px, or folded to the 84 px rail) beside the page; on workspace-level screens without an active
+// brand (Brands list, Welcome, workspace Settings), it draws a clean top header bar instead.
 import { cookies } from 'next/headers'
 import type { ReactNode } from 'react'
 
@@ -14,11 +14,12 @@ import { canAddBrand } from '@/lib/settings-rights.ts'
 import { foldPick, SIDEBAR_FOLD_KEY } from '@/lib/sidebar-fold.ts'
 
 import { StudioSidebar } from './studio-sidebar.tsx'
+import { WorkspaceTopBar } from './workspace-top-bar.tsx'
 
-/** A page's content beside the sidebar, on the Studio backdrop. */
+/** A page's content inside the Studio frame, on the Studio backdrop. */
 export function LibraryShell({ children }: { children: ReactNode }) {
   return (
-    <div className="studio-hero-bg min-h-dvh w-full">
+    <div className="studio-hero-bg w-full flex-1">
       <main className="mx-auto w-full min-w-0 max-w-360 px-5 pt-7 pb-12 sm:px-8 md:px-10 md:pt-9 md:pb-12">
         {children}
       </main>
@@ -27,8 +28,8 @@ export function LibraryShell({ children }: { children: ReactNode }) {
 }
 
 /**
- * The frame workspace and brand pages outside the editor and the board share: the Studio sidebar on
- * the start side, folded as the person last picked, and `<AiNote />` notifications.
+ * The frame workspace and brand pages outside the editor and the board share: the Studio sidebar
+ * inside a brand, or a clean top header bar on workspace-level screens (Brands, Welcome, Settings).
  */
 export async function LibraryFrame({
   words,
@@ -49,10 +50,31 @@ export async function LibraryFrame({
     getWorkspace(workspaceId),
     listBrands(workspaceId),
     getAccess(workspaceId),
-    getWorkspaceUsage(workspaceId).catch(() => ({ percentUsed: 0, resetsAt: null })),
+    brandId
+      ? getWorkspaceUsage(workspaceId).catch(() => ({ percentUsed: 0, resetsAt: null }))
+      : Promise.resolve({ percentUsed: 0, resetsAt: null }),
     brandId ? listProjects(workspaceId, brandId).catch((): ProjectSummary[] => []) : Promise.resolve([]),
   ])
   const activeBrand = brandId ? brands.find((brand) => brand.id === brandId) : undefined
+  const userName = me.name || me.email
+  const addsBrand = canAddBrand(access.role, access.limited)
+  const signedIn = jar.has(SESSION_COOKIE)
+
+  if (!activeBrand) {
+    return (
+      <div className="studio-hero-bg relative isolate flex min-h-dvh flex-col text-text">
+        <WorkspaceTopBar
+          workspace={workspace}
+          workspaces={me.workspaces}
+          userName={userName}
+          userEmail={me.email}
+          signedIn={signedIn}
+        />
+        <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">{children}</div>
+        <AiNote />
+      </div>
+    )
+  }
 
   return (
     <div className="relative isolate flex min-h-dvh bg-bg text-text">
@@ -63,15 +85,15 @@ export async function LibraryFrame({
         activeBrand={activeBrand}
         projects={projects}
         percentUsed={usage.percentUsed}
-        userName={me.name || me.email}
+        userName={userName}
         userEmail={me.email}
         role={access.role}
-        canAddBrand={canAddBrand(access.role, access.limited)}
-        signedIn={jar.has(SESSION_COOKIE)}
+        canAddBrand={addsBrand}
+        signedIn={signedIn}
         words={words}
         initialFolded={foldPick(jar.get(SIDEBAR_FOLD_KEY)?.value) ?? false}
       />
-      <div className="min-w-0 flex-1 overflow-x-clip">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">{children}</div>
       <AiNote />
     </div>
   )

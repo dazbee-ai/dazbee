@@ -10,9 +10,9 @@ import type { BoardContent, BoardPageId, Point, Rect } from '@dazbee/schema'
 
 import { type Camera, toScreen, type Viewport, visibleRect } from '../canvas/camera.ts'
 import type { GestureMode } from './board-gestures.ts'
-import { dotGrid, itemsOnPage, sectionBoxes, stackOf } from './board-layout.ts'
+import { boardItemBounds, dotGrid, itemsOnPage, sectionBoxes, stackOf } from './board-layout.ts'
 import type { NoteTyping } from './board-note-field.ts'
-import { boardText } from './board-text.ts'
+import { boardText, noteFitHeight, noteWords } from './board-text.ts'
 import { drawBoardConnectors } from './draw/connectors.ts'
 import { drawCursors } from './draw/cursors.ts'
 import { dotGridPainter } from './draw/dot-grid.ts'
@@ -49,6 +49,7 @@ export interface BoardShown {
   arrivals: ReadonlyMap<string, number>
   retryingTakeId: string | null
   openCommentId: string | null
+  pendingCommentAt: Point | null
   canEdit: boolean
   words: BoardMessages
 }
@@ -62,8 +63,10 @@ export interface BoardPaintInput {
   selectedIds: ReadonlySet<string>
   /** The picked items moving by the drag, or with `copy` copies of them moving while they stay. */
   dragOffset: { ids: ReadonlySet<string>; dx: number; dy: number; copy: boolean } | null
-  /** The item resizing, at its size so far. */
-  resizing: { id: string; rect: Rect } | null
+  /** The item resizing, at its size (and optional text scale) so far. */
+  resizing: { id: string; rect: Rect; scale?: number | undefined } | null
+  /** The picture or note rotating, at its angle so far. */
+  rotating: { id: string; rotation: number } | null
   gesture: GestureMode
   shown: BoardShown
   /** The note being typed in, and what is typed; null when none is. */
@@ -76,6 +79,7 @@ export const NOTHING_SHOWN: BoardShown = {
   arrivals: new Map(),
   retryingTakeId: null,
   openCommentId: null,
+  pendingCommentAt: null,
   canEdit: false,
   words: {
     waiting: '',
@@ -201,7 +205,20 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
 
   function paint(input: BoardPaintInput): boolean {
     if (!surface || destroyed) return false
-    const { content, pageId, camera, viewport, dpr, selectedIds, dragOffset, resizing, gesture, shown, typing } = input
+    const {
+      content,
+      pageId,
+      camera,
+      viewport,
+      dpr,
+      selectedIds,
+      dragOffset,
+      resizing,
+      rotating,
+      gesture,
+      shown,
+      typing,
+    } = input
     const c = surface.getCanvas()
     c.clear(ck.TRANSPARENT)
     c.save()
@@ -230,8 +247,23 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       const sized = <T extends Rect>(entry: [string, T]): [string, T] =>
         entry[0] === resizing.id ? [entry[0], { ...entry[1], ...resizing.rect }] : entry
       page.pictures = page.pictures.map(sized)
-      page.notes = page.notes.map(sized)
+      page.notes = page.notes.map(([id, note]) => {
+        if (id !== resizing.id) return [id, note]
+        const next = {
+          ...note,
+          ...resizing.rect,
+          ...(resizing.scale !== undefined ? { scale: resizing.scale } : {}),
+        }
+        const laid = next.kind === 'swatch' ? null : text.layout(noteWords(next, '#000000FF'))
+        return [id, laid ? { ...next, height: noteFitHeight(next, laid.height) } : next]
+      })
       page.sections = page.sections.map(sized)
+    }
+    if (rotating) {
+      const turned = <T extends { rotation?: number | undefined }>(entry: [string, T]): [string, T] =>
+        entry[0] === rotating.id ? [entry[0], { ...entry[1], rotation: rotating.rotation }] : entry
+      page.pictures = page.pictures.map(turned)
+      page.notes = page.notes.map(turned)
     }
 
     const sections = sectionBoxes(page)
@@ -259,7 +291,12 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       height: view.height + margin * 2,
     }
     for (const item of stackOf(page)) {
-      if (!intersects(item.value, shownWorld)) continue
+      if (!intersects(boardItemBounds(item.value), shownWorld)) continue
+      const rot = item.value.rotation
+      if (rot) {
+        c.save()
+        c.rotate(rot, item.value.x + item.value.width / 2, item.value.y + item.value.height / 2)
+      }
       if (item.kind === 'picture') drawPicture(kit, item.value, ensureImage, imgPaint)
       else if (item.value.kind === 'link') drawLink(kit, item.value, ensureImage, imgPaint)
       else
@@ -267,6 +304,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
           note: shown.words.newNote,
           text: shown.words.newText,
         })
+      if (rot) c.restore()
     }
     c.restore()
 
@@ -297,7 +335,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
 
     if (gesture.kind === 'drag' || gesture.kind === 'resize') drawSnapLines(kit, gesture.snapLines)
 
-    drawPins(kit, page, shown.openCommentId)
+    drawPins(kit, page, shown.openCommentId, shown.pendingCommentAt)
     drawCursors(kit, shown.presences, pageId)
 
     c.restore()

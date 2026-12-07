@@ -13,8 +13,9 @@
   display: flex;
   /* The size wraps onto a hidden second line when it and the name don't both fit, so it goes before the name is cut. */
   flex-wrap: wrap;
+  justify-content: space-between;
   align-items: baseline;
-  column-gap: 6px;
+  column-gap: 8px;
   height: 20px;
   overflow: hidden;
   font-size: var(--text-caption);
@@ -59,21 +60,8 @@
   stroke-width: 1.2;
   stroke-linejoin: round;
 }
-/* The star after a frame's name: hollow while it is offered to an unstarred frame, filled once starred. */
-.stage-overlay .frame-star {
-  flex: none;
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: var(--text-subtle);
-  stroke-width: 1.2px;
-  stroke-linejoin: round;
-}
-.stage-overlay .frame-star[data-starred] {
-  fill: var(--star);
-  stroke: var(--star);
-}
 .stage-overlay .frame-size {
+  flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: var(--text-micro);
   font-variant-numeric: tabular-nums;

@@ -237,7 +237,7 @@ function OwnSize({ start, onAdd }: { start: Size; onAdd: (size: Size) => void })
           type="submit"
           disabled={!typed || issues.length > 0}
           className={cn(
-            'h-9.5 shrink-0 cursor-pointer rounded-full bg-text px-4 text-small font-semibold text-bg transition-opacity duration-[var(--chrome-fast)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45',
+            'h-9.5 shrink-0 cursor-pointer rounded-full bg-accent-solid px-4 text-small font-semibold text-on-accent transition-colors duration-[var(--chrome-fast)] hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45',
             TOUCH_FIELD,
             FOCUS_RING,
           )}

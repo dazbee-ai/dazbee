@@ -2,6 +2,8 @@
 // asset library by its id.
 import { z } from 'zod'
 
+import { RecordId } from './api.ts'
+
 /** The library stock photos come from, which every answer of a search names. */
 export const STOCK_SOURCE = 'Pixabay'
 /** The longest search a stock library takes, in characters (Pixabay's limit). */
@@ -61,5 +63,11 @@ export const StockResults = z.object({ source: z.literal(STOCK_SOURCE), photos: 
 export type StockResults = z.infer<typeof StockResults>
 
 /** Saves the stock photo of `id` into a brand's asset library. */
-export const AddStockPhoto = z.object({ id: StockPhotoId })
+/** Adds one stock photo to the brand, project, or draft asset library. */
+export const AddStockPhoto = z.object({
+  id: StockPhotoId,
+  projectId: RecordId.optional(),
+  designId: RecordId.optional(),
+  boardId: RecordId.optional(),
+})
 export type AddStockPhoto = z.infer<typeof AddStockPhoto>

@@ -31,11 +31,12 @@ type RecentsTab = 'all' | 'designs' | 'boards' | 'drafts'
 
 const TABS = ['all', 'designs', 'boards', 'drafts'] as const
 
-/** A card's picture box: square, radius 14, on the soft fill, lifting under the pointer. */
+const HANDLES = ['-start-1.25 -top-1.25', '-end-1.25 -top-1.25', '-start-1.25 -bottom-1.25', '-end-1.25 -bottom-1.25']
+
+/** A card's picture frame: square, crisp 6px radius, cobalt border + handles on hover/focus. */
 const CARD_BOX =
-  'studio-card-box relative aspect-square overflow-hidden rounded-[0.875rem] border border-surface bg-surface'
-/** A card: its link, which the box under it lifts with. */
-const CARD = cn('studio-card group flex min-w-0 flex-col gap-1.5 rounded-[0.875rem]', FOCUS_RING)
+  'relative block aspect-square rounded-md border border-surface bg-surface transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:border-accent group-focus-visible:border-accent'
+const CARD = 'group flex min-w-0 flex-col gap-1.5 rounded-md focus-visible:outline-none'
 
 /** What a design's card says over its picture: its Home size and dimensions, or its shape's. */
 function designEyebrow(t: Messages, cover: DesignCover | null): string {
@@ -163,14 +164,19 @@ export function HomeRecents({
               {entry.kind === 'board' ? (
                 <Link href={boardPath(workspaceId, brandId, entry.item.id)} className={CARD}>
                   <Eyebrow>{t.projects.eyebrow.board}</Eyebrow>
-                  <BoardCollage
-                    workspaceId={workspaceId}
-                    brandId={brandId}
-                    assetIds={entry.item.previewAssetIds}
-                    emptyLabel={t.projects.emptyBoardLine}
-                    aspectClass="aspect-square"
-                    className="studio-card-box p-2"
-                  />
+                  <span className={CARD_BOX}>
+                    <span className="absolute inset-0 overflow-hidden rounded-[0.3125rem]">
+                      <BoardCollage
+                        workspaceId={workspaceId}
+                        brandId={brandId}
+                        assetIds={entry.item.previewAssetIds}
+                        emptyLabel={t.projects.emptyBoardLine}
+                        aspectClass="size-full border-0 rounded-none"
+                        className="p-2"
+                      />
+                    </span>
+                    <CardHandles />
+                  </span>
                   <Caption
                     name={entry.item.name}
                     meta={format(r.boardMeta, { when: formatRelativeTime(locale, entry.item.updatedAt) })}
@@ -184,22 +190,25 @@ export function HomeRecents({
                 >
                   <Eyebrow>{designEyebrow(t, entry.cover)}</Eyebrow>
                   <span className={CARD_BOX}>
-                    {entry.cover ? (
-                      <img
-                        src={designPictureSrc(workspaceId, brandId, entry.item, entry.cover)}
-                        alt=""
-                        loading="lazy"
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        aria-hidden
-                        className="grid size-full place-items-center font-display text-2xl font-bold text-on-accent"
-                        style={{ background: tileOf(entry.item.id) }}
-                      >
-                        {entry.item.name.trim().charAt(0).toUpperCase()}
-                      </span>
-                    )}
+                    <span className="absolute inset-0 overflow-hidden rounded-[0.3125rem]">
+                      {entry.cover ? (
+                        <img
+                          src={designPictureSrc(workspaceId, brandId, entry.item, entry.cover)}
+                          alt=""
+                          loading="lazy"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden
+                          className="grid size-full place-items-center font-display text-2xl font-bold text-on-accent"
+                          style={{ background: tileOf(entry.item.id) }}
+                        >
+                          {entry.item.name.trim().charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                    </span>
+                    <CardHandles />
                   </span>
                   <Caption
                     name={entry.item.name}
@@ -215,6 +224,16 @@ export function HomeRecents({
       )}
     </section>
   )
+}
+
+function CardHandles() {
+  return HANDLES.map((place) => (
+    <span
+      key={place}
+      aria-hidden
+      className={`absolute ${place} z-10 size-2 border-[1.5px] border-accent bg-bg opacity-0 transition-opacity duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:opacity-100 group-focus-visible:opacity-100`}
+    />
+  ))
 }
 
 /** The size or kind over a card's picture. */

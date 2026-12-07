@@ -115,7 +115,16 @@ describe('board-gestures', () => {
 function picked(content: BoardContent, selected: string[] = ['t1']) {
   const calls = {
     drag: vi.fn<(ids: readonly string[], dx: number, dy: number, copy: boolean) => void>(),
-    resize: vi.fn<(part: string, id: string, rect: { x: number; y: number; width: number; height: number }) => void>(),
+    resize:
+      vi.fn<
+        (
+          part: string,
+          id: string,
+          rect: { x: number; y: number; width: number; height: number },
+          scale?: number,
+        ) => void
+      >(),
+    rotate: vi.fn<(part: string, id: string, rotation: number) => void>(),
   }
   const g = createBoardGestures({
     content: () => content,
@@ -134,6 +143,8 @@ function picked(content: BoardContent, selected: string[] = ['t1']) {
     onDragCommit: calls.drag,
     onResizePreview: () => {},
     onResizeCommit: calls.resize,
+    onRotatePreview: () => {},
+    onRotateCommit: calls.rotate,
     onCreateNote: () => {},
     onCreateSection: () => {},
     onCreateConnector: () => {},
@@ -234,5 +245,51 @@ describe('board-gestures moving and resizing', () => {
     g.pointerMove({ x: 340, y: 340 }, held())
     g.pointerUp({ x: 340, y: 340 }, held())
     expect(calls.resize).not.toHaveBeenCalled()
+  })
+
+  it('resizes a text box width from its side edge without scaling font size, and scales font from a corner', () => {
+    const content: BoardContent = {
+      ...fixture(),
+      notes: {
+        tx: {
+          x: 100,
+          y: 100,
+          width: 180,
+          height: 60,
+          scale: 1,
+          order: 'a0',
+          text: 'Hello world',
+          kind: 'text',
+          pageId: 'p1',
+        },
+      },
+    }
+    const { g, calls } = picked(content, ['tx'])
+    // East edge at (280, 130) shows ew-resize cursor and changes width while keeping scale = 1
+    expect(g.cursorAt({ x: 280, y: 130 })).toBe('ew-resize')
+    g.pointerDown(press(280, 130))
+    g.pointerMove({ x: 360, y: 130 }, held())
+    g.pointerUp({ x: 360, y: 130 }, held())
+    expect(calls.resize).toHaveBeenLastCalledWith('note', 'tx', { x: 100, y: 100, width: 260, height: 60 }, 1)
+
+    // South-east corner at (280, 160) shows nwse-resize cursor and scales font scale proportionally
+    expect(g.cursorAt({ x: 280, y: 160 })).toBe('nwse-resize')
+    g.pointerDown(press(280, 160))
+    g.pointerMove({ x: 460, y: 220 }, held())
+    g.pointerUp({ x: 460, y: 220 }, held())
+    expect(calls.resize).toHaveBeenLastCalledWith('note', 'tx', { x: 100, y: 100, width: 360, height: 120 }, 2)
+  })
+
+  it('rotates a picked picture from outside its corner, showing the rotate cursor and snapping with Shift', () => {
+    const content = fixture()
+    const { g, calls } = picked(content, ['t1'])
+    // t1 is (100, 100) 200x200; just outside SE corner (300, 300) at (312, 312) is the rotate ring
+    expect(g.cursorAt({ x: 312, y: 312 })).toContain('data:image/svg+xml')
+    g.pointerDown(press(312, 312))
+    expect(g.mode().kind).toBe('rotate')
+    // Move around centre (200, 200) from +45° to ~+90° (directly below centre) with Shift snapping to 45°
+    g.pointerMove({ x: 200, y: 340 }, held({ shiftKey: true }))
+    g.pointerUp({ x: 200, y: 340 }, held({ shiftKey: true }))
+    expect(calls.rotate).toHaveBeenCalledWith('picture', 't1', 45)
   })
 })

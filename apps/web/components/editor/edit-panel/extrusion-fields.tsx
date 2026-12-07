@@ -11,7 +11,6 @@ import { useBesidePanel } from '@/components/editor/beside-panel.ts'
 import { PaintEditor, PaintSwatch } from '@/components/editor/paint/paint-stack.tsx'
 import { usePopoverFocus } from '@/components/editor/popover-focus.tsx'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
-import { TrashIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { hexOf } from '@/lib/colour.ts'
@@ -27,14 +26,12 @@ export function ExtrusionFields({
   brandId,
   workspaceId,
   p,
-  onRemove,
 }: {
   extrusion: SharedExtrusion
   target: Target
   brandId: string
   workspaceId: string
   p: P
-  onRemove: () => void
 }) {
   const [open, setOpen] = useState(false)
   const beside = useBesidePanel()
@@ -46,23 +43,7 @@ export function ExtrusionFields({
   const opacityPct = `${Math.round(alphaOf(color) * 100)}%`
 
   return (
-    <div className="flex flex-col gap-3" data-item="text-extrusion">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-small font-semibold text-text">{name}</span>
-        <button
-          type="button"
-          aria-label={format(p.remove, { name, n: 1 })}
-          title={format(p.remove, { name, n: 1 })}
-          onClick={onRemove}
-          className={cn(
-            'grid size-7 cursor-pointer place-items-center rounded-lg text-muted hover:bg-hover hover:text-text',
-            FOCUS_RING,
-          )}
-        >
-          <TrashIcon size={15} aria-hidden />
-        </button>
-      </div>
-
+    <div className="flex flex-col gap-2.5" data-item="text-extrusion">
       <SliderField
         label={p.extrusionDepth}
         name={format(p.effectFieldName, { effect: name, n: 1, field: p.extrusionDepth })}
@@ -138,17 +119,22 @@ export function ExtrusionFields({
               aria-label={p.extrusionSides}
               data-testid="extrusion-colour"
               className={cn(
-                'flex h-9 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] border bg-bg px-3 text-small font-medium text-text hover:border-line-strong',
+                'flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border bg-bg px-2.5 text-small font-medium text-text hover:border-line-strong',
                 FOCUS_RING,
-                open ? 'border-transparent outline-[1.5px] outline-accent' : 'border-line',
+                open ? 'border-accent' : 'border-line',
               )}
             >
-              <PaintSwatch paint={paint} workspaceId={workspaceId} brandId={brandId} className="size-5 shrink-0" />
+              <PaintSwatch
+                paint={paint}
+                workspaceId={workspaceId}
+                brandId={brandId}
+                className="size-4 shrink-0 rounded"
+              />
               <span className="min-w-0 flex-1 truncate text-start font-mono">
                 {extrusion.color === 'mixed' ? p.mixed : hex}
               </span>
               {extrusion.color !== 'mixed' && (
-                <span className="shrink-0 font-mono text-caption text-muted tabular-nums">{opacityPct}</span>
+                <span className="shrink-0 font-mono text-micro text-muted tabular-nums">{opacityPct}</span>
               )}
             </button>
           </Popover.Trigger>
@@ -160,7 +146,7 @@ export function ExtrusionFields({
               collisionPadding={12}
               aria-label={p.extrusionSides}
               {...focus.content}
-              className={cn(POPOVER, 'w-80 rounded-2xl border-line-strong bg-bg shadow-panel')}
+              className={cn(POPOVER, 'w-80 rounded-2xl border border-line-strong bg-bg shadow-none')}
             >
               {focus.back}
               <ViewOnlyFieldset>

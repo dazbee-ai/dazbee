@@ -129,9 +129,6 @@ export function NewRoundBar({
     >
       <div className="flex items-baseline justify-between gap-2 px-1 text-[0.65625rem] leading-[0.8125rem]">
         <span className="font-semibold text-text">{a.newRoundEyebrow}</span>
-        <span className="hidden font-mono text-muted sm:inline">
-          {pickedSection ? format(a.newRoundInSection, { title: pickedSection.title }) : a.newRoundHint}
-        </span>
       </div>
 
       <form
@@ -270,7 +267,7 @@ export function NewRoundBar({
                   onClick={() => setMode(choice)}
                   className={cn(
                     'h-7.5 cursor-pointer rounded-full px-3 text-[0.78125rem] font-medium transition-colors duration-150',
-                    mode === choice ? 'bg-text text-bg' : 'text-muted hover:text-text',
+                    mode === choice ? 'bg-accent-soft text-accent-text' : 'text-muted hover:text-text',
                   )}
                 >
                   {s.mode[choice]}

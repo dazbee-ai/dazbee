@@ -11,11 +11,13 @@ import { cn } from '@/lib/cn.ts'
  */
 export const pillStyles = cva(
   'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-body font-medium whitespace-nowrap ' +
-    'transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] ' +
-    `hovered:bg-hover hovered:text-text ${FOCUS_RING}`,
+    `transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] ${FOCUS_RING}`,
   {
     variants: {
-      on: { true: 'bg-surface text-text', false: 'text-muted' },
+      on: {
+        true: 'bg-accent-soft text-accent-text',
+        false: 'text-muted hovered:bg-hover hovered:text-text',
+      },
     },
     defaultVariants: { on: false },
   },

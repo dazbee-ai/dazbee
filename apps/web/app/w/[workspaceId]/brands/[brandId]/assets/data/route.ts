@@ -7,10 +7,20 @@ import { ApiFailure, listAssets, uploadAsset } from '@/lib/server/api.ts'
 
 export async function GET(request: Request, { params }: { params: Promise<{ workspaceId: string; brandId: string }> }) {
   const { workspaceId, brandId } = await params
+  const url = new URL(request.url)
+  const rawScope = url.searchParams.get('scope')
+  const scope =
+    rawScope === 'brand' || rawScope === 'project' || rawScope === 'draft' || rawScope === 'all' ? rawScope : undefined
   try {
-    return Response.json(await listAssets(workspaceId, brandId, new URL(request.url).searchParams.get('q') ?? ''), {
-      headers: { 'cache-control': 'private, no-store' },
-    })
+    return Response.json(
+      await listAssets(workspaceId, brandId, url.searchParams.get('q') ?? '', {
+        scope,
+        projectId: url.searchParams.get('projectId') ?? undefined,
+        designId: url.searchParams.get('designId') ?? undefined,
+        boardId: url.searchParams.get('boardId') ?? undefined,
+      }),
+      { headers: { 'cache-control': 'private, no-store' } },
+    )
   } catch (e) {
     if (e instanceof ApiFailure && (e.status === 400 || e.status === 404))
       return Response.json({ error: e.message }, { status: e.status })
@@ -35,13 +45,25 @@ export async function POST(
       { error: `The file is not a PNG, JPEG or WebP image, or an SVG file of at most ${MAX_SVG_BYTES / 1_000_000} MB` },
       { status: 400 },
     )
+  const owner = {
+    projectId: formField(form, 'projectId'),
+    designId: formField(form, 'designId'),
+    boardId: formField(form, 'boardId'),
+  }
   try {
-    return Response.json(await uploadAsset(workspaceId, brandId, bytes, type, assetName(file.name)), { status: 201 })
+    return Response.json(await uploadAsset(workspaceId, brandId, bytes, type, assetName(file.name), owner), {
+      status: 201,
+    })
   } catch (e) {
     if (e instanceof ApiFailure && (e.status === 400 || e.status === 404))
       return Response.json({ error: e.message }, { status: e.status })
     throw e
   }
+}
+
+function formField(form: FormData | null, key: string): string | undefined {
+  const raw = form?.get(key)
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : undefined
 }
 
 /** An image's type by its first bytes: the PNG, JPEG and WebP the editor decodes, or an SVG file's markup. */

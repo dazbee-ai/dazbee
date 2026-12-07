@@ -49,8 +49,6 @@ export const en = {
       fold: 'Fold the sidebar',
       unfold: 'Open the sidebar',
       brandProjects: '{brand} projects',
-      noProjects: 'No projects yet',
-      newProject: 'New project',
       /** Under the workspace's name, where the sidebar shows the workspace in place of a brand. */
       workspace: 'Workspace',
       usage: 'Usage',
@@ -122,6 +120,7 @@ export const en = {
       action: 'Browse templates',
     },
     templates: 'Templates',
+    assets: 'Assets',
     templatesMeta: 'Made for this brand',
     noTemplates: { title: 'No templates yet', line: 'Save a design as a template from the editor.' },
     /** The Brand kit page while the kit has nothing in it; Edit kit shows its form. */
@@ -988,36 +987,34 @@ export const en = {
       /** The switcher's name for a screen reader. */
       switcher: 'Settings for the selection',
       switcherTabs: {
-        text: 'Text',
-        image: 'Image',
-        shape: 'Shape',
+        design: 'Design',
         layout: 'Layout',
-        style: 'Style',
-        background: 'Background',
-        arrange: 'Arrange',
       },
-      /** The titles of the switcher tabs' sections. */
+      /** The titles of the inspector sections. */
       sections: {
         font: 'Font',
+        typography: 'Typography',
         paragraph: 'Paragraph',
         features: 'Font features',
         curveBounce: 'Curve and bounce',
         combineShapes: 'Combine shapes',
         mask: 'Mask',
         colour: 'Colour',
-        corners: 'Corners',
+        appearance: 'Appearance',
         outline: 'Outline',
-        transparency: 'Transparency',
         effects: 'Effects',
       },
-      /** The Text switcher tab's font field, which opens the font chooser, named with the font in use. */
+      /** Collapsible drawers inside Typography and Image, plus the OpenType popover trigger. */
+      textOptions: 'Curve & text options',
+      openType: 'OpenType',
+      filtersAdjust: 'Filters & Adjust',
+      background: 'Background',
+      /** The Typography font field, which opens the font chooser, named with the font in use. */
       fontIs: 'Font: {font}',
-      /** The font chooser's back arrow, which returns to the Text switcher tab. */
-      backToText: 'Back to Text',
-      /** The outline sub-panel's back arrow, which returns to the Style switcher tab. */
-      backToStyle: 'Back to Style',
-      /** The label over Style's corner fields, under the Corners title. */
-      radius: 'Radius',
+      /** The font chooser's back arrow, which returns to the inspector. */
+      backToText: 'Back to Inspector',
+      /** The label over corner fields, under Appearance. */
+      radius: 'Corners',
       /** The header's lock while the layer is locked: the name of the button that unlocks it, and what a tab that may only view sees. */
       unlock: 'Unlock',
       locked: 'Locked',
@@ -1516,8 +1513,10 @@ export const en = {
       showBehind: 'Show through the layer',
       fontSize: 'Size',
       lineHeight: 'Line height',
+      lineHeightShort: 'Line',
       lineHeightAuto: 'Auto',
       letterSpacing: 'Letter spacing',
+      letterSpacingShort: 'Track',
       raise: 'Raise',
       /** Each OpenType feature the Text tab's Font features section turns on or off, by its tag. */
       features: {
@@ -1560,7 +1559,9 @@ export const en = {
       list: 'List',
       lists: { none: 'No list', bullet: 'Bullets', number: 'Numbers' },
       maxLines: 'Max lines',
+      maxLinesShort: 'Lines',
       paragraphSpacing: 'Paragraph spacing',
+      paragraphSpacingShort: 'Para',
       underline: 'Underline',
       strikethrough: 'Strikethrough',
       shrinkToFit: 'Shrink to fit',
@@ -1823,6 +1824,18 @@ export const en = {
     assetLibrary: {
       /** The Assets panel's tabs: the brand's images, the bundled graphics and free stock photos. */
       tabs: 'What to show',
+      scopeTabs: {
+        label: 'Asset scope',
+        assets: 'Assets',
+        project: 'Project',
+        draft: 'This draft',
+        brand: 'Brand',
+      },
+      saveToBrand: 'Save to Brand',
+      emptyProjectTitle: 'No project assets yet',
+      emptyProjectLine: 'Upload files here to share them across this project’s board and designs.',
+      emptyDraftTitle: 'No assets in this draft yet',
+      emptyDraftLine: 'Uploads here stay with this draft and move with it if you add it to a project.',
       graphics: 'Graphics',
       freePhotos: 'Free photos',
       delete: 'Delete',
@@ -1877,18 +1890,20 @@ export const en = {
       notUsedYet: 'Not used in any design yet',
       dimensions: '{w} × {h}',
       graphicsCategories: {
-        all: 'All',
         shapes: 'Shapes',
         stickers: 'Stickers',
         '3d': '3D',
         doodles: 'Doodles',
+        illustrations: 'Illustrations',
         icons: 'Icons',
       },
       seeAll: 'See all',
       backToAll: 'All graphics',
+      loadMore: 'Load more',
+      loadingMore: 'Loading more…',
       graphicsUnavailable: {
-        title: '3D graphics aren’t loaded here yet',
-        line: 'Bundled 3D packs appear once uploaded to storage.',
+        title: 'No graphics loaded here yet',
+        line: 'Bundled graphic packs appear once uploaded to storage.',
       },
       placeGraphic: 'Place {name}',
       freePhotosHelper: 'Pixabay · free for commercial use · saved to {brand} when placed',
@@ -1970,8 +1985,6 @@ export const en = {
       tickOne: 'Tick a frame to export',
       /** A section's title in the frames list, whose tick ticks its frames: its tooltip. */
       section: 'Every frame in {name}',
-      /** A starred frame's star in the frames list, for a screen reader. */
-      starred: 'Starred',
       making: 'Making {done} of {total}',
       failed: 'Export failed: {reason}',
       /** What the texts of the ticked frames won't draw as designed: fonts the catalog lacks, characters no font has. */
@@ -2068,9 +2081,6 @@ export const en = {
       addSize: 'Add size',
       rename: 'Rename',
       export: 'Export',
-      /** Marks the frame as ready to go out, which Export starts with ticked, and takes the mark off. */
-      star: 'Star',
-      unstar: 'Unstar',
       /** Removes every guide of the picked frame. */
       removeGuides: 'Remove guides',
       nameOf: 'Name of {name}',
@@ -2728,6 +2738,7 @@ export const en = {
       removeRef: 'Remove reference picture',
       refsHint: 'Pictures here help every round look right.',
       designs: 'Designs',
+      assets: 'Assets',
       newDesign: 'New design',
       creatingDesign: 'Creating…',
       designMeta: 'Design, {when}',
@@ -2761,6 +2772,14 @@ export const en = {
     },
     share: 'Share',
     copied: 'Link copied',
+    comments: {
+      title: 'Comments',
+      openTab: 'Open',
+      resolvedTab: 'Resolved',
+      emptyOpen: 'No open comments',
+      emptyResolved: 'No resolved comments yet',
+      emptyHint: 'Pick the comment tool (C) to pin feedback on the board.',
+    },
     zoom: {
       label: 'Zoom',
       in: 'Zoom in',
@@ -2933,8 +2952,6 @@ export const en = {
     },
     ai: {
       newRoundEyebrow: '# New round',
-      newRoundHint: '4 takes · lands in a new section',
-      newRoundInSection: '4 takes · lands in {title}',
       newRoundPlaceholder: 'Describe the next round, like a beach day with the berry can',
       startRound: 'Start round',
       moreLikeThis: 'More like this',

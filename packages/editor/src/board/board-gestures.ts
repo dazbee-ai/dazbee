@@ -1,14 +1,18 @@
 // Pure gesture state machine for the Board canvas (ADR-0026): handles pan, zoom, select, Shift
 // multi-select, marquee selection, item dragging with live preview deltas (snapped to the items
-// round them, Shift in a straight line, Alt to copy), resizing the one picked item from its corner
-// handles, connector creation, and one-click creation for sticky notes, sections, and comment pins.
+// round them, Shift in a straight line, Alt to copy), resizing from corners and side width handles,
+// rotating pictures and notes from outside their corners (Shift snaps to 15°), hover cursors,
+// connector creation, and one-click creation for sticky notes, sections, and comment pins.
 import { type BoardContent, type BoardPageId, boxAround, type Point, type Rect } from '@dazbee/schema'
 
 import { type Camera, toWorld, type Viewport, visibleRect, zoomAt } from '../canvas/camera.ts'
+import { grabCursor, resizeCursor, rotateCursor } from '../canvas/cursors.ts'
+import type { Grab } from '../gestures/hit-zones.ts'
 import type { Targets } from '../layers/snap.ts'
-import type { Handle } from '../layers/transform.ts'
+import { angleOf, type Box, centreOf, type Handle, normalAngle, snapAngle } from '../layers/transform.ts'
 import {
   type BoardHit,
+  boardItemBox,
   type BoardSectionBox,
   type BoardTool,
   hitTestBoard,
@@ -19,10 +23,19 @@ import {
   sectionBoxes,
 } from './board-layout.ts'
 import { movableTargets } from './board-moves.ts'
-import { boardSnapTargets, cornerAt, resizeBoardBox, snapBoardMove, type SnapLine } from './board-snap.ts'
+import {
+  boardGrabAt,
+  boardSnapTargets,
+  handlesForBoardItem,
+  resizeBoardBox,
+  snapBoardMove,
+  type SnapLine,
+} from './board-snap.ts'
 
-/** A part of the board that resizes from its corner handles. */
+/** A part of the board that resizes from handles. */
 export type ResizablePart = 'picture' | 'note' | 'section'
+/** A part of the board that rotates from outside its corners. */
+export type RotatablePart = 'picture' | 'note'
 
 export type GestureMode =
   | { kind: 'idle' }
@@ -52,10 +65,24 @@ export type GestureMode =
       part: ResizablePart
       id: string
       handle: Handle
-      start: Rect
+      start: Box
       rect: Rect
+      keepRatio: boolean
+      isText: boolean
+      startScale: number
+      scale?: number | undefined
       targets: Targets
       snapLines: SnapLine[]
+    }
+  | {
+      kind: 'rotate'
+      part: RotatablePart
+      id: string
+      centre: Point
+      startRotation: number
+      startAngle: number
+      rotation: number
+      cursorAngle: number
     }
   | {
       kind: 'marquee'
@@ -94,14 +121,19 @@ export interface GestureCallbacks {
   /** The picked items moving by `(dx, dy)`, or with `copy` a copy of them; no ids when the drag ends. */
   onDragPreview(ids: readonly string[], dx: number, dy: number, copy: boolean): void
   onDragCommit(ids: readonly string[], dx: number, dy: number, copy: boolean): void
-  /** An item resizing to `rect`; null when the resize ends. */
-  onResizePreview(part: ResizablePart, id: string, rect: Rect | null): void
-  onResizeCommit(part: ResizablePart, id: string, rect: Rect): void
+  /** An item resizing to `rect` (and optional text `scale`); null when the resize ends. */
+  onResizePreview(part: ResizablePart, id: string, rect: Rect | null, scale?: number): void
+  onResizeCommit(part: ResizablePart, id: string, rect: Rect, scale?: number): void
+  /** A picture or note rotating to `rotation` degrees; null when the rotation ends. */
+  onRotatePreview?: (part: RotatablePart, id: string, rotation: number | null) => void
+  onRotateCommit?: (part: RotatablePart, id: string, rotation: number) => void
   onCreateNote(world: Point, kind: NoteKind): void
   onCreateSection(world: Point, selectedIds: readonly string[]): void
   onCreateConnector(fromId: string, toId: string): void
   onCreateComment(world: Point): void
   onPickComment(commentId: string): void
+  openCommentId?: () => string | null
+  onDismissComment?: () => void
   onGestureVisualChange(): void
 }
 
@@ -130,7 +162,7 @@ export function createBoardGestures(cb: GestureCallbacks) {
     const content = cb.content()
     const page = itemsOnPage(content, cb.pageId())
     const sections = sectionBoxes(page)
-    const hit = hitTestBoard(page, world, event.screen, camera, sections)
+    const hit = hitTestBoard(page, world, event.screen, camera, sections, cb.openCommentId?.() ?? null)
 
     // Tool-specific creation (editors only)
     if (cb.canEdit()) {
@@ -163,17 +195,48 @@ export function createBoardGestures(cb: GestureCallbacks) {
       cb.onPickComment(hit.id)
       return
     }
+    cb.onDismissComment?.()
 
-    // The one picked item's corner handle resizes it
-    const resizing = cb.canEdit() ? handleUnder(page, sections, cb.selected(), camera, event.screen) : null
-    if (resizing) {
+    // The one picked item's resize handles or outside-corner rotate ring
+    const grabbed = cb.canEdit() ? grabUnder(page, sections, cb.selected(), camera, event.screen) : null
+    if (grabbed?.grab.kind === 'resize') {
       const view = visibleRect(camera, cb.viewport())
+      const isCorner = grabbed.grab.handle.length === 2
+      const keepRatio =
+        grabbed.part === 'picture' || grabbed.noteKind === 'swatch' || (grabbed.noteKind === 'text' && isCorner)
       mode = {
         kind: 'resize',
-        ...resizing,
-        rect: resizing.start,
-        targets: boardSnapTargets(page, sections, new Set([resizing.id]), view),
+        part: grabbed.part,
+        id: grabbed.id,
+        handle: grabbed.grab.handle,
+        start: grabbed.start,
+        rect: {
+          x: grabbed.start.x,
+          y: grabbed.start.y,
+          width: grabbed.start.width,
+          height: grabbed.start.height,
+        },
+        keepRatio,
+        isText: grabbed.noteKind === 'text',
+        startScale: grabbed.startScale,
+        scale: grabbed.noteKind === 'text' ? grabbed.startScale : undefined,
+        targets: boardSnapTargets(page, sections, new Set([grabbed.id]), view),
         snapLines: [],
+      }
+      cb.onGestureVisualChange()
+      return
+    }
+    if (grabbed?.grab.kind === 'rotate' && grabbed.part !== 'section') {
+      const centre = centreOf(grabbed.start)
+      mode = {
+        kind: 'rotate',
+        part: grabbed.part,
+        id: grabbed.id,
+        centre,
+        startRotation: grabbed.start.rotation,
+        startAngle: angleOf(world, centre),
+        rotation: grabbed.start.rotation,
+        cursorAngle: grabbed.grab.angle,
       }
       cb.onGestureVisualChange()
       return
@@ -263,12 +326,29 @@ export function createBoardGestures(cb: GestureCallbacks) {
         mode.start,
         mode.handle,
         toWorld(camera, screen),
-        mode.part === 'picture',
+        mode.keepRatio,
         mode.targets,
         camera.zoom,
       )
-      mode = { ...mode, rect: sized.rect, snapLines: sized.snapLines }
-      cb.onResizePreview(mode.part, mode.id, sized.rect)
+      const scale =
+        mode.isText && mode.handle.length === 2
+          ? clampScale(mode.startScale * (sized.rect.width / Math.max(1, mode.start.width)))
+          : mode.isText
+            ? mode.startScale
+            : undefined
+      mode = { ...mode, rect: sized.rect, scale, snapLines: sized.snapLines }
+      cb.onResizePreview(mode.part, mode.id, sized.rect, scale)
+      cb.onGestureVisualChange()
+      return
+    }
+
+    if (mode.kind === 'rotate') {
+      const world = toWorld(camera, screen)
+      const nowAngle = angleOf(world, mode.centre)
+      const raw = normalAngle(mode.startRotation + (nowAngle - mode.startAngle))
+      const rotation = keys.shiftKey ? normalAngle(snapAngle(raw)) : Math.round(raw * 10) / 10
+      mode = { ...mode, rotation, cursorAngle: nowAngle }
+      cb.onRotatePreview?.(mode.part, mode.id, rotation)
       cb.onGestureVisualChange()
       return
     }
@@ -306,11 +386,21 @@ export function createBoardGestures(cb: GestureCallbacks) {
       }
       cb.onDragPreview([], 0, 0, false)
     } else if (active.kind === 'resize') {
-      const { start, rect } = active
+      const { start, rect, scale } = active
       const same =
-        rect.x === start.x && rect.y === start.y && rect.width === start.width && rect.height === start.height
-      if (!same) cb.onResizeCommit(active.part, active.id, rect)
+        rect.x === start.x &&
+        rect.y === start.y &&
+        rect.width === start.width &&
+        rect.height === start.height &&
+        (!active.isText || scale === active.startScale)
+      if (!same) {
+        if (scale !== undefined) cb.onResizeCommit(active.part, active.id, rect, scale)
+        else cb.onResizeCommit(active.part, active.id, rect)
+      }
       cb.onResizePreview(active.part, active.id, null)
+    } else if (active.kind === 'rotate') {
+      if (active.rotation !== active.startRotation) cb.onRotateCommit?.(active.part, active.id, active.rotation)
+      cb.onRotatePreview?.(active.part, active.id, null)
     } else if (active.kind === 'connect') {
       const camera = cb.camera()
       const world = toWorld(camera, screen)
@@ -342,8 +432,20 @@ export function createBoardGestures(cb: GestureCallbacks) {
   function cancel(): void {
     if (mode.kind === 'drag') cb.onDragPreview([], 0, 0, false)
     if (mode.kind === 'resize') cb.onResizePreview(mode.part, mode.id, null)
+    if (mode.kind === 'rotate') cb.onRotatePreview?.(mode.part, mode.id, null)
     mode = { kind: 'idle' }
     cb.onGestureVisualChange()
+  }
+
+  /** The CSS cursor over `screen`, matching the design editor's resize and rotate cursors; empty for tool default. */
+  function cursorAt(screen: Point): string {
+    if (mode.kind === 'pan') return 'grabbing'
+    if (mode.kind === 'resize') return resizeCursor(mode.handle, mode.start.rotation)
+    if (mode.kind === 'rotate') return rotateCursor(mode.cursorAngle)
+    if (mode.kind !== 'idle' || cb.tool() !== 'select' || !cb.canEdit()) return ''
+    const page = itemsOnPage(cb.content(), cb.pageId())
+    const grabbed = grabUnder(page, sectionBoxes(page), cb.selected(), cb.camera(), screen)
+    return grabbed ? grabCursor(grabbed.grab, grabbed.start.rotation) : ''
   }
 
   return {
@@ -353,10 +455,16 @@ export function createBoardGestures(cb: GestureCallbacks) {
     pointerUp,
     wheel,
     cancel,
+    cursorAt,
   }
 }
 
 type DragMode = Extract<GestureMode, { kind: 'drag' }>
+
+/** Rounds and clamps a text item's font scale inside the schema bounds. */
+function clampScale(scale: number): number {
+  return Math.min(20, Math.max(0.05, Math.round(scale * 1000) / 1000))
+}
 
 /**
  * A drag with the pointer at `world`: moved once past the threshold, its move snapped to the items
@@ -379,29 +487,34 @@ function dragTo(mode: DragMode, world: Point, camera: Camera, keys: HeldKeys): D
   }
 }
 
-/** The corner handle of the one picked, unlocked picture, note or section under a point on screen; null when none. */
-function handleUnder(
+/** The handle or rotate zone of the one picked, unlocked picture, note or section under a point on screen; null when none. */
+function grabUnder(
   page: PageItems,
   sections: readonly BoardSectionBox[],
   selected: readonly string[],
   camera: Camera,
   screen: Point,
-): { part: ResizablePart; id: string; handle: Handle; start: Rect } | null {
+): {
+  part: ResizablePart
+  id: string
+  grab: Grab
+  start: Box
+  noteKind?: 'text' | 'swatch' | 'link' | undefined
+  startScale: number
+} | null {
   const [id] = selected
   if (id === undefined || selected.length !== 1) return null
-  const item =
-    sections.find((sec) => sec.id === id)?.section ??
-    page.pictures.find(([pid]) => pid === id)?.[1] ??
-    page.notes.find(([nid]) => nid === id)?.[1]
+  const sec = sections.find((s) => s.id === id)?.section
+  const pic = page.pictures.find(([pid]) => pid === id)?.[1]
+  const note = page.notes.find(([nid]) => nid === id)?.[1]
+  const item = sec ?? pic ?? note
   if (!item || item.locked) return null
-  const part: ResizablePart = sections.some((sec) => sec.id === id)
-    ? 'section'
-    : page.pictures.some(([pid]) => pid === id)
-      ? 'picture'
-      : 'note'
-  const start = { x: item.x, y: item.y, width: item.width, height: item.height }
-  const handle = cornerAt(start, camera, screen)
-  return handle ? { part, id, handle, start } : null
+  const part: ResizablePart = sec ? 'section' : pic ? 'picture' : 'note'
+  const start = boardItemBox(item)
+  const { handles, rotate } = handlesForBoardItem(part, note?.kind)
+  const grab = boardGrabAt(start, handles, rotate, camera, screen)
+  if (!grab) return null
+  return { part, id, grab, start, noteKind: note?.kind, startScale: note?.scale ?? 1 }
 }
 
 /** Normalizes two corner points into a non-negative width/height rect. */

@@ -5,6 +5,14 @@ export { iconRawSvg, iconSvg } from './icon-svg.ts'
 export { illustrationOf } from './illustrations.ts'
 export { tiledPattern } from './pattern-tile.ts'
 export { paintsWithAny, recolour } from './recolour.ts'
-export { findGraphic, type FoundGraphic, searchGraphics } from './search.ts'
+export {
+  findGraphic,
+  type FoundGraphic,
+  type GraphicPage,
+  type GraphicSearch,
+  listGraphics,
+  searchGraphics,
+  searchGraphicsPage,
+} from './search.ts'
 export { GRAPHIC_SET_IDS, ILLUSTRATION_SETS, STICKER_SETS } from './sets.ts'
 export { stickerFile } from './sticker-file.ts'

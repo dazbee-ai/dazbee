@@ -9,6 +9,7 @@ import { PanelHeader } from '@/components/editor/edit-panel/tabs/panel-header.ts
 import type { PanelLayout } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import { selectionPanelShows, useEditState } from '@/components/editor/edit-store.ts'
 import { runSectionAction, SECTION_ACTIONS, type SectionAction } from '@/components/editor/menus/section-actions.tsx'
+import { INSPECTOR_SECTION } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { CopyIcon, FrameCornersIcon, type Icon, TextTIcon, TrashIcon } from '@/components/ui/icons.tsx'
@@ -20,7 +21,7 @@ import { keyOf } from '@/lib/shortcut-keys.ts'
 
 const LAYOUT: PanelLayout<'section-actions'> = {
   header: [],
-  switcherTabs: [{ id: 'arrange', sections: [{ id: 'section-actions', controls: [] }] }],
+  switcherTabs: [{ id: 'design', sections: [{ id: 'section-actions', controls: [] }] }],
 }
 
 const ACTION_ICONS: Record<SectionAction, Icon> = {
@@ -84,8 +85,8 @@ function SectionButtons({
   const framesLabel = counted(locale, s.frameCount, frameTotal)
 
   return (
-    <div className="flex flex-col gap-3" data-testid="section-actions">
-      <div className="flex h-9 items-center justify-between gap-2 rounded-[0.625rem] border border-line bg-bg px-3 text-small">
+    <div className={INSPECTOR_SECTION} data-testid="section-actions">
+      <div className="flex h-9 items-center justify-between gap-2 rounded-lg border border-line bg-bg px-3 text-small">
         <span className="min-w-0 flex-1 truncate font-medium text-text">{title}</span>
         <span className="shrink-0 font-mono text-caption text-muted tabular-nums">{framesLabel}</span>
       </div>

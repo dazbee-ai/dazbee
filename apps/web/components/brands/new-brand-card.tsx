@@ -25,7 +25,7 @@ export function NewBrandProvider({ children }: { children: ReactNode }) {
 export function NewBrandButton({ label }: { label: string }) {
   const opened = useContext(Opened)
   return (
-    <Button variant="outline" size="lg" className="ps-3.5" onClick={() => opened?.setOpen(true)}>
+    <Button variant="primary" size="lg" className="ps-3.5" onClick={() => opened?.setOpen(true)}>
       <PlusIcon size={18} aria-hidden />
       {label}
     </Button>
@@ -57,7 +57,7 @@ export function NewBrandCard({
     card.current?.scrollIntoView({ block: 'nearest' })
     field.current?.focus()
   }, [open])
-  const box = 'flex min-h-52.5 rounded-[0.875rem] border border-dashed border-line-strong'
+  const box = 'flex min-h-52.5 rounded-md border border-dashed border-line-strong'
   if (!open) {
     return (
       <button

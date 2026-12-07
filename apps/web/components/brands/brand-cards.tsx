@@ -37,10 +37,10 @@ export function BrandCard({
     <Link
       href={brandPath(workspaceId, brand.id)}
       data-brand={brand.id}
-      className="group flex min-w-0 flex-col gap-1.5 rounded-[0.875rem] focus-visible:outline-none"
+      className="group flex min-w-0 flex-col gap-1.5 rounded-md focus-visible:outline-none"
     >
-      <span className="relative block h-52.5 rounded-[0.875rem] border border-surface bg-surface transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:border-accent group-focus-visible:border-accent">
-        <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-[0.8125rem]">
+      <span className="relative block h-52.5 rounded-md border border-surface bg-surface transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:border-accent group-focus-visible:border-accent">
+        <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-[0.3125rem]">
           {brand.latest ? (
             <img
               src={brand.latest.src}
@@ -57,7 +57,7 @@ export function BrandCard({
             name={brand.name}
             shape="square"
             colours={brandBadge(brand.id)}
-            className="absolute start-3 bottom-3 size-10 rounded-[0.625rem] border-2 border-bg text-base font-bold"
+            className="absolute start-3 bottom-3 size-10 rounded-lg border-2 border-bg text-base font-bold"
           />
         </span>
         {HANDLES.map((place) => (

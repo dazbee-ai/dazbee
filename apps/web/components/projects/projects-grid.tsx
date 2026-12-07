@@ -105,14 +105,6 @@ export function ProjectsGrid({
         <h1 className="font-display text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-text [font-stretch:96%]">
           {p.title}
         </h1>
-        {!firstTime && (
-          <span className="mt-2.5 font-mono text-label text-muted tabular-nums">
-            {format(p.summaryLine, {
-              projects: counted(locale, p.projectCount, active.length),
-              drafts: counted(locale, p.draftCount, totalDrafts),
-            })}
-          </span>
-        )}
         <div className="flex-1" />
         <div className="flex items-center gap-1">
           {!firstTime &&
@@ -177,7 +169,7 @@ export function ProjectsGrid({
           )}
           {canEdit && (
             <Button
-              variant="outline"
+              variant="primary"
               size="lg"
               data-testid="new-project-button"
               onClick={() => openDialog()}
@@ -235,14 +227,13 @@ export function ProjectsGrid({
         />
       ) : (
         <ul data-testid="projects-grid" className="mt-6 grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-          {visible.map((project, index) => (
+          {visible.map((project) => (
             <li key={project.id}>
               <ProjectCard
                 workspaceId={workspaceId}
                 brandId={brandId}
                 project={project}
                 designs={projectDesigns[project.id] ?? []}
-                lit={index === 0 && tab === 'active' && !trimmedQuery}
               />
             </li>
           ))}
@@ -252,12 +243,9 @@ export function ProjectsGrid({
                 type="button"
                 onClick={() => openDialog()}
                 data-testid="new-project-card"
-                className={cn(
-                  'studio-card flex w-full cursor-pointer flex-col rounded-[0.875rem] text-start',
-                  FOCUS_RING,
-                )}
+                className={cn('flex w-full cursor-pointer flex-col rounded-md text-start', FOCUS_RING)}
               >
-                <span className="studio-card-box flex h-67.5 w-full flex-col items-center justify-center gap-2.5 rounded-[0.875rem] border border-dashed border-line-strong text-text">
+                <span className="flex h-67.5 w-full flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-line-strong text-text transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:border-text">
                   <span className="grid size-12 place-items-center rounded-full border border-text">
                     <PlusIcon aria-hidden className="size-4.5" />
                   </span>
@@ -295,13 +283,11 @@ function ProjectCard({
   brandId,
   project,
   designs,
-  lit,
 }: {
   workspaceId: string
   brandId: string
   project: ProjectSummary
   designs: DesignSummary[]
-  lit: boolean
 }) {
   const t = useMessages()
   const locale = useLocale()
@@ -318,11 +304,7 @@ function ProjectCard({
       name={project.name}
       meta={meta}
       testId={`project-card-${project.id}`}
-      box={cn(
-        'h-67.5',
-        empty && 'border-dashed border-line-strong bg-bg',
-        lit && !empty && 'border-[1.5px] border-accent',
-      )}
+      box={cn('h-67.5', empty && 'border-dashed border-line-strong bg-bg')}
     >
       {empty ? (
         <span className="flex flex-col items-center gap-2.5 px-6 text-center">

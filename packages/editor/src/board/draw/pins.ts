@@ -1,6 +1,9 @@
 // The Board's comment pins on screen: a round pin with its author's initials at the comment's place,
-// kept on its item when it is on one, a tick once resolved, the accent colour while its thread is
-// open, and its count of replies.
+// kept on its item when it is on one, the accent colour while its thread is open, and its count of
+// replies. Resolved threads stay off the canvas unless opened for inspection, and a pending comment
+// shows an accent `+` pin at the clicked spot while being written.
+import type { Point } from '@dazbee/schema'
+
 import { commentPlace, connectableWorldBoxes, type PageItems } from '../board-layout.ts'
 import { hexColour } from '../board-text.ts'
 import type { DrawKit } from './kit.ts'
@@ -11,15 +14,20 @@ const RING = 2
 const INITIALS = 10
 const COUNT = 7
 
-/** Draws a pin for each thread on the page, the open one in the accent colour. */
-export function drawPins(kit: DrawKit, page: PageItems, openCommentId: string | null) {
-  const { c, fill, colours, camera, text } = kit
+/** Draws open thread pins on the page, an inspected resolved pin if open, and the live pending pin. */
+export function drawPins(
+  kit: DrawKit,
+  page: PageItems,
+  openCommentId: string | null,
+  pendingCommentAt: Point | null = null,
+) {
+  const { c, fill, stroke, colours, camera, text } = kit
   const replies = new Map<string, number>()
   for (const [, comment] of page.comments)
     if (comment.parentId) replies.set(comment.parentId, (replies.get(comment.parentId) ?? 0) + 1)
   const boxes = page.comments.length > 0 ? connectableWorldBoxes(page) : new Map()
   for (const [id, comment] of page.comments) {
-    if (comment.parentId) continue
+    if (comment.parentId || (comment.resolved && id !== openCommentId)) continue
     const at = commentPlace(comment, boxes)
     const x = at.x * camera.zoom + camera.x
     const y = at.y * camera.zoom + camera.y
@@ -30,8 +38,12 @@ export function drawPins(kit: DrawKit, page: PageItems, openCommentId: string | 
     c.drawCircle(x, y, PIN, fill)
     fill.setColor(body)
     c.drawCircle(x, y, PIN - RING, fill)
-    if (comment.resolved) drawTick(kit, x, y)
-    else {
+    if (comment.resolved) {
+      stroke.setColor(colours.line)
+      stroke.setStrokeWidth(1.25)
+      c.drawCircle(x, y, PIN - RING, stroke)
+      drawTick(kit, x, y)
+    } else {
       const laid = text.layout({
         text: initialsOf(comment.author),
         size: INITIALS,
@@ -41,7 +53,17 @@ export function drawPins(kit: DrawKit, page: PageItems, openCommentId: string | 
       if (laid) text.draw(c, laid, x - laid.width / 2, y - laid.height / 2)
     }
     const count = replies.get(id) ?? 0
-    if (count > 0) drawCount(kit, x + PIN * 0.75, y - PIN * 0.75, count)
+    if (count > 0 && !comment.resolved) drawCount(kit, x + PIN * 0.75, y - PIN * 0.75, count)
+  }
+
+  if (pendingCommentAt) {
+    const x = pendingCommentAt.x * camera.zoom + camera.x
+    const y = pendingCommentAt.y * camera.zoom + camera.y
+    fill.setColor(colours.bg)
+    c.drawCircle(x, y, PIN, fill)
+    fill.setColor(colours.accent)
+    c.drawCircle(x, y, PIN - RING, fill)
+    drawPlus(kit, x, y)
   }
 }
 
@@ -51,6 +73,14 @@ function drawTick(kit: DrawKit, x: number, y: number) {
   stroke.setStrokeWidth(2)
   c.drawLine(x - 4, y, x - 1, y + 3, stroke)
   c.drawLine(x - 1, y + 3, x + 4, y - 3, stroke)
+}
+
+function drawPlus(kit: DrawKit, x: number, y: number) {
+  const { c, stroke, colours } = kit
+  stroke.setColor(colours.onAccent)
+  stroke.setStrokeWidth(2)
+  c.drawLine(x - 4, y, x + 4, y, stroke)
+  c.drawLine(x, y - 4, x, y + 4, stroke)
 }
 
 /** Up to two initials of a name, as its people's avatars show it. */

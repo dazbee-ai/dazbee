@@ -1,15 +1,19 @@
 'use client'
 
-// The picked frame's Arrange section: W and H (with preset size picker), X and Y, and Lock ratio.
-// Every value is whole pixels; resizing uses `editor.resizeFrame` (one undo step).
+// The picked frame's Position & Size section: preset picker, W & H with inline Lock ratio button,
+// and X & Y. Every value is whole pixels; resizing uses `editor.resizeFrame` (one undo step).
 import { useState } from 'react'
 
 import { SIZE_PRESETS } from '@dazbee/schema'
 
-import { PanelTitle, Switch } from '@/components/editor/edit-panel/fields.tsx'
+import { PanelTitle } from '@/components/editor/edit-panel/fields.tsx'
 import { NumberField } from '@/components/editor/edit-panel/number-field.tsx'
-import { KNOB_SWITCH, KNOBS, PANEL_PART } from '@/components/editor/styles.ts'
+import { INSPECTOR_SECTION, KNOBS } from '@/components/editor/styles.ts'
+import { LinkIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Select } from '@/components/ui/select.tsx'
+import { Tooltip } from '@/components/ui/tooltip.tsx'
+import { cn } from '@/lib/cn.ts'
 import { sizeTo } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
@@ -56,26 +60,9 @@ export function FramePositionSection({ editor, design, frameId }: FrameSectionPr
   ] as const
 
   return (
-    <section aria-labelledby="frame-size-title" className={PANEL_PART} data-testid="frame-position-card">
+    <section aria-labelledby="frame-size-title" className={INSPECTOR_SECTION} data-testid="frame-position-card">
       <PanelTitle id="frame-size-title">{b.frameSize}</PanelTitle>
       <div className="flex flex-col gap-2">
-        <div className={KNOBS}>
-          {sides.map((f) => (
-            <NumberField
-              key={f.key}
-              label={f.label}
-              name={f.name}
-              value={frame[f.key]}
-              line={false}
-              showFill={false}
-              className="h-9 bg-bg"
-              editor={editor}
-              testId={`frame-${f.key}`}
-              onSet={(v) => resize(f.key, () => v)}
-              onEach={(change) => resize(f.key, change)}
-            />
-          ))}
-        </div>
         <Select
           name="frame-preset"
           label={b.framePreset}
@@ -86,8 +73,42 @@ export function FramePositionSection({ editor, design, frameId }: FrameSectionPr
             const preset = SIZE_PRESETS.find((pr) => pr.id === id)
             if (preset) editor.resizeFrame(frameId, { width: preset.width, height: preset.height })
           }}
-          className="h-9 w-full rounded-[0.625rem] border border-line bg-bg px-3 text-small text-text"
+          className="h-9 w-full rounded-lg border border-line bg-bg px-3 text-small text-text"
         />
+        <div className="flex items-center gap-2">
+          <div className={cn(KNOBS, 'min-w-0 flex-1')}>
+            {sides.map((f) => (
+              <NumberField
+                key={f.key}
+                label={f.label}
+                name={f.name}
+                value={frame[f.key]}
+                line={false}
+                showFill={false}
+                className="h-9 bg-bg"
+                editor={editor}
+                testId={`frame-${f.key}`}
+                onSet={(v) => resize(f.key, () => v)}
+                onEach={(change) => resize(f.key, change)}
+              />
+            ))}
+          </div>
+          <Tooltip label={b.placing.lockRatio}>
+            <button
+              type="button"
+              aria-label={b.placing.lockRatio}
+              aria-pressed={ratio !== null}
+              data-testid="frame-lock-ratio"
+              onClick={() => setRatio((now) => (now ? null : { width: frame.width, height: frame.height }))}
+              className={cn(
+                'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-line bg-bg text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:text-text aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:text-accent-text',
+                FOCUS_RING,
+              )}
+            >
+              <LinkIcon size={14} aria-hidden />
+            </button>
+          </Tooltip>
+        </div>
         <div className={KNOBS}>
           {spots.map((f) => (
             <NumberField
@@ -97,7 +118,7 @@ export function FramePositionSection({ editor, design, frameId }: FrameSectionPr
               value={frame[f.key]}
               line={false}
               showFill={false}
-              className="h-9 bg-bg"
+              className="h-8 bg-bg"
               editor={editor}
               testId={`frame-${f.key}`}
               onSet={(v) => move(f.key, () => v)}
@@ -105,14 +126,6 @@ export function FramePositionSection({ editor, design, frameId }: FrameSectionPr
             />
           ))}
         </div>
-        <Switch
-          on={ratio !== null}
-          onSet={(on) => setRatio(on ? { width: frame.width, height: frame.height } : null)}
-          testId="frame-lock-ratio"
-          className={KNOB_SWITCH}
-        >
-          {b.placing.lockRatio}
-        </Switch>
       </div>
     </section>
   )

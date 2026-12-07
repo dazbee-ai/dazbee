@@ -11,7 +11,7 @@ import { type AutoLayout, gridColumns, layoutOf } from '@dazbee/schema'
 
 import { type LayoutLook, layoutLook, LAYOUTS, type Words } from '@/components/editor/box-layouts.ts'
 import type { SectionProps } from '@/components/editor/edit-panel/tabs/tabs.ts'
-import { FIELD_LABEL, PANEL_PART } from '@/components/editor/styles.ts'
+import { FIELD_LABEL } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import {
   ArrowLineDownIcon,
@@ -26,7 +26,6 @@ import { cn } from '@/lib/cn.ts'
 import { tidy } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-import { CornerFields } from './corner-fields.tsx'
 import { PanelPart, Segments, SwitchRow } from './fields.tsx'
 import { NumberField } from './number-field.tsx'
 import { OneOrFour } from './one-or-four.tsx'
@@ -68,30 +67,25 @@ const byLayout = <V,>(value: (look: LayoutLook) => V, words: Words) =>
     V
   >
 
-/** The layout section for the selected boxes; headed where `headed`, beside other sections. */
-export function LayoutSection({ target, design, headed }: SectionProps) {
+/** The layout section for a box (or a photo inside a box); corners live in Appearance for one consistent home. */
+export function LayoutSection({ target, design }: SectionProps) {
   const t = useMessages()
   const p = t.editor.props
-  // A locked box's settings are off, saying why.
-  const why = factsOf(target, design).locked.length > 0 ? t.editor.bar.lockedRow : null
+  const locked = factsOf(target, design).locked.length > 0
   const layouts = target.props.map((pr) => pr.layout as AutoLayout | undefined)
   const layout = shared(target.props.map((pr) => layoutOf(pr)))
   const laidOut = layouts.every(Boolean)
-  const body = (
-    <ViewOnlyFieldset off={why !== null}>
-      {/* Turned off, its controls fade as a control turned off does (`DISABLED`). */}
-      <div className={cn('flex flex-col gap-3', why && 'opacity-40')}>
-        <div className="flex flex-col gap-3">
-          {/* The Layout switcher tab, or the section's heading, names its layout, so the choice shows no label of its own. */}
-          <div className="flex flex-col gap-1.5">
-            <Segments
-              name={p.layout}
-              value={layout}
-              options={LAYOUTS}
-              labels={byLayout(({ word }) => word, t.editor.layouts)}
-              onSet={(to) => to !== layout && target.editor.setLayout(to)}
-            />
-          </div>
+  return (
+    <PanelPart id="box-panel" title={p.layout}>
+      <ViewOnlyFieldset off={locked}>
+        <div className={cn('flex flex-col gap-2.5', locked && 'opacity-40')}>
+          <Segments
+            name={p.layout}
+            value={layout}
+            options={LAYOUTS}
+            labels={byLayout(({ word }) => word, t.editor.layouts)}
+            onSet={(to) => to !== layout && target.editor.setLayout(to)}
+          />
           {layout === 'grid' && <ColumnsPart target={target} p={p} layouts={layouts} />}
           {laidOut && <FlowPart target={target} p={p} layouts={layouts} />}
           {laidOut && layouts.every(wrapApplies) && (
@@ -101,30 +95,14 @@ export function LayoutSection({ target, design, headed }: SectionProps) {
               onSet={(on) => set(target, (now) => wrapPatch(now, on))}
             />
           )}
-        </div>
-        <section aria-label={p.look} className={PANEL_PART}>
           <SwitchRow
             name={p.clip}
             on={shared(target.props.map((pr) => pr.clip !== false))}
             onSet={(clip) => set(target, () => ({ clip }))}
           />
-          <CornerFields target={target} p={p} />
-        </section>
-      </div>
-    </ViewOnlyFieldset>
-  )
-  // Beside the Image tab's other sections, a heading names the layout; the tab says once why it is off.
-  if (headed)
-    return (
-      <PanelPart id="box-panel" title={p.layout}>
-        {body}
-      </PanelPart>
-    )
-  return (
-    <div data-testid="box-panel" className="flex flex-col gap-3">
-      {why && <p className="text-caption font-medium text-muted">{why}</p>}
-      {body}
-    </div>
+        </div>
+      </ViewOnlyFieldset>
+    </PanelPart>
   )
 }
 
@@ -204,7 +182,7 @@ function FlowPart({ target, p, layouts }: { target: Target; p: P; layouts: (Auto
               min={0}
               line={false}
               showFill={false}
-              className="h-8 bg-bg"
+              className="h-9 bg-bg"
               editor={target.editor}
               onSet={(v) => setLayoutOf(target, (l) => ({ padding: { ...l.padding, [side]: v } }))}
               onEach={(change) =>
@@ -261,10 +239,10 @@ function LineUpPad({
               className={cn(
                 'grid aspect-[1.6] w-full cursor-pointer place-items-center rounded-md transition-colors duration-[var(--chrome-fast)]',
                 FOCUS_RING,
-                pressed ? 'bg-accent' : 'bg-surface hover:bg-hover',
+                pressed ? 'bg-accent-soft' : 'bg-surface hover:bg-hover',
               )}
             >
-              <span aria-hidden className={cn('size-1.25 rounded-full', pressed ? 'bg-on-accent' : 'bg-line-strong')} />
+              <span aria-hidden className={cn('size-1.25 rounded-full', pressed ? 'bg-accent' : 'bg-line-strong')} />
             </button>
           )
         }),

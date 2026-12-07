@@ -230,7 +230,7 @@ export function RefineOverlay({
                     onClick={() => setMode(choice)}
                     className={cn(
                       'h-9.5 cursor-pointer rounded-full px-4.5 text-[0.875rem] font-medium transition-colors duration-150',
-                      mode === choice ? 'bg-text text-bg' : 'text-muted hover:text-text',
+                      mode === choice ? 'bg-accent-soft text-accent-text' : 'text-muted hover:text-text',
                     )}
                   >
                     {s.mode[choice]}

@@ -319,7 +319,7 @@ function FontList({
             onClick={() => narrow({ category: null })}
             className={cn(
               CHIP,
-              'rounded-full border border-line bg-bg px-2.5 text-caption aria-pressed:border-text aria-pressed:bg-text aria-pressed:text-bg',
+              'rounded-full border border-line bg-bg px-2.5 text-caption aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:text-accent-text',
             )}
           >
             {t.editor.fonts.categories.all}
@@ -335,7 +335,7 @@ function FontList({
               onClick={() => narrow({ category: category === one ? null : one })}
               className={cn(
                 CHIP,
-                'rounded-full border border-line bg-bg px-2.5 text-caption aria-pressed:border-text aria-pressed:bg-text aria-pressed:text-bg',
+                'rounded-full border border-line bg-bg px-2.5 text-caption aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:text-accent-text',
               )}
             >
               {t.editor.fonts.categories[one]}

@@ -110,12 +110,12 @@ export function SegmentedControl<T extends string>({
               ? cn(
                   'h-9.5 cursor-pointer rounded-full px-3.25 text-body font-medium whitespace-nowrap text-muted',
                   'transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
-                  `hovered:text-text aria-checked:bg-text aria-checked:text-bg ${FOCUS_RING}`,
+                  `hovered:text-text aria-checked:bg-accent-soft aria-checked:text-accent-text ${FOCUS_RING}`,
                 )
               : cn(
                   'h-7 cursor-pointer rounded-[0.4375rem] px-2.5 text-ctl-sm font-medium whitespace-nowrap text-muted',
                   'transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
-                  `hovered:text-text aria-checked:bg-card aria-checked:text-text aria-checked:ring-1 aria-checked:ring-line ${FOCUS_RING}`,
+                  `hovered:text-text aria-checked:bg-accent-soft aria-checked:text-accent-text ${FOCUS_RING}`,
                 )
           }
         >

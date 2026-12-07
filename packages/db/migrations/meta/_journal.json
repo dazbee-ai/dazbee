@@ -232,6 +232,13 @@
       "when": 1796584728410,
       "tag": "0032_board-pictures",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796650795457,
+      "tag": "0033_asset-scopes",
+      "breakpoints": true
     }
   ]
 }

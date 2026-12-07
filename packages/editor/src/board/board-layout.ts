@@ -17,6 +17,7 @@ import {
 
 import { type Camera, toScreen, toWorld } from '../canvas/camera.ts'
 import { connectorAt, type ConnectorCurve, connectorCurve, type ShownConnector } from '../canvas/connectors.ts'
+import { boundsOf, type Box, holdsPoint } from '../layers/transform.ts'
 
 /** What the Sticky note, Text and Colour swatch tools make: a note record of that kind. */
 export type NoteKind = 'note' | 'text' | 'swatch'
@@ -55,8 +56,8 @@ export interface PageItems {
 export const DEFAULT_NOTE_SIZE = { width: 220, height: 124 }
 /** A new empty section's size on screen at the zoom it is made at, in pixels. */
 export const DEFAULT_SECTION_SIZE = { width: 640, height: 440 }
-/** A new text item's size on screen: one line of body text. */
-export const TEXT_ITEM_SIZE = { width: 320, height: 20 }
+/** A new text item's size on screen: compact starting width, one line of body text. */
+export const TEXT_ITEM_SIZE = { width: 180, height: 22 }
 /** A new colour swatch's side on screen, and the room between swatches in a row. */
 export const SWATCH_SIDE = 72
 export const SWATCH_GAP = 10
@@ -249,6 +250,17 @@ export function commentPlace(
   return on ? { x: on.x + comment.x, y: on.y + comment.y } : { x: comment.x, y: comment.y }
 }
 
+/** A board item's rect and rotation (0 when upright) as a transform `Box`. */
+export function boardItemBox(item: Rect & { rotation?: number | undefined }): Box {
+  return { x: item.x, y: item.y, width: item.width, height: item.height, rotation: item.rotation ?? 0 }
+}
+
+/** The axis-aligned world bounding box of a board item, accounting for rotation when present. */
+export function boardItemBounds(item: Rect & { rotation?: number | undefined }): Rect {
+  if (!item.rotation) return { x: item.x, y: item.y, width: item.width, height: item.height }
+  return boundsOf([boardItemBox(item)]) ?? { x: item.x, y: item.y, width: item.width, height: item.height }
+}
+
 /** Bounding box of all visible items on `page`, or a default starting canvas rect when empty. */
 export function boardWorldBounds(page: PageItems, sections = sectionBoxes(page)): Rect {
   let minX = Infinity
@@ -264,11 +276,11 @@ export function boardWorldBounds(page: PageItems, sections = sectionBoxes(page))
   }
 
   for (const s of sections) add(s.rect)
-  for (const [, p] of page.pictures) add(p)
-  for (const [, n] of page.notes) add(n)
+  for (const [, p] of page.pictures) add(boardItemBounds(p))
+  for (const [, n] of page.notes) add(boardItemBounds(n))
   const boxes = connectableWorldBoxes(page, sections)
   for (const [, c] of page.comments) {
-    if (!c.parentId) {
+    if (!c.parentId && !c.resolved) {
       const at = commentPlace(c, boxes)
       add({
         x: at.x - COMMENT_PIN_RADIUS,
@@ -290,8 +302,8 @@ export function connectableWorldBoxes(
 ): Map<string, Rect> {
   const map = new Map<string, Rect>()
   for (const s of sections) map.set(s.id, s.rect)
-  for (const [id, p] of page.pictures) map.set(id, { x: p.x, y: p.y, width: p.width, height: p.height })
-  for (const [id, note] of page.notes) map.set(id, { x: note.x, y: note.y, width: note.width, height: note.height })
+  for (const [id, p] of page.pictures) map.set(id, boardItemBounds(p))
+  for (const [id, note] of page.notes) map.set(id, boardItemBounds(note))
   return map
 }
 
@@ -341,6 +353,7 @@ export function hitTestBoard(
   screenPoint: Point,
   camera: Camera,
   sections = sectionBoxes(page),
+  openCommentId: string | null = null,
 ): BoardHit | null {
   const hitRect = (r: Rect) =>
     worldPoint.x >= r.x && worldPoint.x <= r.x + r.width && worldPoint.y >= r.y && worldPoint.y <= r.y + r.height
@@ -350,7 +363,7 @@ export function hitTestBoard(
     const entry = page.comments[i]
     if (!entry) continue
     const [id, comment] = entry
-    if (comment.parentId) continue
+    if (comment.parentId || (comment.resolved && id !== openCommentId)) continue
     const sp = toScreen(camera, commentPlace(comment, boxes))
     if (Math.hypot(screenPoint.x - sp.x, screenPoint.y - sp.y) <= COMMENT_PIN_RADIUS + 4) {
       return { kind: 'comment', id }
@@ -363,7 +376,7 @@ export function hitTestBoard(
   const stack = stackOf(page)
   for (let i = stack.length - 1; i >= 0; i -= 1) {
     const item = stack[i]
-    if (item && hitRect(item.value)) return { kind: item.kind, id: item.id }
+    if (item && holdsPoint(boardItemBox(item.value), worldPoint)) return { kind: item.kind, id: item.id }
   }
 
   const conn = connectorAt(boardConnectorsShown(page, camera, sections), screenPoint)
@@ -381,10 +394,10 @@ export function hitTestBoard(
 export function itemsInMarquee(page: PageItems, marquee: Rect): string[] {
   const out: string[] = []
   for (const [id, picture] of page.pictures) {
-    if (intersects(picture, marquee)) out.push(id)
+    if (intersects(boardItemBounds(picture), marquee)) out.push(id)
   }
   for (const [id, note] of page.notes) {
-    if (intersects(note, marquee)) out.push(id)
+    if (intersects(boardItemBounds(note), marquee)) out.push(id)
   }
   return out
 }
@@ -409,7 +422,9 @@ export function commentAnchor(
   const stack = stackOf(page)
   const sections = sectionBoxes(page)
   const on =
-    stack.findLast((item) => inside(item.value))?.id ?? sections.findLast((sec) => inside(sec.rect))?.id ?? null
+    stack.findLast((item) => holdsPoint(boardItemBox(item.value), world))?.id ??
+    sections.findLast((sec) => inside(sec.rect))?.id ??
+    null
   const box = on === null ? undefined : connectableWorldBoxes(page, sections).get(on)
   if (on === null || !box) return { x: Math.round(world.x), y: Math.round(world.y) }
   return { x: Math.round(world.x - box.x), y: Math.round(world.y - box.y), targetId: on }

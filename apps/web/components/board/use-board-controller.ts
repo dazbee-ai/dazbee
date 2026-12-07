@@ -249,9 +249,9 @@ export function useBoardController({
       onNoteTyped: (noteId, text, left) => {
         const content = linkRef.current?.state().content
         if (!content) return
-        // A text item left with no words leaves the board.
+        // A text item left with no words leaves the board, as part of the step that made it, so undo never brings it back.
         if (left && content.notes[noteId]?.kind === 'text' && text.trim() === '') {
-          linkRef.current?.edit(buildDeleteChanges(content, [noteId]))
+          linkRef.current?.edit(buildDeleteChanges(content, [noteId]), { join: true })
           return
         }
         const changes = buildNoteChanges(content, noteId, { text }, (note) => engineRef.current?.noteFit(note) ?? null)

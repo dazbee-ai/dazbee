@@ -42,8 +42,11 @@ export interface BoardSyncClient {
   hello(token: string): Extract<BoardTabMessage, { type: 'hello' }>
   /** Applies a server message from the WebSocket. */
   receive(message: BoardServerMessage): void
-  /** Applies local edits optimistically and queues/sends a change set, as one undo step. */
-  edit(changes: BoardChange[]): number | null
+  /**
+   * Applies local edits optimistically and queues/sends a change set, as one undo step, or with `join`
+   * as part of the last one (`BoardHistory.join`).
+   */
+  edit(changes: BoardChange[], options?: { join?: boolean }): number | null
   /** Takes back the tab's last step still standing; answers the change set's id, or null. */
   undo(): number | null
   /** Does again the step last taken back; answers the change set's id, or null. */
@@ -263,10 +266,11 @@ export function openBoardClient(initial: BoardContent, callbacks: BoardClientCal
       }
     },
 
-    edit(changes: BoardChange[]) {
+    edit(changes: BoardChange[], { join = false }: { join?: boolean } = {}) {
       const pre = view
       const id = send(changes, 'edit')
-      if (id !== null) history.record(pre, view, changes, id)
+      if (id !== null && join) history.join(pre, view, changes, id)
+      else if (id !== null) history.record(pre, view, changes, id)
       return id
     },
 

@@ -137,6 +137,31 @@ describe('Board undo and redo', () => {
     expect(bob.content().notes.n1).toBeUndefined()
   })
 
+  it('joins a delete into the step that made the record, so undo neither brings it back nor takes back more', () => {
+    const { ann, bob, flush } = twoTabs()
+    ann.edit(moveNote(40))
+    ann.edit([{ op: 'create', part: 'note', id: 'n2', record: { ...note, order: 'a1', text: '' } }])
+    flush()
+    ann.edit([{ op: 'delete', part: 'note', id: 'n2' }], { join: true })
+    flush()
+    expect(bob.content().notes.n2).toBeUndefined()
+    ann.undo()
+    flush()
+    expect(bob.content().notes.n2).toBeUndefined()
+    expect(bob.content().notes.n1?.x).toBe(0)
+  })
+
+  it('makes a joined edit a step of its own after an undo', () => {
+    const { ann, bob, flush } = twoTabs()
+    ann.edit(moveNote(40))
+    ann.undo()
+    ann.edit(moveNote(70), { join: true })
+    flush()
+    ann.undo()
+    flush()
+    expect(bob.content().notes.n1?.x).toBe(0)
+  })
+
   it('leaves a record it made when another person wrote in it since', () => {
     const { ann, bob, flush } = twoTabs(blankBoardContent())
     ann.edit([{ op: 'create', part: 'note', id: 'n1', record: note }])

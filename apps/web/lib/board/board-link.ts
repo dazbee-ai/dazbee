@@ -59,8 +59,8 @@ export interface BoardLinkState {
 export interface BoardLink {
   state(): BoardLinkState
   subscribe(listener: () => void): () => void
-  /** Sends `changes` as one undo step. */
-  edit(changes: BoardChange[]): number | null
+  /** Sends `changes` as one undo step, or with `join` as part of the last one. */
+  edit(changes: BoardChange[], options?: { join?: boolean }): number | null
   undo(): number | null
   redo(): number | null
   preview(changes: BoardPreviewChange[]): void
@@ -391,9 +391,9 @@ export function openBoardLink(options: BoardLinkOptions): BoardLink {
       return () => listeners.delete(listener)
     },
 
-    edit(changes: BoardChange[]) {
+    edit(changes: BoardChange[], options?: { join?: boolean }) {
       if ((welcomed ? client.access() : effectiveAccess) !== 'edit') return null
-      return client.edit(changes)
+      return client.edit(changes, options)
     },
 
     undo() {

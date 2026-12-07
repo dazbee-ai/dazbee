@@ -30,12 +30,14 @@ export {
   hitTestBoard,
   itemsOnPage,
   commentAnchor,
+  connectorWorldMiddle,
   sectionBoxes,
   sectionNameAt,
   sectionHolding,
   sectionNameBox,
   sectionSizeAt,
 } from './board-layout.ts'
+export { CONNECTOR_INKS } from './draw/connectors.ts'
 export {
   type BoardAction,
   boardKeyOf,

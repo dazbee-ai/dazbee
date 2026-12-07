@@ -214,10 +214,24 @@ export const BoardSection = z.object({
 })
 export type BoardSection = z.infer<typeof BoardSection>
 
-/** A curve joining two pictures, notes or sections on the Board. */
+/** The longest connector label kept. */
+export const MAX_CONNECTOR_LABEL = 80
+
+/**
+ * A curve joining two pictures, notes or sections on the Board, in its colour, with an arrowhead at
+ * either end or both, and a label at its middle.
+ */
 export const BoardConnector = z.object({
   from: Id,
   to: Id,
+  /** Left out, the theme's connector colour. */
+  colour: BoardColour.optional(),
+  /** An arrowhead at the start; left out, none. */
+  startArrow: z.boolean().optional(),
+  /** An arrowhead at the end; left out, one. */
+  endArrow: z.boolean().optional(),
+  /** Words at its middle; left out, none. */
+  label: z.string().max(MAX_CONNECTOR_LABEL).optional(),
   order: FractionalIndex,
   pageId: BoardPageId.optional(),
   locked: Locked,

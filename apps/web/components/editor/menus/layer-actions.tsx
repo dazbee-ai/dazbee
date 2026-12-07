@@ -32,14 +32,19 @@ import { useViewOnly } from '@/components/editor/view-only.tsx'
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  ClipboardIcon,
   CopyIcon,
+  EyedropperIcon,
   EyeIcon,
   EyeSlashIcon,
   FilesIcon,
   FrameCornersIcon,
+  ImageIcon,
   IntersectSquareIcon,
   LockSimpleIcon,
   LockSimpleOpenIcon,
+  PaintBucketIcon,
+  SelectionAllIcon,
   SquaresFourIcon,
   TrashIcon,
 } from '@/components/ui/icons.tsx'
@@ -164,7 +169,7 @@ export function LayerActions({ editor, ids, onDone }: { editor: Editor; ids: str
             onDone()
           }}
         >
-          <MenuRowBody label={a.paste} keys={keyOf('paste')} />
+          <MenuRowBody icon={<ClipboardIcon size={15} />} label={a.paste} keys={keyOf('paste')} />
         </MenuItem>
       )}
       <MenuItem
@@ -176,10 +181,10 @@ export function LayerActions({ editor, ids, onDone }: { editor: Editor; ids: str
           onDone()
         }}
       >
-        <MenuRowBody label={a.copyPng} keys={keyOf('copyPng')} />
+        <MenuRowBody icon={<ImageIcon size={15} />} label={a.copyPng} keys={keyOf('copyPng')} />
       </MenuItem>
       {iconRow('duplicate', a.duplicate, null, <FilesIcon size={15} />)}
-      {iconRow('delete', a.delete, deleteWhy, <TrashIcon size={15} />)}
+      {iconRow('delete', a.delete, deleteWhy, <TrashIcon size={15} />, true)}
 
       {writes && (
         <>
@@ -190,7 +195,7 @@ export function LayerActions({ editor, ids, onDone }: { editor: Editor; ids: str
       )}
 
       {writes && <MenuDivider />}
-      {iconRow('group', a.group, wrapWhy(wrap, t.editor), <SquaresFourIcon size={15} />)}
+      {iconRow('group', a.group, wrapWhy(wrap, t.editor), <SelectionAllIcon size={15} />)}
       {target.types.every((type) => type === 'group' || type === 'box') &&
         iconRow('ungroup', a.ungroup, ungroupWhy(ungroup, t.editor), <SquaresFourIcon size={15} />)}
       {mask &&
@@ -232,8 +237,8 @@ export function LayerActions({ editor, ids, onDone }: { editor: Editor; ids: str
           {subRow('deleteLinked', a.deleteLinked, whyOf(linked.delete), true)}
         </MenuSub>
       )}
-      {iconRow('copyStyle', a.copyStyle, whyOf(linked.copyStyle))}
-      {iconRow('pasteStyle', a.pasteStyle, whyOf(linked.pasteStyle))}
+      {iconRow('copyStyle', a.copyStyle, whyOf(linked.copyStyle), <EyedropperIcon size={15} />)}
+      {iconRow('pasteStyle', a.pasteStyle, whyOf(linked.pasteStyle), <PaintBucketIcon size={15} />)}
       {same.length > 0 && (
         <MenuSub label={b.selectSame} testId="more-select-same">
           {same.map((action) =>

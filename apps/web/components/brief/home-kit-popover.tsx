@@ -137,9 +137,9 @@ export function HomeKitPopover({
       }
     >
       {kitEmpty ? (
-        <div className="flex flex-col gap-2.5 p-1">
+        <div className="flex flex-col gap-3 p-1.5">
           <p className="text-muted">{k.empty}</p>
-          <Button variant="primary" size="sm" className="w-full" onClick={openKitPage}>
+          <Button variant="primary" size="md" className="w-full" onClick={openKitPage}>
             {k.setUp}
           </Button>
         </div>

@@ -33,8 +33,8 @@ export interface BoardMiniView {
 export const MINI_VIEW_MOST_PICTURES = 48
 /** The most sticky notes the mini view draws. */
 export const MINI_VIEW_MOST_NOTES = 24
-/** The largest scale the mini view draws a board at, so a board of one section stays a small map, as the mock draws it. */
-export const MINI_VIEW_MOST_SCALE = 0.065
+/** The largest scale the mini view draws a board at, so a board of one section stays a map, its pictures near the size the mock draws them. */
+export const MINI_VIEW_MOST_SCALE = 0.25
 
 /** The mini view of `content`'s first page, or null when that page holds nothing to draw. */
 export function boardMiniView(content: BoardContent): BoardMiniView | null {

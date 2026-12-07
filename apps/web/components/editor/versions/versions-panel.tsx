@@ -2,7 +2,7 @@
 
 // The Versions panel: the design's version history in the left panel, opened from its rail button, the save status or
 // Quick actions. It lists the versions newest first under their day, Today, Yesterday or the date, below a Now row
-// for the design being edited, each with the picture of its first frame, its title, who named it or Automatic, its
+// for the design being edited, each with the picture of its first frame, its title, who named it (an automatic one's title says so), its
 // time, and its description on one line. A member whose
 // role writes saves a version (Save version, or Ctrl+Alt+S), and renames or deletes one from its ⋯;
 // a Reviewer only looks. A click on a version views it on the canvas, and its row shows selected
@@ -374,7 +374,9 @@ function VersionRow({
               {title}
             </button>
           )}
-          <span className="truncate text-tiny text-muted">{versionWho(version, words)}</span>
+          {version.kind === 'named' && (
+            <span className="truncate text-tiny text-muted">{versionWho(version, words)}</span>
+          )}
           <span className={TIME}>{versionClock(locale, version.takenAt)}</span>
           {version.description && (
             <span title={version.description} className="truncate text-caption text-muted">

@@ -55,7 +55,7 @@ export function CreateScratchMenu({
         </button>
       }
     >
-      <MenuHeading className="px-2.5 pt-1.5 pb-1 font-mono text-micro text-muted">{s.createScratchHeading}</MenuHeading>
+      <MenuHeading>{s.createScratchHeading}</MenuHeading>
       {BRIEF_SIZES.map((id) => {
         const preset = SIZE_PRESETS.find((item) => item.id === id)
         if (!preset) return null

@@ -124,8 +124,8 @@ export const LayerRow = memo(function LayerRow({
       : node.type === 'group'
         ? t.editor.layouts.group
         : null
-  // The end label: Mask for a mask, else a box's or group's kind.
-  const label = mask ? t.editor.layersPanel.mask : kind
+  // The end label: Mask for a mask, else a box's or group's kind, left out when the name already says it.
+  const label = mask ? t.editor.layersPanel.mask : kind === shownName ? null : kind
   const labelId = mask ? 'layer-mask' : 'layer-kind'
   return (
     <div

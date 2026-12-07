@@ -8,7 +8,7 @@ import Link from 'next/link'
 import type { BoardSummary, DesignCover, DesignSummary } from '@dazbee/schema'
 
 import { CaretRightIcon, FilesIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { FOCUS_RING, SECTION_TITLE } from '@/components/ui/looks.ts'
 import { boardPath, brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
@@ -57,7 +57,7 @@ export function DraftsShelf({
 
   return (
     <section aria-labelledby="projects-drafts-heading" className={cn('flex flex-col gap-3.5', className)}>
-      <h2 id="projects-drafts-heading" className="text-xl font-medium tracking-[-0.02em] text-text">
+      <h2 id="projects-drafts-heading" className={SECTION_TITLE}>
         {p.drafts.title}
       </h2>
       {shelf.length === 0 ? (

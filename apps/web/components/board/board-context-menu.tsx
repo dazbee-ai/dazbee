@@ -14,6 +14,7 @@ import {
   ArrowDownIcon,
   ArrowRightIcon,
   ArrowUpIcon,
+  ClipboardIcon,
   CopyIcon,
   FilesIcon,
   ImageIcon,
@@ -146,7 +147,7 @@ function BoardMenuRows({
       why={commands.current?.canPaste() ? null : m.nothingToPaste}
       onSelect={run('paste')}
     >
-      <RowBody icon={<FilesIcon size={15} />} label={a.paste} keys={keyFor('paste')} />
+      <RowBody icon={<ClipboardIcon size={15} />} label={a.paste} keys={keyFor('paste')} />
     </MenuItem>
   )
   if (menu.on === 'board') return paste
@@ -163,7 +164,7 @@ function BoardMenuRows({
     <>
       {items.length > 0 && row('copy', a.copy, <CopyIcon size={15} />)}
       {canEdit && paste}
-      {canEdit && items.length > 0 && row('duplicate', a.duplicate, <CopyIcon size={15} />)}
+      {canEdit && items.length > 0 && row('duplicate', a.duplicate, <FilesIcon size={15} />)}
       {png && row('copyPng', a.copyPng, <ImageIcon size={15} />)}
     </>
   )

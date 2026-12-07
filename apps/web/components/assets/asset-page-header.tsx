@@ -11,7 +11,7 @@ import { AssetFilterPopover, UploadButton } from '@/components/editor/flyouts/as
 import { Button, buttonStyles } from '@/components/ui/button.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import { MagnifyingGlassIcon, XIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { FOCUS_RING, PAGE_TITLE, SECTION_TITLE } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import type { AssetSort } from '@/lib/editor/asset-filter.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -71,14 +71,11 @@ export function AssetPageHeader({
   return (
     <div className={cn('flex flex-wrap items-center gap-4', level === 'h1' ? 'min-h-11.5' : 'gap-2')}>
       {level === 'h1' ? (
-        <h1
-          id={header.headingId}
-          className="font-display text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-text [font-stretch:96%]"
-        >
+        <h1 id={header.headingId} className={PAGE_TITLE}>
           {header.title}
         </h1>
       ) : (
-        <h2 id={header.headingId} className="me-1 text-xl font-medium tracking-[-0.02em] text-text">
+        <h2 id={header.headingId} className={cn(SECTION_TITLE, 'me-1')}>
           {header.title}
         </h2>
       )}

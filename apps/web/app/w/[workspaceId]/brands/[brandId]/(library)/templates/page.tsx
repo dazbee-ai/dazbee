@@ -22,7 +22,7 @@ import { SortMenu } from '@/components/library/pick-menu.tsx'
 import { TileMenu } from '@/components/library/tile-menu.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
-import { CopyIcon, DownloadSimpleIcon, InfoIcon, PencilSimpleIcon, TextAaIcon } from '@/components/ui/icons.tsx'
+import { BookmarkSimpleIcon, InfoIcon, LinkIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { brandWords, format, type Messages } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
@@ -144,7 +144,6 @@ export default async function TemplatesPage({
           art="search"
           className="mt-12"
           title={format(l.noMatch.templates, { shape: pickedShape ? l.shapes[pickedShape] : '' })}
-          line={l.noShape.line}
           action={
             <Link
               href={urlOf({ shape: null })}
@@ -281,11 +280,10 @@ function TemplatesEmpty({
   everyBrandHref: string | null
 }) {
   const e = t.library.templatesEmpty
+  // The design's Share menu, where Save as template is.
   const rows = [
-    { icon: PencilSimpleIcon, label: t.library.rename },
-    { icon: CopyIcon, label: t.library.duplicate },
-    { icon: TextAaIcon, label: e.saveAsTemplate, on: true },
-    { icon: DownloadSimpleIcon, label: e.export },
+    { icon: BookmarkSimpleIcon, label: e.saveAsTemplate, on: true },
+    { icon: LinkIcon, label: e.copyLink },
   ]
   return (
     <>

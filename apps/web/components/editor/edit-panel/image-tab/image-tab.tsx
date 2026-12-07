@@ -115,6 +115,7 @@ export function ImageSection({ target, design, workspaceId, brandId, controls }:
               {controls.includes('edit') && (
                 <CollapsibleGroup
                   testId="image-adjustments"
+                  defaultOpen
                   label={t.editor.editPanel.filtersAdjust}
                   activeCount={adjustCount}
                 >

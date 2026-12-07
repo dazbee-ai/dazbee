@@ -33,9 +33,14 @@
   }
 }
 
-/* The rem is 16 mock px drawn at the density, so every rem size follows it. */
+/*
+ * The rem is 16 mock px drawn at the density, so every rem size follows it. The page's own bar is
+ * the overlay one (PageScroll), so the browser's bar is hidden from the first paint, and the page
+ * doesn't shift when the overlay one takes over.
+ */
 html {
   font-size: calc(16px * var(--density));
+  scrollbar-width: none;
 }
 
 html,

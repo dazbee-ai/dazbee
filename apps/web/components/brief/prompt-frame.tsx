@@ -291,7 +291,7 @@ export function PromptFrame({
                 onOpenChange={setModeHelpOpen}
                 label={s.mode.help}
                 place={{ side: 'bottom', align: 'end', sideOffset: 51, alignOffset: -58 }}
-                className="flex w-80 flex-col gap-3 p-3.5 text-ctl-sm"
+                className="grid w-80 grid-cols-[auto_1fr] items-start gap-x-2.5 gap-y-3 p-3.5 text-ctl-sm"
                 trigger={
                   <button
                     type="button"
@@ -307,7 +307,7 @@ export function PromptFrame({
               >
                 <ModeLine
                   chip={
-                    <Chip className="h-5.5 border border-line-strong px-2.5 font-semibold text-text">
+                    <Chip className="h-5.5 justify-center border border-line-strong px-2.5 font-semibold text-text">
                       {s.mode.fast}
                     </Chip>
                   }
@@ -315,13 +315,13 @@ export function PromptFrame({
                 />
                 <ModeLine
                   chip={
-                    <Chip tone="ink" className="h-5.5 px-2.5 font-semibold">
+                    <Chip tone="ink" className="h-5.5 justify-center px-2.5 font-semibold">
                       {s.mode.precise}
                     </Chip>
                   }
                   line={s.mode.preciseExplain}
                 />
-                <p className="border-t border-line pt-2.5 text-label text-muted">{lands}</p>
+                <p className="col-span-2 border-t border-line pt-2.5 text-label text-muted">{lands}</p>
               </Popover>
             </div>
 
@@ -357,7 +357,7 @@ export function PromptFrame({
 /** One mode's chip and what it does. */
 function ModeLine({ chip, line }: { chip: ReactNode; line: string }) {
   return (
-    <div className="flex items-start gap-2.5">
+    <div className="contents">
       {chip}
       <span className="leading-[1.35]">{line}</span>
     </div>

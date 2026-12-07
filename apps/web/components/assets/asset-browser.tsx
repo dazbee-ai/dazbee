@@ -14,6 +14,7 @@ import { EmptyState, NoMatch } from '@/components/ui/empty-state.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { overlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { Pill } from '@/components/ui/pill.tsx'
+import { Skeleton } from '@/components/ui/skeleton.tsx'
 import { cn } from '@/lib/cn.ts'
 import { type AssetCategory, type AssetSort, filterAssets, isAiAsset, splitColumns } from '@/lib/editor/asset-filter.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -89,6 +90,7 @@ export function AssetBrowser({
   const [scope, setScope] = useState<BrowserScope>(() => defaultScopeFor(context))
   const [query, setQuery] = useState('')
   const [fetched, setFetched] = useState<AssetSummary[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [category, setCategory] = useState<AssetCategory>('all')
   const [sort, setSort] = useState<AssetSort>('newest')
   const [madeWithAi, setMadeWithAi] = useState(false)
@@ -112,11 +114,14 @@ export function AssetBrowser({
       () => {
         fetch(assetsListUrl(context, scope, query), { signal: ask.signal })
           .then(async (response) => {
-            if (!response.ok) return
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
             const list = AssetSummary.array().parse(await response.json())
+            setLoadFailed(false)
             setFetched(rasterOnly ? list.filter((a) => !isVectorAsset(a)) : list)
           })
-          .catch(() => undefined)
+          .catch(() => {
+            if (!ask.signal.aborted) setLoadFailed(true)
+          })
       },
       version === 0 && !query ? 0 : SEARCH_DELAY_MS,
     )
@@ -405,6 +410,31 @@ export function AssetBrowser({
               isPage && pageHeader && (pageHeader.level === 'h2' ? 'mt-3.5' : 'mt-6'),
             )}
           >
+            {fetched === null && !loadFailed && (
+              <div
+                aria-busy
+                className={cn(
+                  'grid gap-3',
+                  isPage ? 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5' : 'grid-cols-2 gap-2',
+                )}
+              >
+                {Array.from({ length: isPage ? 5 : 4 }, (_, i) => (
+                  <Skeleton key={i} className="aspect-square rounded-lg" />
+                ))}
+              </div>
+            )}
+            {loadFailed && fetched === null && (
+              <p role="alert" className="flex items-center gap-2 py-6 text-small text-muted">
+                {t.loadFailed}
+                <button
+                  type="button"
+                  onClick={refresh}
+                  className={cn('cursor-pointer font-semibold text-text hover:underline', FOCUS_RING)}
+                >
+                  {t.tryAgain}
+                </button>
+              </p>
+            )}
             {isEmpty && (
               <EmptyState
                 art="upload"

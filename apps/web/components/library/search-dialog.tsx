@@ -43,12 +43,15 @@ export function SearchDialog({
   open,
   onOpenChange,
   returnFocusTo,
+  anchor = 'centre',
 }: {
   workspaceId: string
   activeBrand?: BrandSummary | undefined
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: HTMLElement | null
+  /** Where it drops: beside the open or folded sidebar it opens from, or centred on a page without one. */
+  anchor?: 'sidebar' | 'rail' | 'centre'
 }) {
   const router = useRouter()
   const t = useMessages()
@@ -161,7 +164,7 @@ export function SearchDialog({
         key: `project-${p.id}`,
         group: 'projects',
         title: p.name,
-        meta: `${s.projectTag}${sep}${p.brandName}${sep}${countText}`,
+        meta: `${p.brandName}${sep}${countText}`,
         href: brandPath(workspaceId, p.brandId, 'projects', p.id),
       }
     })
@@ -172,7 +175,7 @@ export function SearchDialog({
         key: `brand-${b.id}`,
         group: 'brands',
         title: b.name,
-        meta: `${s.brandTag}${sep}${projText}${sep}${desText}`,
+        meta: `${projText}${sep}${desText}`,
         href: brandPath(workspaceId, b.id),
         brandId: b.id,
       }
@@ -233,9 +236,20 @@ export function SearchDialog({
         aria-modal="true"
         aria-label={s.title}
         data-testid="search-dialog"
-        className="pop-in absolute start-[260px] top-3 flex max-h-[min(36rem,calc(100dvh-1.5rem))] w-[min(37.5rem,calc(100vw-280px))] flex-col overflow-hidden rounded-[1.25rem] border border-line bg-card text-text shadow-panel max-lg:inset-x-4 max-lg:w-auto"
+        className={cn(
+          'pop-in absolute top-3 flex max-h-[min(36rem,calc(100dvh-1.5rem))] w-[min(37.5rem,calc(100vw-2rem))] flex-col',
+          anchor === 'sidebar' && 'start-[16.25rem] w-[min(37.5rem,calc(100vw-17.25rem))]',
+          anchor === 'rail' && 'start-[6rem] w-[min(37.5rem,calc(100vw-7rem))]',
+          anchor === 'centre' && 'start-1/2 top-[12vh] -translate-x-1/2 rtl:translate-x-1/2',
+          'overflow-hidden rounded-[1.25rem] border border-line bg-card text-text shadow-panel max-lg:inset-x-4 max-lg:w-auto max-lg:translate-x-0',
+        )}
       >
-        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-line px-4.5">
+        <div
+          className={cn(
+            'flex h-14 shrink-0 items-center gap-2.5 px-4.5',
+            (trimmed || activeBrand) && 'border-b border-line',
+          )}
+        >
           <MagnifyingGlassIcon size={17} aria-hidden className="shrink-0 text-muted" />
           <input
             ref={inputRef}
@@ -263,13 +277,9 @@ export function SearchDialog({
           id={listId}
           role="listbox"
           aria-label={s.title}
+          hidden={!trimmed && !activeBrand}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
         >
-          {!trimmed && (
-            <p className="px-2.5 py-6 text-center text-small text-muted" data-testid="search-prompt">
-              {s.prompt}
-            </p>
-          )}
           {trimmed && loading && flatHits.length === 0 && (
             <p className="px-2.5 py-6 text-center text-small text-muted" role="status">
               {s.searching}
@@ -332,26 +342,31 @@ export function SearchDialog({
             </div>
           ))}
 
-          <div className="flex items-center justify-between px-2.5 pt-2.5 pb-1.5 text-tiny text-muted">
-            <span className="flex items-center gap-1">
-              <span>
-                {scope === 'brand' && activeBrand ? format(s.inBrand, { brand: activeBrand.name }) : s.inEveryBrand}
+          {activeBrand && (
+            <div className="flex items-center justify-between px-2.5 pt-2.5 pb-1.5 text-tiny text-muted">
+              <span className="flex items-center gap-1">
+                <span>
+                  {scope === 'brand' && activeBrand ? format(s.inBrand, { brand: activeBrand.name }) : s.inEveryBrand}
+                </span>
+                {activeBrand && (
+                  <>
+                    <span aria-hidden>{s.separator.trim()}</span>
+                    <button
+                      type="button"
+                      data-testid="search-scope-toggle"
+                      onClick={() => setScope((now) => (now === 'brand' ? 'all' : 'brand'))}
+                      className={cn(
+                        'cursor-pointer rounded px-0.5 font-semibold text-text hover:underline',
+                        FOCUS_RING,
+                      )}
+                    >
+                      {scope === 'brand' ? s.everyBrand : format(s.onlyBrand, { brand: activeBrand.name })}
+                    </button>
+                  </>
+                )}
               </span>
-              {activeBrand && (
-                <>
-                  <span aria-hidden>{s.separator.trim()}</span>
-                  <button
-                    type="button"
-                    data-testid="search-scope-toggle"
-                    onClick={() => setScope((now) => (now === 'brand' ? 'all' : 'brand'))}
-                    className={cn('cursor-pointer rounded px-0.5 font-semibold text-text hover:underline', FOCUS_RING)}
-                  >
-                    {scope === 'brand' ? s.everyBrand : format(s.onlyBrand, { brand: activeBrand.name })}
-                  </button>
-                </>
-              )}
-            </span>
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -91,6 +91,7 @@ import {
   OpenNewWindow,
   Page,
   Palette,
+  PasteClipboard,
   Pentagon,
   Plus,
   Redo,
@@ -296,6 +297,7 @@ export const CloudSlashIcon = make(CloudXmark)
 export const CloudWarningIcon = make(CloudXmark)
 export const ColumnsIcon = make(TableRows)
 export const CopyIcon = make(Copy)
+export const ClipboardIcon = make(PasteClipboard)
 export const CornersOutIcon = make(ScaleFrameEnlarge)
 export const CreditCardIcon = make(CreditCard)
 export const CropIcon = make(Crop)

@@ -47,7 +47,7 @@ type Note = { words: string; board?: string }
 const NOTE_FOR = 4000
 
 /** The look of a row of the menu: the mock's 40 px rows with an icon at the start. */
-const ROW = 'h-10 justify-start gap-2.5'
+const ROW = 'justify-start gap-2.5'
 const ICON = 'size-4 shrink-0'
 
 export function TileMenu({
@@ -165,7 +165,7 @@ export function TileMenu({
           </>
         )}
         <MenuDivider />
-        <MenuItem label={t.delete} className={ROW} onSelect={() => setStep('delete')}>
+        <MenuItem label={t.delete} danger className={ROW} onSelect={() => setStep('delete')}>
           <TrashIcon aria-hidden className={ICON} />
           {t.delete}
         </MenuItem>

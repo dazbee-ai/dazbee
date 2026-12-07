@@ -1,8 +1,8 @@
 'use client'
 
 // The menus a Library page picks how it lists with: Sort, an icon button, and the project filter, a
-// pill naming the picked project. Each choice is an address, so the page lists from the server and a
-// reload keeps it.
+// pill naming the picked project. A choice with an address lists from the server, so a reload keeps
+// it; a list sorted in the page passes onPick instead.
 import { useRouter } from 'next/navigation'
 import { type ReactElement, useState } from 'react'
 
@@ -12,17 +12,28 @@ import { MENU_ITEM } from '@/components/ui/looks.ts'
 import { Menu, MenuRadio, MenuRadios } from '@/components/ui/menu.tsx'
 import { cn } from '@/lib/cn.ts'
 
-/** A choice of a pick menu: its value, its words and the address that lists by it. */
+/** A choice of a pick menu: its value, its words and the address that lists by it, if any. */
 export interface PickChoice {
   value: string
   label: string
-  href: string
+  href?: string
 }
 
 /** The page's Sort button: the orders it lists in, the picked one ticked. */
-export function SortMenu({ label, picked, orders }: { label: string; picked: string; orders: readonly PickChoice[] }) {
+export function SortMenu({
+  label,
+  picked,
+  orders,
+  onPick,
+}: {
+  label: string
+  picked: string
+  orders: readonly PickChoice[]
+  /** Sorts in the page, for orders without an address. */
+  onPick?: (value: string) => void
+}) {
   return (
-    <PickMenu label={label} tooltip={label} picked={picked} choices={orders} width="w-52">
+    <PickMenu label={label} tooltip={label} picked={picked} choices={orders} width="w-52" onPick={onPick}>
       <button
         type="button"
         aria-label={label}
@@ -69,6 +80,7 @@ function PickMenu({
   picked,
   choices,
   width,
+  onPick,
   children,
 }: {
   label: string
@@ -76,6 +88,7 @@ function PickMenu({
   picked: string
   choices: readonly PickChoice[]
   width: string
+  onPick?: ((value: string) => void) | undefined
   children: ReactElement
 }) {
   const router = useRouter()
@@ -95,7 +108,9 @@ function PickMenu({
         label={label}
         onValueChange={(value) => {
           const choice = choices.find((c) => c.value === value)
-          if (choice) router.push(choice.href, { scroll: false })
+          if (!choice) return
+          if (choice.href) router.push(choice.href, { scroll: false })
+          else onPick?.(choice.value)
         }}
       >
         {choices.map((choice) => (

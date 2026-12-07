@@ -12,7 +12,7 @@ import { MAX_PROJECT_ATTACHMENTS, MAX_PROJECT_BRIEF, ProjectSummary } from '@daz
 import { Button } from '@/components/ui/button.tsx'
 import { Field, FieldArea } from '@/components/ui/field.tsx'
 import { XIcon } from '@/components/ui/icons.tsx'
-import { DIALOG_BACKDROP } from '@/components/ui/looks.ts'
+import { DIALOG_BACKDROP, SECTION_TITLE } from '@/components/ui/looks.ts'
 import { brandPath, projectPath, readJson } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -143,7 +143,7 @@ export function NewProjectDialog({
       >
         <form onSubmit={handleSubmit} className="flex flex-col gap-4.5" noValidate>
           <div className="flex items-center justify-between gap-4">
-            <h2 id={titleId} className="text-xl font-medium tracking-[-0.02em]">
+            <h2 id={titleId} className={SECTION_TITLE}>
               {d.title}
             </h2>
             <Button

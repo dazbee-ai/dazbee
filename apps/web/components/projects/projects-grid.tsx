@@ -9,12 +9,13 @@ import { useMemo, useState } from 'react'
 
 import type { BoardSummary, DesignSummary, ProjectSummary } from '@dazbee/schema'
 
+import { SortMenu } from '@/components/library/pick-menu.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { EmptyArt } from '@/components/ui/empty-art.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { Field } from '@/components/ui/field.tsx'
-import { ArrowsVerticalIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, PAGE_TITLE } from '@/components/ui/looks.ts'
 import { Pill } from '@/components/ui/pill.tsx'
 import { projectPath, projectsPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -102,9 +103,7 @@ export function ProjectsGrid({
   return (
     <div className="flex flex-col">
       <div className="flex min-h-11.5 flex-wrap items-center gap-4">
-        <h1 className="font-display text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-text [font-stretch:96%]">
-          {p.title}
-        </h1>
+        <h1 className={PAGE_TITLE}>{p.title}</h1>
         <div className="flex-1" />
         <div className="flex items-center gap-1">
           {!firstTime &&
@@ -156,16 +155,15 @@ export function ProjectsGrid({
               </Button>
             ))}
           {!firstTime && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`${p.sort.label}: ${sort === 'recent' ? p.sort.recent : p.sort.name}`}
-              title={sort === 'recent' ? p.sort.recent : p.sort.name}
-              onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
-              className="size-11"
-            >
-              <ArrowsVerticalIcon aria-hidden className="size-4.5" />
-            </Button>
+            <SortMenu
+              label={p.sort.label}
+              picked={sort}
+              orders={[
+                { value: 'recent', label: p.sort.recent },
+                { value: 'name', label: p.sort.name },
+              ]}
+              onPick={(value) => setSort(value === 'name' ? 'name' : 'recent')}
+            />
           )}
           {canEdit && (
             <Button

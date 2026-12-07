@@ -22,6 +22,7 @@ import { counted, format, type Messages } from '@/lib/i18n/index.ts'
 import { afterDraws, sameUrls } from './after-draws.ts'
 import { CardMenu } from './card.tsx'
 import { useEditorDesign, useShownPage } from './editor-hooks.ts'
+import { pageTitle } from './page-title.ts'
 import { DROP_LINE, RENAME_IN_ROW } from './styles.ts'
 
 /** The frame a new page starts with: the size of the frame you are on (`sizeYouAreOn`), named after its size. */
@@ -209,7 +210,7 @@ function PageList({ editor, onRemoved }: { editor: Editor; onRemoved: (message: 
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col items-start">
                       <span className="w-full truncate text-[0.8125rem] leading-tight font-medium text-text">
-                        {format(g.numbered, { n: i + 1, name: page.name })}
+                        {pageTitle(g, i + 1, page.name)}
                       </span>
                       <span className="w-full truncate text-[0.6875rem] leading-tight text-muted">
                         {format(frames.length === 0 ? g.framesNone : frames.length === 1 ? g.framesOne : g.framesMany, {

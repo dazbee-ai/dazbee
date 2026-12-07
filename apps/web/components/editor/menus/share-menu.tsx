@@ -1,14 +1,11 @@
 'use client'
 
-// The editor's one action at the top end, as in the final mock: a pink Share button. Its menu
-// holds Copy link, which copies the design's address and says so in its row, and what leaves the editor, Export
-// (#55) and Save as template (#54), each opening its form
-// in the same place, with the focus on its first control. They stand over the edit panel: Esc
-// closes them first, giving the focus back to Share when it was in them, and never clears the
-// selection. A picked
-// frame's ⋯ opens Export too, with its frame ticked alone; Esc then gives the focus back to that ⋯.
-// While Export is open, Share shows it open as Pages does while open: glass
-// under the pressed tint, its icon pink.
+// The editor's actions at the top end: Share and Export. Share's menu holds Save as template, which
+// opens its form, and Copy link, which copies the design's address and says so in its row; Export opens
+// the export form. Each form opens in the same place, with the focus on its first control. They stand
+// over the edit panel: Esc closes them first, giving the focus back to Share when it was in them, and
+// never clears the selection. A picked frame's ⋯ opens Export too, with its frame ticked alone; Esc then
+// gives the focus back to that ⋯.
 import { useEffect, useId, useRef, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
@@ -57,7 +54,7 @@ export function ShareMenu({
   everyBrand: string
   /** Whether Save as template offers every brand, which a member limited to some brands can't save for. */
   forEveryBrand: boolean
-  /** The tab may only view (C35): Share holds Export alone. */
+  /** The tab may only view (C35): Share holds Copy link alone. */
   viewOnly?: boolean
 }) {
   const t = useMessages()
@@ -166,18 +163,6 @@ export function ShareMenu({
         place={{ side: 'bottom', align: 'end', sideOffset: 8, collisionPadding: 12 }}
         className="w-60"
       >
-        <MenuItem
-          label={t.editor.exports.open}
-          look={ROW}
-          testId="export-open"
-          onSelect={() => {
-            setAsked(null)
-            setOpen('export')
-          }}
-        >
-          <DownloadSimpleIcon size={16} aria-hidden className="shrink-0 text-muted" />
-          <span className="min-w-0 flex-1">{t.editor.exports.open}</span>
-        </MenuItem>
         {!viewOnly && (
           <MenuItem
             label={t.editor.templates.open}
@@ -189,7 +174,7 @@ export function ShareMenu({
             <span className="min-w-0 flex-1">{t.editor.templates.open}</span>
           </MenuItem>
         )}
-        <MenuDivider />
+        {!viewOnly && <MenuDivider />}
         <MenuItem label={t.editor.share.copyLink} look={ROW} testId="copy-link" keepOpen onSelect={copyLink}>
           <LinkIcon size={16} aria-hidden className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1" aria-live="polite">
@@ -198,22 +183,20 @@ export function ShareMenu({
         </MenuItem>
       </Menu>
 
-      {!viewOnly && (
-        <Button
-          variant={open === 'export' ? 'accent' : 'primary'}
-          data-testid="editor-export-pill"
-          aria-expanded={open === 'export'}
-          onClick={() => {
-            opener.current = null
-            setAsked(null)
-            setOpen((was) => (was === 'export' ? null : 'export'))
-          }}
-          className="h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:hidden"
-        >
-          <DownloadSimpleIcon size={18} aria-hidden />
-          <span>{t.editor.exports.open}</span>
-        </Button>
-      )}
+      <Button
+        variant={open === 'export' ? 'accent' : 'primary'}
+        data-testid="editor-export-pill"
+        aria-expanded={open === 'export'}
+        onClick={() => {
+          opener.current = null
+          setAsked(null)
+          setOpen((was) => (was === 'export' ? null : 'export'))
+        }}
+        className="h-10 ps-3.5 pe-4.5 text-[0.8125rem] max-sm:size-[34px] max-sm:px-0"
+      >
+        <DownloadSimpleIcon size={18} aria-hidden />
+        <span className="max-sm:sr-only">{t.editor.exports.open}</span>
+      </Button>
       {open === 'export' && (
         <ExportForm
           key={asked?.key ?? 0}

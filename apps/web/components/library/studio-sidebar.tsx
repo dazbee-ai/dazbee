@@ -340,6 +340,7 @@ export function StudioSidebar({
         open={searchOpen}
         onOpenChange={setSearchOpen}
         returnFocusTo={searchButtonRef.current}
+        anchor={folded ? 'rail' : 'sidebar'}
       />
     </>
   )

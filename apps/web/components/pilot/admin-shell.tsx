@@ -4,7 +4,7 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { FOCUS_RING, PAGE_TITLE } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import type { Messages } from '@/lib/i18n/en.ts'
 
@@ -45,7 +45,7 @@ export function AdminShell({
           <DazbeeMark size={18} />
           <span>{WORDMARK}</span>
         </div>
-        <h1 className="text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em]">{t.pilotAdmin.name}</h1>
+        <h1 className={PAGE_TITLE}>{t.pilotAdmin.name}</h1>
         <nav aria-label={t.pilotAdmin.nav} className="mt-4">
           <ul className="flex flex-wrap items-center gap-1.5">
             {PAGES.map(({ page: each, href }) => (

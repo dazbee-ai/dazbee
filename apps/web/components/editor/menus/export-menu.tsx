@@ -26,6 +26,7 @@ import { useDesignAi, useShownPage } from '@/components/editor/editor-hooks.ts'
 import { ExportCheck } from '@/components/editor/menus/export-check.tsx'
 import { ExportFrameList } from '@/components/editor/menus/export-frame-list.tsx'
 import { exportGroups, firstTicks, shownOrder, type Ticked } from '@/components/editor/menus/export-ticks.ts'
+import { pageTitle } from '@/components/editor/page-title.ts'
 import { ICON_BUTTON } from '@/components/editor/styles.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { DownloadSimpleIcon, XIcon } from '@/components/ui/icons.tsx'
@@ -204,7 +205,7 @@ export function ExportForm({
             value={thisPage}
             options={pages.map(([pageId, p], i) => ({
               value: pageId,
-              label: format(t.editor.pages.numbered, { n: i + 1, name: p.name }),
+              label: pageTitle(t.editor.pages, i + 1, p.name),
             }))}
             onChange={choosePage}
             testId="export-page"

@@ -9,7 +9,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { AssetSummary, type BrandKit } from '@dazbee/schema'
 
 import { AssetPickerButton } from '@/components/assets/asset-picker-button.tsx'
-import { ImagesIcon, XIcon } from '@/components/ui/icons.tsx'
+import { Button, buttonStyles } from '@/components/ui/button.tsx'
+import { ImageIcon, ImagesIcon, UploadSimpleIcon, XIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -75,10 +76,18 @@ export function KitEditor({
   }
   const logoAsset = kit.logoAssetId ? assets.find((a) => a.id === kit.logoAssetId) : undefined
   const families = [...new Set(catalog.map((f) => f.family))]
-  const colours = <KitColours key="colours" kit={kit} change={change} binding={binding} section={section} />
+  const colours = <KitColours key="colours" kit={kit} change={change} binding={binding} section={section} wide={wide} />
 
   const fonts = (
-    <KitFonts key="fonts" kit={kit} change={change} binding={binding} section={section} families={families} />
+    <KitFonts
+      key="fonts"
+      kit={kit}
+      change={change}
+      binding={binding}
+      section={section}
+      families={families}
+      wide={wide ? { workspaceId, brandId, catalog } : undefined}
+    />
   )
 
   const textStyles = (
@@ -95,32 +104,73 @@ export function KitEditor({
     />
   )
 
-  const logo = (
+  const logoName = logoAsset?.name || (kit.logoAssetId ? t.logo : t.chooseLogo)
+  const logoTile = (
+    <div
+      className={cn(
+        'grid shrink-0 place-items-center overflow-hidden border',
+        wide
+          ? kit.logoAssetId
+            ? 'size-30 rounded-2xl border-accent bg-surface p-4'
+            : 'size-30 rounded-2xl border-dashed border-line-strong text-subtle'
+          : 'size-12 rounded-[0.75rem] border-line bg-bg/40',
+      )}
+    >
+      {kit.logoAssetId ? (
+        <img
+          src={brandPath(workspaceId, brandId, 'assets', kit.logoAssetId, 'thumbnail')}
+          alt=""
+          className="size-full object-contain"
+        />
+      ) : (
+        wide && <ImageIcon size={22} aria-hidden />
+      )}
+    </div>
+  )
+
+  const logo = wide ? (
     <section key="logo" aria-labelledby="kit-logo" className={section}>
       <h3 id="kit-logo" className={heading}>
         {t.logo}
       </h3>
-      <div className={cn('flex gap-2', wide ? 'items-end gap-3' : 'items-center')}>
-        <div
-          className={cn(
-            'grid shrink-0 place-items-center overflow-hidden border',
-            wide ? 'size-30 rounded-2xl border-line bg-surface p-3' : 'size-12 rounded-[0.75rem] border-line bg-bg/40',
-          )}
-        >
-          {kit.logoAssetId && (
-            <img
-              src={brandPath(workspaceId, brandId, 'assets', kit.logoAssetId, 'thumbnail')}
-              alt=""
-              className="size-full object-contain"
-            />
-          )}
+      <div className="flex items-center gap-5">
+        {logoTile}
+        <div className="flex min-w-0 flex-col items-start gap-2.5">
+          {kit.logoAssetId && <span className="max-w-full truncate font-mono text-label text-text">{logoName}</span>}
+          <div className="flex flex-wrap gap-2">
+            <AssetPickerButton
+              context={{ workspaceId, brandId }}
+              title={t.logo}
+              testId="kit-logo-picker"
+              showStock={false}
+              side="bottom"
+              className={cn(buttonStyles({ variant: 'secondary', size: 'md' }), !kit.logoAssetId && 'ps-3')}
+              onPick={pickLogo}
+            >
+              {!kit.logoAssetId && <UploadSimpleIcon size={14} aria-hidden />}
+              {kit.logoAssetId ? t.replaceLogo : t.chooseLogo}
+            </AssetPickerButton>
+            {kit.logoAssetId && (
+              <Button variant="ghost" size="md" onClick={() => change({ ...kit, logoAssetId: null })}>
+                {t.removeLogoShort}
+              </Button>
+            )}
+          </div>
         </div>
+      </div>
+    </section>
+  ) : (
+    <section key="logo" aria-labelledby="kit-logo" className={section}>
+      <h3 id="kit-logo" className={heading}>
+        {t.logo}
+      </h3>
+      <div className="flex items-center gap-2">
+        {logoTile}
         <AssetPickerButton
           context={{ workspaceId, brandId }}
           title={t.logo}
           testId="kit-logo-picker"
           showStock={false}
-          side={wide ? 'bottom' : undefined}
           className={cn(
             'inline-flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border border-line bg-bg px-3 text-start text-small font-medium text-text transition-colors hover:border-line-strong hover:bg-hover',
             FOCUS_RING,
@@ -128,13 +178,13 @@ export function KitEditor({
           onPick={pickLogo}
         >
           <ImagesIcon size={14} aria-hidden className="shrink-0 text-muted" />
-          <span className="min-w-0 flex-1 truncate">{logoAsset?.name || (kit.logoAssetId ? t.logo : t.noLogo)}</span>
+          <span className="min-w-0 flex-1 truncate">{logoName}</span>
         </AssetPickerButton>
         {kit.logoAssetId && (
           <button
             type="button"
-            aria-label={t.noLogo}
-            title={t.noLogo}
+            aria-label={t.removeLogo}
+            title={t.removeLogo}
             onClick={() => change({ ...kit, logoAssetId: null })}
             className={iconButton}
           >
@@ -159,7 +209,12 @@ export function KitEditor({
         maxLength={2000}
         rows={wide ? 5 : 3}
         onBlur={(e) => e.target.value !== kit.voice && change({ ...kit, voice: e.target.value })}
-        className="resize-y rounded-[0.5rem] border border-line bg-bg/40 px-2 py-1.5 text-small placeholder:text-subtle hover:border-line-strong focus:border-accent focus:outline-none"
+        className={cn(
+          'resize-y border border-line placeholder:text-subtle hover:border-line-strong focus:border-accent focus:outline-none',
+          wide
+            ? 'min-h-32 flex-1 rounded-xl bg-bg px-3.5 py-3 text-body leading-relaxed'
+            : 'rounded-[0.5rem] bg-bg/40 px-2 py-1.5 text-small',
+        )}
       />
     </section>
   )
@@ -167,7 +222,7 @@ export function KitEditor({
   // Wide: two columns of cards (Logo and Colours, Fonts and Voice), with Text styles across both.
   return wide ? (
     <div className="flex flex-col gap-3.5">
-      <div className="grid items-start gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         {logo}
         {colours}
         {fonts}

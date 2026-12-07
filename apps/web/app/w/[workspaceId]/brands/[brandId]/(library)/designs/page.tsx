@@ -208,7 +208,6 @@ export default async function DesignsPage({
                 ? format(l.noMatch.shape, { shape: l.shapes[pickedShape] })
                 : format(l.noMatch.project, { project: projectName ?? '' })
           }
-          line={l.noMatch.line}
           action={
             pickedShape && (
               <Link

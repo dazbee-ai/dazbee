@@ -19,11 +19,12 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof cookies>>)
 })
 
-/** Each set's notice as a person reads it: its text with the markup and direction marks taken out, its parts spaced. */
+/** Each set's notice as a person reads it: its text with the markup, the licence toggle's words and direction marks taken out, its parts spaced. */
 async function noticesRead() {
   const markup = renderToStaticMarkup(await NoticesPage())
   return [...markup.matchAll(/data-testid="notice"[^>]*>([\s\S]*?)<\/section>/g)].map(([, inner = '']) =>
     inner
+      .replace(/<summary[\s\S]*?<\/summary>/g, ' ')
       .replace(/<[^>]+>/g, ' ')
       .replace(/&quot;/g, '"')
       .replace(/[\u2066\u2069]/g, '')

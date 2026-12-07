@@ -128,12 +128,9 @@ export function YouPanel({
         elsewhere={workspaces.some((workspace) => !deletion.deletes.some((deleted) => deleted.id === workspace.id))}
       />
 
-      <p className="px-1 text-[0.8125rem] text-muted">
-        {s.notices}{' '}
-        <Link href="/notices" className="font-medium text-text hover:underline">
-          {s.noticesOpen}
-        </Link>
-      </p>
+      <Link href="/notices" className="self-start px-1 text-ctl-sm text-muted hover:text-text hover:underline">
+        {s.notices}
+      </Link>
     </div>
   )
 }

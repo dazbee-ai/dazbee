@@ -8,7 +8,7 @@ import { SET_NOTICES } from '@dazbee/graphics/notices'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
 import { CaretDownIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { FOCUS_RING, PAGE_TITLE } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { format } from '@/lib/i18n/index.ts'
 import { getMessages } from '@/lib/i18n/server.ts'
@@ -41,7 +41,7 @@ export default async function NoticesPage() {
           <span>{WORDMARK}</span>
         </Link>
         <header className="flex flex-col gap-2">
-          <h1 className="text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em]">{words.title}</h1>
+          <h1 className={PAGE_TITLE}>{words.title}</h1>
           <p className="max-w-[42rem] text-body text-muted">{words.line}</p>
         </header>
         <div className="mt-7 flex max-w-[47.5rem] flex-col gap-2.5">
@@ -73,14 +73,14 @@ export default async function NoticesPage() {
               <p className="col-start-1 font-mono text-caption text-muted">
                 {format(words.about, { version: leftToRight(notice.version), licence: leftToRight(notice.licence) })}
               </p>
-              <details className="group col-span-full mt-2">
+              <details className="group col-span-full mt-1.5">
                 <summary
-                  aria-label={words.toggleLicence}
                   className={cn(
-                    'inline-flex cursor-pointer list-none items-center rounded-md p-1 text-muted transition-colors hovered:bg-hover hovered:text-text [&::-webkit-details-marker]:hidden',
+                    '-ms-2 inline-flex cursor-pointer list-none items-center gap-1 rounded-md px-2 py-1 text-caption font-medium text-muted transition-colors hovered:bg-hover hovered:text-text [&::-webkit-details-marker]:hidden',
                     FOCUS_RING,
                   )}
                 >
+                  {words.licenceText}
                   <CaretDownIcon
                     size={14}
                     aria-hidden

@@ -9,12 +9,15 @@ import { useMemo, useState, useTransition } from 'react'
 import type { DesignCover, DesignSummary } from '@dazbee/schema'
 
 import { createProjectDesignAction } from '@/app/w/[workspaceId]/brands/[brandId]/actions.ts'
+import { SortMenu } from '@/components/library/pick-menu.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { Field } from '@/components/ui/field.tsx'
-import { ArrowsVerticalIcon, FolderIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
+import { FolderIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
+import { SECTION_TITLE } from '@/components/ui/looks.ts'
 import { Pill } from '@/components/ui/pill.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
+import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
@@ -83,7 +86,7 @@ export function ProjectDesignsSection({
       disabled={creating}
       data-testid="project-new-design-button"
       onClick={() => startCreate(() => createProjectDesignAction(workspaceId, brandId, projectId, t.library.untitled))}
-      className="ps-3.5 pe-3 text-ctl-sm"
+      className="ps-3.5"
     >
       <PlusIcon aria-hidden className="size-4" />
       {creating ? h.creatingDesign : h.newDesign}
@@ -94,7 +97,7 @@ export function ProjectDesignsSection({
     <>
       <section aria-labelledby="project-designs-heading" className="mt-10 flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center gap-1">
-          <h2 id="project-designs-heading" className="me-2 text-xl font-medium tracking-[-0.02em] text-text">
+          <h2 id="project-designs-heading" className={cn(SECTION_TITLE, 'me-2')}>
             {h.designs}
           </h2>
           {designs.length > 0 && (
@@ -153,16 +156,15 @@ export function ProjectDesignsSection({
               </Button>
             ))}
           {designs.length > 0 && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`${p.sort.label}: ${sort === 'recent' ? p.sort.recent : p.sort.name}`}
-              title={sort === 'recent' ? p.sort.recent : p.sort.name}
-              onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
-              className="size-11"
-            >
-              <ArrowsVerticalIcon aria-hidden className="size-4.5" />
-            </Button>
+            <SortMenu
+              label={p.sort.label}
+              picked={sort}
+              orders={[
+                { value: 'recent', label: p.sort.recent },
+                { value: 'name', label: p.sort.name },
+              ]}
+              onPick={(value) => setSort(value === 'name' ? 'name' : 'recent')}
+            />
           )}
           {newDesign && <span className="ms-1">{newDesign}</span>}
         </div>
@@ -204,7 +206,7 @@ export function ProjectDesignsSection({
       {canEdit && drafts.length > 0 && (
         <section aria-labelledby="move-drafts-heading" className="mt-10 flex flex-col gap-3.5">
           <div className="flex flex-wrap items-baseline gap-3">
-            <h2 id="move-drafts-heading" className="text-xl font-medium tracking-[-0.02em] text-text">
+            <h2 id="move-drafts-heading" className={SECTION_TITLE}>
               {p.drafts.moveTitle}
             </h2>
             <span className="text-ctl-sm text-muted">{p.drafts.moveSubtitle}</span>

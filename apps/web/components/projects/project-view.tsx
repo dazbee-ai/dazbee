@@ -21,7 +21,7 @@ import {
   TrashIcon,
   UploadSimpleIcon,
 } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { FOCUS_RING, PAGE_TITLE } from '@/components/ui/looks.ts'
 import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
 import { brandPath, projectPath, projectsPath, readJson } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -186,9 +186,7 @@ export function ProjectView({
             </Button>
           </form>
         ) : (
-          <h1 className="min-w-0 font-display text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-text [font-stretch:96%]">
-            {project.name}
-          </h1>
+          <h1 className={cn(PAGE_TITLE, 'min-w-0')}>{project.name}</h1>
         )}
         {project.archivedAt && !renaming && (
           <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-micro text-muted">

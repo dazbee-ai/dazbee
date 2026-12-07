@@ -24,9 +24,6 @@ import { UNDER_TOOL_TRAY } from './styles.ts'
 
 type Note = { owner: object; text: string } | null
 
-/** The panels laid out wider on a tablet or desktop, for their tabs and tiles. */
-const WIDE_PANELS: readonly Flyout[] = ['assets', 'brand']
-
 /** Lets the open flyout's content set the small grey note in its title row, as Layers does with its page and frame. */
 const FlyoutNote = createContext<(change: (now: Note) => Note) => void>(() => undefined)
 
@@ -121,8 +118,7 @@ export function FlyoutCard({
             phone
               ? 'absolute inset-x-3 start-3 top-auto bottom-(--above-tab-bar) z-10 flex max-h-[calc(100%-var(--above-tab-bar)-5.5rem)] w-auto flex-col overflow-hidden rounded-[1rem] surface-frost'
               : cn(
-                  'z-15 flex h-full shrink-0 flex-col gap-0.5 overflow-hidden border-e border-side-edge bg-side px-2.5 py-3.5 text-text',
-                  WIDE_PANELS.includes(flyout) ? 'w-85' : 'w-65',
+                  'z-15 flex h-full w-85 shrink-0 flex-col gap-0.5 overflow-hidden border-e border-side-edge bg-side px-2.5 py-3.5 text-text',
                 ),
             UNDER_TOOL_TRAY,
           )}

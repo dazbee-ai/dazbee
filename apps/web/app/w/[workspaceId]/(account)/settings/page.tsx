@@ -12,12 +12,14 @@ import { AloneInviteCard, InviteForm } from '@/components/settings/invite-form.t
 import { MembersPanel } from '@/components/settings/members-panel.tsx'
 import { NotificationsPanel } from '@/components/settings/notifications-panel.tsx'
 import { PendingInvites } from '@/components/settings/pending-invites.tsx'
+import { RenameWorkspace } from '@/components/settings/rename-workspace.tsx'
 import { UsagePanel } from '@/components/settings/usage-panel.tsx'
 import { YouPanel } from '@/components/settings/you-panel.tsx'
-import { ArrowLeftIcon, CheckIcon } from '@/components/ui/icons.tsx'
+import { ArrowLeftIcon } from '@/components/ui/icons.tsx'
+import { PAGE_TITLE } from '@/components/ui/looks.ts'
 import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
-import { brandWords, type Messages } from '@/lib/i18n/index.ts'
+import { brandWords } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
 import { initialsOf } from '@/lib/initials.ts'
 import { mcpAddress } from '@/lib/mcp-address.ts'
@@ -112,12 +114,7 @@ export default async function SettingsPage({
               <ArrowLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
               {t.home.back}
             </Link>
-            <h1
-              className="font-display text-[2rem] leading-[1.15] font-medium tracking-[-0.035em] text-text sm:text-[2.5rem] sm:leading-[2.875rem]"
-              style={{ fontStretch: '96%' }}
-            >
-              {t.settings.title}
-            </h1>
+            <h1 className={PAGE_TITLE}>{t.settings.title}</h1>
           </div>
 
           <div className="grid gap-8 md:grid-cols-[200px_minmax(0,1fr)] md:items-start">
@@ -170,7 +167,7 @@ export default async function SettingsPage({
                       {t.settings.workspaceName}
                     </h2>
                     {canRenameWorkspace(role) ? (
-                      <RenameForm t={t} name={workspace.name} saved={saved === 'name'} action={rename} />
+                      <RenameWorkspace name={workspace.name} saved={saved === 'name'} action={rename} />
                     ) : (
                       <p className="mt-3 text-[0.9375rem] font-medium text-text" data-testid="workspace-name">
                         {workspace.name}
@@ -257,50 +254,5 @@ export default async function SettingsPage({
         </div>
       </LibraryShell>
     </LibraryFrame>
-  )
-}
-
-function RenameForm({
-  t,
-  name,
-  saved,
-  action,
-}: {
-  t: Messages
-  name: string
-  saved: boolean
-  action: (form: FormData) => Promise<void>
-}) {
-  return (
-    <form action={action} className="mt-3.5 flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <input
-          id="workspace-name"
-          name="name"
-          required
-          maxLength={120}
-          defaultValue={name}
-          aria-label={t.settings.workspaceName}
-          autoComplete="organization"
-          className="h-11 min-w-0 flex-1 basis-56 rounded-full border border-line bg-bg px-4 text-[0.875rem] text-text outline-none hover:border-line-strong focus:border-[1.5px] focus:border-accent"
-        />
-        <button
-          type="submit"
-          className="studio-btn inline-flex h-11 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-[0.875rem] font-semibold text-on-accent hovered:bg-accent-solid-hover"
-        >
-          {t.settings.save}
-        </button>
-      </div>
-      {saved && <Saved label={t.settings.saved} />}
-    </form>
-  )
-}
-
-function Saved({ label }: { label: string }) {
-  return (
-    <span role="status" className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted">
-      <CheckIcon size={15} weight="bold" aria-hidden className="text-success" />
-      {label}
-    </span>
   )
 }

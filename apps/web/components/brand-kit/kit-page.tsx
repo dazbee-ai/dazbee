@@ -10,7 +10,7 @@ import type { StoredBrandKit } from '@dazbee/schema'
 
 import { Button } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
-import { MagnifyingGlassIcon } from '@/components/ui/icons.tsx'
+import { GlobeIcon } from '@/components/ui/icons.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
@@ -60,7 +60,7 @@ export function KitPage({
               brandId={brandId}
               trigger={
                 <Button variant="primary" className="h-10 ps-3.5">
-                  <MagnifyingGlassIcon size={16} aria-hidden />
+                  <GlobeIcon size={16} aria-hidden />
                   {t.readSite}
                 </Button>
               }

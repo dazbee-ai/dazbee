@@ -179,7 +179,6 @@ export function ProjectBrief({
               />
             ))}
         </div>
-        {refs.length === 0 && <p className="text-label text-muted">{h.refsHint}</p>}
       </section>
     </div>
   )

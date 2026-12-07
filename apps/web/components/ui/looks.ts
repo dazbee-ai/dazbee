@@ -11,6 +11,13 @@ export const TOUCH_SQUARE = 'max-sm:size-[44px]'
 /** The space between targets and fields on a phone or a touch screen, so a finger presses the one it means. */
 export const TOUCH_GAP = 'max-sm:gap-[8px] [@media(hover:none)]:gap-[8px]'
 
+/** A page's title, as every Library, project and settings page sets it: large, tight and a touch narrow. */
+export const PAGE_TITLE =
+  'font-display text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-text [font-stretch:96%] max-sm:text-[1.75rem] max-sm:leading-[2.125rem]'
+
+/** A section's title on a page (Designs, Assets, Drafts) and a dialog's title. */
+export const SECTION_TITLE = 'text-xl font-medium tracking-[-0.02em] text-text'
+
 /** The ring a focused control shows when reached by keyboard. */
 export const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent'
 

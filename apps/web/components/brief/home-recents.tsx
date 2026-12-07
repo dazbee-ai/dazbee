@@ -8,11 +8,12 @@ import { useMemo, useState } from 'react'
 
 import { type BoardSummary, type DesignCover, type DesignSummary, shapeOf } from '@dazbee/schema'
 
+import { SortMenu } from '@/components/library/pick-menu.tsx'
 import { BoardCollage } from '@/components/projects/board-collage.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { EmptyState, NoMatch } from '@/components/ui/empty-state.tsx'
 import { Field } from '@/components/ui/field.tsx'
-import { MagnifyingGlassIcon, SortListIcon, XIcon } from '@/components/ui/icons.tsx'
+import { MagnifyingGlassIcon, XIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Pill } from '@/components/ui/pill.tsx'
 import { boardPath, brandPath } from '@/lib/brand-routes.ts'
@@ -139,16 +140,15 @@ export function HomeRecents({
             <MagnifyingGlassIcon className="size-4.5" aria-hidden />
           </Button>
         )}
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={t.projects.sort.label}
-          aria-pressed={sort === 'name'}
-          className="size-11"
-          onClick={() => setSort((prev) => (prev === 'recent' ? 'name' : 'recent'))}
-        >
-          <SortListIcon className="size-4.5" aria-hidden />
-        </Button>
+        <SortMenu
+          label={t.projects.sort.label}
+          picked={sort}
+          orders={[
+            { value: 'recent', label: t.projects.sort.recent },
+            { value: 'name', label: t.projects.sort.name },
+          ]}
+          onPick={(value) => setSort(value === 'name' ? 'name' : 'recent')}
+        />
       </div>
 
       {shown.length === 0 ? (

@@ -116,7 +116,20 @@ export const BoardPicture = z
   })
 export type BoardPicture = z.infer<typeof BoardPicture>
 
-/** One sticky note on the Board. */
+/** A sticky note's text sizes, each a step of its words' size. */
+export const NOTE_SIZES = ['small', 'medium', 'large'] as const
+export const NoteSize = z.enum(NOTE_SIZES)
+export type NoteSize = z.infer<typeof NoteSize>
+
+/** The font styles a sticky note's words can take, each a family from the font catalog. */
+export const FONT_STYLES = ['simple', 'bookish', 'technical', 'scribbled'] as const
+export const FontStyle = z.enum(FONT_STYLES)
+export type FontStyle = z.infer<typeof FontStyle>
+
+/**
+ * One sticky note on the Board. Its height always fits its words: a tab writes it with any change
+ * to its words, width, size or font style.
+ */
 export const BoardNote = z.object({
   x: z.number(),
   y: z.number(),
@@ -125,6 +138,14 @@ export const BoardNote = z.object({
   order: FractionalIndex,
   text: z.string().max(4000),
   author: z.string().max(120).optional(),
+  /** Set when the author's name is hidden on the note. */
+  authorHidden: z.literal(true).optional(),
+  /** Its colour; the default note colour when left out. */
+  colour: BoardColour.optional(),
+  /** Left out, medium. */
+  size: NoteSize.optional(),
+  /** Left out, simple. */
+  fontStyle: FontStyle.optional(),
   pageId: BoardPageId.optional(),
   sectionId: BoardSectionId.optional(),
   locked: Locked,

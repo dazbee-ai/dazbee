@@ -14,29 +14,51 @@ const OUTLINE = 1.5
 /** The narrowest a picked name wraps at, in screen pixels, so it shows in full on a picture drawn small. */
 const NAME_MIN_WIDTH = 160
 
+/** A picked picture's name laid out, and where it is drawn on screen. */
+export interface PickedName {
+  name: NonNullable<ReturnType<DrawKit['text']['name']>>
+  box: Rect
+}
+
+/** The name of the one picked item when it is a picture, laid out over it on screen; null otherwise. */
+export function pickedName(kit: DrawKit, page: PageItems, picked: ReadonlySet<string>): PickedName | null {
+  const [id] = picked
+  const picture = picked.size === 1 && id !== undefined ? page.pictures.find(([pid]) => pid === id)?.[1] : undefined
+  if (!picture) return null
+  const { camera, colours, text } = kit
+  const rect = screenRect(camera, picture)
+  const name = text.name({
+    text: picture.name,
+    size: nameScreenSize(PICKED_NAME_SIZE, camera.zoom),
+    colour: hexColour(colours.accentText),
+    weight: 600,
+    width: Math.max(rect.width, NAME_MIN_WIDTH),
+    lines: 2,
+  })
+  if (!name) return null
+  const height = name.laid.height * name.scale
+  return { name, box: { x: rect.x, y: rect.y - NAME_GAP - height, width: name.laid.width * name.scale, height } }
+}
+
 /** Draws the outline of each picked item, the handles of the one picked item, and a picked picture's name. */
 export function drawPicked(
   kit: DrawKit,
   page: PageItems,
   sections: readonly BoardSectionBox[],
   picked: ReadonlySet<string>,
+  name: PickedName | null,
 ) {
   if (picked.size === 0) return
   const boxes: Rect[] = []
-  let named: { rect: Rect; name: string } | null = null
   for (const sec of sections) if (picked.has(sec.id)) boxes.push(sec.rect)
-  for (const [id, picture] of page.pictures) {
-    if (!picked.has(id)) continue
-    boxes.push(picture)
-    named = { rect: picture, name: picture.name }
-  }
+  for (const [id, picture] of page.pictures) if (picked.has(id)) boxes.push(picture)
   for (const [id, note] of page.notes) if (picked.has(id)) boxes.push(note)
 
   const screens = boxes.map((rect) => screenRect(kit.camera, rect))
   for (const rect of screens) strokeRound(kit, rect, 2, kit.colours.accent, OUTLINE)
   const [only] = screens
   if (screens.length === 1 && only) drawHandles(kit, only)
-  if (named && boxes.length === 1) drawPickedName(kit, screenRect(kit.camera, named.rect), named.name)
+  if (name) drawPickedName(kit, name)
 }
 
 function drawHandles(kit: DrawKit, rect: Rect) {
@@ -52,19 +74,10 @@ function drawHandles(kit: DrawKit, rect: Rect) {
     }
 }
 
-function drawPickedName(kit: DrawKit, rect: Rect, title: string) {
-  const { c, camera, colours, text } = kit
-  const name = text.name({
-    text: title,
-    size: nameScreenSize(PICKED_NAME_SIZE, camera.zoom),
-    colour: hexColour(colours.accentText),
-    weight: 600,
-    width: Math.max(rect.width, NAME_MIN_WIDTH),
-    lines: 2,
-  })
-  if (!name) return
+function drawPickedName(kit: DrawKit, { name, box }: PickedName) {
+  const { c, text } = kit
   c.save()
-  c.translate(rect.x, rect.y - NAME_GAP - name.laid.height * name.scale)
+  c.translate(box.x, box.y)
   c.scale(name.scale, name.scale)
   text.draw(c, name.laid, 0, 0)
   c.restore()

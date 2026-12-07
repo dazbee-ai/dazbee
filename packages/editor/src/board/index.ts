@@ -13,6 +13,8 @@ export {
 export { type BoardAlign, buildAlignChanges, buildDistributeChanges, buildLockChanges } from './board-arrange.ts'
 export { boardClipboardOf, boardClipboardText, buildCutChanges, buildPasteChanges } from './board-clipboard.ts'
 export { pictureAsPng } from './board-png.ts'
+export { buildNoteChanges, type NotePatch } from './board-notes.ts'
+export { buildFitSectionChanges, buildTidyChanges } from './board-tidy.ts'
 export {
   buildCopyChanges,
   buildMoveChanges,

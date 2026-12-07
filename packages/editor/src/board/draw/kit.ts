@@ -1,6 +1,6 @@
 // What every part of the board painter draws with: the canvas, its paints, the theme's colours and the text cache.
 import type { Canvas, CanvasKit, Color, Paint } from '@dazbee/canvaskit'
-import type { Rect } from '@dazbee/schema'
+import type { BoardColour, Rect } from '@dazbee/schema'
 
 import type { Camera } from '../../canvas/camera.ts'
 import type { BoardText } from '../board-text.ts'
@@ -16,9 +16,9 @@ export interface BoardColours {
   bg: Color
   text: Color
   muted: Color
-  noteFill: Color
-  noteLine: Color
   connector: Color
+  /** The Board's six colours, which sticky notes are drawn in and sections faintly. */
+  board: Record<BoardColour, Color>
 }
 
 export interface DrawKit {

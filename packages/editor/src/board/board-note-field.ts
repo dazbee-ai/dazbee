@@ -304,9 +304,9 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
   function laidOut(): { laid: TextLayout; x: number; y: number } | null {
     const note = session && deps.note(session.noteId)
     if (!session || !note) return null
-    const laid = deps.layout(noteWords({ text: session.text, width: note.width }, PLACES_COLOUR))
+    const laid = deps.layout(noteWords({ ...note, text: session.text }, PLACES_COLOUR))
     if (!laid) return null
-    const { padding } = noteInk(note.width)
+    const { padding } = noteInk(note)
     return { laid, x: note.x + padding, y: note.y + padding + laid.dy }
   }
 

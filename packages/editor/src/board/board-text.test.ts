@@ -5,7 +5,7 @@ import { loadFontFiles } from '@dazbee/fonts/node'
 import { resourceCache } from '@dazbee/renderer'
 import { loadCanvasKit } from '@dazbee/renderer/node'
 
-import { boardText, hexColour, NAME_STEP, noteInk, noteWords } from './board-text.ts'
+import { boardText, hexColour, NAME_STEP, noteFitHeight, noteInk, noteWords } from './board-text.ts'
 
 const ck = await loadCanvasKit()
 const fonts = resourceCache(ck).resources({
@@ -23,8 +23,10 @@ function lineCount(laid: { blocks: { paragraph: { getShapedLines(): unknown[] } 
 
 describe('noteInk', () => {
   it("keeps a note's words in step with its width, so a note made zoomed out reads as one made zoomed in", () => {
-    expect(noteInk(220)).toEqual({ fontSize: 12.5, padding: 12 })
-    expect(noteInk(880)).toEqual({ fontSize: 50, padding: 48 })
+    expect(noteInk({ width: 220 })).toEqual({ fontSize: 12.5, padding: 12 })
+    expect(noteInk({ width: 880 })).toEqual({ fontSize: 50, padding: 48 })
+    expect(noteInk({ width: 220, size: 'large' }).fontSize).toBeCloseTo(17.5)
+    expect(noteInk({ width: 220, size: 'small' })).toEqual({ fontSize: 10, padding: 12 })
   })
 })
 
@@ -35,7 +37,20 @@ describe('noteWords', () => {
       size: 25,
       colour: INK,
       width: 440 - 48,
+      family: 'Instrument Sans',
     })
+    expect(noteWords({ text: 'Hi', width: 220, fontStyle: 'scribbled' }, INK).family).toBe('Caveat')
+  })
+})
+
+describe('noteFitHeight', () => {
+  it('fits the words and the shown author inside the inset, never shorter than a new note', () => {
+    expect(noteFitHeight({ width: 220 }, 10)).toBe(124)
+    expect(noteFitHeight({ width: 220 }, 300)).toBe(12 * 2 + 300)
+    expect(noteFitHeight({ width: 220, author: 'Ravi' }, 300)).toBe(Math.ceil(12 * 2 + 300 + 10 * 1.3 + 12))
+    expect(noteFitHeight({ width: 220, author: 'Ravi', authorHidden: true }, 300)).toBe(12 * 2 + 300)
+    // Never past the tallest note the schema stores, so a long note's words are never refused.
+    expect(noteFitHeight({ width: 220 }, 5000)).toBe(2048)
   })
 })
 

@@ -181,6 +181,15 @@ describe('createBoardCommands', () => {
     expect(commands.run('lock')).toBe(true)
     expect(state.content.sections.s1?.locked).toBe(true)
   })
+
+  it('tidies up the picked items in one change set', () => {
+    const { state, commands } = setUp()
+    state.selected = ['s1', 'n']
+    expect(commands.run('tidyUp')).toBe(true)
+    // Two items: two columns from the top-left of the box around them, 24 apart.
+    expect([state.content.notes.n?.x, state.content.notes.n?.y]).toEqual([600 + 24, 0])
+    expect(state.content.notes.m).toMatchObject({ x: 40, y: 80 })
+  })
 })
 
 describe('notTheBoards', () => {

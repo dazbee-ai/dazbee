@@ -22,6 +22,7 @@ import {
   buildMoveChanges,
   buildPasteChanges,
   buildStackChanges,
+  buildTidyChanges,
   itemsOnPage,
   materializePagesChanges,
   pictureAsPng,
@@ -307,6 +308,8 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
         return send(buildStackChanges(content, selected, action === 'bringToFront' ? 'front' : 'back'))
       case 'lock':
         return send(buildLockChanges(content, selected))
+      case 'tidyUp':
+        return send(buildTidyChanges(content, selected))
       case 'distributeHorizontal':
       case 'distributeVertical':
         return send(

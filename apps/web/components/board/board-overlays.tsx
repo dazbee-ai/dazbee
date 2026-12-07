@@ -1,21 +1,49 @@
 'use client'
 
 // The Board's panels that stay HTML over the canvas: a section's name field while it is renamed, the
-// open comment's thread card, and the selection's action bar.
-import { useState } from 'react'
+// open comment's thread card, and the settings bar of what is picked.
+import { type BoardAction, itemsOnPage, type NotePatch, sectionBoxes, sectionNameBox } from '@dazbee/editor/board'
+import { type Camera, toScreen } from '@dazbee/editor/camera'
+import {
+  type BoardColour,
+  type BoardContent,
+  type BoardPageId,
+  type BoardSection,
+  boxAround,
+  orderedBoardPages,
+  type Rect,
+} from '@dazbee/schema'
 
-import { itemsOnPage, sectionBoxes, sectionNameBox } from '@dazbee/editor/board'
-import { type BoardContent, type BoardPageId, orderedBoardPages, type Rect } from '@dazbee/schema'
-
-import { CopyIcon, FilesIcon, FrameCornersIcon, StackIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
-import { Menu, MenuItem } from '@/components/ui/menu.tsx'
+import { PictureSettings } from '@/components/board/settings/picture-settings.tsx'
+import { SectionSettings } from '@/components/board/settings/section-settings.tsx'
+import { SettingsBar } from '@/components/board/settings/settings-bar.tsx'
+import { SeveralPickedSettings } from '@/components/board/settings/several-picked-settings.tsx'
+import { StickySettings } from '@/components/board/settings/sticky-settings.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
-import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
-import { counted, format } from '@/lib/i18n/index.ts'
+import { useMessages } from '@/lib/i18n/client.tsx'
 
 import { BoardCommentsOverlay } from './board-comments-overlay.tsx'
-import { TakeActionBar } from './take-action-bar.tsx'
 import { type BoardCameraStore, useBoardCamera } from './use-board-camera.ts'
+
+/** The room a picked picture's name takes above it on screen, which its bar keeps clear of: two lines at most. */
+const PICTURE_NAME_ROOM = 40
+
+/** Screen pixels a section's name takes above its box at `camera`. */
+function sectionNameLift(section: BoardSection, camera: Camera): number {
+  return toScreen(camera, { x: section.x, y: section.y }).y - sectionNameBox(section, camera).y
+}
+
+/** The room a picked picture's name takes above it. */
+function pictureNameLift(): number {
+  return PICTURE_NAME_ROOM
+}
+
+/** How many pictures and notes section `sectionId` holds. */
+function heldCount(content: BoardContent, sectionId: string): number {
+  return [...Object.values(content.pictures), ...Object.values(content.notes)].filter(
+    (item) => item.sectionId === sectionId,
+  ).length
+}
 
 export function BoardOverlays({
   workspaceId,
@@ -44,6 +72,11 @@ export function BoardOverlays({
   onOpenResize,
   onMakeEditable,
   onSelectVersion,
+  dragging,
+  run,
+  onSectionColour,
+  onFitSection,
+  onNoteSettings,
 }: {
   workspaceId: string
   brandId: string
@@ -71,30 +104,40 @@ export function BoardOverlays({
   onOpenResize: (takeId: string) => void
   onMakeEditable: (takeIds: string[]) => void
   onSelectVersion: (takeId: string, assetId: string) => void
+  /** Whether picked items are being dragged, which hides the bar until they land. */
+  dragging: boolean
+  run: (action: BoardAction) => void
+  onSectionColour: (sectionId: string, colour: BoardColour) => void
+  onFitSection: (sectionId: string) => void
+  onNoteSettings: (noteId: string, patch: NotePatch) => void
 }) {
   const t = useMessages()
-  const locale = useLocale()
   const b = t.board
-  const [moveMenuOpen, setMoveMenuOpen] = useState(false)
 
   const page = itemsOnPage(content, activePageId)
   const pages = orderedBoardPages(content)
   const otherPages = pages.filter((p) => p.id !== activePageId)
   const renamingBox = canEdit && renamingSectionId ? sectionBoxes(page).find((s) => s.id === renamingSectionId) : null
 
-  const singleTakeId =
-    selectedIds.length === 1 && selectedIds[0] && content.pictures[selectedIds[0]] ? selectedIds[0] : null
-  const singleTake = singleTakeId ? content.pictures[singleTakeId] : null
-  const selectedReadyTakeIds = selectedIds.filter((id) => {
-    const picture = content.pictures[id]
-    return Boolean(picture?.assetId && (picture.ai?.state ?? 'ready') === 'ready')
+  const only = selectedIds.length === 1 ? selectedIds[0] : undefined
+  const onlyPictureRecord = only ? content.pictures[only] : undefined
+  const onlyPicture = only && onlyPictureRecord ? { id: only, picture: onlyPictureRecord } : null
+  const onlySectionRecord = only ? content.sections[only] : undefined
+  const onlySection = only && onlySectionRecord ? { id: only, section: onlySectionRecord } : null
+  const onlyNoteRecord = only ? content.notes[only] : undefined
+  const onlyNote = only && onlyNoteRecord ? { id: only, note: onlyNoteRecord } : null
+  const picked = selectedIds.flatMap((id) => {
+    const item = content.sections[id] ?? content.pictures[id] ?? content.notes[id]
+    return item ? [item] : []
   })
-  const firstReadyTakeId = selectedReadyTakeIds[0] ?? null
-  const onlySectionPicked = selectedIds.length === 1 && Boolean(selectedIds[0] && content.sections[selectedIds[0]])
-  const hasMovableSelection = selectedIds.some((id) =>
-    Boolean(content.pictures[id] || content.notes[id] || content.sections[id]),
-  )
-
+  const pickedBox = boxAround(picked)
+  const allLocked = picked.length > 0 && picked.every((item) => item.locked === true)
+  const hasMovableSelection = picked.length > 0
+  const readyTakeIds = selectedIds.filter((id) => {
+    const picture = content.pictures[id]
+    return Boolean(picture?.ai && picture.assetId && picture.ai.state === 'ready')
+  })
+  const allReadyTakes = selectedIds.length > 1 && readyTakeIds.length === selectedIds.length
   return (
     <div dir="ltr" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       {/* A section's name field while it is renamed, over its name on the canvas */}
@@ -125,125 +168,73 @@ export function BoardOverlays({
         onDeleteComment={onDeleteComment}
       />
 
-      {/* Floating action bar: TakeActionBar for a single selected Take, else multi/item selection bar */}
-      {canEdit && singleTake && singleTakeId ? (
-        <TakeActionBar
-          workspaceId={workspaceId}
-          brandId={brandId}
-          takeId={singleTakeId}
-          take={singleTake}
-          otherPages={otherPages}
-          busy={aiBusy}
-          onMoreLikeThis={onMoreLikeThis}
-          onOpenRefine={onOpenRefine}
-          onOpenResize={onOpenResize}
-          onMakeEditable={onMakeEditable}
-          onSelectVersion={onSelectVersion}
-          onToggleStar={onToggleStar}
-          onGroupInSection={onGroupInSection}
-          onMoveToPage={onMoveSelectionToPage}
-          onDelete={onDeleteSelection}
-        />
-      ) : (
-        canEdit &&
-        selectedIds.length > 0 &&
-        !onlySectionPicked && (
-          <div
-            dir="auto"
-            data-testid="board-selection-bar"
-            onPointerDown={(event) => event.stopPropagation()}
-            className="pointer-events-auto absolute bottom-16 start-1/2 z-20 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-full border border-line-strong bg-bg p-1 lg:bottom-5"
-          >
-            <span className="inline-flex h-8 items-center px-2.5 text-[0.78125rem] font-semibold whitespace-nowrap text-text tabular-nums">
-              {selectedReadyTakeIds.length > 0 && selectedReadyTakeIds.length === selectedIds.length
-                ? counted(locale, b.makeEditable.multiCount, selectedReadyTakeIds.length)
-                : format(b.selection.count, { n: selectedIds.length })}
-            </span>
-
-            <span aria-hidden className="mx-0.75 h-4.5 w-px bg-line" />
-
-            {selectedReadyTakeIds.length > 0 && (
-              <button
-                type="button"
-                disabled={aiBusy}
-                data-testid="selection-make-editable"
-                onClick={() => onMakeEditable(selectedReadyTakeIds)}
-                className="studio-btn inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-text ps-2.5 pe-3 text-[0.78125rem] font-semibold whitespace-nowrap text-bg disabled:opacity-50"
-              >
-                <StackIcon size={14} aria-hidden />
-                <span>{b.ai.makeEditable}</span>
-              </button>
-            )}
-
-            {firstReadyTakeId && (
-              <button
-                type="button"
-                disabled={aiBusy}
-                onClick={() => onMoreLikeThis(firstReadyTakeId)}
-                className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-text disabled:opacity-50"
-              >
-                <CopyIcon size={14} aria-hidden />
-                <span>{b.ai.moreLikeThis}</span>
-              </button>
-            )}
-
-            {hasMovableSelection && (
-              <button
-                type="button"
-                onClick={onGroupInSection}
-                className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-text"
-              >
-                <FrameCornersIcon size={14} aria-hidden className="text-muted" />
-                <span>{b.selection.groupSection}</span>
-              </button>
-            )}
-
-            {hasMovableSelection && otherPages.length > 0 && (
-              <Menu
-                open={moveMenuOpen}
-                onOpenChange={setMoveMenuOpen}
-                label={b.selection.moveToPage}
-                place={{ side: 'top', align: 'center', sideOffset: 8 }}
-                trigger={
-                  <button
-                    type="button"
-                    data-testid="board-move-to-page"
-                    className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-text"
-                  >
-                    <FilesIcon size={14} aria-hidden className="text-muted" />
-                    <span>{b.selection.moveToPage}</span>
-                  </button>
-                }
-              >
-                {otherPages.map((target) => (
-                  <MenuItem
-                    key={target.id}
-                    label={target.page.name}
-                    onSelect={() => onMoveSelectionToPage(target.id)}
-                  />
-                ))}
-              </Menu>
-            )}
-
-            <button
-              type="button"
-              onClick={onDeleteSelection}
-              className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-danger"
-            >
-              <TrashIcon size={14} aria-hidden />
-              <span>{b.selection.delete}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectIds([])}
-              className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.25 rounded-full px-2.5 text-[0.78125rem] font-medium whitespace-nowrap text-muted"
-            >
-              <XIcon size={13} aria-hidden />
-              <span>{b.makeEditable.clear}</span>
-            </button>
-          </div>
-        )
+      {/* The settings bar of the picked item, or the several-picked bar */}
+      {canEdit && pickedBox && !dragging && (
+        <SettingsBar
+          key={selectedIds.join(' ')}
+          cameraStore={cameraStore}
+          box={pickedBox}
+          below={onlyNote !== null}
+          lift={
+            onlySection
+              ? (camera) => sectionNameLift(onlySection.section, camera)
+              : onlyPicture
+                ? pictureNameLift
+                : undefined
+          }
+          label={b.settings.label}
+          testId={
+            onlySection
+              ? 'section-settings'
+              : onlyPicture
+                ? 'picture-settings'
+                : onlyNote
+                  ? 'sticky-settings'
+                  : 'several-picked-settings'
+          }
+        >
+          {onlyPicture ? (
+            <PictureSettings
+              workspaceId={workspaceId}
+              brandId={brandId}
+              takeId={onlyPicture.id}
+              take={onlyPicture.picture}
+              otherPages={otherPages}
+              busy={aiBusy}
+              onMoreLikeThis={onMoreLikeThis}
+              onOpenRefine={onOpenRefine}
+              onOpenResize={onOpenResize}
+              onMakeEditable={onMakeEditable}
+              onSelectVersion={onSelectVersion}
+              onToggleStar={onToggleStar}
+              onGroupInSection={onGroupInSection}
+              onMoveToPage={onMoveSelectionToPage}
+              onDelete={onDeleteSelection}
+            />
+          ) : onlyNote ? (
+            <StickySettings note={onlyNote.note} onChange={(patch) => onNoteSettings(onlyNote.id, patch)} run={run} />
+          ) : onlySection ? (
+            <SectionSettings
+              section={onlySection.section}
+              heldCount={heldCount(content, onlySection.id)}
+              onColour={(colour) => onSectionColour(onlySection.id, colour)}
+              onFit={() => onFitSection(onlySection.id)}
+              onRename={() => onRenamingSection(onlySection.id)}
+              run={run}
+            />
+          ) : (
+            <SeveralPickedSettings
+              count={selectedIds.length}
+              allLocked={allLocked}
+              canGroup={hasMovableSelection}
+              onGroupInSection={onGroupInSection}
+              onClear={() => onSelectIds([])}
+              onMakeEditable={allReadyTakes ? () => onMakeEditable(readyTakeIds) : undefined}
+              makeEditableBusy={aiBusy}
+              run={run}
+            />
+          )}
+        </SettingsBar>
       )}
     </div>
   )

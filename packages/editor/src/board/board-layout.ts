@@ -49,7 +49,7 @@ export interface PageItems {
   comments: [string, BoardComment][]
 }
 
-export const DEFAULT_NOTE_SIZE = { width: 220, height: 180 }
+export const DEFAULT_NOTE_SIZE = { width: 220, height: 124 }
 /** A new empty section's size on screen at the zoom it is made at, in pixels. */
 export const DEFAULT_SECTION_SIZE = { width: 640, height: 440 }
 /** A section's name, above it. */

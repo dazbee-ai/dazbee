@@ -47,8 +47,13 @@
   --ruler-bg: rgb(14 16 15 / 0.6);
   --highlight-cell: rgb(77 107 255 / 0.28);
   /* A sticky note on the Board: the highlight-cell blue laid solid over the page, and its edge. Solid because the Board's canvas reads it. */
-  --note-fill: #202a52;
-  --note-line: #3a467a;
+  /* The Board's six colours: sticky notes solid, sections faint. Solid because the Board's canvas reads them. */
+  --board-yellow: #5b5122;
+  --board-pink: #5c3140;
+  --board-green: #244a31;
+  --board-blue: #24375c;
+  --board-purple: #3b2f5e;
+  --board-grey: #383c3a;
   /* A field: solid on a page; on glass the frost makes it a well (globals.css, surface-frost). */
   --field: var(--surface);
   --field-line: var(--line);
@@ -177,8 +182,12 @@
   --city-screen: #1b1e1c;
   --ruler-bg: rgb(255 255 255 / 0.55);
   --highlight-cell: #d3dbff;
-  --note-fill: #d3dbff;
-  --note-line: #b7c2ff;
+  --board-yellow: #ffefa3;
+  --board-pink: #ffd3de;
+  --board-green: #cdefd4;
+  --board-blue: #d2e1ff;
+  --board-purple: #e3d7ff;
+  --board-grey: #e6e9e7;
   --field: var(--surface);
   --field-line: var(--line);
   --swatch-ring: #c3c8c5;

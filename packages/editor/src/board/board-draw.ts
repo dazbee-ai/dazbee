@@ -18,7 +18,7 @@ import { drawCursors } from './draw/cursors.ts'
 import { dotGridPainter } from './draw/dot-grid.ts'
 import type { BoardColours, DrawKit } from './draw/kit.ts'
 import { drawNote } from './draw/notes.ts'
-import { drawPicked, drawSnapLines } from './draw/picked.ts'
+import { drawPicked, drawSnapLines, pickedName } from './draw/picked.ts'
 import { drawPicture } from './draw/pictures.ts'
 import { drawPins } from './draw/pins.ts'
 import { drawSectionNames, drawSections } from './draw/sections.ts'
@@ -67,6 +67,15 @@ export interface BoardPaintInput {
   typing: NoteTyping | null
 }
 
+/** What the board shows before it is told: no one else, no progress, nothing open, no words. */
+export const NOTHING_SHOWN: BoardShown = {
+  presences: [],
+  arrivals: new Map(),
+  retryingTakeId: null,
+  openCommentId: null,
+  canEdit: false,
+  words: { waiting: '', failed: '', tryAgain: '', retrying: '', openDesign: '', newNote: '', version: String },
+}
 const MAX_CACHED_IMAGES = 160
 /** The most a take's stack card and an outline reach past a picture, in screen pixels. */
 const STACK_ROOM = 8
@@ -252,8 +261,9 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       retryingTakeId: shown.retryingTakeId,
       canEdit: shown.canEdit,
     })
-    drawSectionNames(kit, sections, selectedIds)
-    drawPicked(kit, page, sections, selectedIds)
+    const named = pickedName(kit, page, selectedIds)
+    drawSectionNames(kit, sections, selectedIds, named?.box ?? null)
+    drawPicked(kit, page, sections, selectedIds, named)
 
     if (gesture.kind === 'marquee') {
       const a = toScreen(camera, gesture.startWorld)
@@ -290,9 +300,15 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       bg: themeColour('--bg', dark ? '#0e100f' : '#ffffff'),
       text: themeColour('--text', dark ? '#ecefed' : '#1b1e1c'),
       muted: themeColour('--text-muted', dark ? '#8f9792' : '#636a66'),
-      noteFill: themeColour('--note-fill', dark ? '#202a52' : '#d3dbff'),
-      noteLine: themeColour('--note-line', dark ? '#3a467a' : '#b7c2ff'),
       connector: themeColour('--stage-connector', dark ? '#6f7787' : '#959dad'),
+      board: {
+        yellow: themeColour('--board-yellow', dark ? '#5b5122' : '#ffefa3'),
+        pink: themeColour('--board-pink', dark ? '#5c3140' : '#ffd3de'),
+        green: themeColour('--board-green', dark ? '#244a31' : '#cdefd4'),
+        blue: themeColour('--board-blue', dark ? '#24375c' : '#d2e1ff'),
+        purple: themeColour('--board-purple', dark ? '#3b2f5e' : '#e3d7ff'),
+        grey: themeColour('--board-grey', dark ? '#383c3a' : '#e6e9e7'),
+      },
     }
   }
 

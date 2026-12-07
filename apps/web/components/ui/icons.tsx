@@ -76,6 +76,7 @@ import {
   FrameToolSolid,
   Globe,
   Group,
+  Hashtag,
   Home,
   InfoCircle,
   InfoCircleSolid,
@@ -246,6 +247,7 @@ export const FrameCornersIcon = make(FrameTool, FrameToolSolid)
 export const GearSixIcon = make(Settings)
 export const GlobeIcon = make(Globe)
 export const HandIcon = make(DragHandGesture)
+export const HashIcon = make(Hashtag)
 export const HouseIcon = make(Home)
 export const ImageIcon = make(MediaImage)
 export const ImageSquareIcon = make(MediaImage)

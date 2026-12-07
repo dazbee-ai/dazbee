@@ -1,8 +1,8 @@
 'use client'
 
-// Floating action bar below a selected Take on the Board (`mocks/04-board` & `mocks/06-resize`):
-// `More like this`, `Refine`, `Resize`, `Make editable`, `vN of M` version dropdown, and `⋯`
-// overflow menu (`Star`, `Download`, `Group in section`, `Move to page`, `Delete`).
+// A picked picture's settings: for a ready AI picture More like this, Refine, Resize, Make editable
+// and its versions; for every picture More, with Star, Download, Group in section, Move to page and
+// Delete.
 import * as Popover from '@radix-ui/react-popover'
 import { useState } from 'react'
 
@@ -28,7 +28,7 @@ import { brandPath } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
-export function TakeActionBar({
+export function PictureSettings({
   workspaceId,
   brandId,
   takeId,
@@ -73,12 +73,7 @@ export function TakeActionBar({
   const shownVersionNum = activeVersionIdx >= 0 ? activeVersionIdx + 1 : versions.length
 
   return (
-    <div
-      dir="auto"
-      data-testid="board-take-action-bar"
-      onPointerDown={(event) => event.stopPropagation()}
-      className="pointer-events-auto absolute bottom-16 start-1/2 z-20 flex max-w-[calc(100%-32px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-full border border-line-strong bg-bg p-0.75 lg:bottom-5"
-    >
+    <>
       {hasPicture && (
         <>
           <button
@@ -144,7 +139,7 @@ export function TakeActionBar({
             </Popover.Trigger>
             <Popover.Portal>
               <Popover.Content
-                side="top"
+                side="bottom"
                 align="center"
                 sideOffset={8}
                 className="pop-in z-40 max-h-72 w-64 overflow-y-auto rounded-[0.875rem] border border-line-strong bg-bg p-1.5 outline-none"
@@ -191,7 +186,7 @@ export function TakeActionBar({
         open={moreOpen}
         onOpenChange={setMoreOpen}
         label={a.moreActions}
-        place={{ side: 'top', align: 'end', sideOffset: 8 }}
+        place={{ side: 'bottom', align: 'end', sideOffset: 8 }}
         trigger={
           <button
             type="button"
@@ -261,6 +256,6 @@ export function TakeActionBar({
           </span>
         </MenuItem>
       </Menu>
-    </div>
+    </>
   )
 }

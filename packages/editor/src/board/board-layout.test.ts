@@ -266,7 +266,7 @@ describe('sectionNameAt', () => {
 describe('noteSizeAt', () => {
   it('makes a note that shows at the default size on screen at the zoom it is made at', () => {
     expect(noteSizeAt(1)).toEqual(DEFAULT_NOTE_SIZE)
-    expect(noteSizeAt(0.25)).toEqual({ width: 880, height: 720 })
+    expect(noteSizeAt(0.25)).toEqual({ width: 880, height: 496 })
   })
 
   it('never makes a note larger than the schema keeps', () => {

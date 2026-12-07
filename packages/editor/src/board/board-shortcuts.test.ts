@@ -98,4 +98,11 @@ describe('boardShortcutsList', () => {
     expect(viewing.every((action) => boardViewAction(action))).toBe(true)
     expect(viewing).toContain('shortcuts')
   })
+
+  it('answers Tidy up by its own key, under Align, and not in a tab with view access', () => {
+    expect(boardShortcutFor(press('Mod+Alt+T'))).toBe('tidyUp')
+    const align = boardShortcutsList().find(({ group }) => group === 'align')
+    expect(align?.rows.map((row) => row.action)).toContain('tidyUp')
+    expect(boardViewAction('tidyUp')).toBe(false)
+  })
 })

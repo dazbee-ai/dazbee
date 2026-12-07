@@ -72,6 +72,14 @@ _Avoid_: Tile, card, candidate, frame (a frame lives in an editable design)
 A titled box on a board page with a size and colour of its own. A picture or sticky note is in it when its middle is inside the box as it is dropped or made; dragging the section carries what it holds, and an AI round started while it is picked lands in it, growing it to fit.
 _Avoid_: Group, frame, Section (that is the design one)
 
+**Settings bar**:
+The one floating bar above the picked board item (below it when above would leave the screen), at a fixed size on screen, holding only that item's settings. With several items picked it is the several-picked bar: how many, Align, Tidy up, Group in section, lock, delete and Clear.
+_Avoid_: Selection bar, toolbar (for this bar), action bar
+
+**Tidy up**:
+Putting the picked board items, or what a section picked alone holds, in a grid in reading order with even 24 px gaps, sizes kept, as one undo step.
+_Avoid_: Auto-arrange, auto-layout
+
 **Draft**:
 A board or design that does not belong to any project (`projectId` is null). It shows in Recents and Drafts and can be moved into a project at any time.
 _Avoid_: Scratchpad, orphan, unfiled

@@ -97,6 +97,27 @@ export function buildDistributeChanges(
 }
 
 /**
+ * One change set making each move in turn, sections first, each worked out over the board as the
+ * moves before it left it: an item lands in a section where that section now is, items joining
+ * sections get orders of their own, and a section grows to hold every item that lands in it.
+ */
+export function movedInTurn(
+  content: BoardContent,
+  moves: readonly { id: string; dx: number; dy: number }[],
+): BoardChange[] {
+  const ordered = [...moves].sort((a, b) => Number(!content.sections[a.id]) - Number(!content.sections[b.id]))
+  const state = BoardState.fromRecords(content)
+  const changes: BoardChange[] = []
+  for (const { id, dx, dy } of ordered) {
+    const made = buildMoveChanges(state.toContent(), [id], dx, dy)
+    if (made.length === 0) continue
+    state.apply(made, 'lenient')
+    changes.push(...made)
+  }
+  return changes
+}
+
+/**
  * The picked pictures, notes and sections that move on their own, each with its box and whether it
  * is locked: not one inside a picked section.
  */
@@ -109,22 +130,4 @@ function arranged(content: BoardContent, selectedIds: readonly string[]): Arrang
     if (!item || (item.sectionId !== undefined && picked.has(item.sectionId))) return []
     return [{ id, rect: item, locked: item.locked === true }]
   })
-}
-
-/**
- * One change set making each move in turn, sections first, each worked out over the board as the
- * moves before it left it: an item lands in a section where that section now is, items joining
- * sections get orders of their own, and a section grows to hold every item that lands in it.
- */
-function movedInTurn(content: BoardContent, moves: readonly { id: string; dx: number; dy: number }[]): BoardChange[] {
-  const ordered = [...moves].sort((a, b) => Number(!content.sections[a.id]) - Number(!content.sections[b.id]))
-  const state = BoardState.fromRecords(content)
-  const changes: BoardChange[] = []
-  for (const { id, dx, dy } of ordered) {
-    const made = buildMoveChanges(state.toContent(), [id], dx, dy)
-    if (made.length === 0) continue
-    state.apply(made, 'lenient')
-    changes.push(...made)
-  }
-  return changes
 }

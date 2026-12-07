@@ -4,6 +4,7 @@
 // snapshots for the panels that stay HTML.
 import {
   type BoardContent,
+  type BoardNote,
   type BoardPageId,
   defaultBoardPageId,
   orderedBoardPages,
@@ -16,12 +17,13 @@ import type { FontSources } from '../font-loads.ts'
 import { isStageField } from '../gestures/dom-input.ts'
 import { editorStageField } from '../gestures/stage-field.ts'
 import { loadCanvasKit } from '../vendor.ts'
-import { type BoardShown, createBoardPainter } from './board-draw.ts'
+import { type BoardShown, createBoardPainter, NOTHING_SHOWN } from './board-draw.ts'
 import { boardFonts } from './board-fonts.ts'
 import { createBoardGestures, type GestureMode, type ResizablePart } from './board-gestures.ts'
 import { type BoardTool, boardWorldBounds, idsOnBoard, itemsOnPage, sectionBoxes } from './board-layout.ts'
 import { movableTargets } from './board-moves.ts'
 import { type BoardNoteField, boardNoteField } from './board-note-field.ts'
+import { noteFitHeight, noteWords } from './board-text.ts'
 
 export interface BoardEngineSnapshot {
   pageId: BoardPageId
@@ -82,6 +84,8 @@ export interface BoardEngine {
   fitPage(): void
   fitSection(sectionId: string): void
   fitRect(rect: Rect): void
+  /** The height `note` fits its words in, laid out in the Board's fonts; null while they load. */
+  noteFit(note: BoardNote): number | null
   zoomIn(): void
   zoomOut(): void
   zoomTo(zoom: number): void
@@ -98,14 +102,6 @@ export interface BoardEngine {
 }
 
 const DEFAULT_INSETS: Insets = { top: 80, right: 48, bottom: 112, left: 96 }
-const NOTHING_SHOWN: BoardShown = {
-  presences: [],
-  arrivals: new Map(),
-  retryingTakeId: null,
-  openCommentId: null,
-  canEdit: false,
-  words: { waiting: '', failed: '', tryAgain: '', retrying: '', openDesign: '', newNote: '', version: String },
-}
 
 export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   const { canvas } = options
@@ -493,6 +489,11 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     fitPage,
     fitSection,
     fitRect,
+    noteFit(note: BoardNote): number | null {
+      const words = noteWords(note, '#000000FF')
+      const laid = fonts?.has(words.family ?? '') ? painter?.layout(words) : null
+      return laid ? noteFitHeight(note, laid.height) : null
+    },
 
     zoomIn() {
       const next = zoomStep(camera.zoom, 'in')

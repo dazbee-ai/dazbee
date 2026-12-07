@@ -17,6 +17,7 @@ export const BOARD_SHORTCUTS = [
   { action: 'toolSection', keys: ['Shift+S'], group: 'tools' },
   { action: 'toolConnector', keys: ['X'], group: 'tools' },
   { action: 'toolComment', keys: ['C'], group: 'tools' },
+  { action: 'tidyUp', keys: ['Mod+Alt+T'], group: 'align' },
 ] as const satisfies readonly { action: string; keys: readonly string[]; group: ShortcutGroup }[]
 
 export type BoardOwnAction = (typeof BOARD_SHORTCUTS)[number]['action']

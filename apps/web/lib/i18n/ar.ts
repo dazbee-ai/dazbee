@@ -2652,6 +2652,7 @@ export const ar: Messages = {
       startArrow: 'سهم في البداية',
       endArrow: 'سهم في النهاية',
       connectorLabel: 'تسمية',
+      connectorColour: 'لون الخط',
       connectorLabelPlaceholder: 'ما الذي يجمعهما',
       openLink: 'فتح الرابط',
       copyLink: 'نسخ الرابط',

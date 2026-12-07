@@ -27,6 +27,7 @@ export function ConnectorSettings({
 }) {
   const s = useMessages().board.settings
   const [labelOpen, setLabelOpen] = useState(false)
+  const [coloursOpen, setColoursOpen] = useState(false)
   const [draft, setDraft] = useState(connector.label ?? '')
   const locked = connector.locked === true
   const start = connector.startArrow === true
@@ -38,12 +39,32 @@ export function ConnectorSettings({
   }
   return (
     <>
-      <BarColours
-        value={connector.colour}
-        names={s.colours}
-        inks={CONNECTOR_INKS}
-        onPick={(colour) => onChange({ colour })}
-      />
+      <Popover.Root open={coloursOpen} onOpenChange={setColoursOpen}>
+        <Popover.Trigger asChild>
+          <button
+            type="button"
+            disabled={locked}
+            aria-label={connector.colour ? s.colours[connector.colour] : s.connectorColour}
+            title={s.connectorColour}
+            data-testid="connector-colour"
+            className="mx-1 size-4.5 cursor-pointer rounded-full shadow-[0_0_0_2px_var(--color-bg),0_0_0_3.5px_var(--color-text)] disabled:cursor-default disabled:opacity-40"
+            style={{ background: connector.colour ? CONNECTOR_INKS[connector.colour] : 'var(--stage-connector)' }}
+          />
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content side="bottom" align="start" sideOffset={8} className={`${POP} w-auto`}>
+            <BarColours
+              value={connector.colour}
+              names={s.colours}
+              inks={CONNECTOR_INKS}
+              onPick={(colour) => {
+                onChange({ colour })
+                setColoursOpen(false)
+              }}
+            />
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
       <BarDivider />
       <BarButton
         iconOnly

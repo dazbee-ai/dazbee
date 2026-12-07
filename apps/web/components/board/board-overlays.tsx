@@ -50,6 +50,9 @@ function pictureNameLift(): number {
   return PICTURE_NAME_ROOM
 }
 
+/** The height of a connector's label pill, in screen pixels, which its bar sits clear of. */
+const CONNECTOR_LABEL_ROOM = 24
+
 /** How many pictures and notes section `sectionId` holds. */
 function heldCount(content: BoardContent, sectionId: string): number {
   return [...Object.values(content.pictures), ...Object.values(content.notes)].filter(
@@ -157,7 +160,11 @@ export function BoardOverlays({
     const item = content.sections[id] ?? content.pictures[id] ?? content.notes[id]
     return item ? [item] : []
   })
-  const pickedBox = connectorMiddle ? { ...connectorMiddle, width: 0, height: 0 } : boxAround(picked)
+  // Its bar sits under the label's pill, which is LABEL_ROOM screen pixels tall.
+  const labelRoom = CONNECTOR_LABEL_ROOM / cameraStore.camera().zoom
+  const pickedBox = connectorMiddle
+    ? { x: connectorMiddle.x, y: connectorMiddle.y - labelRoom / 2, width: 0, height: labelRoom }
+    : boxAround(picked)
   const allLocked = picked.length > 0 && picked.every((item) => item.locked === true)
   const hasMovableSelection = picked.length > 0
   const readyTakeIds = selectedIds.filter((id) => {

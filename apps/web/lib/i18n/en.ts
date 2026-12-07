@@ -2851,6 +2851,7 @@ export const en = {
       startArrow: 'Arrow at the start',
       endArrow: 'Arrow at the end',
       connectorLabel: 'Label',
+      connectorColour: 'Line colour',
       connectorLabelPlaceholder: 'Say what joins them',
       openLink: 'Open link',
       copyLink: 'Copy link',

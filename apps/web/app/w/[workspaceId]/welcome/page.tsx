@@ -1,10 +1,9 @@
 // Onboarding (ADR-0013): "Paste your website" for the first brand, where an address names it
 // and is kept as its website, or a plain name is typed. The app opens here until the
-// workspace has a brand. It sits beside the sidebar, which shows the workspace with only Home and
-// Settings, on a canvas: Daz's hello, the headline, the field as a selected frame, the name it gives,
-// and the four things Dazbee reads. A Reviewer, who can't add a brand, is told there are none yet
-// instead. A member limited to some brands never adds one: the Brands page shows them theirs, or
-// says they have none.
+// workspace has a brand. It sits under the workspace top bar on the Studio canvas: Daz's hello,
+// the headline, the field as a selected frame, the name it gives, and the four things Dazbee reads.
+// A Reviewer, who can't add a brand, is told there are none yet instead. A member limited to some
+// brands never adds one: the Brands page shows them theirs, or says they have none.
 import { redirect } from 'next/navigation'
 
 import { BrandStartForm } from '@/components/brands/brand-start-form.tsx'
@@ -41,7 +40,7 @@ export default async function WelcomePage({
 
   return (
     <LibraryFrame words={brandWords(t)} workspaceId={workspaceId}>
-      <main className="studio-hero-bg relative isolate min-h-dvh overflow-hidden px-5 pt-9 pb-12 md:px-10">
+      <main className="relative isolate flex flex-1 flex-col overflow-hidden">
         {canChange(role) ? (
           <BrandStartForm
             action={startBrand}
@@ -62,7 +61,7 @@ export default async function WelcomePage({
             error={error === 'name' ? w.needName : null}
           />
         ) : (
-          <div className="flex min-h-[calc(100dvh-5.25rem)] items-center justify-center">
+          <div className="flex flex-1 items-center justify-center px-5 py-12 md:px-10">
             <EmptyState art="people" titleAs="h1" title={w.review.title} line={w.review.line} />
           </div>
         )}

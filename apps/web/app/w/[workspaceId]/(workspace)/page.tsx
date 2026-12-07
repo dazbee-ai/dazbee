@@ -88,7 +88,7 @@ export default async function HomePage({
   const adds = canAddBrand(role, limited)
   const here = workspacePath(workspaceId)
   return (
-    <LibraryShell>
+    <LibraryShell rulersTarget="#brands-grid">
       <NewBrandProvider>
         <PageHead title={words.title}>
           <SortMenu
@@ -101,7 +101,11 @@ export default async function HomePage({
           />
           {adds && <NewBrandButton label={words.add} />}
         </PageHead>
-        <ul aria-label={words.title} className="mt-6.5 grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-3">
+        <ul
+          id="brands-grid"
+          aria-label={words.title}
+          className="mt-6.5 grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-3"
+        >
           {shown.map((entry, i) => (
             <li key={entry.card.id} className="rise min-w-0" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
               <BrandCard

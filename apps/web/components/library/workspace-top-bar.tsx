@@ -45,17 +45,17 @@ export function WorkspaceTopBar({
 
   return (
     <>
-      <header data-testid="workspace-top-bar" className="relative z-20 shrink-0 pt-3">
-        <div className="mx-auto flex h-11 w-full max-w-360 items-center justify-between gap-3 px-8 md:px-10">
-          <div className="flex min-w-0 items-center gap-2">
+      <header data-testid="workspace-top-bar" className="relative z-20 shrink-0 pt-4">
+        <div className="mx-auto flex h-13 w-full max-w-360 items-center justify-between gap-4 px-8 md:px-10">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href={homeHref}
-              className="flex shrink-0 items-center gap-2 rounded-lg py-1 pe-1 text-text transition-opacity hover:opacity-80"
+              className="flex shrink-0 items-center gap-2.5 rounded-xl py-1.5 pe-1.5 text-text transition-opacity hover:opacity-80"
             >
-              <DazbeeMark className="h-4 w-3.75" />
-              <span className="text-body font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
+              <DazbeeMark className="h-5.25 w-5" />
+              <span className="text-[1.125rem] font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
             </Link>
-            <span aria-hidden className="text-small text-subtle">
+            <span aria-hidden className="text-body text-subtle/60">
               /
             </span>
             {multiWorkspace ? (
@@ -70,13 +70,13 @@ export function WorkspaceTopBar({
                   <button
                     type="button"
                     data-testid="workspace-switcher"
-                    className="studio-ghost flex h-8 max-w-56 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-start text-small font-medium text-muted hover:text-text"
+                    className="studio-ghost flex h-10 max-w-64 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-2.5 text-start text-ctl font-medium text-muted hover:text-text"
                   >
                     <span className="min-w-0 truncate">{workspace.name}</span>
                     <CaretDownIcon
                       aria-hidden
                       className={cn(
-                        'size-3.5 shrink-0 text-subtle transition-transform duration-[var(--chrome-fast)]',
+                        'size-4 shrink-0 text-subtle transition-transform duration-[var(--chrome-fast)]',
                         wsOpen && 'rotate-180',
                       )}
                     />
@@ -102,11 +102,11 @@ export function WorkspaceTopBar({
                 })}
               </Popover>
             ) : (
-              <span className="truncate text-small font-medium text-muted">{workspace.name}</span>
+              <span className="truncate text-ctl font-medium text-muted">{workspace.name}</span>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               ref={searchButtonRef}
               type="button"
@@ -114,11 +114,11 @@ export function WorkspaceTopBar({
               title={t.library.sidebar.search}
               data-testid="sidebar-search-open"
               onClick={() => setSearchOpen(true)}
-              className="studio-ghost grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted hover:text-text"
+              className="studio-ghost grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-muted hover:text-text"
             >
-              <MagnifyingGlassIcon aria-hidden className="size-4" />
+              <MagnifyingGlassIcon aria-hidden className="size-5" />
             </button>
-            <ThemeToggleButton className="size-8" />
+            <ThemeToggleButton className="size-10 rounded-xl [&_svg]:size-5" />
             <AccountMenu
               workspaceId={workspace.id}
               name={userName}
@@ -130,9 +130,9 @@ export function WorkspaceTopBar({
                   type="button"
                   aria-label={t.account.open}
                   data-testid="account-open"
-                  className="ms-1 cursor-pointer rounded-full transition-transform duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:scale-105 motion-reduce:transform-none"
+                  className="ms-1.5 cursor-pointer rounded-full transition-transform duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:scale-105 motion-reduce:transform-none"
                 >
-                  <Avatar name={userName} size="sm" />
+                  <Avatar name={userName} size="lg" />
                 </button>
               }
             />

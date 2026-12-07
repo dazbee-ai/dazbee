@@ -13,11 +13,28 @@ import { SESSION_COOKIE } from '@/lib/server/sign-in.ts'
 import { canAddBrand } from '@/lib/settings-rights.ts'
 import { foldPick, SIDEBAR_CAN_UNFOLD, SIDEBAR_FOLD_KEY } from '@/lib/sidebar-fold.ts'
 
+import { RulerCanvas } from './canvas-rulers.tsx'
 import { StudioSidebar } from './studio-sidebar.tsx'
 import { WorkspaceTopBar } from './workspace-top-bar.tsx'
 
 /** A page's content inside the Studio frame, on the Studio backdrop. */
-export function LibraryShell({ children }: { children: ReactNode }) {
+export function LibraryShell({
+  children,
+  rulersTarget,
+}: {
+  children: ReactNode
+  /** CSS selector of the main content box to align optional Studio canvas rulers against. */
+  rulersTarget?: string | undefined
+}) {
+  if (rulersTarget) {
+    return (
+      <RulerCanvas targetSelector={rulersTarget} className="studio-hero-bg w-full flex-1">
+        <main className="relative z-5 mx-auto w-full min-w-0 max-w-360 px-8 pt-10 pb-12 md:px-10 md:pt-12 md:pb-12">
+          {children}
+        </main>
+      </RulerCanvas>
+    )
+  }
   return (
     <div className="studio-hero-bg w-full flex-1">
       <main className="mx-auto w-full min-w-0 max-w-360 px-8 pt-7 pb-12 md:px-10 md:pt-9 md:pb-12">{children}</main>

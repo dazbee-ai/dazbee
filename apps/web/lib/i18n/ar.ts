@@ -2651,6 +2651,7 @@ export const ar: Messages = {
       copyHex: 'نسخ رمز اللون',
       openLink: 'فتح الرابط',
       copyLink: 'نسخ الرابط',
+      readAgain: 'اقرأ الصفحة مجددًا',
       brandKit: 'هوية العلامة',
       moreColours: 'الألوان',
       hex: 'Hex',

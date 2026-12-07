@@ -30,6 +30,7 @@ import {
   type AssetSummary,
   type BoardChange,
   type BoardColour,
+  type BoardNote,
   type BoardPageId,
   LinkCard,
   orderedBoardPages,
@@ -61,6 +62,28 @@ export function pictureCornerFor(asset: Pick<PlacedAsset, 'width' | 'height'>, m
   return { x: middle.x - width / 2, y: middle.y - height / 2 }
 }
 
+/** The changes that show `card`, read again, in link card `noteId`: its title, site and picture, and a height to fit them. */
+export function linkRereadChanges(
+  noteId: string,
+  note: BoardNote,
+  card: LinkCard,
+  fit: (note: BoardNote) => number | null,
+): BoardChange[] {
+  const next: BoardNote = { ...note, text: card.title, site: card.site }
+  if (card.assetId) next.assetId = card.assetId
+  else delete next.assetId
+  const height = fit(next) ?? note.height
+  const keys = ['text', 'site', 'assetId', 'height'] as const
+  const after = { ...next, height }
+  return keys
+    .filter((key) => after[key] !== note[key])
+    .map((key) => ({
+      op: 'set' as const,
+      value: { part: 'note' as const, id: noteId, key },
+      ...(after[key] === undefined ? {} : { to: after[key] }),
+    }))
+}
+
 /** How many quarter seconds a new link card waits for the Board's fonts before its height is guessed. */
 const LINK_FONT_WAITS = 12
 
@@ -90,6 +113,18 @@ export function createBoardActions({
   setToastError: (msg: string | null) => void
 }) {
   const b = t.board
+  /** The addresses whose page is being read now, so a second paste of one waits for the first. */
+  const reading = new Set<string>()
+
+  /** Reads the page at `url` through the web app into its link card. */
+  async function readCard(url: string): Promise<LinkCard> {
+    const res = await fetch(brandPath(workspaceId, brandId, 'boards', 'link-card'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url }),
+    })
+    return LinkCard.parse(await readJson(res))
+  }
 
   /** Whether the Board's fonts lay out a link card's title, so its height fits. */
   function fontsHere() {
@@ -389,15 +424,11 @@ export function createBoardActions({
 
     /** Reads the page at `url` and puts its link card on the board centred on `world`, in the section there. */
     addLinkAt: async (url: string, world: Point) => {
-      if (!canEdit) return
+      if (!canEdit || reading.has(url)) return
       setToastError(null)
+      reading.add(url)
       try {
-        const res = await fetch(brandPath(workspaceId, brandId, 'boards', 'link-card'), {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ url }),
-        })
-        const card = LinkCard.parse(await readJson(res))
+        const card = await readCard(url)
         // The card's height fits its title once the Board's fonts are here: wait a moment for them.
         for (let wait = 0; wait < LINK_FONT_WAITS && !fontsHere(); wait++)
           await new Promise((resolve) => setTimeout(resolve, 250))
@@ -426,6 +457,28 @@ export function createBoardActions({
         if (sent !== null && sent !== undefined) engine.setSelected([id])
       } catch {
         setToastError(b.items.linkFailed)
+      } finally {
+        reading.delete(url)
+      }
+    },
+
+    /** Reads a link card's page again and shows its title, site and picture as they are now, as one undo step. */
+    rereadLink: async (noteId: string) => {
+      const before = linkRef.current?.state().content.notes[noteId]
+      if (!canEdit || !before?.url || before.locked || reading.has(before.url)) return
+      const url = before.url
+      setToastError(null)
+      reading.add(url)
+      try {
+        const card = await readCard(url)
+        const note = linkRef.current?.state().content.notes[noteId]
+        const engine = engineRef.current
+        if (!note || note.locked || !engine || linkRef.current?.state().access !== 'edit') return
+        linkRef.current.edit(linkRereadChanges(noteId, note, card, (next) => engine.noteFit(next)))
+      } catch {
+        setToastError(b.items.linkFailed)
+      } finally {
+        reading.delete(url)
       }
     },
 

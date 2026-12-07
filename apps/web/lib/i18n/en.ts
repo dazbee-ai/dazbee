@@ -2850,6 +2850,7 @@ export const en = {
       copyHex: 'Copy hex',
       openLink: 'Open link',
       copyLink: 'Copy link',
+      readAgain: 'Read the page again',
       brandKit: 'Brand kit',
       moreColours: 'Colours',
       hex: 'Hex',

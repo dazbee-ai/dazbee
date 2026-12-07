@@ -1,15 +1,23 @@
 'use client'
 
-// A picked link card's settings: Open link in a new tab, Copy link, lock and Delete.
+// A picked link card's settings: Open link in a new tab, Copy link, Read the page again, lock and Delete.
 import type { BoardAction } from '@dazbee/editor/board'
 import type { BoardNote } from '@dazbee/schema'
 
-import { CopyIcon, LockSimpleIcon, OpenLinkIcon, TrashIcon } from '@/components/ui/icons.tsx'
+import { ArrowsClockwiseIcon, CopyIcon, LockSimpleIcon, OpenLinkIcon, TrashIcon } from '@/components/ui/icons.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
 import { BarButton, BarDivider } from './settings-bar.tsx'
 
-export function LinkSettings({ card, run }: { card: BoardNote; run: (action: BoardAction) => void }) {
+export function LinkSettings({
+  card,
+  run,
+  onReread,
+}: {
+  card: BoardNote
+  run: (action: BoardAction) => void
+  onReread: () => void
+}) {
   const s = useMessages().board.settings
   const locked = card.locked === true
   const url = card.url ?? ''
@@ -30,6 +38,14 @@ export function LinkSettings({ card, run }: { card: BoardNote; run: (action: Boa
         label={s.copyLink}
         testId="link-copy"
         onClick={() => void navigator.clipboard?.writeText(url).catch(() => undefined)}
+      />
+      <BarButton
+        iconOnly
+        icon={<ArrowsClockwiseIcon size={14} aria-hidden />}
+        label={s.readAgain}
+        testId="link-read-again"
+        disabled={locked}
+        onClick={onReread}
       />
       <BarDivider />
       <BarButton

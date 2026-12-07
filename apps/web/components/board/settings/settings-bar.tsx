@@ -9,6 +9,7 @@ import type { Camera } from '@dazbee/editor/camera'
 import { BOARD_COLOURS, type BoardColour, type Rect } from '@dazbee/schema'
 
 import type { BoardCameraStore } from '@/components/board/use-board-camera.ts'
+import { CaretDownIcon } from '@/components/ui/icons.tsx'
 
 import { settingsBarPlace } from './settings-bar-place.ts'
 
@@ -84,6 +85,20 @@ export function BarDivider() {
 }
 
 /** A settings bar's text button, with an icon before its words. */
+/** A bar button that opens a list, showing what is chosen. */
+export function dropTrigger(label: string, testId: string) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1 rounded-full ps-2.5 pe-2 text-[0.78125rem] font-semibold whitespace-nowrap text-text"
+    >
+      <span>{label}</span>
+      <CaretDownIcon size={12} aria-hidden className="text-muted" />
+    </button>
+  )
+}
+
 export function BarButton({
   icon,
   label,

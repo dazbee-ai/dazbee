@@ -39,6 +39,18 @@ describe('buildNoteChanges', () => {
     expect(after.notes.n?.height).toBe(180)
   })
 
+  it("sets a text item's marks, style and colour with the height that fits them", () => {
+    const content = board()
+    if (content.notes.n) content.notes.n.kind = 'text'
+    const fit = (note: BoardNote) => (note.textStyle === 'heading' ? 44 : 18)
+    const patch = { textStyle: 'heading', ink: '#C8553D', bold: true, list: true, align: 'end' } as const
+    const after = applied(content, buildNoteChanges(content, 'n', patch, fit))
+    expect(after.notes.n).toMatchObject({ ...patch, kind: 'text', height: 44 })
+    const cleared = applied(after, buildNoteChanges(after, 'n', { bold: undefined, align: undefined }, fit))
+    expect(cleared.notes.n?.bold).toBeUndefined()
+    expect(cleared.notes.n?.align).toBeUndefined()
+  })
+
   it('changes nothing when nothing differs', () => {
     expect(buildNoteChanges(board(), 'n', { text: 'Hi' }, () => 400)).toEqual([])
     expect(buildNoteChanges(board(), 'gone', { text: 'x' }, () => 400)).toEqual([])

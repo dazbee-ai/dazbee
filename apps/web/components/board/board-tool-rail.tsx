@@ -1,8 +1,8 @@
 'use client'
 
 // Vertical floating tool rail on the start edge of the Board canvas (`mocks/04-board`): Select, Hand,
-// Sticky note, Text, Section, Connector, Colour swatch, Comment and Add picture. Text and Colour
-// swatch are shown and off until their items can be made. Reviewers see only Select and Hand.
+// Sticky note, Text, Section, Connector, Colour swatch, Comment and Add picture. Colour swatch is
+// shown and off until swatches can be made. Reviewers see only Select and Hand.
 import { type BoardAction, boardKeyOf, type BoardTool } from '@dazbee/editor/board'
 
 import {
@@ -35,7 +35,7 @@ const TOOL_SPECS: ToolSpec[] = [
   { id: 'select', icon: CursorIcon, action: 'toolSelect', editOnly: false },
   { id: 'hand', icon: HandIcon, action: 'toolHand', editOnly: false },
   { id: 'note', icon: PageIcon, action: 'toolNote', editOnly: true },
-  { id: 'text', icon: TextTIcon, editOnly: true },
+  { id: 'text', icon: TextTIcon, action: 'toolText', editOnly: true },
   { id: 'section', icon: HashIcon, action: 'toolSection', editOnly: true },
   { id: 'connector', icon: ArrowUpRightIcon, action: 'toolConnector', editOnly: true },
   { id: 'swatch', icon: PaletteIcon, editOnly: true },
@@ -80,7 +80,7 @@ export function BoardToolRail({
               aria-disabled={!action || undefined}
               data-testid={`board-tool-${id}`}
               onClick={() => {
-                if (id !== 'text' && id !== 'swatch') onPick(id)
+                if (id !== 'swatch') onPick(id)
               }}
               className={cn(
                 'grid size-8.5 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',

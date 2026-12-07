@@ -139,6 +139,7 @@ export function BoardStage({
         retrying: b.ai.retrying,
         openDesign: b.items.openDesign,
         newNote: b.items.newNotePlaceholder,
+        newText: b.items.newTextPlaceholder,
         version: (n) => format(b.ai.versionLabel, { n }),
       },
     })

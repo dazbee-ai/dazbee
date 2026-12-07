@@ -19,9 +19,15 @@ const SELECTION_ALPHA = 0.28
  * Draws one note, in world units: the canvas is already moved and scaled by the camera. `typing` is
  * the session typing in it, if one is.
  */
-export function drawNote(kit: DrawKit, note: BoardNote, typing: NoteTyping | null, placeholder: string) {
+export function drawNote(
+  kit: DrawKit,
+  note: BoardNote,
+  typing: NoteTyping | null,
+  placeholders: { note: string; text: string },
+) {
   const { ck, c, fill, colours, camera, text } = kit
-  const ink = hexColour(colours.text)
+  const isText = note.kind === 'text'
+  const ink = isText && note.ink ? `${note.ink}FF` : hexColour(colours.text)
   const muted = hexColour(colours.muted)
   const said = typing ? typing.text : note.text
   const typed = typing ? text.layout(noteWords({ ...note, text: said }, ink)) : null
@@ -30,18 +36,26 @@ export function drawNote(kit: DrawKit, note: BoardNote, typing: NoteTyping | nul
   // The corners scale with the note, as its words do, so a note keeps its shape at every zoom.
   const r = (NOTE_RADIUS * note.width) / DEFAULT_NOTE_SIZE.width
   const box = ck.XYWHRect(note.x, note.y, note.width, height)
-  fill.setColor(colours.board[note.colour ?? 'yellow'])
-  c.drawRRect(ck.RRectXY(box, r, r), fill)
+  if (!isText) {
+    fill.setColor(colours.board[note.colour ?? 'yellow'])
+    c.drawRRect(ck.RRectXY(box, r, r), fill)
+  }
 
   const { padding } = noteInk(note)
   // An empty note shows its placeholder, also while typed in, behind the caret.
   const words =
-    said && typed ? typed : text.layout(noteWords({ ...note, text: said || placeholder }, said ? ink : muted))
-  const author = note.author && noteShowsAuthor(note) ? text.layout(noteAuthorWords(note, note.author, muted)) : null
+    said && typed
+      ? typed
+      : text.layout(
+          noteWords({ ...note, text: said || (isText ? placeholders.text : placeholders.note) }, said ? ink : muted),
+        )
+  const author =
+    !isText && note.author && noteShowsAuthor(note) ? text.layout(noteAuthorWords(note, note.author, muted)) : null
   const x = note.x + padding
   const y = note.y + padding
   c.save()
-  c.clipRect(box, ck.ClipOp.Intersect, true)
+  // While typed in, words past the note's height show until the height is written to fit them.
+  if (!typing) c.clipRect(box, ck.ClipOp.Intersect, true)
   if (typing && typed && typing.start < typing.end) {
     fill.setColor(colours.accent)
     fill.setAlphaf(SELECTION_ALPHA)

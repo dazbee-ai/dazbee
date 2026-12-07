@@ -52,7 +52,8 @@ export interface BoardEngineOptions {
   /** An item resizing to `rect`; null when the resize ends. */
   onResizePreview?: (part: ResizablePart, id: string, rect: Rect | null) => void
   onResizeCommit?: (part: ResizablePart, id: string, rect: Rect) => void
-  onCreateNote?: (world: Point, zoom: number) => void
+  /** Makes a sticky note, or with `text` a text item, at a world point. */
+  onCreateNote?: (world: Point, zoom: number, text: boolean) => void
   onCreateSection?: (world: Point, selectedIds: readonly string[], zoom: number) => void
   onCreateConnector?: (fromId: string, toId: string) => void
   onCreateComment?: (world: Point) => void
@@ -231,7 +232,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       scheduleDraw()
     },
     onResizeCommit: (part, id, rect) => options.onResizeCommit?.(part, id, rect),
-    onCreateNote: (world) => options.onCreateNote?.(world, camera.zoom),
+    onCreateNote: (world, text) => options.onCreateNote?.(world, camera.zoom, text),
     onCreateSection: (world, ids) => options.onCreateSection?.(world, ids, camera.zoom),
     onCreateConnector: (from, to) => options.onCreateConnector?.(from, to),
     onCreateComment: (world) => options.onCreateComment?.(world),

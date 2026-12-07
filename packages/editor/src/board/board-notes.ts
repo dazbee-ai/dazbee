@@ -1,8 +1,25 @@
-// A sticky note's settings and words written with the height that fits them, as one change set.
+// A sticky note's or text item's settings and words written with the height that fits them, as one change set.
 import type { BoardChange, BoardContent, BoardNote } from '@dazbee/schema'
 
 /** What a note's settings bar and typing change. */
-export type NotePatch = Partial<Pick<BoardNote, 'text' | 'colour' | 'size' | 'fontStyle' | 'authorHidden' | 'width'>>
+export type NotePatch = Partial<
+  Pick<
+    BoardNote,
+    | 'text'
+    | 'colour'
+    | 'size'
+    | 'fontStyle'
+    | 'authorHidden'
+    | 'width'
+    | 'textStyle'
+    | 'ink'
+    | 'bold'
+    | 'italic'
+    | 'strike'
+    | 'list'
+    | 'align'
+  >
+>
 
 /**
  * Builds the changes giving note `noteId` the values in `patch` (a value left `undefined` clears the

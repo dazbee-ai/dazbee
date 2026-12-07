@@ -25,6 +25,7 @@ import {
   noteSizeAt,
   sectionHolding,
   sectionSizeAt,
+  textSizeAt,
 } from '@dazbee/editor/board'
 import { isControl } from '@dazbee/editor/dom-input'
 import {
@@ -287,11 +288,11 @@ export function useBoardController({
         const changes = buildResizeChanges(content, part, id, fitted ? { ...rect, height: fitted } : rect)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },
-      onCreateNote: (world, zoom) => {
+      onCreateNote: (world, zoom, text) => {
         const content = linkRef.current?.state().content
         if (!content) return
         const id = crypto.randomUUID()
-        const size = noteSizeAt(zoom)
+        const size = text ? textSizeAt(zoom) : noteSizeAt(zoom)
         const place = {
           x: Math.round(world.x - size.width / 2),
           y: Math.round(world.y - size.height / 2),
@@ -309,7 +310,7 @@ export function useBoardController({
               ...place,
               order: nextStackOrder(content),
               text: '',
-              author: userNameRef.current,
+              ...(text ? { kind: 'text' as const } : { author: userNameRef.current }),
               pageId: pageIdRef.current,
               ...(sectionId ? { sectionId } : {}),
             },

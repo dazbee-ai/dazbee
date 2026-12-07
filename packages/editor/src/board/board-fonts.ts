@@ -23,7 +23,7 @@ const BOARD_USES: readonly FontUse[] = [
   ...BOARD_WEIGHTS.map((weight) => ({ family: BOARD_FAMILY, weight, style: 'normal' as const })),
   ...Object.values(FONT_STYLE_FAMILIES)
     .filter((family) => family !== BOARD_FAMILY)
-    .map((family) => ({ family, weight: 400, style: 'normal' as const })),
+    .flatMap((family) => BOARD_WEIGHTS.map((weight) => ({ family, weight, style: 'normal' as const }))),
 ]
 
 /** Loads the Board's fonts; `resources` gives them registered with CanvasKit, or null until the fonts we ship are here. */

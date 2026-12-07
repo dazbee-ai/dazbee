@@ -28,6 +28,11 @@ describe('noteInk', () => {
     expect(noteInk({ width: 220, size: 'large' }).fontSize).toBeCloseTo(17.5)
     expect(noteInk({ width: 220, size: 'small' })).toEqual({ fontSize: 10, padding: 12 })
   })
+
+  it("sizes a text item's words by its text style and width, with no inset", () => {
+    expect(noteInk({ width: 320, kind: 'text' })).toEqual({ fontSize: 14, padding: 0 })
+    expect(noteInk({ width: 640, kind: 'text', textStyle: 'heading' })).toEqual({ fontSize: 72, padding: 0 })
+  })
 })
 
 describe('noteWords', () => {
@@ -41,6 +46,22 @@ describe('noteWords', () => {
     })
     expect(noteWords({ text: 'Hi', width: 220, fontStyle: 'scribbled' }, INK).family).toBe('Caveat')
   })
+
+  it("lays a text item's words out with its marks, across its whole width", () => {
+    const note = { text: 'Hi', width: 320, kind: 'text', bold: true, italic: true, strike: true, list: true } as const
+    expect(noteWords({ ...note, align: 'center' }, INK)).toEqual({
+      text: 'Hi',
+      size: 14,
+      colour: INK,
+      width: 320,
+      family: 'Instrument Sans',
+      weight: 600,
+      italic: true,
+      strike: true,
+      list: true,
+      align: 'center',
+    })
+  })
 })
 
 describe('noteFitHeight', () => {
@@ -51,6 +72,11 @@ describe('noteFitHeight', () => {
     expect(noteFitHeight({ width: 220, author: 'Ravi', authorHidden: true }, 300)).toBe(12 * 2 + 300)
     // Never past the tallest note the schema stores, so a long note's words are never refused.
     expect(noteFitHeight({ width: 220 }, 5000)).toBe(2048)
+  })
+
+  it('fits a text item to its words alone, with no inset, author or least height', () => {
+    expect(noteFitHeight({ width: 320, kind: 'text', author: 'Ravi' }, 17.2)).toBe(18)
+    expect(noteFitHeight({ width: 320, kind: 'text' }, 5000)).toBe(2048)
   })
 })
 

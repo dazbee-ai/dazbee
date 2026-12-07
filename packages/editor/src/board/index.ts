@@ -35,6 +35,7 @@ export {
   sectionHolding,
   sectionNameBox,
   sectionSizeAt,
+  textSizeAt,
 } from './board-layout.ts'
 export {
   type BoardAction,

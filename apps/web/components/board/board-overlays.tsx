@@ -19,6 +19,7 @@ import { SectionSettings } from '@/components/board/settings/section-settings.ts
 import { SettingsBar } from '@/components/board/settings/settings-bar.tsx'
 import { SeveralPickedSettings } from '@/components/board/settings/several-picked-settings.tsx'
 import { StickySettings } from '@/components/board/settings/sticky-settings.tsx'
+import { TextSettings } from '@/components/board/settings/text-settings.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
@@ -189,7 +190,9 @@ export function BoardOverlays({
               : onlyPicture
                 ? 'picture-settings'
                 : onlyNote
-                  ? 'sticky-settings'
+                  ? onlyNote.note.kind === 'text'
+                    ? 'text-settings'
+                    : 'sticky-settings'
                   : 'several-picked-settings'
           }
         >
@@ -211,6 +214,8 @@ export function BoardOverlays({
               onMoveToPage={onMoveSelectionToPage}
               onDelete={onDeleteSelection}
             />
+          ) : onlyNote?.note.kind === 'text' ? (
+            <TextSettings note={onlyNote.note} onChange={(patch) => onNoteSettings(onlyNote.id, patch)} run={run} />
           ) : onlyNote ? (
             <StickySettings note={onlyNote.note} onChange={(patch) => onNoteSettings(onlyNote.id, patch)} run={run} />
           ) : onlySection ? (

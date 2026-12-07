@@ -39,7 +39,7 @@ import {
   type Point,
 } from '@dazbee/schema'
 
-import { pictureFiles } from '@/components/board/board-paste.ts'
+import { pastedLink, pictureFiles } from '@/components/board/board-paste.ts'
 import type { BoardLink } from '@/lib/board/board-link.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 
@@ -58,6 +58,8 @@ export interface BoardCommandsDeps {
   openShortcuts: () => void
   /** Pictures pasted as files, placed from `at` on. */
   pasteFiles: (files: readonly File[], at: Point) => void
+  /** Puts a link card of the pasted web link on the board, centred on `at`. */
+  pasteLink: (url: string, at: Point) => void
   /** Says Copy as PNG put nothing on the clipboard. */
   pngNotCopied: () => void
   /** Says a paste left out pictures whose asset the Board's brand doesn't own. */
@@ -377,6 +379,11 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
       return true
     }
     const text = data?.getData('text/plain') ?? ''
+    const link = pastedLink(text)
+    if (link && engine) {
+      deps.pasteLink(link, viewMiddle(engine))
+      return true
+    }
     return kept !== null && (text === '' || text === boardClipboardText(kept)) && paste(kept)
   }
 

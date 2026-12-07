@@ -2649,6 +2649,8 @@ export const ar: Messages = {
       name: 'الاسم',
       namePlaceholder: 'سمِّ هذا اللون',
       copyHex: 'نسخ رمز اللون',
+      openLink: 'فتح الرابط',
+      copyLink: 'نسخ الرابط',
       brandKit: 'هوية العلامة',
       moreColours: 'الألوان',
       hex: 'Hex',
@@ -2696,6 +2698,7 @@ export const ar: Messages = {
       close: 'أغلق',
       dropHint: 'أفلت الصور لوضعها على اللوحة',
       uploadFailed: 'تعذّر رفع تلك الصورة.',
+      linkFailed: 'تعذّر إضافة بطاقة لذلك الرابط.',
     },
     selection: {
       count: 'محدّد: {n}',

@@ -70,7 +70,7 @@ const COMMENT_PIN_RADIUS = 16
 /** A name's line height, in multiples of its size. */
 const NAME_LINE = 1.3
 /** The largest a note may be stored, in world units (the schema's limit). */
-const MAX_NOTE_SIDE = 2048
+export const MAX_NOTE_SIDE = 2048
 /** The dot grid's spacing in world units, and the closest its dots are drawn on screen, in pixels. */
 const GRID_STEP = 28
 const GRID_CLOSEST = 10

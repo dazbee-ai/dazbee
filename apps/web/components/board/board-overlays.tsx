@@ -14,6 +14,7 @@ import {
   type Rect,
 } from '@dazbee/schema'
 
+import { LinkSettings } from '@/components/board/settings/link-settings.tsx'
 import { PictureSettings } from '@/components/board/settings/picture-settings.tsx'
 import { SectionSettings } from '@/components/board/settings/section-settings.tsx'
 import { SettingsBar } from '@/components/board/settings/settings-bar.tsx'
@@ -232,6 +233,8 @@ export function BoardOverlays({
               onChange={(patch) => onNoteSettings(onlyNote.id, patch)}
               run={run}
             />
+          ) : onlyNote?.note.kind === 'link' ? (
+            <LinkSettings card={onlyNote.note} run={run} />
           ) : onlyNote?.note.kind === 'text' ? (
             <TextSettings note={onlyNote.note} onChange={(patch) => onNoteSettings(onlyNote.id, patch)} run={run} />
           ) : onlyNote ? (

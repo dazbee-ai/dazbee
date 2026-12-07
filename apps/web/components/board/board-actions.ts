@@ -16,6 +16,7 @@ import {
   buildPullColoursChanges,
   commentAnchor,
   materializePagesChanges,
+  newLinkRecord,
   nextBoardOrder,
   nextStackOrder,
   type NotePatch,
@@ -30,13 +31,14 @@ import {
   type BoardChange,
   type BoardColour,
   type BoardPageId,
+  LinkCard,
   orderedBoardPages,
   type Point,
   sectionTitle,
 } from '@dazbee/schema'
 
 import type { BoardLink } from '@/lib/board/board-link.ts'
-import { brandPath } from '@/lib/brand-routes.ts'
+import { brandPath, readJson } from '@/lib/brand-routes.ts'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 import { sendAsset } from '@/lib/upload-asset.ts'
 
@@ -371,6 +373,45 @@ export function createBoardActions({
         linkRef.current?.edit([set('assetId', asset.id), ...(height !== picture.height ? [set('height', height)] : [])])
       } catch {
         setToastError(b.items.uploadFailed)
+      }
+    },
+
+    /** Reads the page at `url` and puts its link card on the board centred on `world`, in the section there. */
+    addLinkAt: async (url: string, world: Point) => {
+      if (!canEdit) return
+      setToastError(null)
+      try {
+        const res = await fetch(brandPath(workspaceId, brandId, 'boards', 'link-card'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ url }),
+        })
+        const card = LinkCard.parse(await readJson(res))
+        const content = linkRef.current?.state().content
+        const engine = engineRef.current
+        if (!content || !engine || linkRef.current?.state().access !== 'edit') return
+        const zoom = engine.snapshot().camera.zoom
+        const made = newLinkRecord(card, world, zoom, (note) => engine.noteFit(note))
+        const record = { ...made, x: Math.round(made.x - made.width / 2), y: Math.round(made.y - made.height / 2) }
+        const sectionId = sectionHolding(content, pageIdRef.current, record)
+        const id = crypto.randomUUID()
+        const sent = linkRef.current.edit([
+          ...materializePagesChanges(content),
+          {
+            op: 'create',
+            part: 'note',
+            id,
+            record: {
+              ...record,
+              order: nextStackOrder(content),
+              pageId: pageIdRef.current,
+              ...(sectionId ? { sectionId } : {}),
+            },
+          },
+        ])
+        if (sent !== null && sent !== undefined) engine.setSelected([id])
+      } catch {
+        setToastError(b.items.linkFailed)
       }
     },
 

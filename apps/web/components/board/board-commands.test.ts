@@ -65,6 +65,7 @@ function setUp({ access = 'edit', boardId = 'board' }: { access?: 'edit' | 'view
     setRenamingSectionId: (id) => (state.renaming = id),
     openShortcuts: () => undefined,
     pasteFiles: () => undefined,
+    pasteLink: () => undefined,
     pngNotCopied: () => undefined,
     picturesLeftOut: () => (state.told += 1),
   })

@@ -58,6 +58,13 @@ export const NOTE_MIN_HEIGHT = 124 / 220
 export const TEXT_STYLE_SIZES: Readonly<Record<TextStyleName, number>> = { heading: 36, subheading: 22, body: 14 }
 /** A new text item's width at 100%, which its words' size is in step with. */
 export const TEXT_DEFAULT_WIDTH = 320
+/** A link card's width at 100%, its title's size and inset there, and its site line's size beside its title's. */
+export const LINK_DEFAULT_WIDTH = 280
+const LINK_TITLE_AT_DEFAULT = 14
+const LINK_INSET_AT_DEFAULT = 12
+export const LINK_SITE_SIZE = 0.85
+/** A link card's page picture's shape, as pages share them: 1.91 times as wide as tall. */
+const LINK_PICTURE_RATIO = 1.91
 /** A name too wide for its room is cut at a width counted in steps of this many pixels, so zooming seldom lays it out again. */
 export const NAME_STEP = 8
 
@@ -92,6 +99,10 @@ export function noteInk(note: Pick<BoardNote, 'width' | 'size' | 'kind' | 'textS
 } {
   if (note.kind === 'text')
     return { fontSize: (TEXT_STYLE_SIZES[note.textStyle ?? 'body'] * note.width) / TEXT_DEFAULT_WIDTH, padding: 0 }
+  if (note.kind === 'link') {
+    const scale = note.width / LINK_DEFAULT_WIDTH
+    return { fontSize: LINK_TITLE_AT_DEFAULT * scale, padding: LINK_INSET_AT_DEFAULT * scale }
+  }
   const scale = note.width / NOTE_DEFAULT_WIDTH
   return {
     fontSize: NOTE_TEXT_AT_DEFAULT * scale * NOTE_SIZE_SCALE[note.size ?? 'medium'],
@@ -117,6 +128,8 @@ export function noteWords(note: NoteLook, colour: string): BoardWords {
   if (note.strike) words.strike = true
   if (note.list) words.list = true
   if (note.align) words.align = note.align
+  // A link card's title is bold, on at most two lines.
+  if (note.kind === 'link') Object.assign(words, { weight: 600, lines: 2 })
   return words
 }
 
@@ -142,10 +155,18 @@ export function noteShowsAuthor(note: Pick<BoardNote, 'author' | 'authorHidden'>
  * line below them, never shorter than a new note's shape at its width nor taller than a note may be.
  */
 export function noteFitHeight(
-  note: Pick<BoardNote, 'width' | 'author' | 'authorHidden' | 'kind'>,
+  note: Pick<BoardNote, 'width' | 'author' | 'authorHidden' | 'kind' | 'assetId'>,
   wordsHeight: number,
 ): number {
   if (note.kind === 'swatch') return note.width
+  if (note.kind === 'link') {
+    const { fontSize, padding } = noteInk(note)
+    const site = fontSize * LINK_SITE_SIZE * AUTHOR_LINE
+    return Math.min(
+      NOTE_MOST_HEIGHT,
+      Math.ceil(linkPictureHeight(note) + padding * 2 + wordsHeight + padding / 2 + site),
+    )
+  }
   if (note.kind === 'text') return Math.min(NOTE_MOST_HEIGHT, Math.max(1, Math.ceil(wordsHeight)))
   const { fontSize, padding } = noteInk({ width: note.width })
   const author = noteShowsAuthor(note) ? fontSize * NOTE_AUTHOR_SIZE * AUTHOR_LINE + padding : 0
@@ -153,6 +174,11 @@ export function noteFitHeight(
     NOTE_MOST_HEIGHT,
     Math.ceil(Math.max(note.width * NOTE_MIN_HEIGHT, padding * 2 + wordsHeight + author)),
   )
+}
+
+/** The height of a link card's page picture across its top; none without one. */
+export function linkPictureHeight(card: Pick<BoardNote, 'width' | 'assetId'>): number {
+  return card.assetId ? Math.round(card.width / LINK_PICTURE_RATIO) : 0
 }
 
 /** A colour as `#RRGGBBAA`, as a text's style holds it. */

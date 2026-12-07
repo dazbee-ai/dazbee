@@ -2848,6 +2848,8 @@ export const en = {
       name: 'Name',
       namePlaceholder: 'Name this colour',
       copyHex: 'Copy hex',
+      openLink: 'Open link',
+      copyLink: 'Copy link',
       brandKit: 'Brand kit',
       moreColours: 'Colours',
       hex: 'Hex',
@@ -2895,6 +2897,7 @@ export const en = {
       close: 'Close',
       dropHint: 'Drop images to place them on the board',
       uploadFailed: 'Could not upload that image.',
+      linkFailed: 'Could not add a card for that link.',
     },
     selection: {
       count: '{n} selected',

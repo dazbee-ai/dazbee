@@ -463,6 +463,7 @@ export function useBoardController({
     setRenamingSectionId,
     openShortcuts: () => setShortcutsOpen(true),
     pasteFiles: (files, at) => void actions.uploadPicturesAt(files, at),
+    pasteLink: (url, at) => void actions.addLinkAt(url, at),
     pngNotCopied: () => setToastError(b.menu.pngNotCopied),
     picturesLeftOut: () => setToastError(b.menu.picturesLeftOut),
   })

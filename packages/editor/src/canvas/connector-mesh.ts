@@ -27,12 +27,26 @@ const MAX_DEPTH = 6
 /** The longest a corner of the strip reaches past the line at a turn, as a share of its half-width. */
 const MITER_LIMIT = 2
 
+/** Which ends of a curve carry an arrowhead. */
+export interface ConnectorEnds {
+  start: boolean
+  end: boolean
+}
+
+/** An arrowhead at the end only, as the stage draws a connector. */
+const END_ONLY: ConnectorEnds = { start: false, end: true }
+
 /**
- * The triangles of curves stroked `width` wide, each line stopping at its arrowhead's base, and their
- * arrowheads, every edge fading out over `fringe` (one screen pixel, in stage pixels), in as many
- * sets as MAX_CORNERS needs.
+ * The triangles of curves stroked `width` wide, each line stopping at its arrowheads' bases, and their
+ * arrowheads, at the ends `ends` gives each curve in turn (the end only, left out), every edge fading
+ * out over `fringe` (one screen pixel, in stage pixels), in as many sets as MAX_CORNERS needs.
  */
-export function connectorMeshes(curves: readonly ConnectorCurve[], width: number, fringe: number): ConnectorMesh[] {
+export function connectorMeshes(
+  curves: readonly ConnectorCurve[],
+  width: number,
+  fringe: number,
+  ends: readonly ConnectorEnds[] = [],
+): ConnectorMesh[] {
   const meshes: ConnectorMesh[] = []
   let mesh: ConnectorMesh = { positions: [], alphas: [], indices: [] }
   // Anti-aliasing covers half a pixel either side of an edge: the solid core stops half the fringe in.
@@ -40,19 +54,36 @@ export function connectorMeshes(curves: readonly ConnectorCurve[], width: number
   const outer = width / 2 + fringe / 2
   // A line thinner than the fringe is drawn fainter, as anti-aliasing draws it.
   const strength = Math.min(1, width / fringe)
-  for (const curve of curves) {
-    const { head, line } = arrowheadOf(curve)
+  for (const [i, curve] of curves.entries()) {
+    const { start, end } = ends[i] ?? END_ONLY
+    let line = curve
+    const heads: Point[][] = []
+    if (end) {
+      const cut = arrowheadOf(line)
+      heads.push([cut.head.tip, cut.head.left, cut.head.right])
+      line = cut.line
+    }
+    if (start) {
+      const cut = arrowheadOf(reversed(line))
+      heads.push([cut.head.tip, cut.head.left, cut.head.right])
+      line = reversed(cut.line)
+    }
     const points = flatten(line)
-    // The line's four corners at each point, and the head's nine.
-    if (mesh.alphas.length + points.length * 4 + 9 > MAX_CORNERS) {
+    // The line's four corners at each point, and each head's nine.
+    if (mesh.alphas.length + points.length * 4 + 9 * heads.length > MAX_CORNERS) {
       meshes.push(mesh)
       mesh = { positions: [], alphas: [], indices: [] }
     }
     addStrip(mesh, points, core, outer, strength)
-    addTriangle(mesh, [head.tip, head.left, head.right], fringe)
+    for (const head of heads) addTriangle(mesh, head as [Point, Point, Point], fringe)
   }
   if (mesh.alphas.length > 0) meshes.push(mesh)
   return meshes
+}
+
+/** The curve run the other way. */
+function reversed(curve: ConnectorCurve): ConnectorCurve {
+  return { from: curve.to, c1: curve.c2, c2: curve.c1, to: curve.from }
 }
 
 /** The points of straight pieces that stay within TOLERANCE of a curve, from its start to its end. */

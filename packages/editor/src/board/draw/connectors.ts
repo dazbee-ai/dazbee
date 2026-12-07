@@ -1,10 +1,10 @@
 // The Board's connectors, drawn as anti-aliased triangle meshes (`connectorMeshes`), each in its colour
 // with its arrowheads, and its label in a pill at its middle.
 import type { Canvas, CanvasKit, Color, Paint } from '@dazbee/canvaskit'
-import type { BoardColour, BoardConnector, Point, Rect } from '@dazbee/schema'
+import type { BoardColour, BoardConnector, Rect } from '@dazbee/schema'
 
-import { connectorMeshes } from '../../canvas/connector-mesh.ts'
-import { arrowheadOf, type ConnectorCurve, connectorCurve } from '../../canvas/connectors.ts'
+import { type ConnectorEnds, connectorMeshes } from '../../canvas/connector-mesh.ts'
+import { type ConnectorCurve, connectorCurve } from '../../canvas/connectors.ts'
 import type { GestureMode } from '../board-gestures.ts'
 import {
   boardConnectorsShown,
@@ -62,7 +62,8 @@ export function drawBoardConnectors(
   }
   for (const item of drawn) {
     const colour = item.picked ? colours.accent : connectorColour(ck, item.conn, colours.connector)
-    drawConnector(kit, vertexPaint, item.curve, item.conn, colour, item.picked ? 2.25 : 1.5, dpr)
+    const ends = { start: item.conn.startArrow === true, end: item.conn.endArrow !== false }
+    drawCurves(ck, c, vertexPaint, [item.curve], colour, item.picked ? 2.25 : 1.5, dpr, [ends])
   }
   for (const item of drawn) if (item.conn.label) drawLabel(kit, item.curve, item.conn.label, item.picked)
 
@@ -77,46 +78,6 @@ export function drawBoardConnectors(
 /** A connector's line colour: its own, or the theme's. */
 function connectorColour(ck: CanvasKit, conn: BoardConnector, theme: Color): Color {
   return conn.colour ? ck.parseColorString(CONNECTOR_INKS[conn.colour]) : theme
-}
-
-/** Draws one connector's line, stopping at the base of each arrowhead it has, and the heads. */
-function drawConnector(
-  kit: DrawKit,
-  vertexPaint: Paint,
-  curve: ConnectorCurve,
-  conn: BoardConnector,
-  colour: Color,
-  width: number,
-  dpr: number,
-) {
-  const { ck, c, fill } = kit
-  let line = curve
-  const heads: Point[][] = []
-  if (conn.endArrow !== false) {
-    const end = arrowheadOf(line)
-    heads.push([end.head.tip, end.head.left, end.head.right])
-    line = end.line
-  }
-  if (conn.startArrow === true) {
-    const start = arrowheadOf(reversed(line))
-    heads.push([start.head.tip, start.head.left, start.head.right])
-    line = reversed(start.line)
-  }
-  drawCurves(ck, c, vertexPaint, [line], colour, width, dpr)
-  fill.setColor(colour)
-  for (const [tip, left, right] of heads) {
-    if (!tip || !left || !right) continue
-    const builder = new ck.PathBuilder().moveTo(tip.x, tip.y).lineTo(left.x, left.y).lineTo(right.x, right.y)
-    builder.close()
-    const path = builder.detachAndDelete()
-    c.drawPath(path, fill)
-    path.delete()
-  }
-}
-
-/** The curve run the other way. */
-function reversed(curve: ConnectorCurve): ConnectorCurve {
-  return { from: curve.to, c1: curve.c2, c2: curve.c1, to: curve.from }
 }
 
 /** Draws a connector's label in a pill at its middle, edged in the accent colour while it is picked. */
@@ -149,9 +110,10 @@ function drawCurves(
   colour: Color,
   width: number,
   dpr: number,
+  ends?: readonly ConnectorEnds[],
 ) {
   if (curves.length === 0) return
-  const meshes = connectorMeshes(curves, width, 1 / Math.max(1, dpr))
+  const meshes = connectorMeshes(curves, width, 1 / Math.max(1, dpr), ends)
   for (const mesh of meshes) {
     if (mesh.indices.length === 0) continue
     const cols = new Float32Array(mesh.alphas.length * 4)

@@ -31,6 +31,11 @@ export function ConnectorSettings({
   const locked = connector.locked === true
   const start = connector.startArrow === true
   const end = connector.endArrow !== false
+  /** Writes the label typed, a blank one clearing it, when it changed. */
+  const save = () => {
+    const label = draft.trim() || undefined
+    if (label !== connector.label) onChange({ label })
+  }
   return (
     <>
       <BarColours
@@ -62,6 +67,8 @@ export function ConnectorSettings({
       <Popover.Root
         open={labelOpen}
         onOpenChange={(next) => {
+          // Closing the field any way keeps what was typed in it.
+          if (!next && labelOpen) save()
           setLabelOpen(next)
           setDraft(connector.label ?? '')
         }}
@@ -82,8 +89,7 @@ export function ConnectorSettings({
             <form
               onSubmit={(event) => {
                 event.preventDefault()
-                const label = draft.trim()
-                onChange({ label: label || undefined })
+                save()
                 setLabelOpen(false)
               }}
             >

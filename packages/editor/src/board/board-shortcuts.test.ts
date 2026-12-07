@@ -51,9 +51,10 @@ describe('the Board’s keys', () => {
     }
   })
 
-  it('picks its tools by S, Shift+S, X, C, V, H and I', () => {
-    expect(['S', 'Shift+S', 'X', 'C', 'V', 'H', 'I'].map((spec) => boardShortcutFor(press(spec)))).toEqual([
+  it('picks its tools by S, T, Shift+S, X, C, V, H and I', () => {
+    expect(['S', 'T', 'Shift+S', 'X', 'C', 'V', 'H', 'I'].map((spec) => boardShortcutFor(press(spec)))).toEqual([
       'toolNote',
+      'toolText',
       'toolSection',
       'toolConnector',
       'toolComment',
@@ -93,7 +94,15 @@ describe('boardShortcutsList', () => {
     const tools = boardShortcutsList()
       .find(({ group }) => group === 'tools')
       ?.rows.map((row) => row.action)
-    expect(tools).toEqual(['toolSelect', 'toolHand', 'toolNote', 'toolSection', 'toolConnector', 'toolComment'])
+    expect(tools).toEqual([
+      'toolSelect',
+      'toolHand',
+      'toolText',
+      'toolNote',
+      'toolSection',
+      'toolConnector',
+      'toolComment',
+    ])
     const viewing = boardShortcutsList({ viewOnly: true }).flatMap(({ rows }) => rows.map((row) => row.action))
     expect(viewing.every((action) => boardViewAction(action))).toBe(true)
     expect(viewing).toContain('shortcuts')

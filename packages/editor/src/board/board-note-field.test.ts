@@ -106,7 +106,7 @@ describe('boardNoteField', () => {
     expect(ended).not.toHaveBeenCalled()
     typing.stop()
     expect(ended).toHaveBeenCalledOnce()
-    expect(ended).toHaveBeenCalledWith('n1', 'Hello world!!')
+    expect(ended).toHaveBeenCalledWith('n1', 'Hello world!!', true)
 
     typing.start('n1')
     typing.stop()
@@ -118,13 +118,32 @@ describe('boardNoteField', () => {
     typing.start('n1')
     field.input.fieldChanged({ value: 'Hello world!', start: 12, end: 12 }, null)
     pauseRunsOut()
-    expect(ended).toHaveBeenLastCalledWith('n1', 'Hello world!')
+    expect(ended).toHaveBeenLastCalledWith('n1', 'Hello world!', false)
     expect(typing.typing()).toMatchObject({ noteId: 'n1' })
     field.input.fieldChanged({ value: 'Hello world!?', start: 13, end: 13 }, null)
     typing.pause()
-    expect(ended).toHaveBeenLastCalledWith('n1', 'Hello world!?')
+    expect(ended).toHaveBeenLastCalledWith('n1', 'Hello world!?', false)
     typing.stop()
     expect(ended).toHaveBeenCalledTimes(2)
+  })
+
+  it('tells a text item left with no words, so it leaves the board, but not a note or a pause', () => {
+    const { typing, field, ended, pauseRunsOut } = noteFieldOver({ kind: 'text', text: '' })
+    typing.start('n1')
+    typing.stop()
+    expect(ended).toHaveBeenCalledWith('n1', '', true)
+
+    const note = noteFieldOver({ text: '' })
+    note.typing.start('n1')
+    note.typing.stop()
+    expect(note.ended).not.toHaveBeenCalled()
+
+    ended.mockClear()
+    typing.start('n1')
+    field.input.fieldChanged({ value: 'A', start: 1, end: 1 }, null)
+    field.input.fieldChanged({ value: '', start: 0, end: 0 }, null)
+    pauseRunsOut()
+    expect(ended).not.toHaveBeenCalled()
   })
 
   it('writes nothing when the note was deleted while it was typed in', () => {
@@ -230,7 +249,7 @@ describe('boardNoteField', () => {
     field.input.fieldChanged({ value: 'Hello', start: 5, end: 5 }, null)
     expect(typing.key(key('Escape'))).toBe(true)
     expect(typing.typing()).toBeNull()
-    expect(ended).toHaveBeenCalledWith('n1', 'Hello')
+    expect(ended).toHaveBeenCalledWith('n1', 'Hello', true)
   })
 
   it('stands the field at the caret as drawn, in client pixels', () => {

@@ -2,7 +2,7 @@
 // one designs use) and kept in its paragraph cache, so a redraw lays out only text that changed.
 import type { Canvas, CanvasKit, Color } from '@dazbee/canvaskit'
 import { paragraphCache, type Resources, type TextLayout } from '@dazbee/renderer'
-import { BoardNote, type FontStyle, type NoteSize, TextProps } from '@dazbee/schema'
+import { BoardNote, type FontStyle, type NoteSize, TextProps, type TextStyleName } from '@dazbee/schema'
 
 /** Words to lay out in the Board's font. */
 export interface BoardWords {
@@ -16,10 +16,20 @@ export interface BoardWords {
   width?: number
   /** The most lines it shows; the last one shown ends in "…". */
   lines?: number
-  align?: 'start' | 'center'
+  align?: 'start' | 'center' | 'end'
   /** Its family; the Board's own when left out. */
   family?: string
+  italic?: boolean
+  strike?: boolean
+  /** Every paragraph with words gets a bullet. */
+  list?: boolean
 }
+
+/** A note or text item as its words are laid out. */
+export type NoteLook = Pick<
+  BoardNote,
+  'text' | 'width' | 'size' | 'fontStyle' | 'kind' | 'textStyle' | 'bold' | 'italic' | 'strike' | 'list' | 'align'
+>
 
 export type BoardText = ReturnType<typeof boardText>
 
@@ -44,6 +54,10 @@ export const FONT_STYLE_FAMILIES: Readonly<Record<FontStyle, string>> = {
 export const NOTE_SIZE_SCALE: Readonly<Record<NoteSize, number>> = { small: 0.8, medium: 1, large: 1.4 }
 /** The shortest a note is, as a share of its width: a new note's shape. */
 export const NOTE_MIN_HEIGHT = 124 / 220
+/** A text item's words' size in each text style, at `TEXT_DEFAULT_WIDTH`. */
+export const TEXT_STYLE_SIZES: Readonly<Record<TextStyleName, number>> = { heading: 36, subheading: 22, body: 14 }
+/** A new text item's width at 100%, which its words' size is in step with. */
+export const TEXT_DEFAULT_WIDTH = 320
 /** A name too wide for its room is cut at a width counted in steps of this many pixels, so zooming seldom lays it out again. */
 export const NAME_STEP = 8
 
@@ -69,9 +83,15 @@ const BASE = TextProps.parse({
 
 /**
  * A note's text size and inset in world units, in step with its width, a wider note having larger
- * words as on paper, its words' size stepped by its note size.
+ * words as on paper: a sticky note's words stepped by its note size, a text item's by its text
+ * style, with no inset.
  */
-export function noteInk(note: Pick<BoardNote, 'width' | 'size'>): { fontSize: number; padding: number } {
+export function noteInk(note: Pick<BoardNote, 'width' | 'size' | 'kind' | 'textStyle'>): {
+  fontSize: number
+  padding: number
+} {
+  if (note.kind === 'text')
+    return { fontSize: (TEXT_STYLE_SIZES[note.textStyle ?? 'body'] * note.width) / TEXT_DEFAULT_WIDTH, padding: 0 }
   const scale = note.width / NOTE_DEFAULT_WIDTH
   return {
     fontSize: NOTE_TEXT_AT_DEFAULT * scale * NOTE_SIZE_SCALE[note.size ?? 'medium'],
@@ -79,16 +99,25 @@ export function noteInk(note: Pick<BoardNote, 'width' | 'size'>): { fontSize: nu
   }
 }
 
-/** A note's words in world units: its text at its ink size in its font style, wrapped inside its inset. */
-export function noteWords(note: Pick<BoardNote, 'text' | 'width' | 'size' | 'fontStyle'>, colour: string): BoardWords {
+/**
+ * A note's or text item's words in world units: its text at its ink size in its font style, with
+ * its marks, wrapped inside its inset.
+ */
+export function noteWords(note: NoteLook, colour: string): BoardWords {
   const { fontSize, padding } = noteInk(note)
-  return {
+  const words: BoardWords = {
     text: note.text,
     size: fontSize,
     colour,
     width: Math.max(1, note.width - padding * 2),
     family: FONT_STYLE_FAMILIES[note.fontStyle ?? 'simple'],
   }
+  if (note.bold) words.weight = 600
+  if (note.italic) words.italic = true
+  if (note.strike) words.strike = true
+  if (note.list) words.list = true
+  if (note.align) words.align = note.align
+  return words
 }
 
 /** A note's author line in world units, on one line cut with "…" inside its inset. */
@@ -112,7 +141,11 @@ export function noteShowsAuthor(note: Pick<BoardNote, 'author' | 'authorHidden'>
  * The height a note fits its words in: its inset, its words' laid-out height and, shown, its author
  * line below them, never shorter than a new note's shape at its width nor taller than a note may be.
  */
-export function noteFitHeight(note: Pick<BoardNote, 'width' | 'author' | 'authorHidden'>, wordsHeight: number): number {
+export function noteFitHeight(
+  note: Pick<BoardNote, 'width' | 'author' | 'authorHidden' | 'kind'>,
+  wordsHeight: number,
+): number {
+  if (note.kind === 'text') return Math.min(NOTE_MOST_HEIGHT, Math.max(1, Math.ceil(wordsHeight)))
   const { fontSize, padding } = noteInk({ width: note.width })
   const author = noteShowsAuthor(note) ? fontSize * NOTE_AUTHOR_SIZE * AUTHOR_LINE + padding : 0
   return Math.min(
@@ -162,12 +195,16 @@ export function boardText(ck: CanvasKit, resources: () => Resources | null) {
     return cut ? { laid: cut, scale } : null
   }
 
-  /** Draws laid-out words with their box's top-left at (x, y). */
-  function draw(c: Canvas, laid: TextLayout, x: number, y: number) {
-    for (const block of laid.blocks) c.drawParagraph(block.paragraph, x + block.x, y + laid.dy + block.y)
-  }
+  return { layout, name, draw: drawWords, delete: cache.delete }
+}
 
-  return { layout, name, draw, delete: cache.delete }
+/** Draws laid-out words with their box's top-left at (x, y), each list paragraph with its bullet. */
+export function drawWords(c: Pick<Canvas, 'drawParagraph'>, laid: TextLayout, x: number, y: number) {
+  for (const block of laid.blocks) {
+    const top = y + laid.dy + block.y
+    c.drawParagraph(block.paragraph, x + block.x, top)
+    if (block.marker) c.drawParagraph(block.marker, x + block.markerX, top + block.markerY)
+  }
 }
 
 /** The text props words are laid out with, in the Board's font. */
@@ -184,8 +221,11 @@ function wordsProps(words: BoardWords): TextProps {
       fontSize: words.size,
       color: words.colour,
       fontWeight: words.weight ?? 400,
+      fontStyle: words.italic ? 'italic' : 'normal',
+      strikethrough: words.strike === true,
     },
   }
   if (words.lines !== undefined) props.maxLines = words.lines
+  if (words.list) props.list = 'bullet'
   return props
 }

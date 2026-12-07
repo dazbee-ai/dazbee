@@ -52,7 +52,8 @@ export interface BoardEngineOptions {
   /** An item resizing to `rect`; null when the resize ends. */
   onResizePreview?: (part: ResizablePart, id: string, rect: Rect | null) => void
   onResizeCommit?: (part: ResizablePart, id: string, rect: Rect) => void
-  onCreateNote?: (world: Point, zoom: number) => void
+  /** Makes a sticky note, or with `text` a text item, at a world point. */
+  onCreateNote?: (world: Point, zoom: number, text: boolean) => void
   onCreateSection?: (world: Point, selectedIds: readonly string[], zoom: number) => void
   onCreateConnector?: (fromId: string, toId: string) => void
   onCreateComment?: (world: Point) => void
@@ -63,7 +64,7 @@ export interface BoardEngineOptions {
   /** A press on a take's Open design chip. */
   onOpenDesign?: (takeId: string) => void
   /** A typing session in a note, or a burst of it ended by a pause, left new words, to write as one undo step. */
-  onNoteTyped?: (noteId: string, text: string) => void
+  onNoteTyped?: (noteId: string, text: string, left: boolean) => void
   /** The name of the field a note is typed through, for a screen reader. */
   noteFieldLabel?: string
   onPointerWorld?: (world: Point | null) => void
@@ -231,7 +232,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       scheduleDraw()
     },
     onResizeCommit: (part, id, rect) => options.onResizeCommit?.(part, id, rect),
-    onCreateNote: (world) => options.onCreateNote?.(world, camera.zoom),
+    onCreateNote: (world, text) => options.onCreateNote?.(world, camera.zoom, text),
     onCreateSection: (world, ids) => options.onCreateSection?.(world, ids, camera.zoom),
     onCreateConnector: (from, to) => options.onCreateConnector?.(from, to),
     onCreateComment: (world) => options.onCreateComment?.(world),
@@ -373,7 +374,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         },
         zoom: () => camera.zoom,
         changed: scheduleDraw,
-        ended: (noteId, text) => options.onNoteTyped?.(noteId, text),
+        ended: (noteId, text, left) => options.onNoteTyped?.(noteId, text, left),
       })
       const width = Math.max(1, canvas.clientWidth)
       const height = Math.max(1, canvas.clientHeight)

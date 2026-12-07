@@ -201,6 +201,35 @@ export class BoardHistory {
   }
 
   /**
+   * The tab sent change set `id`, which only deletes records its last step made, still only the edit
+   * that made it: they leave that step, so undo never brings them back. Any other change set is a step
+   * of its own.
+   */
+  join(pre: BoardState, post: BoardState, changes: readonly BoardChange[], id: number) {
+    const top = this.#undo.at(-1)
+    const step = Step.of(pre, post, changes)
+    // Only deletes of records the top step made join it; anything else is a step of its own.
+    const joins =
+      top !== undefined &&
+      !top.moved &&
+      this.#redo.length === 0 &&
+      step.writes.size === 0 &&
+      step.records.size > 0 &&
+      [...step.records].every(
+        ([key, whole]) =>
+          whole.sides[1] === undefined && top.records.get(key)?.sides[0] === undefined && top.records.has(key),
+      )
+    if (!joins) return this.record(pre, post, changes, id)
+    for (const key of step.records.keys()) {
+      top.records.delete(key)
+      for (const [field, write] of top.writes)
+        if (recordKey(write.target.part, write.target.id) === key) top.writes.delete(field)
+    }
+    top.inFlight.add(id)
+    if (top.isEmpty()) this.#undo.pop()
+  }
+
+  /**
    * Takes the top step that still has something to take back off the undo stack, and gives the
    * changes that undo it in `view`. `send` sends them and answers the change set's id.
    */

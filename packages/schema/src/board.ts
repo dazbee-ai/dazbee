@@ -126,9 +126,16 @@ export const FONT_STYLES = ['simple', 'bookish', 'technical', 'scribbled'] as co
 export const FontStyle = z.enum(FONT_STYLES)
 export type FontStyle = z.infer<typeof FontStyle>
 
+/** A text item's styles, each a size of its words. */
+export const TEXT_STYLES = ['heading', 'subheading', 'body'] as const
+export const TextStyleName = z.enum(TEXT_STYLES)
+export type TextStyleName = z.infer<typeof TextStyleName>
+
 /**
- * One sticky note on the Board. Its height always fits its words: a tab writes it with any change
- * to its words, width, size or font style.
+ * One sticky note on the Board, or with `kind: 'text'` one text item: words with no background in a
+ * text style and colour of their own. Its height always fits its words: a tab writes it with any
+ * change to its words, width, size, style or marks. Its marks (bold, italic, strike, list, alignment)
+ * are the whole item's.
  */
 export const BoardNote = z.object({
   x: z.number(),
@@ -146,6 +153,22 @@ export const BoardNote = z.object({
   size: NoteSize.optional(),
   /** Left out, simple. */
   fontStyle: FontStyle.optional(),
+  /** Set on a text item; a sticky note leaves it out. */
+  kind: z.literal('text').optional(),
+  /** A text item's style; left out, body. */
+  textStyle: TextStyleName.optional(),
+  /** A text item's words' colour, `#RRGGBB`; left out, the theme's text colour. */
+  ink: z
+    .string()
+    .regex(/^#[0-9A-F]{6}$/)
+    .optional(),
+  bold: z.literal(true).optional(),
+  italic: z.literal(true).optional(),
+  strike: z.literal(true).optional(),
+  /** Every paragraph with words gets a bullet. */
+  list: z.literal(true).optional(),
+  /** Left out, the start. */
+  align: z.enum(['center', 'end']).optional(),
   pageId: BoardPageId.optional(),
   sectionId: BoardSectionId.optional(),
   locked: Locked,

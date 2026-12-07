@@ -173,6 +173,21 @@ describe('buildPasteChanges', () => {
     expect(after.pictures.n1?.ai).toBeUndefined()
     expect(after.notes.n2?.author).toBe('Ravi')
   })
+
+  it('pastes a text item with no author, as a new one has', () => {
+    const clip = {
+      ...FROM,
+      kind: 'dazbee.board' as const,
+      sections: {},
+      connectors: {},
+      pictures: {},
+      notes: { t: { x: 0, y: 0, width: 320, height: 20, order: 'a0', text: 'Hi', kind: 'text' as const } },
+    }
+    const made = buildPasteChanges(board(), clip, { ...HERE, centre: { x: 0, y: 0 }, nextId: ids() })
+    const pasted = Object.values(applied(board(), made.changes).notes).find((note) => note.kind === 'text')
+    expect(pasted).toBeDefined()
+    expect(pasted).not.toHaveProperty('author')
+  })
 })
 
 describe('buildCutChanges', () => {

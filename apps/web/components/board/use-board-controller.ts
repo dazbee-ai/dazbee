@@ -13,6 +13,7 @@ import {
   boardViewAction,
   buildCopyChanges,
   buildCreateSectionChanges,
+  buildDeleteChanges,
   buildMoveChanges,
   buildMovePreview,
   buildNoteChanges,
@@ -25,6 +26,7 @@ import {
   noteSizeAt,
   sectionHolding,
   sectionSizeAt,
+  textSizeAt,
 } from '@dazbee/editor/board'
 import { isControl } from '@dazbee/editor/dom-input'
 import {
@@ -171,8 +173,8 @@ export function useBoardController({
   onOpenDesignRef.current = onOpenDesign
   const newSectionNameRef = useRef(b.items.newSectionName)
   newSectionNameRef.current = b.items.newSectionName
-  const noteFieldLabelRef = useRef(b.items.newNotePlaceholder)
-  noteFieldLabelRef.current = b.items.newNotePlaceholder
+  const noteFieldLabelRef = useRef(b.items.fieldLabel)
+  noteFieldLabelRef.current = b.items.fieldLabel
 
   // Live role downgrade (Editor -> Reviewer): reset tool & close active inline editors cleanly.
   useEffect(() => {
@@ -244,9 +246,14 @@ export function useBoardController({
       assetUrl: (assetId) => brandPath(workspaceId, brandId, 'assets', assetId),
       fontSources: fontLoader(workspaceId, brandId),
       noteFieldLabel: noteFieldLabelRef.current,
-      onNoteTyped: (noteId, text) => {
+      onNoteTyped: (noteId, text, left) => {
         const content = linkRef.current?.state().content
         if (!content) return
+        // A text item left with no words leaves the board, as part of the step that made it, so undo never brings it back.
+        if (left && content.notes[noteId]?.kind === 'text' && text.trim() === '') {
+          linkRef.current?.edit(buildDeleteChanges(content, [noteId]), { join: true })
+          return
+        }
         const changes = buildNoteChanges(content, noteId, { text }, (note) => engineRef.current?.noteFit(note) ?? null)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },
@@ -287,11 +294,11 @@ export function useBoardController({
         const changes = buildResizeChanges(content, part, id, fitted ? { ...rect, height: fitted } : rect)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },
-      onCreateNote: (world, zoom) => {
+      onCreateNote: (world, zoom, text) => {
         const content = linkRef.current?.state().content
         if (!content) return
         const id = crypto.randomUUID()
-        const size = noteSizeAt(zoom)
+        const size = text ? textSizeAt(zoom) : noteSizeAt(zoom)
         const place = {
           x: Math.round(world.x - size.width / 2),
           y: Math.round(world.y - size.height / 2),
@@ -309,7 +316,7 @@ export function useBoardController({
               ...place,
               order: nextStackOrder(content),
               text: '',
-              author: userNameRef.current,
+              ...(text ? { kind: 'text' as const } : { author: userNameRef.current }),
               pageId: pageIdRef.current,
               ...(sectionId ? { sectionId } : {}),
             },

@@ -18,7 +18,7 @@ import {
 import { type Camera, toScreen } from '../canvas/camera.ts'
 import { connectorAt, connectorCurve, type ShownConnector } from '../canvas/connectors.ts'
 
-export type BoardTool = 'select' | 'hand' | 'note' | 'section' | 'connector' | 'picture' | 'comment'
+export type BoardTool = 'select' | 'hand' | 'note' | 'text' | 'section' | 'connector' | 'picture' | 'comment'
 export type BoardItemKind = 'picture' | 'note' | 'section' | 'comment' | 'connector'
 
 export interface BoardHit {
@@ -52,6 +52,8 @@ export interface PageItems {
 export const DEFAULT_NOTE_SIZE = { width: 220, height: 124 }
 /** A new empty section's size on screen at the zoom it is made at, in pixels. */
 export const DEFAULT_SECTION_SIZE = { width: 640, height: 440 }
+/** A new text item's size on screen: one line of body text. */
+export const TEXT_ITEM_SIZE = { width: 320, height: 20 }
 /** A section's name, above it. */
 export const SECTION_NAME_SIZE: NameSize = { world: 16, min: 11, max: 20 }
 /** The picked item's name, above it in the accent colour. */
@@ -77,6 +79,15 @@ export function noteSizeAt(zoom: number): { width: number; height: number } {
   return {
     width: Math.round(DEFAULT_NOTE_SIZE.width * scale),
     height: Math.round(DEFAULT_NOTE_SIZE.height * scale),
+  }
+}
+
+/** A new text item's size in world units: one body line `TEXT_ITEM_SIZE` wide on screen at the zoom it is made at. */
+export function textSizeAt(zoom: number): { width: number; height: number } {
+  const scale = 1 / Math.max(zoom, TEXT_ITEM_SIZE.width / MAX_NOTE_SIDE)
+  return {
+    width: Math.round(TEXT_ITEM_SIZE.width * scale),
+    height: Math.round(TEXT_ITEM_SIZE.height * scale),
   }
 }
 

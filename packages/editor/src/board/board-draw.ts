@@ -37,6 +37,8 @@ export interface BoardDrawDeps {
 /** The words the board draws, in the person's language. */
 export interface BoardMessages extends TakeWords {
   newNote: string
+  /** An empty text item's placeholder. */
+  newText: string
 }
 
 /** What the board shows beside its content: other people, a take's progress, and what is open. */
@@ -74,7 +76,16 @@ export const NOTHING_SHOWN: BoardShown = {
   retryingTakeId: null,
   openCommentId: null,
   canEdit: false,
-  words: { waiting: '', failed: '', tryAgain: '', retrying: '', openDesign: '', newNote: '', version: String },
+  words: {
+    waiting: '',
+    failed: '',
+    tryAgain: '',
+    retrying: '',
+    openDesign: '',
+    newNote: '',
+    newText: '',
+    version: String,
+  },
 }
 const MAX_CACHED_IMAGES = 160
 /** The most a take's stack card and an outline reach past a picture, in screen pixels. */
@@ -249,7 +260,11 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     for (const item of stackOf(page)) {
       if (!intersects(item.value, shownWorld)) continue
       if (item.kind === 'picture') drawPicture(kit, item.value, ensureImage, imgPaint)
-      else drawNote(kit, item.value, typing?.noteId === item.id ? typing : null, shown.words.newNote)
+      else
+        drawNote(kit, item.value, typing?.noteId === item.id ? typing : null, {
+          note: shown.words.newNote,
+          text: shown.words.newText,
+        })
     }
     c.restore()
 

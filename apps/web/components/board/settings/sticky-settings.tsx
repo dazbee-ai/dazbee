@@ -1,31 +1,18 @@
 'use client'
 
-// A picked sticky note's settings (`mood-sticky-picked`): its colour, size, font style, whether its
-// author shows, and More with lock and Delete.
+// A picked sticky note's settings (`mood-sticky-picked`): its colour, size, font style, bold, strike
+// and list, whether its author shows, and More with lock and Delete.
 import { useState } from 'react'
 
 import type { BoardAction, NotePatch } from '@dazbee/editor/board'
 import { type BoardNote, FONT_STYLES, NOTE_SIZES } from '@dazbee/schema'
 
-import { CaretDownIcon, DotsThreeIcon, LockSimpleIcon, TrashIcon, UserIcon } from '@/components/ui/icons.tsx'
+import { DotsThreeIcon, LockSimpleIcon, TrashIcon, UserIcon } from '@/components/ui/icons.tsx'
 import { Menu, MenuItem } from '@/components/ui/menu.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-import { BarButton, BarColours, BarDivider } from './settings-bar.tsx'
-
-/** A bar button that opens a list, showing what is chosen. */
-function dropTrigger(label: string, testId: string) {
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1 rounded-full ps-2.5 pe-2 text-[0.78125rem] font-semibold whitespace-nowrap text-text"
-    >
-      <span>{label}</span>
-      <CaretDownIcon size={12} aria-hidden className="text-muted" />
-    </button>
-  )
-}
+import { NoteMarks } from './note-marks.tsx'
+import { BarButton, BarColours, BarDivider, dropTrigger } from './settings-bar.tsx'
 
 export function StickySettings({
   note,
@@ -69,6 +56,8 @@ export function StickySettings({
           <MenuItem key={next} label={s.fontStyles[next]} onSelect={() => onChange({ fontStyle: next })} />
         ))}
       </Menu>
+      <BarDivider />
+      <NoteMarks note={note} marks={['bold', 'strike', 'list']} onChange={onChange} />
       {note.author && (
         <>
           <BarDivider />

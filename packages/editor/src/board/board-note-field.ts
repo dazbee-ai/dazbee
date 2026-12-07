@@ -53,9 +53,10 @@ export interface BoardNoteFieldDeps {
   changed: () => void
   /**
    * A typing session, or a burst of it, ended in a note that is still on the board, with words other
-   * than it began with: the person left the note, paused for `TYPING_PAUSE_MS` or hid the tab.
+   * than it began with: the person left the note, paused for `TYPING_PAUSE_MS` or hid the tab. `left`
+   * says the person left it; a text item left with no words is told then, whatever it began with.
    */
-  ended: (noteId: string, text: string) => void
+  ended: (noteId: string, text: string, left: boolean) => void
   /** Runs `run` after `ms`, and gives what cancels it: the pause that ends a burst of typing; a timer by default. */
   after?: (ms: number, run: () => void) => () => void
 }
@@ -151,7 +152,9 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
     cancelPause = null
     session = null
     moved()
-    if (ended.text !== ended.began && deps.note(ended.noteId)) deps.ended(ended.noteId, ended.text)
+    const note = deps.note(ended.noteId)
+    const emptyText = note?.kind === 'text' && ended.text.trim() === ''
+    if (note && (ended.text !== ended.began || emptyText)) deps.ended(ended.noteId, ended.text, true)
   }
 
   /** Writes the words typed so far when they changed, and keeps typing: the next burst is written on its own. */
@@ -160,7 +163,7 @@ export function boardNoteField(deps: BoardNoteFieldDeps) {
     cancelPause = null
     if (!session || session.text === session.began || !deps.note(session.noteId)) return
     session.began = session.text
-    deps.ended(session.noteId, session.text)
+    deps.ended(session.noteId, session.text, false)
   }
 
   /** Starts the pause again after each change to the words. */

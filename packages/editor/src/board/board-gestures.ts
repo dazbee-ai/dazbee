@@ -96,7 +96,7 @@ export interface GestureCallbacks {
   /** An item resizing to `rect`; null when the resize ends. */
   onResizePreview(part: ResizablePart, id: string, rect: Rect | null): void
   onResizeCommit(part: ResizablePart, id: string, rect: Rect): void
-  onCreateNote(world: Point): void
+  onCreateNote(world: Point, text: boolean): void
   onCreateSection(world: Point, selectedIds: readonly string[]): void
   onCreateConnector(fromId: string, toId: string): void
   onCreateComment(world: Point): void
@@ -134,8 +134,8 @@ export function createBoardGestures(cb: GestureCallbacks) {
 
     // Tool-specific creation (editors only)
     if (cb.canEdit()) {
-      if (tool === 'note') {
-        cb.onCreateNote(world)
+      if (tool === 'note' || tool === 'text') {
+        cb.onCreateNote(world, tool === 'text')
         cb.setTool('select')
         return
       }

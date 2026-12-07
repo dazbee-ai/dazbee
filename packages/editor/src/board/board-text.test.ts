@@ -28,6 +28,11 @@ describe('noteInk', () => {
     expect(noteInk({ width: 220, size: 'large' }).fontSize).toBeCloseTo(17.5)
     expect(noteInk({ width: 220, size: 'small' })).toEqual({ fontSize: 10, padding: 12 })
   })
+
+  it("sizes a text item's words by its text style and width, with no inset", () => {
+    expect(noteInk({ width: 320, kind: 'text' })).toEqual({ fontSize: 14, padding: 0 })
+    expect(noteInk({ width: 640, kind: 'text', textStyle: 'heading' })).toEqual({ fontSize: 72, padding: 0 })
+  })
 })
 
 describe('noteWords', () => {
@@ -41,6 +46,22 @@ describe('noteWords', () => {
     })
     expect(noteWords({ text: 'Hi', width: 220, fontStyle: 'scribbled' }, INK).family).toBe('Caveat')
   })
+
+  it("lays a text item's words out with its marks, across its whole width", () => {
+    const note = { text: 'Hi', width: 320, kind: 'text', bold: true, italic: true, strike: true, list: true } as const
+    expect(noteWords({ ...note, align: 'center' }, INK)).toEqual({
+      text: 'Hi',
+      size: 14,
+      colour: INK,
+      width: 320,
+      family: 'Instrument Sans',
+      weight: 600,
+      italic: true,
+      strike: true,
+      list: true,
+      align: 'center',
+    })
+  })
 })
 
 describe('noteFitHeight', () => {
@@ -52,6 +73,11 @@ describe('noteFitHeight', () => {
     // Never past the tallest note the schema stores, so a long note's words are never refused.
     expect(noteFitHeight({ width: 220 }, 5000)).toBe(2048)
   })
+
+  it('fits a text item to its words alone, with no inset, author or least height', () => {
+    expect(noteFitHeight({ width: 320, kind: 'text', author: 'Ravi' }, 17.2)).toBe(18)
+    expect(noteFitHeight({ width: 320, kind: 'text' }, 5000)).toBe(2048)
+  })
 })
 
 describe('hexColour', () => {
@@ -61,6 +87,16 @@ describe('hexColour', () => {
 })
 
 describe('boardText', () => {
+  it("draws each list paragraph's bullet beside its words", () => {
+    const text = boardText(ck, () => fonts)
+    const laid = text.layout({ text: 'Copy\nArt', size: 14, colour: INK, width: 200, list: true })
+    if (!laid) throw new Error('not laid out')
+    const drawn: number[][] = []
+    text.draw({ drawParagraph: (_p, x, y) => drawn.push([x, y]) } as Parameters<typeof text.draw>[0], laid, 0, 0)
+    expect(drawn).toHaveLength(4)
+    text.delete()
+  })
+
   it('lays a text out once and draws it from the cache after', () => {
     const text = boardText(ck, () => fonts)
     const first = text.layout({ text: 'Summer picnic', size: 16, colour: INK })

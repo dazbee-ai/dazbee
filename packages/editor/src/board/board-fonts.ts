@@ -18,13 +18,15 @@ export interface BoardFontsDeps {
   arrived: () => void
 }
 
-/** The faces the Board draws its words in: its family's weights, and each other font style's family. */
-const BOARD_USES: readonly FontUse[] = [
-  ...BOARD_WEIGHTS.map((weight) => ({ family: BOARD_FAMILY, weight, style: 'normal' as const })),
-  ...Object.values(FONT_STYLE_FAMILIES)
-    .filter((family) => family !== BOARD_FAMILY)
-    .map((family) => ({ family, weight: 400, style: 'normal' as const })),
-]
+/** The faces the Board draws its words in: each font style's family at its weights, upright and italic. */
+export const BOARD_USES: readonly FontUse[] = [
+  ...new Set([BOARD_FAMILY, ...Object.values(FONT_STYLE_FAMILIES)]),
+].flatMap((family) =>
+  BOARD_WEIGHTS.flatMap((weight) => [
+    { family, weight, style: 'normal' as const },
+    { family, weight, style: 'italic' as const },
+  ]),
+)
 
 /** Loads the Board's fonts; `resources` gives them registered with CanvasKit, or null until the fonts we ship are here. */
 export function boardFonts({ ck, sources, signal, arrived }: BoardFontsDeps) {
@@ -39,9 +41,12 @@ export function boardFonts({ ck, sources, signal, arrived }: BoardFontsDeps) {
     return current
   }
 
-  /** Whether `family`'s own files are registered, so words in it are laid out as they will stay. */
+  /**
+   * Whether words in `family` are laid out as they will stay: its load is over, with its own files registered, or
+   * drawn in the fonts we ship when the catalog lacks it or its files failed to come.
+   */
   function has(family: string) {
-    return current !== null && (loads?.fonts().some((font) => font.family === family) ?? false)
+    return current !== null && loads !== null && !loads.pending(family)
   }
 
   function register() {
@@ -63,6 +68,8 @@ export function boardFonts({ ck, sources, signal, arrived }: BoardFontsDeps) {
         signal,
         arrived: register,
       })
+      // A load that brings no files, as of a family the catalog lacks, still lets the Board fit its words.
+      loads.onSettle(register)
       loads.ask(BOARD_USES)
       register()
     },

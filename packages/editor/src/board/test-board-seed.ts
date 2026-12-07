@@ -1,10 +1,11 @@
-// A large board to time the Board's drawing on: 150 pictures, 40 notes and 10 sections on one page,
-// laid out as ten sections in two rows, each holding 15 pictures of mixed sizes and 4 notes, with
-// long names that must be cut, so zooming draws every kind of item and name at once.
+// A large board to time the Board's drawing on: 150 pictures, 40 notes, 40 text items and 10 sections
+// on one page, laid out as ten sections in two rows, each holding 15 pictures of mixed sizes, 4 notes
+// and a row of 4 text items in each text style, with long names that must be cut, so zooming draws
+// every kind of item and name at once.
 import { BoardContent, DEFAULT_BOARD_PAGE_ID } from '@dazbee/schema'
 
 /** How many of each item the seed board holds. */
-export const SEED_COUNTS = { pictures: 150, notes: 40, sections: 10 } as const
+export const SEED_COUNTS = { pictures: 150, notes: 40, texts: 40, sections: 10 } as const
 
 /** The sections in a row, and the pictures in a row of a section. */
 const SECTIONS_ACROSS = 5
@@ -19,9 +20,19 @@ const SIZES = [
 const CELL = 340
 const NOTE = 220
 const GAP = 40
+/** A text item's width, and the room its row takes under the pictures. */
+const TEXT = 320
+const TEXT_ROW = 120
+/** The text items' looks, in turn. */
+const TEXT_LOOKS = [
+  { textStyle: 'heading', bold: true },
+  { textStyle: 'subheading', fontStyle: 'bookish' },
+  { italic: true },
+  { list: true, strike: true },
+] as const
 /** A section's room: its pictures' grid and its notes' column beside it, with a gap round them. */
 const SECTION_WIDTH = PICTURES_ACROSS * CELL + NOTE + GAP * 3
-const SECTION_HEIGHT = 3 * CELL + GAP * 2
+const SECTION_HEIGHT = 3 * CELL + TEXT_ROW + GAP * 2
 
 /**
  * The seed board, its pictures showing the given assets in turn: every third picture is a take, an
@@ -90,6 +101,23 @@ export function seedBoard(assetIds: readonly string[] = []): BoardContent {
         order: order(),
         text: `Note ${s * perNotes + k + 1}: keep the label facing the light, and the lake soft behind it.`,
         author: 'Seed',
+        pageId: DEFAULT_BOARD_PAGE_ID,
+        sectionId,
+      }
+    }
+    const perTexts = SEED_COUNTS.texts / SEED_COUNTS.sections
+    for (let k = 0; k < perTexts; k += 1) {
+      const n = s * perTexts + k
+      content.notes[`x${n}`] = {
+        x: left + GAP + k * (TEXT + GAP),
+        y: top + GAP + 3 * CELL,
+        width: TEXT,
+        height: 60,
+        order: order(),
+        text: `Text ${n + 1}: the can bottom right
+The headline top left`,
+        kind: 'text',
+        ...TEXT_LOOKS[k % TEXT_LOOKS.length],
         pageId: DEFAULT_BOARD_PAGE_ID,
         sectionId,
       }

@@ -20,7 +20,7 @@ vi.mock('@/lib/upload-asset.ts', () => ({
 }))
 
 /** Actions over a Board in memory, on page p1, empty unless given `content`. */
-function setUp(content: BoardContent = blankBoardContent()) {
+function setUp(content: BoardContent = blankBoardContent(), readingLinks = new Set<string>()) {
   const state = { content, edits: 0 }
   const link = {
     state: () => ({ content: state.content, access: 'edit' }),
@@ -33,6 +33,7 @@ function setUp(content: BoardContent = blankBoardContent()) {
     },
   } as unknown as BoardLink
   const actions = createBoardActions({
+    readingLinks,
     workspaceId: 'w',
     brandId: 'brand',
     userName: 'Ravi',
@@ -113,14 +114,17 @@ describe('rereadLink', () => {
 
 describe('addLinkAt', () => {
   it('reads a link pasted twice while its page is read only once', async () => {
-    const { state, actions } = setUp()
+    const readingLinks = new Set<string>()
+    const { state, actions } = setUp(blankBoardContent(), readingLinks)
+    // The Board makes its actions anew on each render; the second paste comes through another render's.
+    const again = setUp(blankBoardContent(), readingLinks).actions
     let done = () => {}
     const calls = answerWith(
       { url: 'https://example.com/', title: 'Example', site: 'example.com', assetId: null },
       new Promise<void>((resolve) => (done = resolve)),
     )
     const first = actions.addLinkAt('https://example.com/', { x: 0, y: 0 })
-    const second = actions.addLinkAt('https://example.com/', { x: 0, y: 0 })
+    const second = again.addLinkAt('https://example.com/', { x: 0, y: 0 })
     done()
     await Promise.all([first, second])
     expect(calls).toHaveLength(1)

@@ -88,6 +88,7 @@ export function linkRereadChanges(
 const LINK_FONT_WAITS = 12
 
 export function createBoardActions({
+  readingLinks,
   workspaceId,
   brandId,
   userName,
@@ -100,6 +101,8 @@ export function createBoardActions({
   setPendingCommentAt,
   setToastError,
 }: {
+  /** The addresses whose page is being read now, shared by every render's actions, so a second paste of one waits for the first. */
+  readingLinks: Set<string>
   workspaceId: string
   brandId: string
   userName: string
@@ -113,8 +116,7 @@ export function createBoardActions({
   setToastError: (msg: string | null) => void
 }) {
   const b = t.board
-  /** The addresses whose page is being read now, so a second paste of one waits for the first. */
-  const reading = new Set<string>()
+  const reading = readingLinks
 
   /** Reads the page at `url` through the web app into its link card. */
   async function readCard(url: string): Promise<LinkCard> {

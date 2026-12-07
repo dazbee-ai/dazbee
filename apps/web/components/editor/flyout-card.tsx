@@ -36,6 +36,7 @@ export function FlyoutCard({
   flyouts,
   chrome,
   topHeader,
+  wideOnly = false,
 }: {
   flyout: Flyout | null
   title: (id: Flyout) => string
@@ -43,6 +44,8 @@ export function FlyoutCard({
   chrome: Transition
   /** Back and the design's name with its save state, atop the left panel. */
   topHeader?: ReactNode
+  /** Shows the card only on a wide screen, as the page draws it before its code runs. */
+  wideOnly?: boolean
 }) {
   const t = useMessages()
   const [flyoutNote, setNote] = useState<Note>(null)
@@ -66,7 +69,7 @@ export function FlyoutCard({
           exit={{ opacity: 1, transition: { duration: 0 } }}
           transition={chrome}
           data-testid="flyout"
-          className="z-15 flex h-full w-85 shrink-0 flex-col gap-0.5 overflow-hidden border-e border-side-edge bg-side px-2.5 py-3.5 text-text"
+          className={`${wideOnly ? 'max-lg:hidden' : ''} z-15 flex h-full w-85 shrink-0 flex-col gap-0.5 overflow-hidden border-e border-side-edge bg-side px-2.5 py-3.5 text-text`}
         >
           {topHeader && (
             <>

@@ -8,7 +8,7 @@
 import { MotionConfig, useReducedMotion } from 'motion/react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Editor, ShapeMenuTool } from '@dazbee/editor'
 
@@ -113,10 +113,15 @@ export function EditorShell({
   useKeepOpeningFrames(editor, fitted, designId)
   const flyoutTitle = (id: Flyout) =>
     id === 'pages' ? t.editor.pages.title : id === 'versions' ? t.editor.versions.title : t.editor[id]
-  const { flyout } = useEditState()
-  // Open Layers by default on wide desktop screens (matching Studio mock 16-editor), and clean up on unmount.
-  useEffect(() => {
+  // Until the screen's width is known, the shell draws Layers open (hidden below 1024 px), as a wide screen opens the
+  // editor, so the panel is there from the first paint instead of pushing the stage aside a render later.
+  const [settled, setSettled] = useState(false)
+  const { flyout: openFlyout } = useEditState()
+  const flyout = settled ? openFlyout : 'layers'
+  // Opens Layers on wide screens before the first paint, and closes the panel on unmount.
+  useLayoutEffect(() => {
     if (window.innerWidth >= 1024) setFlyout('layers')
+    setSettled(true)
     return () => setFlyout(null)
   }, [])
   useAssetsKey()
@@ -191,7 +196,14 @@ export function EditorShell({
             account={account}
           />
 
-          <FlyoutCard flyout={flyout} title={flyoutTitle} flyouts={flyouts} chrome={chrome} topHeader={dockedHeader} />
+          <FlyoutCard
+            flyout={flyout}
+            title={flyoutTitle}
+            flyouts={flyouts}
+            chrome={chrome}
+            topHeader={dockedHeader}
+            wideOnly={!settled}
+          />
 
           <main ref={stage} className="group/stage studio-board-bg relative min-w-0 flex-1 overflow-clip">
             {/* Over the stage's top: Snapshot, Share and Export at the end. */}

@@ -1,5 +1,6 @@
 // The frames a design showed when it was last open on this device, kept so the design draws them as grey stand-ins,
 // with their names and sizes, while it opens again; and where each stand-in goes in the room they share.
+import { fit, type Insets, toScreen, type Viewport } from '@dazbee/editor/camera'
 import type { Design } from '@dazbee/schema'
 
 /** A frame as its stand-in draws it: its name and size, and where it sits on its page. */
@@ -76,6 +77,31 @@ export function placeFrames(frames: readonly OpeningFrame[]): { ratio: number; p
       down: f.height / height,
     })),
   }
+}
+
+/** A stand-in's place on the stage, in screen pixels from the stage's top-left corner. */
+export interface StageFrame extends OpeningFrame {
+  left: number
+  top: number
+  across: number
+  down: number
+}
+
+/**
+ * Where each of `frames` shows on a stage of `size` with `insets` covered, in pixels: where the editor's first fit puts
+ * them, so the stand-ins hand over to the drawn frames in place.
+ */
+export function fitFrames(frames: readonly OpeningFrame[], size: Viewport, insets: Insets): StageFrame[] {
+  if (frames.length === 0) return []
+  const left = Math.min(...frames.map((f) => f.x))
+  const top = Math.min(...frames.map((f) => f.y))
+  const right = Math.max(...frames.map((f) => f.x + f.width))
+  const bottom = Math.max(...frames.map((f) => f.y + f.height))
+  const camera = fit({ x: left, y: top, width: right - left, height: bottom - top }, size, undefined, insets)
+  return frames.map((f) => {
+    const corner = toScreen(camera, f)
+    return { ...f, left: corner.x, top: corner.y, across: f.width * camera.zoom, down: f.height * camera.zoom }
+  })
 }
 
 function isOpeningFrame(value: unknown): value is OpeningFrame {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { framesOfPage, keepOpeningFrames, openingFrames, placeFrames } from './opening-frames.ts'
+import { fit, toScreen } from '@dazbee/editor/camera'
+
+import { fitFrames, framesOfPage, keepOpeningFrames, openingFrames, placeFrames } from './opening-frames.ts'
 
 /** A storage held in a map. */
 function memory(): Storage {
@@ -49,5 +51,22 @@ describe('opening frames', () => {
     ])
     expect(ratio).toBe(2)
     expect(placed[1]).toMatchObject({ left: 0.5, top: 0, across: 0.5, down: 0.5 })
+  })
+
+  it('puts each stand-in where the editor fits the frames, between the chrome', () => {
+    const frames = [
+      { name: 'Square', x: 0, y: 0, width: 1080, height: 1080 },
+      { name: 'Story', x: 1180, y: 0, width: 1080, height: 1920 },
+    ]
+    const stage = { width: 1176, height: 674 }
+    const insets = { top: 72, right: 0, bottom: 96, left: 0 }
+    const camera = fit({ x: 0, y: 0, width: 2260, height: 1920 }, stage, undefined, insets)
+    const story = toScreen(camera, { x: 1180, y: 0 })
+    expect(fitFrames(frames, stage, insets)[1]).toMatchObject({
+      left: story.x,
+      top: story.y,
+      across: 1080 * camera.zoom,
+      down: 1920 * camera.zoom,
+    })
   })
 })

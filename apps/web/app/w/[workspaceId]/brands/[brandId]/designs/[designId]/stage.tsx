@@ -552,7 +552,7 @@ export function EditorStage({
             onStartPicking={pickingNotice}
             onEndPicking={pickingEnded}
           />
-          <OpeningSkeleton status={status} ready={editor !== null && fittedTo === editor} name={name} />
+          <OpeningSkeleton status={status} ready={editor !== null && fittedTo === editor} name={name} insets={chrome} />
         </EditorShell>
       </ViewOnlyProvider>
     </AssetScopeProvider>

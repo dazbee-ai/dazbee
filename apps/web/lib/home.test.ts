@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { needsWelcome, openingBrand, showsBrandList, showsWorkspaceList } from './home.ts'
+import { needsWelcome, openingBrand, showsBrandList, showsWorkspaceList, sidebarSwitcherMode } from './home.ts'
 
 const brand = (id: string) => ({ id, name: id })
 
@@ -26,6 +26,13 @@ describe("the crumb's workspace part", () => {
 
   it('shows once a person is in two workspaces', () => {
     expect(showsWorkspaceList([workspace('a'), workspace('b')])).toBe(true)
+  })
+
+  it('hides the sidebar switcher on workspace screens with one workspace, shows workspaces-only for multiple, and full switcher inside a brand', () => {
+    expect(sidebarSwitcherMode(undefined, [workspace('a')])).toBe('none')
+    expect(sidebarSwitcherMode(undefined, [workspace('a'), workspace('b')])).toBe('workspace')
+    expect(sidebarSwitcherMode(brand('x'), [workspace('a')])).toBe('brand')
+    expect(sidebarSwitcherMode(brand('x'), [workspace('a'), workspace('b')])).toBe('brand')
   })
 })
 

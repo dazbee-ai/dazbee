@@ -1,9 +1,9 @@
 'use client'
 
-// The sidebar's brand and workspace switcher, as the mocks draw it: in the full sidebar a 52 px row
-// with the brand's square, its name and a caret (or, before a brand is open, the workspace with
-// "Workspace" under it); in the rail the brand's 44 px square alone. It opens the shared popover:
-// your workspaces when there are two or more, the brands, then New brand from a website.
+// The sidebar's brand and workspace switcher: inside a brand it shows the brand's square and opens
+// the full popover (workspaces when 2+, brands, New brand); on workspace-level screens it hides
+// when the person has a single workspace, or shows the workspace's square opening a workspaces-only
+// switcher when they belong to two or more.
 import Link from 'next/link'
 import { useState } from 'react'
 
@@ -18,7 +18,7 @@ import { Popover } from '@/components/ui/popover.tsx'
 import { brandBadge } from '@/lib/brand-badge.ts'
 import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
-import { showsWorkspaceList } from '@/lib/home.ts'
+import { showsWorkspaceList, sidebarSwitcherMode } from '@/lib/home.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import type { BrandWords } from '@/lib/i18n/index.ts'
 
@@ -41,15 +41,21 @@ export function SidebarBrandSwitcher({
 }) {
   const t = useMessages()
   const [open, setOpen] = useState(false)
+  const mode = sidebarSwitcherMode(activeBrand, workspaces)
+  if (mode === 'none') return null
+
+  const showBrands = mode === 'brand'
+  const showWorkspaces = showsWorkspaceList(workspaces)
   const name = activeBrand?.name ?? workspace.name
   const colours = activeBrand ? brandBadge(activeBrand.id) : undefined
+  const label = showBrands ? t.home.switchBrand : t.home.workspaces
   const close = () => setOpen(false)
 
   const trigger = folded ? (
     <button
       type="button"
-      aria-label={`${name}. ${t.home.switchBrand}`}
-      data-testid="brand-switcher"
+      aria-label={`${name}. ${label}`}
+      data-testid={showBrands ? 'brand-switcher' : 'workspace-switcher'}
       className="mt-2.5 mb-3.5 cursor-pointer rounded-xl transition-transform duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:-translate-y-px active:scale-[0.96] motion-reduce:transform-none"
     >
       <Avatar name={name} shape="square" size="xl" colours={colours} />
@@ -57,8 +63,8 @@ export function SidebarBrandSwitcher({
   ) : (
     <button
       type="button"
-      aria-label={`${name}. ${t.home.switchBrand}`}
-      data-testid="brand-switcher"
+      aria-label={`${name}. ${label}`}
+      data-testid={showBrands ? 'brand-switcher' : 'workspace-switcher'}
       className="studio-ghost mt-1.5 mb-2.5 flex h-13 w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-xl ps-2 pe-2.5 text-start"
     >
       <Avatar name={name} shape="square" size="md" colours={colours} />
@@ -80,15 +86,15 @@ export function SidebarBrandSwitcher({
     <Popover
       open={open}
       onOpenChange={setOpen}
-      label={t.home.switchBrand}
-      testId="brand-menu"
+      label={label}
+      testId={showBrands ? 'brand-menu' : 'workspace-menu'}
       place={
         folded ? { side: 'right', align: 'start', sideOffset: 8 } : { side: 'bottom', align: 'start', sideOffset: 2 }
       }
       className="w-75 p-1.5"
       trigger={trigger}
     >
-      {showsWorkspaceList(workspaces) && (
+      {showWorkspaces && (
         <>
           <p className={MENU_HEADING}>{t.home.workspaces}</p>
           {workspaces.map((ws) => (
@@ -100,10 +106,10 @@ export function SidebarBrandSwitcher({
               onPick={close}
             />
           ))}
-          <div role="separator" className={MENU_DIVIDER} />
+          {showBrands && (brands.length > 0 || canAddBrand) && <div role="separator" className={MENU_DIVIDER} />}
         </>
       )}
-      {brands.length > 0 && (
+      {showBrands && brands.length > 0 && (
         <>
           <p className={MENU_HEADING}>{words.title}</p>
           {brands.map((brand) => (
@@ -130,9 +136,9 @@ export function SidebarBrandSwitcher({
           )}
         </>
       )}
-      {canAddBrand && (
+      {showBrands && canAddBrand && (
         <>
-          {(brands.length > 0 || showsWorkspaceList(workspaces)) && <div role="separator" className={MENU_DIVIDER} />}
+          {brands.length > 0 && <div role="separator" className={MENU_DIVIDER} />}
           <NewBrandRow
             action={addBrand.bind(null, workspace.id)}
             words={{

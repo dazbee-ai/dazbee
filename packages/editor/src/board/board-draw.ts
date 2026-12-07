@@ -67,6 +67,15 @@ export interface BoardPaintInput {
   typing: NoteTyping | null
 }
 
+/** What the board shows before it is told: no one else, no progress, nothing open, no words. */
+export const NOTHING_SHOWN: BoardShown = {
+  presences: [],
+  arrivals: new Map(),
+  retryingTakeId: null,
+  openCommentId: null,
+  canEdit: false,
+  words: { waiting: '', failed: '', tryAgain: '', retrying: '', openDesign: '', newNote: '', version: String },
+}
 const MAX_CACHED_IMAGES = 160
 /** The most a take's stack card and an outline reach past a picture, in screen pixels. */
 const STACK_ROOM = 8

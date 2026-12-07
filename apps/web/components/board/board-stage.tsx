@@ -297,6 +297,7 @@ export function BoardStage({
           run={(action) => ctrl.commandsRef.current?.run(action)}
           onSectionColour={actions.sectionColour}
           onFitSection={actions.fitSection}
+          onNoteSettings={actions.noteSettings}
         />
 
         {ctrl.pendingCommentAt && canEdit && (

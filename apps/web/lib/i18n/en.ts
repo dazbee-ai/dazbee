@@ -2805,6 +2805,12 @@ export const en = {
       groupInSection: 'Group in section',
       delete: 'Delete',
       clear: 'Clear',
+      size: 'Size',
+      sizes: { small: 'Small', medium: 'Medium', large: 'Large' },
+      fontStyle: 'Font style',
+      fontStyles: { simple: 'Simple', bookish: 'Bookish', technical: 'Technical', scribbled: 'Scribbled' },
+      showAuthor: 'Show author',
+      hideAuthor: 'Hide author',
     },
     pages: {
       button: 'Pages {n}/{total}',

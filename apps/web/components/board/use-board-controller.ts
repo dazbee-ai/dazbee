@@ -15,6 +15,7 @@ import {
   buildCreateSectionChanges,
   buildMoveChanges,
   buildMovePreview,
+  buildNoteChanges,
   buildResizeChanges,
   buildResizePreview,
   createBoardEngine,
@@ -243,8 +244,12 @@ export function useBoardController({
       assetUrl: (assetId) => brandPath(workspaceId, brandId, 'assets', assetId),
       fontSources: fontLoader(workspaceId, brandId),
       noteFieldLabel: noteFieldLabelRef.current,
-      onNoteTyped: (noteId, text) =>
-        linkRef.current?.edit([{ op: 'set', value: { part: 'note', id: noteId, key: 'text' }, to: text }]),
+      onNoteTyped: (noteId, text) => {
+        const content = linkRef.current?.state().content
+        if (!content) return
+        const changes = buildNoteChanges(content, noteId, { text }, (note) => engineRef.current?.noteFit(note) ?? null)
+        if (changes.length > 0) linkRef.current?.edit(changes)
+      },
       onTryAgain: (takeId) => onTryAgainRef.current(takeId),
       onOpenDesign: (takeId) => {
         const designId = linkRef.current?.state().content.pictures[takeId]?.ai?.designId
@@ -276,7 +281,10 @@ export function useBoardController({
       onResizeCommit: (part, id, rect) => {
         const content = linkRef.current?.state().content
         if (!content) return
-        const changes = buildResizeChanges(content, part, id, rect)
+        // A note's height always fits its words at its new width.
+        const note = part === 'note' ? content.notes[id] : undefined
+        const fitted = note ? engineRef.current?.noteFit({ ...note, width: Math.round(rect.width) }) : null
+        const changes = buildResizeChanges(content, part, id, fitted ? { ...rect, height: fitted } : rect)
         if (changes.length > 0) linkRef.current?.edit(changes)
       },
       onCreateNote: (world, zoom) => {

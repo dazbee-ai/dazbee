@@ -2,7 +2,7 @@
 
 // The Board's panels that stay HTML over the canvas: a section's name field while it is renamed, the
 // open comment's thread card, and the settings bar of what is picked.
-import { type BoardAction, itemsOnPage, sectionBoxes, sectionNameBox } from '@dazbee/editor/board'
+import { type BoardAction, itemsOnPage, type NotePatch, sectionBoxes, sectionNameBox } from '@dazbee/editor/board'
 import { type Camera, toScreen } from '@dazbee/editor/camera'
 import {
   type BoardColour,
@@ -18,6 +18,7 @@ import { PictureSettings } from '@/components/board/settings/picture-settings.ts
 import { SectionSettings } from '@/components/board/settings/section-settings.tsx'
 import { SettingsBar } from '@/components/board/settings/settings-bar.tsx'
 import { SeveralPickedSettings } from '@/components/board/settings/several-picked-settings.tsx'
+import { StickySettings } from '@/components/board/settings/sticky-settings.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
@@ -75,6 +76,7 @@ export function BoardOverlays({
   run,
   onSectionColour,
   onFitSection,
+  onNoteSettings,
 }: {
   workspaceId: string
   brandId: string
@@ -107,6 +109,7 @@ export function BoardOverlays({
   run: (action: BoardAction) => void
   onSectionColour: (sectionId: string, colour: BoardColour) => void
   onFitSection: (sectionId: string) => void
+  onNoteSettings: (noteId: string, patch: NotePatch) => void
 }) {
   const t = useMessages()
   const b = t.board
@@ -121,6 +124,8 @@ export function BoardOverlays({
   const onlyPicture = only && onlyPictureRecord ? { id: only, picture: onlyPictureRecord } : null
   const onlySectionRecord = only ? content.sections[only] : undefined
   const onlySection = only && onlySectionRecord ? { id: only, section: onlySectionRecord } : null
+  const onlyNoteRecord = only ? content.notes[only] : undefined
+  const onlyNote = only && onlyNoteRecord ? { id: only, note: onlyNoteRecord } : null
   const picked = selectedIds.flatMap((id) => {
     const item = content.sections[id] ?? content.pictures[id] ?? content.notes[id]
     return item ? [item] : []
@@ -177,7 +182,15 @@ export function BoardOverlays({
                 : undefined
           }
           label={b.settings.label}
-          testId={onlySection ? 'section-settings' : onlyPicture ? 'picture-settings' : 'several-picked-settings'}
+          testId={
+            onlySection
+              ? 'section-settings'
+              : onlyPicture
+                ? 'picture-settings'
+                : onlyNote
+                  ? 'sticky-settings'
+                  : 'several-picked-settings'
+          }
         >
           {onlyPicture ? (
             <PictureSettings
@@ -197,6 +210,8 @@ export function BoardOverlays({
               onMoveToPage={onMoveSelectionToPage}
               onDelete={onDeleteSelection}
             />
+          ) : onlyNote ? (
+            <StickySettings note={onlyNote.note} onChange={(patch) => onNoteSettings(onlyNote.id, patch)} run={run} />
           ) : onlySection ? (
             <SectionSettings
               section={onlySection.section}

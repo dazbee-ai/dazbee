@@ -2,7 +2,7 @@
 // one designs use) and kept in its paragraph cache, so a redraw lays out only text that changed.
 import type { Canvas, CanvasKit, Color } from '@dazbee/canvaskit'
 import { paragraphCache, type Resources, type TextLayout } from '@dazbee/renderer'
-import { type BoardNote, TextProps } from '@dazbee/schema'
+import { type BoardNote, type FontStyle, type NoteSize, TextProps } from '@dazbee/schema'
 
 /** Words to lay out in the Board's font. */
 export interface BoardWords {
@@ -17,6 +17,8 @@ export interface BoardWords {
   /** The most lines it shows; the last one shown ends in "…". */
   lines?: number
   align?: 'start' | 'center'
+  /** Its family; the Board's own when left out. */
+  family?: string
 }
 
 export type BoardText = ReturnType<typeof boardText>
@@ -31,6 +33,17 @@ interface LaidName {
 export const BOARD_FAMILY = 'Instrument Sans'
 /** The weights the Board draws its family in. */
 export const BOARD_WEIGHTS = [400, 600] as const
+/** The family each font style draws a note's words in, from the font catalog. */
+export const FONT_STYLE_FAMILIES: Readonly<Record<FontStyle, string>> = {
+  simple: BOARD_FAMILY,
+  bookish: 'Newsreader',
+  technical: 'DM Mono',
+  scribbled: 'Caveat',
+}
+/** How much larger than a medium note's each note size draws its words. */
+export const NOTE_SIZE_SCALE: Readonly<Record<NoteSize, number>> = { small: 0.8, medium: 1, large: 1.4 }
+/** The shortest a note is, as a share of its width: a new note's shape. */
+export const NOTE_MIN_HEIGHT = 180 / 220
 /** A name too wide for its room is cut at a width counted in steps of this many pixels, so zooming seldom lays it out again. */
 export const NAME_STEP = 8
 
@@ -40,6 +53,8 @@ const NOTE_INSET_AT_DEFAULT = 12
 const NOTE_DEFAULT_WIDTH = 220
 /** A note's author line, in multiples of its text size. */
 const NOTE_AUTHOR_SIZE = 0.8
+/** A line's height, in multiples of its text size, as a note's author line is laid out. */
+const AUTHOR_LINE = 1.3
 /** A text in the Board's font, every other setting as a design text's default. */
 const BASE = TextProps.parse({
   x: 0,
@@ -50,21 +65,33 @@ const BASE = TextProps.parse({
   style: { fontFamily: BOARD_FAMILY, fontSize: 12, color: '#000000FF' },
 })
 
-/** A note's text size and inset in world units, in step with its width: a wider note has larger words, as on paper. */
-export function noteInk(width: number): { fontSize: number; padding: number } {
-  const scale = width / NOTE_DEFAULT_WIDTH
-  return { fontSize: NOTE_TEXT_AT_DEFAULT * scale, padding: NOTE_INSET_AT_DEFAULT * scale }
+/**
+ * A note's text size and inset in world units, in step with its width, a wider note having larger
+ * words as on paper, its words' size stepped by its note size.
+ */
+export function noteInk(note: Pick<BoardNote, 'width' | 'size'>): { fontSize: number; padding: number } {
+  const scale = note.width / NOTE_DEFAULT_WIDTH
+  return {
+    fontSize: NOTE_TEXT_AT_DEFAULT * scale * NOTE_SIZE_SCALE[note.size ?? 'medium'],
+    padding: NOTE_INSET_AT_DEFAULT * scale,
+  }
 }
 
-/** A note's words in world units: its text at its ink size, wrapped inside its inset. */
-export function noteWords(note: Pick<BoardNote, 'text' | 'width'>, colour: string): BoardWords {
-  const { fontSize, padding } = noteInk(note.width)
-  return { text: note.text, size: fontSize, colour, width: Math.max(1, note.width - padding * 2) }
+/** A note's words in world units: its text at its ink size in its font style, wrapped inside its inset. */
+export function noteWords(note: Pick<BoardNote, 'text' | 'width' | 'size' | 'fontStyle'>, colour: string): BoardWords {
+  const { fontSize, padding } = noteInk(note)
+  return {
+    text: note.text,
+    size: fontSize,
+    colour,
+    width: Math.max(1, note.width - padding * 2),
+    family: FONT_STYLE_FAMILIES[note.fontStyle ?? 'simple'],
+  }
 }
 
 /** A note's author line in world units, on one line cut with "…" inside its inset. */
 export function noteAuthorWords(note: Pick<BoardNote, 'width'>, author: string, colour: string): BoardWords {
-  const { fontSize, padding } = noteInk(note.width)
+  const { fontSize, padding } = noteInk({ width: note.width })
   return {
     text: author,
     size: fontSize * NOTE_AUTHOR_SIZE,
@@ -72,6 +99,21 @@ export function noteAuthorWords(note: Pick<BoardNote, 'width'>, author: string, 
     width: Math.max(1, note.width - padding * 2),
     lines: 1,
   }
+}
+
+/** Whether a note shows its author's name. */
+export function noteShowsAuthor(note: Pick<BoardNote, 'author' | 'authorHidden'>): boolean {
+  return Boolean(note.author) && note.authorHidden !== true
+}
+
+/**
+ * The height a note fits its words in: its inset, its words' laid-out height and, shown, its author
+ * line below them, and never shorter than a new note's shape at its width.
+ */
+export function noteFitHeight(note: Pick<BoardNote, 'width' | 'author' | 'authorHidden'>, wordsHeight: number): number {
+  const { fontSize, padding } = noteInk({ width: note.width })
+  const author = noteShowsAuthor(note) ? fontSize * NOTE_AUTHOR_SIZE * AUTHOR_LINE + padding : 0
+  return Math.ceil(Math.max(note.width * NOTE_MIN_HEIGHT, padding * 2 + wordsHeight + author))
 }
 
 /** A colour as `#RRGGBBAA`, as a text's style holds it. */
@@ -131,7 +173,13 @@ function wordsProps(words: BoardWords): TextProps {
     width: words.width ?? 0,
     boxMode: words.width === undefined ? 'autoWidth' : 'autoHeight',
     align: words.align ?? 'start',
-    style: { ...BASE.style, fontSize: words.size, color: words.colour, fontWeight: words.weight ?? 400 },
+    style: {
+      ...BASE.style,
+      fontFamily: words.family ?? BOARD_FAMILY,
+      fontSize: words.size,
+      color: words.colour,
+      fontWeight: words.weight ?? 400,
+    },
   }
   if (words.lines !== undefined) props.maxLines = words.lines
   return props

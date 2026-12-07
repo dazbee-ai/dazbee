@@ -2606,6 +2606,12 @@ export const ar: Messages = {
       groupInSection: 'تجميع في قسم',
       delete: 'حذف',
       clear: 'مسح التحديد',
+      size: 'الحجم',
+      sizes: { small: 'صغير', medium: 'متوسط', large: 'كبير' },
+      fontStyle: 'نمط الخط',
+      fontStyles: { simple: 'بسيط', bookish: 'كتابي', technical: 'تقني', scribbled: 'بخط اليد' },
+      showAuthor: 'إظهار الكاتب',
+      hideAuthor: 'إخفاء الكاتب',
     },
     pages: {
       button: 'الصفحات {n}/{total}',

@@ -6,7 +6,7 @@ import type { BoardNote } from '@dazbee/schema'
 
 import { DEFAULT_NOTE_SIZE } from '../board-layout.ts'
 import type { NoteTyping } from '../board-note-field.ts'
-import { hexColour, noteAuthorWords, noteInk, noteWords } from '../board-text.ts'
+import { hexColour, noteAuthorWords, noteInk, noteShowsAuthor, noteWords } from '../board-text.ts'
 import type { DrawKit } from './kit.ts'
 
 const NOTE_RADIUS = 8
@@ -27,19 +27,21 @@ export function drawNote(kit: DrawKit, note: BoardNote, typing: NoteTyping | nul
   const r = (NOTE_RADIUS * note.width) / DEFAULT_NOTE_SIZE.width
   const box = ck.XYWHRect(note.x, note.y, note.width, note.height)
   const rr = ck.RRectXY(box, r, r)
-  fill.setColor(colours.noteFill)
+  fill.setColor(note.colour ? colours.board[note.colour] : colours.noteFill)
   c.drawRRect(rr, fill)
-  stroke.setColor(colours.noteLine)
-  stroke.setStrokeWidth(1 / camera.zoom)
-  c.drawRRect(rr, stroke)
+  if (!note.colour) {
+    stroke.setColor(colours.noteLine)
+    stroke.setStrokeWidth(1 / camera.zoom)
+    c.drawRRect(rr, stroke)
+  }
 
-  const { padding } = noteInk(note.width)
+  const { padding } = noteInk(note)
   const said = typing ? typing.text : note.text
   const typed = typing ? text.layout(noteWords({ ...note, text: said }, ink)) : null
   // An empty note shows its placeholder, also while typed in, behind the caret.
   const words =
     said && typed ? typed : text.layout(noteWords({ ...note, text: said || placeholder }, said ? ink : muted))
-  const author = note.author ? text.layout(noteAuthorWords(note, note.author, muted)) : null
+  const author = note.author && noteShowsAuthor(note) ? text.layout(noteAuthorWords(note, note.author, muted)) : null
   const x = note.x + padding
   const y = note.y + padding
   c.save()

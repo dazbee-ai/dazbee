@@ -12,10 +12,12 @@ import {
   buildDuplicatePageChanges,
   buildFitSectionChanges,
   buildMoveToPageChanges,
+  buildNoteChanges,
   commentAnchor,
   materializePagesChanges,
   nextBoardOrder,
   nextStackOrder,
+  type NotePatch,
   orderForMove,
   sectionHolding,
   sectionSizeAt,
@@ -68,6 +70,14 @@ export function createBoardActions({
       linkRef.current?.edit([
         { op: 'set', value: { part: 'section', id: sectionId, key: 'title' }, to: sectionTitle(title) },
       ]),
+
+    noteSettings: (noteId: string, patch: NotePatch) => {
+      const content = linkRef.current?.state().content
+      const changes = content
+        ? buildNoteChanges(content, noteId, patch, (note) => engineRef.current?.noteFit(note) ?? null)
+        : []
+      if (changes.length > 0) linkRef.current?.edit(changes)
+    },
 
     sectionColour: (sectionId: string, colour: BoardColour) =>
       linkRef.current?.edit([{ op: 'set', value: { part: 'section', id: sectionId, key: 'colour' }, to: colour }]),

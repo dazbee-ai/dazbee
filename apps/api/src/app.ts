@@ -136,7 +136,7 @@ export function createApp({
   const records = new Hono<Env>()
     .route('/', brandRoutes({ db, storage, syncSecret }))
     .route('/', projectRoutes({ db }))
-    .route('/', boardRoutes({ db, storage, syncSecret }))
+    .route('/', boardRoutes({ db, storage, syncSecret, outsideFetch, linksPerHour: fromUrlPerHour }))
     .route('/', versionRoutes({ db, storage }))
     .route('/', assetRoutes({ db, storage, outsideFetch, fromUrlPerHour }))
     .route('/', templateRoutes({ db, storage }))

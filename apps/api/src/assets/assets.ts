@@ -11,6 +11,7 @@ import {
   imageAssetIds,
   imageFits,
   type ImageType,
+  LINK_PICTURE_TAG,
   MAX_ASSET_TAGS,
   parseDesign,
   readImageHeader,
@@ -65,6 +66,7 @@ export async function listAssets(db: Db, workspaceId: string, brandId: string, q
         eq(assets.brandId, brandId),
         isNull(assets.deletedAt),
         sql`not (${AI_PART_TAG} = any(${assets.tags}))`,
+        sql`not (${LINK_PICTURE_TAG} = any(${assets.tags}))`,
         ...words.map(matches),
       ),
     )

@@ -1,7 +1,14 @@
 // What the Board can be asked to do by key: the editor's shortcut table's rows the Board shares,
 // matched by the editor's rules, and the Board's own rows beside it. The Board reads it to act on
 // keys, and its tool rail, menus and shortcuts list to show them; no key is spelled anywhere else.
-import { matchesKey, type ShortcutAction, type ShortcutGroup, SHORTCUTS, viewAction } from '../shortcuts.ts'
+import {
+  matchesKey,
+  SHORTCUT_GROUPS,
+  type ShortcutAction,
+  type ShortcutGroup,
+  SHORTCUTS,
+  viewAction,
+} from '../shortcuts.ts'
 import type { BoardTool } from './board-layout.ts'
 
 /** The Board's own rows: its tools and actions the editor has not, keyed as the editor's table is. */
@@ -18,14 +25,28 @@ export type BoardOwnAction = (typeof BOARD_SHORTCUTS)[number]['action']
 export const BOARD_SHARED = [
   'undo',
   'redo',
+  'copy',
+  'copyPng',
+  'cut',
+  'paste',
   'selectAll',
   'deselect',
   'delete',
   'duplicate',
+  'rename',
   'toolSelect',
   'toolHand',
   'bringToFront',
   'sendToBack',
+  'lock',
+  'alignLeft',
+  'alignCentre',
+  'alignRight',
+  'alignTop',
+  'alignMiddle',
+  'alignBottom',
+  'distributeHorizontal',
+  'distributeVertical',
   'nudgeLeft',
   'nudgeRight',
   'nudgeUp',
@@ -39,13 +60,14 @@ export const BOARD_SHARED = [
   'zoomToFit',
   'zoomTo100',
   'assets',
+  'shortcuts',
 ] as const satisfies readonly ShortcutAction[]
 
 export type BoardSharedAction = (typeof BOARD_SHARED)[number]
 export type BoardAction = BoardSharedAction | BoardOwnAction
 
 /** A row of either table as the Board reads it. */
-interface BoardRow {
+export interface BoardRow {
   action: BoardAction
   keys: readonly string[]
   byPlace: boolean
@@ -80,6 +102,18 @@ export const BOARD_TOOL_ACTIONS: Readonly<Partial<Record<BoardAction, BoardTool>
   toolConnector: 'connector',
   toolComment: 'comment',
   assets: 'picture',
+}
+
+/**
+ * What the Board's shortcuts list shows: each group in the editor's order, with the rows of either
+ * table in it, shared ones first in the editor table's order; a tab with view access lists only the
+ * rows it offers (`boardViewAction`).
+ */
+export function boardShortcutsList({ viewOnly = false }: { viewOnly?: boolean } = {}) {
+  return SHORTCUT_GROUPS.map((group) => ({
+    group,
+    rows: BOARD_ROWS.filter((r) => r.group === group && (!viewOnly || boardViewAction(r.action))),
+  })).filter(({ rows }) => rows.length > 0)
 }
 
 /**

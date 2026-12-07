@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { keyOf } from '@/lib/shortcut-keys.ts'
 
-import { ShortcutsButton } from './shortcuts-dialog.tsx'
+import { ShortcutsButton } from './shortcuts-button.tsx'
 
 /** The safe zones' menu row that hides them, beside `ALL_PLATFORMS` and the platforms' names. */
 const SAFE_ZONES_OFF = 'off'

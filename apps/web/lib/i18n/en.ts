@@ -2827,6 +2827,14 @@ export const en = {
       star: 'Star',
       unstar: 'Unstar',
     },
+    menu: {
+      label: 'Item actions',
+      lock: 'Lock',
+      unlock: 'Unlock',
+      pngNotCopied: 'Couldn’t copy the picture',
+      picturesLeftOut: 'Pictures from another brand weren’t pasted',
+      nothingToPaste: 'Copy something on a board first',
+    },
     empty: {
       title: 'This page is empty',
       line: 'Drop pictures, add a sticky note, or start a new round.',

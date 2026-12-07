@@ -7,22 +7,17 @@ import { type RefObject, useEffect, useRef, useState } from 'react'
 
 import { BoardState } from '@dazbee/doc/board-sync'
 import {
-  BOARD_TOOL_ACTIONS,
-  type BoardAction,
   type BoardEngine,
   type BoardEngineSnapshot,
   boardShortcutFor,
   boardViewAction,
   buildCopyChanges,
   buildCreateSectionChanges,
-  buildDeleteChanges,
   buildMoveChanges,
   buildMovePreview,
   buildResizeChanges,
   buildResizePreview,
-  buildStackChanges,
   createBoardEngine,
-  itemsOnPage,
   materializePagesChanges,
   nextBoardOrder,
   nextStackOrder,
@@ -31,7 +26,6 @@ import {
   sectionSizeAt,
 } from '@dazbee/editor/board'
 import { isControl } from '@dazbee/editor/dom-input'
-import { NUDGES, type ShortcutAction } from '@dazbee/editor/shortcuts'
 import {
   type Access,
   type BoardChange,
@@ -50,10 +44,8 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { createBoardActions } from './board-actions.ts'
+import { type BoardCommands, createBoardCommands, notTheBoards } from './board-commands.ts'
 import { useBoardCameraStore } from './use-board-camera.ts'
-
-/** How far Duplicate puts the copies from what they copy, in board pixels, right and down. */
-const DUPLICATE_OFFSET = 24
 
 /** What the stage shows of the engine, its camera apart: a zoom or a pan leaves it the same object. */
 export type BoardStageSnapshot = Omit<BoardEngineSnapshot, 'camera' | 'viewport'>
@@ -160,6 +152,8 @@ export function useBoardController({
   const [openCommentId, setOpenCommentId] = useState<string | null>(null)
   const [pendingCommentAt, setPendingCommentAt] = useState<Point | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const commandsRef = useRef<BoardCommands | null>(null)
 
   const canEdit = linkState.access === 'edit'
   accessRef.current = linkState.access
@@ -393,94 +387,26 @@ export function useBoardController({
   }, [workspaceId, brandId, boardId, canvasRef, cameraStore])
 
   useEffect(() => {
-    const isTextField = (target: EventTarget | null) => {
-      if (!(target instanceof HTMLElement)) return false
-      const tag = target.tagName
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
-    }
-    /** Does what a key of the Board's tables asks; whether it took the key. */
-    const runKey = (action: BoardAction): boolean => {
-      const engine = engineRef.current
-      const link = linkRef.current
-      if (!engine || !link) return false
-      const tool = BOARD_TOOL_ACTIONS[action]
-      if (tool) {
-        engine.setTool(tool)
-        return true
-      }
-      const content = link.state().content
-      const selected = engine.snapshot().selectedIds
-      const nudge = NUDGES[action as ShortcutAction]
-      if (nudge) {
-        const changes = selected.length > 0 ? buildMoveChanges(content, selected, nudge[0], nudge[1]) : []
-        if (changes.length > 0) link.edit(changes)
-        return selected.length > 0
-      }
-      switch (action) {
-        case 'undo':
-          link.undo()
-          return true
-        case 'redo':
-          link.redo()
-          return true
-        case 'deselect':
-          setOpenCommentId(null)
-          setPendingCommentAt(null)
-          engine.setTool('select')
-          engine.setSelected([])
-          return true
-        case 'selectAll': {
-          const page = itemsOnPage(content, pageIdRef.current)
-          engine.setSelected([...page.sections, ...page.pictures, ...page.notes].map(([id]) => id))
-          return true
-        }
-        case 'delete': {
-          if (selected.length === 0) return false
-          const changes = buildDeleteChanges(content, selected)
-          if (changes.length > 0) link.edit(changes)
-          engine.setSelected([])
-          return true
-        }
-        case 'duplicate': {
-          const made = buildCopyChanges(content, selected, DUPLICATE_OFFSET, DUPLICATE_OFFSET, () =>
-            crypto.randomUUID(),
-          )
-          if (made.changes.length === 0) return selected.length > 0
-          if (link.edit([...materializePagesChanges(content), ...made.changes]) !== null)
-            engine.setSelected(selected.flatMap((id) => made.copies.get(id) ?? []))
-          return true
-        }
-        case 'bringToFront':
-        case 'sendToBack': {
-          const changes = buildStackChanges(content, selected, action === 'bringToFront' ? 'front' : 'back')
-          if (changes.length > 0) link.edit(changes)
-          return selected.length > 0
-        }
-        case 'zoomIn':
-          engine.zoomIn()
-          return true
-        case 'zoomOut':
-          engine.zoomOut()
-          return true
-        case 'zoomToFit':
-          engine.fitPage()
-          return true
-        case 'zoomTo100':
-          engine.zoomTo(1)
-          return true
-        default:
-          return false
-      }
-    }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (isTextField(event.target)) return
+      if (notTheBoards(event, document)) return
       if (event.code === 'Space') {
         if (!isControl(event.target)) engineRef.current?.setSpaceHeld(true)
         return
       }
       const action = boardShortcutFor(event)
       if (!action || (accessRef.current !== 'edit' && !boardViewAction(action))) return
-      if (runKey(action)) event.preventDefault()
+      // Copy, cut and paste come as the browser's clipboard events, which carry what is copied.
+      if (action === 'copy' || action === 'cut' || action === 'paste') return
+      if (commandsRef.current?.run(action)) event.preventDefault()
+    }
+    const onCopy = (event: ClipboardEvent) => {
+      if (notTheBoards(event, document, { clipboard: true }) || !event.clipboardData) return
+      const cut = event.type === 'cut'
+      if (cut && accessRef.current !== 'edit') return
+      if (commandsRef.current?.copyTo(event.clipboardData, cut)) event.preventDefault()
+    }
+    const onPaste = (event: ClipboardEvent) => {
+      if (!notTheBoards(event, document) && commandsRef.current?.pasteFrom(event.clipboardData)) event.preventDefault()
     }
     const onHidden = () => {
       if (document.visibilityState === 'hidden') engineRef.current?.pauseNote()
@@ -490,12 +416,18 @@ export function useBoardController({
     }
     const onBlur = () => engineRef.current?.setSpaceHeld(false)
     window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('copy', onCopy)
+    window.addEventListener('cut', onCopy)
+    window.addEventListener('paste', onPaste)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
     document.addEventListener('visibilitychange', onHidden)
     return () => {
       document.removeEventListener('visibilitychange', onHidden)
       window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('copy', onCopy)
+      window.removeEventListener('cut', onCopy)
+      window.removeEventListener('paste', onPaste)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
     }
@@ -514,6 +446,22 @@ export function useBoardController({
     setPendingCommentAt,
     setToastError,
   })
+  commandsRef.current = createBoardCommands({
+    workspaceId,
+    brandId,
+    boardId,
+    userName,
+    engineRef,
+    linkRef,
+    pageIdRef,
+    setOpenCommentId,
+    setPendingCommentAt,
+    setRenamingSectionId,
+    openShortcuts: () => setShortcutsOpen(true),
+    pasteFiles: (files, at) => void actions.uploadPicturesAt(files, at),
+    pngNotCopied: () => setToastError(b.menu.pngNotCopied),
+    picturesLeftOut: () => setToastError(b.menu.picturesLeftOut),
+  })
 
   return {
     linkRef,
@@ -530,5 +478,8 @@ export function useBoardController({
     setPendingCommentAt,
     toastError,
     actions,
+    commandsRef,
+    shortcutsOpen,
+    setShortcutsOpen,
   }
 }

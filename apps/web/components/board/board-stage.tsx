@@ -20,9 +20,11 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
 
+import { BoardContextMenu } from './board-context-menu.tsx'
 import { BoardOverlays } from './board-overlays.tsx'
 import { BoardPagesPill } from './board-pages-panel.tsx'
 import { BoardProgressPill } from './board-progress-pill.tsx'
+import { BoardShortcutsList } from './board-shortcuts-list.tsx'
 import { BoardToolRail } from './board-tool-rail.tsx'
 import { BoardTopBar } from './board-top-bar.tsx'
 import { MakeEditableDialog } from './make-editable-dialog.tsx'
@@ -205,29 +207,38 @@ export function BoardStage({
       >
         {/* The canvas alone in its box: a note's typing field goes beside it, and a press here keeps that field's focus. */}
         <div className="size-full">
-          <canvas
-            ref={canvasRef}
-            data-testid="board-canvas"
-            onDoubleClick={(event) => {
-              if (!canEdit || !engineRef.current) return
-              const world = engineRef.current.worldFromClient(event.clientX, event.clientY)
-              const rect = event.currentTarget.getBoundingClientRect()
-              const screen = { x: event.clientX - rect.left, y: event.clientY - rect.top }
-              const sections = sectionBoxes(activePageItems)
-              const { camera } = engineRef.current.snapshot()
-              const named = sectionNameAt(sections, camera, screen)
-              if (named) {
-                ctrl.setRenamingSectionId(named)
-                return
-              }
-              const hit = hitTestBoard(activePageItems, world, screen, camera, sections)
-              if (hit?.kind === 'note') engineRef.current.editNote(hit.id, { x: event.clientX, y: event.clientY })
-            }}
-            className="block size-full touch-none select-none"
-            style={{
-              cursor: engineSnap.tool === 'hand' ? 'grab' : engineSnap.tool === 'select' ? 'default' : 'crosshair',
-            }}
-          />
+          <BoardContextMenu
+            engineRef={engineRef}
+            commands={ctrl.commandsRef}
+            content={activeContent}
+            pageId={engineSnap.pageId}
+            canEdit={canEdit}
+            onMoveToPage={actions.moveSelectionToPage}
+          >
+            <canvas
+              ref={canvasRef}
+              data-testid="board-canvas"
+              onDoubleClick={(event) => {
+                if (!canEdit || !engineRef.current) return
+                const world = engineRef.current.worldFromClient(event.clientX, event.clientY)
+                const rect = event.currentTarget.getBoundingClientRect()
+                const screen = { x: event.clientX - rect.left, y: event.clientY - rect.top }
+                const sections = sectionBoxes(activePageItems)
+                const { camera } = engineRef.current.snapshot()
+                const named = sectionNameAt(sections, camera, screen)
+                if (named) {
+                  ctrl.setRenamingSectionId(named)
+                  return
+                }
+                const hit = hitTestBoard(activePageItems, world, screen, camera, sections)
+                if (hit?.kind === 'note') engineRef.current.editNote(hit.id, { x: event.clientX, y: event.clientY })
+              }}
+              className="block size-full touch-none select-none"
+              style={{
+                cursor: engineSnap.tool === 'hand' ? 'grab' : engineSnap.tool === 'select' ? 'default' : 'crosshair',
+              }}
+            />
+          </BoardContextMenu>
         </div>
 
         <input
@@ -505,6 +516,8 @@ export function BoardStage({
             {aiNotice}
           </div>
         )}
+
+        <BoardShortcutsList open={ctrl.shortcutsOpen} onClose={() => ctrl.setShortcutsOpen(false)} canEdit={canEdit} />
 
         <AiNote
           openBoardId={boardId}

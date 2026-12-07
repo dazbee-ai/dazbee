@@ -10,6 +10,9 @@ export {
   nextStackOrder,
   orderForMove,
 } from './board-changes.ts'
+export { type BoardAlign, buildAlignChanges, buildDistributeChanges, buildLockChanges } from './board-arrange.ts'
+export { boardClipboardOf, boardClipboardText, buildCutChanges, buildPasteChanges } from './board-clipboard.ts'
+export { pictureAsPng } from './board-png.ts'
 export {
   buildCopyChanges,
   buildMoveChanges,
@@ -35,6 +38,7 @@ export {
   type BoardAction,
   boardKeyOf,
   boardShortcutFor,
+  boardShortcutsList,
   BOARD_TOOL_ACTIONS,
   boardViewAction,
 } from './board-shortcuts.ts'

@@ -74,6 +74,12 @@ describe('noteFitHeight', () => {
     expect(noteFitHeight({ width: 220 }, 5000)).toBe(2048)
   })
 
+  it('fits a link card to its picture, its title and its site line inside its inset', () => {
+    // 250 wide: a 131 picture band, 12 inset above and below, the title, half an inset, a 13 × 0.85 × 1.3 site line.
+    expect(noteFitHeight({ width: 250, kind: 'link', assetId: 'a' }, 34)).toBe(Math.ceil(131 + 24 + 34 + 6 + 14.365))
+    expect(noteFitHeight({ width: 250, kind: 'link' }, 34)).toBe(Math.ceil(24 + 34 + 6 + 14.365))
+  })
+
   it('keeps a swatch as tall as it is wide', () => {
     expect(noteFitHeight({ width: 72, kind: 'swatch' }, 40)).toBe(72)
   })

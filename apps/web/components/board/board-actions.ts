@@ -16,6 +16,7 @@ import {
   buildPullColoursChanges,
   commentAnchor,
   materializePagesChanges,
+  newLinkRecord,
   nextBoardOrder,
   nextStackOrder,
   type NotePatch,
@@ -29,14 +30,16 @@ import {
   type AssetSummary,
   type BoardChange,
   type BoardColour,
+  type BoardNote,
   type BoardPageId,
+  LinkCard,
   orderedBoardPages,
   type Point,
   sectionTitle,
 } from '@dazbee/schema'
 
 import type { BoardLink } from '@/lib/board/board-link.ts'
-import { brandPath } from '@/lib/brand-routes.ts'
+import { brandPath, readJson } from '@/lib/brand-routes.ts'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 import { sendAsset } from '@/lib/upload-asset.ts'
 
@@ -59,7 +62,33 @@ export function pictureCornerFor(asset: Pick<PlacedAsset, 'width' | 'height'>, m
   return { x: middle.x - width / 2, y: middle.y - height / 2 }
 }
 
+/** The changes that show `card`, read again, in link card `noteId`: its title, site and picture, and a height to fit them. */
+export function linkRereadChanges(
+  noteId: string,
+  note: BoardNote,
+  card: LinkCard,
+  fit: (note: BoardNote) => number | null,
+): BoardChange[] {
+  const next: BoardNote = { ...note, text: card.title, site: card.site }
+  if (card.assetId) next.assetId = card.assetId
+  else delete next.assetId
+  const height = fit(next) ?? note.height
+  const keys = ['text', 'site', 'assetId', 'height'] as const
+  const after = { ...next, height }
+  return keys
+    .filter((key) => after[key] !== note[key])
+    .map((key) => ({
+      op: 'set' as const,
+      value: { part: 'note' as const, id: noteId, key },
+      ...(after[key] === undefined ? {} : { to: after[key] }),
+    }))
+}
+
+/** How many quarter seconds a new link card waits for the Board's fonts before its height is guessed. */
+const LINK_FONT_WAITS = 12
+
 export function createBoardActions({
+  readingLinks,
   workspaceId,
   brandId,
   userName,
@@ -72,6 +101,8 @@ export function createBoardActions({
   setPendingCommentAt,
   setToastError,
 }: {
+  /** The addresses whose page is being read now, shared by every render's actions, so a second paste of one waits for the first. */
+  readingLinks: Set<string>
   workspaceId: string
   brandId: string
   userName: string
@@ -85,6 +116,25 @@ export function createBoardActions({
   setToastError: (msg: string | null) => void
 }) {
   const b = t.board
+  const reading = readingLinks
+
+  /** Reads the page at `url` through the web app into its link card. */
+  async function readCard(url: string): Promise<LinkCard> {
+    const res = await fetch(brandPath(workspaceId, brandId, 'boards', 'link-card'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url }),
+    })
+    return LinkCard.parse(await readJson(res))
+  }
+
+  /** Whether the Board's fonts lay out a link card's title, so its height fits. */
+  function fontsHere() {
+    return (
+      (engineRef.current?.noteFit({ x: 0, y: 0, width: 250, height: 1, order: 'a0', text: 'A', kind: 'link' }) ??
+        null) !== null
+    )
+  }
 
   /** Puts `asset` on the board as a picture with its top-left at `at`, in the section there. */
   function placeAsset(asset: PlacedAsset, at: Point) {
@@ -371,6 +421,66 @@ export function createBoardActions({
         linkRef.current?.edit([set('assetId', asset.id), ...(height !== picture.height ? [set('height', height)] : [])])
       } catch {
         setToastError(b.items.uploadFailed)
+      }
+    },
+
+    /** Reads the page at `url` and puts its link card on the board centred on `world`, in the section there. */
+    addLinkAt: async (url: string, world: Point) => {
+      if (!canEdit || reading.has(url)) return
+      setToastError(null)
+      reading.add(url)
+      try {
+        const card = await readCard(url)
+        // The card's height fits its title once the Board's fonts are here: wait a moment for them.
+        for (let wait = 0; wait < LINK_FONT_WAITS && !fontsHere(); wait++)
+          await new Promise((resolve) => setTimeout(resolve, 250))
+        const content = linkRef.current?.state().content
+        const engine = engineRef.current
+        if (!content || !engine || linkRef.current?.state().access !== 'edit') return
+        const zoom = engine.snapshot().camera.zoom
+        const made = newLinkRecord(card, world, zoom, (note) => engine.noteFit(note))
+        const record = { ...made, x: Math.round(made.x - made.width / 2), y: Math.round(made.y - made.height / 2) }
+        const sectionId = sectionHolding(content, pageIdRef.current, record)
+        const id = crypto.randomUUID()
+        const sent = linkRef.current.edit([
+          ...materializePagesChanges(content),
+          {
+            op: 'create',
+            part: 'note',
+            id,
+            record: {
+              ...record,
+              order: nextStackOrder(content),
+              pageId: pageIdRef.current,
+              ...(sectionId ? { sectionId } : {}),
+            },
+          },
+        ])
+        if (sent !== null && sent !== undefined) engine.setSelected([id])
+      } catch {
+        setToastError(b.items.linkFailed)
+      } finally {
+        reading.delete(url)
+      }
+    },
+
+    /** Reads a link card's page again and shows its title, site and picture as they are now, as one undo step. */
+    rereadLink: async (noteId: string) => {
+      const before = linkRef.current?.state().content.notes[noteId]
+      if (!canEdit || !before?.url || before.locked || reading.has(before.url)) return
+      const url = before.url
+      setToastError(null)
+      reading.add(url)
+      try {
+        const card = await readCard(url)
+        const note = linkRef.current?.state().content.notes[noteId]
+        const engine = engineRef.current
+        if (!note || note.locked || !engine || linkRef.current?.state().access !== 'edit') return
+        linkRef.current.edit(linkRereadChanges(noteId, note, card, (next) => engine.noteFit(next)))
+      } catch {
+        setToastError(b.items.linkFailed)
+      } finally {
+        reading.delete(url)
       }
     },
 

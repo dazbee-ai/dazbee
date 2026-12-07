@@ -8,6 +8,7 @@ import {
   BoardSnapshotFromDesign,
   CreateBoard,
   type OpenedBoard,
+  ReadLinkCard,
   type SyncToken,
   SyncTokenRequest,
   UpdateBoard,
@@ -15,14 +16,50 @@ import {
 import type { Storage } from '@dazbee/storage'
 import { signBoardSyncToken } from '@dazbee/sync-token'
 
+import { requestLimit } from '../admin/waiting-list.ts'
+import { type SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { body, type Env, error, requireWriter } from '../http.ts'
 import { userName } from '../sign-in/session.ts'
 import { boardSchemaVersion, createBoard, deleteBoard, findBoard, listBoards, updateBoard } from './boards.ts'
 import { makeEditableFromBoard, snapshotDesignToBoard } from './bridge.ts'
+import { NotALink, readLinkCard } from './link-card.ts'
 
 /** Board routes mounted under `/workspaces/:workspaceId`. */
-export function boardRoutes({ db, storage, syncSecret }: { db: Db; storage: Storage; syncSecret: string }): Hono<Env> {
+export function boardRoutes({
+  db,
+  storage,
+  syncSecret,
+  outsideFetch,
+  linksPerHour,
+}: {
+  db: Db
+  storage: Storage
+  syncSecret: string
+  /** How the safe fetch reaches outside sites. */
+  outsideFetch: SafeFetchSettings
+  /** The link cards a member may read in an hour. */
+  linksPerHour: number
+}): Hono<Env> {
   const app = new Hono<Env>()
+  const links = requestLimit({ perWindow: linksPerHour })
+
+  // A link card's page read: its title, site name and share picture, saved as a brand asset the library leaves out.
+  app.post('/brands/:brandId/boards/link-card', requireWriter, async (c) => {
+    const input = await body(c.req.raw, ReadLinkCard)
+    if (input instanceof Response) return input
+    if (!links.take(c.var.session.userId))
+      return c.json(
+        error(`This member has read as many links as they may in an hour (${linksPerHour}); try again later`),
+        429,
+      )
+    try {
+      const { workspaceId } = c.var.membership
+      return c.json(await readLinkCard(db, storage, outsideFetch, workspaceId, c.var.brand.id, input.url))
+    } catch (e) {
+      if (e instanceof NotALink) return c.json(error(e.message), 400)
+      throw e
+    }
+  })
 
   app.get('/brands/:brandId/boards', async (c) => {
     const drafts = c.req.query('drafts')

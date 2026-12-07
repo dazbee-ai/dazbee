@@ -107,6 +107,7 @@ import {
   NavArrowUp,
   NavArrowUpSolid,
   NumberedListLeft,
+  OpenNewWindow,
   Page,
   Palette,
   Pentagon,
@@ -258,6 +259,7 @@ export const KeyboardIcon = make(KeyCommand)
 export const LayoutIcon = make(ViewStructureUp)
 export const LineSegmentIcon = make(Minus)
 export const LinkIcon = make(LinkGlyph)
+export const OpenLinkIcon = make(OpenNewWindow)
 export const ListBulletsIcon = make(List)
 export const ListNumbersIcon = make(NumberedListLeft)
 export const LockSimpleIcon = make(Lock)

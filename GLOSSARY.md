@@ -84,6 +84,10 @@ _Avoid_: Auto-arrange, auto-layout
 A board item that is a square of one colour, with its hex code and an optional name under it. Made with the Colour swatch tool, whose picker offers the brand kit's colours first, or by Pull colours.
 _Avoid_: Colour chip, palette item
 
+**Link card**:
+A board item that shows a web page: its share picture, its title and its site name, made by pasting a link on the Board. Its picture is a brand asset the brand library leaves out.
+_Avoid_: Bookmark, embed, link preview
+
 **Pull colours**:
 Adding a picture's five main colours as colour swatches in a row beside it, in its section, worked out in the browser from the picture's stored bytes with no AI call.
 _Avoid_: Extract palette, colour AI

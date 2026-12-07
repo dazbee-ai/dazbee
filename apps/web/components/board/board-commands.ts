@@ -39,7 +39,7 @@ import {
   type Point,
 } from '@dazbee/schema'
 
-import { pictureFiles } from '@/components/board/board-paste.ts'
+import { pastedLink, pictureFiles } from '@/components/board/board-paste.ts'
 import type { BoardLink } from '@/lib/board/board-link.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 
@@ -58,6 +58,8 @@ export interface BoardCommandsDeps {
   openShortcuts: () => void
   /** Pictures pasted as files, placed from `at` on. */
   pasteFiles: (files: readonly File[], at: Point) => void
+  /** Puts a link card of the pasted web link on the board, centred on `at`. */
+  pasteLink: (url: string, at: Point) => void
   /** Says Copy as PNG put nothing on the clipboard. */
   pngNotCopied: () => void
   /** Says a paste left out pictures whose asset the Board's brand doesn't own. */
@@ -170,14 +172,15 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
   }
 
   /**
-   * The assets of a clip's pictures the Board's brand owns: those its pictures show already, and
+   * The assets of a clip's pictures and link cards the Board's brand owns: those its pictures show already, and
    * those the brand's asset library finds. The clip's own word for its brand is never trusted.
    */
   async function ownedAssets(clip: BoardClipboard): Promise<Set<string>> {
-    const shown = new Set(
-      Object.values(linkRef.current?.state().content.pictures ?? {}).flatMap((p) => (p.assetId ? [p.assetId] : [])),
-    )
-    const wanted = new Set(Object.values(clip.pictures).flatMap((p) => (p.assetId ? [p.assetId] : [])))
+    const content = linkRef.current?.state().content
+    const assetsOf = (items: Record<string, { assetId?: string | undefined }>) =>
+      Object.values(items).flatMap((item) => (item.assetId ? [item.assetId] : []))
+    const shown = new Set(content ? [...assetsOf(content.pictures), ...assetsOf(content.notes)] : [])
+    const wanted = new Set([...assetsOf(clip.pictures), ...assetsOf(clip.notes)])
     const owned = new Set([...wanted].filter((id) => shown.has(id)))
     const asked = [...wanted].filter((id) => !shown.has(id))
     const found = await Promise.all(
@@ -377,6 +380,11 @@ export function createBoardCommands(deps: BoardCommandsDeps): BoardCommands {
       return true
     }
     const text = data?.getData('text/plain') ?? ''
+    const link = pastedLink(text)
+    if (link && engine) {
+      deps.pasteLink(link, viewMiddle(engine))
+      return true
+    }
     return kept !== null && (text === '' || text === boardClipboardText(kept)) && paste(kept)
   }
 

@@ -525,7 +525,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     },
 
     editNote(noteId: string | null, client?: Point) {
-      if (!noteField || noteId === null || content.notes[noteId]?.kind === 'swatch') {
+      if (!noteField || noteId === null || ['swatch', 'link'].includes(content.notes[noteId]?.kind ?? '')) {
         noteField?.stop()
         return
       }

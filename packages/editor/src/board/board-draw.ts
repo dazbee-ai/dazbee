@@ -17,6 +17,7 @@ import { drawBoardConnectors } from './draw/connectors.ts'
 import { drawCursors } from './draw/cursors.ts'
 import { dotGridPainter } from './draw/dot-grid.ts'
 import type { BoardColours, DrawKit } from './draw/kit.ts'
+import { drawLink } from './draw/links.ts'
 import { drawNote } from './draw/notes.ts'
 import { drawPicked, drawSnapLines, pickedName } from './draw/picked.ts'
 import { drawPicture } from './draw/pictures.ts'
@@ -260,6 +261,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
     for (const item of stackOf(page)) {
       if (!intersects(item.value, shownWorld)) continue
       if (item.kind === 'picture') drawPicture(kit, item.value, ensureImage, imgPaint)
+      else if (item.value.kind === 'link') drawLink(kit, item.value, ensureImage, imgPaint)
       else
         drawNote(kit, item.value, typing?.noteId === item.id ? typing : null, {
           note: shown.words.newNote,

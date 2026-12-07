@@ -3,7 +3,7 @@
 // editable Designs.
 import { z } from 'zod'
 
-import { DesignSummary, RecordId } from './api.ts'
+import { DesignSummary, MAX_URL_LENGTH, RecordId } from './api.ts'
 import { AssetId, byCodeUnits, FractionalIndex, Id } from './primitives.ts'
 import { Member } from './sync.ts'
 
@@ -131,12 +131,18 @@ export const TEXT_STYLES = ['heading', 'subheading', 'body'] as const
 export const TextStyleName = z.enum(TEXT_STYLES)
 export type TextStyleName = z.infer<typeof TextStyleName>
 
+/** The longest link card title and site name kept. */
+export const MAX_LINK_TITLE = 300
+export const MAX_LINK_SITE = 120
+
 /**
  * One sticky note on the Board; with `kind: 'text'` one text item: words with no background in a
  * text style and colour of their own; with `kind: 'swatch'` one colour swatch: a square of the colour
- * in `ink`, named by its text, with its hex code under it. A note's or text item's height always fits
- * its words: a tab writes it with any change to its words, width, size, style or marks; a swatch is
- * as tall as it is wide. Its marks (bold, italic, strike, list, alignment) are the whole item's.
+ * in `ink`, named by its text, with its hex code under it; with `kind: 'link'` one link card: a web
+ * page's picture, title (its text) and site name, opening the page at `url`. A note's, text item's or
+ * link card's height always fits its words: a tab writes it with any change to its words, width, size,
+ * style or marks; a swatch is as tall as it is wide. Its marks (bold, italic, strike, list, alignment)
+ * are the whole item's.
  */
 export const BoardNote = z.object({
   x: z.number(),
@@ -154,8 +160,8 @@ export const BoardNote = z.object({
   size: NoteSize.optional(),
   /** Left out, simple. */
   fontStyle: FontStyle.optional(),
-  /** Set on a text item or a colour swatch; a sticky note leaves it out. */
-  kind: z.enum(['text', 'swatch']).optional(),
+  /** Set on a text item, a colour swatch or a link card; a sticky note leaves it out. */
+  kind: z.enum(['text', 'swatch', 'link']).optional(),
   /** A text item's style; left out, body. */
   textStyle: TextStyleName.optional(),
   /** A text item's words' colour or a swatch's colour, `#RRGGBB`; left out, the theme's text colour. */
@@ -170,6 +176,16 @@ export const BoardNote = z.object({
   list: z.literal(true).optional(),
   /** Left out, the start. */
   align: z.enum(['center', 'end']).optional(),
+  /** A link card's page, an https or http link. */
+  url: z
+    .string()
+    .max(MAX_URL_LENGTH)
+    .regex(/^https?:\/\//i)
+    .optional(),
+  /** A link card's site name. */
+  site: z.string().max(MAX_LINK_SITE).optional(),
+  /** A link card's page picture, saved as a brand asset the brand library leaves out. */
+  assetId: AssetId.optional(),
   pageId: BoardPageId.optional(),
   sectionId: BoardSectionId.optional(),
   locked: Locked,
@@ -290,6 +306,25 @@ export const BoardMakeEditable = z.object({
   name: z.string().trim().min(1).max(120).optional(),
 })
 export type BoardMakeEditable = z.infer<typeof BoardMakeEditable>
+
+/** Reads a web page for a link card. */
+export const ReadLinkCard = z.object({ url: z.string().trim().min(1).max(MAX_URL_LENGTH) })
+export type ReadLinkCard = z.infer<typeof ReadLinkCard>
+
+/** A web page as a link card shows it: its title, site name and page picture, saved as a brand asset. */
+export const LinkCard = z.object({
+  url: z
+    .string()
+    .max(MAX_URL_LENGTH)
+    .regex(/^https?:\/\//i),
+  title: z.string().max(MAX_LINK_TITLE),
+  site: z.string().max(MAX_LINK_SITE),
+  assetId: AssetId.nullable(),
+})
+export type LinkCard = z.infer<typeof LinkCard>
+
+/** The asset tag of a link card's page picture, which the brand library leaves out. */
+export const LINK_PICTURE_TAG = 'link-picture'
 
 /**
  * Drops a static snapshot of an Editor frame onto a Board as a new Take. With `update`, the picture

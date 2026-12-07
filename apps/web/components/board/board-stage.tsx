@@ -273,6 +273,7 @@ export function BoardStage({
           onMoveSelectionToPage={actions.moveSelectionToPage}
           onToggleStar={actions.toggleStar}
           onPullColours={(id) => void actions.pullColours(id)}
+          onRereadLink={(id) => void actions.rereadLink(id)}
           onReplacePicture={(id, file) => void actions.replacePicture(id, file)}
           freshSwatchId={ctrl.freshSwatchId}
           onFreshSwatchShown={ctrl.clearFreshSwatch}

@@ -5,6 +5,7 @@ import {
   type BoardChange,
   type BoardClipboard,
   type BoardContent,
+  type BoardNote,
   type BoardPageId,
   boxAround,
   byCodeUnits,
@@ -14,6 +15,7 @@ import {
 
 import { buildDeleteChanges, nextBoardOrder, nextStackOrder } from './board-changes.ts'
 import { sectionHolding } from './board-layout.ts'
+import { linkPictureHeight } from './board-text.ts'
 
 /** Where a paste goes, and who pastes it. */
 export interface PasteTarget {
@@ -79,6 +81,14 @@ export function boardClipboardText(clip: BoardClipboard): string {
  * picture left out are left out too. Gives the changes, the pasted items' ids, connectors aside, and
  * how many pictures were left out.
  */
+/** A link card whose page picture is one of `assets`, else without its picture, its height kept fitting. */
+function withOwnedPicture(note: BoardNote, assets: ReadonlySet<string>): BoardNote {
+  if (!note.assetId || assets.has(note.assetId)) return note
+  const plain = { ...note, height: Math.max(1, note.height - linkPictureHeight(note)) }
+  delete plain.assetId
+  return plain
+}
+
 export function buildPasteChanges(
   content: BoardContent,
   clip: BoardClipboard,
@@ -97,7 +107,7 @@ export function buildPasteChanges(
     ...Object.entries(clip.notes).map(([id, note]) => ({
       part: 'note' as const,
       id,
-      record: note.kind ? note : { ...note, author: target.author.slice(0, 120) },
+      record: note.kind ? withOwnedPicture(note, target.assets) : { ...note, author: target.author.slice(0, 120) },
     })),
   ].sort((a, b) => byCodeUnits(a.record.order, b.record.order))
   const all: Rect[] = [...sections.map(([, s]) => s), ...items.map((item) => item.record)]

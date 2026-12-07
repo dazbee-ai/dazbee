@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { BoardState } from '@dazbee/doc/board-sync'
 import { blankBoardContent, type BoardChange, type BoardContent, type BoardNote } from '@dazbee/schema'
 
-import { buildNoteChanges, NEW_SWATCH_INK, newNoteRecord } from './board-notes.ts'
+import { buildNoteChanges, NEW_SWATCH_INK, newLinkRecord, newNoteRecord } from './board-notes.ts'
 
 /** Note n on page p1. */
 function board(): BoardContent {
@@ -78,5 +78,29 @@ describe('newNoteRecord', () => {
       kind: 'swatch',
       ink: NEW_SWATCH_INK,
     })
+  })
+})
+
+describe('newLinkRecord', () => {
+  const card = { url: 'https://a.test/', title: 'A page', site: 'A site', assetId: 'asset-1' }
+
+  it('makes a link card 250 wide on screen at its top-left, its height fitted, and keeps its page', () => {
+    expect(newLinkRecord(card, { x: 10.4, y: 20.6 }, 0.5, () => 230)).toEqual({
+      x: 10,
+      y: 21,
+      width: 500,
+      height: 230,
+      text: 'A page',
+      kind: 'link',
+      url: 'https://a.test/',
+      site: 'A site',
+      assetId: 'asset-1',
+    })
+  })
+
+  it('leaves out a picture it has none of, and starts at a card shape until its fonts are here', () => {
+    const record = newLinkRecord({ ...card, assetId: null }, { x: 0, y: 0 }, 1, () => null)
+    expect(record).not.toHaveProperty('assetId')
+    expect(record.height).toBe(188)
   })
 })

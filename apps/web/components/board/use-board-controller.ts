@@ -153,6 +153,8 @@ export function useBoardController({
   const [pendingCommentAt, setPendingCommentAt] = useState<Point | null>(null)
   const [toastError, setToastError] = useState<string | null>(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  // The addresses whose page is being read, kept across renders so a second paste of one waits for the first.
+  const [readingLinks] = useState(() => new Set<string>())
   // The swatch just made, whose bar opens its colour picker.
   const [freshSwatchId, setFreshSwatchId] = useState<string | null>(null)
   const commandsRef = useRef<BoardCommands | null>(null)
@@ -438,6 +440,7 @@ export function useBoardController({
   }, [])
 
   const actions = createBoardActions({
+    readingLinks,
     workspaceId,
     brandId,
     userName,
@@ -463,6 +466,7 @@ export function useBoardController({
     setRenamingSectionId,
     openShortcuts: () => setShortcutsOpen(true),
     pasteFiles: (files, at) => void actions.uploadPicturesAt(files, at),
+    pasteLink: (url, at) => void actions.addLinkAt(url, at),
     pngNotCopied: () => setToastError(b.menu.pngNotCopied),
     picturesLeftOut: () => setToastError(b.menu.picturesLeftOut),
   })

@@ -114,6 +114,35 @@ describe('buildPasteChanges', () => {
     expect(after.pictures.n2?.order.localeCompare(after.notes.n4?.order ?? '')).toBeLessThan(0)
   })
 
+  it('pastes a link card without a page picture its brand doesn’t own, its height without the picture', () => {
+    const content: BoardContent = {
+      ...board(),
+      notes: {
+        k: {
+          x: 0,
+          y: 0,
+          width: 250,
+          height: 210,
+          order: 'a0',
+          text: 'A page',
+          kind: 'link',
+          url: 'https://a.test/',
+          assetId: 'theirs',
+        },
+      },
+    }
+    const clip = boardClipboardOf(content, ['k'], FROM)
+    if (!clip) throw new Error('nothing copied')
+    const elsewhere = { ...HERE, boardId: 'other', centre: { x: 0, y: 0 }, nextId: ids() }
+    const note = (assets: Set<string>) => {
+      const change = buildPasteChanges(blankBoardContent(), clip, { ...elsewhere, assets, nextId: ids() }).changes[0]
+      return change?.op === 'create' && change.part === 'note' ? change.record : null
+    }
+    expect(note(new Set())).toMatchObject({ height: 210 - 131, kind: 'link' })
+    expect(note(new Set())).not.toHaveProperty('assetId')
+    expect(note(new Set(['theirs']))).toMatchObject({ height: 210, assetId: 'theirs' })
+  })
+
   it('centres a paste from another board on the view, onto its page', () => {
     const content = board()
     const clip = boardClipboardOf(content, ['n'], FROM)

@@ -1,8 +1,9 @@
 // A new sticky note, text item or colour swatch, and a note's settings and words written with the height
 // that fits them, as one change set.
-import type { BoardChange, BoardContent, BoardNote, Point } from '@dazbee/schema'
+import type { BoardChange, BoardContent, BoardNote, LinkCard, Point } from '@dazbee/schema'
 
-import { type NoteKind, noteSizeAt, swatchSizeAt, textSizeAt } from './board-layout.ts'
+import { MAX_NOTE_SIDE, type NoteKind, noteSizeAt, swatchSizeAt, textSizeAt } from './board-layout.ts'
+import { LINK_DEFAULT_WIDTH } from './board-text.ts'
 
 /** What a note's settings bar and typing change. */
 export type NotePatch = Partial<
@@ -73,4 +74,30 @@ export function newNoteRecord(
   }
   if (kind === 'note') return { ...place, author }
   return kind === 'swatch' ? { ...place, kind, ink: NEW_SWATCH_INK } : { ...place, kind }
+}
+
+/**
+ * A new link card for `card`, its top-left at `at`, `LINK_DEFAULT_WIDTH` wide on screen at `zoom`, without its
+ * order, page or section; `fit` gives its height, or a start until its fonts are here.
+ */
+export function newLinkRecord(
+  card: LinkCard,
+  at: Point,
+  zoom: number,
+  fit: (note: BoardNote) => number | null,
+): Pick<BoardNote, 'x' | 'y' | 'width' | 'height' | 'text' | 'kind' | 'url' | 'site' | 'assetId'> {
+  const width = Math.round(LINK_DEFAULT_WIDTH / Math.max(zoom, LINK_DEFAULT_WIDTH / MAX_NOTE_SIDE))
+  const record = {
+    x: Math.round(at.x),
+    y: Math.round(at.y),
+    width,
+    height: width,
+    text: card.title,
+    kind: 'link' as const,
+    url: card.url,
+    site: card.site,
+    ...(card.assetId ? { assetId: card.assetId } : {}),
+  }
+  const height = fit({ ...record, order: 'a0' })
+  return { ...record, height: height ?? Math.round(width * 0.75) }
 }

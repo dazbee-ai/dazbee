@@ -14,6 +14,7 @@ import {
   type Rect,
 } from '@dazbee/schema'
 
+import { LinkSettings } from '@/components/board/settings/link-settings.tsx'
 import { PictureSettings } from '@/components/board/settings/picture-settings.tsx'
 import { SectionSettings } from '@/components/board/settings/section-settings.tsx'
 import { SettingsBar } from '@/components/board/settings/settings-bar.tsx'
@@ -68,6 +69,7 @@ export function BoardOverlays({
   onMoveSelectionToPage,
   onToggleStar,
   onPullColours,
+  onRereadLink,
   onReplacePicture,
   freshSwatchId,
   onFreshSwatchShown,
@@ -103,6 +105,7 @@ export function BoardOverlays({
   onMoveSelectionToPage: (targetPageId: BoardPageId) => void
   onToggleStar: (takeId: string) => void
   onPullColours: (pictureId: string) => void
+  onRereadLink: (noteId: string) => void
   onReplacePicture: (pictureId: string, file: File) => void
   /** The swatch just made, whose bar opens its colour picker. */
   freshSwatchId: string | null
@@ -232,6 +235,8 @@ export function BoardOverlays({
               onChange={(patch) => onNoteSettings(onlyNote.id, patch)}
               run={run}
             />
+          ) : onlyNote?.note.kind === 'link' ? (
+            <LinkSettings card={onlyNote.note} run={run} onReread={() => onRereadLink(onlyNote.id)} />
           ) : onlyNote?.note.kind === 'text' ? (
             <TextSettings note={onlyNote.note} onChange={(patch) => onNoteSettings(onlyNote.id, patch)} run={run} />
           ) : onlyNote ? (

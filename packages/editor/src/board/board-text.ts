@@ -43,7 +43,7 @@ export const FONT_STYLE_FAMILIES: Readonly<Record<FontStyle, string>> = {
 /** How much larger than a medium note's each note size draws its words. */
 export const NOTE_SIZE_SCALE: Readonly<Record<NoteSize, number>> = { small: 0.8, medium: 1, large: 1.4 }
 /** The shortest a note is, as a share of its width: a new note's shape. */
-export const NOTE_MIN_HEIGHT = 180 / 220
+export const NOTE_MIN_HEIGHT = 124 / 220
 /** A name too wide for its room is cut at a width counted in steps of this many pixels, so zooming seldom lays it out again. */
 export const NAME_STEP = 8
 

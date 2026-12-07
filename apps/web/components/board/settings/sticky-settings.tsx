@@ -45,7 +45,7 @@ export function StickySettings({
   const place = { side: 'bottom', align: 'start', sideOffset: 8 } as const
   return (
     <>
-      <BarColours value={note.colour} names={s.colours} onPick={(colour) => onChange({ colour })} />
+      <BarColours value={note.colour ?? 'yellow'} names={s.colours} onPick={(colour) => onChange({ colour })} />
       <BarDivider />
       <Menu
         open={open === 'size'}

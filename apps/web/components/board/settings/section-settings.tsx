@@ -11,7 +11,6 @@ import {
   CornersOutIcon,
   DotsThreeIcon,
   LockSimpleIcon,
-  LockSimpleOpenIcon,
   PencilSimpleIcon,
   SquaresFourIcon,
   TrashIcon,
@@ -61,7 +60,7 @@ export function SectionSettings({
       <BarDivider />
       <BarButton
         iconOnly
-        icon={locked ? <LockSimpleIcon size={14} aria-hidden /> : <LockSimpleOpenIcon size={14} aria-hidden />}
+        icon={<LockSimpleIcon size={14} aria-hidden />}
         label={locked ? s.unlock : s.lock}
         pressed={locked}
         testId="section-lock"

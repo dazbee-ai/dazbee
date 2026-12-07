@@ -2775,7 +2775,7 @@ export const en = {
       note: 'Sticky note',
       section: 'Section',
       connector: 'Connector',
-      picture: 'Picture',
+      picture: 'Add picture',
       comment: 'Comment',
       text: 'Text',
       swatch: 'Colour swatch',

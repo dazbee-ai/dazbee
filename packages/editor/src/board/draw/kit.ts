@@ -16,8 +16,6 @@ export interface BoardColours {
   bg: Color
   text: Color
   muted: Color
-  noteFill: Color
-  noteLine: Color
   connector: Color
   /** The Board's six colours, which sticky notes are drawn in and sections faintly. */
   board: Record<BoardColour, Color>

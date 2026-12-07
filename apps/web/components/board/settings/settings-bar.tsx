@@ -16,6 +16,7 @@ export function SettingsBar({
   cameraStore,
   box,
   lift,
+  below,
   label,
   testId,
   children,
@@ -25,6 +26,8 @@ export function SettingsBar({
   box: Rect
   /** Screen pixels a name drawn over the item takes at a camera, which the bar keeps clear of. */
   lift?: ((camera: Camera) => number) | undefined
+  /** Places the bar under its item first, as a sticky note's. */
+  below?: boolean
   label: string
   testId: string
   children: ReactNode
@@ -44,6 +47,7 @@ export function SettingsBar({
         lift?.(camera) ?? 0,
         { width: bar.offsetWidth, height: bar.offsetHeight },
         { width: parent?.clientWidth ?? window.innerWidth, height: parent?.clientHeight ?? window.innerHeight },
+        below,
       )
       if (at) bar.style.transform = `translate3d(${at.x}px, ${at.y}px, 0)`
       bar.style.visibility = at ? 'visible' : 'hidden'
@@ -56,7 +60,7 @@ export function SettingsBar({
       unsubscribe()
       sized.disconnect()
     }
-  }, [cameraStore, x, y, width, height, lift])
+  }, [cameraStore, x, y, width, height, lift, below])
 
   return (
     <div
@@ -85,7 +89,6 @@ export function BarButton({
   label,
   onClick,
   disabled,
-  danger,
   pressed,
   testId,
   iconOnly,
@@ -94,7 +97,6 @@ export function BarButton({
   label: string
   onClick: () => void
   disabled?: boolean
-  danger?: boolean
   pressed?: boolean
   testId?: string
   iconOnly?: boolean
@@ -110,7 +112,7 @@ export function BarButton({
       onClick={onClick}
       className={`studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full text-[0.78125rem] font-medium whitespace-nowrap disabled:cursor-default disabled:opacity-40 ${
         iconOnly ? 'w-8 justify-center' : 'ps-2.5 pe-3'
-      } ${danger ? 'text-danger' : 'text-text'} ${pressed ? 'bg-hover' : ''}`}
+      } text-text ${pressed ? 'bg-hover' : ''}`}
     >
       {icon}
       {!iconOnly && <span>{label}</span>}

@@ -300,8 +300,6 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       bg: themeColour('--bg', dark ? '#0e100f' : '#ffffff'),
       text: themeColour('--text', dark ? '#ecefed' : '#1b1e1c'),
       muted: themeColour('--text-muted', dark ? '#8f9792' : '#636a66'),
-      noteFill: themeColour('--note-fill', dark ? '#202a52' : '#d3dbff'),
-      noteLine: themeColour('--note-line', dark ? '#3a467a' : '#b7c2ff'),
       connector: themeColour('--stage-connector', dark ? '#6f7787' : '#959dad'),
       board: {
         yellow: themeColour('--board-yellow', dark ? '#5b5122' : '#ffefa3'),

@@ -6,7 +6,7 @@ import type { BoardNote } from '@dazbee/schema'
 
 import { DEFAULT_NOTE_SIZE } from '../board-layout.ts'
 import type { NoteTyping } from '../board-note-field.ts'
-import { hexColour, noteAuthorWords, noteInk, noteShowsAuthor, noteWords } from '../board-text.ts'
+import { hexColour, noteAuthorWords, noteFitHeight, noteInk, noteShowsAuthor, noteWords } from '../board-text.ts'
 import type { DrawKit } from './kit.ts'
 
 const NOTE_RADIUS = 8
@@ -20,24 +20,20 @@ const SELECTION_ALPHA = 0.28
  * the session typing in it, if one is.
  */
 export function drawNote(kit: DrawKit, note: BoardNote, typing: NoteTyping | null, placeholder: string) {
-  const { ck, c, fill, stroke, colours, camera, text } = kit
+  const { ck, c, fill, colours, camera, text } = kit
   const ink = hexColour(colours.text)
   const muted = hexColour(colours.muted)
-  // The corners scale with the note, as its words do, so a note keeps its shape at every zoom.
-  const r = (NOTE_RADIUS * note.width) / DEFAULT_NOTE_SIZE.width
-  const box = ck.XYWHRect(note.x, note.y, note.width, note.height)
-  const rr = ck.RRectXY(box, r, r)
-  fill.setColor(note.colour ? colours.board[note.colour] : colours.noteFill)
-  c.drawRRect(rr, fill)
-  if (!note.colour) {
-    stroke.setColor(colours.noteLine)
-    stroke.setStrokeWidth(1 / camera.zoom)
-    c.drawRRect(rr, stroke)
-  }
-
-  const { padding } = noteInk(note)
   const said = typing ? typing.text : note.text
   const typed = typing ? text.layout(noteWords({ ...note, text: said }, ink)) : null
+  // While typed in, the note grows to fit the words typed so far, before its height is written.
+  const height = typed ? Math.max(note.height, noteFitHeight(note, typed.height)) : note.height
+  // The corners scale with the note, as its words do, so a note keeps its shape at every zoom.
+  const r = (NOTE_RADIUS * note.width) / DEFAULT_NOTE_SIZE.width
+  const box = ck.XYWHRect(note.x, note.y, note.width, height)
+  fill.setColor(colours.board[note.colour ?? 'yellow'])
+  c.drawRRect(ck.RRectXY(box, r, r), fill)
+
+  const { padding } = noteInk(note)
   // An empty note shows its placeholder, also while typed in, behind the caret.
   const words =
     said && typed ? typed : text.layout(noteWords({ ...note, text: said || placeholder }, said ? ink : muted))
@@ -54,7 +50,7 @@ export function drawNote(kit: DrawKit, note: BoardNote, typing: NoteTyping | nul
     fill.setAlphaf(1)
   }
   if (words) text.draw(c, words, x, y)
-  if (author) text.draw(c, author, x, note.y + note.height - padding - author.height)
+  if (author) text.draw(c, author, x, note.y + height - padding - author.height)
   if (typing && typed) {
     const width = CARET_WIDTH / camera.zoom
     fill.setColor(colours.text)

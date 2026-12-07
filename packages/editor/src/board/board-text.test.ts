@@ -45,7 +45,7 @@ describe('noteWords', () => {
 
 describe('noteFitHeight', () => {
   it('fits the words and the shown author inside the inset, never shorter than a new note', () => {
-    expect(noteFitHeight({ width: 220 }, 10)).toBe(180)
+    expect(noteFitHeight({ width: 220 }, 10)).toBe(124)
     expect(noteFitHeight({ width: 220 }, 300)).toBe(12 * 2 + 300)
     expect(noteFitHeight({ width: 220, author: 'Ravi' }, 300)).toBe(Math.ceil(12 * 2 + 300 + 10 * 1.3 + 12))
     expect(noteFitHeight({ width: 220, author: 'Ravi', authorHidden: true }, 300)).toBe(12 * 2 + 300)

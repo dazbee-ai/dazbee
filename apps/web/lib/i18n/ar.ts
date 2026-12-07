@@ -2576,7 +2576,7 @@ export const ar: Messages = {
       note: 'ملاحظة لاصقة',
       section: 'قسم',
       connector: 'رابط',
-      picture: 'صورة',
+      picture: 'إضافة صورة',
       comment: 'تعليق',
       text: 'نص',
       swatch: 'عيّنة لون',

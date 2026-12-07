@@ -19,7 +19,6 @@ import {
   FrameCornersIcon,
   type Icon,
   LockSimpleIcon,
-  LockSimpleOpenIcon,
   SquaresFourIcon,
   StackIcon,
   TrashIcon,
@@ -132,7 +131,7 @@ export function SeveralPickedSettings({
       <BarDivider />
       <BarButton
         iconOnly
-        icon={allLocked ? <LockSimpleIcon size={14} aria-hidden /> : <LockSimpleOpenIcon size={14} aria-hidden />}
+        icon={<LockSimpleIcon size={14} aria-hidden />}
         label={allLocked ? s.unlock : s.lock}
         pressed={allLocked}
         testId="several-lock"
@@ -140,7 +139,6 @@ export function SeveralPickedSettings({
       />
       <BarButton
         iconOnly
-        danger
         icon={<TrashIcon size={14} aria-hidden />}
         label={s.delete}
         testId="several-delete"

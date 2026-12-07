@@ -26,9 +26,11 @@ import { useDesignAi, useShownPage } from '@/components/editor/editor-hooks.ts'
 import { ExportCheck } from '@/components/editor/menus/export-check.tsx'
 import { ExportFrameList } from '@/components/editor/menus/export-frame-list.tsx'
 import { exportGroups, firstTicks, shownOrder, type Ticked } from '@/components/editor/menus/export-ticks.ts'
-import { FIELD, FIELD_LABEL } from '@/components/editor/styles.ts'
+import { pageTitle } from '@/components/editor/page-title.ts'
+import { ICON_BUTTON } from '@/components/editor/styles.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { SEGMENT, SEGMENTS, TOUCH_FIELD } from '@/components/ui/looks.ts'
+import { DownloadSimpleIcon, XIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, POPOVER, TOUCH_FIELD } from '@/components/ui/looks.ts'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
 import { Select } from '@/components/ui/select.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
@@ -38,15 +40,28 @@ import { counted, format } from '@/lib/i18n/index.ts'
 
 /** The scales as the Scale row's choices. */
 const SCALES = EXPORT_SCALES.map(String) as readonly `${ExportScale}`[]
+/** Display casing for export file types, matching the Studio mock. */
+const TYPE_LABELS: Record<ExportType, string> = {
+  png: 'PNG',
+  jpg: 'JPG',
+  webp: 'WebP',
+  pdf: 'PDF',
+  svg: 'SVG',
+}
 /** The most frames a tooltip names before "and N more". */
 const NAMED = 3
 /** A name kept whole in text of either direction. */
 const isolated = (text: string) => `\u2068${text}\u2069`
 
-const LABEL = FIELD_LABEL
+/** Inline option label in the Export card. */
+const ROW_LABEL = 'w-17.5 shrink-0 text-tiny text-muted'
+/** Studio segmented choice bar inside the Export card. */
+const GROUP = 'grid flex-1 auto-cols-fr grid-flow-col gap-0.5 rounded-[0.625rem] bg-surface p-0.75'
+const GROUP_ITEM = `h-7.5 ${TOUCH_FIELD} min-w-0 cursor-pointer rounded-[0.4375rem] border border-transparent px-1.5 text-label font-medium text-muted transition-colors duration-[var(--chrome-fast)] hover:text-text aria-checked:border-line aria-checked:bg-card aria-checked:font-semibold aria-checked:text-text ${FOCUS_RING}`
+const INPUT = `h-9 ${TOUCH_FIELD} min-w-0 flex-1 rounded-[0.625rem] border border-line bg-bg px-2.5 font-mono text-label text-text outline-none placeholder:text-subtle focus:border-accent focus-visible:outline-none!`
 
 /** A button that applies but has nothing to do: faded and unlit, as a disabled one looks, yet it takes the pointer. */
-const GREYED = 'cursor-not-allowed opacity-50 hover:bg-accent-solid active:scale-100'
+const GREYED = 'cursor-not-allowed opacity-50 hover:translate-y-0 active:scale-100'
 
 function download(name: string, type: string, bytes: Uint8Array<ArrayBuffer>) {
   const url = URL.createObjectURL(new Blob([bytes], { type }))
@@ -68,11 +83,13 @@ export function ExportForm({
   editor,
   design,
   asked,
+  onClose,
 }: {
   id: string
   editor: Editor
   design: Design
   asked?: readonly string[] | undefined
+  onClose?: () => void
 }) {
   const t = useMessages()
   const locale = useLocale()
@@ -156,31 +173,48 @@ export function ExportForm({
       role="dialog"
       aria-labelledby={`${id}-title`}
       data-testid="export"
-      className="modal-in absolute end-0 top-full z-30 mt-2 flex w-80 flex-col gap-3 rounded-card surface-frost p-3"
+      className={cn(
+        POPOVER,
+        'absolute end-0 top-full z-30 mt-2 flex w-[21.25rem] max-w-[calc(100vw-2rem)] flex-col gap-3 p-4',
+      )}
     >
-      <h2 id={`${id}-title`} className="px-0.5 font-display text-card font-bold tracking-tight">
-        {t.editor.exports.title}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={`${id}-title`} className="font-display text-[1rem] font-semibold tracking-tight">
+          {t.editor.exports.title}
+        </h2>
+        {onClose && (
+          <button
+            type="button"
+            data-close
+            aria-label={t.editor.closePanel}
+            onClick={onClose}
+            className={cn(ICON_BUTTON, 'rounded-full')}
+          >
+            <XIcon size={15} aria-hidden />
+          </button>
+        )}
+      </div>
+
       {/* Another page's frames can be the ones. */}
       {pages.length > 1 && (
-        <div className="flex flex-col gap-1.5">
-          <span className={LABEL}>{t.editor.exports.page}</span>
+        <div className="flex items-center gap-2 rounded-[0.625rem] border border-line bg-bg ps-2.5 pe-1">
+          <span className="shrink-0 text-label text-muted">{t.editor.exports.page}</span>
           <Select
             name="page"
             label={t.editor.exports.page}
             value={thisPage}
-            options={pages.map(([pageId, p]) => ({ value: pageId, label: p.name }))}
+            options={pages.map(([pageId, p], i) => ({
+              value: pageId,
+              label: pageTitle(t.editor.pages, i + 1, p.name),
+            }))}
             onChange={choosePage}
             testId="export-page"
-            className="h-8 bg-raised px-2 text-small"
+            className="h-9 min-w-0 flex-1 border-0 bg-transparent px-1 text-small font-medium"
           />
         </div>
       )}
 
-      <div role="group" aria-labelledby={`${id}-frames`} className="flex flex-col gap-1.5">
-        <span id={`${id}-frames`} className={LABEL}>
-          {t.editor.exports.frames}
-        </span>
+      <div role="group" aria-label={t.editor.exports.frames} className="flex flex-col">
         <ExportFrameList
           editor={editor}
           groups={groups}
@@ -191,18 +225,20 @@ export function ExportForm({
         />
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <span className={LABEL}>{t.editor.exports.type}</span>
+      <div className="border-t border-line" />
+
+      <div className="flex items-center gap-2">
+        <span className={ROW_LABEL}>{t.editor.exports.type}</span>
         <RadioGroup
           label={t.editor.exports.type}
           options={ExportType.options}
           value={type}
           onPick={setType}
-          className={SEGMENTS}
+          className={GROUP}
         >
           {ExportType.options.map((value) => (
-            <Radio key={value} value={value} data-type={value} className={cn(SEGMENT, 'uppercase')}>
-              {value}
+            <Radio key={value} value={value} data-type={value} className={GROUP_ITEM}>
+              {TYPE_LABELS[value]}
             </Radio>
           ))}
         </RadioGroup>
@@ -210,17 +246,17 @@ export function ExportForm({
 
       {/* PDF and SVG are vectors, drawn at any size, so only images take a scale. */}
       {raster && (
-        <div className="flex flex-col gap-1.5">
-          <span className={LABEL}>{words.scale}</span>
+        <div className="flex items-center gap-2">
+          <span className={ROW_LABEL}>{words.scale}</span>
           <RadioGroup
             label={words.scale}
             options={SCALES}
             value={`${scale}`}
             onPick={(to) => setScale(Number(to) as ExportScale)}
-            className={SEGMENTS}
+            className={GROUP}
           >
             {SCALES.map((value) => (
-              <Radio key={value} value={value} data-scale={value} className={SEGMENT}>
+              <Radio key={value} value={value} data-scale={value} className={GROUP_ITEM}>
                 <span dir="ltr">{format(words.scaleValue, { scale: value })}</span>
               </Radio>
             ))}
@@ -237,6 +273,7 @@ export function ExportForm({
             value={quality}
             min={1}
             max={100}
+            showFill={false}
             testId="export-quality"
             onSet={(to) => setQuality(Math.round(to))}
             onEach={(change) => setQuality((now) => Math.round(Math.min(100, Math.max(1, change(now)))))}
@@ -249,8 +286,8 @@ export function ExportForm({
         </div>
       )}
 
-      <label className="flex flex-col gap-1.5">
-        <span className={LABEL}>{t.editor.exports.fileNames}</span>
+      <label className="flex items-center gap-2">
+        <span className={ROW_LABEL}>{t.editor.exports.fileNames}</span>
         <input
           name="file-names"
           value={name}
@@ -260,28 +297,39 @@ export function ExportForm({
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => event.stopPropagation()}
           data-testid="export-name"
-          className={FIELD}
+          className={INPUT}
         />
       </label>
 
       {waitsFor !== null && progress === null ? (
         // Greyed with nothing ticked or a frame too big, still under the pointer and the keyboard, so its tooltip says why.
         <Tooltip label={waitsFor}>
-          <Button variant="primary" aria-disabled="true" data-testid="export-run" className={cn(TOUCH_FIELD, GREYED)}>
-            {counted(locale, t.editor.exports.run, count)}
+          <Button
+            variant="primary"
+            size="lg"
+            aria-disabled="true"
+            data-testid="export-run"
+            className={cn('mt-1 w-full', TOUCH_FIELD, GREYED)}
+          >
+            <DownloadSimpleIcon size={16} aria-hidden />
+            <span>{counted(locale, t.editor.exports.run, count)}</span>
           </Button>
         </Tooltip>
       ) : (
         <Button
           variant="primary"
+          size="lg"
           disabled={progress !== null}
           onClick={() => void run()}
           data-testid="export-run"
-          className={TOUCH_FIELD}
+          className={cn('mt-1 w-full', TOUCH_FIELD)}
         >
-          {progress
-            ? format(t.editor.exports.making, { done: progress.done, total: progress.total })
-            : counted(locale, t.editor.exports.run, count)}
+          <DownloadSimpleIcon size={16} aria-hidden />
+          <span>
+            {progress
+              ? format(t.editor.exports.making, { done: progress.done, total: progress.total })
+              : counted(locale, t.editor.exports.run, count)}
+          </span>
         </Button>
       )}
       <ExportCheck editor={editor} design={design} frameIds={frameIds} />

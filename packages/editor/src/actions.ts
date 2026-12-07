@@ -104,12 +104,10 @@ export const TOOL_ACTIONS: Readonly<Partial<Record<StageAction, Tool>>> = {
   toolSelect: 'select',
   toolHand: 'hand',
   toolFrame: 'frame',
-  toolSection: 'section',
   toolRect: 'rect',
   toolEllipse: 'ellipse',
   toolBox: 'box',
   toolLine: 'line',
-  toolArrow: 'arrow',
   toolPen: 'pen',
   toolText: 'text',
 }

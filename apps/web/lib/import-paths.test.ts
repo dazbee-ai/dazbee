@@ -16,6 +16,10 @@ const BANNED = [
   ['components/brief/hello.ts', '@/app/page.tsx'],
   ['components/editor/menus/hello.ts', '@/components/library/tile-menu.tsx'],
   ['components/editor/hello.ts', '@/lib/server/sign-in.ts'],
+  ['components/board/hello.ts', '@/components/editor/shell.tsx'],
+  ['components/board/hello.ts', '@/lib/server/api.ts'],
+  ['components/projects/hello.ts', '@/components/editor/shell.tsx'],
+  ['lib/board/hello.ts', '@/lib/server/api.ts'],
   ['components/charts/hello.ts', '@/components/pilot/ai-form.tsx'],
   ['components/charts/hello.ts', '@/lib/server/api.ts'],
   ['lib/hello.ts', '@/lib/editor/size.ts'],
@@ -37,6 +41,14 @@ const ALLOWED = [
     'components/brief/hello.ts',
     ['@/components/library/tile-menu.tsx', '@/app/w/[workspaceId]/brands/[brandId]/actions.ts'],
   ],
+  [
+    'components/projects/hello.ts',
+    ['@/components/library/library-shell.tsx', '@/components/ui/button.tsx', '@/lib/server/api.ts'],
+  ],
+  [
+    'components/board/hello.ts',
+    ['@/components/board/canvas.tsx', '@/components/ui/button.tsx', '@/lib/board/board-link.ts'],
+  ],
   ['components/brand-kit/hello.ts', ['@/components/ui/select.tsx', '@/lib/upload-asset.ts', '@/app/actions.ts']],
   [
     'components/editor/menus/hello.ts',
@@ -45,6 +57,7 @@ const ALLOWED = [
   ['components/charts/hello.ts', ['@/components/ui/icons.tsx', '@/lib/cn.ts', '@/lib/i18n/client.tsx']],
   ['components/pilot/hello.ts', ['@/components/charts/line-chart.tsx', '@/lib/server/admin-ai.ts']],
   ['lib/hello.ts', ['@/lib/cn.ts', '@/lib/i18n/index.ts']],
+  ['lib/board/hello.ts', ['@/lib/board/board-link.ts', '@/lib/brand-routes.ts', '@/lib/i18n/index.ts']],
   ['lib/editor/hello.ts', ['@/lib/editor/fill.ts', '@/lib/upload-asset.ts', '@/lib/i18n/index.ts']],
   ['lib/server/hello.ts', ['@/lib/server/api.ts', '@/lib/cn.ts']],
   ['scripts/hello.ts', ['@/scripts/check-logical.ts']],

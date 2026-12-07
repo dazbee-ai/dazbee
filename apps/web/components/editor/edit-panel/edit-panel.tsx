@@ -2,13 +2,13 @@
 
 // The edit panel, floating at the stage's end side under the top islands, only as tall as what it
 // holds and scrolling past the room above the bottom controls; on a stage narrower than
-// EDIT_SHEET_WIDTH, a phone's or a tablet's, a sheet at the bottom, low or full (`sheet-heights.ts`), which the stage
-// keeps the selection clear of (`sheet-clear.ts`). It opens with the selection or the picked frame:
+// EDIT_SHEET_WIDTH, a sheet at the bottom, low or full (`sheet-heights.ts`), which the stage keeps the
+// selection clear of (`sheet-clear.ts`). It opens with the selection or the picked frame:
 // its header, its switcher while it has two switcher tabs or more, and the shown switcher tab's
 // sections, scrolled to the top for each new selection. It never takes the focus as it opens and
 // leaves Esc to the stage, which deselects; F6 moves the focus into it and back to the stage. The
-// font chooser or a design card takes its place, on a phone as a sheet at the bottom; that one
-// closes on ✕, Esc, another selection or a pop-up opening, and gives the focus back to what opened
+// font chooser or a design card takes its place, as a sheet at the bottom where the edit panel is
+// one; that one closes on ✕, Esc, another selection or a pop-up opening, and gives the focus back to what opened
 // it when closed from inside it.
 import {
   type CSSProperties,
@@ -35,7 +35,6 @@ import {
 } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import {
   asPanelGoes,
-  isSheet,
   onF6,
   overPanel,
   type PanelFocus,
@@ -46,37 +45,30 @@ import {
   useEditState,
 } from '@/components/editor/edit-store.ts'
 import { EDIT_PANEL_INSET, EDIT_PANEL_WIDTH } from '@/components/editor/stage-insets.ts'
-import { UNDER_TOOL_TRAY } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { ArrowLeftIcon, XIcon } from '@/components/ui/icons.tsx'
-import { TOUCH_SQUARE } from '@/components/ui/looks.ts'
 import { inPopUp } from '@/components/ui/menu-close.ts'
 import { useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { useScrollEdges } from '@/components/ui/scroll-edges.ts'
 import { useSheet } from '@/components/ui/sheet-top.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
-import { usePhone } from '@/lib/phone.ts'
 
+import { InInspector } from './fields.tsx'
 import { typingIn } from './number-field.tsx'
-import { FRAME_SHEET, SheetHandle, useSelectionSheet, useSheetStart } from './sheet.tsx'
+import { FRAME_SHEET, SheetHandle, useSelectionSheet } from './sheet.tsx'
 import { useEditSheet } from './sheet-heights.ts'
 
-/** The edit panel's card: its glass, over the stage. */
-const CARD = 'pop-in absolute z-20 flex flex-col overflow-hidden surface-frost outline-none'
+/** The edit panel's card: crisp Studio side surface on desktop, frosted glass sheet on a tablet. */
+const CARD =
+  'pop-in absolute z-20 flex flex-col overflow-hidden border border-side-edge bg-side shadow-panel outline-none max-lg:surface-frost'
 /**
- * The card at the stage's end side, EDIT_PANEL_INSET in, only as tall as what it holds, clear of the
- * zoom pill below it, and below 1280 px of Pages over the zoom pill, or of the two over the dock.
+ * The panel docked at the stage's end side, as mocks/06-editor draws it: the stage's full height, its edge towards the
+ * stage, and Snapshot, Share and Export at its top, in the room it keeps above what it holds (`--panel-top`).
  */
-const SIDE_CARD = cn(
-  'end-(--edit-panel-inset) w-(--edit-panel-width) rounded-[16px]',
-  'max-h-[calc(100%-var(--panel-top)-4.5rem)] sm:max-xl:max-h-[calc(100%-var(--panel-top)-var(--above-corner))]',
-)
-/** A card in the edit panel's place: at the side, and on a phone across the screen. */
-const PANEL_CARD = cn(CARD, SIDE_CARD, 'max-sm:inset-x-2 max-sm:end-2 max-sm:w-auto max-sm:rounded-[22px]')
-/** The card's body, which scrolls: a field scrolled into view stops above the faded edge, past its 28 px. */
-const PANEL_BODY =
-  'flex min-h-0 scroll-pb-[28px] flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-4 [&>*]:shrink-0'
+const SIDE_CARD = 'end-0 bottom-0 w-(--edit-panel-width) rounded-none border-0 border-s pt-(--panel-top) shadow-none'
+/** The unified inspector's scrolling body: full-bleed hairline sections with clean bottom clearance. */
+const INSPECTOR_BODY = 'flex min-h-0 scroll-pb-[28px] flex-col overflow-y-auto overscroll-contain pb-4 [&>*]:shrink-0'
 /** The card's body holding one part that fills it and scrolls inside, as the font chooser's list does. */
 const FILLED_BODY = 'overflow-hidden [&>*]:min-h-0 [&>*]:shrink'
 /** The body's end fading out while there is more to scroll to. */
@@ -93,14 +85,14 @@ const openerOf = (id: PanelId, opener: Element | null) =>
     : document.querySelector<HTMLElement>(`[data-opens="${id}"]`)
 
 /**
- * The card's place: `top` down the stage but at the bottom as a sheet (`atBottom`), EDIT_PANEL_WIDTH
- * wide and EDIT_PANEL_INSET from the end edge.
+ * The card's place: docked at the side, keeping `top` clear above what it holds, but at the bottom as a sheet
+ * (`atBottom`), EDIT_PANEL_WIDTH wide.
  */
 const cardStyle = (top: number, atBottom: boolean) =>
   ({
     // The panel is no control itself, so it shows no focus ring.
     outline: 'none',
-    ...(atBottom ? {} : { top }),
+    ...(atBottom ? {} : { top: 0 }),
     '--panel-top': `${top}px`,
     '--edit-panel-width': `${EDIT_PANEL_WIDTH}px`,
     '--edit-panel-inset': `${EDIT_PANEL_INSET}px`,
@@ -144,13 +136,10 @@ function usePanelTop() {
   return useEditState().islandsBottom + EDIT_PANEL_INSET
 }
 
-/**
- * The edit panel's body, which scrolls, and how far it is scrolled: on a phone its scroll bar stays
- * shown while there is more to scroll to, as no pointer hovers to show it.
- */
-function usePanelBody(phone: boolean) {
+/** The edit panel's body, which scrolls, and how far it is scrolled. */
+function usePanelBody() {
   const body = useRef<HTMLDivElement>(null)
-  const bodyRef = useOverlayScroll(body, { shown: phone })
+  const bodyRef = useOverlayScroll(body)
   const scroll = useScrollEdges(body)
   return { body, bodyRef, scroll }
 }
@@ -158,8 +147,8 @@ function usePanelBody(phone: boolean) {
 /**
  * The edit panel's frame, for the font chooser and the design's own cards (Pages): its title, up to two
  * lines, a note and an action beside it, ✕, and a body that scrolls. It floats at the stage's end
- * side under the top islands, only as tall as what it holds; where the edit panel is a sheet, on
- * a phone or a tablet, so is it, but for Pages and Versions. Esc or ✕ closes it, and the focus goes back to the item that opened it when closed from
+ * side under the top islands, only as tall as what it holds; where the edit panel is a sheet, so
+ * is it. Esc or ✕ closes it, and the focus goes back to the item that opened it when closed from
  * inside it. It takes the focus as it opens unless `focus` is false.
  */
 export function PanelFrame({
@@ -185,11 +174,8 @@ export function PanelFrame({
   children: ReactNode
 }) {
   const t = useMessages()
-  const phone = usePhone()
-  // Where the edit panel is a sheet at the bottom, so is this, but Pages and Versions, which open
-  // above a phone's tab bar, the bar still showing.
-  const sheet = useEditSheet() && isSheet(id)
-  const sheetStart = useSheetStart()
+  // Where the edit panel is a sheet at the bottom, so is this.
+  const sheet = useEditSheet()
   const panel = useRef<HTMLElement>(null)
   // As a sheet its top edge is known, so what sits at the bottom start can stand above it.
   const sheetRef = useSheet(sheet)
@@ -200,7 +186,7 @@ export function PanelFrame({
     },
     [sheetRef],
   )
-  const { bodyRef, scroll } = usePanelBody(phone)
+  const { bodyRef, scroll } = usePanelBody()
   // The focus goes back to what opened it: the Text switcher tab's font, a picked frame's ⋯, or Pages.
   const [opener] = useState(() => document.activeElement)
   const top = usePanelTop()
@@ -242,7 +228,7 @@ export function PanelFrame({
     return () => window.removeEventListener('keydown', onKey, true)
   })
   // The focus moves into the panel as it opens, onto the panel itself: Tab goes on to its
-  // controls, and no field takes the focus, so a phone's keyboard stays down. `focus` is set once,
+  // controls, and no field takes the focus, so a touch screen's keyboard stays down. `focus` is set once,
   // as the panel opens.
   useEffect(() => {
     if (focus) panel.current?.focus({ preventScroll: true })
@@ -270,17 +256,8 @@ export function PanelFrame({
       tabIndex={-1}
       data-testid={`bar-${id}-menu`}
       data-panel={id}
-      style={{ ...cardStyle(top, phone || sheet), ...sheetStart }}
-      className={cn(
-        PANEL_CARD,
-        // On a phone Pages rests above the tab bar, under the islands, giving way to the tool tray there.
-        sheet
-          ? FRAME_SHEET
-          : cn(
-              'max-sm:top-auto max-sm:bottom-(--above-tab-bar) max-sm:max-h-[calc(100%-var(--panel-top)-var(--above-tab-bar))]',
-              UNDER_TOOL_TRAY,
-            ),
-      )}
+      style={cardStyle(top, sheet)}
+      className={cn(CARD, sheet ? FRAME_SHEET : SIDE_CARD)}
     >
       <div
         className={cn(
@@ -293,7 +270,7 @@ export function PanelFrame({
           ref={heading}
           id="edit-panel-title"
           title={titleCut ? title : undefined}
-          className="line-clamp-2 min-w-0 flex-1 font-display text-card leading-[1.3] font-bold tracking-tight break-words"
+          className="line-clamp-2 min-w-0 flex-1 font-display text-body leading-[1.3] font-bold tracking-tight break-words"
         >
           {title}
         </h2>
@@ -314,7 +291,7 @@ export function PanelFrame({
           data-testid={back ? 'edit-panel-back' : 'edit-panel-close'}
           onClick={() => closePanel(id, true, opener)}
           className={cn(
-            `grid size-7 ${TOUCH_SQUARE} shrink-0 cursor-pointer place-items-center rounded-full text-subtle hover:bg-hover hover:text-text active:bg-pressed`,
+            'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-subtle hover:bg-hover hover:text-text active:bg-pressed',
             back && '-order-1',
           )}
         >
@@ -328,7 +305,10 @@ export function PanelFrame({
       <div
         ref={bodyRef}
         onScroll={scroll.measure}
-        className={cn(PANEL_BODY, fills ? FILLED_BODY : scroll.more && FADED_END)}
+        className={cn(
+          'flex min-h-0 scroll-pb-[28px] flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-4 [&>*]:shrink-0',
+          fills ? FILLED_BODY : scroll.more && FADED_END,
+        )}
       >
         {children}
       </div>
@@ -343,15 +323,17 @@ export function PanelFrame({
  * first control, and from inside the panel back to the stage; if the panel goes with the focus
  * inside it, the focus goes back to the stage. Esc on one of its own controls does what it does on
  * the stage, deselecting, and gives the stage back the keys; a field, a list open from a control, or
- * a menu or dialog over the panel keeps its own Esc. On a phone or a tablet it is a sheet at the
- * bottom with a handle, low for each new selection, which drags or presses to full and back; on a
- * phone it waits for an open flyout to close, as both rest above the tab bar.
+ * a menu or dialog over the panel keeps its own Esc. On a stage narrower than EDIT_SHEET_WIDTH it is
+ * a sheet at the bottom with a handle, low for each new selection, which drags or presses to full
+ * and back.
  */
 export function SelectionPanel<Id extends string>({
   editor,
   layout,
   named,
   header,
+  tabEnd,
+  banner,
   section,
 }: {
   editor: Editor
@@ -359,15 +341,18 @@ export function SelectionPanel<Id extends string>({
   /** What the panel shows, named on it: the selected layers, or the picked frame, section or connector. */
   named:
     { 'data-selection': string } | { 'data-frame': string } | { 'data-section': string } | { 'data-connector': string }
-  header: ReactNode
+  header?: ReactNode
+  /** Trailing controls rendered on the right end of the underline tab bar (e.g. Lock/Unlock). */
+  tabEnd?: ReactNode
+  /** Optional subtle notice strip rendered below the header and underline tabs (e.g. locked layer). */
+  banner?: ReactNode
   /** Draws one section of the shown switcher tab, keyed, with whether it shows its heading. */
   section: (section: Section<Id>, headed: boolean) => ReactNode
 }) {
   const { pickedSwitcherTab, selections } = useEditState()
-  const phone = usePhone()
   const top = usePanelTop()
   const panel = useRef<HTMLElement>(null)
-  const { body, bodyRef, scroll } = usePanelBody(phone)
+  const { body, bodyRef, scroll } = usePanelBody()
   const sheet = useSelectionSheet(panel, body, top)
   const switcherTabs = layout.switcherTabs.map((one) => one.id)
   const shown = shownSwitcherTab(switcherTabs, pickedSwitcherTab)
@@ -403,7 +388,7 @@ export function SelectionPanel<Id extends string>({
     focusOf(panel.current).toStage()
     editor.perform('deselect')
   }
-  if (!shown || sheet.waits) return null
+  if (!shown) return null
   return (
     <section
       ref={sheet.ref}
@@ -416,25 +401,25 @@ export function SelectionPanel<Id extends string>({
       {...named}
       onKeyDown={onKeyDown}
       style={{ ...cardStyle(top, sheet.on), ...sheet.style }}
-      className={cn(CARD, sheet.className ?? SIDE_CARD, UNDER_TOOL_TRAY)}
+      className={cn(CARD, sheet.className ?? SIDE_CARD)}
     >
       {sheet.on && <SheetHandle full={sheet.full} handle={sheet.handle} />}
-      {header}
-      {switcher && <Switcher switcherTabs={switcherTabs} shown={shown} onPick={pickSwitcherTab} />}
+      <div className="shrink-0 border-b border-line">
+        {header}
+        {switcher && <Switcher switcherTabs={switcherTabs} shown={shown} onPick={pickSwitcherTab} end={tabEnd} />}
+      </div>
+      {banner}
       <div
         ref={bodyRef}
         id={SWITCHER_PANEL_ID}
         tabIndex={-1}
         {...(switcher ? { role: 'tabpanel', 'aria-labelledby': switcherTabId(shown) } : {})}
         onScroll={scroll.measure}
-        className={cn(
-          PANEL_BODY,
-          'border-t pt-3 outline-none transition-colors',
-          scroll.down ? 'border-line' : 'border-transparent',
-          scroll.more && FADED_END,
-        )}
+        className={cn(INSPECTOR_BODY, 'outline-none', scroll.more && FADED_END)}
       >
-        <ViewOnlyFieldset>{sections.map((one) => section(one, headed.has(one.id)))}</ViewOnlyFieldset>
+        <InInspector.Provider value>
+          <ViewOnlyFieldset>{sections.map((one) => section(one, headed.has(one.id)))}</ViewOnlyFieldset>
+        </InInspector.Provider>
       </div>
     </section>
   )

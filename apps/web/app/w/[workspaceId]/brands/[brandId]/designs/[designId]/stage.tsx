@@ -1,57 +1,54 @@
 'use client'
 
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { type Editor, SHAPE_MENU_TOOLS, type ShapeMenuTool, startEditor, TabStopped, type Tool } from '@dazbee/editor'
 import { labelTextAt, sectionTitleAt } from '@dazbee/editor/dom-input'
 import { isVectorAsset, type Member } from '@dazbee/schema'
 
+import { defaultUploadOwner } from '@/components/assets/asset-context.ts'
+import { AssetScopeProvider } from '@/components/assets/asset-scope-context.tsx'
 import { ASSET_DRAG_TYPE, draggedAsset, VECTOR_DRAG_TYPE } from '@/components/editor/asset-drag.ts'
-import { AddFramePanel, useFrameToolCard } from '@/components/editor/edit-panel/add-frame-panel.tsx'
-import { EyedropperChrome } from '@/components/editor/edit-panel/eyedropper.tsx'
-import { EditPanel } from '@/components/editor/edit-panel/panel-cards.tsx'
+import { useFrameToolCard } from '@/components/editor/edit-panel/add-frame-panel.tsx'
 import { setOpen } from '@/components/editor/edit-store.ts'
 import { useReadOnly } from '@/components/editor/editor-hooks.ts'
-import { EmptyPageHint } from '@/components/editor/empty-page-hint.tsx'
-import { FindReplacePanel } from '@/components/editor/find-replace-panel.tsx'
 import { AssetLibrary } from '@/components/editor/flyouts/asset-library.tsx'
 import { BrandKitPanel } from '@/components/editor/flyouts/brand-kit-panel.tsx'
 import { KitVariables } from '@/components/editor/flyouts/kit-variables.tsx'
 import { LayersPanel } from '@/components/editor/flyouts/layers-panel.tsx'
 import { FrameRename } from '@/components/editor/frame-rename.tsx'
-import { HiddenShownPill } from '@/components/editor/hidden-shown-pill.tsx'
-import type { FrameTool } from '@/components/editor/menus/frame-menu.tsx'
+import { FromBoardBanner, useAutoLayerFromBoard } from '@/components/editor/from-board-banner.tsx'
+import { EditorHeaderActions } from '@/components/editor/header-actions.tsx'
 import { HistoryButtons } from '@/components/editor/menus/history-buttons.tsx'
 import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
-import { ShareMenu } from '@/components/editor/menus/share-menu.tsx'
-import { SmallMenu } from '@/components/editor/menus/small-menu.tsx'
 import { StageMenu } from '@/components/editor/menus/stage-menu.tsx'
 import { rightClickAt, type StageMenuOpen } from '@/components/editor/menus/stage-menu-at.ts'
-import { ZoomControl } from '@/components/editor/menus/zoom-control.tsx'
 import { noticePose, noticeWords } from '@/components/editor/notice-words.ts'
-import { OpenFailureState, OpeningBee } from '@/components/editor/opening-bee.tsx'
-import { PagesButton, PagesPanel } from '@/components/editor/pages-panel.tsx'
+import { LayersSkeleton, OpeningSkeleton } from '@/components/editor/opening-state.tsx'
+import { PagesPanel } from '@/components/editor/pages-panel.tsx'
 import { SectionRename } from '@/components/editor/section-rename.tsx'
 import { EditorShell } from '@/components/editor/shell.tsx'
 import type { ChromeInsets } from '@/components/editor/stage-insets.ts'
 import { NoticeToast, UndoToast } from '@/components/editor/toasts.tsx'
 import { restoreNoticeAction, useShownEditor } from '@/components/editor/versions/use-versions.ts'
-import { VersionStage } from '@/components/editor/versions/version-bar.tsx'
 import { VersionsPanel } from '@/components/editor/versions/versions-panel.tsx'
 import { ViewOnlyProvider } from '@/components/editor/view-only.tsx'
 import type { MascotPose } from '@/components/ui/mascot.tsx'
-import { editorAi } from '@/lib/editor/ai-client.ts'
+import { boardPath } from '@/lib/brand-routes.ts'
+import { editorAi, tabHolder } from '@/lib/editor/ai-client.ts'
 import { carriesFiles, dragFills, dropAt, isAssetFile, placeDroppedFiles } from '@/lib/editor/drop-files.ts'
 import { placeAsset } from '@/lib/editor/place-asset.ts'
 import { type Uploading, uploadNotice } from '@/lib/editor/upload-notice.ts'
-import { useValue, type ValueStore, valueStore } from '@/lib/editor/value-store.ts'
+import { valueStore } from '@/lib/editor/value-store.ts'
 import { frameName } from '@/lib/frame-name.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { layerName } from '@/lib/layer-name.ts'
 
 import { fetchSyncToken, renameFromEditor } from './actions.ts'
-import { assetBytes, editorSources, fontLoader, keepForOffline, startStageEditor } from './editor-io.ts'
+import { editorSources, keepForOffline, startStageEditor } from './editor-io.ts'
+import { StageOverlays, Zoom } from './stage-overlays.tsx'
 
 declare global {
   interface Window {
@@ -67,6 +64,10 @@ export function EditorStage({
   designName,
   brandId,
   brandName,
+  projectId = null,
+  projectName = null,
+  sourceBoardId = null,
+  sourceTakeCount = null,
   everyBrand,
   forEveryBrand,
   syncUrl,
@@ -79,6 +80,10 @@ export function EditorStage({
   member: Member
   brandId: string
   brandName: string
+  projectId?: string | null
+  projectName?: string | null
+  sourceBoardId?: string | null
+  sourceTakeCount?: number | null
   /** How the workspace says "every brand", for a template's scope (#54). */
   everyBrand: string
   /** Whether the member may save a template for every brand: not one limited to some brands. */
@@ -89,6 +94,7 @@ export function EditorStage({
 }) {
   // The member as plain values, so the editor starts again only when the person signed in changes.
   const { userId, workspaceId } = member
+  const router = useRouter()
   const canvas = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
   // The name as last saved from the crumb, so it shows at once without reloading the page.
@@ -152,7 +158,7 @@ export function EditorStage({
       )
     else setNotice((now) => (now?.uploads ? null : now))
   }, [droppedWords])
-  // Picking a colour says so as the stage's notice, with Cancel, which a phone has in place of Esc;
+  // Picking a colour says so as the stage's notice, with Cancel, which a touch screen has in place of Esc;
   // it stays until picking ends.
   const cancelPicking = t.editor.eyedropper.cancel
   const pickingNotice = useCallback(
@@ -192,14 +198,12 @@ export function EditorStage({
   // The dock follows the editor's tool: a key picks one, and drawing a shape goes back to select.
   const [tool, setEditorTool] = useState<Tool>('select')
   const [shape, setShape] = useState<ShapeMenuTool>('rect')
-  const [frameTool, setFrameTool] = useState<FrameTool>('frame')
   const [selectTool, setSelectTool] = useState<SelectTool>('select')
   useEffect(() => {
     if (!editor) return
     const stop = editor.onTool((next) => {
       setEditorTool(next)
       if (isShapeMenuTool(next)) setShape(next)
-      if (next === 'frame' || next === 'section') setFrameTool(next)
       if (next === 'select' || next === 'hand') setSelectTool(next)
     })
     return () => {
@@ -249,7 +253,8 @@ export function EditorStage({
       uploads.current = { ...uploads.current, files: still }
       showUploads()
     }
-    void placeDroppedFiles(editor, workspaceId, brandId, take, dropAt(editor, client, files), sent).then(
+    const uploadOwner = defaultUploadOwner({ workspaceId, brandId, projectId, designId })
+    void placeDroppedFiles(editor, workspaceId, brandId, take, dropAt(editor, client, files), sent, uploadOwner).then(
       ({ failed, unplaced }) => {
         setUploaded((n) => n + 1)
         const didntUpload =
@@ -278,6 +283,8 @@ export function EditorStage({
       setFittedTo(editor)
     }
   }, [editor, chrome, fittedTo])
+
+  useAutoLayerFromBoard(editor, editor !== null && fittedTo === editor, viewOnly)
 
   // Lets this page open again without a connection (#37): the worker keeps the page and what it
   // loaded, and the design itself is in IndexedDB.
@@ -313,6 +320,7 @@ export function EditorStage({
         syncToken: () => fetchSyncToken(workspaceId, brandId, designId),
         ...editorSources(workspaceId, brandId),
         ai: editorAi(workspaceId, brandId, designId, t.editor.glass.layerWord),
+        holder: tabHolder(),
         ...(variables ? { variables } : {}),
         onStatus: status.set,
         onZoom: zoom.set,
@@ -348,217 +356,205 @@ export function EditorStage({
   }, [brandId, designId, syncUrl, status, zoom, userId, workspaceId])
 
   return (
-    <ViewOnlyProvider value={viewOnly || viewingVersion}>
-      <EditorShell
-        workspaceId={workspaceId}
-        brandId={brandId}
-        brandName={brandName}
-        designName={name}
-        // The name is renamed only once the editor says the tab may edit, not while it starts.
-        {...(!editor || viewOnly
-          ? {}
-          : {
-              onRename: async (next: string) => setName(await renameFromEditor(workspaceId, brandId, designId, next)),
-            })}
-        status={status}
-        history={editor && !viewOnly && !viewingVersion ? <HistoryButtons editor={editor} /> : undefined}
-        tool={dockTool}
-        shape={shape}
-        frameTool={frameTool}
-        selectTool={selectTool}
-        onToolChange={(tool, picked) => {
-          setShape(picked)
-          editor?.setTool(tool === 'shape' ? picked : tool)
-        }}
-        corner={(inBar) => <PagesAndZoom key={shownKey} editor={shown} store={zoom} inBar={inBar} />}
-        onInsets={onInsets}
-        fitted={editor !== null && fittedTo === editor}
-        actions={
-          editor ? (
-            <ShareMenu
-              editor={editor}
-              workspaceId={workspaceId}
-              brandId={brandId}
-              brandName={brandName}
-              designName={name}
-              everyBrand={everyBrand}
-              forEveryBrand={forEveryBrand}
-              viewOnly={viewOnly}
-            />
-          ) : undefined
-        }
-        account={account}
-        editor={shown}
-        toast={
-          editor && removed && !viewOnly && !viewingVersion ? (
-            <UndoToast key={removed} editor={editor} message={removed} onDone={dismissRemoved} />
-          ) : notice ? (
-            <NoticeToast
-              key={notice.at}
-              message={notice.text}
-              onDone={dismissNotice}
-              lasting={notice.lasting ?? false}
-              {...(notice.action ? { action: notice.action } : {})}
-              {...(notice.pose ? { pose: notice.pose } : {})}
-            />
-          ) : null
-        }
-        flyouts={
-          editor && shown
-            ? {
-                layers: <LayersPanel key={shownKey} editor={shown} />,
-                assets: <AssetLibrary editor={editor} workspaceId={workspaceId} brandId={brandId} changed={uploaded} />,
-                brand: <BrandKitPanel editor={editor} workspaceId={workspaceId} brandId={brandId} />,
-              }
-            : {}
-        }
-      >
-        {editor && <KitVariables editor={editor} workspaceId={workspaceId} brandId={brandId} tell={tellKit} />}
-        {/* The design is a picture, so it never mirrors: the stage stays left to right in Arabic too. */}
-        {/* An asset dragged from the library lands where it is dropped (#52): into the shape it is
+    <AssetScopeProvider value={{ workspaceId, brandId, projectId, designId }}>
+      <ViewOnlyProvider value={viewOnly || viewingVersion}>
+        <EditorShell
+          workspaceId={workspaceId}
+          brandId={brandId}
+          brandName={brandName}
+          designName={name}
+          // The name is renamed only once the editor says the tab may edit, not while it starts.
+          {...(!editor || viewOnly
+            ? {}
+            : {
+                onRename: async (next: string) => setName(await renameFromEditor(workspaceId, brandId, designId, next)),
+              })}
+          status={status}
+          history={editor && !viewOnly && !viewingVersion ? <HistoryButtons editor={editor} docked /> : undefined}
+          tool={dockTool}
+          shape={shape}
+          selectTool={selectTool}
+          onToolChange={(tool, picked) => {
+            setShape(picked)
+            editor?.setTool(tool === 'shape' ? picked : tool)
+          }}
+          corner={<Zoom key={shownKey} editor={shown} store={zoom} />}
+          onInsets={onInsets}
+          fitted={editor !== null && fittedTo === editor}
+          actions={
+            editor ? (
+              <EditorHeaderActions
+                editor={editor}
+                workspaceId={workspaceId}
+                brandId={brandId}
+                brandName={brandName}
+                designId={designId}
+                designName={name}
+                projectId={projectId}
+                projectName={projectName}
+                sourceBoardId={sourceBoardId}
+                everyBrand={everyBrand}
+                forEveryBrand={forEveryBrand}
+                viewOnly={viewOnly}
+                viewingVersion={viewingVersion}
+                onSnapshotSent={(targetBoardId) =>
+                  setNotice({
+                    text: t.editor.bridge.sent,
+                    at: Date.now(),
+                    action: {
+                      label: t.editor.bridge.openBoard,
+                      run: () => router.push(boardPath(workspaceId, brandId, targetBoardId)),
+                    },
+                  })
+                }
+              />
+            ) : undefined
+          }
+          account={account}
+          editor={shown}
+          toast={
+            editor && removed && !viewOnly && !viewingVersion ? (
+              <UndoToast key={removed} editor={editor} message={removed} onDone={dismissRemoved} />
+            ) : notice ? (
+              <NoticeToast
+                key={notice.at}
+                message={notice.text}
+                onDone={dismissNotice}
+                lasting={notice.lasting ?? false}
+                {...(notice.action ? { action: notice.action } : {})}
+                {...(notice.pose ? { pose: notice.pose } : {})}
+              />
+            ) : null
+          }
+          flyouts={
+            editor && shown
+              ? {
+                  layers: (
+                    <LayersPanel
+                      key={shownKey}
+                      editor={shown}
+                      header={
+                        sourceBoardId ? (
+                          <FromBoardBanner
+                            workspaceId={workspaceId}
+                            brandId={brandId}
+                            boardId={sourceBoardId}
+                            takeCount={sourceTakeCount}
+                          />
+                        ) : undefined
+                      }
+                    />
+                  ),
+                  assets: (
+                    <AssetLibrary {...{ editor, workspaceId, brandId, projectId, designId }} changed={uploaded} />
+                  ),
+                  brand: <BrandKitPanel {...{ editor, workspaceId, brandId }} />,
+                  pages: <PagesPanel key={shownKey} editor={shown} onRemoved={setRemoved} />,
+                  versions: <VersionsPanel {...{ editor, workspaceId, brandId, designId, status }} />,
+                }
+              : { layers: <LayersSkeleton /> }
+          }
+        >
+          {editor && <KitVariables editor={editor} workspaceId={workspaceId} brandId={brandId} tell={tellKit} />}
+          {/* The design is a picture, so it never mirrors: the stage stays left to right in Arabic too. */}
+          {/* An asset dragged from the library lands where it is dropped (#52): into the shape it is
           dropped on, lit while it is over it, or as a new layer. Image files dropped from the
           computer upload first, then land the same way. */}
-        <div
-          dir="ltr"
-          className="absolute inset-0"
-          onDragOver={(e) => {
-            if (!editor) return
-            // A tab that may only view takes no drop, yet keeps the browser from opening a dropped file;
-            // with no drop effect the browser fires no drop, so View only is told as the drag comes over.
-            if (viewOnly) {
-              e.preventDefault()
-              e.dataTransfer.dropEffect = 'none'
-              editor.tellViewOnly()
-              return
-            }
-            if (!e.dataTransfer.types.includes(ASSET_DRAG_TYPE) && carriesFiles(e.dataTransfer)) {
+          <div
+            dir="ltr"
+            className="absolute inset-0"
+            onDragOver={(e) => {
+              if (!editor) return
+              // A tab that may only view takes no drop, yet keeps the browser from opening a dropped file;
+              // with no drop effect the browser fires no drop, so View only is told as the drag comes over.
+              if (viewOnly) {
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'none'
+                editor.tellViewOnly()
+                return
+              }
+              if (!e.dataTransfer.types.includes(ASSET_DRAG_TYPE) && carriesFiles(e.dataTransfer)) {
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'copy'
+                editor.imageTarget(dragFills(e.dataTransfer) ? { x: e.clientX, y: e.clientY } : null)
+                return
+              }
+              if (!e.dataTransfer.types.includes(ASSET_DRAG_TYPE)) return
               e.preventDefault()
               e.dataTransfer.dropEffect = 'copy'
-              editor.imageTarget(dragFills(e.dataTransfer) ? { x: e.clientX, y: e.clientY } : null)
-              return
-            }
-            if (!e.dataTransfer.types.includes(ASSET_DRAG_TYPE)) return
-            e.preventDefault()
-            e.dataTransfer.dropEffect = 'copy'
-            // An SVG file becomes layers of its own, so no shape lights up to take it.
-            if (!e.dataTransfer.types.includes(VECTOR_DRAG_TYPE)) editor.imageTarget({ x: e.clientX, y: e.clientY })
-          }}
-          onDragLeave={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) editor?.imageTarget(null)
-          }}
-          onDrop={(e) => {
-            if (editor && viewOnly) {
+              // An SVG file becomes layers of its own, so no shape lights up to take it.
+              if (!e.dataTransfer.types.includes(VECTOR_DRAG_TYPE)) editor.imageTarget({ x: e.clientX, y: e.clientY })
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) editor?.imageTarget(null)
+            }}
+            onDrop={(e) => {
+              if (editor && viewOnly) {
+                e.preventDefault()
+                editor.tellViewOnly()
+                return
+              }
+              const asset = editor && draggedAsset(e)
+              if (editor && !asset && carriesFiles(e.dataTransfer)) {
+                e.preventDefault()
+                editor.imageTarget(null)
+                dropFiles([...e.dataTransfer.files], { x: e.clientX, y: e.clientY })
+                return
+              }
+              if (!asset) return
               e.preventDefault()
-              editor.tellViewOnly()
-              return
-            }
-            const asset = editor && draggedAsset(e)
-            if (editor && !asset && carriesFiles(e.dataTransfer)) {
-              e.preventDefault()
+              const at = { x: e.clientX, y: e.clientY }
+              const into = isVectorAsset(asset) ? null : editor.imageTarget(at)
+              if (!into || !editor.fillWithImage(into, asset)) placeAsset(editor, workspaceId, brandId, asset, at)
               editor.imageTarget(null)
-              dropFiles([...e.dataTransfer.files], { x: e.clientX, y: e.clientY })
-              return
-            }
-            if (!asset) return
-            e.preventDefault()
-            const at = { x: e.clientX, y: e.clientY }
-            const into = isVectorAsset(asset) ? null : editor.imageTarget(at)
-            if (!into || !editor.fillWithImage(into, asset)) placeAsset(editor, workspaceId, brandId, asset, at)
-            editor.imageTarget(null)
-          }}
-        >
-          <StageMenu editor={editor} menu={menuAt} onClose={closeMenu}>
-            <canvas
-              ref={canvas}
-              className="block size-full touch-none"
-              data-testid="stage"
-              onContextMenu={(e) => {
-                // The menu opens for what the right-click picks, a layer or a frame by its empty area or
-                // its label, or outside every frame for Show hidden layers alone, while the design has hidden
-                // layers or they show; otherwise neither it nor the browser's menu opens.
-                const client = { x: e.clientX, y: e.clientY }
-                const labelFrameId = overlay.current ? labelTextAt(overlay.current, client) : undefined
-                const titled = overlay.current ? sectionTitleAt(overlay.current, client) : undefined
-                const menu = editor ? rightClickAt(editor, client, { labelFrameId, titled }) : null
-                if (!menu) e.preventDefault()
-                setMenuAt(menu)
-              }}
+            }}
+          >
+            <StageMenu editor={editor} menu={menuAt} onClose={closeMenu}>
+              <canvas
+                ref={canvas}
+                className="block size-full touch-none"
+                data-testid="stage"
+                onContextMenu={(e) => {
+                  // The menu opens for what the right-click picks, a layer or a frame by its empty area or
+                  // its label, or outside every frame for Show hidden layers alone, while the design has hidden
+                  // layers or they show; otherwise neither it nor the browser's menu opens.
+                  const client = { x: e.clientX, y: e.clientY }
+                  const labelFrameId = overlay.current ? labelTextAt(overlay.current, client) : undefined
+                  const titled = overlay.current ? sectionTitleAt(overlay.current, client) : undefined
+                  const menu = editor ? rightClickAt(editor, client, { labelFrameId, titled }) : null
+                  if (!menu) e.preventDefault()
+                  setMenuAt(menu)
+                }}
+              />
+            </StageMenu>
+            <div
+              ref={overlay}
+              className="stage-overlay pointer-events-none absolute inset-0 overflow-hidden"
+              aria-hidden
             />
-          </StageMenu>
-          <div
-            ref={overlay}
-            className="stage-overlay pointer-events-none absolute inset-0 overflow-hidden"
-            aria-hidden
-          />
-          {editor && <FrameRename editor={editor} />}
-          {editor && <SectionRename editor={editor} />}
-        </div>
-        {/* A design that can't be opened, or that the sync server stopped, says why over the stage, with its way on. */}
-        <OpenFailureState status={status} workspaceId={workspaceId} brandId={brandId} />
-        {editor && (
-          <VersionStage
-            {...{
-              editor,
-              workspaceId,
-              brandId,
-              designId,
-              status,
-              zoom,
-              designName: name,
-              insets: chrome,
-              onRestored: setRemoved,
-              writes: !viewOnly,
-            }}
-            loads={{
-              assetBytes: (assetId) => assetBytes(workspaceId, brandId, assetId),
-              ...fontLoader(workspaceId, brandId),
-            }}
-          />
-        )}
-        {/* The small menu and the edit panel follow the page's direction, so they mirror in Arabic. */}
-        {/* Keyed by the editor they read, so each starts afresh on its selection as a version shows and goes. */}
-        {shown && (
-          <Fragment key={shownKey}>
-            <SmallMenu editor={shown} rightClick={menuAt !== null} />
-            <EditPanel editor={shown} workspaceId={workspaceId} brandId={brandId} />
-            <AddFramePanel editor={shown} workspaceId={workspaceId} brandId={brandId} />
-            <PagesPanel editor={shown} onRemoved={setRemoved} />
-            <FindReplacePanel editor={shown} />
-            <EmptyPageHint editor={shown} />
-            <HiddenShownPill editor={shown} insets={chrome} />
-          </Fragment>
-        )}
-        {editor && (
-          <VersionsPanel
+            {editor && <FrameRename editor={editor} />}
+            {editor && <SectionRename editor={editor} />}
+          </div>
+          <StageOverlays
             editor={editor}
+            shown={shown}
+            shownKey={shownKey}
             workspaceId={workspaceId}
             brandId={brandId}
             designId={designId}
+            designName={name}
             status={status}
+            zoom={zoom}
+            chrome={chrome}
+            viewOnly={viewOnly}
+            rightClickOpen={menuAt !== null}
+            onRemoved={setRemoved}
+            onStartPicking={pickingNotice}
+            onEndPicking={pickingEnded}
           />
-        )}
-        {editor && <EyedropperChrome editor={editor} onStart={pickingNotice} onEnd={pickingEnded} />}
-      </EditorShell>
-      <OpeningBee status={status} ready={editor !== null && fittedTo === editor} />
-    </ViewOnlyProvider>
-  )
-}
-
-/** Pages and the zoom pill, reading the zoom from the store; on a phone (`inBar`) chips of the tab bar. */
-function PagesAndZoom({
-  editor,
-  store,
-  inBar,
-}: {
-  editor: Editor | null
-  store: ValueStore<number | null>
-  inBar: boolean
-}) {
-  const zoom = useValue(store)
-  return (
-    <>
-      <PagesButton editor={editor} inBar={inBar} />
-      <ZoomControl zoom={editor ? zoom : null} editor={editor} inBar={inBar} />
-    </>
+          <OpeningSkeleton status={status} ready={editor !== null && fittedTo === editor} name={name} insets={chrome} />
+        </EditorShell>
+      </ViewOnlyProvider>
+    </AssetScopeProvider>
   )
 }

@@ -85,7 +85,6 @@ function harness(design: DesignInput = DESIGN) {
     },
     boxes,
     page: () => 'p1',
-    frames: () => frames,
     camera: () => ({ x: 0, y: 0, zoom: 1 }),
     frameMove: { shownSections: () => ({ outlines: [], lit: null }) },
     frameName,
@@ -94,8 +93,6 @@ function harness(design: DesignInput = DESIGN) {
       log.push(`hug ${ids.join(',')}`)
       hug(session, ids)
     },
-    notify: (notice) => log.push(`notice ${notice}`),
-    renameSection: (id) => log.push(`rename section ${id}`),
     shownChanged: () => log.push('draw'),
   }
   const drawing = editorDrawing(deps)
@@ -472,17 +469,17 @@ describe('editorDrawing', () => {
       expect(drawing.shown(drag)?.rect).toEqual({ x: 1200, y: 101, width: 300, height: 299 })
     })
 
-    it('draws a line and an arrow, and their click, where the pointer gives, unrounded', () => {
+    it('draws a line, and its click, where the pointer gives, unrounded', () => {
       const { drawing, at, props } = harness()
       const line = drawing.pressShape(pointer, 'line', at(200.4, 200.6))
       if (!line) throw new Error('no drag')
       drawing.drag(line, { x: 300.3, y: 200.6 }, false, false)
       expect(props(line.id)).toMatchObject({ x: 200.4, y: 200.6, width: 99.9 })
       drawing.release(line)
-      const arrow = drawing.pressShape(pointer, 'arrow', at(500.4, 500.6))
-      if (!arrow) throw new Error('no drag')
-      drawing.release(arrow)
-      expect(props(arrow.id)).toMatchObject({ x: 450.4, y: 500.6, width: 100 })
+      const clicked = drawing.pressShape(pointer, 'line', at(500.4, 500.6))
+      if (!clicked) throw new Error('no drag')
+      drawing.release(clicked)
+      expect(props(clicked.id)).toMatchObject({ x: 450.4, y: 500.6, width: 100 })
     })
 
     it('draws a shape in a group turned 30° where the pointer gives, unrounded', () => {

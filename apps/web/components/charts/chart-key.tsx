@@ -77,7 +77,7 @@ function Swatch({ colour, shape }: { colour: string; shape: KeyItem['shape'] }) 
     <span
       aria-hidden
       style={{ background: colour }}
-      className={cn('shrink-0', shape === 'line' ? 'h-0.5 w-3 rounded-full' : 'size-2.5 rounded-[3px]')}
+      className={cn('shrink-0', shape === 'line' ? 'h-0.5 w-3 rounded-full' : 'size-2.5 rounded-[0.1875rem]')}
     />
   )
 }

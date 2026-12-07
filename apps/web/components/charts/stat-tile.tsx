@@ -34,13 +34,15 @@ export function StatTile({
 }) {
   const body = (
     <>
-      <span className="flex items-center gap-1.5 text-caption font-medium text-muted">
+      <span className="flex items-center gap-1.5 text-caption text-muted">
         {warn && <WarningCircleIcon size={14} weight="bold" aria-hidden className="shrink-0 text-danger" />}
         {label}
       </span>
-      <span className="font-display text-heading leading-tight font-semibold text-text">{value}</span>
+      <span className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-text tabular-nums">
+        {value}
+      </span>
       {meter !== undefined && (
-        <span aria-hidden className="h-1.5 w-full overflow-hidden rounded-full bg-hover">
+        <span aria-hidden className="mt-0.5 h-1.5 w-full overflow-hidden rounded-full bg-surface">
           <span
             className={cn('block h-full rounded-full', meterColour(meter))}
             style={{ width: `${Math.min(100, Math.max(0, meter * 100))}%` }}
@@ -51,14 +53,14 @@ export function StatTile({
     </>
   )
   const look = cn(
-    'flex min-w-0 flex-col gap-1.5 rounded-card border bg-surface p-4 shadow-panel',
+    'flex min-w-0 flex-col gap-1 rounded-[1.25rem] border bg-card px-4.5 py-4',
     warn ? 'border-danger/50' : 'border-line',
   )
   return href ? (
     <Link
       href={href}
       data-testid={testId}
-      className={cn(look, FOCUS_RING, 'transition-colors hover:border-line-strong hover:bg-raised')}
+      className={cn(look, FOCUS_RING, 'transition-colors hovered:border-line-strong hovered:bg-hover')}
     >
       {body}
     </Link>

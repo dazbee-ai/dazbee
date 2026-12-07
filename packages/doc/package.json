@@ -11,7 +11,8 @@
     "./test-commands": "./src/test-commands.ts",
     "./test-invariants": "./src/test-invariants.ts",
     "./test-holds": "./src/test-holds.ts",
-    "./sync": "./src/sync/index.ts"
+    "./sync": "./src/sync/index.ts",
+    "./board-sync": "./src/board-sync/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

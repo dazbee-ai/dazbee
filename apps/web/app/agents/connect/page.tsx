@@ -8,11 +8,14 @@ import type { ReactNode } from 'react'
 import { MAX_AGENT_REQUEST_ID } from '@dazbee/schema'
 
 import { ConnectAgent, type ConnectWorkspace } from '@/components/settings/connect-agent.tsx'
+import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { getMessages } from '@/lib/i18n/server.ts'
 import { findAgentRequest } from '@/lib/server/agents.ts'
 import { findMe, listBrands } from '@/lib/server/api.ts'
 import { signInForRequest } from '@/lib/server/sign-in.ts'
+
+const WORDMARK = 'dazbee'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +30,7 @@ export default async function ConnectAgentPage({ searchParams }: { searchParams:
   const request = typeof query.request === 'string' ? query.request.slice(0, MAX_AGENT_REQUEST_ID) : ''
   const expired = (
     <Page>
-      <EmptyState pose="clock" titleAs="h1" title={words.expiredTitle} line={words.again} />
+      <EmptyState art="clock" titleAs="h1" title={words.expiredTitle} line={words.again} />
     </Page>
   )
   if (!request) return expired
@@ -38,7 +41,7 @@ export default async function ConnectAgentPage({ searchParams }: { searchParams:
   if (found.workspaces.length === 0)
     return (
       <Page>
-        <EmptyState pose="shrug" titleAs="h1" title={words.noWorkspaceTitle} line={words.noWorkspace} />
+        <EmptyState art="people" titleAs="h1" title={words.noWorkspaceTitle} line={words.noWorkspace} />
       </Page>
     )
   const ordered = [...found.workspaces].sort((a, b) => Number(b.id === me.open) - Number(a.id === me.open))
@@ -57,10 +60,14 @@ export default async function ConnectAgentPage({ searchParams }: { searchParams:
   )
 }
 
-/** The page around what it shows: dark, as sign-in is, with what it shows centred. */
+/** The Studio canvas around the request card, following the active theme with the wordmark at top-start. */
 function Page({ children }: { children: ReactNode }) {
   return (
-    <main data-theme="dark" className="grid min-h-dvh place-items-center bg-bg px-4 py-10 text-text sm:px-6">
+    <main className="studio-hero-bg relative grid min-h-dvh place-items-center px-6 py-16 text-text">
+      <div className="absolute start-10 top-9 flex items-center gap-2.5 text-[1.125rem] font-bold tracking-[-0.02em]">
+        <DazbeeMark size={18} />
+        <span>{WORDMARK}</span>
+      </div>
       {children}
     </main>
   )

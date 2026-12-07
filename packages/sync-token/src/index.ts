@@ -24,6 +24,18 @@ export interface SyncTokenPayload {
   expiresAt: number
 }
 
+export interface BoardSyncTokenPayload {
+  kind: 'board'
+  boardId: string
+  workspaceId: string
+  userId: string
+  role: MemberRole
+  schemaVersion: number
+  name: string
+  agent?: string
+  expiresAt: number
+}
+
 /** The most characters of a member's name a token carries: a longer one is cut. */
 export const SYNC_NAME_CHARS = 200
 
@@ -75,6 +87,7 @@ export function verifySyncToken(
     return { ok: false, reason: 'malformed token' }
   }
   if (typeof payload.expiresAt !== 'number' || payload.expiresAt <= now) return { ok: false, reason: 'expired token' }
+  if ((payload as { kind?: unknown }).kind === 'board') return { ok: false, reason: 'token for a board' }
   if (payload.designId !== designId) return { ok: false, reason: 'token for another design' }
   if (!MemberRole.safeParse(payload.role).success) return { ok: false, reason: 'token without a role' }
   if (!Number.isSafeInteger(payload.schemaVersion) || payload.schemaVersion < 1)
@@ -89,6 +102,62 @@ export function verifySyncToken(
     ok: true,
     payload: {
       ...rest,
+      name: cut(name, SYNC_NAME_CHARS),
+      ...(agent === undefined ? {} : { agent: cut(agent, SYNC_AGENT_CHARS) }),
+      expiresAt: Math.min(payload.expiresAt, now + SYNC_TOKEN_TTL_MS),
+    },
+  }
+}
+
+/** Signs a sync token scoped strictly to Board `payload.boardId`. */
+export function signBoardSyncToken(
+  secret: string,
+  payload: Omit<BoardSyncTokenPayload, 'kind' | 'expiresAt'>,
+  now = Date.now(),
+): { token: string; expiresAt: number } {
+  const expiresAt = now + SYNC_TOKEN_TTL_MS
+  const name = cut(payload.name, SYNC_NAME_CHARS)
+  const agent = payload.agent === undefined ? {} : { agent: cut(payload.agent, SYNC_AGENT_CHARS) }
+  const text = Buffer.from(JSON.stringify({ ...payload, kind: 'board', name, ...agent, expiresAt })).toString(
+    'base64url',
+  )
+  return { token: `${text}.${sign(secret, text)}`, expiresAt }
+}
+
+/** Verifies a Board sync token against `secret`, `boardId`, and expiry. */
+export function verifyBoardSyncToken(
+  secret: string,
+  token: string,
+  boardId: string,
+  now = Date.now(),
+): { ok: true; payload: BoardSyncTokenPayload } | { ok: false; reason: string } {
+  const [text, signature, extra] = token.split('.')
+  if (!text || !signature || extra !== undefined) return { ok: false, reason: 'malformed token' }
+  const expected = Buffer.from(sign(secret, text))
+  const given = Buffer.from(signature)
+  if (expected.length !== given.length || !timingSafeEqual(expected, given))
+    return { ok: false, reason: 'bad signature' }
+  let payload: Omit<BoardSyncTokenPayload, 'name' | 'agent'> & { name?: unknown; agent?: unknown; kind?: unknown }
+  try {
+    payload = JSON.parse(Buffer.from(text, 'base64url').toString('utf8')) as typeof payload
+  } catch {
+    return { ok: false, reason: 'malformed token' }
+  }
+  if (typeof payload.expiresAt !== 'number' || payload.expiresAt <= now) return { ok: false, reason: 'expired token' }
+  if (payload.kind !== 'board') return { ok: false, reason: 'token is not for a board' }
+  if (payload.boardId !== boardId) return { ok: false, reason: 'token for another board' }
+  if (!MemberRole.safeParse(payload.role).success) return { ok: false, reason: 'token without a role' }
+  if (!Number.isSafeInteger(payload.schemaVersion) || payload.schemaVersion < 1)
+    return { ok: false, reason: 'token without a schema version' }
+  const name = payload.name === undefined ? '' : payload.name
+  if (typeof name !== 'string') return { ok: false, reason: 'token with a name not text' }
+  const { agent, ...rest } = payload
+  if (agent !== undefined && typeof agent !== 'string') return { ok: false, reason: 'token with an agent not text' }
+  return {
+    ok: true,
+    payload: {
+      ...rest,
+      kind: 'board',
       name: cut(name, SYNC_NAME_CHARS),
       ...(agent === undefined ? {} : { agent: cut(agent, SYNC_AGENT_CHARS) }),
       expiresAt: Math.min(payload.expiresAt, now + SYNC_TOKEN_TTL_MS),

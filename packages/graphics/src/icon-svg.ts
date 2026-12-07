@@ -32,11 +32,41 @@ interface FilledShape {
   evenOdd?: boolean
 }
 
+/** Valid SVG colour values accepted by `iconRawSvg` and `iconSvg` (hex or `currentColor`). */
+const SAFE_COLOUR = /^(?:#[0-9a-fA-F]{3,8}|currentColor)$/
+
 /** Each style's drawings once read, by `set/style`. */
 const drawings = new Map<string, Readonly<Record<string, IconPath[]>>>()
 
+/** The icon `name` of `set` in `style` as a lightweight SVG string (strokes kept as strokes, no CanvasKit needed). */
+export function iconRawSvg(set: IconSetId, name: string, style: string, colour = '#1b1e1c'): string {
+  const fill = checkedColour(colour)
+  const { size, lines } = ICON_SETS[set]
+  const paths = drawingsOf(set, style)[name]
+  if (!paths) throw new Error(`${set} has no ${style} drawing of ${name}`)
+  const isLine = lines?.style === style
+  const body = paths
+    .map((path) => {
+      const [d, how] = partsOf(path)
+      const opacity = how.opacity === undefined || how.opacity === 1 ? '' : ` opacity="${how.opacity}"`
+      if (isLine) {
+        const stroke = how.stroke ?? true
+        const filled = how.fill ?? false
+        const fillAttr = filled ? ` fill="${fill}"` : ' fill="none"'
+        const strokeAttr = stroke
+          ? ` stroke="${fill}" stroke-width="${lines.width}" stroke-linecap="round" stroke-linejoin="round"`
+          : ''
+        return `<path d="${d}"${fillAttr}${strokeAttr}${opacity}/>`
+      }
+      return `<path d="${d}" fill="${fill}"${opacity}/>`
+    })
+    .join('')
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${body}</svg>`
+}
+
 /** The icon `name` of `set` in `style` as an SVG file of filled shapes; throws when the set doesn't draw it so. */
 export function iconSvg(ck: CanvasKit, set: IconSetId, name: string, style: string, look: IconLook): string {
+  const fill = checkedColour(look.colour)
   const { size, lines } = ICON_SETS[set]
   const paths = drawingsOf(set, style)[name]
   if (!paths) throw new Error(`${set} has no ${style} drawing of ${name}`)
@@ -50,10 +80,16 @@ export function iconSvg(ck: CanvasKit, set: IconSetId, name: string, style: stri
   const body = shapes
     .map(({ d, opacity, evenOdd }) => {
       const extra = `${opacity === undefined || opacity === 1 ? '' : ` opacity="${opacity}"`}${evenOdd ? ' fill-rule="evenodd"' : ''}`
-      return `<path d="${d}" fill="${look.colour}"${extra}/>`
+      return `<path d="${d}" fill="${fill}"${extra}/>`
     })
     .join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${body}</svg>`
+}
+
+/** Ensures a colour interpolated into SVG markup is a hex value or `currentColor`. */
+function checkedColour(colour: string): string {
+  if (!SAFE_COLOUR.test(colour)) throw new Error(`Invalid SVG icon colour: ${colour}`)
+  return colour
 }
 
 /** A style's drawings, read from `sets/<set>/<style>.json` the first time. */

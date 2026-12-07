@@ -1,6 +1,7 @@
 // Every command, by the name a session runs it with.
 import { designPlace, nodeDuplicate, nodeMove, nodeReorder } from './arrange.ts'
 import { nodeAutoLayout } from './auto-layout.ts'
+import { designSwapColours } from './colours.ts'
 import { connectorAdd, connectorDelete } from './connectors.ts'
 import { nodeCopyToFrames } from './copy-to-frames.ts'
 import { nodeFlip } from './flip.ts'
@@ -44,6 +45,7 @@ export const COMMANDS = {
   'node.reorder': nodeReorder,
   'node.duplicate': nodeDuplicate,
   'design.place': designPlace,
+  'design.swapColours': designSwapColours,
   'node.copyToFrames': nodeCopyToFrames,
   'node.group': nodeGroup,
   'node.box': nodeBox,

@@ -19,7 +19,15 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
-import { type BrandTextStyle, INVITE_ROLES, LIMITABLE_ROLES, MEMBER_ROLES, VersionKind } from '@dazbee/schema'
+import {
+  type BoardContent,
+  type BrandTextStyle,
+  INVITE_ROLES,
+  LIMITABLE_ROLES,
+  MEMBER_ROLES,
+  type NotificationPreferences,
+  VersionKind,
+} from '@dazbee/schema'
 
 const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
   dataType: () => 'bytea',
@@ -28,7 +36,7 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
 })
 
 /** The types of image an asset, or the file an upload link takes, may be. */
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'] as const
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'] as const
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 
@@ -46,6 +54,8 @@ export const users = pgTable('users', {
   workosUserId: text('workos_user_id').notNull().unique(),
   email: text().notNull(),
   name: text().notNull().default(''),
+  /** Notification preferences; null until explicitly updated (defaults to all enabled). */
+  notificationPrefs: jsonb('notification_prefs').$type<NotificationPreferences>(),
   createdAt: createdAt(),
 })
 
@@ -241,6 +251,68 @@ export const membershipBrands = pgTable(
   ],
 )
 
+/**
+ * A campaign folder of a brand (ADR-0026): holds a brief, reference attachments, at most one Board,
+ * and any number of editable Designs.
+ */
+export const projects = pgTable(
+  'projects',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    brandId: text('brand_id').notNull(),
+    name: text().notNull(),
+    brief: text().notNull().default(''),
+    attachmentAssetIds: jsonb('attachment_asset_ids').$type<string[]>().notNull().default([]),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('projects_workspace_brand').on(t.workspaceId, t.brandId),
+    foreignKey({
+      name: 'projects_brand_in_workspace',
+      columns: [t.brandId, t.workspaceId],
+      foreignColumns: [brands.id, brands.workspaceId],
+    }).onDelete('cascade'),
+  ],
+)
+
+/**
+ * One infinite Board of a brand (ADR-0026): flat Takes, uploaded references, sticky notes,
+ * sections, connectors and comments. A Project holds at most one Board (`boards_one_per_project`);
+ * a row with `project_id` null is a loose Draft Board.
+ */
+export const boards = pgTable(
+  'boards',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    brandId: text('brand_id').notNull(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    name: text().notNull(),
+    schemaVersion: integer('schema_version').notNull().default(1),
+    content: jsonb().$type<BoardContent>().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('boards_workspace_brand').on(t.workspaceId, t.brandId),
+    uniqueIndex('boards_one_per_project')
+      .on(t.projectId)
+      .where(sql`${t.projectId} is not null`),
+    foreignKey({
+      name: 'boards_brand_in_workspace',
+      columns: [t.brandId, t.workspaceId],
+      foreignColumns: [brands.id, brands.workspaceId],
+    }).onDelete('cascade'),
+  ],
+)
+
 export const designs = pgTable(
   'designs',
   {
@@ -249,6 +321,11 @@ export const designs = pgTable(
       .notNull()
       .references(() => workspaces.id),
     brandId: text('brand_id').notNull(),
+    /** The project this design lives in, or null for a loose Draft design (ADR-0026). */
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    /** The board and take that spawned this design via Make editable, if any. */
+    sourceBoardId: text('source_board_id').references(() => boards.id, { onDelete: 'set null' }),
+    sourceTakeId: text('source_take_id'),
     name: text().notNull(),
     // The schema version (@dazbee/schema's SCHEMA_VERSION) the design is at, written when it is
     // created; a sync token carries it, and the sync server refuses a tab built before it.
@@ -258,6 +335,10 @@ export const designs = pgTable(
   },
   (t) => [
     index('designs_workspace_brand').on(t.workspaceId, t.brandId),
+    index('designs_project').on(t.projectId),
+    index('designs_source_board')
+      .on(t.sourceBoardId)
+      .where(sql`${t.sourceBoardId} is not null`),
     foreignKey({
       name: 'designs_brand_in_workspace',
       columns: [t.brandId, t.workspaceId],
@@ -374,6 +455,12 @@ export const assets = pgTable(
       .notNull()
       .references(() => workspaces.id),
     brandId: text('brand_id').notNull(),
+    /** Project scope: shared across the project's page, board, and all designs. Null for brand or loose draft assets. */
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    /** Loose draft design scope: keeps unattached draft uploads out of the brand library until promoted or moved to a project. */
+    designId: text('design_id').references(() => designs.id, { onDelete: 'set null' }),
+    /** Loose draft board scope: keeps unattached draft board uploads out of the brand library until promoted or moved to a project. */
+    boardId: text('board_id').references(() => boards.id, { onDelete: 'set null' }),
     sha256: text().notNull(),
     contentType: text('content_type', { enum: IMAGE_TYPES }).notNull(),
     byteSize: integer('byte_size').notNull(),
@@ -395,7 +482,31 @@ export const assets = pgTable(
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (t) => [
-    unique('assets_brand_sha256').on(t.brandId, t.sha256),
+    uniqueIndex('assets_brand_scope_sha256')
+      .on(t.brandId, t.sha256)
+      .where(sql`${t.projectId} is null and ${t.designId} is null and ${t.boardId} is null`),
+    uniqueIndex('assets_project_scope_sha256')
+      .on(t.brandId, t.projectId, t.sha256)
+      .where(sql`${t.projectId} is not null`),
+    uniqueIndex('assets_design_scope_sha256')
+      .on(t.brandId, t.designId, t.sha256)
+      .where(sql`${t.designId} is not null`),
+    uniqueIndex('assets_board_scope_sha256')
+      .on(t.brandId, t.boardId, t.sha256)
+      .where(sql`${t.boardId} is not null`),
+    index('assets_project').on(t.workspaceId, t.brandId, t.projectId),
+    index('assets_design').on(t.workspaceId, t.brandId, t.designId),
+    index('assets_board').on(t.workspaceId, t.brandId, t.boardId),
+    index('assets_project_fk')
+      .on(t.projectId)
+      .where(sql`${t.projectId} is not null`),
+    index('assets_design_fk')
+      .on(t.designId)
+      .where(sql`${t.designId} is not null`),
+    index('assets_board_fk')
+      .on(t.boardId)
+      .where(sql`${t.boardId} is not null`),
+    check('assets_single_scope', sql`num_nonnulls(${t.projectId}, ${t.designId}, ${t.boardId}) <= 1`),
     foreignKey({
       name: 'assets_brand_in_workspace',
       columns: [t.brandId, t.workspaceId],
@@ -512,150 +623,5 @@ export const fontFaces = pgTable(
       'font_faces_scope',
       sql`(${t.source} = 'google' and ${t.workspaceId} is null and ${t.brandId} is null) or (${t.source} = 'upload' and ${t.workspaceId} is not null and ${t.brandId} is not null)`,
     ),
-  ],
-)
-
-/**
- * A program that registered to sign agents in through OAuth (ADR-0019), such as Claude Code: its name and
- * the addresses it may be sent back to. Registration is open, so a name is the client's own word.
- */
-export const agentClients = pgTable('agent_clients', {
-  id: text().primaryKey(),
-  name: text().notNull(),
-  redirectUris: jsonb('redirect_uris').$type<string[]>().notNull(),
-  createdAt: createdAt(),
-})
-
-/**
- * An agent access (ADR-0019): what a member let one agent do in one workspace: the brands it may open, a list
- * or null for every brand the member sees, and whether it writes. It never reaches more than the membership
- * does, read again on every request. It goes with the person or the workspace, and is marked ended when the
- * member ends it, leaves or is removed, so being invited back brings none back.
- */
-export const agentAccesses = pgTable(
-  'agent_accesses',
-  {
-    id: text().primaryKey(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    workspaceId: text('workspace_id')
-      .notNull()
-      .references(() => workspaces.id, { onDelete: 'cascade' }),
-    brandIds: jsonb('brand_ids').$type<string[]>(),
-    writes: boolean().notNull(),
-    /** The client that signed the agent in; null once its registration is gone, when the name still names it. */
-    clientId: text('client_id').references(() => agentClients.id, { onDelete: 'set null' }),
-    clientName: text('client_name').notNull(),
-    createdAt: createdAt(),
-    /** When a token of it was last taken, written at most once a minute; null until its first use. */
-    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
-    endedAt: timestamp('ended_at', { withTimezone: true }),
-  },
-  (t) => [index('agent_accesses_member').on(t.workspaceId, t.userId)],
-)
-
-/** The kinds of agent token: an access token, sent with each request, and the refresh token that renews it. */
-const AGENT_TOKEN_KINDS = ['access', 'refresh'] as const
-
-/**
- * A token of an agent access, kept only as the SHA-256 of the token, so no row holds a token. A refresh token
- * is swapped once for a new pair; `swapped_at` says when.
- */
-export const agentTokens = pgTable(
-  'agent_tokens',
-  {
-    hash: text().primaryKey(),
-    accessId: text('access_id')
-      .notNull()
-      .references(() => agentAccesses.id, { onDelete: 'cascade' }),
-    kind: text({ enum: AGENT_TOKEN_KINDS }).notNull(),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-    swappedAt: timestamp('swapped_at', { withTimezone: true }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index('agent_tokens_access').on(t.accessId),
-    check('agent_tokens_kind', sql`${t.kind} in (${sql.raw(AGENT_TOKEN_KINDS.map((kind) => `'${kind}'`).join(', '))})`),
-  ],
-)
-
-/** The kinds of agent authorization: a person's sign-in request waiting for their consent, and the code it gives. */
-const AGENT_AUTHORIZATION_KINDS = ['request', 'code'] as const
-
-/**
- * An agent's sign-in (ADR-0019), kept only as the SHA-256 of its random id, so no row holds one. A request
- * holds what the client asked for (its redirect URI, state and PKCE challenge) while the person decides; their
- * consent swaps it for a code, which holds their choice too (who, the workspace, brands and writing) and is
- * swapped once for the access and its first tokens.
- */
-export const agentAuthorizations = pgTable(
-  'agent_authorizations',
-  {
-    hash: text().primaryKey(),
-    kind: text({ enum: AGENT_AUTHORIZATION_KINDS }).notNull(),
-    clientId: text('client_id')
-      .notNull()
-      .references(() => agentClients.id, { onDelete: 'cascade' }),
-    redirectUri: text('redirect_uri').notNull(),
-    /** The client's `state`, given back with the code; null when it gave none. */
-    state: text(),
-    /** The PKCE challenge, S256 of the client's verifier. */
-    codeChallenge: text('code_challenge').notNull(),
-    /** A code's person and workspace; null for a request. */
-    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
-    workspaceId: text('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
-    /** A code's brands, or null for every brand the member sees, as an access's. */
-    brandIds: jsonb('brand_ids').$type<string[]>(),
-    writes: boolean(),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-    /** The access a code was swapped for, which a second use of the code ends; null until then. */
-    accessId: text('access_id').references(() => agentAccesses.id, { onDelete: 'cascade' }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index('agent_authorizations_expires').on(t.expiresAt),
-    check(
-      'agent_authorizations_kind',
-      sql`${t.kind} in (${sql.raw(AGENT_AUTHORIZATION_KINDS.map((kind) => `'${kind}'`).join(', '))})`,
-    ),
-  ],
-)
-
-/**
- * A one-time link an agent sends one file to (`upload_image`), kept only as the SHA-256 of its random token, so no
- * row holds a link. It adds one file of `content_type` to one brand's asset library, named `name` and tagged
- * `tags`, for the member who asked for it, through their agent access when `access_id` is set. It works until
- * `expires_at`, and the first file sent to it spends it (`used_at`).
- */
-export const uploadLinks = pgTable(
-  'upload_links',
-  {
-    hash: text().primaryKey(),
-    workspaceId: text('workspace_id')
-      .notNull()
-      .references(() => workspaces.id, { onDelete: 'cascade' }),
-    brandId: text('brand_id').notNull(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    accessId: text('access_id').references(() => agentAccesses.id, { onDelete: 'cascade' }),
-    contentType: text('content_type', { enum: IMAGE_TYPES }).notNull(),
-    name: text().notNull(),
-    tags: text()
-      .array()
-      .notNull()
-      .default(sql`'{}'::text[]`),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-    usedAt: timestamp('used_at', { withTimezone: true }),
-    createdAt: createdAt(),
-  },
-  (t) => [
-    index('upload_links_expires').on(t.expiresAt),
-    foreignKey({
-      name: 'upload_links_brand_in_workspace',
-      columns: [t.brandId, t.workspaceId],
-      foreignColumns: [brands.id, brands.workspaceId],
-    }).onDelete('cascade'),
   ],
 )

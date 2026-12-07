@@ -36,6 +36,50 @@ export const UpdateWorkspace = z.object({
 })
 export type UpdateWorkspace = z.infer<typeof UpdateWorkspace>
 
+/** Member-facing usage breakdown buckets, never exposing currency or seller costs. */
+export const USAGE_ACTIONS = ['rounds', 'refine', 'resize', 'layering'] as const
+export const UsageAction = z.enum(USAGE_ACTIONS)
+export type UsageAction = z.infer<typeof UsageAction>
+
+/**
+ * Member-facing AI allowance summary for the sidebar usage bar and Settings → Usage: whole percent
+ * used (0..100), optional per-action share percentages, and when the earliest live grant resets,
+ * never exposing currency or internal costs.
+ */
+export const WorkspaceUsage = z.object({
+  percentUsed: z.number().int().min(0).max(100),
+  resetsAt: z.iso.datetime().nullable(),
+  byAction: z
+    .array(
+      z.object({
+        action: UsageAction,
+        percentUsed: z.number().int().min(0).max(100),
+      }),
+    )
+    .optional(),
+})
+export type WorkspaceUsage = z.infer<typeof WorkspaceUsage>
+
+/** A person's notification preferences, persisted on their account. */
+export const NotificationPreferences = z.object({
+  aiDone: z.boolean(),
+  comments: z.boolean(),
+  invites: z.boolean(),
+})
+export type NotificationPreferences = z.infer<typeof NotificationPreferences>
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  aiDone: true,
+  comments: true,
+  invites: true,
+}
+
+export const UpdateNotificationPreferences = NotificationPreferences.partial().refine(
+  (value) => value.aiDone !== undefined || value.comments !== undefined || value.invites !== undefined,
+  'provide at least one notification preference',
+)
+export type UpdateNotificationPreferences = z.infer<typeof UpdateNotificationPreferences>
+
 /**
  * The signed-in person: their id, name and email, the workspaces they are a member of, by name, with their role
  * in each and whether they are limited to some of its brands there, and the workspace to open: the one used
@@ -69,6 +113,11 @@ export type CreateBrand = z.infer<typeof CreateBrand>
 export const DesignSummary = z.object({
   id: RecordId,
   brandId: RecordId,
+  /** The project this design belongs to, or null for a loose Draft design (ADR-0026). */
+  projectId: RecordId.nullable().optional(),
+  /** The board and take that spawned this design via Make editable, if any. */
+  sourceBoardId: RecordId.nullable().optional(),
+  sourceTakeId: z.string().min(1).max(64).nullable().optional(),
   name: z.string(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
@@ -81,6 +130,10 @@ export type OpenedDesign = z.infer<typeof OpenedDesign>
 
 export const CreateDesign = z.object({
   name: z.string().trim().min(1).max(120),
+  /** Omit or pass null for a loose Draft design. */
+  projectId: RecordId.nullable().optional(),
+  sourceBoardId: RecordId.nullable().optional(),
+  sourceTakeId: z.string().min(1).max(64).nullable().optional(),
   /**
    * The design to start from, checked with parseDesign; its meta.designId and name are replaced
    * by the new design's. Left out, the design starts as one page holding one empty 1080×1080 frame.
@@ -88,6 +141,15 @@ export const CreateDesign = z.object({
   content: z.unknown().optional(),
 })
 export type CreateDesign = z.infer<typeof CreateDesign>
+
+/** Updates a design's name or moves it into or out of a project. */
+export const UpdateDesign = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    projectId: RecordId.nullable().optional(),
+  })
+  .refine((value) => value.name !== undefined || value.projectId !== undefined, 'provide name or projectId')
+export type UpdateDesign = z.infer<typeof UpdateDesign>
 
 /** Every error the API sends: a short message a person can read. */
 export const ApiError = z.object({
@@ -145,9 +207,24 @@ export type ImageType = z.infer<typeof ImageType>
 
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/, 'a SHA-256 is 64 lowercase hex digits')
 
+/** Which tier an asset lives in: reusable brand library, campaign project, or isolated loose draft. */
+export const AssetScope = z.enum(['brand', 'project', 'draft'])
+export type AssetScope = z.infer<typeof AssetScope>
+
+/** Optional ownership target passed when uploading or recording an asset; omitted means brand scope. */
+export const AssetOwnerInput = z.object({
+  projectId: RecordId.optional(),
+  designId: RecordId.optional(),
+  boardId: RecordId.optional(),
+})
+export type AssetOwnerInput = z.infer<typeof AssetOwnerInput>
+
 export const AssetSummary = z.object({
   id: RecordId,
   brandId: RecordId,
+  projectId: RecordId.nullable().optional().default(null),
+  designId: RecordId.nullable().optional().default(null),
+  boardId: RecordId.nullable().optional().default(null),
   sha256: Sha256,
   contentType: ImageType,
   byteSize: z.number().int().positive(),
@@ -188,6 +265,9 @@ export const StartUpload = z
     contentType: ImageType,
     /** The asset's name, used when the API records it straight away. */
     name: z.string().trim().min(1).max(120).optional(),
+    projectId: RecordId.optional(),
+    designId: RecordId.optional(),
+    boardId: RecordId.optional(),
   })
   .refine((u) => u.contentType !== 'image/svg+xml' || u.byteSize <= MAX_SVG_BYTES, {
     message: `An SVG file is at most ${MAX_SVG_BYTES / 1_000_000} MB`,
@@ -209,7 +289,13 @@ export type UploadTicket = z.infer<typeof UploadTicket>
 export const AssetName = z.string().trim().min(1).max(120)
 export type AssetName = z.infer<typeof AssetName>
 
-export const RecordAsset = z.object({ sha256: Sha256, name: AssetName.optional() })
+export const RecordAsset = z.object({
+  sha256: Sha256,
+  name: AssetName.optional(),
+  projectId: RecordId.optional(),
+  designId: RecordId.optional(),
+  boardId: RecordId.optional(),
+})
 export type RecordAsset = z.infer<typeof RecordAsset>
 
 /** A word a brand finds assets by: lowercase, without spaces at either end (#52). */
@@ -223,13 +309,17 @@ const AssetTags = z
   .max(MAX_ASSET_TAGS)
   .transform((tags) => [...new Set(tags)])
 
-/** Renames an asset or sets its tags (#52); tags are kept once each, in the order given. */
+/** Renames an asset, sets its tags, or promotes its scope (projectId: null -> Brand; projectId: id -> Project). */
 export const UpdateAsset = z
   .object({
     name: AssetName.optional(),
     tags: AssetTags.optional(),
+    projectId: RecordId.nullable().optional(),
   })
-  .refine((u) => u.name !== undefined || u.tags !== undefined, 'send a name, tags or both')
+  .refine(
+    (u) => u.name !== undefined || u.tags !== undefined || u.projectId !== undefined,
+    'send a name, tags or scope',
+  )
 export type UpdateAsset = z.infer<typeof UpdateAsset>
 
 /** The longest link a picture is added from. */
@@ -245,6 +335,9 @@ export const AddAssetFromUrl = z.object({
   url: z.string().trim().min(1).max(MAX_URL_LENGTH),
   name: AssetName.optional(),
   tags: AssetTags.optional(),
+  projectId: RecordId.optional(),
+  designId: RecordId.optional(),
+  boardId: RecordId.optional(),
 })
 export type AddAssetFromUrl = z.infer<typeof AddAssetFromUrl>
 
@@ -256,6 +349,9 @@ export const AddBundledAsset = z.object({
   sha256: Sha256,
   name: AssetName,
   tags: AssetTags.optional(),
+  projectId: RecordId.optional(),
+  designId: RecordId.optional(),
+  boardId: RecordId.optional(),
 })
 export type AddBundledAsset = z.infer<typeof AddBundledAsset>
 

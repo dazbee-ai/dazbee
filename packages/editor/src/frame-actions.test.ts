@@ -162,13 +162,13 @@ describe('editorFrameActions', () => {
   })
 
   describe('addSize', () => {
-    it('adds a size of a frame, named by its size, holding linked copies of its layers laid out to fit, and picks it and shows it, as one undo step', () => {
+    it('adds a size of a frame, named as a new frame of its size is, holding linked copies of its layers laid out to fit, and picks it and shows it, as one undo step', () => {
       const { frameActions, session, selection, frame, log, layersOf } = harness()
       selection.pickFrame(frame.id)
       const id = frameActions.addSize(frame.id, { width: 540, height: 1080 }) ?? ''
       expect(session.design().frames[id]).toMatchObject({
         pageId: 'p1',
-        name: '540×1080',
+        name: 'Size 540×1080',
         width: 540,
         height: 1080,
         x: 2680,

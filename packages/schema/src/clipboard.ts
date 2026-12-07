@@ -1,5 +1,16 @@
 import { z } from 'zod'
 
+import {
+  BoardConnector,
+  BoardConnectorId,
+  BoardNote,
+  BoardNoteId,
+  BoardPageId,
+  BoardPicture,
+  BoardPictureId,
+  BoardSection,
+  BoardSectionId,
+} from './board.ts'
 import { canHold, Layer } from './layers.ts'
 import { FrameId, NodeId, PageId } from './primitives.ts'
 
@@ -54,3 +65,26 @@ export const LayerClipboard = z.object({
   tree: LayerTree,
 })
 export type LayerClipboard = z.infer<typeof LayerClipboard>
+
+/** The clipboard's custom type: Board items copied, pasted into the same Board or another. */
+export const BOARD_CLIPBOARD_TYPE = 'application/x-dazbee-board'
+
+/**
+ * What a copy on a Board puts on the clipboard: the items picked, what a picked section holds, and
+ * the connectors between them, as their Board has them. A copied picture is a plain one: no AI part.
+ */
+export const BoardClipboard = z.object({
+  kind: z.literal('dazbee.board'),
+  /** The brand whose pictures they show. */
+  brandId: z.string(),
+  /** The Board and page they were copied from: a paste there puts them a little below and right of the copied ones. */
+  boardId: z.string(),
+  pageId: BoardPageId,
+  /** When it was copied, in milliseconds since 1970: a paste takes the newer of this and the tab's own copy. */
+  at: z.number().optional(),
+  sections: z.record(BoardSectionId, BoardSection),
+  pictures: z.record(BoardPictureId, BoardPicture),
+  notes: z.record(BoardNoteId, BoardNote),
+  connectors: z.record(BoardConnectorId, BoardConnector),
+})
+export type BoardClipboard = z.infer<typeof BoardClipboard>

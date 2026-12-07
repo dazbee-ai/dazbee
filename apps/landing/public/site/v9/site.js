@@ -310,7 +310,7 @@ $$('[data-drift]').forEach((track) => {
         dy = Math.min(y + hy - k.t, k.b - (y - hy))
       if (dx > -24 && dy > -24) clear = Math.min(clear, 1 - ss(-24, 6, Math.min(dx, dy)))
     }
-    const o = e * clear * (1 - inside)
+    const o = e * clear * (1 - inside) ** 3
     if (o < 0.004) {
       if (it.op !== 0) {
         it.el.style.opacity = 0
@@ -323,7 +323,7 @@ $$('[data-drift]').forEach((track) => {
     it.el.style.opacity = o.toFixed(3)
     it.op = o
     it.el.style.transform = `translate3d(${(x - cw / 2).toFixed(2)}px, ${(y - ch / 2).toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`
-    const bl = inside * 5 + (1 - e) * 3
+    const bl = (1 - e) * 2
     it.el.style.filter = bl > 0.05 ? `blur(${bl.toFixed(2)}px)` : ''
   }
   const run = () => {

@@ -23,7 +23,7 @@ import type { Admins } from '../admin/admins.ts'
 import { requestLimit } from '../admin/waiting-list.ts'
 import type { SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { body, type Env, error, requireWriter } from '../http.ts'
-import { signedLink } from '../storage-keys.ts'
+import { bundledKey, signedLink } from '../storage-keys.ts'
 import {
   deleteAsset,
   ensureThumbnail,
@@ -62,7 +62,19 @@ export function assetRoutes({
     const { workspaceId } = c.var.membership
     const query = c.req.query('q') ?? ''
     if (query.length > 200) return c.json(error('A search is at most 200 characters'), 400)
-    return c.json(await listAssets(db, workspaceId, c.var.brand.id, query))
+    const rawScope = c.req.query('scope')
+    const scope =
+      rawScope === 'brand' || rawScope === 'project' || rawScope === 'draft' || rawScope === 'all'
+        ? rawScope
+        : undefined
+    return c.json(
+      await listAssets(db, workspaceId, c.var.brand.id, query, {
+        scope,
+        projectId: c.req.query('projectId'),
+        designId: c.req.query('designId'),
+        boardId: c.req.query('boardId'),
+      }),
+    )
   })
 
   app.post('/brands/:brandId/assets/uploads', requireWriter, async (c) => {
@@ -76,7 +88,14 @@ export function assetRoutes({
     const { workspaceId } = c.var.membership
     const input = await body(c.req.raw, RecordAsset)
     if (input instanceof Response) return input
-    return c.json(await recordAsset(db, storage, workspaceId, c.var.brand.id, input.sha256, input.name), 201)
+    return c.json(
+      await recordAsset(db, storage, workspaceId, c.var.brand.id, input.sha256, input.name, undefined, {
+        projectId: input.projectId,
+        designId: input.designId,
+        boardId: input.boardId,
+      }),
+      201,
+    )
   })
 
   // A picture from an outside https link, fetched by the API and recorded as an upload is; an agent's way in.
@@ -92,6 +111,14 @@ export function assetRoutes({
         429,
       )
     return c.json(await addAssetFromUrl(db, storage, outsideFetch, workspaceId, c.var.brand.id, input), 201)
+  })
+
+  app.get('/bundled/:sha256', async (c) => {
+    const sha256 = c.req.param('sha256')
+    if (!/^[0-9a-f]{64}$/.test(sha256)) return c.json(error('A SHA-256 is 64 lowercase hex digits'), 400)
+    const key = bundledKey(sha256)
+    if (!(await storage.exists(key))) return c.json(error('No such bundled file'), 404)
+    return c.json((await signedLink(storage, key)) satisfies SignedLink)
   })
 
   app.post('/brands/:brandId/assets/from-bundle', requireWriter, async (c) => {

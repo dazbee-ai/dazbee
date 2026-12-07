@@ -13,8 +13,8 @@ import { type Design, hasGuides } from '@dazbee/schema'
 import { askExport, setOpen, setRenameOpener } from '@/components/editor/edit-store.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 /**
  * The frame's action rows, each running what its shortcut runs. Rename and Export give the focus
@@ -35,7 +35,6 @@ export function FrameActions({
   const f = t.editor.frames
   const viewOnly = useViewOnly()
   const from = () => opener?.current ?? null
-  const starred = design.frames[frameId]?.starred === true
   return (
     <>
       {!viewOnly && (
@@ -55,13 +54,6 @@ export function FrameActions({
             setRenameOpener(from())
             editor.renameFrame(frameId)
           }}
-        />
-      )}
-      {!viewOnly && (
-        <MenuItem
-          action="star"
-          label={starred ? f.unstar : f.star}
-          onSelect={() => editor.session.run('frame.update', { frameId, starred: !starred })}
         />
       )}
       <MenuItem action="export" label={f.export} onSelect={() => askExport([frameId], from())} />

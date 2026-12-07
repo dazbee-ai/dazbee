@@ -14,7 +14,7 @@ export interface NewLayer {
 export type Drawn = { x: number; y: number; width: number; height: number; rotation: number }
 
 /** The tools of the dock's shape menu, in its order: the shapes, and Box. */
-export const SHAPE_MENU_TOOLS = ['rect', 'ellipse', 'box', 'polygon', 'star', 'line', 'arrow'] as const
+export const SHAPE_MENU_TOOLS = ['rect', 'ellipse', 'box', 'polygon', 'star', 'line'] as const
 export type ShapeMenuTool = (typeof SHAPE_MENU_TOOLS)[number]
 /** The tools of the shape menu that draw a shape: every one but Box. */
 export type ShapeTool = Exclude<ShapeMenuTool, 'box'>
@@ -47,9 +47,6 @@ const newBox = (): NewLayer => ({
 /** Whether a tool draws a layer with a drag: a tool of the shape menu. */
 export const isDrawTool = (tool: string): tool is DrawTool => isShapeMenuTool(tool)
 
-/** Whether a tool also draws connectors, from a dot at a frame's or a section's edge: the Arrow shape. */
-export const drawsConnectors = (tool: string) => tool === 'arrow'
-
 /** Whether a drawing tool draws a box: the shape menu's Box. */
 export const drawsBox = (tool: DrawTool): tool is 'box' => tool === 'box'
 
@@ -74,13 +71,12 @@ export function newShape(tool: ShapeTool): NewLayer {
     case 'star':
       return filled('Star', { kind: 'star' })
     case 'line':
-    case 'arrow':
       return {
         type: 'graphic',
-        name: tool === 'line' ? 'Line' : 'Arrow',
+        name: 'Line',
         props: {
           ...at,
-          shape: { kind: 'line', end: tool === 'arrow' ? 'arrow' : 'none' },
+          shape: { kind: 'line', end: 'none' },
           strokes: [{ paint: { type: 'solid', color: INK }, width: 4, cap: 'round', join: 'round' }],
         },
       }
@@ -95,7 +91,7 @@ export function newShape(tool: ShapeTool): NewLayer {
 export function draggedRect(tool: DrawTool, from: Point, to: Point, shift: boolean, alt: boolean): Drawn {
   let dx = to.x - from.x
   let dy = to.y - from.y
-  if (tool === 'line' || tool === 'arrow') {
+  if (tool === 'line') {
     let length = Math.hypot(dx, dy)
     let angle = Math.atan2(dy, dx)
     if (shift) angle = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4)
@@ -132,7 +128,7 @@ export function draggedRect(tool: DrawTool, from: Point, to: Point, shift: boole
 
 /** What a click without a drag draws: CLICK_SIZE across (a box BOX_CLICK_SIZE), centred where it landed. */
 export function clickedRect(tool: DrawTool, at: Point): Drawn {
-  if (tool === 'line' || tool === 'arrow')
+  if (tool === 'line')
     return { x: round(at.x - CLICK_SIZE / 2), y: round(at.y), width: CLICK_SIZE, height: 0, rotation: 0 }
   const size = drawsBox(tool) ? BOX_CLICK_SIZE : CLICK_SIZE
   return { x: round(at.x - size / 2), y: round(at.y - size / 2), width: size, height: size, rotation: 0 }

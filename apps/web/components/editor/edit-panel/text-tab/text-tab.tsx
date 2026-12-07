@@ -1,20 +1,14 @@
 'use client'
 
-// The Text switcher tab's sections. Font: the font, which opens the font chooser in the edit
-// panel's place, then the size and the four text styles; mixed layers show only the font of the
-// texts among them, with no heading as the tab's one part. Paragraph: alignment, direction,
-// vertical place, list and case. Curve and bounce: the curve's shape and amount, the bounce and the
-// letter turn. Spacing: the room between lines, letters and paragraphs, the box, shrink to fit and
-// the most lines. Font features: the OpenType features its fonts have, and the characters' raise.
-// While a text is being edited, the size, styles, case, letter spacing, letter turn, features and
-// raise set the selected run's, as its keys do. A locked text's controls are all turned off, saying why.
-import type { ReactNode } from 'react'
-
-import { PanelPart } from '@/components/editor/edit-panel/fields.tsx'
-import type { Control, LayerSectionId } from '@/components/editor/edit-panel/tabs/tabs.ts'
-import { factsOf, type PanelProps, shared, type Style, type Target } from '@/components/editor/edit-panel/target.ts'
+// The Typography hero section at the top of the Design tab: Font family, Size + B/I/U/S,
+// Alignment + Vertical align, Line + Track, and List + Case immediately accessible with generous
+// breathing room; Curve, Bounce, Box mode, Direction, and compact OpenType controls cleanly tucked
+// inside one collapsible drawer.
+import { CollapsibleGroup, PanelPart } from '@/components/editor/edit-panel/fields.tsx'
+import type { SectionProps } from '@/components/editor/edit-panel/tabs/tabs.ts'
+import { factsOf, shared, type Style, type Target } from '@/components/editor/edit-panel/target.ts'
 import { FONT_CHOOSER, setOpen } from '@/components/editor/edit-store.ts'
-import { PANEL_BUTTON, PANEL_PART } from '@/components/editor/styles.ts'
+import { PANEL_BUTTON } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { CaretRightIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -22,115 +16,85 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { BounceRows, CurveRows, LetterTurnField } from './curve-bounce.tsx'
-import { FeatureRows, RaiseField } from './features.tsx'
-import { ParagraphRows } from './paragraph.tsx'
+import { anyCurved } from './curves.ts'
+import { TypeFeaturesRow } from './features.tsx'
+import { DirectionRow, ListAndCaseRow, TextAlignRow } from './paragraph.tsx'
 import { SizeStepper } from './size-stepper.tsx'
-import { SpacingParts } from './spacing.tsx'
+import { PrimarySpacingRow, SpacingAdvancedRows } from './spacing.tsx'
 import { TextStyles } from './text-styles.tsx'
-
-/** What a section of the Text switcher tab is given: the selection, and the controls it shows. */
-export interface SectionProps extends PanelProps {
-  controls: Control[]
-}
-
-/** What each section of the Text switcher tab holds for the selection, by the section's id. */
-export const TEXT_SECTIONS = {
-  font: FontSection,
-  paragraph: ParagraphSection,
-  'curve-bounce': CurveBounceSection,
-  spacing: SpacingSection,
-  features: FeaturesSection,
-} satisfies Partial<Record<LayerSectionId, (props: SectionProps) => ReactNode>>
 
 /** The text styles of the selection's texts: the selected run's while one is being edited. */
 const stylesOfTexts = (target: Target) =>
   target.range ?? target.props.flatMap((pr, i) => (target.types[i] === 'text' ? [pr.style as Style] : []))
 
-/** Whether any of the selected layers is locked, which turns a section's controls off. */
-const anyLocked = ({ target, design }: PanelProps) => factsOf(target, design).locked.length > 0
+/** Counts how many non-default options are active inside the secondary text drawer. */
+function advancedTextCount(target: Target): number {
+  let count = 0
+  const styles = stylesOfTexts(target)
+  if (target.props.some((pr) => pr.direction && pr.direction !== 'auto')) count += 1
+  if (target.props.some((pr) => typeof pr.paragraphSpacing === 'number' && pr.paragraphSpacing > 0)) count += 1
+  if (target.props.some((pr) => typeof pr.maxLines === 'number' && pr.maxLines >= 1)) count += 1
+  if (target.props.some((pr) => pr.boxMode && pr.boxMode !== 'autoHeight')) count += 1
+  if (target.props.some((pr) => pr.shrinkToFit !== undefined)) count += 1
+  if (anyCurved(target.props)) count += 1
+  if (target.props.some((pr) => pr.bounce !== undefined)) count += 1
+  if (styles.some((s) => typeof s.letterRotation === 'number' && s.letterRotation !== 0)) count += 1
+  if (styles.some((s) => s.features && Object.values(s.features).some(Boolean))) count += 1
+  if (styles.some((s) => typeof s.raise === 'number' && s.raise !== 0)) count += 1
+  return count
+}
 
 /**
- * The Font section: the font, and for texts alone the size and the four text styles. With only the
- * font, as for mixed layers, it is the switcher tab's one part, so it has no heading of its own.
+ * The Typography section: font-only for mixed selections containing text, or full everyday
+ * typography + clean progressive disclosure for text selections.
  */
-export function FontSection({ controls, ...props }: SectionProps) {
+export function TypographySection({ controls, target, design }: SectionProps) {
   const t = useMessages()
-  const { target } = props
-  const why = anyLocked(props) ? t.editor.bar.lockedRow : null
-  const body = (
-    <ViewOnlyFieldset off={why !== null}>
-      <FontField target={target} />
-      {(controls.includes('size') || controls.includes('text-style')) && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {controls.includes('size') && <SizeStepper target={target} />}
-          {controls.includes('text-style') && <TextStyles target={target} />}
+  const locked = factsOf(target, design).locked.length > 0
+  const fontOnly = controls.length === 1 && controls[0] === 'font'
+  const title = fontOnly ? t.editor.editPanel.sections.font : t.editor.editPanel.sections.typography
+  const advancedCount = fontOnly ? 0 : advancedTextCount(target)
+
+  return (
+    <PanelPart id="typography-section" title={title}>
+      <ViewOnlyFieldset off={locked}>
+        <div className={cn('flex flex-col gap-2.5', locked && 'opacity-40')}>
+          <FontField target={target} />
+          {!fontOnly && (
+            <>
+              {(controls.includes('size') || controls.includes('text-style')) && (
+                <div className="flex items-center gap-2">
+                  {controls.includes('size') && <SizeStepper target={target} />}
+                  {controls.includes('text-style') && <TextStyles target={target} />}
+                </div>
+              )}
+              {controls.includes('align') && <TextAlignRow target={target} />}
+              {controls.includes('spacing') && <PrimarySpacingRow target={target} />}
+              {(controls.includes('list') || controls.includes('case')) && <ListAndCaseRow target={target} />}
+              <CollapsibleGroup testId="more-text" label={t.editor.editPanel.textOptions} activeCount={advancedCount}>
+                <div className="flex flex-col gap-3">
+                  {controls.includes('spacing') && <SpacingAdvancedRows target={target} />}
+                  <DirectionRow target={target} />
+                  {controls.includes('curve') && (
+                    <div className="flex flex-col gap-2.5 border-t border-line pt-3">
+                      <span className="text-micro font-medium text-muted">
+                        {t.editor.editPanel.sections.curveBounce}
+                      </span>
+                      <CurveRows target={target} />
+                      <BounceRows target={target} />
+                      <LetterTurnField target={target} />
+                    </div>
+                  )}
+                  {controls.includes('features') && (
+                    <div className="flex flex-col gap-2 border-t border-line pt-3">
+                      <TypeFeaturesRow target={target} />
+                    </div>
+                  )}
+                </div>
+              </CollapsibleGroup>
+            </>
+          )}
         </div>
-      )}
-    </ViewOnlyFieldset>
-  )
-  if (controls.length === 1)
-    return (
-      <section aria-label={t.editor.editPanel.sections.font} data-testid="font-section" className={PANEL_PART}>
-        {why && <p className="text-caption font-medium text-muted">{why}</p>}
-        {body}
-      </section>
-    )
-  return (
-    <PanelPart id="font-section" title={t.editor.editPanel.sections.font} {...(why && { note: why })}>
-      {body}
-    </PanelPart>
-  )
-}
-
-/** The Paragraph section: alignment, direction, vertical place, list and case. */
-export function ParagraphSection(props: SectionProps) {
-  const t = useMessages()
-  const why = anyLocked(props) ? t.editor.bar.lockedRow : null
-  return (
-    <PanelPart id="paragraph-section" title={t.editor.editPanel.sections.paragraph} {...(why && { note: why })}>
-      <ViewOnlyFieldset off={why !== null}>
-        <ParagraphRows target={props.target} />
-      </ViewOnlyFieldset>
-    </PanelPart>
-  )
-}
-
-/** The Curve and bounce section: the curve's shape and amount, the bounce, and the letter turn. */
-export function CurveBounceSection(props: SectionProps) {
-  const t = useMessages()
-  const why = anyLocked(props) ? t.editor.bar.lockedRow : null
-  return (
-    <PanelPart id="curve-bounce-section" title={t.editor.editPanel.sections.curveBounce} {...(why && { note: why })}>
-      <ViewOnlyFieldset off={why !== null}>
-        <div className="flex flex-col gap-3">
-          <CurveRows target={props.target} />
-          <BounceRows target={props.target} />
-          <LetterTurnField target={props.target} />
-        </div>
-      </ViewOnlyFieldset>
-    </PanelPart>
-  )
-}
-
-/** The Spacing section: the room between lines, letters and paragraphs, the box, and its fit: shrink to fit and the most lines. */
-export function SpacingSection(props: SectionProps) {
-  return (
-    // Its parts sit in the fieldset, so the first keeps the line over it that parts of a panel have between them.
-    <ViewOnlyFieldset off={anyLocked(props)} className="[&>:first-child]:border-t [&>:first-child]:pt-3">
-      <SpacingParts target={props.target} />
-    </ViewOnlyFieldset>
-  )
-}
-
-/** The Font features section: a switch for each OpenType feature the texts' fonts have, then the characters' raise. */
-export function FeaturesSection(props: SectionProps) {
-  const t = useMessages()
-  const why = anyLocked(props) ? t.editor.bar.lockedRow : null
-  return (
-    <PanelPart id="features-section" title={t.editor.editPanel.sections.features} {...(why && { note: why })}>
-      <ViewOnlyFieldset off={why !== null}>
-        <FeatureRows target={props.target} />
-        <RaiseField target={props.target} />
       </ViewOnlyFieldset>
     </PanelPart>
   )
@@ -153,7 +117,7 @@ function FontField({ target }: { target: Target }) {
       onClick={() => setOpen(FONT_CHOOSER)}
       className={cn(PANEL_BUTTON, 'w-full justify-between')}
     >
-      <span>{name}</span>
+      <span className="truncate">{name}</span>
       <CaretRightIcon size={13} aria-hidden className="shrink-0 text-subtle rtl:-scale-x-100" />
     </button>
   )

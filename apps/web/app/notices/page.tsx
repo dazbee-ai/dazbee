@@ -1,15 +1,19 @@
 // The third-party notices: each icon, sticker, illustration and artwork set Dazbee bundles for agents to place, its
 // name linking to its site in a new tab, its maker credited where its notice names one, with its version, its licence's
-// name and the licence in full, its paragraphs flowing to the page's width. Open to anyone, signed in or not.
+// name and the full licence text revealed on demand. Open to anyone, signed in or not.
 import Link from 'next/link'
 
 import { SET_NOTICES } from '@dazbee/graphics/notices'
 
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
+import { CaretDownIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, PAGE_TITLE } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { format } from '@/lib/i18n/index.ts'
 import { getMessages } from '@/lib/i18n/server.ts'
+
+const WORDMARK = 'dazbee'
 
 export async function generateMetadata() {
   return { title: (await getMessages()).pages.notices.title }
@@ -23,60 +27,80 @@ function leftToRight(text: string): string {
 export default async function NoticesPage() {
   const words = (await getMessages()).pages.notices
   return (
-    <main className="min-h-dvh bg-bg text-text">
-      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-5 py-10 md:py-16">
-        <Link href="/" className="self-start" aria-label={words.action}>
-          <DazbeeMark size={40} />
+    <main className="studio-hero-bg min-h-dvh text-text">
+      <div className="mx-auto flex w-full max-w-[52.5rem] flex-col px-10 pt-9 pb-16">
+        <Link
+          href="/"
+          aria-label={words.action}
+          className={cn(
+            'mb-7 inline-flex items-center gap-2.5 self-start rounded-lg text-[1.0625rem] font-semibold tracking-[-0.02em] text-text',
+            FOCUS_RING,
+          )}
+        >
+          <DazbeeMark size={18} />
+          <span>{WORDMARK}</span>
         </Link>
         <header className="flex flex-col gap-2">
-          <h1 className="font-display text-title font-bold tracking-tight md:leading-tight">{words.title}</h1>
-          <p className="text-card text-muted">{words.line}</p>
+          <h1 className={PAGE_TITLE}>{words.title}</h1>
+          <p className="max-w-[42rem] text-body text-muted">{words.line}</p>
         </header>
-        {SET_NOTICES.map((notice, i) => (
-          <section
-            key={notice.title}
-            aria-labelledby={`notice-${i}`}
-            data-testid="notice"
-            className="rounded-[20px] border border-line bg-surface p-5 shadow-panel md:p-7"
-          >
-            <h2 id={`notice-${i}`} className="font-display text-heading font-bold tracking-tight md:leading-tight">
-              <a
-                href={notice.homepage}
-                target="_blank"
-                rel="noreferrer"
-                className="underline decoration-line-strong decoration-2 underline-offset-4 hover:decoration-current"
-              >
-                {notice.title}
-              </a>
-            </h2>
-            {notice.creator && (
-              <p className="mt-1 text-label text-muted">
-                {words.by}{' '}
-                <a
-                  href={notice.creator.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline decoration-line-strong underline-offset-4 hover:decoration-current"
-                >
-                  {notice.creator.name}
-                </a>
-              </p>
-            )}
-            <p className="mt-1 text-label text-muted">
-              {format(words.about, { version: leftToRight(notice.version), licence: leftToRight(notice.licence) })}
-            </p>
-            <div
-              dir="ltr"
-              lang="en"
-              className="mt-4 flex flex-col gap-3 rounded-row border border-line bg-bg p-4 text-small text-muted"
+        <div className="mt-7 flex max-w-[47.5rem] flex-col gap-2.5">
+          {SET_NOTICES.map((notice, i) => (
+            <section
+              key={notice.title}
+              aria-labelledby={`notice-${i}`}
+              data-testid="notice"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 rounded-[1.25rem] border border-line bg-card px-4.5 py-4"
             >
-              {notice.paragraphs.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
-              ))}
-            </div>
-          </section>
-        ))}
-        <Link href="/" className={cn(buttonStyles({ variant: 'secondary', size: 'lg' }), 'self-start')}>
+              <h2 id={`notice-${i}`} className="text-body font-semibold text-text">
+                <a href={notice.homepage} target="_blank" rel="noreferrer" className="hover:underline">
+                  {notice.title}
+                </a>
+              </h2>
+              {notice.creator && (
+                <p className="col-start-2 row-span-2 row-start-1 self-center text-end text-caption text-muted">
+                  {words.by}{' '}
+                  <a
+                    href={notice.creator.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-text hover:underline"
+                  >
+                    {notice.creator.name}
+                  </a>
+                </p>
+              )}
+              <p className="col-start-1 font-mono text-caption text-muted">
+                {format(words.about, { version: leftToRight(notice.version), licence: leftToRight(notice.licence) })}
+              </p>
+              <details className="group col-span-full mt-1.5">
+                <summary
+                  className={cn(
+                    '-ms-2 inline-flex cursor-pointer list-none items-center gap-1 rounded-md px-2 py-1 text-caption font-medium text-muted transition-colors hovered:bg-hover hovered:text-text [&::-webkit-details-marker]:hidden',
+                    FOCUS_RING,
+                  )}
+                >
+                  {words.licenceText}
+                  <CaretDownIcon
+                    size={14}
+                    aria-hidden
+                    className="transition-transform duration-[var(--chrome-fast)] group-open:rotate-180"
+                  />
+                </summary>
+                <div
+                  dir="ltr"
+                  lang="en"
+                  className="mt-2.5 flex flex-col gap-2.5 border-t border-line pt-3 text-small text-muted"
+                >
+                  {notice.paragraphs.map((paragraph, pIndex) => (
+                    <p key={pIndex}>{paragraph}</p>
+                  ))}
+                </div>
+              </details>
+            </section>
+          ))}
+        </div>
+        <Link href="/" className={cn(buttonStyles({ variant: 'outline', size: 'lg' }), 'mt-8 self-start')}>
           {words.action}
         </Link>
       </div>

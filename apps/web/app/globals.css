@@ -1,5 +1,5 @@
 /*
- * The app's global styles: the base styles and motion, the AI controls' glow, the overlay scrollbars and strips without one,
+ * The app's global styles: the base styles and motion, the overlay scrollbars and strips without one,
  * the glass and checkerboard utilities, the canvas backdrop and the open item's blob. The theme tokens, the stage overlay, the sign-in page's showcase, the designs masonry and the bee are
  * partials in styles/, imported below. CSS takes @import only before every other rule, so they come
  * first, ahead of the rules in this file.
@@ -9,14 +9,13 @@
 @import 'overlayscrollbars/overlayscrollbars.css' layer(components);
 @import './styles/tokens.css';
 @import './styles/stage-overlay.css';
-@import './styles/sign-in.css';
 @import './styles/masonry.css';
 @import './styles/mascot.css';
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 /*
  * Pressed: under a mouse press (:active), or holding the mark a finger or pen press leaves on what it
- * holds (`data-pressed`, set by lib/press.ts), which phones don't reliably show as :active. As with
+ * holds (`data-pressed`, set by lib/press.ts), which touch screens don't reliably show as :active. As with
  * :active, an element is pressed while anything inside it is.
  */
 @custom-variant active (&:is(:active, [data-pressed], :has([data-pressed])));
@@ -34,9 +33,14 @@
   }
 }
 
-/* The rem stays 14 px, so spacing and sizes set in rem keep their size when the text sizes change. */
+/*
+ * The rem is 16 mock px drawn at the density, so every rem size follows it. The page's own bar is
+ * the overlay one (PageScroll), so the browser's bar is hidden from the first paint, and the page
+ * doesn't shift when the overlay one takes over.
+ */
 html {
-  font-size: 14px;
+  font-size: calc(16px * var(--density));
+  scrollbar-width: none;
 }
 
 html,
@@ -68,14 +72,31 @@ body {
   }
 
   .phone-soon {
-    display: flex;
+    display: flex !important;
   }
 }
 
-/* A control that draws its own focus ring, or none (`data-own-focus`), is left to it. */
-:focus-visible:not([data-own-focus]) {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/*
+ * The ring a control shows when reached by keyboard. A control that draws its own focus look, or
+ * none (`data-own-focus`), is left to it, and so is a place to type: a text field shows focus by its
+ * caret and its own edge, never by a ring drawn inside the box around it. In the base layer, so a
+ * control's own outline utility wins.
+ */
+@layer base {
+  :focus-visible:not(
+    [data-own-focus],
+    textarea,
+    [contenteditable],
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'])
+  ) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* A file picker hidden behind its label or button rings what shows instead. */
+  label:has(> input[type='file'].sr-only:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 /* In the base layer, so a control's own selection look (a number field's) wins over it. */
@@ -94,108 +115,14 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  /* Entrances don't run at all, and the sheen isn't there: with a stagger delay, the near-zero
-     duration above would still hold an item hidden for its delay, then show it. */
+  /* Entrances don't run at all: with a stagger delay, the near-zero duration above would still hold
+     an item hidden for its delay, then show it. */
   .rise,
   .pop-in,
-  .pop-in-start,
-  .pop-in-end,
   .modal-in,
   .toast-in {
     animation: none !important;
   }
-  .ai-sheen {
-    display: none;
-  }
-  /* The AI gradient stands still. */
-  .ai-glow::before,
-  .ai-edge::before {
-    animation: none !important;
-  }
-}
-
-/* The AI gradient in motion, as in the final mock: pink, cobalt, yellow and back to pink at 110deg,
-   each repeat three controls wide, sliding one repeat every 5 s with no seam. It slides as a layer
-   six controls wide (two repeats) moved by a compositor transform. .ai-glow fills AI controls (Make
-   drafts); .ai-edge is the brief composer's gradient edge. The element needs a position. */
-@keyframes ai-slide {
-  to {
-    transform: translateX(-50%);
-  }
-}
-@keyframes ai-slide-rtl {
-  to {
-    transform: translateX(50%);
-  }
-}
-.ai-glow,
-.ai-edge {
-  isolation: isolate;
-  overflow: hidden;
-}
-.ai-glow::before,
-.ai-glow::after,
-.ai-edge::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-.ai-glow::before,
-.ai-edge::before {
-  inset-inline-end: auto;
-  width: 600%;
-  background-image: linear-gradient(110deg, var(--ai-1), var(--ai-2), var(--ai-3), var(--ai-1));
-  background-size: 50% 100%;
-  animation: ai-slide 5s linear infinite;
-}
-[dir='rtl'] .ai-glow::before,
-[dir='rtl'] .ai-edge::before {
-  animation-name: ai-slide-rtl;
-}
-/* The riso halftone overprinted on AI controls: a still white dot screen. Plain alpha, not a blend
-   mode: a blend over the sliding layer would be redone on every frame. */
-.ai-glow::after {
-  background-image: radial-gradient(circle, rgb(255 255 255 / 0.3) 22%, transparent 24%);
-  background-size: 0.5vw 0.5vw;
-}
-/* The sheen on AI buttons (Make drafts): a band of light that sweeps across now and then. It is a
-   child span, as both pseudo-elements are taken, and it moves by transform only, for the reason
-   above: no background-position, nothing that repaints what blurs behind the control. */
-@keyframes ai-sheen {
-  0% {
-    transform: translateX(-100%);
-  }
-  45%,
-  100% {
-    transform: translateX(350%);
-  }
-}
-@keyframes ai-sheen-rtl {
-  0% {
-    transform: translateX(100%);
-  }
-  45%,
-  100% {
-    transform: translateX(-350%);
-  }
-}
-.ai-sheen {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  z-index: -1;
-  width: 40%;
-  /* Off the button whenever it isn't sweeping: before the first sweep, or with animation off. */
-  transform: translateX(-100%);
-  pointer-events: none;
-  background-image: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.32) 50%, transparent 80%);
-  animation: ai-sheen 3.6s var(--ease-out) 0.6s infinite backwards;
-}
-[dir='rtl'] .ai-sheen {
-  transform: translateX(100%);
-  animation-name: ai-sheen-rtl;
 }
 
 /*
@@ -283,22 +210,12 @@ body {
 }
 
 /*
- * A menu (`data-menu`, a menu's content) showing a row's short menu in its own place, as a phone
- * does (MenuSub in components/ui/menu.tsx): only that short menu shows, under its back row, and the rest of the menu hides,
+ * A menu (`data-menu`, a menu's content) showing a row's short menu in its own place, where there is
+ * no room beside it (MenuSub in components/ui/menu.tsx): only that short menu shows, under its back row, and the rest of the menu hides,
  * however deep in the menu the short menu sits.
  */
 [data-menu]:has([data-menu-in-place]) :not([data-menu-in-place], [data-menu-in-place] *, :has([data-menu-in-place])) {
   display: none;
-}
-
-/*
- * A menu shown as a phone's sheet (`data-menu-sheet`, a menu's content): along the screen's bottom edge,
- * 7 px in from it and from each side, wherever Radix placed it by its button or right-click.
- */
-[data-radix-popper-content-wrapper]:has(> [data-menu-sheet]) {
-  transform: none !important;
-  inset: auto 7px 7px !important;
-  min-width: 0 !important;
 }
 
 /*
@@ -354,23 +271,20 @@ body {
     transform: translateY(-4px) scale(0.96);
   }
 }
-.pop-in,
-.pop-in-start,
-.pop-in-end {
+.pop-in {
   transform-origin: var(--radix-popper-transform-origin, top center);
   animation: pop-in var(--chrome) var(--ease-pop) backwards;
 }
-.pop-in-start {
-  transform-origin: top left;
+/* A Radix menu or popover that closes fades back towards the corner it hangs from, quicker than it
+   came; Radix keeps it on the page until the fade ends. */
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
 }
-[dir='rtl'] .pop-in-start {
-  transform-origin: top right;
-}
-.pop-in-end {
-  transform-origin: top right;
-}
-[dir='rtl'] .pop-in-end {
-  transform-origin: top left;
+.pop-in[data-state='closed'] {
+  animation: pop-out var(--chrome-fast) var(--ease-out) forwards;
 }
 
 /* Dialogs rise and settle (modalin): the Share menu's Export and Save as template forms. */
@@ -383,6 +297,35 @@ body {
 .modal-in {
   transform-origin: top center;
   animation: modal-in var(--enter) var(--ease-out) backwards;
+}
+/* A dialog that closes sinks back and fades, quicker than it came. */
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+.modal-in[data-state='closed'] {
+  animation: modal-out var(--chrome-fast) var(--ease-out) forwards;
+}
+
+/* What a dialog lays over the page fades in with it and out with it; its end tells the dialog it
+   has gone, under reduced motion too, where it lasts a moment. */
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+.backdrop-in {
+  animation: backdrop-in var(--enter) var(--ease-out) backwards;
+}
+.backdrop-in[data-state='closed'] {
+  animation: backdrop-out var(--chrome-fast) var(--ease-out) forwards;
 }
 
 /* Toasts come up from below with a little bounce (toastin). */
@@ -422,14 +365,87 @@ body {
   background-size: 20px 20px;
 }
 
-/* The AI controls' sliding gradient and sheen hold still in software because each of
-   their frames redraws the page under them, the open Recent or Templates sheet included. */
-[data-render='software'] :is(.ai-glow, .ai-edge)::before,
-[data-render='software'] .ai-sheen {
-  animation-play-state: paused;
+/* The Studio workspace backdrop: crisp 24px dot field over a subtle cobalt-tinted horizon wash. */
+.studio-hero-bg {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle, var(--canvas-dot) 1px, transparent 1.3px),
+    linear-gradient(180deg, var(--hero-top), var(--hero-bottom));
+  background-size:
+    24px 24px,
+    100% 433px;
+  background-repeat: repeat, no-repeat;
+  background-position:
+    12px 12px,
+    0 0;
 }
 
-/* The pill under the editor's open flyout's button and the library's capsule's lit item: a soft blob whose
+/* Nested studio-hero-bg inside an outer studio-hero-bg stays transparent so the horizon wash never restarts. */
+.studio-hero-bg .studio-hero-bg {
+  background: transparent;
+}
+
+/* Studio Board dot grid (no top horizon wash). */
+.studio-board-bg {
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, var(--canvas-dot) 1px, transparent 1.3px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
+}
+
+/* How a lifting control, a quiet row and a card answer the pointer, as the mocks' .b, .g and .ph do. */
+.studio-btn {
+  transition:
+    transform var(--chrome-fast) var(--ease-out),
+    border-color var(--chrome-fast) var(--ease-out),
+    background-color var(--chrome-fast) var(--ease-out),
+    color var(--chrome-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .studio-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    border-color: var(--text);
+  }
+}
+.studio-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.96);
+}
+
+.studio-ghost {
+  transition:
+    background-color var(--chrome-fast) var(--ease-out),
+    color var(--chrome-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .studio-ghost:hover:not(:disabled) {
+    background-color: var(--hover);
+    color: var(--text);
+  }
+}
+
+@keyframes studio-shim {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.studio-shim {
+  animation: studio-shim 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-btn:hover:not(:disabled),
+  .studio-btn:active:not(:disabled) {
+    transform: none;
+  }
+  .studio-shim {
+    animation: none;
+  }
+}
+
+/* The pill under the editor's open flyout's button: a soft blob whose
    outline drifts slowly while it turns. It animates border-radius and rotate, which leave its
    transform to the spring that squishes it on arrival. Without motion it is a plain circle. */
 @keyframes blob-gentle {
@@ -465,14 +481,6 @@ body {
 /* Drawn in software, each frame of the drifting outline redraws the glass behind it, so it holds still too. */
 [data-render='software'] .blob {
   animation-play-state: paused;
-}
-
-/* While a phone picks a colour, the edit panel's sheet and the pop-ups over the stage are
-   hidden, never unmounted, so the stage under them can be picked from; they show again after. Their
-   scroll bars, which show themselves while they can scroll, are hidden with them. */
-[data-picking-colour] :is(#edit-panel, [data-radix-popper-content-wrapper]),
-[data-picking-colour] :is(#edit-panel, [data-radix-popper-content-wrapper]) .os-scrollbar {
-  visibility: hidden;
 }
 
 /* A see-through paint's swatch shows over a checkerboard, as design tools draw one. */

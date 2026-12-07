@@ -1,16 +1,21 @@
 // A fake of the API's AI flow for the arrivals' tests, shared by every tab of a test as the API is: rounds, more
 // like this, other sizes, refines, layering and try again it starts or refuses, with their briefs and refines; a layering job's
-// split layers, its split pieces, its one plan or a plan per frame, and its finish's lease; the pictures their drafts
+// split layers, its split pieces, its one plan or a plan per frame, the tab that asked for it, its finish's lease,
+// which only that tab holds before the job is done, and the versions kept before a swap; the pictures their drafts
 // make and the drafts that fail; the frames' states as the API reads them; and the calls marked written, as
 // `markWritten` marks them.
 import {
   AI_CALL_FAILURES,
   type AiBriefView,
+  type AiFrameTarget,
   type AiFrameView,
   type AiFrameWritten,
   type AiJobRefusal,
   type AiJobView,
+  type AiMode,
   type AiRefineLink,
+  type AiSize,
+  type AiSizeTarget,
   type DesignAi,
   LAYERING_CALL,
   type MadePieces,
@@ -20,9 +25,34 @@ import {
 
 import type { AiStart, EditorAi } from './arrivals.ts'
 
+export interface SeedRound {
+  sectionId: string
+  frames: AiFrameTarget[]
+  words: string
+  pictures: string[]
+  size: AiSize
+  mode: AiMode
+}
+
+export interface SeedResize {
+  frameId: string
+  sizes: AiSizeTarget[]
+}
+
+export interface SeedRefine {
+  frameId: string
+  pictureLayerId: string
+}
+
 export interface FakeAi extends EditorAi {
-  /** The jobs started, in order. */
+  /** The layering jobs started, in order. */
   readonly started: StartAiJob[]
+  /** Seeds a round job and its four waiting AI frames in the fake API; gives its job id or refusal. */
+  seedRound(job: SeedRound): Promise<AiStart>
+  /** Seeds a resize job and its waiting size frames in the fake API; gives its job id or refusal. */
+  seedResize(job: SeedResize): Promise<AiStart>
+  /** Seeds a refine job already running on a frame; gives its job id. */
+  seedRefine(job: SeedRefine): Promise<AiStart>
   /** The calls marked written, in order, each once it is marked. */
   readonly marks: (AiFrameWritten & { frameId: string })[]
   /** How many times the frames were read. */
@@ -53,8 +83,12 @@ export interface FakeAi extends EditorAi {
     plan?: unknown,
     more?: { pieces?: MadePieces; ownPlan?: boolean; reading?: unknown },
   ): void
-  /** The finish's lease lapses, as when the tab holding it closes. */
+  /** Every finish's lease lapses, as when the tab holding it closes. */
   lapse(): void
+  /** The next end of a finish fails, as with the network down, and ends nothing. */
+  failNextFinished(): void
+  /** The jobs a version of the design was kept for before a swap, in order. */
+  readonly versions: string[]
   /** The holders whose claims were granted, in order, and the finishes ended. */
   readonly claims: string[]
   readonly finishes: string[]
@@ -84,12 +118,19 @@ export function fakeAi(): FakeAi {
   const finishes: string[] = []
   const parts: Uint8Array[] = []
   const fileReads: number[] = []
-  let lease: string | null = null
+  const versions: string[] = []
+  /** Each job's finish's holder, by job. */
+  const leases = new Map<string, string>()
+  let finishedFails = false
   let reads = 0
   let refusal: AiJobRefusal | null = null
   let markFails = false
 
   const design = (): DesignAi => structuredClone({ frames, jobs, briefs, refines })
+
+  function nextJobId() {
+    return `job${jobs.length + 1}`
+  }
 
   function start(job: StartAiJob): Promise<AiStart> {
     if (refusal) {
@@ -98,14 +139,17 @@ export function fakeAi(): FakeAi {
       return Promise.resolve({ ok: false, refusal: refused, message: `refused: ${refused}` })
     }
     started.push(job)
-    if (job.kind === 'try-again') return Promise.resolve({ ok: true, job: again(job.frameId) })
-    if (job.kind === 'refine') return Promise.resolve({ ok: true, job: refineJob(job) })
-    if (job.kind === 'layering') return Promise.resolve({ ok: true, job: layeringJob(job) })
-    if (job.kind === 'resize') return Promise.resolve({ ok: true, job: resizeJob(job) })
-    if (job.kind !== 'round' && job.kind !== 'more-like-this')
-      throw new Error(`the fake starts rounds and more like this only, not ${job.kind}`)
-    const id = `job${started.length}`
-    const briefId = `brief${started.length}`
+    return Promise.resolve({ ok: true, job: layeringJob(job) })
+  }
+
+  function seedRound(job: SeedRound): Promise<AiStart> {
+    if (refusal) {
+      const refused = refusal
+      refusal = null
+      return Promise.resolve({ ok: false, refusal: refused, message: `refused: ${refused}` })
+    }
+    const id = nextJobId()
+    const briefId = `brief${briefs.length + 1}`
     briefs.push({
       id: briefId,
       sectionId: job.sectionId,
@@ -120,7 +164,7 @@ export function fakeAi(): FakeAi {
     })
     jobs.push({
       id,
-      kind: job.kind,
+      kind: 'round',
       state: 'running',
       output: null,
       calls: [
@@ -144,6 +188,24 @@ export function fakeAi(): FakeAi {
       }),
     )
     return Promise.resolve({ ok: true, job: id })
+  }
+
+  function seedResize(job: SeedResize): Promise<AiStart> {
+    if (refusal) {
+      const refused = refusal
+      refusal = null
+      return Promise.resolve({ ok: false, refusal: refused, message: `refused: ${refused}` })
+    }
+    return Promise.resolve({ ok: true, job: resizeJob(job) })
+  }
+
+  function seedRefine(job: SeedRefine): Promise<AiStart> {
+    if (refusal) {
+      const refused = refusal
+      refusal = null
+      return Promise.resolve({ ok: false, refusal: refused, message: `refused: ${refused}` })
+    }
+    return Promise.resolve({ ok: true, job: refineJob(job) })
   }
 
   function makeCall(jobId: string, index: number, assetId: string) {
@@ -177,8 +239,8 @@ export function fakeAi(): FakeAi {
   }
 
   /** Other sizes' job, a call per size running, and an AI frame of the size kind waiting for each; gives its id. */
-  function resizeJob(job: Extract<StartAiJob, { kind: 'resize' }>): string {
-    const id = `job${started.length}`
+  function resizeJob(job: SeedResize): string {
+    const id = nextJobId()
     jobs.push({
       id,
       kind: 'resize',
@@ -205,8 +267,8 @@ export function fakeAi(): FakeAi {
   }
 
   /** A layering job, each call running, its frames being made editable; gives the job's id. */
-  function layeringJob(job: Extract<StartAiJob, { kind: 'layering' }>): string {
-    const id = `job${started.length}`
+  function layeringJob(job: StartAiJob): string {
+    const id = nextJobId()
     jobs.push({
       id,
       kind: 'layering',
@@ -223,6 +285,7 @@ export function fakeAi(): FakeAi {
       error: null,
       createdAt: AT,
       endedAt: null,
+      ...(job.requester ? { requester: job.requester } : {}),
     })
     job.frames.forEach(({ frameId }, n) => {
       const frame = frames.find((f) => f.frameId === frameId)
@@ -271,8 +334,8 @@ export function fakeAi(): FakeAi {
   }
 
   /** A refine's job, its plan done and its edit running, and its refine; gives the job's id. */
-  function refineJob(job: Extract<StartAiJob, { kind: 'refine' }>): string {
-    const id = `job${started.length}`
+  function refineJob(job: SeedRefine): string {
+    const id = nextJobId()
     jobs.push({
       id,
       kind: 'refine',
@@ -330,19 +393,33 @@ export function fakeAi(): FakeAi {
     finishes,
     parts,
     fileReads,
+    versions,
     split,
-    lapse: () => {
-      lease = null
+    lapse: () => leases.clear(),
+    failNextFinished: () => {
+      finishedFails = true
     },
-    claim: (_jobId, holder) => {
-      if (lease !== null && lease !== holder) return Promise.resolve(false)
-      lease = holder
+    claim: (jobId, holder) => {
+      const job = jobs.find((j) => j.id === jobId)
+      if (job?.state !== 'done' && job?.requester !== holder) return Promise.resolve(false)
+      const lease = leases.get(jobId)
+      if (lease !== undefined && lease !== holder) return Promise.resolve(false)
+      leases.set(jobId, holder)
       claims.push(holder)
       return Promise.resolve(true)
     },
+    keepVersion: (jobId, holder) => {
+      if (leases.get(jobId) !== holder) return Promise.reject(new Error('another tab holds the finish'))
+      versions.push(jobId)
+      return Promise.resolve()
+    },
     finished: (jobId, holder) => {
-      if (lease !== holder) return Promise.reject(new Error('another tab holds the finish'))
-      lease = null
+      if (leases.get(jobId) !== holder) return Promise.reject(new Error('another tab holds the finish'))
+      if (finishedFails) {
+        finishedFails = false
+        return Promise.reject(new Error('the network is down'))
+      }
+      leases.delete(jobId)
       finishes.push(jobId)
       for (const frame of frames) if (frame.jobId === jobId && frame.state === 'layering') frame.state = 'editable'
       return Promise.resolve()
@@ -382,6 +459,9 @@ export function fakeAi(): FakeAi {
       reads++
       return Promise.resolve(design())
     },
+    seedRound,
+    seedResize,
+    seedRefine,
     start,
     written,
   }

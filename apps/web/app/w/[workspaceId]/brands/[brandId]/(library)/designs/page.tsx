@@ -1,6 +1,7 @@
-// A brand's designs (Recent in the capsule), as the earlier mock's masonry page: the brand's name
-// with chips that filter by the cover frame's shape, then every design in its own shape. A Reviewer's
-// tiles have no menu, and their empty page offers nothing to make.
+// A brand's designs, as the Designs mock draws it: how many designs and drafts, Sort and New design,
+// the shape filters with the project filter at the end, then every design at its real shape in
+// columns, each with the ⋯ menu. With no designs, the filters stay greyed over faded empty tiles
+// and a card says how designs get made; a filter with nothing in it says so, with the way back.
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -9,19 +10,24 @@ import { shapeOf } from '@dazbee/schema'
 import {
   deleteDesignAction,
   duplicateDesignAction,
+  moveDesignAction,
   renameDesignAction,
+  snapshotDesignAction,
+  startDesignAction,
 } from '@/app/w/[workspaceId]/brands/[brandId]/actions.ts'
 import { DesignMasonry, type MasonryDesign } from '@/components/library/design-masonry.tsx'
 import { FilterChips } from '@/components/library/filter-chips.tsx'
 import { LibraryShell } from '@/components/library/library-shell.tsx'
+import { PageHead } from '@/components/library/page-head.tsx'
+import { ProjectMenu, SortMenu } from '@/components/library/pick-menu.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
-import { brandPath } from '@/lib/brand-routes.ts'
-import { showsBrandList } from '@/lib/home.ts'
-import { brandWords, designCount, format } from '@/lib/i18n/index.ts'
+import { PlusIcon } from '@/components/ui/icons.tsx'
+import { brandPath, projectsPath } from '@/lib/brand-routes.ts'
+import { format } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
 import { designsWorking } from '@/lib/server/ai-flow.ts'
-import { designCover, getRole, getWorkspace, listBrands, listDesigns } from '@/lib/server/api.ts'
+import { designCover, getRole, listBrands, listDesigns, listProjects } from '@/lib/server/api.ts'
 import { canChange } from '@/lib/settings-rights.ts'
 
 export const dynamic = 'force-dynamic'
@@ -29,7 +35,9 @@ export const dynamic = 'force-dynamic'
 const SHAPES = ['square', 'portrait', 'story', 'landscape'] as const
 type Shape = (typeof SHAPES)[number]
 
-/** Which chip a picture's size falls under: a story is tall, landscape takes wide too. */
+/** The heights of the faded empty tiles behind the card on a page with no designs, as the mock draws them. */
+const GHOST_TILES = ['h-65', 'h-52', 'h-92.5', 'h-65', 'h-52']
+
 function chipOf(size: { width: number; height: number } | null): Shape | null {
   if (!size) return null
   const shape = shapeOf(size.width, size.height)
@@ -41,98 +49,209 @@ export default async function DesignsPage({
   searchParams,
 }: {
   params: Promise<{ workspaceId: string; brandId: string }>
-  searchParams: Promise<{ shape?: string }>
+  searchParams: Promise<{ shape?: string; project?: string; sort?: string }>
 }) {
-  const [{ workspaceId, brandId }, { shape }] = await Promise.all([params, searchParams])
-  const [t, locale, workspace, brands, role] = await Promise.all([
+  const [{ workspaceId, brandId }, { shape, project, sort }] = await Promise.all([params, searchParams])
+  const [t, locale, brands, role] = await Promise.all([
     getMessages(),
     getLocale(),
-    getWorkspace(workspaceId),
     listBrands(workspaceId),
     getRole(workspaceId),
   ])
   const brand = brands.find((b) => b.id === brandId)
   if (!brand) notFound()
   const changes = canChange(role)
-  // The brand's designs with AI work on them, in one read; a Reviewer, who can't use AI, sees none.
-  const [summaries, working] = await Promise.all([
+  const [summaries, projects, working] = await Promise.all([
     listDesigns(workspaceId, brand.id),
+    listProjects(workspaceId, brand.id).catch(() => []),
     changes ? designsWorking(workspaceId, brand.id).catch(() => []) : [],
   ])
-  // Only the sizes here: each picture is drawn when the browser asks for it, not before the page comes.
-  const designs: MasonryDesign[] = await Promise.all(
-    summaries.map(async (design) => ({
+  const pickedShape = SHAPES.find((s) => s === shape) ?? null
+  const pickedProject = project === 'drafts' ? 'drafts' : (projects.find((p) => p.id === project)?.id ?? null)
+  const byName = sort === 'name'
+
+  const summariesByProject =
+    pickedProject === 'drafts'
+      ? summaries.filter((d) => !d.projectId)
+      : pickedProject
+        ? summaries.filter((d) => d.projectId === pickedProject)
+        : summaries
+  const byProject: MasonryDesign[] = await Promise.all(
+    summariesByProject.map(async (design) => ({
       ...design,
       cover: await designCover(workspaceId, brand.id, design.id).catch(() => null),
     })),
   )
-  const picked = SHAPES.find((s) => s === shape) ?? null
-  const shown = picked ? designs.filter((d) => chipOf(d.cover) === picked) : designs
+  const filtered = pickedShape ? byProject.filter((d) => chipOf(d.cover) === pickedShape) : byProject
+  const shown = byName ? filtered.toSorted((a, b) => a.name.localeCompare(b.name, locale)) : filtered
+
   const here = brandPath(workspaceId, brand.id, 'designs')
+  const urlOf = (next: { shape?: Shape | null; project?: string | null; sort?: string | null }) => {
+    const query = new URLSearchParams()
+    const s = next.shape === undefined ? pickedShape : next.shape
+    const p = next.project === undefined ? pickedProject : next.project
+    const o = next.sort === undefined ? (byName ? 'name' : null) : next.sort
+    if (s) query.set('shape', s)
+    if (p) query.set('project', p)
+    if (o) query.set('sort', o)
+    const qs = query.toString()
+    return qs ? `${here}?${qs}` : here
+  }
   const l = t.library
+  const empty = summaries.length === 0
+  const projectName = pickedProject === 'drafts' ? l.draftsOnly : projects.find((p) => p.id === pickedProject)?.name
+
+  const newDesign = changes && (
+    <form action={startDesignAction.bind(null, workspaceId, brand.id, l.untitled)}>
+      <button type="submit" className={buttonStyles({ variant: 'primary', size: 'lg', className: 'ps-3.5' })}>
+        <PlusIcon size={18} aria-hidden />
+        {l.newDesign}
+      </button>
+    </form>
+  )
 
   return (
-    <LibraryShell
-      t={t}
-      words={brandWords(t)}
-      workspace={workspace}
-      brands={brands}
-      activeBrandId={brand.id}
-      showBrands={showsBrandList(brands)}
-      place="designs"
-    >
-      <div className="flex flex-col gap-6 pt-2 md:pt-4">
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 className="font-display text-title font-bold tracking-tight md:leading-tight">{t.home.recent}</h1>
-          <span className="text-label font-medium text-muted tabular-nums">
-            {designCount(locale, t, designs.length)}
-          </span>
-        </div>
-        {designs.length > 0 && (
-          <FilterChips
-            label={l.filters}
-            chips={[
-              { label: format(l.filterAll, { n: designs.length }), href: here, on: picked === null },
-              ...SHAPES.map((s) => ({ label: l.shapes[s], href: `${here}?shape=${s}`, on: picked === s })),
+    <LibraryShell>
+      <PageHead title={l.designs}>
+        {!empty && (
+          <SortMenu
+            label={l.sort.label}
+            picked={byName ? 'name' : 'latest'}
+            orders={[
+              { value: 'latest', label: l.sort.latest, href: urlOf({ sort: null }) },
+              { value: 'name', label: l.sort.name, href: urlOf({ sort: 'name' }) },
             ]}
           />
         )}
-        {designs.length === 0 ? (
-          <EmptyState
-            pose="create"
-            title={l.emptyRecent.title}
-            line={changes ? l.emptyRecent.line : l.review.emptyRecent}
-            action={
-              changes && (
-                <Link
-                  href={brandPath(workspaceId, brand.id, 'templates')}
-                  className={buttonStyles({ variant: 'primary', size: 'lg' })}
-                >
-                  {l.emptyRecent.action}
-                </Link>
-              )
-            }
+        {newDesign}
+      </PageHead>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+        <FilterChips
+          label={l.filters}
+          greyed={empty}
+          chips={[
+            { label: l.scopes.all, count: byProject.length, href: urlOf({ shape: null }), on: pickedShape === null },
+            ...SHAPES.map((s) => ({
+              label: l.shapes[s],
+              href: urlOf({ shape: s }),
+              on: pickedShape === s,
+              ...(pickedShape === s && { count: filtered.length }),
+            })),
+          ]}
+        />
+        {!empty && (
+          <ProjectMenu
+            label={l.projectFilter}
+            picked={pickedProject ?? 'all'}
+            choices={[
+              { value: 'all', label: l.allProjects, href: urlOf({ project: null }) },
+              { value: 'drafts', label: l.draftsOnly, href: urlOf({ project: 'drafts' }) },
+              ...projects.map((p) => ({ value: p.id, label: p.name, href: urlOf({ project: p.id }) })),
+            ]}
           />
-        ) : shown.length === 0 ? (
-          <EmptyState pose="shrug" size={96} title={l.noShape.title} line={l.noShape.line} />
-        ) : (
+        )}
+      </div>
+
+      {empty ? (
+        <div className="relative mt-7">
+          <ul aria-hidden className="grid grid-cols-5 gap-4.5 opacity-35 max-md:grid-cols-2">
+            {GHOST_TILES.map((height, i) => (
+              <li key={i} className="flex flex-col">
+                <span className={`${height} rounded-[0.875rem] border border-dashed border-line-strong bg-bg`} />
+                <span className="mt-3 mb-2 h-2.25 w-27.5 rounded-full bg-surface" />
+                <span className="h-1.75 w-37.5 rounded-full bg-surface" />
+              </li>
+            ))}
+          </ul>
+          <div
+            aria-hidden
+            className="absolute inset-x-0 top-12 bottom-0 bg-linear-to-b from-transparent to-bg to-40%"
+          />
+          <div className="absolute inset-x-0 top-20 flex justify-center px-4">
+            <EmptyState
+              row
+              art="cards"
+              title={l.designsEmpty.title}
+              line={changes ? l.designsEmpty.line : l.review.emptyRecent}
+              className="w-fit rounded-3xl border border-line bg-card"
+              {...(changes && {
+                action: (
+                  <form action={startDesignAction.bind(null, workspaceId, brand.id, l.untitled)}>
+                    <button type="submit" className={buttonStyles({ variant: 'primary', className: 'h-10 ps-3.5' })}>
+                      <PlusIcon size={16} aria-hidden />
+                      {l.designsEmpty.action}
+                    </button>
+                  </form>
+                ),
+                secondary: (
+                  <Link
+                    href={projectsPath(workspaceId, brand.id)}
+                    className={buttonStyles({ variant: 'outline', className: 'h-10' })}
+                  >
+                    {l.designsEmpty.secondary}
+                  </Link>
+                ),
+              })}
+            />
+          </div>
+        </div>
+      ) : shown.length === 0 ? (
+        <EmptyState
+          art="search"
+          className="mt-12"
+          title={
+            pickedShape && projectName
+              ? format(l.noMatch.shapeIn, { shape: l.shapes[pickedShape], project: projectName })
+              : pickedShape
+                ? format(l.noMatch.shape, { shape: l.shapes[pickedShape] })
+                : format(l.noMatch.project, { project: projectName ?? '' })
+          }
+          action={
+            pickedShape && (
+              <Link
+                href={urlOf({ shape: null })}
+                scroll={false}
+                className={buttonStyles({ variant: 'outline', className: 'h-10' })}
+              >
+                {l.noMatch.allSizes}
+              </Link>
+            )
+          }
+          secondary={
+            pickedProject && (
+              <Link
+                href={urlOf({ project: null })}
+                scroll={false}
+                className={buttonStyles({ variant: 'outline', className: 'h-10' })}
+              >
+                {l.allProjects}
+              </Link>
+            )
+          }
+        />
+      ) : (
+        <div className="mt-6">
           <DesignMasonry
             t={t}
             locale={locale}
             workspaceId={workspaceId}
             brandId={brand.id}
             designs={shown}
+            projects={projects}
             working={Object.fromEntries(working.map((w) => [w.designId, w.work]))}
             {...(changes && {
               actions: {
                 rename: renameDesignAction.bind(null, workspaceId, brand.id),
                 duplicate: duplicateDesignAction.bind(null, workspaceId, brand.id),
                 remove: deleteDesignAction.bind(null, workspaceId, brand.id),
+                move: moveDesignAction.bind(null, workspaceId, brand.id),
+                snapshot: snapshotDesignAction.bind(null, workspaceId, brand.id),
               },
             })}
           />
-        )}
-      </div>
+        </div>
+      )}
     </LibraryShell>
   )
 }

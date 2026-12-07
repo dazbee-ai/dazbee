@@ -45,6 +45,10 @@ export interface SitePage {
   manifest: string | null
   /** The https link of its share picture (`og:image`). */
   shareImage: string | null
+  /** The title it gives for sharing (`og:title`), its entities read. */
+  shareTitle: string | null
+  /** The site's name it gives (`og:site_name`), its entities read. */
+  siteName: string | null
   logo: LogoSource | null
   googleFonts: GoogleFontFamily[]
 }
@@ -117,6 +121,8 @@ export function readSitePage(html: string, base: URL): SitePage {
     icons: [],
     manifest: null,
     shareImage: null,
+    shareTitle: null,
+    siteName: null,
     logo: null,
     googleFonts: [],
   }
@@ -327,7 +333,7 @@ function readLink(page: SitePage, attributes: Attributes, base: URL) {
   } else if (rel.includes('manifest') && !page.manifest) page.manifest = url
 }
 
-/** Reads a `<meta>`: the theme colour for light pages, and the share picture. */
+/** Reads a `<meta>`: the theme colour for light pages, and the share picture, title and site name. */
 function readMeta(page: SitePage, attributes: Attributes, base: URL) {
   const name = (attributes.get('name') ?? attributes.get('property') ?? '').toLowerCase()
   const content = attributes.get('content') ?? ''
@@ -335,6 +341,9 @@ function readMeta(page: SitePage, attributes: Attributes, base: URL) {
     page.themeColor = content.trim().slice(0, 100)
   if ((name === 'og:image' || name === 'og:image:secure_url') && !page.shareImage)
     page.shareImage = linkOf(content, base)
+  const words = content.slice(0, 300).trim()
+  if (name === 'og:title' && !page.shareTitle && words) page.shareTitle = words
+  if (name === 'og:site_name' && !page.siteName && words) page.siteName = words
 }
 
 /** Whether a link leads to the site's home page. */

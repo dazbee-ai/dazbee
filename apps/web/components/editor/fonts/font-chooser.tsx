@@ -287,8 +287,8 @@ function FontList({
   const activeAt = rows.findIndex((row) => row.key === active)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="font-list">
-      <div className="flex h-[34px] items-center gap-2 rounded-row border border-field-line bg-field px-2.5 focus-within:border-accent">
-        <MagnifyingGlassIcon size={14} aria-hidden className="shrink-0 text-subtle" />
+      <div className="flex h-9 items-center gap-2 rounded-full border border-line bg-bg px-3 focus-within:border-accent">
+        <MagnifyingGlassIcon size={15} aria-hidden className="shrink-0 text-subtle" />
         <input
           name="font-search"
           // The list opens to be searched.
@@ -311,6 +311,19 @@ function FontList({
       {/* The chips and the script share a row, so the list keeps its room where the panel is short. */}
       <div className="flex flex-wrap items-center gap-1.5">
         <div role="group" aria-label={t.editor.fonts.categories.label} className="contents">
+          <button
+            type="button"
+            aria-pressed={category === null}
+            data-testid="font-category-all"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => narrow({ category: null })}
+            className={cn(
+              CHIP,
+              'rounded-full border border-line bg-bg px-2.5 text-caption aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:text-accent-text',
+            )}
+          >
+            {t.editor.fonts.categories.all}
+          </button>
           {choices.categories.map((one) => (
             <button
               key={one}
@@ -322,7 +335,7 @@ function FontList({
               onClick={() => narrow({ category: category === one ? null : one })}
               className={cn(
                 CHIP,
-                'px-2.5 aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:text-text',
+                'rounded-full border border-line bg-bg px-2.5 text-caption aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:text-accent-text',
               )}
             >
               {t.editor.fonts.categories[one]}
@@ -387,15 +400,15 @@ function FontList({
           </div>
         </div>
       </div>
-      <div>
+      <div className="mt-auto pt-1">
         <label
           className={cn(
             PANEL_BUTTON,
-            'focus-within:outline-2 focus-within:outline-accent',
+            'h-10 rounded-xl border border-dashed border-line-strong bg-bg text-small font-medium text-text focus-within:outline-2 focus-within:outline-accent hover:bg-hover',
             uploading && 'pointer-events-none opacity-60',
           )}
         >
-          <UploadSimpleIcon size={14} aria-hidden className="shrink-0" />
+          <UploadSimpleIcon size={15} aria-hidden className="shrink-0" />
           <span>{uploading ? t.editor.fonts.uploading : t.editor.fonts.upload}</span>
           <input
             name="font-file"

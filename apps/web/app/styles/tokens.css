@@ -1,61 +1,97 @@
 /*
- * Dazbee's design tokens: Riso Pop colours, glass surfaces, dark by default.
+ * Dazbee's Studio design tokens: ink, crisp stone/charcoal surfaces, cobalt accent, glass overlays.
  * Themes change only these variables, through html[data-theme]: a script in the layout sets it
- * from the person's pick or the system before first paint, and dark is the default. Components use the semantic names, never raw colours.
+ * from the person's pick or the system before first paint. Components use the semantic names, never raw colours.
  * tokens.test.ts checks every text token against the surfaces it sits on at 4.5:1 or more, and text
  * on glass, and on the tints laid on glass, over a white, a black and two bright ads.
  */
-/* Riso Pop: warm ink, bee yellow and cobalt, after risograph print. */
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #15121a;
-  --surface: #1b1621;
-  --raised: #201a27;
-  --hover: #2a2333;
-  --pressed: #342b3f;
-  --line: #382f42;
-  --line-strong: #4e4359;
+  --bg: #0e100f;
+  --surface: #181b19;
+  --raised: #1c201e;
+  --hover: #1d211f;
+  --pressed: #2a302c;
+  --line: #242826;
+  --line-strong: #3a403c;
+  /* Studio sidebar & card surfaces. */
+  --side: #121413;
+  --side-edge: #222624;
+  --cur: #1c201e;
+  /* A card on a page (a project, a section, a settings sheet), and the faint fill of a quiet tile. */
+  --card: #121514;
+  --ghost: #131615;
+  --prompt-bg: #121514;
+  --art-frame: #0e100f;
+  --art-img: #20242e;
+  --sel: #151b33;
+  --hero-top: #141c3d;
+  --hero-bottom: #0e100f;
+  /* The sign-in page's city: the far, middle and near blocks, the sun or moon, a tower's floor lines, the
+   * near buildings and their roofs and doors, the windows (and the lit ones), the poles, the road and its lane. */
+  --city-far: #141b39;
+  --city-mid: #18214a;
+  --city-near: #1d2858;
+  --city-orb: #26357a;
+  --city-floor: #1d2858;
+  --city-block: #1b1e1c;
+  --city-base: #161918;
+  --city-window: #232826;
+  --city-lit: rgb(147 167 255 / 0.32);
+  --city-pole: #2a2f2c;
+  --city-road: #121413;
+  --city-lane: #232826;
+  /* The edge of a screen in the city, round the ad it shows. */
+  --city-screen: #050606;
+  --ruler-bg: rgb(14 16 15 / 0.6);
+  --highlight-cell: rgb(77 107 255 / 0.28);
+  /* A sticky note on the Board: the highlight-cell blue laid solid over the page, and its edge. Solid because the Board's canvas reads it. */
+  /* The Board's six colours: sticky notes solid, sections faint. Solid because the Board's canvas reads them. */
+  --board-yellow: #5b5122;
+  --board-pink: #5c3140;
+  --board-green: #244a31;
+  --board-blue: #24375c;
+  --board-purple: #3b2f5e;
+  --board-grey: #383c3a;
   /* A field: solid on a page; on glass the frost makes it a well (globals.css, surface-frost). */
   --field: var(--surface);
   --field-line: var(--line);
   /* A swatch's hairline ring, 3:1 against dark glass over any ad, so a dark colour shows on it. */
-  --swatch-ring: #ada4b5;
-  --canvas: #100d14;
-  --canvas-dot: #2e2638;
-  --text: #f8f2fb;
-  --text-muted: #bfb2ca;
-  --text-subtle: #a99bb5;
-  --accent: #ffd23f;
-  --accent-text: #ffd23f;
-  --accent-solid: #ffd23f;
-  --accent-solid-hover: #f2c200;
-  --on-accent: #15121a;
-  --accent-soft: rgb(255 210 63 / 0.16);
-  /* A value selected in a number field: the accent, see-through, 3:1 against the field with the
-     text at 4.5:1 on it. */
-  --accent-selected: rgb(255 210 63 / 0.44);
-  /* The same, stronger, on a number input's fill or on glass, so it stays 3:1 against them; its
-     digits in white, as the text colour can't be 4.5:1 on a tint that far from the fill. */
-  --accent-selected-strong: rgb(255 210 63 / 0.85);
-  --text-selected-strong: #15121a;
-  /* The digits on a value selected on glass, which is the glass's yellow. */
-  --text-selected-glass: #15121a;
+  --swatch-ring: #a8b0ab;
+  --canvas: #0b0d0c;
+  --canvas-dot: #1f2321;
+  --text: #ecefed;
+  --text-muted: #8f9792;
+  --text-subtle: #8f9792;
+  --accent: #4d6bff;
+  --accent-text: #93a7ff;
+  /* The deep cobalt of an accent's shadow side: a pressed accent, a guide's end. */
+  --accent-deep: #2b45e0;
+  --accent-solid: #3355ff;
+  --accent-solid-hover: #2b45e0;
+  --on-accent: #ffffff;
+  --accent-soft: rgb(77 107 255 / 0.18);
+  /* A value selected in a number field: cobalt tint, 3:1 against the field with light text at 4.5:1 on it. */
+  --accent-selected: rgb(77 107 255 / 0.82);
+  /* The same, stronger, on a number input's fill or on glass, so it stays 3:1 against them; dark ink digits. */
+  --accent-selected-strong: rgb(147 167 255 / 0.92);
+  --text-selected-strong: #0e100f;
+  /* The digits on a value selected on glass, which is the glass's pale cobalt. */
+  --text-selected-glass: #0e100f;
   /* The digits on a selected value, as a field's own selection draws them. */
   --text-selected: var(--text);
-  --accent-2: #3d6bff;
-  /* What the editor draws over the canvas, apart from the yellow chrome so it reads on yellow
-     designs: the selection, its handles and labels in cobalt with white words on its solid; guides,
-     snap lines and equal gaps in coral, white text on it, so a guide never looks like the selection. */
-  --stage-accent: #5b8cff;
-  --stage-accent-text: #8fb0ff;
-  --stage-accent-solid: #3563f0;
+  --accent-2: #4d6bff;
+  /* What the editor & board draw over the canvas: selection, handles and labels in cobalt; guides in coral. */
+  --stage-accent: #4d6bff;
+  --stage-accent-text: #93a7ff;
+  --stage-accent-solid: #3355ff;
   --on-stage-accent: #ffffff;
-  --stage-accent-soft: rgb(91 140 255 / 0.16);
+  --stage-accent-soft: rgb(77 107 255 / 0.16);
   /* A connector at rest on the canvas, and the ring of the Arrow tool's dots: a quiet grey that still reads on the canvas. */
-  --stage-connector: #6a5e78;
+  --stage-connector: #5f6863;
   --guide: #d63a17;
-  --danger: #ff5a5f;
+  --danger: #ff6b70;
   /* The solid red of a button that confirms a delete, under white words. */
   --danger-solid: #c42020;
   --danger-solid-hover: #a51b1b;
@@ -63,15 +99,24 @@
   --on-danger: #ffffff;
   --success: #3dd68c;
   --warning: #f5b83d;
-  --ring: #ffe27a;
+  --warn-soft: rgb(245 184 61 / 0.14);
+  --warn-line: rgb(245 184 61 / 0.3);
+  --warn-text: #f5c556;
+  --media-scrim: rgb(14 16 15 / 0.74);
+  --media-badge: rgb(14 16 15 / 0.74);
+  --on-media: #ffffff;
+  --media-control: rgb(18 20 19 / 0.85);
+  --media-control-ink: #ecefed;
+  --logo-dark: #161918;
+  --checker-a: #1c201e;
+  --checker-b: #242826;
+  --ring: #93a7ff;
   /* A faint light along a surface's top, then its lift: one step up, a soft shadow close under it. */
   --shadow: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 1px 2px rgb(0 0 0 / 0.4), 0 2px 8px -2px rgb(0 0 0 / 0.35);
-  /* Glass: a dark violet at 73% over what lies behind, the clearest fill on which muted text, a
-     visible step (1.5:1) from text, still reads over a white ad: text at 6.7:1, muted at 4.5:1. A
-     tint rather than a brightness() in the backdrop filter, which would cost a pass on every frame. */
-  --glass: rgb(26 21 32 / 0.73);
+  /* Glass: dark studio charcoal at 73% over what lies behind, so text and muted text stay ≥4.5:1 over white ads. */
+  --glass: rgb(18 20 19 / 0.73);
   /* Muted and faint text on glass. */
-  --glass-muted: #d1c7d8;
+  --glass-muted: #c8d0cb;
   --glass-line: rgb(255 255 255 / 0.1);
   /* Hover and pressed on glass: see-through white over the glass. */
   --glass-hover: rgb(255 255 255 / 0.07);
@@ -79,17 +124,15 @@
   /* The sunken track of a segmented choice or a progress bar on glass, the muted text in it, and the
      chip under the chosen segment. */
   --glass-well: rgb(0 0 0 / 0.25);
-  --glass-well-muted: #d1c7d8;
+  --glass-well-muted: #c8d0cb;
   --glass-chip: rgb(255 255 255 / 0.1);
-  /* Yellow and red text on glass: pale enough to read over a white ad at 4.5:1. */
-  --glass-accent-text: #ffe9a6;
+  /* Cobalt and red text on glass: pale enough to read over a white ad at 4.5:1. */
+  --glass-accent-text: #bdcbff;
   --glass-danger: #ffb8ba;
   /* What a glass dialog lays over the page behind it. */
   --glass-backdrop: rgb(0 0 0 / 0.4);
   --ai-3: #ffd23f;
-  /* Charts: eight series colours in a fixed order, each kept by the thing it stands for, checked as a set
-     for colour-blind readers against the surface; a grey for what falls outside them; hairline gridlines
-     and the baseline; and the red that marks a day as wrong, always beside its icon and word. */
+  /* Charts: eight series colours in a fixed order, checked as a set for colour-blind readers against the surface. */
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
@@ -98,49 +141,82 @@
   --chart-6: #0ca30c;
   --chart-7: #9085e9;
   --chart-8: #e66767;
-  --chart-other: #8a8094;
-  --chart-grid: #2c2534;
-  --chart-axis: #4e4359;
+  --chart-other: #8a928d;
+  --chart-grid: #242826;
+  --chart-axis: #464e49;
   --chart-critical: #e5484d;
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --bg: #fbf7f2;
-  --surface: #ffffff;
+  --bg: #ffffff;
+  --surface: #f2f4f3;
   --raised: #ffffff;
-  --hover: #f3ede6;
-  --pressed: #eae2da;
-  --line: #e7dfe6;
-  --line-strong: #cfc4cf;
+  --hover: #f4f6f5;
+  --pressed: #e8ecea;
+  --line: #e4e7e5;
+  --line-strong: #c3c8c5;
+  --side: #f7f9f8;
+  --side-edge: #e4e7e5;
+  --cur: #ffffff;
+  --card: #ffffff;
+  --ghost: #f7f8f8;
+  --prompt-bg: #ffffff;
+  --art-frame: #ffffff;
+  --art-img: #eef1ef;
+  --sel: #eef1ff;
+  --hero-top: #e2e8ff;
+  --hero-bottom: #ffffff;
+  --city-far: #e3e9ff;
+  --city-mid: #d9e1ff;
+  --city-near: #ccd6ff;
+  --city-orb: #c6d1ff;
+  --city-floor: #d9e1ff;
+  --city-block: #f2f4f3;
+  --city-base: #e9ecea;
+  --city-window: #e1e5e3;
+  --city-lit: transparent;
+  --city-pole: #c3c8c5;
+  --city-road: #ecefed;
+  --city-lane: #ffffff;
+  --city-screen: #1b1e1c;
+  --ruler-bg: rgb(255 255 255 / 0.55);
+  --highlight-cell: #d3dbff;
+  --board-yellow: #ffefa3;
+  --board-pink: #ffd3de;
+  --board-green: #cdefd4;
+  --board-blue: #d2e1ff;
+  --board-purple: #e3d7ff;
+  --board-grey: #e6e9e7;
   --field: var(--surface);
   --field-line: var(--line);
-  --swatch-ring: #cfc4cf;
-  --canvas: #f1ece5;
-  --canvas-dot: #d9d0c8;
-  --text: #1a1420;
-  --text-muted: #574c61;
-  --text-subtle: #6b6075;
-  --accent: #e0a400;
-  --accent-text: #8a5a00;
-  --accent-solid: #ffd23f;
-  --accent-solid-hover: #f5c400;
-  --on-accent: #1a1420;
-  --accent-soft: rgb(255 196 0 / 0.2);
-  --accent-selected: rgb(184 125 0 / 0.95);
-  --accent-selected-strong: rgb(184 125 0 / 1);
-  --text-selected-strong: #1a1420;
-  /* The digits on a value selected on glass, which is the glass's amber. */
+  --swatch-ring: #c3c8c5;
+  --canvas: #f7f9f8;
+  --canvas-dot: #d5dad7;
+  --text: #1b1e1c;
+  --text-muted: #636a66;
+  --text-subtle: #636a66;
+  --accent: #3355ff;
+  --accent-text: #2440e0;
+  --accent-deep: #16247a;
+  --accent-solid: #3355ff;
+  --accent-solid-hover: #2440e0;
+  --on-accent: #ffffff;
+  --accent-soft: rgb(51 85 255 / 0.12);
+  --accent-selected: rgb(88 122 255 / 0.95);
+  --accent-selected-strong: rgb(36 64 224 / 1);
+  --text-selected-strong: #ffffff;
+  /* The digits on a value selected on glass, which is the glass's deep cobalt. */
   --text-selected-glass: #ffffff;
   /* The digits on a selected value, as a field's own selection draws them. */
   --text-selected: var(--text);
-  --accent-2: #2f55e0;
-  --stage-accent: #2f5be0;
-  --stage-accent-text: #2448c4;
-  --stage-accent-solid: #2f5be0;
+  --accent-2: #3355ff;
+  --stage-accent: #3355ff;
+  --stage-accent-text: #2440e0;
+  --stage-accent-solid: #3355ff;
   --on-stage-accent: #ffffff;
-  --stage-accent-soft: rgb(47 91 224 / 0.1);
-  --stage-connector: #b8aec2;
+  --stage-accent-soft: rgb(51 85 255 / 0.12);
+  --stage-connector: #b4bab6;
   --guide: #d63a17;
   --danger: #c42020;
   /* The solid red of a button that confirms a delete, under white words. */
@@ -149,30 +225,39 @@
   --on-danger: #ffffff;
   --success: #0f7246;
   --warning: #8a5a00;
-  --ring: #c98a00;
+  --warn-soft: #fff6df;
+  --warn-line: #f2de9b;
+  --warn-text: #8a5a00;
+  --media-scrim: rgb(27 30 28 / 0.68);
+  --media-badge: rgb(27 30 28 / 0.72);
+  --on-media: #ffffff;
+  --media-control: rgb(255 255 255 / 0.92);
+  --media-control-ink: #1b1e1c;
+  --logo-dark: #1b1e1c;
+  --checker-a: #eef1ef;
+  --checker-b: #ffffff;
+  --ring: #3355ff;
   /* A surface's lift: one step up, a soft shadow close under it. */
-  --shadow: 0 1px 2px rgb(60 30 60 / 0.08), 0 2px 8px -2px rgb(60 30 60 / 0.1);
+  --shadow: 0 1px 2px rgb(27 30 28 / 0.08), 0 2px 8px -2px rgb(27 30 28 / 0.1);
   /* Glass: white at 60% over what lies behind. */
   --glass: rgb(255 255 255 / 0.6);
-  /* Muted and faint text on glass: dark enough to read over a black ad at 4.5:1 (text at 6.3:1), a
-     visible step (1.4:1) from text. */
-  --glass-muted: #362e3e;
+  /* Muted and faint text on glass: dark enough to read over a black ad at 4.5:1. */
+  --glass-muted: #2a302d;
   /* A white edge, as frosted glass catches the light. */
   --glass-line: rgb(255 255 255 / 0.5);
-  /* Hover and pressed on glass: see-through ink over the glass. */
-  --glass-hover: rgb(26 20 32 / 0.05);
-  --glass-pressed: rgb(26 20 32 / 0.08);
+  /* Hover and pressed on glass: see-through Studio ink over the glass. */
+  --glass-hover: rgb(27 30 28 / 0.05);
+  --glass-pressed: rgb(27 30 28 / 0.08);
   /* The sunken track of a segmented choice or a progress bar on glass; the muted text in it, darker
      than on bare glass to read over a black ad; and the chip under the chosen segment. */
-  --glass-well: rgb(26 20 32 / 0.06);
-  --glass-well-muted: #2e2735;
+  --glass-well: rgb(27 30 28 / 0.06);
+  --glass-well-muted: #272c29;
   --glass-chip: rgb(255 255 255 / 0.8);
-  /* Amber and red text on glass: dark enough to read over a black ad at 4.5:1. */
-  --glass-accent-text: #3d2900;
+  /* Cobalt and red text on glass: dark enough to read over a black ad at 4.5:1. */
+  --glass-accent-text: #16247a;
   --glass-danger: #641010;
-  /* What a glass dialog lays over the page behind it: a light dim, so the dialog reads as white glass
-     as a menu does. */
-  --glass-backdrop: rgb(26 20 32 / 0.1);
+  /* What a glass dialog lays over the page behind it. */
+  --glass-backdrop: rgb(27 30 28 / 0.1);
   --ai-3: #ffc21a;
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
@@ -182,37 +267,41 @@
   --chart-6: #008300;
   --chart-7: #6250d6;
   --chart-8: #e34948;
-  --chart-other: #9a90a3;
-  --chart-grid: #efe9ee;
-  --chart-axis: #cfc4cf;
+  --chart-other: #929995;
+  --chart-grid: #ecefed;
+  --chart-axis: #c3c8c5;
   --chart-critical: #d03b3b;
 }
 
 /* The AI gradient, pink → cobalt → yellow; it never touches the canvas. */
 :root {
   --ai-1: #ff48b0;
-  --ai-2: #3d6bff;
+  --ai-2: #3355ff;
   --ai-gradient: linear-gradient(115deg, var(--ai-1), var(--ai-2) 55%, var(--ai-3));
-  --row: 32px;
+  /* The sample ad on the sign-in page keeps its brand's own navy and cream in either theme. */
+  --sample-navy: #1e3a5f;
+  --sample-cream: #f6ebdd;
+  /* How big the app draws the mocks: 1 mock px is this many screen px. The rem is 16 mock px, so
+     Tailwind's spacing scale and every rem size read in mock px (h-11 is the mocks' 44 px). */
+  --density: 0.85;
+  --row: 2rem;
   --radius: 8px;
   --radius-card: 12px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --chrome-fast: 120ms;
-  --chrome: 180ms;
-  /* On a phone, how far up from the stage's bottom what opens above the tab bar rests: the tool tray, a flyout, Pages. */
-  --above-tab-bar: 5rem;
-  /* Off a phone, how far up from the stage's bottom what rests above the tool dock starts: a flyout's
+  --chrome-fast: 160ms;
+  --chrome: 200ms;
+  /* How far up from the stage's bottom what rests above the tool dock starts: a flyout's
      end, and on a tablet the zoom pill and Pages. */
   --above-dock: 4.75rem;
   /* On a tablet, how far up what rests above the zoom pill and Pages starts: the edit panel's sheet, the version bar and a
      flyout's end. Below 1280 px the edit panel's side card also ends there, clear of Pages over the zoom pill. */
   --above-corner: 8.25rem;
-  /* Entrances (menus, cards, toasts): a little longer than chrome, still under 260 ms. */
-  --enter: 220ms;
-  /* The final mock's pop: a slight overshoot as a menu or a toast lands. */
-  --ease-pop: cubic-bezier(0.2, 1.4, 0.4, 1);
-  /* A starred frame's star, by its name on the stage and on its row in Export, in either theme. */
-  --star: #e0a400;
+  /* Entrances (menus, cards, toasts, panels): as long as chrome, never past 200 ms. */
+  --enter: 200ms;
+  /* How a menu, a card or a toast lands: the same ease-out as the chrome, with no overshoot. */
+  --ease-pop: var(--ease-out);
+  /* The sun in an empty state's drawing of a picture, in either theme. */
+  --art-sun: #f2c230;
 }
 
 @theme inline {
@@ -223,15 +312,30 @@
   --color-pressed: var(--pressed);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
+  --color-side: var(--side);
+  --color-side-edge: var(--side-edge);
+  --color-ruler-bg: var(--ruler-bg);
+  --color-cur: var(--cur);
+  --color-card: var(--card);
+  --color-ghost: var(--ghost);
+  --color-hero-top: var(--hero-top);
+  --color-hero-bottom: var(--hero-bottom);
+  --color-prompt-bg: var(--prompt-bg);
+  --color-art-frame: var(--art-frame);
+  --color-art-img: var(--art-img);
+  --color-hlc: var(--highlight-cell);
+  --color-sel: var(--sel);
   --color-field: var(--field);
   --color-field-line: var(--field-line);
   --color-swatch-ring: var(--swatch-ring);
   --color-canvas: var(--canvas);
+  --color-canvas-dot: var(--canvas-dot);
   --color-text: var(--text);
   --color-muted: var(--text-muted);
   --color-subtle: var(--text-subtle);
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
+  --color-accent-deep: var(--accent-deep);
   --color-accent-solid: var(--accent-solid);
   --color-accent-solid-hover: var(--accent-solid-hover);
   --color-on-accent: var(--on-accent);
@@ -241,19 +345,29 @@
   --color-text-selected-strong: var(--text-selected-strong);
   --color-text-selected: var(--text-selected);
   --color-accent-2: var(--accent-2);
-  --color-star: var(--star);
+  --color-art-sun: var(--art-sun);
+  --color-city-screen: var(--city-screen);
   --color-danger: var(--danger);
   --color-danger-solid: var(--danger-solid);
   --color-danger-solid-hover: var(--danger-solid-hover);
   --color-on-danger: var(--on-danger);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-warn-text: var(--warn-text);
+  --color-media-scrim: var(--media-scrim);
+  --color-media-badge: var(--media-badge);
+  --color-on-media: var(--on-media);
+  --color-media-control: var(--media-control);
+  --color-media-control-ink: var(--media-control-ink);
+  --color-logo-dark: var(--logo-dark);
   --color-ring: var(--ring);
   --color-well: var(--glass-well);
   --color-chip: var(--glass-chip);
-  --font-sans: var(--font-geist), var(--font-noto-arabic), system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-geist), var(--font-noto-arabic), system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-instrument-sans), var(--font-noto-arabic), system-ui, sans-serif;
+  --font-display: var(--font-instrument-sans), var(--font-noto-arabic), system-ui, sans-serif;
+  --font-mono: var(--font-dm-mono), ui-monospace, monospace;
   --radius-row: var(--radius);
   --radius-card: var(--radius-card);
   --shadow-panel: var(--shadow);
@@ -261,26 +375,30 @@
 
 /*
  * The app's text sizes, each by name (`text-label`, `text-title`), so a size changes here for every
- * place that uses it. A size with no line height keeps the line height of the text around it. Title
+ * place that uses it. Each is in rem, the mocks' px over 16, so it follows the density. A size with no line height keeps the line height of the text around it. Title
  * and Display grow on wider screens.
  */
 @theme static {
-  --text-micro: 11px;
-  --text-tiny: 12px;
+  --text-micro: 0.6875rem;
+  --text-tiny: 0.75rem;
   --text-tiny--line-height: 1.3333;
-  --text-caption: 12px;
-  --text-label: 12px;
-  --text-small: 13px;
-  --text-body: 15px;
-  --text-card: 15px;
-  --text-lead: 17px;
-  --text-heading: 22px;
+  --text-caption: 0.75rem;
+  --text-label: 0.75rem;
+  --text-small: 0.78125rem;
+  --text-body: 0.875rem;
+  --text-lead: 1.0625rem;
+  --text-heading: 1.375rem;
   --text-heading--line-height: 1.3333;
-  --text-heading-lg: 24px;
-  --text-title: 28px;
+  --text-heading-lg: 1.5rem;
+  --text-title: 1.75rem;
   --text-title--line-height: 1.2;
-  --text-display: 34px;
+  --text-display: 2.125rem;
   --text-display--line-height: 1.2;
+  /* Control labels: a large button's, a button's, a quiet button's and a small chip's. */
+  --text-ctl-lg: 1rem;
+  --text-ctl: 0.9375rem;
+  --text-ctl-sm: 0.8125rem;
+  --text-ctl-xs: 0.75rem;
   /* Bold reads as semibold and extrabold as bold, so headings stay firm without shouting. */
   --font-weight-bold: 600;
   --font-weight-extrabold: 700;
@@ -288,7 +406,7 @@
 
 @media (width >= 48rem) {
   :root {
-    --text-title: 32px;
-    --text-display: 44px;
+    --text-title: 2rem;
+    --text-display: 2.75rem;
   }
 }

@@ -1,9 +1,9 @@
 'use client'
 
-// Where the top edge of a phone's open sheet is, so what sits at the bottom of the stage can stand
-// above it: a notice, the small menu. Each sheet publishes its own while it shows (`useSheet`), an
-// edit panel's and a menu's alike, and the top is the highest of them. While a colour is picked from
-// the stage the sheets are hidden, still laid out (`hideSheets`): a notice stands as if none were open.
+// Where the top edge of the open sheet is, the edit panel's or a card's in its place at the bottom of
+// a stage narrower than EDIT_SHEET_WIDTH, so what sits at the bottom of the stage can stand above it:
+// a notice, the small menu. Each sheet publishes its own while it shows (`useSheet`), and the top is
+// the highest of them.
 import { type RefCallback, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 
 /** Each sheet that shows, by its element, and its top edge in the window's pixels. */
@@ -11,9 +11,6 @@ const tops = new Map<HTMLElement, number>()
 const listeners = new Set<() => void>()
 /** The highest top edge of the sheets that show, in the window's pixels; null while none shows. */
 let top: number | null = null
-/** Whether the sheets are hidden, kept on the page, and the listeners told when that changes. */
-let hidden = false
-const hiddenListeners = new Set<() => void>()
 
 /** The top edge of the open sheet, in the window's pixels; null while none shows. Read once. */
 export const sheetTop = () => top
@@ -29,7 +26,7 @@ export function useSheetTop() {
 }
 
 /**
- * Publishes the top edge of a phone's sheet while `on` says it is one: the returned ref goes on the
+ * Publishes the top edge of a sheet while `on` says it is one: the returned ref goes on the
  * sheet's element. It is measured as the sheet shows, as it grows or shrinks, as the window changes,
  * and once its entrance has ended.
  */
@@ -51,29 +48,6 @@ export function useSheet(on: boolean): RefCallback<HTMLElement> {
     }
   }, [on, element])
   return setElement
-}
-
-/** Whether the sheets are hidden while a colour is picked from the stage under them. Read once. */
-export const sheetsHidden = () => hidden
-
-/** Whether the sheets are hidden while a colour is picked, re-rendering the caller as it changes. */
-export function useSheetsHidden() {
-  return useSyncExternalStore(subscribeHidden, sheetsHidden, () => false)
-}
-
-/** Hides the sheets, or shows them again, telling those that place themselves round them. */
-export function hideSheets(on: boolean) {
-  if (on === hidden) return
-  hidden = on
-  for (const listener of hiddenListeners) listener()
-}
-
-/** Hears each time the sheets are hidden or shown again, until the function it returns is called. */
-function subscribeHidden(listener: () => void) {
-  hiddenListeners.add(listener)
-  return () => {
-    hiddenListeners.delete(listener)
-  }
 }
 
 /** Hears each change of the top edge, until the function it returns is called. */

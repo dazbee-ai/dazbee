@@ -82,8 +82,8 @@ export const BrandFacts = z.object({
 })
 export type BrandFacts = z.infer<typeof BrandFacts>
 
-/** What every flow job is given: the brand its pictures become assets of, and the design it fills. */
-const FlowJob = z.object({ brandId: Id, designId: Id })
+/** What every flow job is given: the brand its pictures become assets of, and the design or board it fills. */
+const FlowJob = z.object({ brandId: Id, designId: Id.optional(), boardId: Id.optional() })
 
 /**
  * A round: the brief (its words, its pictures, an optional reference ad, one size and a mode), the brand's
@@ -127,6 +127,7 @@ export const RefineInput = FlowJob.extend({
   message: z.string().trim().min(1).max(4000),
   marksKey: PictureKey.optional(),
   size: AiSize,
+  mode: AiMode.optional(),
 })
 export type RefineInput = z.infer<typeof RefineInput>
 
@@ -143,8 +144,14 @@ export type ResizeInput = z.infer<typeof ResizeInput>
  * Layering: the picture of each frame to make editable, one per size, each planned from its own picture and split
  * at 512 or 1024 px.
  */
+/** The id a tab makes for itself, which holds a layering finish's lease. */
+export const FinishHolderId = z.string().regex(/^[\w-]{8,64}$/)
+
 export const LayeringInput = FlowJob.extend({
+  designId: Id,
   briefId: Id.optional(),
+  /** The tab that asked for the layering: it alone may hold the finish's lease before the layers are made. */
+  requester: FinishHolderId.optional(),
   frames: z
     .array(z.object({ frameId: Id, pictureKey: PictureKey }))
     .min(1)
@@ -152,19 +159,6 @@ export const LayeringInput = FlowJob.extend({
   size: LayerSplitSize,
 })
 export type LayeringInput = z.infer<typeof LayeringInput>
-
-/** The ratios an AI image is made at. */
-export const IMAGE_RATIOS = ['square', 'wide', 'tall'] as const
-
-export const ImageRatio = z.enum(IMAGE_RATIOS)
-export type ImageRatio = z.infer<typeof ImageRatio>
-
-/** What a person writes to have an image made: 1 to 2,000 characters. */
-export const ImageWords = z.string().trim().min(1).max(2000)
-
-/** Make an image: one picture for the brand from the person's words, at a ratio, on no design. */
-export const ImageInput = z.object({ brandId: Id, words: ImageWords, ratio: ImageRatio })
-export type ImageInput = z.infer<typeof ImageInput>
 
 /** Each AI feature's input contract. */
 export const AI_FEATURE_INPUTS = {
@@ -174,7 +168,6 @@ export const AI_FEATURE_INPUTS = {
   refine: RefineInput,
   resize: ResizeInput,
   layering: LayeringInput,
-  image: ImageInput,
 } satisfies Record<AiFeature, z.ZodType>
 
 /** A job of each AI feature with its input. */

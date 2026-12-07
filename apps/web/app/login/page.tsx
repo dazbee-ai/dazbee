@@ -6,17 +6,16 @@
 // waiting list, with Cloudflare Turnstile's check when TURNSTILE_SITE_KEY is set. Right after a person deletes
 // their account, it says the account is deleted. Sent from the Connect an agent page, Sign in carries that page
 // on, and sign-in comes back to it.
-import { buttonStyles } from '@/components/ui/button.tsx'
+import { Button } from '@/components/ui/button.tsx'
 import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
-import { CheckIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
-import { cn } from '@/lib/cn.ts'
+import { CheckIcon, WarningTriangleIcon } from '@/components/ui/icons.tsx'
 import type { Messages } from '@/lib/i18n/en.ts'
 import { getMessages } from '@/lib/i18n/server.ts'
 import { pageAfterSignIn } from '@/lib/server/sign-in.ts'
 
 import { start } from './actions.ts'
-import { AdFan } from './ad-fan.tsx'
 import { RequestAccess } from './request-access.tsx'
+import { SignInCity } from './sign-in-city.tsx'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,7 +24,12 @@ export async function generateMetadata() {
   return { title: (await getMessages()).signIn.title, referrer: 'no-referrer' as const }
 }
 
-// Sign-in has the form on the start half and fanned-out ads on the end half. Phones show the form alone.
+/** A line under Sign in: the news, or why sign-in did not work, in a grey bordered line. */
+const NOTICE =
+  'flex max-w-90 items-center gap-2 rounded-xl border border-line-strong px-3.5 py-2.5 text-[0.8125rem] text-text'
+
+// Sign-in has the form on the start half and the city with the ad on its screens on the end half. Below 48rem the
+// form shows alone.
 export default async function LoginPage({
   searchParams,
 }: {
@@ -53,59 +57,55 @@ export default async function LoginPage({
   ) : query.invite === 'unusable' ? (
     t.signIn.inviteUnusable
   ) : null
+  const [aiBefore = '', aiAfter = ''] = t.signIn.headlineEnd.split('{ai}')
   return (
-    <main data-theme="dark" className="relative isolate grid min-h-dvh overflow-hidden bg-bg text-text md:grid-cols-2">
-      <aside aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        <AdFan sample={t.signIn.sample} />
-      </aside>
-      <section className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-[7vw]">
-        <form action={start} className="flex w-full max-w-[37rem] flex-col gap-[clamp(1rem,1.2vw,1.375rem)]">
-          <DazbeeMark size={46} />
-          <h1 className="font-display text-[clamp(2.5rem,3vw,3.5rem)] leading-[1.05] font-extrabold tracking-[-0.02em] text-balance">
-            {t.signIn.headline} <br />
-            {t.signIn.headlineEnd}
+    <main className="relative isolate grid min-h-dvh overflow-hidden bg-bg text-text md:grid-cols-2">
+      <section className="studio-board-bg flex flex-col justify-center px-12 py-12 lg:px-24">
+        <form action={start} className="flex w-full max-w-115 flex-col gap-5.5">
+          <div className="flex items-center gap-2.5">
+            <DazbeeMark className="h-6.75 w-6.5" />
+            <span className="text-[1.375rem] font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
+          </div>
+          <h1
+            className="text-[3rem] leading-[1.05] font-medium tracking-[-0.035em] text-balance"
+            style={{ fontStretch: '96%' }}
+          >
+            {t.signIn.headline}
+            <br />
+            {aiBefore}
+            <span className="text-accent-text">{t.signIn.headlineAi}</span>
+            {aiAfter}
           </h1>
-          {news && (
-            <p
-              role="status"
-              data-testid="sign-in-news"
-              className="flex items-center gap-2 rounded-[10px] border border-line bg-raised px-3 py-2.5 text-label text-text"
-            >
-              <CheckIcon aria-hidden size={18} weight="bold" className="shrink-0 text-success" />
-              <span className="min-w-0">{news}</span>
-            </p>
-          )}
-          {notice && (
-            <p
-              role="alert"
-              data-testid="sign-in-notice"
-              className="flex items-center gap-2 rounded-[10px] border border-danger/30 bg-danger/10 px-3 py-2.5 text-label text-danger"
-            >
-              <WarningCircleIcon aria-hidden size={18} weight="bold" className="shrink-0" />
-              <span className="min-w-0">{notice}</span>
-            </p>
-          )}
+          <p className="text-[1rem] leading-normal text-muted">{t.signIn.lead}</p>
           {typeof query.invitation_token === 'string' && (
             <input type="hidden" name="invitation_token" value={query.invitation_token} />
           )}
           {next && <input type="hidden" name="next" value={next} />}
-          <button
-            type="submit"
-            data-testid="sign-in"
-            className={cn(
-              buttonStyles({ variant: 'primary', size: 'lg' }),
-              'mt-1 h-11 w-full max-w-[22rem] rounded-[10px] text-card font-bold',
-            )}
-          >
+          <Button type="submit" variant="primary" size="xl" data-testid="sign-in" className="w-full max-w-90">
             {t.signIn.signIn}
-          </button>
+          </Button>
+          {news && (
+            <p role="status" data-testid="sign-in-news" className={NOTICE}>
+              <CheckIcon aria-hidden size={16} className="shrink-0 text-success" />
+              <span className="min-w-0">{news}</span>
+            </p>
+          )}
+          {notice && (
+            <p role="alert" data-testid="sign-in-notice" className={NOTICE}>
+              <WarningTriangleIcon aria-hidden size={16} className="shrink-0" />
+              <span className="min-w-0">{notice}</span>
+            </p>
+          )}
         </form>
         {query.error === 'early-access' && (
-          <div className="mt-4">
+          <div className="mt-4 max-w-115">
             <RequestAccess turnstileSiteKey={process.env.TURNSTILE_SITE_KEY?.trim() ?? ''} />
           </div>
         )}
       </section>
+      <aside aria-hidden className="hidden border-s border-side-edge md:block">
+        <SignInCity sample={t.signIn.sample} />
+      </aside>
     </main>
   )
 }

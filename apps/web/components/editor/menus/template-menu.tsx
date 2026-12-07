@@ -9,17 +9,21 @@ import { useState } from 'react'
 import type { Editor } from '@dazbee/editor'
 import { type TemplateScope, TemplateSummary } from '@dazbee/schema'
 
+import { ICON_BUTTON } from '@/components/editor/styles.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { LIT_ROW } from '@/components/ui/looks.ts'
+import { XIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, POPOVER, TOUCH_FIELD } from '@/components/ui/looks.ts'
+import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
 import { brandPath, readJson } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
-const LABEL = 'text-tiny font-semibold tracking-wide text-muted'
-const CHOICE = `flex min-h-8 cursor-pointer items-center gap-2 rounded-row px-2 text-small ${LIT_ROW}`
+const SCOPES: readonly TemplateScope[] = ['brand', 'workspace']
+const GROUP = 'grid grid-cols-2 gap-0.5 rounded-[0.625rem] bg-surface p-0.75'
+const GROUP_ITEM = `h-7.5 ${TOUCH_FIELD} min-w-0 cursor-pointer truncate rounded-[0.4375rem] border border-transparent px-2 text-label font-medium text-muted transition-colors duration-[var(--chrome-fast)] hover:text-text aria-checked:border-line aria-checked:bg-card aria-checked:font-semibold aria-checked:text-text ${FOCUS_RING}`
 
-/** The Save as template form (#54), opened from the Share menu. */
+/** The Save as template form, opened from the Share menu. */
 export function TemplateForm({
   id,
   editor,
@@ -29,6 +33,7 @@ export function TemplateForm({
   designName,
   everyBrand,
   forEveryBrand,
+  onClose,
 }: {
   id: string
   editor: Editor
@@ -39,6 +44,7 @@ export function TemplateForm({
   everyBrand: string
   /** Whether it offers every brand; else it saves for this brand alone. */
   forEveryBrand: boolean
+  onClose?: () => void
 }) {
   const t = useMessages()
   const [name, setName] = useState(designName)
@@ -68,10 +74,29 @@ export function TemplateForm({
     <div
       id={id}
       role="dialog"
-      aria-label={t.editor.templates.title}
+      aria-labelledby={`${id}-title`}
       data-testid="template"
-      className="modal-in absolute end-0 top-full z-30 mt-2 flex w-72 flex-col gap-3 rounded-card surface-frost p-3"
+      className={cn(
+        POPOVER,
+        'absolute end-0 top-full z-30 mt-2 flex w-[21.25rem] max-w-[calc(100vw-2rem)] flex-col gap-3 p-4',
+      )}
     >
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={`${id}-title`} className="font-display text-[1rem] font-semibold tracking-tight">
+          {t.editor.templates.title}
+        </h2>
+        {onClose && (
+          <button
+            type="button"
+            data-close
+            aria-label={t.editor.closePanel}
+            onClick={onClose}
+            className={cn(ICON_BUTTON, 'rounded-full')}
+          >
+            <XIcon size={15} aria-hidden />
+          </button>
+        )}
+      </div>
       {saved ? (
         <>
           <p role="status" className="text-small">
@@ -92,36 +117,47 @@ export function TemplateForm({
             void save()
           }}
         >
-          <label className="flex flex-col gap-1.5">
-            <span className={LABEL}>{t.editor.templates.name}</span>
-            <input
-              name="template-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              maxLength={120}
-              required
-              className="h-8 rounded-row border border-line bg-raised px-2 text-small focus:border-accent focus:outline-none"
-            />
-          </label>
+          <input
+            name="template-name"
+            aria-label={t.editor.templates.name}
+            placeholder={t.editor.templates.name}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => event.stopPropagation()}
+            maxLength={120}
+            required
+            className={cn(
+              'h-9 w-full rounded-[0.625rem] border border-line bg-bg px-3 text-body text-text outline-none placeholder:text-subtle focus:border-accent focus-visible:outline-none!',
+              TOUCH_FIELD,
+            )}
+          />
           {forEveryBrand && (
-            <fieldset className="flex flex-col">
-              <legend className={cn(LABEL, 'mb-1.5')}>{t.editor.templates.for}</legend>
-              <label className={CHOICE}>
-                <input type="radio" name="scope" checked={scope === 'brand'} onChange={() => setScope('brand')} />
-                {format(t.editor.templates.onlyBrand, { brand: brandName })}
-              </label>
-              <label className={CHOICE}>
-                <input
-                  type="radio"
-                  name="scope"
-                  checked={scope === 'workspace'}
-                  onChange={() => setScope('workspace')}
-                />
-                {everyBrand}
-              </label>
-            </fieldset>
+            <div className="flex flex-col gap-2">
+              <span className="text-tiny text-muted">{t.editor.templates.for}</span>
+              <RadioGroup
+                label={t.editor.templates.for}
+                options={SCOPES}
+                value={scope}
+                onPick={setScope}
+                className={GROUP}
+              >
+                <Radio value="brand" data-scope="brand" className={GROUP_ITEM}>
+                  {format(t.editor.templates.onlyBrand, { brand: brandName })}
+                </Radio>
+                <Radio value="workspace" data-scope="workspace" className={GROUP_ITEM}>
+                  {everyBrand}
+                </Radio>
+              </RadioGroup>
+            </div>
           )}
-          <Button type="submit" variant="primary" disabled={saving || !name.trim()} data-testid="template-save">
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={saving || !name.trim()}
+            data-testid="template-save"
+            className={cn('mt-1 w-full', TOUCH_FIELD)}
+          >
             {saving ? t.editor.templates.saving : t.editor.templates.save}
           </Button>
           {error && (

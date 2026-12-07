@@ -1,0 +1,77 @@
+// The project page's mini view of its board: the board's first page as boxes in world units, measured
+// from the page's top-left corner, so the page can draw it at any scale. Sections are their boxes
+// with their titles, pictures their pictures, and sticky notes plain boxes.
+import { boardWorldBounds, itemsOnPage, sectionBoxes } from '@dazbee/editor/board-layout'
+import { type BoardContent, defaultBoardPageId } from '@dazbee/schema'
+
+export interface MiniBox {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface MiniSection extends MiniBox {
+  title: string
+}
+
+/** A picture on the Board; an AI picture still being drawn has none yet. */
+export interface MiniPicture extends MiniBox {
+  assetId: string | null
+}
+
+export interface BoardMiniView {
+  width: number
+  height: number
+  sections: MiniSection[]
+  pictures: MiniPicture[]
+  notes: MiniBox[]
+}
+
+/** The most pictures the mini view draws, so a big board stays a light page. */
+export const MINI_VIEW_MOST_PICTURES = 48
+/** The most sticky notes the mini view draws. */
+export const MINI_VIEW_MOST_NOTES = 24
+/** The largest scale the mini view draws a board at, so a board of one section stays a map, its pictures near the size the mock draws them. */
+export const MINI_VIEW_MOST_SCALE = 0.25
+
+/** The mini view of `content`'s first page, or null when that page holds nothing to draw. */
+export function boardMiniView(content: BoardContent): BoardMiniView | null {
+  const page = itemsOnPage(content, defaultBoardPageId(content))
+  if (page.sections.length + page.pictures.length + page.notes.length === 0) return null
+  const boxes = sectionBoxes(page)
+  const bounds = boardWorldBounds(page, boxes)
+  const at = (id: string, rect: { x: number; y: number; width: number; height: number }): MiniBox => ({
+    id,
+    x: rect.x - bounds.x,
+    y: rect.y - bounds.y,
+    width: rect.width,
+    height: rect.height,
+  })
+  const pictures: MiniPicture[] = page.pictures
+    .slice(0, MINI_VIEW_MOST_PICTURES)
+    .map(([id, picture]) => ({ ...at(id, picture), assetId: picture.assetId ?? null }))
+  return {
+    width: bounds.width,
+    height: bounds.height,
+    sections: boxes.map((box) => ({ ...at(box.id, box.rect), title: box.section.title })),
+    pictures,
+    notes: page.notes.slice(0, MINI_VIEW_MOST_NOTES).map(([id, note]) => at(id, note)),
+  }
+}
+
+/**
+ * The scale that fits `view` into a box `width` by `height` px, `inset` px in from each edge and
+ * `top` px more at the top for the first section's title, never past MINI_VIEW_MOST_SCALE.
+ */
+export function miniViewScale(
+  view: Pick<BoardMiniView, 'width' | 'height'>,
+  width: number,
+  height: number,
+  inset: number,
+  top: number,
+): number {
+  const room = Math.min((width - inset * 2) / view.width, (height - inset * 2 - top) / view.height)
+  return Math.max(0, Math.min(MINI_VIEW_MOST_SCALE, room))
+}

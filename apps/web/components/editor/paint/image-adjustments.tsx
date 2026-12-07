@@ -1,16 +1,14 @@
 'use client'
 
-// An image fill's filters, and its adjustments with how much of it shows: a photo's in the Image
-// tab, and a text image fill's in the paint editor. Each change is one undo step.
+// An image fill's filters and adjustments: used inside the Image section's collapsible drawer and
+// inside the paint editor for text image fills. Flat borders and calm tonal selection throughout.
 import type { Editor } from '@dazbee/editor'
 import { type ImageAdjust, ImageFilter, type ImagePaint } from '@dazbee/schema'
 
-import { PanelPart } from '@/components/editor/edit-panel/fields.tsx'
-import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
+import { clamp } from '@/components/editor/edit-panel/number-field.tsx'
+import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
 import type { P } from '@/components/editor/edit-panel/target.ts'
-import { TOUCH_GAP } from '@/components/ui/looks.ts'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
-import { cn } from '@/lib/cn.ts'
 import { tidy } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
@@ -34,31 +32,32 @@ const FILTER_LOOK: Record<ImageFilter, string> = {
 }
 
 /**
- * An image fill's filters, each as the image's thumbnail `picture` with it, then its adjustments
- * and how much of it shows, each part under its heading.
+ * An image fill's filters and adjustment sliders, rendered cleanly without nested section padding.
  */
 export function ImageAdjustments({
   picture,
   editor,
   p,
   paint,
+  showOpacity = true,
   onChange,
 }: {
   picture: string
   editor: Editor
   p: P
   paint: Adjustable
+  showOpacity?: boolean
   onChange: ChangeImage
 }) {
   return (
-    <>
+    <div className="flex flex-col gap-3">
       <FilterTiles picture={picture} p={p} paint={paint} onChange={onChange} />
-      <AdjustFields editor={editor} p={p} paint={paint} onChange={onChange} />
-    </>
+      <AdjustFields editor={editor} p={p} paint={paint} showOpacity={showOpacity} onChange={onChange} />
+    </div>
   )
 }
 
-/** The filters, under their heading, each as the image's thumbnail `picture` with it. */
+/** The filters, each as the image's thumbnail with a crisp flat active border. */
 function FilterTiles({
   picture,
   p,
@@ -73,7 +72,8 @@ function FilterTiles({
   const title = useMessages().editor.bar.filters
   const filter = paint.filter ?? 'none'
   return (
-    <PanelPart id="look-card" title={title}>
+    <div data-testid="look-card" className="flex flex-col gap-1.5">
+      <span className="text-micro font-medium text-muted">{title}</span>
       <RadioGroup
         label={p.filter}
         options={ImageFilter.options}
@@ -85,9 +85,9 @@ function FilterTiles({
           <Radio
             key={name}
             value={name}
-            className="group flex min-w-0 cursor-pointer flex-col items-center gap-1 text-micro text-muted aria-checked:text-text"
+            className="group flex min-w-0 cursor-pointer flex-col items-center gap-1 rounded-lg p-0.5 text-micro text-muted transition-colors aria-checked:bg-accent-soft aria-checked:text-accent-text"
           >
-            <span className="block aspect-square w-full overflow-hidden rounded-[8px] border border-line group-aria-checked:shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--accent)]">
+            <span className="block aspect-square w-full overflow-hidden rounded-md border border-line group-aria-checked:border-accent">
               <img
                 src={picture}
                 alt=""
@@ -101,23 +101,24 @@ function FilterTiles({
           </Radio>
         ))}
       </RadioGroup>
-    </PanelPart>
+    </div>
   )
 }
 
 /**
- * The image's adjustments as slider fields, one to a row, each filling from 0 either way: its light,
- * contrast, saturation, warmth and tint; then how much of the image shows.
+ * The image's adjustments as centered slider fields.
  */
 function AdjustFields({
   editor,
   p,
   paint,
+  showOpacity,
   onChange,
 }: {
   editor: Editor
   p: P
   paint: Adjustable
+  showOpacity: boolean
   onChange: ChangeImage
 }) {
   const setAdjust = (key: keyof ImageAdjust, to: (n: number) => number) =>
@@ -126,34 +127,38 @@ function AdjustFields({
       return { adjust: { ...adjust, [key]: Math.round(clamp(to(adjust[key]), -100, 100)) } }
     })
   return (
-    <PanelPart id="adjust-card" title={p.adjustTitle}>
-      <div className={cn('grid gap-1.5', TOUCH_GAP)}>
-        {ADJUSTMENTS.map((key) => (
-          <NumberField
-            key={key}
-            label={p.adjust[key]}
-            name={p.adjust[key]}
-            value={paint.adjust?.[key] ?? 0}
-            min={-100}
-            max={100}
-            editor={editor}
-            onSet={(v) => setAdjust(key, () => v)}
-            onEach={(change) => setAdjust(key, change)}
-          />
-        ))}
-        <NumberField
+    <div data-testid="adjust-card" className="flex flex-col gap-1.5">
+      <span className="text-micro font-medium text-muted">{p.adjustTitle}</span>
+      {ADJUSTMENTS.map((key) => (
+        <SliderField
+          key={key}
+          label={p.adjust[key]}
+          name={p.adjust[key]}
+          value={paint.adjust?.[key] ?? 0}
+          min={-100}
+          max={100}
+          centered
+          plainValue
+          editor={editor}
+          onSet={(v) => setAdjust(key, () => v)}
+          onEach={(change) => setAdjust(key, change)}
+        />
+      ))}
+      {showOpacity && (
+        <SliderField
           label={p.imageOpacity}
-          unit="%"
           name={p.imageOpacity}
           value={paint.opacity}
           scale={100}
           min={0}
           max={1}
+          unit="%"
+          plainValue
           editor={editor}
           onSet={(v) => onChange(() => ({ opacity: tidy(v) }))}
           onEach={(change) => onChange((now) => ({ opacity: tidy(clamp(change(now.opacity), 0, 1)) }))}
         />
-      </div>
-    </PanelPart>
+      )}
+    </div>
   )
 }

@@ -5,7 +5,7 @@
 // brings the field clear of a panel's faded edge. In an input being typed in, a press beside the
 // digits (on the label, the unit or the room between) puts the caret at the end of the value, and a
 // press on the digits places it where it lands; a tap does too, as a finger can't aim between
-// digits and a phone's browser moves a tap beside them onto them. On an input
+// digits and a touch screen's browser moves a tap beside them onto them. On an input
 // that scrubs, a press that moves sideways scrubs the value (lib/editor/scrub.ts), one undo step for
 // the whole drag when given the editor. The digits are an input as wide as what it shows, so a press
 // beside them lands on the knob around it.
@@ -182,7 +182,7 @@ export function useNumberInput({
     onPointerUp: () => release(true),
     onPointerCancel: () => release(false),
     onLostPointerCapture: () => release(false),
-    // A click listener of its own marks the knob as taking taps, so a phone's browser keeps a tap on
+    // A click listener of its own marks the knob as taking taps, so a touch screen's browser keeps a tap on
     // it there rather than moving it onto a control nearby, as it does a tap on a bare box.
     onClick: () => undefined,
   }
@@ -227,7 +227,7 @@ export function NumberInput({
 }) {
   return (
     <span className="relative inline-grid min-w-0 grid-cols-[minmax(0,auto)] overflow-hidden [&>*]:[grid-area:1/1]">
-      <span aria-hidden className={cn(NUMBER_TEXT, 'invisible whitespace-pre pe-[2px]')}>
+      <span aria-hidden className={cn(NUMBER_TEXT, 'invisible whitespace-pre pe-0.5')}>
         {text || hint || ' '}
       </span>
       <input
@@ -250,7 +250,7 @@ export function NumberInput({
           NUMBER_TEXT,
           strong ? NUMBER_SELECTED_STRONG : NUMBER_SELECTED,
           // No width of its own, so the hidden copy alone sizes the column it fills.
-          'w-0 min-w-full cursor-[inherit] bg-transparent pe-[2px] text-end outline-none focus-visible:outline-none! placeholder:text-subtle focus:cursor-text',
+          'w-0 min-w-full cursor-[inherit] bg-transparent pe-0.5 text-end outline-none focus-visible:outline-none! placeholder:text-subtle focus:cursor-text',
           entry.typing && 'select-text',
           className,
         )}

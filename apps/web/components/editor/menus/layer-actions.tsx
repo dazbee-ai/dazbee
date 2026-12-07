@@ -12,6 +12,8 @@
 // would move what it holds. How the layers sit (order, line up, the turn, text direction) is in
 // the edit panel's Arrange and the text's Align.
 
+import type { ReactNode } from 'react'
+
 import {
   type Editor,
   matchable,
@@ -27,10 +29,30 @@ import { useTarget } from '@/components/editor/edit-panel/target.ts'
 import { useSelectionState } from '@/components/editor/editor-hooks.ts'
 import { refusalWords } from '@/components/editor/refusal-words.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ClipboardIcon,
+  CopyIcon,
+  EyedropperIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  FilesIcon,
+  FrameCornersIcon,
+  ImageIcon,
+  IntersectSquareIcon,
+  LockSimpleIcon,
+  LockSimpleOpenIcon,
+  PaintBucketIcon,
+  SelectionAllIcon,
+  SquaresFourIcon,
+  TrashIcon,
+} from '@/components/ui/icons.tsx'
+import { MENU_KEY } from '@/components/ui/looks.ts'
 import { MenuDivider, MenuItem, MenuSub } from '@/components/ui/menu.tsx'
-import { keyOf } from '@/lib/editor/shortcut-keys.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
+import { keyOf } from '@/lib/shortcut-keys.ts'
 
 /** Why an item has nothing to do: the reason the linked-copy items give, by its message. */
 type Why = keyof Messages['editor']['bar']['linked']['why']
@@ -49,10 +71,24 @@ export const wrapWhy = (state: WrapState, messages: Messages['editor']) => {
   return why && refusalWords(why, messages)
 }
 
+/** Leading 15 px icon column so rows with and without icons stay aligned. */
+function MenuRowBody({ icon, label, keys }: { icon?: ReactNode; label: string; keys?: string }) {
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 items-center gap-2.5">
+        <span aria-hidden className="grid size-[15px] shrink-0 place-items-center text-muted">
+          {icon}
+        </span>
+        <span className="truncate">{label}</span>
+      </span>
+      {keys && <kbd className={MENU_KEY}>{keys}</kbd>}
+    </>
+  )
+}
+
 /**
- * The layers' own actions in short groups with only what applies. Copy fires the same copy event as
- * the keyboard's, so the clipboard and the copy kept for Paste both change; Paste places the layers
- * last copied in Dazbee.
+ * The layers' own actions in Studio groups with dividers, icons, shortcuts, and greyed unavailable
+ * rows. Every row runs the same editor action as its shortcut.
  */
 export function LayerActions({ editor, ids, onDone }: { editor: Editor; ids: string[]; onDone: () => void }) {
   const t = useMessages()
@@ -63,7 +99,7 @@ export function LayerActions({ editor, ids, onDone }: { editor: Editor; ids: str
   const ungroup = useSelectionState(editor, ids, 'ungroupState')
   const mask = useSelectionState(editor, ids, 'maskState')
   const wrap = useSelectionState(editor, ids, 'wrapState')
-  // A tab that may only view keeps the actions that only look or copy (`viewAction`, C35).
+  // A tab that may only view keeps the actions that only look or copy.
   const viewOnly = useViewOnly()
   if (!selected) return null
   const { target, design } = selected
@@ -73,17 +109,21 @@ export function LayerActions({ editor, ids, onDone }: { editor: Editor; ids: str
     onDone()
   }
   const shows = (action: StageAction) => !viewOnly || viewAction(action)
-  const row = (action: StageAction, label: string) =>
-    shows(action) && (
-      <MenuItem key={action} action={action} label={label} keys={keyOf(action, on)} onSelect={() => run(action)} />
-    )
   const linked = editor.linkedMenu()
   if (!linked) return null
   const l = b.linked
-  /** What an item says while it has nothing to do, or null while it has something to do. */
   const whyOf = (state: Why | 'ready' | 'hidden') => (state === 'ready' || state === 'hidden' ? null : l.why[state])
-  /** A row that runs an action, greyed with the reason while it has nothing to do. */
-  const actionRow = (action: StageAction, label: string, why: string | null, danger = false) =>
+
+  /** A Studio menu row with aligned leading icon column and trailing mono shortcut. */
+  const iconRow = (action: StageAction, label: string, why: string | null, icon?: ReactNode, danger = false) =>
+    shows(action) && (
+      <MenuItem key={action} action={action} label={label} why={why} danger={danger} onSelect={() => run(action)}>
+        <MenuRowBody icon={icon} label={label} keys={keyOf(action, on)} />
+      </MenuItem>
+    )
+
+  /** A plain row inside a submenu. */
+  const subRow = (action: StageAction, label: string, why: string | null, danger = false) =>
     shows(action) && (
       <MenuItem
         key={action}
@@ -95,100 +135,117 @@ export function LayerActions({ editor, ids, onDone }: { editor: Editor; ids: str
         onSelect={() => run(action)}
       />
     )
-  // Select all with same ▸ offers what the first selected layer has to match by: a fill, a text's font.
+
   const first = design.nodes[target.ids[0] ?? '']
   const same = SAME_ACTIONS.filter(({ by }) => matchable(first, by)).map(({ action }) => action)
-  // What only writes: Paste ▸, Copy to other frames ▸, and the dividers between the groups that write.
   const writes = !viewOnly
+  const anyUnlocked = target.ids.some((id) => !design.nodes[id]?.lock)
+  const anyVisible = target.ids.some((id) => design.nodes[id]?.props.visible !== false)
+  const lockLabel = anyUnlocked ? b.lock : b.unlock
+  const hideLabel = anyVisible ? b.hide : b.show
+  const forwardWhy = editor.actionReady('bringForward') ? null : b.atFront
+  const backwardWhy = editor.actionReady('sendBackward') ? null : b.atBack
+  const deleteWhy = editor.actionReady('delete') ? null : b.lockedRow
+
   return (
     <>
-      <MenuSub label={b.copy} testId="more-copy">
-        <MenuItem
-          action="copy"
-          label={a.copy}
-          keys={keyOf('copy')}
-          onSelect={() => {
-            if (!document.execCommand('copy')) editor.copyLayers()
-            onDone()
-          }}
-        />
-        {actionRow('copyStyle', a.copyStyle, whyOf(linked.copyStyle))}
-        <MenuItem
-          action="copyPng"
-          label={a.copyPng}
-          keys={keyOf('copyPng')}
-          why={editor.actionReady('copyPng') ? null : l.why.nothingToCopyPng}
-          onSelect={() => {
-            editor.copyPng()
-            onDone()
-          }}
-        />
-      </MenuSub>
+      <MenuItem
+        action="copy"
+        label={a.copy}
+        onSelect={() => {
+          if (!document.execCommand('copy')) editor.copyLayers()
+          onDone()
+        }}
+      >
+        <MenuRowBody icon={<CopyIcon size={15} />} label={a.copy} keys={keyOf('copy')} />
+      </MenuItem>
       {writes && (
-        <MenuSub label={b.paste} testId="more-paste">
-          <MenuItem
-            action="paste"
-            label={a.paste}
-            keys={keyOf('paste')}
-            why={editor.canPasteLayers() ? null : l.why.nothingToPaste}
-            onSelect={() => {
-              editor.pasteLayers()
-              onDone()
-            }}
-          />
-          {actionRow('pasteStyle', a.pasteStyle, whyOf(linked.pasteStyle))}
-        </MenuSub>
+        <MenuItem
+          action="paste"
+          label={a.paste}
+          why={editor.canPasteLayers() ? null : l.why.nothingToPaste}
+          onSelect={() => {
+            editor.pasteLayers()
+            onDone()
+          }}
+        >
+          <MenuRowBody icon={<ClipboardIcon size={15} />} label={a.paste} keys={keyOf('paste')} />
+        </MenuItem>
       )}
-      {row('duplicate', a.duplicate)}
+      <MenuItem
+        action="copyPng"
+        label={a.copyPng}
+        why={editor.actionReady('copyPng') ? null : l.why.nothingToCopyPng}
+        onSelect={() => {
+          editor.copyPng()
+          onDone()
+        }}
+      >
+        <MenuRowBody icon={<ImageIcon size={15} />} label={a.copyPng} keys={keyOf('copyPng')} />
+      </MenuItem>
+      {iconRow('duplicate', a.duplicate, null, <FilesIcon size={15} />)}
+      {iconRow('delete', a.delete, deleteWhy, <TrashIcon size={15} />, true)}
+
+      {writes && (
+        <>
+          <MenuDivider />
+          {iconRow('bringForward', a.bringForward, forwardWhy, <ArrowUpIcon size={15} />)}
+          {iconRow('sendBackward', a.sendBackward, backwardWhy, <ArrowDownIcon size={15} />)}
+        </>
+      )}
+
+      {writes && <MenuDivider />}
+      {iconRow('group', a.group, wrapWhy(wrap, t.editor), <SelectionAllIcon size={15} />)}
+      {target.types.every((type) => type === 'group' || type === 'box') &&
+        iconRow('ungroup', a.ungroup, ungroupWhy(ungroup, t.editor), <SquaresFourIcon size={15} />)}
+      {mask &&
+        iconRow(
+          'mask',
+          mask.item === 'use' ? a.mask : b.releaseMask,
+          mask.why && refusalWords(mask.why, t.editor),
+          <IntersectSquareIcon size={15} />,
+        )}
+      {iconRow('lock', lockLabel, null, anyUnlocked ? <LockSimpleIcon size={15} /> : <LockSimpleOpenIcon size={15} />)}
+      {iconRow('hide', hideLabel, null, anyVisible ? <EyeSlashIcon size={15} /> : <EyeIcon size={15} />)}
+
       {writes && <MenuDivider />}
       {!writes ? null : linked.frames === 0 ? (
-        <MenuItem
-          action="copyToFrames"
-          testId="more-copy-to-frames"
-          label={l.copyToFrames}
-          why={l.why.noFrames}
-          caret
-        />
+        <MenuItem action="copyToFrames" testId="more-copy-to-frames" label={l.copyToFrames} why={l.why.noFrames} caret>
+          <MenuRowBody icon={<FrameCornersIcon size={15} />} label={l.copyToFrames} />
+        </MenuItem>
       ) : (
         <MenuSub
           label={l.copyToFrames}
           testId="more-copy-to-frames"
+          icon={<FrameCornersIcon size={15} />}
           wide
           heading={linked.reach === 1 ? l.toFrame : format(l.toFrames, { n: linked.reach })}
         >
-          {actionRow('styleToLinked', short.styleToLinked, whyOf(linked.style))}
-          {linked.text !== 'hidden' && actionRow('textToLinked', short.textToLinked, whyOf(linked.text))}
-          {actionRow('layerToLinked', short.layerToLinked, whyOf(linked.layer))}
+          {subRow('styleToLinked', short.styleToLinked, whyOf(linked.style))}
+          {linked.text !== 'hidden' && subRow('textToLinked', short.textToLinked, whyOf(linked.text))}
+          {subRow('layerToLinked', short.layerToLinked, whyOf(linked.layer))}
+          <MenuDivider />
+          {subRow(
+            'selectLinkedCopies',
+            short.selectLinkedCopies,
+            linked.select === 'ready'
+              ? null
+              : l.why[linked.select === 'copiesLocked' ? 'copiesLockedApart' : linked.select],
+          )}
+          {subRow('lockLinked', linked.lock === 'lock' ? l.lockAll : l.unlockAll, null)}
+          {subRow('hideLinked', linked.hide === 'hide' ? l.hideAll : l.showAll, null)}
+          {subRow('deleteLinked', a.deleteLinked, whyOf(linked.delete), true)}
         </MenuSub>
       )}
-      {actionRow(
-        'selectLinkedCopies',
-        short.selectLinkedCopies,
-        linked.select === 'ready'
-          ? null
-          : l.why[linked.select === 'copiesLocked' ? 'copiesLockedApart' : linked.select],
-      )}
+      {iconRow('copyStyle', a.copyStyle, whyOf(linked.copyStyle), <EyedropperIcon size={15} />)}
+      {iconRow('pasteStyle', a.pasteStyle, whyOf(linked.pasteStyle), <PaintBucketIcon size={15} />)}
       {same.length > 0 && (
         <MenuSub label={b.selectSame} testId="more-select-same">
           {same.map((action) =>
-            actionRow(action, short[action], editor.actionReady(action) ? null : b.everyMatchSelected),
+            subRow(action, short[action], editor.actionReady(action) ? null : b.everyMatchSelected),
           )}
         </MenuSub>
       )}
-      {writes && <MenuDivider />}
-      {actionRow('group', a.group, wrapWhy(wrap, t.editor))}
-      {actionRow('boxSelection', a.boxSelection, wrapWhy(wrap, t.editor))}
-      {target.types.every((type) => type === 'group' || type === 'box') &&
-        actionRow('ungroup', a.ungroup, ungroupWhy(ungroup, t.editor))}
-      {mask &&
-        actionRow('mask', mask.item === 'use' ? a.mask : b.releaseMask, mask.why && refusalWords(mask.why, t.editor))}
-      {writes && <MenuDivider />}
-      {actionRow('flipHorizontal', a.flipHorizontal, editor.actionReady('flipHorizontal') ? null : b.lockedRow)}
-      {actionRow('flipVertical', a.flipVertical, editor.actionReady('flipVertical') ? null : b.lockedRow)}
-      {writes && <MenuDivider />}
-      {actionRow('lockLinked', linked.lock === 'lock' ? l.lockAll : l.unlockAll, null)}
-      {actionRow('hideLinked', linked.hide === 'hide' ? l.hideAll : l.showAll, null)}
-      {actionRow('deleteLinked', a.deleteLinked, whyOf(linked.delete), true)}
     </>
   )
 }

@@ -3,6 +3,7 @@
 import { weightName } from '@/components/brand-kit/font-catalog.ts'
 import { FontPreview } from '@/components/brand-kit/font-preview.tsx'
 import { PANEL_HEADING } from '@/components/editor/styles.ts'
+import { CheckIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
@@ -62,12 +63,19 @@ export function ChooserRow({
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => !viewOnly && onPick()}
       className={cn(
-        'absolute inset-x-1 flex items-center rounded-row px-2 data-[active]:not-aria-selected:bg-hover data-[active]:lit aria-selected:bg-accent-soft aria-selected:lit',
+        'absolute inset-x-1 flex items-center justify-between gap-2 rounded-[0.625rem] px-2.5 data-[active]:not-aria-selected:bg-hover aria-selected:bg-surface',
         row.kind === 'family' ? 'h-9' : 'h-7 ps-6 text-label text-muted',
         !viewOnly && 'cursor-pointer',
       )}
     >
-      {row.kind === 'family' ? <FontPreview workspaceId={workspaceId} brandId={brandId} family={row.family} /> : label}
+      <span className="min-w-0 flex-1 truncate">
+        {row.kind === 'family' ? (
+          <FontPreview workspaceId={workspaceId} brandId={brandId} family={row.family} />
+        ) : (
+          label
+        )}
+      </span>
+      {chosen && <CheckIcon size={14} aria-hidden className="shrink-0 text-text" />}
     </div>
   )
 }

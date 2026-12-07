@@ -1,9 +1,11 @@
 // The routes of a workspace, its brands and their designs: the workspace's summary and name, renaming,
 // copying and deleting a design, its picture and size for the library, and the token that opens it on
 // the sync server. Each is mounted under the workspace it is for.
+import { eq, inArray, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 
-import type { Db } from '@dazbee/db'
+import { grantsOf } from '@dazbee/ai'
+import { aiJobs, aiLedger, type Db } from '@dazbee/db'
 import {
   CreateBrand,
   CreateDesign,
@@ -11,14 +13,19 @@ import {
   type DesignThumbnail,
   DuplicateDesign,
   type OpenedDesign,
-  Rename,
+  type RecentItem,
   type SyncToken,
   SyncTokenRequest,
+  UpdateDesign,
   UpdateWorkspace,
+  USAGE_ACTIONS,
+  type UsageAction,
+  type WorkspaceUsage,
 } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 import { signSyncToken } from '@dazbee/sync-token'
 
+import { listBoards } from '../boards/boards.ts'
 import { designCover, ensureDesignThumbnail } from '../drawing/design-thumbnails.ts'
 import { body, type Env, error, requireManager, requireUnlimited, requireWriter } from '../http.ts'
 import { userName } from '../sign-in/session.ts'
@@ -29,8 +36,8 @@ import {
   designSchemaVersion,
   findDesign,
   listDesigns,
-  renameDesign,
   storedDesign,
+  updateDesign,
 } from './designs.ts'
 import { createBrand, findWorkspace, listBrands, markWorkspaceUsed, updateWorkspace } from './workspace.ts'
 
@@ -56,7 +63,57 @@ export function workspaceRoutes({ db }: { db: Db }): Hono<Env> {
     return workspace ? c.json(workspace) : c.json(error('No such workspace'), 404)
   })
 
+  // Member-facing AI allowance summary for the sidebar usage meter and Settings → Usage (percent only).
+  app.get('/usage', async (c) => {
+    const grants = await grantsOf(db, c.var.membership.workspaceId)
+    const live = grants.filter((g) => g.live)
+    const given = live.reduce((sum, g) => sum + g.amount, 0n)
+    const emptyActions = USAGE_ACTIONS.map((action) => ({ action, percentUsed: 0 }))
+    if (live.length === 0 || given <= 0n) {
+      return c.json({ percentUsed: 0, resetsAt: null, byAction: emptyActions } satisfies WorkspaceUsage)
+    }
+    const remaining = live.reduce((sum, g) => sum + g.left, 0n)
+    const share = Math.min(1, Math.max(0, 1 - Number(remaining > 0n ? remaining : 0n) / Number(given)))
+    const liveIds = live.map((g) => g.id)
+    const rows = await db
+      .select({
+        kind: aiJobs.kind,
+        net: sql<string>`coalesce(sum(${aiLedger.amount}), 0)`,
+      })
+      .from(aiLedger)
+      .innerJoin(aiJobs, eq(aiJobs.id, aiLedger.jobId))
+      .where(inArray(aiLedger.grantId, liveIds))
+      .groupBy(aiJobs.kind)
+    const spentByAction: Record<UsageAction, bigint> = {
+      rounds: 0n,
+      refine: 0n,
+      resize: 0n,
+      layering: 0n,
+    }
+    for (const row of rows) {
+      const spent = -BigInt(row.net)
+      if (spent <= 0n) continue
+      const bucket = usageActionOf(row.kind)
+      if (bucket) spentByAction[bucket] += spent
+    }
+    const byAction = USAGE_ACTIONS.map((action) => ({
+      action,
+      percentUsed: Math.min(100, Math.max(0, Math.round((Number(spentByAction[action]) / Number(given)) * 100))),
+    }))
+    return c.json({
+      percentUsed: Math.round(share * 100),
+      resetsAt: live[0]?.expiresAt.toISOString() ?? null,
+      byAction,
+    } satisfies WorkspaceUsage)
+  })
+
   return app
+}
+
+function usageActionOf(kind: string): UsageAction | null {
+  if (kind === 'round' || kind === 'more-like-this' || kind === 'try-again') return 'rounds'
+  if (kind === 'refine' || kind === 'resize' || kind === 'layering') return kind
+  return null
 }
 
 /** The workspace's brands and their designs, below the path the workspace is mounted at. */
@@ -76,14 +133,43 @@ export function brandRoutes({ db, storage, syncSecret }: { db: Db; storage: Stor
 
   app.get('/brands/:brandId/designs', async (c) => {
     const { workspaceId } = c.var.membership
-    return c.json(await listDesigns(db, workspaceId, c.var.brand.id))
+    const drafts = c.req.query('drafts')
+    const projectId = c.req.query('projectId')
+    const filter = drafts === 'true' ? { projectId: null } : projectId ? { projectId } : {}
+    return c.json(await listDesigns(db, workspaceId, c.var.brand.id, filter))
+  })
+
+  // Unified Home recents feed: Designs and Boards sorted newest-updated first, with optional kind/project filters.
+  app.get('/brands/:brandId/recents', async (c) => {
+    const { workspaceId } = c.var.membership
+    const brandId = c.var.brand.id
+    const kind = c.req.query('kind') ?? 'all'
+    const drafts = c.req.query('drafts')
+    const projectId = c.req.query('projectId')
+    const filter = drafts === 'true' ? { projectId: null } : projectId ? { projectId } : {}
+    const [designList, boardList] = await Promise.all([
+      kind === 'boards' ? Promise.resolve([]) : listDesigns(db, workspaceId, brandId, filter),
+      kind === 'designs' ? Promise.resolve([]) : listBoards(db, workspaceId, brandId, filter),
+    ])
+    const items: RecentItem[] = [
+      ...designList.map((item) => ({ kind: 'design' as const, item })),
+      ...boardList.map((item) => ({ kind: 'board' as const, item })),
+    ].sort((a, b) => (a.item.updatedAt < b.item.updatedAt ? 1 : a.item.updatedAt > b.item.updatedAt ? -1 : 0))
+    return c.json(items)
   })
 
   app.post('/brands/:brandId/designs', requireWriter, async (c) => {
     const { workspaceId } = c.var.membership
     const input = await body(c.req.raw, CreateDesign)
     if (input instanceof Response) return input
-    return c.json(await createDesign(db, workspaceId, c.var.brand.id, input.name, input.content), 201)
+    return c.json(
+      await createDesign(db, workspaceId, c.var.brand.id, input.name, input.content, {
+        projectId: input.projectId,
+        sourceBoardId: input.sourceBoardId,
+        sourceTakeId: input.sourceTakeId,
+      }),
+      201,
+    )
   })
 
   // The design as the editor opens it, with the member asking: the editor takes up only their tab
@@ -97,17 +183,11 @@ export function brandRoutes({ db, storage, syncSecret }: { db: Db; storage: Stor
       : c.json(error('No such design'), 404)
   })
 
-  // A design's name in the library and the editor; its content is the sync server's.
+  // A design's name or project assignment; its content is the sync server's.
   app.patch('/brands/:brandId/designs/:designId', requireWriter, async (c) => {
-    const input = await body(c.req.raw, Rename)
+    const input = await body(c.req.raw, UpdateDesign)
     if (input instanceof Response) return input
-    const design = await renameDesign(
-      db,
-      c.var.membership.workspaceId,
-      c.var.brand.id,
-      c.req.param('designId'),
-      input.name,
-    )
+    const design = await updateDesign(db, c.var.membership.workspaceId, c.var.brand.id, c.req.param('designId'), input)
     return design ? c.json(design) : c.json(error('No such design'), 404)
   })
 
@@ -127,6 +207,7 @@ export function brandRoutes({ db, storage, syncSecret }: { db: Db; storage: Stor
         original.brandId,
         input.name ?? `${original.name} copy`.slice(0, 120),
         content,
+        { projectId: original.projectId },
       ),
       201,
     )

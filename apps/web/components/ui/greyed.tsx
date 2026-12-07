@@ -9,7 +9,6 @@ import { TOOLTIP, Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale } from '@/lib/i18n/client.tsx'
 import { dirOf } from '@/lib/i18n/index.ts'
-import { usePhone } from '@/lib/phone.ts'
 import { type Box, type TipScreen, type TooltipPlace, tooltipPlace } from '@/lib/tooltip-place.ts'
 
 /** What a greyed control's tooltip keeps clear of: each open popover's content, the edit panel and a toolbar, such as the small menu. */
@@ -58,13 +57,12 @@ export function GreyedButton({
 /**
  * The tooltip of a greyed control, saying `why` it has nothing to do: under the pointer, on
  * keyboard focus and on a tap or click, placed as it shows so it covers no row of any open menu
- * or control of the edit panel, its own menu's or panel's included, and on a phone just above the
- * control's menu, clear of the finger. The ref and `tap` go on the control, and `tooltip` on the
+ * or control of the edit panel, its own menu's or panel's included. The ref and `tap` go on the control, and `tooltip` on the
  * Tooltip around it.
  */
 export function useWhyTip<T extends HTMLElement>(why: string | null) {
   const [told, setTold] = useState(false)
-  const screen: TipScreen = { rtl: dirOf(useLocale()) === 'rtl', phone: usePhone() }
+  const screen: TipScreen = { rtl: dirOf(useLocale()) === 'rtl' }
   const [place, setPlace] = useState<TooltipPlace>({ side: screen.rtl ? 'left' : 'right', align: 'center', offset: 8 })
   const ref = useRef<T>(null)
   /** Hides this one, as another greyed control's tooltip shows. */
@@ -106,8 +104,8 @@ export function useWhyTip<T extends HTMLElement>(why: string | null) {
 
 /**
  * Where a row's tooltip goes: beside it when there is room, in the edit panel beside the panel level
- * with it, otherwise past the top or bottom of its menu (in the edit panel, of its grid), or on a
- * phone just above its menu or grid, clear of every row that shows in the open menus, measured as it
+ * with it, otherwise past the top or bottom of its menu (in the edit panel, of its grid), clear of
+ * every row that shows in the open menus, measured as it
  * is about to show.
  */
 function placeFor(row: HTMLElement, label: string, screen: TipScreen): TooltipPlace {

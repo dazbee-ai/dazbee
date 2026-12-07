@@ -111,6 +111,9 @@ export function testBundled(now: () => number): TestBundled {
     const asset: AssetSummary = {
       id: `asset-bundled-${input.sha256.slice(0, ID_DIGITS)}-${bundled.added.length + 1}`,
       brandId,
+      projectId: null,
+      designId: null,
+      boardId: null,
       sha256: input.sha256,
       contentType: contentType === 'image/png' ? 'image/png' : 'image/svg+xml',
       byteSize,

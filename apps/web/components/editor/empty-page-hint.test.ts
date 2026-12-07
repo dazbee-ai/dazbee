@@ -52,10 +52,9 @@ describe('EmptyPageHint', () => {
     expect(hintHtml(editorWith(2).editor)).toBe('')
   })
 
-  it('shows the frame bee big, how to add a frame, and the Add a frame button', () => {
+  it('shows the picture cards drawing, how to add a frame, and the Add a frame button', () => {
     const html = hintHtml(editorWith(0).editor)
-    expect(html).toContain('src="/mascot/frame.webp"')
-    expect(html).toContain('width="180"')
+    expect(html).toContain('data-art="cards"')
     expect(html).toContain('This page is empty</h2>')
     expect(html).toContain('Pick the Frame tool to add a frame, or drag on the canvas with it for any size.</p>')
     expect(html).toMatch(/<button[^>]*>Add a frame<\/button>/)
@@ -70,7 +69,7 @@ describe('EmptyPageHint', () => {
 
   it('says the page has no frames yet, with no button, in a tab that may only view', () => {
     const html = hintHtml(editorWith(0).editor, true)
-    expect(html).toContain('src="/mascot/frame.webp"')
+    expect(html).toContain('data-art="cards"')
     expect(html).toContain('This page has no frames yet</h2>')
     expect(html).not.toContain('<button')
     expect(html).not.toContain('pointer-events-auto')

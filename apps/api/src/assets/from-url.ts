@@ -17,7 +17,7 @@ import { originalKey, type Storage } from '@dazbee/storage'
 import { SVG_TYPE, svgMarkup } from '@dazbee/svg'
 
 import { type FetchedFile, safeFetch, type SafeFetchSettings } from '../fetch/safe-fetch.ts'
-import { InvalidUpload, recordAsset, withTags } from './assets.ts'
+import { assertAssetOwner, type AssetOwner, InvalidUpload, recordAsset, withTags } from './assets.ts'
 
 /** Another picture is being added from a link; this one is refused until it ends. */
 export class AddingFromUrlBusy extends Error {
@@ -50,7 +50,7 @@ let adding = 0
  * It throws `FetchRefused` for a link the safe fetch refuses, `InvalidUpload` for a file that isn't a picture
  * Dazbee takes from a link, and `AddingFromUrlBusy` past `MAX_ADDING_AT_ONCE`.
  */
-export function addAssetFromUrl(
+export async function addAssetFromUrl(
   db: Db,
   storage: Storage,
   outside: SafeFetchSettings,
@@ -58,11 +58,14 @@ export function addAssetFromUrl(
   brandId: string,
   input: AddAssetFromUrl,
 ): Promise<AssetSummary> {
+  const owner: AssetOwner = { projectId: input.projectId, designId: input.designId, boardId: input.boardId }
+  await assertAssetOwner(db, workspaceId, brandId, owner)
   return addingFromOutside(async () => {
     const file = await safeFetch(input.url, { maxBytes: MAX_UPLOAD_BYTES, timeoutMs: FROM_URL_TIMEOUT_MS }, outside)
     return recordFetched(db, storage, workspaceId, brandId, file, {
       name: input.name ?? nameOf(input.url),
       tags: input.tags ?? [],
+      owner,
     })
   })
 }
@@ -92,7 +95,12 @@ export async function recordFetched(
   workspaceId: string,
   brandId: string,
   file: FetchedFile,
-  named: { name: string; tags: readonly string[] },
+  named: {
+    name: string
+    tags: readonly string[]
+    initialTags?: readonly string[] | undefined
+    owner?: AssetOwner | undefined
+  },
 ): Promise<AssetSummary> {
   return recordPicture(db, storage, workspaceId, brandId, file.bytes, pictureType(file), named)
 }
@@ -109,12 +117,22 @@ export async function recordPicture(
   brandId: string,
   bytes: Uint8Array,
   contentType: ImageType,
-  { name, tags }: { name: string; tags: readonly string[] },
+  {
+    name,
+    tags,
+    initialTags,
+    owner,
+  }: {
+    name: string
+    tags: readonly string[]
+    initialTags?: readonly string[] | undefined
+    owner?: AssetOwner | undefined
+  },
 ): Promise<AssetSummary> {
   const sha256 = createHash('sha256').update(bytes).digest('hex')
   const key = originalKey(workspaceId, sha256)
   if (!(await storage.exists(key))) await storage.put(key, bytes, contentType)
-  const asset = await recordAsset(db, storage, workspaceId, brandId, sha256, name, bytes)
+  const asset = await recordAsset(db, storage, workspaceId, brandId, sha256, name, bytes, owner, initialTags)
   return withTags(db, workspaceId, brandId, asset, tags)
 }
 

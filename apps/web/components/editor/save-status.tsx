@@ -15,7 +15,7 @@ import { cn } from '@/lib/cn.ts'
 import { useValue, type ValueStore } from '@/lib/editor/value-store.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-import { setOpen, useEditState } from './edit-store.ts'
+import { toggleFlyout, useEditState } from './edit-store.ts'
 
 /**
  * The design's save state (#37) and how it shows: a small muted cloud while all is well (#110), so
@@ -67,9 +67,18 @@ function useShownStatus(status: string) {
  * The design's save state at the end of the start island, read from the status store, as the button
  * that opens the Versions card, or closes it.
  */
-export function SaveStatus({ status, fitted }: { status: ValueStore<string>; fitted: boolean }) {
+export function SaveStatus({
+  status,
+  fitted,
+  line = false,
+}: {
+  status: ValueStore<string>
+  fitted: boolean
+  /** Atop the left panel: the state's word alone, small in mono, under the design's name. */
+  line?: boolean
+}) {
   const t = useMessages()
-  const { open } = useEditState()
+  const { flyout } = useEditState()
   const statusId = useId()
   const current = useValue(status)
   const shown = useShownStatus(current)
@@ -81,11 +90,11 @@ export function SaveStatus({ status, fitted }: { status: ValueStore<string>; fit
       aria-label={t.editor.versions.open}
       // The button names what it opens; the state it shows describes it.
       aria-describedby={statusId}
-      aria-expanded={open === 'versions'}
+      aria-expanded={flyout === 'versions'}
       data-opens="versions"
       data-testid="versions-button"
       disabled={!fitted}
-      onClick={() => setOpen(open === 'versions' ? null : 'versions')}
+      onClick={() => toggleFlyout('versions')}
       className={cn(
         '-mx-1.5 flex shrink-0 cursor-pointer items-center rounded-full px-1.5 transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed aria-expanded:bg-hover disabled:cursor-default disabled:hover:bg-transparent',
         FOCUS_RING,
@@ -101,17 +110,24 @@ export function SaveStatus({ status, fitted }: { status: ValueStore<string>; fit
         data-ready={save && fitted ? '' : undefined}
         title={save ? t.editor.statusHint[shown] : undefined}
         className={cn(
-          'flex h-7 shrink-0 items-center gap-1.5 text-tiny font-medium transition-colors duration-[var(--chrome)]',
-          failed ? 'text-danger' : save ? save.tone : 'text-subtle',
+          'flex shrink-0 items-center gap-1.5 transition-colors duration-[var(--chrome)]',
+          line ? 'font-mono text-[0.625rem] lowercase' : 'h-7 text-tiny font-medium',
+          failed ? 'text-danger' : line ? 'text-muted' : save ? save.tone : 'text-subtle',
         )}
       >
-        {save ? (
+        {line ? (
+          <span>{t.editor.statusText[shown] ?? shown}</span>
+        ) : save ? (
           <save.icon size={17} aria-hidden className={cn(shown === 'Saving' && 'animate-pulse')} />
         ) : (
           <span aria-hidden className={cn('size-1.5 rounded-full', failed ? 'bg-danger' : 'animate-pulse bg-subtle')} />
         )}
-        <span className={cn(!(failed || save?.words) && 'sr-only')}>{t.editor.statusText[shown] ?? shown}</span>
-        {save?.words && <span className="hidden font-normal text-muted md:inline">{t.editor.statusHint[shown]}</span>}
+        {!line && (
+          <span className={cn(!(failed || save?.words) && 'sr-only')}>{t.editor.statusText[shown] ?? shown}</span>
+        )}
+        {!line && save?.words && (
+          <span className="hidden font-normal text-muted md:inline">{t.editor.statusHint[shown]}</span>
+        )}
       </span>
     </button>
   )

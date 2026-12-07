@@ -38,7 +38,7 @@ import {
   USAGE_UNITS,
 } from '@dazbee/schema'
 
-import { assets, designs } from './tables.ts'
+import { assets, boards, designs } from './tables.ts'
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
@@ -49,6 +49,11 @@ const designId = () =>
   text('design_id')
     .notNull()
     .references(() => designs.id, { onDelete: 'cascade' })
+/** A board's id, the board flow's rows going with the board. */
+const boardId = () =>
+  text('board_id')
+    .notNull()
+    .references(() => boards.id, { onDelete: 'cascade' })
 
 /**
  * The one row of AI settings: the usage rate new grants keep (millionths: 1,000,000 is a rate of 1), the
@@ -308,7 +313,8 @@ export const aiBriefs = pgTable(
     id: text().primaryKey(),
     workspaceId: text('workspace_id').notNull(),
     brandId: text('brand_id').notNull(),
-    designId: designId(),
+    designId: text('design_id').references(() => designs.id, { onDelete: 'cascade' }),
+    boardId: text('board_id').references(() => boards.id, { onDelete: 'cascade' }),
     sectionId: text('section_id').notNull(),
     words: text().notNull(),
     /** The storage keys of the brief's pictures. */
@@ -327,7 +333,11 @@ export const aiBriefs = pgTable(
     createdBy: text('created_by').notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index('ai_briefs_design').on(t.designId)],
+  (t) => [
+    index('ai_briefs_design').on(t.designId),
+    index('ai_briefs_board').on(t.boardId),
+    check('ai_briefs_owner', sql`(${t.designId} is not null) <> (${t.boardId} is not null)`),
+  ],
 )
 
 /**
@@ -365,4 +375,41 @@ export const aiRefines = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('ai_refines_frame').on(t.designId, t.frameId, t.createdAt)],
+)
+
+/**
+ * An AI take on a Board: a flat Take filled by the Board AI flow, with its brief, the job and call
+ * that fill it now, what it holds, its state, and its current picture's asset.
+ */
+export const aiBoardTakes = pgTable(
+  'ai_board_takes',
+  {
+    boardId: boardId(),
+    takeId: text('take_id').notNull(),
+    briefId: text('brief_id').references(() => aiBriefs.id, { onDelete: 'set null' }),
+    jobId: text('job_id').notNull(),
+    callIndex: integer('call_index').notNull(),
+    kind: text({ enum: AI_FRAME_KINDS }).notNull(),
+    state: text({ enum: AI_FRAME_STATES }).notNull().default('waiting'),
+    assetId: text('asset_id').references(() => assets.id, { onDelete: 'set null' }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.boardId, t.takeId] }), index('ai_board_takes_job').on(t.jobId)],
+)
+
+/** One refine of a Board Take: the message, marks, summary of the change, and the version it made. */
+export const aiBoardRefines = pgTable(
+  'ai_board_refines',
+  {
+    id: text().primaryKey(),
+    boardId: boardId(),
+    takeId: text('take_id').notNull(),
+    message: text().notNull(),
+    marksKey: text('marks_key'),
+    summary: text(),
+    resultAssetId: text('result_asset_id').references(() => assets.id, { onDelete: 'set null' }),
+    jobId: text('job_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('ai_board_refines_take').on(t.boardId, t.takeId, t.createdAt)],
 )

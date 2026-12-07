@@ -1,18 +1,16 @@
-// The API's calls for the AI flow, from the web app's server only: starting a job, reading a design's AI frames and
-// a frame's refines, marking a call written into the design, a layering finish's lease, end and split layers, the estimate an AI action shows on hover, and the person's own jobs. The
+// The API's calls for the AI flow, from the web app's server only: starting a job, reading a design's AI frames,
+// marking a call written into the design, a layering finish's lease, end and split layers, and the person's own jobs. The
 // API refuses each but the last to a Reviewer.
 import 'server-only'
 
 import { z } from 'zod'
 
 import {
-  AiEstimate,
   AiFinishLease,
   type AiFrameWritten,
   type AiJobRefusal,
   AiJobRefused,
   AiJobStarted,
-  AiRefineView,
   DesignAi,
   DesignWorking,
   MyAiJob,
@@ -51,6 +49,10 @@ export const claimFinish = (workspaceId: string, brandId: string, jobId: string,
 export const endFinish = (workspaceId: string, brandId: string, jobId: string, holder: string) =>
   call(z.null(), `${jobPath(workspaceId, brandId, jobId)}/finished`, { method: 'POST', body: { holder } })
 
+/** Keeps a version of the design layering job `jobId` layers, for the finish `holder` holds. */
+export const keepBeforeSwap = (workspaceId: string, brandId: string, jobId: string, holder: string) =>
+  call(z.null(), `${jobPath(workspaceId, brandId, jobId)}/version`, { method: 'POST', body: { holder } })
+
 /** Split layer `index` of layering job `jobId`, as PNG bytes. */
 export const layeringFile = (workspaceId: string, brandId: string, jobId: string, index: number) =>
   callBytes(`${jobPath(workspaceId, brandId, jobId)}/files/${index}`)
@@ -58,13 +60,6 @@ export const layeringFile = (workspaceId: string, brandId: string, jobId: string
 /** The design's AI frames, with their jobs and briefs. */
 export const designAi = (workspaceId: string, brandId: string, designId: string) =>
   call(DesignAi, designAiPath(workspaceId, brandId, designId))
-
-/** The refines of the design's AI frame `frameId`, oldest first. */
-export const frameRefines = (workspaceId: string, brandId: string, designId: string, frameId: string) =>
-  call(
-    AiRefineView.array(),
-    `${designAiPath(workspaceId, brandId, designId)}/frames/${encodeURIComponent(frameId)}/refines`,
-  )
 
 /** Marks call `written` written into the design's frame `frameId`. */
 export const markAiWritten = (
@@ -79,19 +74,12 @@ export const markAiWritten = (
     body: written,
   })
 
-/**
- * How much of the workspace's AI an action takes and about how long, for the estimate's `query` as the API reads
- * it: the action, with its mode, sizes and reference where it has them.
- */
-export const aiEstimate = (workspaceId: string, brandId: string, query: URLSearchParams) =>
-  call(AiEstimate, `${brandRoot(workspaceId, brandId)}/ai/estimate?${query.toString()}`)
-
 /** The brand's designs with AI work on them: running, or their layers waiting for a tab to finish them. */
 export const designsWorking = (workspaceId: string, brandId: string) =>
   call(DesignWorking.array(), `${brandRoot(workspaceId, brandId)}/ai/designs`)
 
 /** The person's own running and just-ended AI jobs, in every workspace they are in. */
-export const myAiJobs = () => call(MyAiJob.array(), '/me/ai/jobs')
+export const myAiJobs = () => call(MyAiJob.array(), '/me/ai/jobs', undefined, { signIn: false })
 
 /** The API's path of a flow job of the brand. */
 function jobPath(workspaceId: string, brandId: string, jobId: string) {

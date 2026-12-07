@@ -287,8 +287,8 @@ describe('the glass utility', () => {
     ])
     expect([light.glass, light['glass-hover'], light['glass-pressed']]).toEqual([
       { rgb: [255, 255, 255], alpha: 0.6 },
-      { rgb: [26, 20, 32], alpha: 0.05 },
-      { rgb: [26, 20, 32], alpha: 0.08 },
+      { rgb: [27, 30, 28], alpha: 0.05 },
+      { rgb: [27, 30, 28], alpha: 0.08 },
     ])
   })
 })
@@ -344,5 +344,36 @@ describe('a lit row', () => {
     for (const token of ['text-muted', 'text-subtle', 'accent-text', 'danger']) {
       expect(lit).toContain(`--${token}: var(--text);`)
     }
+  })
+})
+
+describe('token names', () => {
+  it('gives no text size the name of a colour, so a text- class means one of them only', () => {
+    const sizeBlock = css.slice(css.indexOf('@theme static'))
+    const sizes = [...sizeBlock.matchAll(/^\s*--text-([a-z0-9-]+):/gm)]
+      .map((m) => m[1] ?? '')
+      .filter((name) => !name.includes('--'))
+    const colours = new Set([...css.matchAll(/^\s*--color-([a-z0-9-]+):/gm)].map((m) => m[1]))
+    expect(sizes.filter((name) => colours.has(name))).toEqual([])
+  })
+})
+
+describe('the keyboard focus ring', () => {
+  const rule = globals.slice(globals.indexOf(':focus-visible:not('), globals.indexOf('outline: 2px solid var(--ring)'))
+
+  it('is never drawn on a place to type, which shows focus by its caret and edge', () => {
+    for (const field of ['textarea', '[contenteditable]', 'input:not(']) expect(rule).toContain(field)
+  })
+
+  it('sits in the base layer, so a control’s own outline utility wins over it', () => {
+    expect(globals.slice(0, globals.indexOf(':focus-visible:not(')).trimEnd().endsWith('@layer base {')).toBe(true)
+  })
+})
+
+describe('a hidden file picker', () => {
+  it('rings what shows in its place when reached by keyboard', () => {
+    expect(globals).toMatch(
+      /label:has\(> input\[type='file'\]\.sr-only:focus-visible\)\s*\{\s*outline: 2px solid var\(--ring\)/,
+    )
   })
 })

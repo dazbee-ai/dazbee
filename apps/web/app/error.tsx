@@ -1,16 +1,23 @@
 'use client'
 
-// A page that threw while it was made: Daz, dizzy, with Try again, which fetches and draws the page again.
+// A page that threw while it was made: the Studio error tile with Try again, which fetches and draws the page again.
 import { Button } from '@/components/ui/button.tsx'
+import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
+
+const WORDMARK = 'dazbee'
 
 export default function PageError({ retry }: { error: unknown; retry: () => void }) {
   const words = useMessages().pages.error
   return (
-    <main className="grid min-h-dvh place-items-center bg-bg">
+    <main className="studio-hero-bg relative grid min-h-dvh place-items-center px-6 pb-20 text-text">
+      <div className="absolute start-10 top-9 flex items-center gap-2.5 text-[1.125rem] font-bold tracking-[-0.02em]">
+        <DazbeeMark size={18} />
+        <span>{WORDMARK}</span>
+      </div>
       <EmptyState
-        pose="dizzy"
+        art="error"
         titleAs="h1"
         title={words.title}
         line={words.line}

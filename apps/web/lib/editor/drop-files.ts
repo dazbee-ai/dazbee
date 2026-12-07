@@ -6,7 +6,7 @@
 import type { Editor, Point, Spot, SvgRead } from '@dazbee/editor'
 import { type AssetSummary, isVectorAsset } from '@dazbee/schema'
 
-import { IMAGE_ACCEPT, sendAsset } from '@/lib/upload-asset.ts'
+import { type AssetUploadOwner, IMAGE_ACCEPT, sendAsset } from '@/lib/upload-asset.ts'
 
 /** Where a drop goes, read when it lands, so a pan or zoom while the files upload doesn't move it. */
 export interface Drop {
@@ -72,11 +72,12 @@ export async function placeDroppedFiles(
   files: File[],
   drop: Drop,
   sent: (file: File) => void = () => {},
+  owner?: AssetUploadOwner,
 ): Promise<DropResult> {
   const { spot, into, step } = drop
   const settled = await Promise.allSettled(
     files.map(async (file) => {
-      const asset = await sendAsset(workspaceId, brandId, file, () => undefined).finally(() => sent(file))
+      const asset = await sendAsset(workspaceId, brandId, file, () => undefined, owner).finally(() => sent(file))
       if (!isVectorAsset(asset)) return { asset, svg: false, read: null, offPage: false }
       const text = await file.text()
       // Dropped on no frame, or on one no longer shown, it isn't read and is counted as unplaced;

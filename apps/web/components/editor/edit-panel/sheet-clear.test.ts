@@ -9,7 +9,7 @@ function dragged(pointerType: string, by: number) {
   return press.dragged
 }
 
-/** A 390 × 844 phone's stage, from the window's top. */
+/** A stage 844 px tall, from the window's top. */
 const STAGE = { top: 0, bottom: 844 }
 /** The edit panel's sheet, low, with nothing in its place. */
 const LOW = { open: null, rightClick: false, sheetHeight: 'low' } as const
@@ -32,7 +32,7 @@ describe('sheetCover', () => {
     expect(sheetCover(STAGE, 450, { ...LOW, open: 'font', sheetHeight: 'full' }, UNDER)).toEqual({ bottom: 406 })
   })
 
-  it('moves nothing with no sheet open, for the full sheet, or for a menu’s sheet', () => {
+  it('moves nothing with no sheet open, for the full sheet, or while a menu is open', () => {
     expect(sheetCover(STAGE, null, LOW, UNDER)).toBeNull()
     expect(sheetCover(STAGE, 188, { ...LOW, sheetHeight: 'full' }, UNDER)).toBeNull()
     expect(sheetCover(STAGE, 300, { ...LOW, open: 'more' }, UNDER)).toBeNull()

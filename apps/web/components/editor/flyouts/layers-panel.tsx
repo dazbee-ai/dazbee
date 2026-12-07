@@ -23,7 +23,6 @@ import { useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { canStep, nameKey } from '@/lib/editor/frame-stepper.ts'
 import { arrowStep, type ClickKeys, opensFor, type Row, rowClick, treeRows } from '@/lib/editor/layer-tree.ts'
 import { renameFrame } from '@/lib/editor/rename-frame.ts'
-import { swatchOf } from '@/lib/editor/swatch.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { dirOf, format } from '@/lib/i18n/index.ts'
 
@@ -39,7 +38,7 @@ import { useTreeFocus } from './use-tree-focus.ts'
 
 const ARROWS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
 
-export function LayersPanel({ editor }: { editor: Editor }) {
+export function LayersPanel({ editor, header }: { editor: Editor; header?: React.ReactNode }) {
   const t = useMessages()
   const rtl = dirOf(useLocale()) === 'rtl'
   // The rows show no layer's place or size, so a drag's moves leave them be.
@@ -364,13 +363,10 @@ export function LayersPanel({ editor }: { editor: Editor }) {
     shown.flatMap(({ row }) => (pictured(row.node) ? [row.id] : [])),
     scrolledAt,
   )
+  const reserveCaret = rows.some((row) => row.hasChildren)
   return (
-    // On a phone the panel is no taller than the mock's, so the frames stay in view above it.
-    <div
-      ref={panel}
-      className="flex min-h-0 flex-1 flex-col max-sm:max-h-[calc(56dvh-3.5rem-2px)]"
-      data-testid="layers"
-    >
+    <div ref={panel} className="flex min-h-0 flex-1 flex-col" data-testid="layers">
+      {header}
       {frameId === null || !frame ? (
         <p className="p-4 text-small text-muted">{t.editor.frames.noFrames}</p>
       ) : (
@@ -379,10 +375,10 @@ export function LayersPanel({ editor }: { editor: Editor }) {
             frameId={frameId}
             frame={frame}
             steps={canStep(frameIds)}
+            place={{ n: frameIds.indexOf(frameId) + 1, total: frameIds.length }}
             picked={picked === frameId}
             renaming={renaming === frameId}
             dropInto={drop?.id === frameId}
-            swatch={swatchOf(frame.fills)}
             pitch={pitch}
             onStep={stepShown}
             onPick={pickShown}
@@ -431,7 +427,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
               scrolledAt.current = performance.now()
               follow(event.currentTarget)
             }}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pt-1 pb-2"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-0.5 pt-1 pb-2"
             data-testid="layers-scroller"
           >
             <div
@@ -441,7 +437,7 @@ export function LayersPanel({ editor }: { editor: Editor }) {
               className="relative"
               style={{ height: rows.length * pitch }}
             >
-              <MaskArrows arrows={arrows} rows={rows} pitch={pitch} />
+              <MaskArrows arrows={arrows} rows={rows} pitch={pitch} reserveCaret={reserveCaret} />
               {shown.map(({ row, i }) => (
                 <LayerRow
                   key={row.id}
@@ -456,13 +452,14 @@ export function LayersPanel({ editor }: { editor: Editor }) {
                   picture={pictures[row.id] ?? null}
                   pitch={pitch}
                   touch={touch}
+                  reserveCaret={reserveCaret}
                   api={api}
                 />
               ))}
             </div>
             {rows.length === 0 && (
               <EmptyState
-                pose="layers"
+                art="layers"
                 tight
                 title={t.editor.layersPanel.empty.title}
                 // A tab that may only view is told nothing it can't do.

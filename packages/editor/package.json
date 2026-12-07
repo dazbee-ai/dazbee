@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./board": "./src/board/index.ts",
+    "./board-layout": "./src/board/board-layout.ts",
     "./camera": "./src/canvas/camera.ts",
     "./cursors": "./src/canvas/cursors.ts",
     "./shortcuts": "./src/shortcuts.ts",

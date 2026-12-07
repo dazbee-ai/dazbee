@@ -1,37 +1,74 @@
 'use client'
 
-// A bento tile's menu (#159): a round button at the tile's top end that opens Rename, Duplicate and
-// Delete. Rename opens a name field in the menu's place; Delete asks once more before it deletes.
+// A design's or a template's ⋯ menu, as the Designs mock draws it: Rename, Duplicate, then for a
+// design Move to project and Snapshot to board, then Delete. Rename and Delete open a small card under
+// the button. Move to project lists the brand's projects and Drafts. Snapshot to board puts the
+// design's cover frame on its project's board, updating the take it last put there in its section or
+// as a new section; a Draft has no board, so the row is greyed and says to move it into a project
+// first.
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 
-import { buttonStyles } from '@/components/ui/button.tsx'
-import { DotsThreeIcon } from '@/components/ui/icons.tsx'
-import { LIT_ROW, TOUCH_ROW } from '@/components/ui/looks.ts'
-import { Menu, MenuItem } from '@/components/ui/menu.tsx'
+import type { ProjectSummary } from '@dazbee/schema'
+
+import { Button, buttonStyles } from '@/components/ui/button.tsx'
+import { Field } from '@/components/ui/field.tsx'
+import {
+  CameraIcon,
+  CheckIcon,
+  CopyIcon,
+  DotsThreeIcon,
+  FolderIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from '@/components/ui/icons.tsx'
+import { POPOVER } from '@/components/ui/looks.ts'
+import { Menu, MenuDivider, MenuItem, MenuSub } from '@/components/ui/menu.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
+/** What a design's menu does beyond a template's, as server actions bound to the design. */
+export interface DesignTileActions {
+  projectId: string | null
+  projects: readonly ProjectSummary[]
+  move: (projectId: string | null) => Promise<void>
+  /** Snapshots the cover frame onto the board of the project the design is in; gives back the board's address. */
+  snapshot: (how: { update: boolean; sectionTitle: string }) => Promise<string>
+}
+
 type Step = 'menu' | 'rename' | 'delete'
+
+/** What shows under the button once Snapshot to board is done, or failed. */
+type Note = { words: string; board?: string }
+
+/** How long the note after a snapshot stays, in milliseconds. */
+const NOTE_FOR = 4000
+
+/** The look of a row of the menu: the mock's 40 px rows with an icon at the start. */
+const ROW = 'justify-start gap-2.5'
+const ICON = 'size-4 shrink-0'
 
 export function TileMenu({
   name,
   rename,
   duplicate,
   remove,
+  design,
 }: {
-  /** What the tile is called, for the button's label and the fields. */
   name: string
   rename: (form: FormData) => Promise<void>
-  /** Left out where a copy makes no sense, as for a template. */
   duplicate?: () => Promise<void>
   remove: () => Promise<void>
+  design?: DesignTileActions
 }) {
   const t = useMessages().library
   const [step, setStep] = useState<Step | null>(null)
+  const [note, setNote] = useState<Note | null>(null)
   const box = useRef<HTMLDivElement>(null)
-  // A form closes on Esc or a press outside it; the menu closes on its own.
+
+  // Rename and Delete's cards close on Esc and on a press outside them.
   useEffect(() => {
     if (step !== 'rename' && step !== 'delete') return
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setStep(null)
@@ -43,23 +80,39 @@ export function TileMenu({
       window.removeEventListener('pointerdown', onPress)
     }
   }, [step])
-  const row = `flex h-9 w-full cursor-pointer items-center rounded-row px-3 text-start text-small font-medium ${LIT_ROW} ${TOUCH_ROW}`
+
+  useEffect(() => {
+    if (!note) return
+    const timer = window.setTimeout(() => setNote(null), NOTE_FOR)
+    return () => window.clearTimeout(timer)
+  }, [note])
+
+  const snapshot = (update: boolean) => {
+    if (!design) return
+    design
+      .snapshot({ update, sectionTitle: t.snapshot.sectionTitle })
+      .then((board) => setNote({ words: t.snapshotSent, board }))
+      .catch(() => setNote({ words: t.snapshotFailed }))
+  }
+  const move = (projectId: string | null) => {
+    design?.move(projectId).catch(() => setNote({ words: t.moveFailed }))
+  }
+
   return (
-    <div ref={box} className="absolute end-2 top-2 z-10" data-testid="tile-menu">
+    <div ref={box} className="absolute end-2 top-8 z-10" data-testid="tile-menu">
       <Menu
         trigger={
           <button
             type="button"
             aria-label={format(t.moreFor, { name })}
             className={cn(
-              'grid size-8 cursor-pointer place-items-center rounded-full surface-frost text-muted transition-opacity duration-[var(--chrome-fast)] hover:text-text',
-              // Shown on hover and focus, and while it is open, so the tiles stay clean.
-              step
+              'grid size-8 cursor-pointer place-items-center rounded-full bg-bg text-text transition-opacity duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
+              step || note
                 ? 'opacity-100'
                 : 'opacity-0 group-hover/tile:opacity-100 focus-visible:opacity-100 max-md:opacity-100',
             )}
           >
-            <DotsThreeIcon size={18} weight="bold" aria-hidden />
+            <DotsThreeIcon size={17} weight="bold" aria-hidden />
           </button>
         }
         open={step === 'menu'}
@@ -68,33 +121,82 @@ export function TileMenu({
           else if (step === 'menu') setStep(null)
         }}
         label={format(t.moreFor, { name })}
-        place={{ side: 'bottom', align: 'end', sideOffset: 6, collisionPadding: 12 }}
-        className="w-44 p-1"
+        place={{ side: 'bottom', align: 'end', sideOffset: 4, collisionPadding: 12 }}
+        className="w-55 p-2"
       >
-        <MenuItem label={t.rename} look={row} onSelect={() => setStep('rename')} />
+        <MenuItem label={t.rename} className={ROW} onSelect={() => setStep('rename')}>
+          <PencilSimpleIcon aria-hidden className={ICON} />
+          {t.rename}
+        </MenuItem>
         {duplicate && (
-          <MenuItem
-            label={t.duplicate}
-            look={row}
-            keepOpen
-            // The menu closes once the copy is made.
-            onSelect={() => void duplicate().then(() => setStep(null))}
-          />
+          <MenuItem label={t.duplicate} className={ROW} onSelect={() => void duplicate()}>
+            <CopyIcon aria-hidden className={ICON} />
+            {t.duplicate}
+          </MenuItem>
         )}
-        <MenuItem label={t.delete} look={cn(row, 'text-danger')} onSelect={() => setStep('delete')} />
+        {design && (
+          <>
+            <MenuSub label={t.moveToProject} testId="tile-move" icon={<FolderIcon aria-hidden className={ICON} />}>
+              <MoveRow label={t.removeFromProject} current={design.projectId === null} onSelect={() => move(null)} />
+              {design.projects.map((project) => (
+                <MoveRow
+                  key={project.id}
+                  label={project.name}
+                  current={design.projectId === project.id}
+                  onSelect={() => move(project.id)}
+                />
+              ))}
+            </MenuSub>
+            {design.projectId ? (
+              <MenuSub
+                label={t.snapshotToBoard}
+                testId="tile-snapshot"
+                icon={<CameraIcon aria-hidden className={ICON} />}
+              >
+                <MenuItem label={t.snapshot.update} onSelect={() => snapshot(true)} />
+                <MenuItem label={t.snapshot.newSection} onSelect={() => snapshot(false)} />
+              </MenuSub>
+            ) : (
+              <MenuItem label={t.snapshotToBoard} why={t.snapshot.moveFirst} className={ROW}>
+                <CameraIcon aria-hidden className={ICON} />
+                {t.snapshotToBoard}
+              </MenuItem>
+            )}
+          </>
+        )}
+        <MenuDivider />
+        <MenuItem label={t.delete} danger className={ROW} onSelect={() => setStep('delete')}>
+          <TrashIcon aria-hidden className={ICON} />
+          {t.delete}
+        </MenuItem>
       </Menu>
+
+      {note && (
+        <div
+          role="status"
+          className={cn(POPOVER, 'absolute end-0 top-full mt-1.5 flex w-60 flex-col gap-1.5 px-3 py-2.5 text-ctl-sm')}
+        >
+          <span>{note.words}</span>
+          {note.board && (
+            <Link href={note.board} className="self-start font-semibold text-accent-text hover:underline">
+              {t.snapshot.openBoard}
+            </Link>
+          )}
+        </div>
+      )}
+
       {step === 'rename' && (
         <form
           action={async (form) => {
             await rename(form)
             setStep(null)
           }}
-          className="pop-in-end absolute end-0 top-full mt-1.5 flex w-64 flex-col gap-2 rounded-card surface-frost p-3"
+          className={cn(POPOVER, 'absolute end-0 top-full mt-1.5 flex w-64 flex-col gap-2 p-3')}
         >
-          <label htmlFor="tile-rename" className="text-tiny font-semibold text-muted">
+          <label htmlFor="tile-rename" className="text-label font-semibold text-muted">
             {t.newName}
           </label>
-          <input
+          <Field
             id="tile-rename"
             name="name"
             required
@@ -102,39 +204,39 @@ export function TileMenu({
             defaultValue={name}
             autoFocus
             onFocus={(event) => event.currentTarget.select()}
-            className="h-9 min-w-0 rounded-row border border-line bg-bg px-2.5 text-body outline-none hover:border-line-strong focus:border-accent"
+            className="h-9 rounded-[0.625rem] px-2.5 text-body"
           />
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setStep(null)}
-              className={cn(buttonStyles({ variant: 'ghost' }), 'h-8 px-3')}
-            >
+            <Button variant="ghost" size="sm" onClick={() => setStep(null)}>
               {t.cancel}
-            </button>
+            </Button>
             <Submit label={t.save} />
           </div>
         </form>
       )}
+
       {step === 'delete' && (
-        <form
-          action={remove}
-          className="pop-in-end absolute end-0 top-full mt-1.5 flex w-64 flex-col gap-3 rounded-card surface-frost p-3"
-        >
-          <p className="text-small leading-snug">{format(t.deleteConfirm, { name })}</p>
+        <form action={remove} className={cn(POPOVER, 'absolute end-0 top-full mt-1.5 flex w-64 flex-col gap-3 p-3')}>
+          <p className="text-ctl-sm leading-snug">{format(t.deleteConfirm, { name })}</p>
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setStep(null)}
-              className={cn(buttonStyles({ variant: 'ghost' }), 'h-8 px-3')}
-            >
+            <Button variant="ghost" size="sm" onClick={() => setStep(null)}>
               {t.cancel}
-            </button>
+            </Button>
             <Submit label={t.delete} danger />
           </div>
         </form>
       )}
     </div>
+  )
+}
+
+/** A place Move to project can move the design to, ticked when it is there now. */
+function MoveRow({ label, current, onSelect }: { label: string; current: boolean; onSelect: () => void }) {
+  return (
+    <MenuItem label={label} current={current} onSelect={onSelect}>
+      <span className="truncate">{label}</span>
+      {current && <CheckIcon aria-hidden className="size-3.5 shrink-0 text-muted" />}
+    </MenuItem>
   )
 }
 
@@ -144,7 +246,7 @@ function Submit({ label, danger = false }: { label: string; danger?: boolean }) 
     <button
       type="submit"
       disabled={pending}
-      className={cn(buttonStyles({ variant: danger ? 'danger' : 'primary' }), 'h-8 px-3 font-semibold')}
+      className={buttonStyles({ variant: danger ? 'danger' : 'primary', size: 'sm' })}
     >
       {label}
     </button>

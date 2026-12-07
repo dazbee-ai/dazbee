@@ -3,12 +3,19 @@
 import { Hono } from 'hono'
 
 import type { Db } from '@dazbee/db'
-import { type AccountDeletion, DeleteAccount, type DeleteAccountRefused, type Me } from '@dazbee/schema'
+import {
+  type AccountDeletion,
+  DeleteAccount,
+  type DeleteAccountRefused,
+  type Me,
+  type NotificationPreferences,
+  UpdateNotificationPreferences,
+} from '@dazbee/schema'
 
 import { body, type Env, error } from '../http.ts'
 import { logError } from '../log.ts'
 import { accountDeletion, AccountRefusal, deleteAccount } from './delete-account.ts'
-import { findMe } from './me.ts'
+import { findMe, findNotificationPreferences, updateNotificationPreferences } from './me.ts'
 import { type Deleters, finishSoon } from './pending-deletions.ts'
 
 export function meRoutes({
@@ -26,6 +33,18 @@ export function meRoutes({
   app.get('/me', async (c) => {
     const me = await findMe(db, c.var.session.userId)
     return me ? c.json(me satisfies Me) : c.json(error('Sign in first'), 401)
+  })
+
+  app.get('/me/preferences', async (c) => {
+    const prefs = await findNotificationPreferences(db, c.var.session.userId)
+    return prefs ? c.json(prefs satisfies NotificationPreferences) : c.json(error('Sign in first'), 401)
+  })
+
+  app.patch('/me/preferences', async (c) => {
+    const input = await body(c.req.raw, UpdateNotificationPreferences)
+    if (input instanceof Response) return input
+    const prefs = await updateNotificationPreferences(db, c.var.session.userId, input)
+    return prefs ? c.json(prefs satisfies NotificationPreferences) : c.json(error('Sign in first'), 401)
   })
 
   app.get('/me/deletion', async (c) =>

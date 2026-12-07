@@ -114,6 +114,17 @@ describe('readSitePage', () => {
     expect(page.styles).toContain('p.note { color: #6b6b6b }')
   })
 
+  it('reads the title and site name a page gives for sharing, its entities read once', () => {
+    const page = readSitePage(
+      '<html><head><title>Plain</title><meta property="og:title" content="Long-table &amp; summer lunches"><meta property="og:site_name" content="A &amp;amp; B"></head></html>',
+      new URL('https://tablestories.test/'),
+    )
+    expect(page.shareTitle).toBe('Long-table & summer lunches')
+    expect(page.siteName).toBe('A &amp; B')
+    const bare = readSitePage('<title>Plain</title>', new URL('https://x.test/'))
+    expect([bare.shareTitle, bare.siteName]).toEqual([null, null])
+  })
+
   it('takes no drawing in a script, and no menu icon, for the logo', () => {
     const page = readSitePage(
       '<script>document.write("<header><svg class=logo><path d=M0/></svg></header>")</script><header><button><svg class="icon"><path d="M0 0h9"/></svg></button></header>',

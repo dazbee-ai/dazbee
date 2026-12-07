@@ -7,7 +7,7 @@ import type { MyAiJob } from '@dazbee/schema'
 /** What a note says of a job that ended. */
 export type NoteKind = 'ready' | 'some' | 'none' | 'layers'
 
-/** A note for a job that ended on a design. */
+/** A note for a job that ended on a design or a board. */
 export interface AiNoteView {
   jobId: string
   kind: NoteKind
@@ -15,8 +15,10 @@ export interface AiNoteView {
   feature: MyAiJob['kind']
   workspaceId: string
   brandId: string
-  designId: string
+  designId: string | null
   designName: string
+  boardId?: string | undefined
+  boardName?: string | undefined
 }
 
 /** What the poll needs from its page: the read, a timer, and where its notes go. */
@@ -78,7 +80,7 @@ export function pollJobs(deps: JobPollDeps) {
       failed = 0
       const notes = notesOf(running, jobs)
       const before = running
-      running = new Set(jobs.filter(runsOnDesign).map((job) => job.id))
+      running = new Set(jobs.filter(runsOnCanvas).map((job) => job.id))
       deps.onRunning?.([...running])
       const started = [...running].filter((id) => !before.has(id))
       if (started.length > 0) deps.onStarted?.(started)
@@ -123,12 +125,26 @@ export function noteKindOf(job: MyAiJob): NoteKind | null {
   return job.failed > 0 ? 'some' : 'ready'
 }
 
-/** The notes for the jobs on a design that ran at the last read, `running`, and have ended in `now`. */
+/** The notes for the jobs on a design or board that ran at the last read, `running`, and have ended in `now`. */
 export function notesOf(running: ReadonlySet<string>, now: readonly MyAiJob[]): AiNoteView[] {
-  return now.flatMap((job) => {
-    if (!running.has(job.id) || job.endedAt === null || !job.designId) return []
+  return now.flatMap((job): AiNoteView[] => {
+    if (!running.has(job.id) || job.endedAt === null) return []
+    if (!job.designId && !job.boardId) return []
     const kind = noteKindOf(job)
     if (!kind) return []
+    if (job.designId) {
+      return [
+        {
+          jobId: job.id,
+          kind,
+          feature: job.kind,
+          workspaceId: job.workspaceId,
+          brandId: job.brandId,
+          designId: job.designId,
+          designName: job.designName ?? '',
+        },
+      ]
+    }
     return [
       {
         jobId: job.id,
@@ -136,8 +152,10 @@ export function notesOf(running: ReadonlySet<string>, now: readonly MyAiJob[]): 
         feature: job.kind,
         workspaceId: job.workspaceId,
         brandId: job.brandId,
-        designId: job.designId,
-        designName: job.designName ?? '',
+        designId: null,
+        designName: job.boardName ?? '',
+        boardId: job.boardId ?? undefined,
+        boardName: job.boardName ?? '',
       },
     ]
   })
@@ -153,7 +171,7 @@ export function aiJobStarted() {
   channel.close()
 }
 
-/** Whether `job` is on a design and hasn't ended. */
-function runsOnDesign(job: MyAiJob): boolean {
-  return job.designId !== null && job.endedAt === null
+/** Whether `job` is on a design or board and hasn't ended. */
+function runsOnCanvas(job: MyAiJob): boolean {
+  return (job.designId !== null || Boolean(job.boardId)) && job.endedAt === null
 }

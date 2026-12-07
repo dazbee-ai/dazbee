@@ -1,7 +1,7 @@
 'use client'
 
 // The admin page's Pending invites and Joined. A pending Dazbee invite shows in the Members part's invite
-// row, with Copy link, Resend and Cancel. A person who joined shows with their name, email and the date they
+// row, with Copy link, Resend and Cancel. A person who joined shows with their email, name and the date they
 // joined, and Remove, which asks first and then refuses their sign-in, keeping their designs. Why the API
 // refused shows under each part's heading.
 import { useState, useTransition } from 'react'
@@ -13,6 +13,7 @@ import { ConfirmMenu } from '@/components/settings/confirm-menu.tsx'
 import { Note } from '@/components/settings/note.tsx'
 import { InviteRow } from '@/components/settings/pending-invites.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
+import { MailIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -22,12 +23,15 @@ export function PendingDazbeeInvites({ invites }: { invites: DazbeeInvite[] }) {
   const [refusal, setRefusal] = useState<string | null>(null)
   if (invites.length === 0 && !refusal) return null
   return (
-    <div data-testid="pilot-pending">
-      <h2 id="pilot-pending-title" className="text-body font-semibold">
-        {t.pending.title}
-      </h2>
+    <div data-testid="pilot-pending" className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="pilot-pending-title" className="text-[1.0625rem] font-semibold">
+          {t.pending.title}
+        </h2>
+        <span className="font-mono text-caption text-muted">{invites.length}</span>
+      </div>
       {refusal && <Note refused text={refusal} />}
-      <ul aria-labelledby="pilot-pending-title" className="-mx-2 mt-2 flex flex-col gap-0.5">
+      <ul aria-labelledby="pilot-pending-title" className="divide-y divide-line">
         {invites.map((each) => (
           <InviteRow
             key={each.id}
@@ -48,15 +52,18 @@ export function JoinedPeople({ people }: { people: InvitedPerson[] }) {
   const t = useMessages().pilot
   const [refusal, setRefusal] = useState<string | null>(null)
   return (
-    <div data-testid="pilot-joined">
-      <h2 id="pilot-joined-title" className="text-body font-semibold">
-        {t.joined.title}
-      </h2>
+    <div data-testid="pilot-joined" className="flex flex-col gap-1">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="pilot-joined-title" className="text-[1.0625rem] font-semibold">
+          {t.joined.title}
+        </h2>
+        <span className="font-mono text-caption text-muted">{people.length}</span>
+      </div>
       {refusal && <Note refused text={refusal} />}
       {people.length === 0 ? (
         <p className="mt-2 text-label text-muted">{t.joined.empty}</p>
       ) : (
-        <ul aria-labelledby="pilot-joined-title" className="-mx-2 mt-2 flex flex-col gap-0.5">
+        <ul aria-labelledby="pilot-joined-title" className="divide-y divide-line">
           {people.map((each) => (
             <PersonRow
               key={each.id}
@@ -97,19 +104,23 @@ function PersonRow({
     <li
       data-person={person.email}
       aria-busy={busy || undefined}
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-row px-2 py-1.5 transition-colors duration-[var(--chrome-fast)] hover:bg-hover"
+      className="flex flex-wrap items-center gap-3 py-3.5 first:pt-3 last:pb-0"
     >
-      <span className="flex min-w-0 flex-1 basis-56 flex-col">
-        <span title={person.email} className="truncate text-small font-semibold text-text">
-          {person.name || person.email}
+      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-surface text-muted">
+        <MailIcon size={16} />
+      </span>
+      <span className="flex min-w-0 flex-1 basis-56 flex-col leading-snug">
+        <span title={person.email} className="truncate text-body text-text">
+          <bdi>{person.email}</bdi>
         </span>
-        <span className="text-caption [overflow-wrap:anywhere] text-subtle">
+        <span className="font-mono text-caption text-muted [overflow-wrap:anywhere]">
+          <time dateTime={person.at}>{format(w.since, { date: since })}</time>
           {person.name && (
             <>
-              <bdi>{person.email}</bdi> ·{' '}
+              {' · '}
+              {person.name}
             </>
           )}
-          <time dateTime={person.at}>{format(w.since, { date: since })}</time>
         </span>
       </span>
       <ConfirmMenu
@@ -119,8 +130,8 @@ function PersonRow({
             disabled={busy}
             aria-label={format(w.removeFor, { email: person.email })}
             className={cn(
-              buttonStyles({ variant: 'ghost', size: 'md' }),
-              'h-8 shrink-0 px-2.5 text-label font-semibold text-danger hover:text-danger',
+              buttonStyles({ variant: 'ghost', size: 'sm' }),
+              'h-8 shrink-0 px-2 text-caption font-semibold text-text hovered:text-danger',
             )}
           >
             {w.remove}

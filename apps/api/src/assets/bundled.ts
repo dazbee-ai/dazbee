@@ -8,7 +8,7 @@ import { originalKey, type Storage } from '@dazbee/storage'
 import { SVG_TYPE, svgMarkup } from '@dazbee/svg'
 
 import { BUNDLED, bundledKey } from '../storage-keys.ts'
-import { findAsset, recordAsset, withTags } from './assets.ts'
+import { assertAssetOwner, findAsset, recordAsset, withTags } from './assets.ts'
 
 /** A bundled file as its manifest lists it: at least its SHA-256. */
 export interface BundledFile {
@@ -42,8 +42,10 @@ export async function addBundledAsset(
   input: AddBundledAsset,
 ): Promise<AssetSummary> {
   if (!(await storage.exists(bundledKey(input.sha256)))) throw new NotBundled()
+  const owner = { projectId: input.projectId, designId: input.designId, boardId: input.boardId }
+  await assertAssetOwner(db, workspaceId, brandId, owner)
   const asset =
-    (await findAsset(db, workspaceId, brandId, { sha256: input.sha256 })) ??
+    (await findAsset(db, workspaceId, brandId, { sha256: input.sha256, owner })) ??
     (await recordBundled(db, storage, workspaceId, brandId, input))
   return withTags(db, workspaceId, brandId, asset, input.tags)
 }
@@ -74,14 +76,16 @@ async function recordBundled(
   storage: Storage,
   workspaceId: string,
   brandId: string,
-  { sha256, name }: AddBundledAsset,
+  { sha256, name, projectId, designId, boardId }: AddBundledAsset,
 ): Promise<AssetSummary> {
+  const owner = { projectId, designId, boardId }
   const original = originalKey(workspaceId, sha256)
-  if (await storage.exists(original)) return recordAsset(db, storage, workspaceId, brandId, sha256, name)
+  if (await storage.exists(original))
+    return recordAsset(db, storage, workspaceId, brandId, sha256, name, undefined, owner)
   const bytes = await storage.get(bundledKey(sha256))
   if (!bytes) throw new NotBundled()
   await storage.put(original, bytes, contentTypeOf(bytes))
-  return recordAsset(db, storage, workspaceId, brandId, sha256, name, bytes)
+  return recordAsset(db, storage, workspaceId, brandId, sha256, name, bytes, owner)
 }
 
 /** A file's type as its header says, or SVG for SVG markup, for storage to serve it with. */

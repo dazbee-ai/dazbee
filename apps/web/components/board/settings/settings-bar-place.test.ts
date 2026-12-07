@@ -20,4 +20,10 @@ describe('settingsBarPlace', () => {
     const at = settingsBarPlace({ x: -150, y: 60, width: 200, height: 100 }, { x: 0, y: 0, zoom: 1 }, 0, bar, screen)
     expect(at).toEqual({ x: 12, y: 60 + 100 + 12 })
   })
+
+  it('gives no place while the item is off screen', () => {
+    const camera = { x: 0, y: 0, zoom: 1 }
+    expect(settingsBarPlace({ x: 1200, y: 400, width: 200, height: 100 }, camera, 0, bar, screen)).toBeNull()
+    expect(settingsBarPlace({ x: 300, y: -300, width: 200, height: 100 }, camera, 0, bar, screen)).toBeNull()
+  })
 })

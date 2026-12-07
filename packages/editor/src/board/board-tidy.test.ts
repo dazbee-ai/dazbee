@@ -98,6 +98,12 @@ describe('buildTidyChanges', () => {
     expect([after.pictures.a?.x, after.pictures.a?.y]).toEqual([400 + 220 + TIDY_GAP, 90])
   })
 
+  it('leaves what a locked section holds where it is', () => {
+    const content = board()
+    if (content.sections.s1) content.sections.s1.locked = true
+    expect(buildTidyChanges(content, ['s1'])).toEqual([])
+  })
+
   it('tidies picked items, a picked section carrying what it holds', () => {
     const content = board()
     const after = applied(content, buildTidyChanges(content, ['c', 's1', 'a']))

@@ -43,7 +43,7 @@ export function tidyGrid(boxes: readonly TidyBox[]): Map<string, Point> {
 
 /**
  * Builds the changes tidying up: a section picked alone has the pictures and notes it holds put in
- * a grid; otherwise the picked pictures, notes and sections are, each section carrying what it holds
+ * a grid, unless it is locked; otherwise the picked pictures, notes and sections are, each section carrying what it holds
  * and an item inside a picked section moving with it. A locked item stays put and out of the grid;
  * two or more items are needed. One change set, so one undo step.
  */
@@ -86,7 +86,8 @@ export function buildFitSectionChanges(content: BoardContent, sectionId: string)
 /** The unlocked boxes Tidy up places for `selectedIds`. */
 function tidied(content: BoardContent, selectedIds: readonly string[]): TidyBox[] {
   const only = selectedIds.length === 1 ? selectedIds[0] : undefined
-  if (only !== undefined && content.sections[only]) return heldBy(content, only).filter((box) => !box.locked)
+  const section = only === undefined ? undefined : content.sections[only]
+  if (only !== undefined && section) return section.locked ? [] : heldBy(content, only).filter((box) => !box.locked)
   const picked = new Set(selectedIds)
   return selectedIds.flatMap((id): TidyBox[] => {
     const section = content.sections[id]

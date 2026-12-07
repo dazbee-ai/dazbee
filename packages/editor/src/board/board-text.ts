@@ -2,7 +2,7 @@
 // one designs use) and kept in its paragraph cache, so a redraw lays out only text that changed.
 import type { Canvas, CanvasKit, Color } from '@dazbee/canvaskit'
 import { paragraphCache, type Resources, type TextLayout } from '@dazbee/renderer'
-import { type BoardNote, type FontStyle, type NoteSize, TextProps } from '@dazbee/schema'
+import { BoardNote, type FontStyle, type NoteSize, TextProps } from '@dazbee/schema'
 
 /** Words to lay out in the Board's font. */
 export interface BoardWords {
@@ -53,6 +53,8 @@ const NOTE_INSET_AT_DEFAULT = 12
 const NOTE_DEFAULT_WIDTH = 220
 /** A note's author line, in multiples of its text size. */
 const NOTE_AUTHOR_SIZE = 0.8
+/** The tallest a note is stored, as the schema allows. */
+const NOTE_MOST_HEIGHT = BoardNote.shape.height.maxValue ?? 2048
 /** A line's height, in multiples of its text size, as a note's author line is laid out. */
 const AUTHOR_LINE = 1.3
 /** A text in the Board's font, every other setting as a design text's default. */
@@ -108,12 +110,15 @@ export function noteShowsAuthor(note: Pick<BoardNote, 'author' | 'authorHidden'>
 
 /**
  * The height a note fits its words in: its inset, its words' laid-out height and, shown, its author
- * line below them, and never shorter than a new note's shape at its width.
+ * line below them, never shorter than a new note's shape at its width nor taller than a note may be.
  */
 export function noteFitHeight(note: Pick<BoardNote, 'width' | 'author' | 'authorHidden'>, wordsHeight: number): number {
   const { fontSize, padding } = noteInk({ width: note.width })
   const author = noteShowsAuthor(note) ? fontSize * NOTE_AUTHOR_SIZE * AUTHOR_LINE + padding : 0
-  return Math.ceil(Math.max(note.width * NOTE_MIN_HEIGHT, padding * 2 + wordsHeight + author))
+  return Math.min(
+    NOTE_MOST_HEIGHT,
+    Math.ceil(Math.max(note.width * NOTE_MIN_HEIGHT, padding * 2 + wordsHeight + author)),
+  )
 }
 
 /** A colour as `#RRGGBBAA`, as a text's style holds it. */

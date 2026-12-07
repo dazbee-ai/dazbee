@@ -49,6 +49,8 @@ describe('noteFitHeight', () => {
     expect(noteFitHeight({ width: 220 }, 300)).toBe(12 * 2 + 300)
     expect(noteFitHeight({ width: 220, author: 'Ravi' }, 300)).toBe(Math.ceil(12 * 2 + 300 + 10 * 1.3 + 12))
     expect(noteFitHeight({ width: 220, author: 'Ravi', authorHidden: true }, 300)).toBe(12 * 2 + 300)
+    // Never past the tallest note the schema stores, so a long note's words are never refused.
+    expect(noteFitHeight({ width: 220 }, 5000)).toBe(2048)
   })
 })
 

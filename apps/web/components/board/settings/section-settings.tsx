@@ -47,7 +47,7 @@ export function SectionSettings({
       <BarButton
         icon={<SquaresFourIcon size={14} aria-hidden />}
         label={s.tidyUp}
-        disabled={heldCount < 2}
+        disabled={heldCount < 2 || locked}
         testId="section-tidy-up"
         onClick={() => run('tidyUp')}
       />

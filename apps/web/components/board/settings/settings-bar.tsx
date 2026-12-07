@@ -45,8 +45,8 @@ export function SettingsBar({
         { width: bar.offsetWidth, height: bar.offsetHeight },
         { width: parent?.clientWidth ?? window.innerWidth, height: parent?.clientHeight ?? window.innerHeight },
       )
-      bar.style.transform = `translate3d(${at.x}px, ${at.y}px, 0)`
-      bar.style.visibility = 'visible'
+      if (at) bar.style.transform = `translate3d(${at.x}px, ${at.y}px, 0)`
+      bar.style.visibility = at ? 'visible' : 'hidden'
     }
     place()
     const sized = new ResizeObserver(place)

@@ -39,6 +39,11 @@ export function boardFonts({ ck, sources, signal, arrived }: BoardFontsDeps) {
     return current
   }
 
+  /** Whether `family`'s own files are registered, so words in it are laid out as they will stay. */
+  function has(family: string) {
+    return current !== null && (loads?.fonts().some((font) => font.family === family) ?? false)
+  }
+
   function register() {
     if (!loads || signal.aborted) return
     current = cache.resources({ fonts: loads.fonts(), fallbackFamilies: [...FALLBACK_FAMILIES], images: {} })
@@ -71,5 +76,5 @@ export function boardFonts({ ck, sources, signal, arrived }: BoardFontsDeps) {
     cache.delete()
   }
 
-  return { resources, destroy }
+  return { resources, has, destroy }
 }

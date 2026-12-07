@@ -490,7 +490,8 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     fitSection,
     fitRect,
     noteFit(note: BoardNote): number | null {
-      const laid = painter?.layout(noteWords(note, '#000000FF'))
+      const words = noteWords(note, '#000000FF')
+      const laid = fonts?.has(words.family ?? '') ? painter?.layout(words) : null
       return laid ? noteFitHeight(note, laid.height) : null
     },
 

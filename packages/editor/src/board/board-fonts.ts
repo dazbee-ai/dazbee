@@ -18,13 +18,15 @@ export interface BoardFontsDeps {
   arrived: () => void
 }
 
-/** The faces the Board draws its words in: its family's weights, and each other font style's family. */
-const BOARD_USES: readonly FontUse[] = [
-  ...BOARD_WEIGHTS.map((weight) => ({ family: BOARD_FAMILY, weight, style: 'normal' as const })),
-  ...Object.values(FONT_STYLE_FAMILIES)
-    .filter((family) => family !== BOARD_FAMILY)
-    .flatMap((family) => BOARD_WEIGHTS.map((weight) => ({ family, weight, style: 'normal' as const }))),
-]
+/** The faces the Board draws its words in: each font style's family at its weights, upright and italic. */
+export const BOARD_USES: readonly FontUse[] = [
+  ...new Set([BOARD_FAMILY, ...Object.values(FONT_STYLE_FAMILIES)]),
+].flatMap((family) =>
+  BOARD_WEIGHTS.flatMap((weight) => [
+    { family, weight, style: 'normal' as const },
+    { family, weight, style: 'italic' as const },
+  ]),
+)
 
 /** Loads the Board's fonts; `resources` gives them registered with CanvasKit, or null until the fonts we ship are here. */
 export function boardFonts({ ck, sources, signal, arrived }: BoardFontsDeps) {

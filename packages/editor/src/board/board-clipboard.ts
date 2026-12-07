@@ -97,7 +97,7 @@ export function buildPasteChanges(
     ...Object.entries(clip.notes).map(([id, note]) => ({
       part: 'note' as const,
       id,
-      record: { ...note, author: target.author.slice(0, 120) },
+      record: note.kind ? note : { ...note, author: target.author.slice(0, 120) },
     })),
   ].sort((a, b) => byCodeUnits(a.record.order, b.record.order))
   const all: Rect[] = [...sections.map(([, s]) => s), ...items.map((item) => item.record)]

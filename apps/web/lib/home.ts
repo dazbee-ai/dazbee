@@ -5,6 +5,9 @@ import type { BrandSummary, WorkspaceSummary } from '@dazbee/schema'
 /** A brand's own pages, beside its home: its designs, its templates and its kit. */
 export type BrandPage = 'designs' | 'templates' | 'kit'
 
+/** What the sidebar switcher shows for the current screen. */
+export type SwitcherMode = 'brand' | 'workspace' | 'none'
+
 const FROM_PANEL: Record<string, BrandPage> = { recent: 'designs', templates: 'templates', kit: 'kit' }
 
 /** The brand to open straight away, or null to show the list. */
@@ -17,6 +20,18 @@ export const showsBrandList = (brands: readonly BrandSummary[]) => brands.length
 
 /** Whether the crumb starts with the workspace and a menu of the person's workspaces: once there are two. */
 export const showsWorkspaceList = (workspaces: readonly WorkspaceSummary[]) => workspaces.length > 1
+
+/**
+ * Inside a brand, show the full brand/workspace switcher; on workspace-level screens, show a
+ * workspaces-only switcher when there are multiple workspaces, and nothing for a single workspace.
+ */
+export function sidebarSwitcherMode(
+  activeBrand: BrandSummary | undefined,
+  workspaces: readonly WorkspaceSummary[],
+): SwitcherMode {
+  if (activeBrand) return 'brand'
+  return showsWorkspaceList(workspaces) ? 'workspace' : 'none'
+}
 
 /**
  * The app opens on onboarding (#109) until the workspace has a brand; never for a member limited to some

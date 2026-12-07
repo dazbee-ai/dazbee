@@ -132,10 +132,11 @@ export const TextStyleName = z.enum(TEXT_STYLES)
 export type TextStyleName = z.infer<typeof TextStyleName>
 
 /**
- * One sticky note on the Board, or with `kind: 'text'` one text item: words with no background in a
- * text style and colour of their own. Its height always fits its words: a tab writes it with any
- * change to its words, width, size, style or marks. Its marks (bold, italic, strike, list, alignment)
- * are the whole item's.
+ * One sticky note on the Board; with `kind: 'text'` one text item: words with no background in a
+ * text style and colour of their own; with `kind: 'swatch'` one colour swatch: a square of the colour
+ * in `ink`, named by its text, with its hex code under it. A note's or text item's height always fits
+ * its words: a tab writes it with any change to its words, width, size, style or marks; a swatch is
+ * as tall as it is wide. Its marks (bold, italic, strike, list, alignment) are the whole item's.
  */
 export const BoardNote = z.object({
   x: z.number(),
@@ -153,11 +154,11 @@ export const BoardNote = z.object({
   size: NoteSize.optional(),
   /** Left out, simple. */
   fontStyle: FontStyle.optional(),
-  /** Set on a text item; a sticky note leaves it out. */
-  kind: z.literal('text').optional(),
+  /** Set on a text item or a colour swatch; a sticky note leaves it out. */
+  kind: z.enum(['text', 'swatch']).optional(),
   /** A text item's style; left out, body. */
   textStyle: TextStyleName.optional(),
-  /** A text item's words' colour, `#RRGGBB`; left out, the theme's text colour. */
+  /** A text item's words' colour or a swatch's colour, `#RRGGBB`; left out, the theme's text colour. */
   ink: z
     .string()
     .regex(/^#[0-9A-F]{6}$/)

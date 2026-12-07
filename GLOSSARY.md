@@ -73,12 +73,20 @@ A titled box on a board page with a size and colour of its own. A picture or sti
 _Avoid_: Group, frame, Section (that is the design one)
 
 **Settings bar**:
-The one floating bar above the picked board item (below it when above would leave the screen), at a fixed size on screen, holding only that item's settings. With several items picked it is the several-picked bar: how many, Align, Tidy up, Group in section, lock, delete and Clear.
+The one floating bar above the picked board item (below it for a sticky note, or when above would leave the screen), at a fixed size on screen, holding only that item's settings. With several items picked it is the several-picked bar: how many, Align, Tidy up, Group in section, lock, delete and Clear.
 _Avoid_: Selection bar, toolbar (for this bar), action bar
 
 **Tidy up**:
 Putting the picked board items, or what a section picked alone holds, in a grid in reading order with even 24 px gaps, sizes kept, as one undo step.
 _Avoid_: Auto-arrange, auto-layout
+
+**Colour swatch**:
+A board item that is a square of one colour, with its hex code and an optional name under it. Made with the Colour swatch tool, whose picker offers the brand kit's colours first, or by Pull colours.
+_Avoid_: Colour chip, palette item
+
+**Pull colours**:
+Adding a picture's five main colours as colour swatches in a row beside it, in its section, worked out in the browser from the picture's stored bytes with no AI call.
+_Avoid_: Extract palette, colour AI
 
 **Draft**:
 A board or design that does not belong to any project (`projectId` is null). It shows in Recents and Drafts and can be moved into a project at any time.

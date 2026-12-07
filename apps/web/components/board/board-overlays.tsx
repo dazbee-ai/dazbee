@@ -19,6 +19,7 @@ import { SectionSettings } from '@/components/board/settings/section-settings.ts
 import { SettingsBar } from '@/components/board/settings/settings-bar.tsx'
 import { SeveralPickedSettings } from '@/components/board/settings/several-picked-settings.tsx'
 import { StickySettings } from '@/components/board/settings/sticky-settings.tsx'
+import { SwatchSettings } from '@/components/board/settings/swatch-settings.tsx'
 import { TextSettings } from '@/components/board/settings/text-settings.tsx'
 import { RenameField } from '@/components/ui/rename-field.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -66,7 +67,10 @@ export function BoardOverlays({
   onGroupInSection,
   onMoveSelectionToPage,
   onToggleStar,
-  onDeleteSelection,
+  onPullColours,
+  onReplacePicture,
+  freshSwatchId,
+  onFreshSwatchShown,
   aiBusy,
   onMoreLikeThis,
   onOpenRefine,
@@ -98,7 +102,11 @@ export function BoardOverlays({
   onGroupInSection: () => void
   onMoveSelectionToPage: (targetPageId: BoardPageId) => void
   onToggleStar: (takeId: string) => void
-  onDeleteSelection: () => void
+  onPullColours: (pictureId: string) => void
+  onReplacePicture: (pictureId: string, file: File) => void
+  /** The swatch just made, whose bar opens its colour picker. */
+  freshSwatchId: string | null
+  onFreshSwatchShown: () => void
   aiBusy: boolean
   onMoreLikeThis: (takeId: string) => void
   onOpenRefine: (takeId: string) => void
@@ -175,7 +183,7 @@ export function BoardOverlays({
           key={selectedIds.join(' ')}
           cameraStore={cameraStore}
           box={pickedBox}
-          below={onlyNote !== null && onlyNote.note.kind !== 'text'}
+          below={onlyNote !== null && onlyNote.note.kind === undefined}
           lift={
             onlySection
               ? (camera) => sectionNameLift(onlySection.section, camera)
@@ -190,9 +198,7 @@ export function BoardOverlays({
               : onlyPicture
                 ? 'picture-settings'
                 : onlyNote
-                  ? onlyNote.note.kind === 'text'
-                    ? 'text-settings'
-                    : 'sticky-settings'
+                  ? `${onlyNote.note.kind ?? 'sticky'}-settings`
                   : 'several-picked-settings'
           }
         >
@@ -212,7 +218,19 @@ export function BoardOverlays({
               onToggleStar={onToggleStar}
               onGroupInSection={onGroupInSection}
               onMoveToPage={onMoveSelectionToPage}
-              onDelete={onDeleteSelection}
+              onPullColours={onPullColours}
+              onReplace={onReplacePicture}
+              run={run}
+            />
+          ) : onlyNote?.note.kind === 'swatch' ? (
+            <SwatchSettings
+              workspaceId={workspaceId}
+              brandId={brandId}
+              swatch={onlyNote.note}
+              openPicker={freshSwatchId === onlyNote.id}
+              onPickerShown={onFreshSwatchShown}
+              onChange={(patch) => onNoteSettings(onlyNote.id, patch)}
+              run={run}
             />
           ) : onlyNote?.note.kind === 'text' ? (
             <TextSettings note={onlyNote.note} onChange={(patch) => onNoteSettings(onlyNote.id, patch)} run={run} />

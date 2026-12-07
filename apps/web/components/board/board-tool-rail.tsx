@@ -1,8 +1,8 @@
 'use client'
 
 // Vertical floating tool rail on the start edge of the Board canvas (`mocks/04-board`): Select, Hand,
-// Sticky note, Text, Section, Connector, Colour swatch, Comment and Add picture. Colour swatch is
-// shown and off until swatches can be made. Reviewers see only Select and Hand.
+// Sticky note, Text, Section, Connector, Colour swatch, Comment and Add picture. Reviewers see only
+// Select and Hand.
 import { type BoardAction, boardKeyOf, type BoardTool } from '@dazbee/editor/board'
 
 import {
@@ -20,12 +20,12 @@ import {
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
-import { dirOf, format } from '@/lib/i18n/index.ts'
+import { dirOf } from '@/lib/i18n/index.ts'
 import { keyLabel } from '@/lib/shortcut-keys.ts'
 
-/** A tool on the rail; one with no tool yet is shown and off. */
+/** A tool on the rail, and the action whose key picks it, if one does. */
 interface ToolSpec {
-  id: BoardTool | 'text' | 'swatch'
+  id: BoardTool
   icon: Icon
   action?: BoardAction
   editOnly: boolean
@@ -70,22 +70,19 @@ export function BoardToolRail({
         const active = tool === id
         const label = tools[id]
         const key = action && boardKeyOf(action)
-        const hint = !action ? format(tools.soon, { tool: label }) : key ? `${label} (${keyLabel(key)})` : label
+        const hint = key ? `${label} (${keyLabel(key)})` : label
         return (
           <Tooltip key={id} label={hint} side={tooltipSide}>
             <button
               type="button"
               aria-label={label}
-              aria-pressed={action ? active : undefined}
-              aria-disabled={!action || undefined}
+              aria-pressed={active}
               data-testid={`board-tool-${id}`}
-              onClick={() => {
-                if (id !== 'swatch') onPick(id)
-              }}
+              onClick={() => onPick(id)}
               className={cn(
                 'grid size-8.5 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                !action ? 'cursor-default text-muted opacity-40' : 'cursor-pointer',
-                action && (active ? 'bg-text text-bg' : 'studio-ghost text-muted'),
+                'cursor-pointer',
+                active ? 'bg-text text-bg' : 'studio-ghost text-muted',
               )}
             >
               <Glyph size={16} aria-hidden />

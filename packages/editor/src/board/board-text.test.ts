@@ -74,6 +74,10 @@ describe('noteFitHeight', () => {
     expect(noteFitHeight({ width: 220 }, 5000)).toBe(2048)
   })
 
+  it('keeps a swatch as tall as it is wide', () => {
+    expect(noteFitHeight({ width: 72, kind: 'swatch' }, 40)).toBe(72)
+  })
+
   it('fits a text item to its words alone, with no inset, author or least height', () => {
     expect(noteFitHeight({ width: 320, kind: 'text', author: 'Ravi' }, 17.2)).toBe(18)
     expect(noteFitHeight({ width: 320, kind: 'text' }, 5000)).toBe(2048)

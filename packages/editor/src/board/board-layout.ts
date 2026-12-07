@@ -18,7 +18,19 @@ import {
 import { type Camera, toScreen } from '../canvas/camera.ts'
 import { connectorAt, connectorCurve, type ShownConnector } from '../canvas/connectors.ts'
 
-export type BoardTool = 'select' | 'hand' | 'note' | 'text' | 'section' | 'connector' | 'picture' | 'comment'
+/** What the Sticky note, Text and Colour swatch tools make: a note record of that kind. */
+export type NoteKind = 'note' | 'text' | 'swatch'
+
+export type BoardTool =
+  | 'select'
+  | 'hand'
+  | 'note'
+  | 'text'
+  | 'swatch'
+  | 'section'
+  | 'connector'
+  | 'picture'
+  | 'comment'
 export type BoardItemKind = 'picture' | 'note' | 'section' | 'comment' | 'connector'
 
 export interface BoardHit {
@@ -54,6 +66,9 @@ export const DEFAULT_NOTE_SIZE = { width: 220, height: 124 }
 export const DEFAULT_SECTION_SIZE = { width: 640, height: 440 }
 /** A new text item's size on screen: one line of body text. */
 export const TEXT_ITEM_SIZE = { width: 320, height: 20 }
+/** A new colour swatch's side on screen, and the room between swatches in a row. */
+export const SWATCH_SIDE = 72
+export const SWATCH_GAP = 10
 /** A section's name, above it. */
 export const SECTION_NAME_SIZE: NameSize = { world: 16, min: 11, max: 20 }
 /** The picked item's name, above it in the accent colour. */
@@ -89,6 +104,12 @@ export function textSizeAt(zoom: number): { width: number; height: number } {
     width: Math.round(TEXT_ITEM_SIZE.width * scale),
     height: Math.round(TEXT_ITEM_SIZE.height * scale),
   }
+}
+
+/** A new colour swatch's size in world units: `SWATCH_SIDE` square on screen at the zoom it is made at. */
+export function swatchSizeAt(zoom: number): { width: number; height: number } {
+  const side = Math.round(SWATCH_SIDE / Math.max(zoom, SWATCH_SIDE / MAX_NOTE_SIDE))
+  return { width: side, height: side }
 }
 
 /** A new empty section's size in world units: it shows at `DEFAULT_SECTION_SIZE` on screen at the zoom it is made at. */

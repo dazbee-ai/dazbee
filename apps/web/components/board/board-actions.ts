@@ -13,12 +13,14 @@ import {
   buildFitSectionChanges,
   buildMoveToPageChanges,
   buildNoteChanges,
+  buildPullColoursChanges,
   commentAnchor,
   materializePagesChanges,
   nextBoardOrder,
   nextStackOrder,
   type NotePatch,
   orderForMove,
+  pictureColours,
   sectionHolding,
   sectionSizeAt,
 } from '@dazbee/editor/board'
@@ -33,6 +35,7 @@ import {
 } from '@dazbee/schema'
 
 import type { BoardLink } from '@/lib/board/board-link.ts'
+import { brandPath } from '@/lib/brand-routes.ts'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 import { sendAsset } from '@/lib/upload-asset.ts'
 
@@ -211,15 +214,6 @@ export function createBoardActions({
       if (sent !== null && sent !== undefined) engineRef.current?.setSelected([newId])
     },
 
-    deleteSelection: () => {
-      const content = linkRef.current?.state().content
-      const selectedIds = engineRef.current?.snapshot().selectedIds ?? []
-      if (!content) return
-      const changes = buildDeleteChanges(content, selectedIds)
-      if (changes.length > 0) linkRef.current?.edit(changes)
-      engineRef.current?.setSelected([])
-    },
-
     addPage: () => {
       const content = linkRef.current?.state().content
       if (!content) return
@@ -292,6 +286,48 @@ export function createBoardActions({
       const fallback = pages.find((p) => p.id !== pageId)?.id
       linkRef.current?.edit(changes)
       if (fallback && engineRef.current?.snapshot().pageId === pageId) engineRef.current.setPage(fallback)
+    },
+
+    /** Adds the picture's five main colours as swatches beside it, and picks them. */
+    pullColours: async (pictureId: string) => {
+      const assetId = linkRef.current?.state().content.pictures[pictureId]?.assetId
+      if (!assetId || !canEdit) return
+      setToastError(null)
+      try {
+        const res = await fetch(brandPath(workspaceId, brandId, 'assets', assetId))
+        if (!res.ok) throw new Error(`asset ${res.status}`)
+        const colours = await pictureColours(new Uint8Array(await res.arrayBuffer()))
+        const content = linkRef.current?.state().content
+        if (!content || colours.length === 0) throw new Error('no colours')
+        const made = buildPullColoursChanges(content, pictureId, colours, () => crypto.randomUUID())
+        const sent = linkRef.current?.edit(made.changes)
+        if (sent !== null && sent !== undefined) engineRef.current?.setSelected(made.ids)
+      } catch {
+        setToastError(b.settings.pullFailed)
+      }
+    },
+
+    /** Shows `file` in the picture in place of its picture, keeping its width and taking the file's shape. */
+    replacePicture: async (pictureId: string, file: File) => {
+      if (!canEdit) return
+      setToastError(null)
+      try {
+        const asset = await sendAsset(workspaceId, brandId, file, () => {})
+        const picture = linkRef.current?.state().content.pictures[pictureId]
+        if (!picture || picture.locked) return
+        const height =
+          asset.width && asset.height
+            ? Math.max(1, Math.min(8192, Math.round((picture.width * asset.height) / asset.width)))
+            : picture.height
+        const set = (key: 'assetId' | 'height', to: string | number): BoardChange => ({
+          op: 'set',
+          value: { part: 'picture', id: pictureId, key },
+          to,
+        })
+        linkRef.current?.edit([set('assetId', asset.id), ...(height !== picture.height ? [set('height', height)] : [])])
+      } catch {
+        setToastError(b.items.uploadFailed)
+      }
     },
 
     uploadPicturesAt: async (files: FileList | null, startWorld: Point) => {

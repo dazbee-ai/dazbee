@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { BoardState } from '@dazbee/doc/board-sync'
 import { blankBoardContent, type BoardChange, type BoardContent, type BoardNote } from '@dazbee/schema'
 
-import { buildNoteChanges } from './board-notes.ts'
+import { buildNoteChanges, NEW_SWATCH_INK, newNoteRecord } from './board-notes.ts'
 
 /** Note n on page p1. */
 function board(): BoardContent {
@@ -54,5 +54,29 @@ describe('buildNoteChanges', () => {
   it('changes nothing when nothing differs', () => {
     expect(buildNoteChanges(board(), 'n', { text: 'Hi' }, () => 400)).toEqual([])
     expect(buildNoteChanges(board(), 'gone', { text: 'x' }, () => 400)).toEqual([])
+  })
+})
+
+describe('newNoteRecord', () => {
+  it('makes a sticky note by its author, an empty text item, or a square swatch, centred where it is made', () => {
+    expect(newNoteRecord('note', { x: 0, y: 0 }, 1, 'Ravi')).toEqual({
+      x: -110,
+      y: -62,
+      width: 220,
+      height: 124,
+      text: '',
+      author: 'Ravi',
+    })
+    expect(newNoteRecord('text', { x: 0, y: 0 }, 1, 'Ravi')).toMatchObject({ kind: 'text', width: 320 })
+    expect(newNoteRecord('text', { x: 0, y: 0 }, 1, 'Ravi')).not.toHaveProperty('author')
+    expect(newNoteRecord('swatch', { x: 100, y: 100 }, 0.5, 'Ravi')).toEqual({
+      x: 28,
+      y: 28,
+      width: 144,
+      height: 144,
+      text: '',
+      kind: 'swatch',
+      ink: NEW_SWATCH_INK,
+    })
   })
 })

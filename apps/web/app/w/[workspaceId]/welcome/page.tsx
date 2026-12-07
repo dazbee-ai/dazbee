@@ -1,6 +1,6 @@
 // Onboarding (ADR-0013): "Paste your website" for the first brand, where an address names it
 // and is kept as its website, or a plain name is typed. The app opens here until the
-// workspace has a brand. It sits under the workspace top bar on the Studio canvas: Daz's hello,
+// workspace has a brand. It sits beside the sidebar on the Studio canvas: Daz's hello,
 // the headline, the field as a selected frame, the name it gives, and the four things Dazbee reads.
 // A Reviewer, who can't add a brand, is told there are none yet instead. A member limited to some
 // brands never adds one: the Brands page shows them theirs, or says they have none.
@@ -40,7 +40,7 @@ export default async function WelcomePage({
 
   return (
     <LibraryFrame words={brandWords(t)} workspaceId={workspaceId}>
-      <main className="relative isolate flex flex-1 flex-col overflow-hidden">
+      <main className="studio-hero-bg relative isolate flex flex-1 flex-col overflow-hidden">
         {canChange(role) ? (
           <BrandStartForm
             action={startBrand}

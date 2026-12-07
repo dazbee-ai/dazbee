@@ -173,7 +173,7 @@ export function CanvasRulers({
 
   return (
     <div dir="ltr" aria-hidden className="pointer-events-none absolute inset-0 hidden overflow-hidden lg:block">
-      <svg className="absolute inset-x-0 top-0 z-8 h-5 w-full border-y border-side-edge bg-ruler-bg opacity-40">
+      <svg className="absolute inset-x-0 top-0 z-8 h-5 w-full border-b border-side-edge bg-ruler-bg opacity-40">
         <defs>
           <pattern id={patternX} x={geo.boxLeft % step} y="0" width={step} height={edge} patternUnits="userSpaceOnUse">
             <path d={X_TICKS} transform={`scale(${scale})`} stroke="var(--line-strong)" strokeWidth={1 / scale} />
@@ -228,7 +228,7 @@ export function CanvasRulers({
         })}
       </svg>
 
-      <span className="absolute start-0 top-0 z-9 grid size-5 place-items-center border-y border-e border-side-edge bg-bg opacity-40">
+      <span className="absolute start-0 top-0 z-9 grid size-5 place-items-center border-e border-b border-side-edge bg-bg opacity-40">
         <span className="size-1.5 rounded-[0.0625rem] border border-accent" />
       </span>
 

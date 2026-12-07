@@ -16,7 +16,6 @@ import { Avatar } from '@/components/ui/avatar.tsx'
 import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
 import {
   FolderIcon,
-  GearSixIcon,
   HouseIcon,
   type Icon,
   ImagesIcon,
@@ -145,24 +144,9 @@ export function StudioSidebar({
   const usageHref = `${settingsBase}?${usageParams.toString()}`
 
   const navItems = useMemo<NavItem[]>(() => {
-    // Before the workspace's first brand, its page is Welcome, which the sidebar calls Home.
-    if (!brandId && brands.length === 0)
-      return [
-        {
-          key: 'home',
-          href: workspacePath(workspace.id),
-          label: t.library.home,
-          icon: HouseIcon,
-          exact: true,
-          also: [workspacePath(workspace.id, 'welcome')],
-        },
-        { key: 'settings', href: settingsBase, label: t.library.settings, icon: GearSixIcon, exact: false },
-      ]
-    if (!brandId)
-      return [
-        { key: 'brands', href: workspacePath(workspace.id), label: words.title, icon: SquaresFourIcon, exact: true },
-        { key: 'settings', href: settingsBase, label: t.library.settings, icon: GearSixIcon, exact: false },
-      ]
+    // Workspace-level screens (Brands, Welcome, workspace Settings) show only the rail's top
+    // mark/switcher and bottom usage/theme/account controls; brand pages show search and full nav.
+    if (!brandId) return []
     const page = (key: string, label: string, icon: Icon, path?: string): NavItem => ({
       key,
       href: path ? brandPath(workspace.id, brandId, path) : brandPath(workspace.id, brandId),
@@ -185,7 +169,7 @@ export function StudioSidebar({
       page('assets', t.library.assets, ImagesIcon, 'assets'),
       page('kit', t.home.brandKit, PaletteIcon, 'kit'),
     ]
-  }, [brandId, activeProjectId, brands.length, workspace.id, words.title, settingsBase, t])
+  }, [brandId, activeProjectId, workspace.id, t])
 
   const homeHref = brandId ? brandPath(workspace.id, brandId) : workspacePath(workspace.id)
   const isActive = (item: NavItem) => isNavCurrent(pathname, item)
@@ -241,18 +225,20 @@ export function StudioSidebar({
               words={words}
               folded
             />
-            <button
-              ref={searchButtonRef}
-              type="button"
-              aria-label={t.library.sidebar.search}
-              title={t.library.sidebar.search}
-              data-testid="rail-search-open"
-              onClick={() => setSearchOpen(true)}
-              className={cn(RAIL_TILE, 'studio-ghost text-muted')}
-            >
-              <MagnifyingGlassIcon aria-hidden className="size-5" />
-              <span className="max-w-full truncate px-1">{t.library.search.title}</span>
-            </button>
+            {brandId && (
+              <button
+                ref={searchButtonRef}
+                type="button"
+                aria-label={t.library.sidebar.search}
+                title={t.library.sidebar.search}
+                data-testid="rail-search-open"
+                onClick={() => setSearchOpen(true)}
+                className={cn(RAIL_TILE, 'studio-ghost text-muted')}
+              >
+                <MagnifyingGlassIcon aria-hidden className="size-5" />
+                <span className="max-w-full truncate px-1">{t.library.search.title}</span>
+              </button>
+            )}
             {navItems.map((item) => (
               <RailLink key={item.key} item={item} current={isActive(item)} />
             ))}
@@ -281,17 +267,19 @@ export function StudioSidebar({
                 <DazbeeMark className="h-4.75 w-4.5" />
                 <span className="truncate text-lead font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
               </Link>
-              <button
-                ref={searchButtonRef}
-                type="button"
-                aria-label={t.library.sidebar.search}
-                title={t.library.sidebar.search}
-                data-testid="sidebar-search-open"
-                onClick={() => setSearchOpen(true)}
-                className={TOP_BUTTON}
-              >
-                <MagnifyingGlassIcon aria-hidden className="size-4.5" />
-              </button>
+              {brandId && (
+                <button
+                  ref={searchButtonRef}
+                  type="button"
+                  aria-label={t.library.sidebar.search}
+                  title={t.library.sidebar.search}
+                  data-testid="sidebar-search-open"
+                  onClick={() => setSearchOpen(true)}
+                  className={TOP_BUTTON}
+                >
+                  <MagnifyingGlassIcon aria-hidden className="size-4.5" />
+                </button>
+              )}
               <button
                 type="button"
                 aria-label={t.library.sidebar.fold}
@@ -356,14 +344,16 @@ export function StudioSidebar({
           </div>
         )}
       </nav>
-      <SearchDialog
-        workspaceId={workspace.id}
-        activeBrand={activeBrand}
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        returnFocusTo={searchButtonRef}
-        anchor={folded ? 'rail' : 'sidebar'}
-      />
+      {brandId && (
+        <SearchDialog
+          workspaceId={workspace.id}
+          activeBrand={activeBrand}
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          returnFocusTo={searchButtonRef}
+          anchor={folded ? 'rail' : 'sidebar'}
+        />
+      )}
     </>
   )
 }

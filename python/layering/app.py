@@ -6,8 +6,9 @@ picture's layers as PNGs, top first, the split pieces cut from them when the req
 memory the function declares. The worker spawns it through Modal's JavaScript SDK and asks for its result by the
 call's id (packages/ai/src/sellers/modal.ts).
 
-ComfyUI runs as a server inside the container, and a GPU memory snapshot holds it with the model loaded, so
-a cold container starts from the snapshot instead of loading the weights. At most 2 containers run, each
+ComfyUI runs as a server inside the container, and a GPU memory snapshot holds it with the split's model loaded,
+so a cold container starts from the snapshot instead of loading those weights; the FLUX Fill backdrop cleaner is
+left out of the snapshot and loaded on a container's first cleaning. At most 2 containers run, each
 stops after 5 s with no call, and none is kept warm. A container is billed from its start to its stop, so
 each call says what of that falls to it: the first call a container serves, how long the start took since
 it was asked for and the wait before the stop; each later call, how long the container waited for it.
@@ -125,18 +126,16 @@ class Layering:
             cwd=COMFYUI,
         )
         wait_until_up(self.server)
+        # Only the split's model is warmed into the snapshot. The FLUX Fill cleaner stays out of it, so the snapshot
+        # is smaller to write and restore: ComfyUI loads it from the image's disk on a container's first cleaning.
         warm = save_input(test_picture(), "warm-up")
-        warm_mask = save_input(test_mask(), "warm-up-mask")
         try:
             for file in run_graph(
                 layer_split_graph(warm, 512, 512, "Decompose this image into 1 layers.", None, steps=1)
             ):
                 (COMFYUI / file["type"] / file["subfolder"] / file["filename"]).unlink(missing_ok=True)
-            for file in run_graph(flux_fill_graph(warm, warm_mask, 512, 512, steps=1, denoise=1.0, noise_mask=False)):
-                (COMFYUI / file["type"] / file["subfolder"] / file["filename"]).unlink(missing_ok=True)
         finally:
             (COMFYUI / "input" / warm).unlink(missing_ok=True)
-            (COMFYUI / "input" / warm_mask).unlink(missing_ok=True)
         # Load Apache-2.0 MultiMatte (~3.8 GB VRAM) into the GPU snapshot for zero-halo leaked-slab de-baking.
         from pieces.slab_segmenter import load_slab_segmenter
 
@@ -224,13 +223,6 @@ def test_picture():
     draw.ellipse((96, 96, 288, 288), fill=(220, 80, 60))
     draw.rectangle((256, 300, 448, 420), fill=(40, 90, 160))
     return picture
-
-
-def test_mask():
-    """A 512 px white mask, for warming up the pre-merged BF16 FLUX Fill cleaner before the snapshot."""
-    from PIL import Image
-
-    return Image.new("RGB", (512, 512), (255, 255, 255))
 
 
 def clean_background_with_flux(

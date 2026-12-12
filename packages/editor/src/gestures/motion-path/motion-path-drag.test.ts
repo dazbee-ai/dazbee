@@ -5,10 +5,26 @@ import { openTestStore } from '@dazbee/doc/test-store'
 import type { DesignInput } from '@dazbee/schema'
 
 import type { Frame } from '../../canvas/frames.ts'
+import { testEditor } from '../../test-editor.ts'
 import type { PointerInput } from '../inputs.ts'
 import { editorMotionPathDrag } from './motion-path-drag.ts'
 
-function motionHarness(selectedClipId: string | null = null) {
+function motionHarness(
+  options: {
+    selectedClipId?: string | null
+    isLive?: boolean
+    time?: number
+    duration?: number
+    activeFrameId?: string | null
+    trimStart?: number
+    trimEnd?: number
+    styleLocked?: boolean
+  } = {},
+) {
+  let live = options.isLive ?? false
+  let playTime = options.time ?? 0
+  const dur = options.duration ?? 5
+  const activeFrame = options.activeFrameId === undefined ? 'f1' : options.activeFrameId
   const input: DesignInput = {
     meta: { designId: 'd-mp', name: 'Motion Path Test' },
     pages: { p1: { name: 'Page 1', order: 'a0' } },
@@ -31,6 +47,7 @@ function motionHarness(selectedClipId: string | null = null) {
         link: 'lk1',
         index: 'a0',
         name: 'Box',
+        ...(options.styleLocked ? { lock: { style: true } } : {}),
         props: {
           x: 200,
           y: 200,
@@ -39,6 +56,8 @@ function motionHarness(selectedClipId: string | null = null) {
           shape: { kind: 'rect' },
           fills: [{ type: 'solid', color: '#FF5A36FF' }],
           motion: {
+            ...(options.trimStart !== undefined ? { trimStart: options.trimStart } : {}),
+            ...(options.trimEnd !== undefined ? { trimEnd: options.trimEnd } : {}),
             clips: [
               {
                 id: 'tr1',
@@ -75,13 +94,26 @@ function motionHarness(selectedClipId: string | null = null) {
       current: () => [{ id: 'box', frameId: 'f1' }],
     },
     playback: {
-      selectedClipId: () => selectedClipId,
-      isPlaying: () => false,
+      selectedClipId: () => options.selectedClipId ?? null,
+      isLive: () => live,
+      hoverPreview: () => null,
+      time: () => playTime,
+      duration: () => dur,
+      activeFrameId: () => activeFrame,
     },
     hold: vi.fn(),
     shownChanged: vi.fn(),
   })
-  return { session, drag }
+  return {
+    session,
+    drag,
+    setLive: (next: boolean) => {
+      live = next
+    },
+    setTime: (next: number) => {
+      playTime = next
+    },
+  }
 }
 
 function ptr(type: PointerInput['type'], x: number, y: number, extra: Partial<PointerInput> = {}): PointerInput {
@@ -154,7 +186,7 @@ describe('editorMotionPathDrag', () => {
   })
 
   it('drags on-canvas TransformClip destination ghost handle to update dx and dy in one undo step', () => {
-    const { session, drag } = motionHarness('tr1')
+    const { session, drag } = motionHarness({ selectedClipId: 'tr1' })
     // Ghost handle is at anchor (250, 250) + (dx=150, dy=0) = (400, 250)
     const g = drag.press(ptr('pointerdown', 400, 250))
     expect(g?.target).toEqual({ kind: 'ghost', clipId: 'tr1', clipKind: 'transform' })
@@ -167,5 +199,115 @@ describe('editorMotionPathDrag', () => {
     const undone = session.design().nodes['box']?.props.motion?.clips[0]
     expect(undone?.kind === 'transform' ? { dx: undone.dx, dy: undone.dy } : null).toEqual({ dx: 150, dy: 0 })
     session.destroy()
+  })
+
+  it('hides overlay and disables hit-testing in pausedLive/scrubbing mode and when layer is off-span', () => {
+    const { session, drag, setLive, setTime } = motionHarness({ trimStart: 1, trimEnd: 3, time: 2 })
+    expect(drag.shown()).not.toBeNull()
+    expect(drag.cursorAt({ x: 450, y: 250 })).toBe('grab')
+
+    // Live mode (pausedLive / scrubbing / playing) hides overlay and disables handle hits.
+    setLive(true)
+    expect(drag.shown()).toBeNull()
+    expect(drag.cursorAt({ x: 450, y: 250 })).toBeNull()
+    expect(drag.press(ptr('pointerdown', 450, 250))).toBeNull()
+
+    // Back to edit mode, but playhead outside layer's active span [1, 3] -> hidden and ungrabbable.
+    setLive(false)
+    setTime(0.25)
+    expect(drag.shown()).toBeNull()
+    expect(drag.cursorAt({ x: 450, y: 250 })).toBeNull()
+    expect(drag.press(ptr('pointerdown', 450, 250))).toBeNull()
+    session.destroy()
+  })
+
+  it('respects lock.style and does not open an undo gesture on a curve click', () => {
+    const locked = motionHarness({ styleLocked: true })
+    expect(locked.drag.shown()).not.toBeNull()
+    expect(locked.drag.cursorAt({ x: 450, y: 250 })).toBeNull()
+    expect(locked.drag.press(ptr('pointerdown', 450, 250))).toBeNull()
+    expect(locked.drag.doubleClick(ptr('dblclick', 350, 250))).toBe(false)
+    locked.session.destroy()
+
+    // Curve click claims the press without calling session.beginGesture('animate').
+    const unlocked = motionHarness()
+    const beginSpy = vi.spyOn(unlocked.session, 'beginGesture')
+    const curve = unlocked.drag.press(ptr('pointerdown', 350, 250))
+    expect(curve?.target).toEqual({ kind: 'curve' })
+    expect(curve?.step).toBeNull()
+    expect(beginSpy).not.toHaveBeenCalled()
+    expect(unlocked.session.inGesture()).toBe(false)
+    if (curve) unlocked.drag.release(curve)
+    unlocked.session.destroy()
+  })
+
+  it('clears pressing on pointercancel during a motion-path drag so Alt-measuring and hover resume cleanly', async () => {
+    const ed = await testEditor({
+      meta: { designId: 'd-mp-cancel', name: 'Motion Cancel' },
+      pages: { p1: { name: 'Page 1', order: 'a0' } },
+      frames: {
+        f1: { pageId: 'p1', name: 'Square', width: 1000, height: 1000, x: 0, y: 0, order: 'a0' },
+      },
+      nodes: {
+        box: {
+          type: 'graphic',
+          parentId: 'f1',
+          link: 'lk1',
+          index: 'a0',
+          name: 'Box',
+          props: {
+            x: 200,
+            y: 200,
+            width: 100,
+            height: 100,
+            shape: { kind: 'rect' },
+            fills: [{ type: 'solid', color: '#FF5A36FF' }],
+            motion: {
+              clips: [],
+              path: {
+                points: [
+                  { x: 0, y: 0, inX: 0, inY: 0, outX: 40, outY: 0 },
+                  { x: 200, y: 0, inX: -40, inY: 0, outX: 0, outY: 0 },
+                ],
+              },
+            },
+          },
+        },
+        other: {
+          type: 'graphic',
+          parentId: 'f1',
+          link: 'lk2',
+          index: 'a1',
+          name: 'Other',
+          props: {
+            x: 600,
+            y: 200,
+            width: 100,
+            height: 100,
+            shape: { kind: 'rect' },
+            fills: [{ type: 'solid', color: '#3366FFFF' }],
+          },
+        },
+      },
+    })
+    try {
+      ed.core.select(['box'])
+      // Anchor is (250, 250); waypoint 1 is at (450, 250).
+      const wp = ed.core.stagePoint(450, 250, 'f1')
+      const moved = ed.core.stagePoint(500, 250, 'f1')
+      ed.core.input.pointer(ptr('pointerdown', wp.x, wp.y))
+      expect(ed.modules.pointer.gesture()?.kind).toBe('motionPath')
+      ed.core.input.pointer(ptr('pointermove', moved.x, moved.y))
+      ed.core.input.pointer(ptr('pointercancel', moved.x, moved.y))
+      expect(ed.modules.pointer.gesture()).toBeNull()
+      // Cancelled drag must revert the path mutation.
+      expect(ed.core.session.design().nodes.box?.props.motion?.path?.points[1]?.x).toBe(200)
+      // If `pressing` were leaked, Alt-measuring over `other` would return null!
+      const overOther = ed.core.stagePoint(650, 250, 'f1')
+      ed.core.input.pointer(ptr('pointermove', overOther.x, overOther.y, { buttons: 0, altKey: true }))
+      expect(ed.modules.pointer.measured()).not.toBeNull()
+    } finally {
+      ed.end()
+    }
   })
 })

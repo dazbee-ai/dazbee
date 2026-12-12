@@ -130,6 +130,7 @@ export async function startViewer(options: ViewerOptions): Promise<Viewer> {
     colourPick,
     guideDrag,
     motionPathDrag,
+    playback: core.playback,
     presence,
     // A viewed version has no AI frames.
     aiWaiting: () => [],

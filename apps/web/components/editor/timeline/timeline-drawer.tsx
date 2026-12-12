@@ -29,13 +29,13 @@ import { TrackRowLabel, TrackRowLane } from './track-row.tsx'
 import { usePlayback, usePlayheadTick } from './use-playback.ts'
 import { useTimelineViewport } from './use-timeline-viewport.ts'
 
-const MIN_DRAWER_HEIGHT = 168
-export const DEFAULT_DRAWER_HEIGHT = 248
-
 export interface TimelineZoomApi {
   zoom: (nextPxPerSec: number) => void
   fit: () => void
 }
+
+export const DEFAULT_DRAWER_HEIGHT = 248
+const MIN_DRAWER_HEIGHT = 168
 
 function fittedPxPerSec(availableLaneWidth: number, duration: number): number {
   const usable = Math.max(1, availableLaneWidth - TIMELINE_PAD_START - TIMELINE_TAIL_PX - 1)
@@ -291,7 +291,8 @@ function TimelineDrawerBody({
     (active: boolean) => {
       draggingRef.current = active
       if (!active && !userZoomed.current && rulerScrollerRef.current) {
-        const w = Math.floor(rulerScrollerRef.current.getBoundingClientRect().width) || rulerScrollerRef.current.clientWidth
+        const w =
+          Math.floor(rulerScrollerRef.current.getBoundingClientRect().width) || rulerScrollerRef.current.clientWidth
         const neededWidth = Math.floor(TIMELINE_PAD_START + duration * pxPerSecRef.current + TIMELINE_TAIL_PX)
         if (w > 0 && neededWidth > w) {
           onPxPerSecChange(fittedPxPerSec(w, duration))
@@ -312,8 +313,12 @@ function TimelineDrawerBody({
 
   zoomApiRef.current = { zoom: zoomTo, fit: fitTimeline }
 
+  const resizeCleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => resizeCleanupRef.current?.(), [])
+
   const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
+    resizeCleanupRef.current?.()
     const target = event.currentTarget
     target.setPointerCapture(event.pointerId)
     onResizeStateChange?.(true)
@@ -324,11 +329,13 @@ function TimelineDrawerBody({
       onResizeHeight(Math.max(MIN_DRAWER_HEIGHT, Math.min(maxH, startH + (startY - ev.clientY))))
     }
     const onUp = () => {
+      resizeCleanupRef.current = null
       onResizeStateChange?.(false)
       target.removeEventListener('pointermove', onMove)
       target.removeEventListener('pointerup', onUp)
       target.removeEventListener('pointercancel', onUp)
     }
+    resizeCleanupRef.current = onUp
     target.addEventListener('pointermove', onMove)
     target.addEventListener('pointerup', onUp)
     target.addEventListener('pointercancel', onUp)
@@ -374,7 +381,10 @@ function TimelineDrawerBody({
         />
 
         {/* Vertically scrollable tracks body: fixed left layer list + right-only horizontally scrollable lanes */}
-        <div ref={setVScroller} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+        <div
+          ref={setVScroller}
+          className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+        >
           {isEmpty ? (
             <div className="flex h-28 items-center justify-center px-6 text-caption text-muted">{t.emptyFrame}</div>
           ) : (

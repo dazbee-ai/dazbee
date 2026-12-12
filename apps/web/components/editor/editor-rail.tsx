@@ -83,7 +83,7 @@ export function EditorRail({
               )}
             >
               <NavigationIcon name={id} />
-              <span className="max-w-16 truncate text-label leading-none font-medium">{label}</span>
+              <span className="max-w-16 truncate text-label leading-[1.25] font-medium">{label}</span>
             </button>
           </Tooltip>
         )

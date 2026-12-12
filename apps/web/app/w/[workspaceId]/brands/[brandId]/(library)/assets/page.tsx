@@ -22,7 +22,12 @@ export default async function BrandAssetsPage({
 
   return (
     <LibraryShell>
-      <BrandAssetsView workspaceId={workspaceId} brandId={brand.id} title={t.library.assets} canEdit={canChange(role)} />
+      <BrandAssetsView
+        workspaceId={workspaceId}
+        brandId={brand.id}
+        title={t.library.assets}
+        canEdit={canChange(role)}
+      />
     </LibraryShell>
   )
 }

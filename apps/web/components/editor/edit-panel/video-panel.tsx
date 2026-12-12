@@ -2,14 +2,16 @@
 
 // The Video section on the Design tab for layers with a VideoPaint fill:
 // live frame/poster preview thumbnail, Fit mode, Playback speed & loop, Audio mute & volume, and Source trim In/Out.
-import type { ImageFit, Paint, VideoPaint } from '@dazbee/schema'
+import { useEffect, useRef } from 'react'
+
+import { frameIdOf, type ImageFit, type Paint, resolveFrameTimeline, type VideoPaint } from '@dazbee/schema'
 
 import { FillsCard } from '@/components/editor/edit-panel/colour-panel.tsx'
 import { PanelPart, Segments, SwitchRow } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
 import type { SectionProps } from '@/components/editor/edit-panel/tabs/tabs.ts'
-import { factsOf, num, setVideo, videoFillOf } from '@/components/editor/edit-panel/target.ts'
+import { factsOf, num, setVideo, shared, videoFillsOf } from '@/components/editor/edit-panel/target.ts'
 import { SizeText } from '@/components/editor/size-text.tsx'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { MediaVideoIcon } from '@/components/ui/icons.tsx'
@@ -34,22 +36,47 @@ export function VideoSection({ target, design, workspaceId, brandId }: SectionPr
   const a = t.editor.animate
   const v = a.video
   const locked = factsOf(target, design).locked.length > 0
-  const video = videoFillOf(target)
-  if (!video) return null
+  const videos = videoFillsOf(target)
+  const previewVideoRef = useRef<HTMLVideoElement>(null)
+  const primaryPaint = videos?.[0]
+  const previewSeek = Math.max(0.05, primaryPaint?.sourceStart ?? 0)
 
-  const { paint } = video
-  const name = target.names[0] || v.title
+  useEffect(() => {
+    const el = previewVideoRef.current
+    if (!el || el.readyState < 1) return
+    const timer = setTimeout(() => {
+      if (Math.abs(el.currentTime - previewSeek) > 0.05) el.currentTime = previewSeek
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [previewSeek])
+
+  if (!videos || !primaryPaint) return null
+
+  const name = target.ids.length > 1 ? v.title : target.names[0] || v.title
   const width = Math.round(num(target.props[0], 'width') ?? 0)
   const height = Math.round(num(target.props[0], 'height') ?? 0)
   const fills = (target.props[0]?.fills ?? []) as Paint[]
-  const muted = paint.muted === true
-  const rateKey = String(paint.playbackRate ?? 1) as (typeof SPEEDS)[number]
-  const activeSpeed = SPEEDS.includes(rateKey) ? rateKey : '1'
+  const fit = shared(videos.map((f) => f.fit))
+  const activeSpeed = shared(
+    videos.map((f) => {
+      const rateKey = String(f.playbackRate ?? 1) as (typeof SPEEDS)[number]
+      return SPEEDS.includes(rateKey) ? rateKey : '1'
+    }),
+  )
+  const loop = shared(videos.map((f) => f.loop !== false))
+  const muted = shared(videos.map((f) => f.muted === true))
+  const volume = shared(videos.map((f) => Math.round((f.volume ?? 1) * 100)))
+  const sourceStart = shared(videos.map((f) => tidy(f.sourceStart ?? 0)))
+  const sourceEnd = shared(videos.map((f) => (f.sourceEnd !== undefined ? tidy(f.sourceEnd) : undefined)))
+  const fid = target.ids[0] ? frameIdOf(design, target.ids[0]) : null
+  const frameDuration = resolveFrameTimeline(fid ? design.frames[fid]?.timeline : undefined).duration
+  const maxTrimIn = typeof sourceEnd === 'number' ? Math.max(0, sourceEnd - 0.05) : 3600
+  const minTrimOut = typeof sourceStart === 'number' ? tidy(sourceStart + 0.05) : 0.05
   const update = (change: (now: VideoPaint) => Partial<VideoPaint>) => setVideo(target, change)
-  const posterUrl = paint.posterAssetId
-    ? brandPath(workspaceId, brandId, 'assets', paint.posterAssetId, 'thumbnail')
+  const posterUrl = primaryPaint.posterAssetId
+    ? brandPath(workspaceId, brandId, 'assets', primaryPaint.posterAssetId, 'thumbnail')
     : null
-  const videoPreviewUrl = `${brandPath(workspaceId, brandId, 'assets', paint.assetId)}#t=${Math.max(0.05, paint.sourceStart ?? 0).toFixed(2)}`
+  const videoPreviewUrl = brandPath(workspaceId, brandId, 'assets', primaryPaint.assetId)
 
   return (
     <PanelPart id="video-section" title={v.title}>
@@ -60,11 +87,15 @@ export function VideoSection({ target, design, workspaceId, brandId }: SectionPr
               <img src={posterUrl} alt="" className="size-full object-cover" />
             ) : (
               <video
+                ref={previewVideoRef}
                 src={videoPreviewUrl}
                 muted
                 playsInline
                 preload="metadata"
                 aria-hidden
+                onLoadedMetadata={(e) => {
+                  e.currentTarget.currentTime = previewSeek
+                }}
                 className="pointer-events-none size-full object-cover"
               />
             )}
@@ -85,10 +116,10 @@ export function VideoSection({ target, design, workspaceId, brandId }: SectionPr
             <Segments
               name={v.fit}
               testId="video-fit"
-              value={paint.fit}
+              value={fit}
               options={FITS}
               labels={v.fits}
-              onSet={(fit) => update(() => ({ fit }))}
+              onSet={(nextFit) => update(() => ({ fit: nextFit }))}
             />
 
             <Segments
@@ -100,17 +131,17 @@ export function VideoSection({ target, design, workspaceId, brandId }: SectionPr
               onSet={(next) => update(() => ({ playbackRate: Number(next) }))}
             />
 
-            <SwitchRow name={v.loop} on={paint.loop !== false} onSet={(loop) => update(() => ({ loop }))} />
+            <SwitchRow name={v.loop} on={loop} onSet={(nextLoop) => update(() => ({ loop: nextLoop }))} />
 
             <div className="flex flex-col gap-2.5 border-t border-line pt-2.5">
               <SwitchRow name={v.mute} on={muted} onSet={(next) => update(() => ({ muted: next }))} />
-              {!muted && (
+              {muted !== true && (
                 <SliderField
                   label={v.volume}
                   name="video-volume"
                   testId="video-volume"
                   editor={target.editor}
-                  value={Math.round((paint.volume ?? 1) * 100)}
+                  value={volume}
                   min={0}
                   max={200}
                   step={5}
@@ -128,23 +159,33 @@ export function VideoSection({ target, design, workspaceId, brandId }: SectionPr
                   label={v.trimIn}
                   name="video-source-start"
                   editor={target.editor}
-                  value={tidy(paint.sourceStart ?? 0)}
+                  value={sourceStart}
                   unit={a.seconds}
                   min={0}
-                  max={paint.sourceEnd !== undefined ? Math.max(0, paint.sourceEnd - 0.05) : 3600}
+                  max={maxTrimIn}
                   step={0.1}
                   showFill={false}
-                  onSet={(val) => update(() => ({ sourceStart: tidy(Math.max(0, val)) }))}
-                  onEach={(fn) => update((now) => ({ sourceStart: tidy(Math.max(0, fn(now.sourceStart ?? 0))) }))}
+                  onSet={(val) =>
+                    update((now) => {
+                      const limit = now.sourceEnd !== undefined ? Math.max(0, now.sourceEnd - 0.05) : 3600
+                      return { sourceStart: tidy(clamp(val, 0, limit)) }
+                    })
+                  }
+                  onEach={(fn) =>
+                    update((now) => {
+                      const limit = now.sourceEnd !== undefined ? Math.max(0, now.sourceEnd - 0.05) : 3600
+                      return { sourceStart: tidy(clamp(fn(now.sourceStart ?? 0), 0, limit)) }
+                    })
+                  }
                 />
                 <NumberField
                   label={v.trimOut}
                   name="video-source-end"
                   editor={target.editor}
-                  value={paint.sourceEnd !== undefined ? tidy(paint.sourceEnd) : undefined}
+                  value={sourceEnd}
                   placeholder={v.autoEnd}
                   unit={a.seconds}
-                  min={tidy((paint.sourceStart ?? 0) + 0.05)}
+                  min={minTrimOut}
                   max={3600}
                   step={0.1}
                   showFill={false}
@@ -154,9 +195,11 @@ export function VideoSection({ target, design, workspaceId, brandId }: SectionPr
                     }))
                   }
                   onEach={(fn) =>
-                    update((now) => ({
-                      sourceEnd: tidy(Math.max((now.sourceStart ?? 0) + 0.05, fn(now.sourceEnd ?? 5))),
-                    }))
+                    update((now) => {
+                      const minEnd = (now.sourceStart ?? 0) + 0.05
+                      const base = now.sourceEnd ?? Math.max(minEnd, frameDuration)
+                      return { sourceEnd: tidy(clamp(fn(base), minEnd, 3600)) }
+                    })
                   }
                 />
               </div>

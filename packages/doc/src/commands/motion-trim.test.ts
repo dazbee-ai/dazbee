@@ -4,6 +4,7 @@ import type { DesignInput } from '@dazbee/schema'
 
 import { openSession } from '../session.ts'
 import { openTestStore } from '../test-store.ts'
+import { CommandError } from './define.ts'
 import { adjustMotionForTrim } from './motion-trim.ts'
 
 function singleLayerDesign(): DesignInput {
@@ -185,6 +186,102 @@ describe('auto-shrink frame duration and child clip clamping on layer trim', () 
     tab.run('frame.setTimeline', { frameId: 'story', clear: true })
     expect(tab.design().frames['story']?.timeline).toBeUndefined()
     expect(tab.design().nodes['hero']?.props.motion?.trimEnd).toBeCloseTo(5.0, 3)
+    tab.destroy()
+  })
+
+  it('composes sequential animation and timeline commands cleanly inside session.batch()', () => {
+    const tab = openSession(openTestStore(singleLayerDesign()))
+    tab.batch(() => {
+      tab.run('frame.setTimeline', { frameId: 'story', duration: 8, fps: 60, loop: true })
+      tab.run('frame.upsertAudioClip', {
+        frameId: 'story',
+        clip: { id: 'a1', assetId: 'aud-1', name: 'Music', start: 0, duration: 4 },
+      })
+      tab.run('frame.upsertAudioClip', {
+        frameId: 'story',
+        clip: { id: 'a2', assetId: 'aud-2', name: 'VO', start: 2, duration: 3 },
+      })
+      tab.run('node.upsertClip', {
+        id: 'hero',
+        clip: { id: 'c1', kind: 'enter', style: 'fadeIn', start: 0, duration: 0.5 },
+      })
+      tab.run('node.upsertClip', {
+        id: 'hero',
+        clip: { id: 'c2', kind: 'exit', style: 'fadeOut', start: 9.5, duration: 0.5 },
+      })
+    })
+    const tl = tab.design().frames['story']?.timeline
+    expect(tl?.duration).toBeCloseTo(10, 3)
+    expect(tl?.fps).toBe(60)
+    expect(tl?.loop).toBe(true)
+    expect(tl?.audio?.map((a) => a.id)).toEqual(['a1', 'a2'])
+    expect(tab.design().nodes['hero']?.props.motion?.clips.map((c) => c.id)).toEqual(['c1', 'c2'])
+
+    // Deleting two audio clips and clearing then adding a motion clip in one batch preserves live store state
+    tab.batch(() => {
+      tab.run('frame.deleteAudioClip', { frameId: 'story', clipId: 'a1' })
+      tab.run('frame.deleteAudioClip', { frameId: 'story', clipId: 'a2' })
+      tab.run('node.setMotion', { ids: ['hero'], motion: null })
+      tab.run('node.upsertClip', {
+        id: 'hero',
+        clip: { id: 'c3', kind: 'enter', style: 'popIn', start: 0, duration: 0.6 },
+      })
+    })
+    expect(tab.design().frames['story']?.timeline?.audio).toBeUndefined()
+    expect(tab.design().nodes['hero']?.props.motion?.clips.map((c) => c.id)).toEqual(['c3'])
+    tab.destroy()
+  })
+
+  it('validates single-sided trims, partial video trims, path start expansion, and preserves user-extended duration on audio add', () => {
+    const base = singleLayerDesign()
+    const baseHero = base.nodes['hero']
+    if (!baseHero || baseHero.type !== 'graphic') throw new Error('expected graphic hero fixture')
+    const design: DesignInput = {
+      ...base,
+      nodes: {
+        hero: {
+          ...baseHero,
+          props: {
+            ...baseHero.props,
+            fills: [{ type: 'video', assetId: 'vid-1', sourceStart: 2, sourceEnd: 8 }],
+          },
+        },
+      },
+    }
+    const tab = openSession(openTestStore(design))
+    // Single-sided trimEnd < MIN_TRIM_SPAN and trimStart past frame end are refused
+    expect(() => tab.run('node.setTrim', { id: 'hero', trimEnd: 0.01 })).toThrow(CommandError)
+    expect(() => tab.run('node.setTrim', { id: 'hero', trimStart: 4.98 })).toThrow(CommandError)
+    // Partial video trim against existing sourceStart/sourceEnd is refused
+    expect(() => tab.run('node.setTrim', { id: 'hero', sourceStart: 9 })).toThrow(CommandError)
+    expect(() => tab.run('node.setTrim', { id: 'hero', sourceEnd: 1.5 })).toThrow(CommandError)
+
+    // Motion path starting before trimStart expands trimStart cleanly
+    tab.run('node.setMotion', {
+      ids: ['hero'],
+      motion: {
+        trimStart: 2,
+        trimEnd: 4,
+        clips: [],
+        path: {
+          points: [
+            { x: 0, y: 0 },
+            { x: 100, y: 0 },
+          ],
+          start: 0.5,
+          duration: 2,
+        },
+      },
+    })
+    expect(tab.design().nodes['hero']?.props.motion?.trimStart).toBeCloseTo(0.5, 3)
+
+    // User extends frame duration to 10s; adding a shorter 3s audio clip does NOT collapse frame duration
+    tab.run('frame.setTimeline', { frameId: 'story', duration: 10 })
+    tab.run('frame.upsertAudioClip', {
+      frameId: 'story',
+      clip: { id: 'aud-short', assetId: 'a1', name: 'SFX', start: 0, duration: 3 },
+    })
+    expect(tab.design().frames['story']?.timeline?.duration).toBe(10)
     tab.destroy()
   })
 })

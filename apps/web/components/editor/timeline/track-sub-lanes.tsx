@@ -1,10 +1,10 @@
 'use client'
 
 // Expanded clip & motion-path sub-lanes split into fixed left labels and right-side draggable pill bars.
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 
 import type { Editor } from '@dazbee/editor'
-import type { MotionClip, MotionPath } from '@dazbee/schema'
+import { MAX_TIMELINE_DURATION, type MotionClip, type MotionPath } from '@dazbee/schema'
 
 import { CLIP_TONE, ClipKindGlyph } from '@/components/editor/edit-panel/animate-tab/motion-glyphs.tsx'
 import { EyeIcon, EyeSlashIcon } from '@/components/ui/icons.tsx'
@@ -13,9 +13,33 @@ import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
 import { TIMELINE_PAD_START } from './time-ruler.tsx'
-import { formatShortSeconds } from './timeline-snap.ts'
+import { formatShortSeconds, roundTime } from './timeline-snap.ts'
 
 export type ClipDraft = { id: string; start: number; duration: number }
+
+const MIN_CLIP = 0.05
+
+function stepRangeKey(
+  start: number,
+  duration: number,
+  edge: 'start' | 'end',
+  commit: (nextStart: number, nextDur: number) => void,
+) {
+  return (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    event.stopPropagation()
+    const step = (event.shiftKey ? 0.5 : 0.1) * (event.key === 'ArrowRight' ? 1 : -1)
+    if (edge === 'start') {
+      const endAt = start + duration
+      const nextStart = roundTime(Math.max(0, Math.min(endAt - MIN_CLIP, start + step)))
+      if (Math.abs(nextStart - start) > 1e-4) commit(nextStart, roundTime(endAt - nextStart))
+    } else {
+      const nextDur = roundTime(Math.max(MIN_CLIP, Math.min(MAX_TIMELINE_DURATION - start, duration + step)))
+      if (Math.abs(nextDur - duration) > 1e-4) commit(start, nextDur)
+    }
+  }
+}
 
 function clipTitle(clip: MotionClip, a: ReturnType<typeof useMessages>['editor']['animate']): string {
   if (clip.kind === 'enter') return a.enterStyles[clip.style]
@@ -100,10 +124,7 @@ export function TrackSubLaneLabels({
 
       {hasPath && (
         <div
-          className={cn(
-            'flex h-9 items-center bg-side pe-2',
-            selected && selectedClipId === '__path__' && 'bg-sel/75',
-          )}
+          className={cn('flex h-9 items-center bg-side pe-2', selected && selectedClipId === '__path__' && 'bg-sel/75')}
           style={{ paddingInlineStart: indent }}
         >
           <button
@@ -187,10 +208,19 @@ export function TrackSubLaneBars({
             >
               {!viewOnly && (
                 <div
+                  role="slider"
+                  tabIndex={0}
+                  aria-label={a.timeline.trimStart}
+                  aria-valuemin={0}
+                  aria-valuemax={roundTime(start + dur - MIN_CLIP)}
+                  aria-valuenow={roundTime(start)}
                   onPointerDown={onStartClipDrag(clip.id, clip.start, clip.duration, 'start', (s, d) =>
                     editor.session.run('node.upsertClip', { id: layerId, clip: { ...clip, start: s, duration: d } }),
                   )}
-                  className="flex h-full w-2.5 shrink-0 cursor-ew-resize items-center justify-center"
+                  onKeyDown={stepRangeKey(clip.start, clip.duration, 'start', (s, d) =>
+                    editor.session.run('node.upsertClip', { id: layerId, clip: { ...clip, start: s, duration: d } }),
+                  )}
+                  className={cn('flex h-full w-2.5 shrink-0 cursor-ew-resize items-center justify-center', FOCUS_RING)}
                 >
                   <span className="h-3 w-[3px] rounded-full bg-current opacity-40 transition-opacity group-hover/pill:opacity-85" />
                 </div>
@@ -204,10 +234,19 @@ export function TrackSubLaneBars({
               </span>
               {!viewOnly && (
                 <div
+                  role="slider"
+                  tabIndex={0}
+                  aria-label={a.timeline.trimEnd}
+                  aria-valuemin={roundTime(start + MIN_CLIP)}
+                  aria-valuemax={MAX_TIMELINE_DURATION}
+                  aria-valuenow={roundTime(start + dur)}
                   onPointerDown={onStartClipDrag(clip.id, clip.start, clip.duration, 'end', (s, d) =>
                     editor.session.run('node.upsertClip', { id: layerId, clip: { ...clip, start: s, duration: d } }),
                   )}
-                  className="flex h-full w-2.5 shrink-0 cursor-ew-resize items-center justify-center"
+                  onKeyDown={stepRangeKey(clip.start, clip.duration, 'end', (s, d) =>
+                    editor.session.run('node.upsertClip', { id: layerId, clip: { ...clip, start: s, duration: d } }),
+                  )}
+                  className={cn('flex h-full w-2.5 shrink-0 cursor-ew-resize items-center justify-center', FOCUS_RING)}
                 >
                   <span className="h-3 w-[3px] rounded-full bg-current opacity-40 transition-opacity group-hover/pill:opacity-85" />
                 </div>
@@ -225,7 +264,10 @@ export function TrackSubLaneBars({
           picked={selected && selectedClipId === '__path__'}
           viewOnly={viewOnly}
           label={a.path.title}
+          trimStartLabel={a.timeline.trimStart}
+          trimEndLabel={a.timeline.trimEnd}
           onDrag={(mode) => onStartClipDrag('__path__', path.start, path.duration, mode, onCommitPath)}
+          onCommit={onCommitPath}
         />
       )}
     </div>
@@ -239,7 +281,10 @@ function MotionPathSubLaneBar({
   picked,
   viewOnly,
   label,
+  trimStartLabel,
+  trimEndLabel,
   onDrag,
+  onCommit,
 }: {
   path: MotionPath
   draft: ClipDraft | null
@@ -247,7 +292,10 @@ function MotionPathSubLaneBar({
   picked: boolean
   viewOnly: boolean
   label: string
+  trimStartLabel: string
+  trimEndLabel: string
   onDrag: (mode: 'move' | 'start' | 'end') => (event: ReactPointerEvent<HTMLElement>) => void
+  onCommit: (nextStart: number, nextDur: number) => void
 }) {
   const start = draft?.start ?? path.start
   const dur = draft?.duration ?? path.duration
@@ -268,8 +316,15 @@ function MotionPathSubLaneBar({
       >
         {!viewOnly && (
           <div
+            role="slider"
+            tabIndex={0}
+            aria-label={trimStartLabel}
+            aria-valuemin={0}
+            aria-valuemax={roundTime(start + dur - MIN_CLIP)}
+            aria-valuenow={roundTime(start)}
             onPointerDown={onDrag('start')}
-            className="flex h-full w-2.5 shrink-0 cursor-ew-resize items-center justify-center"
+            onKeyDown={stepRangeKey(path.start, path.duration, 'start', onCommit)}
+            className={cn('flex h-full w-2.5 shrink-0 cursor-ew-resize items-center justify-center', FOCUS_RING)}
           >
             <span className="h-3 w-[3px] rounded-full bg-current opacity-40 transition-opacity group-hover/pill:opacity-85" />
           </div>
@@ -283,8 +338,15 @@ function MotionPathSubLaneBar({
         </span>
         {!viewOnly && (
           <div
+            role="slider"
+            tabIndex={0}
+            aria-label={trimEndLabel}
+            aria-valuemin={roundTime(start + MIN_CLIP)}
+            aria-valuemax={MAX_TIMELINE_DURATION}
+            aria-valuenow={roundTime(start + dur)}
             onPointerDown={onDrag('end')}
-            className="flex h-full w-2.5 shrink-0 cursor-ew-resize items-center justify-center"
+            onKeyDown={stepRangeKey(path.start, path.duration, 'end', onCommit)}
+            className={cn('flex h-full w-2.5 shrink-0 cursor-ew-resize items-center justify-center', FOCUS_RING)}
           >
             <span className="h-3 w-[3px] rounded-full bg-current opacity-40 transition-opacity group-hover/pill:opacity-85" />
           </div>

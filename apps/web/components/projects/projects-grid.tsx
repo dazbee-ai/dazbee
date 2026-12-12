@@ -20,6 +20,7 @@ import { formatRelativeTime } from '@/lib/relative-time.ts'
 
 import { FirstProject } from './first-project.tsx'
 import { NewProjectDialog } from './new-project-dialog.tsx'
+import { ProjectCover } from './project-cover.tsx'
 import {
   askNewProject,
   type NewProjectAsk,
@@ -27,8 +28,7 @@ import {
   visibleProjects,
   withoutNewProject,
 } from './project-flows.ts'
-import { ProjectCover } from './project-cover.tsx'
-import { projectMotifs, type ProjectMotif } from './project-motifs.ts'
+import { type ProjectMotif, projectMotifs } from './project-motifs.ts'
 import { ProjectTile } from './project-tile.tsx'
 
 type Tab = 'active' | 'archived'
@@ -114,7 +114,7 @@ export function ProjectsGrid({
                   placeholder={p.searchPlaceholder}
                   aria-label={p.searchAria}
                   autoFocus
-                  className="w-56 rounded-row ps-10 pe-10 text-ctl-sm"
+                  className="w-56 rounded-row ps-10 pe-10 text-ctl-sm [&::-webkit-search-cancel-button]:hidden"
                 />
                 <Button
                   variant="ghost"

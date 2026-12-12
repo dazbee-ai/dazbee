@@ -3,7 +3,14 @@
 // Curated ease & spring selector with truthful SVG curve preview (`sampleEaseCurve`),
 // Apple-style Spring bounce controls, and interactive 2-handle cubic-bezier editor.
 import * as Popover from '@radix-ui/react-popover'
-import { type PointerEvent as ReactPointerEvent, useMemo, useRef, useState } from 'react'
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import type { Editor } from '@dazbee/editor'
 import { sampleEaseCurve, springFromBounce } from '@dazbee/renderer'
@@ -14,7 +21,7 @@ import { CollapsibleGroup } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp } from '@/components/editor/edit-panel/number-field.tsx'
 import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
 import { usePopoverFocus } from '@/components/editor/popover-focus.tsx'
-import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
+import { useViewOnly, ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { CaretDownIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
@@ -68,10 +75,12 @@ function curvePath(ease: EaseSpec, w: number, h: number, pad: number): string {
 
 export function EasePicker({
   value,
+  duration = 0.6,
   editor,
   onChange,
 }: {
   value: EaseSpec
+  duration?: number
   editor: Editor
   onChange: (next: EaseSpec) => void
 }) {
@@ -111,7 +120,7 @@ export function EasePicker({
             collisionPadding={12}
             aria-label={t.ease}
             {...focus.content}
-            className={cn(POPOVER, 'w-[18.5rem] rounded-2xl border-line-strong bg-bg p-3.5 shadow-panel')}
+            className={cn(POPOVER, 'w-80 rounded-2xl border-line-strong bg-bg p-3 shadow-panel')}
           >
             {focus.back}
             <ViewOnlyFieldset>
@@ -128,14 +137,14 @@ export function EasePicker({
                         data-ease={preset.key}
                         onClick={() => onChange(preset.spec)}
                         className={cn(
-                          'flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-tiny font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]',
+                          'flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-tiny font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]',
                           selected
                             ? 'border-accent bg-accent-soft text-accent-text'
                             : 'border-line bg-surface text-muted hover:border-line-strong hover:text-text',
                           FOCUS_RING,
                         )}
                       >
-                        <svg width={24} height={16} viewBox="0 0 24 16" fill="none" aria-hidden className="shrink-0">
+                        <svg width={22} height={16} viewBox="0 0 24 16" fill="none" aria-hidden className="shrink-0">
                           <path
                             d={curvePath(preset.spec, 24, 16, 2)}
                             stroke="currentColor"
@@ -150,11 +159,15 @@ export function EasePicker({
                 </div>
 
                 {typeof value === 'object' && value.type === 'spring' && (
-                  <SpringControls spec={value} editor={editor} onChange={onChange} />
+                  <SpringControls spec={value} duration={duration} editor={editor} onChange={onChange} />
                 )}
 
                 {typeof value === 'object' && value.type === 'cubic' && (
-                  <BezierCurveEditor points={value.p} onChange={(p) => onChange({ type: 'cubic', p })} />
+                  <BezierCurveEditor
+                    points={value.p}
+                    editor={editor}
+                    onChange={(p) => onChange({ type: 'cubic', p })}
+                  />
                 )}
               </div>
             </ViewOnlyFieldset>
@@ -167,21 +180,23 @@ export function EasePicker({
 
 function SpringControls({
   spec,
+  duration,
   editor,
   onChange,
 }: {
   spec: Extract<EaseSpec, { type: 'spring' }>
+  duration: number
   editor: Editor
   onChange: (next: EaseSpec) => void
 }) {
   const t = useMessages().editor.animate
-  const stiffness = spec.stiffness ?? 260
-  const damping = spec.damping ?? 20
+  const stiffness = spec.stiffness ?? 280
+  const damping = spec.damping ?? 18
   const mass = spec.mass ?? 1
   const zeta = damping / (2 * Math.sqrt(Math.max(1, stiffness * mass)))
   const bounce = tidy(clamp(1 - zeta, 0, 0.8))
   const setBounce = (nextBounce: number) => {
-    const derived = springFromBounce(0.6, nextBounce)
+    const derived = springFromBounce(Math.max(0.05, duration), nextBounce)
     onChange({ type: 'spring', mass: derived.mass, stiffness: derived.stiffness, damping: derived.damping })
   }
   return (
@@ -238,14 +253,20 @@ function SpringControls({
 
 function BezierCurveEditor({
   points,
+  editor,
   onChange,
 }: {
   points: [number, number, number, number]
+  editor: Editor
   onChange: (next: [number, number, number, number]) => void
 }) {
+  const t = useMessages().editor.animate
+  const viewOnly = useViewOnly()
   const [x1, y1, x2, y2] = points
   const svgRef = useRef<SVGSVGElement>(null)
+  const gesture = useRef<(() => void) | null>(null)
   const [dragging, setDragging] = useState<1 | 2 | null>(null)
+  useEffect(() => () => gesture.current?.(), [])
   const size = 188
   const pad = 26
   const inner = size - pad * 2
@@ -263,10 +284,37 @@ function BezierCurveEditor({
     onChange(handle === 1 ? [nx, ny, x2, y2] : [x1, y1, nx, ny])
   }
 
+  const endDrag = () => {
+    setDragging(null)
+    gesture.current?.()
+    gesture.current = null
+  }
+
   const startDrag = (handle: 1 | 2) => (event: ReactPointerEvent<SVGCircleElement>) => {
+    if (viewOnly || event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
+    gesture.current = editor.beginGesture()
     setDragging(handle)
     updatePoint(handle, event.clientX, event.clientY)
+  }
+
+  const stepHandle = (handle: 1 | 2) => (event: ReactKeyboardEvent<SVGCircleElement>) => {
+    if (viewOnly) return
+    const step = event.shiftKey ? 0.1 : 0.02
+    let dx = 0
+    let dy = 0
+    if (event.key === 'ArrowRight') dx = step
+    else if (event.key === 'ArrowLeft') dx = -step
+    else if (event.key === 'ArrowUp') dy = step
+    else if (event.key === 'ArrowDown') dy = -step
+    else return
+    event.preventDefault()
+    event.stopPropagation()
+    if (handle === 1) {
+      onChange([tidy(clamp(x1 + dx, 0, 1)), tidy(clamp(y1 + dy, -0.5, 1.5)), x2, y2])
+    } else {
+      onChange([x1, y1, tidy(clamp(x2 + dx, 0, 1)), tidy(clamp(y2 + dy, -0.5, 1.5))])
+    }
   }
 
   const coords = `cubic-bezier(${x1.toFixed(2)}, ${y1.toFixed(2)}, ${x2.toFixed(2)}, ${y2.toFixed(2)})`
@@ -279,9 +327,10 @@ function BezierCurveEditor({
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         className="w-full max-w-[196px] touch-none rounded-xl border border-line bg-surface"
-        onPointerMove={(e) => dragging && updatePoint(dragging, e.clientX, e.clientY)}
-        onPointerUp={() => setDragging(null)}
-        onPointerCancel={() => setDragging(null)}
+        onPointerMove={(e) => !viewOnly && dragging && updatePoint(dragging, e.clientX, e.clientY)}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
       >
         <rect
           x={pad}
@@ -312,8 +361,19 @@ function BezierCurveEditor({
           cy={p1.y}
           r={14}
           fill="transparent"
-          className="cursor-grab active:cursor-grabbing"
+          role="slider"
+          tabIndex={viewOnly ? -1 : 0}
+          aria-label={`${t.eases.custom} 1`}
+          aria-valuemin={0}
+          aria-valuemax={1}
+          aria-valuenow={x1}
+          aria-valuetext={`${x1.toFixed(2)}, ${y1.toFixed(2)}`}
+          className={cn(
+            viewOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
+            'focus-visible:outline-2 focus-visible:outline-ring',
+          )}
           onPointerDown={startDrag(1)}
+          onKeyDown={stepHandle(1)}
         />
 
         {/* Handle 2: visible dot + generous 14px transparent hit target */}
@@ -323,8 +383,19 @@ function BezierCurveEditor({
           cy={p2.y}
           r={14}
           fill="transparent"
-          className="cursor-grab active:cursor-grabbing"
+          role="slider"
+          tabIndex={viewOnly ? -1 : 0}
+          aria-label={`${t.eases.custom} 2`}
+          aria-valuemin={0}
+          aria-valuemax={1}
+          aria-valuenow={x2}
+          aria-valuetext={`${x2.toFixed(2)}, ${y2.toFixed(2)}`}
+          className={cn(
+            viewOnly ? 'cursor-default' : 'cursor-grab active:cursor-grabbing',
+            'focus-visible:outline-2 focus-visible:outline-ring',
+          )}
           onPointerDown={startDrag(2)}
+          onKeyDown={stepHandle(2)}
         />
       </svg>
       <span className="font-mono text-micro text-muted tabular-nums">{coords}</span>

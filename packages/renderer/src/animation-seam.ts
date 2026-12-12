@@ -102,13 +102,14 @@ export function renderVectorAt(
 ): Uint8Array {
   const parsed = parseDesign(json)
   if (!parsed.success) throw new Error(`invalid design:\n${parsed.errors.join('\n')}`)
+  const frame = Object.hasOwn(parsed.design.frames, frameId) ? parsed.design.frames[frameId] : undefined
+  if (!frame) throw new Error(`no frame "${frameId}"`)
   const owned = cache ?? resourceCache(ck)
   try {
     const baseResources = owned.resources(bytes)
     const resources = at.videoFrames ? { ...baseResources, videoFrames: at.videoFrames } : baseResources
     const scene = render(parsed.design, frameId, undefined, textMeasure(ck, resources), bytes.variables)
-    const frame = parsed.design.frames[frameId]
-    const pose = evaluateFrame(scene, frame?.timeline, at.timeSec, at.mode ?? 'live')
+    const pose = evaluateFrame(scene, frame.timeline, at.timeSec, at.mode ?? 'live')
     if (target === 'pdf') {
       const pdf = new ck.PDFDocument({
         title: options.title ?? '',
@@ -168,8 +169,11 @@ export async function renderFrameSequence(
 
   const timeline = resolveFrameTimeline(frame.timeline)
   const fps = options.fps ?? timeline.fps
+  if (!Number.isFinite(fps) || fps <= 0) throw new Error(`invalid fps: ${fps}`)
   const duration = options.duration ?? timeline.duration
+  if (!Number.isFinite(duration) || duration < 0) throw new Error(`invalid duration: ${duration}`)
   const scale = options.scale ?? 1
+  if (!Number.isFinite(scale) || scale <= 0) throw new Error(`invalid scale: ${scale}`)
   const totalFrames = Math.max(1, Math.round(duration * fps))
   let width = Math.ceil(frame.width * scale)
   let height = Math.ceil(frame.height * scale)
@@ -178,13 +182,12 @@ export async function renderFrameSequence(
     height = Math.max(2, height % 2 === 0 ? height : height + 1)
   }
 
-  const owned = cache ?? resourceCache(ck)
-  const surface = ck.MakeSurface(width, height)
-  if (!surface) {
-    if (!cache) owned.delete()
-    throw new Error(`CanvasKit could not make a ${width}×${height} CPU surface`)
-  }
+  let owned: ResourceCache | null = null
+  let surface: ReturnType<CanvasKit['MakeSurface']> = null
   try {
+    owned = cache ?? resourceCache(ck)
+    surface = ck.MakeSurface(width, height)
+    if (!surface) throw new Error(`CanvasKit could not make a ${width}×${height} CPU surface`)
     const baseResources = owned.resources(bytes)
     const scene = render(design, frameId, undefined, textMeasure(ck, baseResources), bytes.variables)
     const splits: TextSplitCache = new Map()
@@ -201,7 +204,7 @@ export async function renderFrameSequence(
       try {
         canvas.clear(bgColor ?? ck.TRANSPARENT)
         if (scale !== 1) canvas.scale(scale, scale)
-        if (bgColor) drawFrame(ck, canvas, scene, resources, pose)
+        if (bgColor || options.evenDimensions) drawFrame(ck, canvas, scene, resources, pose)
         else drawScene(ck, canvas, scene, resources, pose)
       } finally {
         canvas.restore()
@@ -218,8 +221,8 @@ export async function renderFrameSequence(
     }
     return { width, height, fps, duration, totalFrames }
   } finally {
-    surface.dispose()
-    if (!cache) owned.delete()
+    surface?.dispose()
+    if (!cache) owned?.delete()
   }
 }
 
@@ -241,13 +244,12 @@ function onSurfaceAt<T>(
   if (!frame) throw new Error(`no frame "${frameId}"`)
   const width = Math.ceil(frame.width * scale)
   const height = Math.ceil(frame.height * scale)
-  const owned = cache ?? resourceCache(ck)
-  const surface = ck.MakeSurface(width, height)
-  if (!surface) {
-    if (!cache) owned.delete()
-    throw new Error(`CanvasKit could not make a ${width}×${height} CPU surface`)
-  }
+  let owned: ResourceCache | null = null
+  let surface: ReturnType<CanvasKit['MakeSurface']> = null
   try {
+    owned = cache ?? resourceCache(ck)
+    surface = ck.MakeSurface(width, height)
+    if (!surface) throw new Error(`CanvasKit could not make a ${width}×${height} CPU surface`)
     const baseResources = owned.resources(bytes)
     const resources = videoFrames ? { ...baseResources, videoFrames } : baseResources
     const scene = render(parsed.design, frameId, undefined, textMeasure(ck, resources), bytes.variables)
@@ -268,8 +270,8 @@ function onSurfaceAt<T>(
       image.delete()
     }
   } finally {
-    surface.dispose()
-    if (!cache) owned.delete()
+    surface?.dispose()
+    if (!cache) owned?.delete()
   }
 }
 

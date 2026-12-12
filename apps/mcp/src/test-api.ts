@@ -222,7 +222,7 @@ export const TEST_DESIGNS: DesignSummary[] = [
   },
 ]
 
-const IMAGE_META = { mediaKind: 'image' as const, durationMs: null, posterAssetId: null }
+const IMAGE_META = { folderId: null, mediaKind: 'image' as const, durationMs: null, posterAssetId: null }
 
 export const TEST_ASSETS: AssetSummary[] = [
   {

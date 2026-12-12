@@ -9,6 +9,7 @@ import {
   aiGrants,
   aiJobs,
   aiLedger,
+  assetFolders,
   assets,
   brands,
   dazbeeInvites,
@@ -399,6 +400,43 @@ describe('DELETE /me', () => {
     expect(await brandsThere.json()).toEqual([])
     const [again] = await db.select({ id: users.id }).from(users).where(eq(users.email, person.email))
     expect(again?.id).not.toBe(person.id)
+  })
+
+  it('deletes a solo workspace containing nested brand and project asset folders with colliding names', async () => {
+    const own = await addWorkspace(`Folder del ${run}`)
+    const person = await addPerson([[own.id, 'owner']])
+    const b = BrandSummary.parse(
+      (await request(person.as, 'POST', `/workspaces/${own.id}/brands`, { name: 'Folder brand' })).json,
+    )
+    const projRes = await request(person.as, 'POST', `/workspaces/${own.id}/brands/${b.id}/projects`, {
+      name: 'Folder proj',
+    })
+    expect(projRes.status).toBe(201)
+    const projectId = (projRes.json as { id: string }).id
+
+    const brandRoot = (
+      await request(person.as, 'POST', `/workspaces/${own.id}/brands/${b.id}/asset-folders`, { name: 'Photos' })
+    ).json as { id: string }
+    await request(person.as, 'POST', `/workspaces/${own.id}/brands/${b.id}/asset-folders`, {
+      name: 'Photos',
+      parentId: brandRoot.id,
+    })
+    const projRoot = (
+      await request(person.as, 'POST', `/workspaces/${own.id}/brands/${b.id}/asset-folders`, {
+        name: 'Photos',
+        projectId,
+      })
+    ).json as { id: string }
+    await request(person.as, 'POST', `/workspaces/${own.id}/brands/${b.id}/asset-folders`, {
+      name: 'Photos',
+      parentId: projRoot.id,
+    })
+
+    const del = await request(person.as, 'DELETE', '/me', { email: person.email, deletes: [own.id] })
+    expect(del.status).toBe(204)
+    expect(
+      await db.select({ id: assetFolders.id }).from(assetFolders).where(eq(assetFolders.workspaceId, own.id)),
+    ).toEqual([])
   })
 })
 

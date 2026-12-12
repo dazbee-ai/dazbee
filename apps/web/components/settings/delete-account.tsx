@@ -63,7 +63,7 @@ export function DeleteAccount({
         className="flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem] border border-dashed border-line-strong bg-bg px-5 py-4.5"
       >
         <div className="min-w-0 flex-1 leading-snug">
-          <h2 className="text-ctl font-semibold text-text">{s.open}</h2>
+          <h3 className="text-ctl font-semibold text-text">{s.open}</h3>
           <p className="mt-0.5 text-small text-muted">{s.summary}</p>
         </div>
         <button

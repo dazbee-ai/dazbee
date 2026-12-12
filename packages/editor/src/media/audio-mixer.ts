@@ -17,6 +17,8 @@ export interface EditorAudioMixer {
   /** Triggers background decoding of `assetId` so `waveform(assetId)` populates; calls listener when ready. */
   ensureWaveform(assetId: string): void
   onWaveform(listener: (assetId: string) => void): () => void
+  /** Re-syncs active audio sources when design audio/video tracks change during playback. */
+  sync(): void
   destroy(): void
 }
 
@@ -68,19 +70,25 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
   let ctx: AudioContext | null = null
   const buffers = new Map<string, AudioBuffer>()
   const pending = new Map<string, Promise<AudioBuffer | null>>()
+  const rescheduleOnDecode = new Set<string>()
   const waveforms = new Map<string, Float32Array>()
   const waveformListeners = new Set<(assetId: string) => void>()
   let activeSources: ScheduledSource[] = []
   let lastPlayTime = 0
   let wasPlaying = false
+  let scheduleGen = 0
+  let lastTracksKey: string | null = null
+  let destroyed = false
+  const isDead = () => destroyed || signal.aborted
 
   function getContext(): AudioContext | null {
-    if (signal.aborted || typeof AudioContext === 'undefined') return null
+    if (isDead() || typeof AudioContext === 'undefined') return null
     if (!ctx) ctx = new AudioContext()
     return ctx
   }
 
   async function decodeAsset(assetId: string): Promise<AudioBuffer | null> {
+    if (isDead()) return null
     const cached = buffers.get(assetId)
     if (cached) return cached
     const inflight = pending.get(assetId)
@@ -92,10 +100,10 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
     const task = (async () => {
       try {
         const bytes = await assetBytes(assetId)
-        if (signal.aborted) return null
+        if (isDead()) return null
         const copy = bytes.slice().buffer
         const decoded = await audioCtx.decodeAudioData(copy)
-        if (signal.aborted) return null
+        if (isDead()) return null
         buffers.set(assetId, decoded)
         waveforms.set(assetId, computeWaveformPeaks(decoded))
         for (const fn of waveformListeners) fn(assetId)
@@ -180,6 +188,8 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
   }
 
   function stopAll() {
+    scheduleGen++
+    lastTracksKey = null
     for (const item of activeSources) {
       try {
         item.source.stop()
@@ -192,15 +202,7 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
     activeSources = []
   }
 
-  function schedulePlayback() {
-    stopAll()
-    if (signal.aborted || playback.mode() !== 'playing') return
-    const tracks = collectTracks()
-    if (tracks.length === 0) return
-    const audioCtx = getContext()
-    if (!audioCtx) return
-    if (audioCtx.state === 'suspended') void audioCtx.resume().catch(() => {})
-
+  function scheduleSources(audioCtx: AudioContext, tracks: readonly PlayableTrack[]) {
     const playhead = playback.time()
     const speed = playback.speed()
     const nowCtx = audioCtx.currentTime
@@ -211,27 +213,26 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
       if (end <= playhead) continue
       const buffer = buffers.get(track.assetId)
       if (!buffer) {
-        void decodeAsset(track.assetId).then((ready) => {
-          if (ready && playback.mode() === 'playing') schedulePlayback()
-        })
+        if (!rescheduleOnDecode.has(track.assetId)) {
+          rescheduleOnDecode.add(track.assetId)
+          void decodeAsset(track.assetId)
+            .then((ready) => {
+              if (ready && !isDead() && playback.mode() === 'playing') schedulePlayback()
+            })
+            .finally(() => {
+              rescheduleOnDecode.delete(track.assetId)
+            })
+        }
         continue
       }
 
       const rate = Math.max(0.25, Math.min(4, track.playbackRate * speed))
-      const source = audioCtx.createBufferSource()
-      const gain = audioCtx.createGain()
-      source.buffer = buffer
-      source.playbackRate.value = rate
-      source.loop = track.loop
       const loopStart = Math.max(0, Math.min(buffer.duration, track.sourceStart))
+      const maxSourceEnd = track.sourceEnd !== undefined ? Math.min(buffer.duration, track.sourceEnd) : buffer.duration
       const loopEnd =
         track.sourceEnd !== undefined && track.sourceEnd > loopStart
           ? Math.min(buffer.duration, track.sourceEnd)
           : buffer.duration
-      if (track.loop && loopEnd > loopStart) {
-        source.loopStart = loopStart
-        source.loopEnd = loopEnd
-      }
 
       const delayTimeline = Math.max(0, track.start - playhead)
       const alreadyInTimeline = Math.max(0, playhead - track.start)
@@ -242,22 +243,50 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
       const playBufferSec = playRealSec * rate
       const startWhen = nowCtx + delayTimeline / speed
 
-      // Schedule volume envelope with fadeIn / fadeOut ramps.
+      const loopSpan = Math.max(0.01, loopEnd - loopStart)
+      const safeOffset =
+        track.loop && buffer.duration > 0
+          ? loopStart + (Math.max(0, offsetSource - loopStart) % loopSpan)
+          : offsetSource
+      const effectiveDuration = track.loop
+        ? playBufferSec
+        : Math.min(playBufferSec, Math.max(0, maxSourceEnd - safeOffset))
+      const offsetLimit = track.loop ? buffer.duration : maxSourceEnd
+      if (!(safeOffset < offsetLimit && effectiveDuration > 0)) continue
+
+      const source = audioCtx.createBufferSource()
+      const gain = audioCtx.createGain()
+      source.buffer = buffer
+      source.playbackRate.value = rate
+      source.loop = track.loop
+      if (track.loop && loopEnd > loopStart) {
+        source.loopStart = loopStart
+        source.loopEnd = loopEnd
+      }
+
+      // Schedule volume envelope with normalized fadeIn / fadeOut ramps so overlapping fades never invert.
       const baseVol = Math.max(0, Math.min(2, track.volume))
-      const fadeInEnd = track.start + track.fadeIn
-      const fadeOutStart = end - track.fadeOut
+      const rawFadeIn = Math.max(0, track.fadeIn)
+      const rawFadeOut = Math.max(0, track.fadeOut)
+      const totalFade = rawFadeIn + rawFadeOut
+      const fadeScale = totalFade > track.duration && totalFade > 0 ? track.duration / totalFade : 1
+      const fadeIn = rawFadeIn * fadeScale
+      const fadeOut = rawFadeOut * fadeScale
+      const fadeInEnd = track.start + fadeIn
+      const fadeOutStart = Math.max(fadeInEnd, end - fadeOut)
+      const startAtTimeline = Math.max(playhead, track.start)
       let initialVol = baseVol
-      if (track.fadeIn > 0 && playhead < fadeInEnd) {
-        initialVol = baseVol * Math.max(0, Math.min(1, alreadyInTimeline / track.fadeIn))
-      } else if (track.fadeOut > 0 && playhead > fadeOutStart) {
-        initialVol = baseVol * Math.max(0, Math.min(1, (end - playhead) / track.fadeOut))
+      if (fadeIn > 0 && startAtTimeline < fadeInEnd) {
+        initialVol = baseVol * Math.max(0, Math.min(1, (startAtTimeline - track.start) / fadeIn))
+      } else if (fadeOut > 0 && startAtTimeline > fadeOutStart) {
+        initialVol = baseVol * Math.max(0, Math.min(1, (end - startAtTimeline) / fadeOut))
       }
       gain.gain.setValueAtTime(initialVol, startWhen)
 
-      if (track.fadeIn > 0 && playhead < fadeInEnd) {
+      if (fadeIn > 0 && startAtTimeline < fadeInEnd) {
         gain.gain.linearRampToValueAtTime(baseVol, nowCtx + (fadeInEnd - playhead) / speed)
       }
-      if (track.fadeOut > 0 && end > fadeOutStart) {
+      if (fadeOut > 0 && end > fadeOutStart) {
         const rampStartAt = Math.max(startWhen, nowCtx + (fadeOutStart - playhead) / speed)
         const rampEndAt = nowCtx + (end - playhead) / speed
         if (rampStartAt > startWhen) gain.gain.setValueAtTime(baseVol, rampStartAt)
@@ -266,19 +295,45 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
 
       source.connect(gain)
       gain.connect(audioCtx.destination)
-      const loopSpan = Math.max(0.01, loopEnd - loopStart)
-      const safeOffset =
-        track.loop && buffer.duration > 0
-          ? loopStart + (Math.max(0, offsetSource - loopStart) % loopSpan)
-          : offsetSource
-      if (safeOffset < buffer.duration && playBufferSec > 0) {
-        source.start(startWhen, safeOffset, playBufferSec)
-        activeSources.push({ source, gain })
-      }
+      source.start(startWhen, safeOffset, effectiveDuration)
+      activeSources.push({ source, gain })
     }
   }
 
+  function schedulePlayback() {
+    stopAll()
+    const gen = ++scheduleGen
+    if (isDead() || playback.mode() !== 'playing') return
+    const tracks = collectTracks()
+    lastTracksKey = JSON.stringify(tracks)
+    if (tracks.length === 0) return
+    const audioCtx = getContext()
+    if (!audioCtx) return
+    if (audioCtx.state === 'suspended') {
+      void audioCtx
+        .resume()
+        .then(() => {
+          if (gen !== scheduleGen || isDead() || playback.mode() !== 'playing') return
+          const latest = collectTracks()
+          lastTracksKey = JSON.stringify(latest)
+          if (latest.length === 0) return
+          scheduleSources(audioCtx, latest)
+        })
+        .catch(() => {})
+      return
+    }
+    scheduleSources(audioCtx, tracks)
+  }
+
+  function sync() {
+    if (isDead() || playback.mode() !== 'playing') return
+    const tracks = collectTracks()
+    if (JSON.stringify(tracks) === lastTracksKey) return
+    schedulePlayback()
+  }
+
   function handleChange() {
+    if (isDead()) return
     const playing = playback.mode() === 'playing'
     if (playing) {
       wasPlaying = true
@@ -290,7 +345,7 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
   }
 
   function handleTick(timeSec: number) {
-    if (playback.mode() !== 'playing') return
+    if (isDead() || playback.mode() !== 'playing') return
     // Detect loop wrap or sudden seek jump while playing, then re-sync audio cleanly.
     if (timeSec + 0.05 < lastPlayTime || Math.abs(timeSec - lastPlayTime) > 0.4) {
       schedulePlayback()
@@ -299,8 +354,17 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
     }
   }
 
+  const offChange = playback.onChange(handleChange)
+  const offTick = playback.onTick(handleTick)
+
   function destroy() {
+    if (destroyed) return
+    destroyed = true
+    signal.removeEventListener('abort', destroy)
+    offChange()
+    offTick()
     stopAll()
+    rescheduleOnDecode.clear()
     buffers.clear()
     pending.clear()
     waveforms.clear()
@@ -311,18 +375,13 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
     }
   }
 
-  const offChange = playback.onChange(handleChange)
-  const offTick = playback.onTick(handleTick)
-  signal.addEventListener('abort', () => {
-    offChange()
-    offTick()
-    destroy()
-  })
+  signal.addEventListener('abort', destroy)
+  if (signal.aborted) destroy()
 
   return {
     waveform: (assetId) => waveforms.get(assetId) ?? null,
     ensureWaveform: (assetId) => {
-      if (!waveforms.has(assetId)) void decodeAsset(assetId)
+      if (!isDead() && !waveforms.has(assetId)) void decodeAsset(assetId)
     },
     onWaveform(listener) {
       waveformListeners.add(listener)
@@ -330,6 +389,7 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
         waveformListeners.delete(listener)
       }
     },
+    sync,
     destroy,
   }
 }

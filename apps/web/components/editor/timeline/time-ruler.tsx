@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
   type UIEvent as ReactUIEvent,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -71,6 +72,16 @@ export function TimeRuler({
   useLayoutEffect(() => {
     syncFlag(editor.playback.time())
   }, [editor, pxPerSec, duration])
+
+  useEffect(
+    () => () => {
+      if (scrubbing.current) {
+        scrubbing.current = false
+        editor.playback.endScrub()
+      }
+    },
+    [editor],
+  )
 
   const ticks = useMemo(() => {
     const visibleSec = pxPerSec > 0 ? Math.max(0, (totalWidth - TIMELINE_PAD_START) / pxPerSec) : duration

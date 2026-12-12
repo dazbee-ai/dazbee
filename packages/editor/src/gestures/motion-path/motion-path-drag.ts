@@ -1,6 +1,6 @@
 // Direct on-canvas authoring for curved Motion Paths, Bezier tangent handles, and Transform/Slide ghosts.
 import type { GestureStep, Session } from '@dazbee/doc'
-import { enterOriginVector, exitDestinationVector, splitCubicSegment } from '@dazbee/renderer'
+import { enterOriginVector, exitDestinationVector, isActiveAt, splitCubicSegment } from '@dazbee/renderer'
 import type {
   Direction,
   EnterClip,
@@ -57,14 +57,14 @@ export interface MotionPathDragGesture {
   anchor: Point
   startScreen: Point
   initialMotion: LayerMotion
-  step: GestureStep
+  step: GestureStep | null
 }
 
 export interface MotionPathDragDeps {
   session: Session
   view: Pick<EditorView, 'camera' | 'frameOf'>
   selection: Pick<EditorSelection, 'current'>
-  playback: Pick<EditorPlayback, 'selectedClipId' | 'isPlaying'>
+  playback: Pick<EditorPlayback, 'selectedClipId' | 'isLive' | 'hoverPreview' | 'time' | 'duration' | 'activeFrameId'>
   boxes?: Pick<EditorBoxes, 'drawnBoxOf'>
   hold: () => void
   shownChanged: () => void
@@ -103,7 +103,7 @@ export function editorMotionPathDrag({
   let activeLayerId: string | null = null
 
   function shown(): MotionPathOverlayData | null {
-    if (playback.isPlaying()) return null
+    if (playback.isLive() || playback.hoverPreview()) return null
     const current = selection.current()
     const ids = idsOf(current)
     if (ids.length !== 1 || !current?.[0]) return null
@@ -114,6 +114,13 @@ export function editorMotionPathDrag({
     if (!layer || !frame) return null
     const motion = layer.props.motion
     if (!motion) return null
+    const frameDur = playback.duration(frame.id)
+    const evalTime = frame.id === playback.activeFrameId() ? Math.max(0, Math.min(frameDur, playback.time())) : 0
+    for (let cur: string | undefined = layerId; cur; cur = design.nodes[cur]?.parentId) {
+      const node = design.nodes[cur]
+      if (!node) break
+      if (!isActiveAt(node.props.motion, evalTime, frameDur)) return null
+    }
 
     const drawn = boxes?.drawnBoxOf(frame, layerId, design)
     const layerBox: Rect = drawn
@@ -223,7 +230,21 @@ export function editorMotionPathDrag({
     const initialMotion = layer?.props.motion
     if (!layer || !initialMotion || layer.lock?.style) return null
 
-    if (resolved.target.kind !== 'ghost' && resolved.target.kind !== 'curve') {
+    if (resolved.target.kind === 'curve') {
+      hold()
+      shownChanged()
+      return {
+        kind: 'motionPath',
+        frame: resolved.data.frame,
+        layerId: resolved.data.layerId,
+        target: resolved.target,
+        anchor: resolved.data.anchor,
+        startScreen: e.at,
+        initialMotion,
+        step: null,
+      }
+    }
+    if (resolved.target.kind !== 'ghost') {
       activeLayerId = resolved.data.layerId
       activeWaypoint = resolved.target.index
     }
@@ -291,12 +312,12 @@ export function editorMotionPathDrag({
   }
 
   function release(gesture: MotionPathDragGesture): void {
-    gesture.step.end()
+    gesture.step?.end()
     shownChanged()
   }
 
   function cancel(gesture: MotionPathDragGesture): void {
-    gesture.step.cancel()
+    gesture.step?.cancel()
     shownChanged()
   }
 
@@ -332,10 +353,10 @@ export function editorMotionPathDrag({
     if (session.readOnly()) return false
     const data = shown()
     if (!data?.path || activeWaypoint === null) return false
-    // Prevent Delete from falling through and deleting the entire layer while a waypoint is focused.
-    if (data.path.points.length <= 2) return true
     const layer = session.design().nodes[data.layerId]
     if (!layer?.props.motion || layer.lock?.style) return false
+    // Prevent Delete from falling through and deleting the entire layer while a waypoint is focused.
+    if (data.path.points.length <= 2) return true
 
     const nextPoints = data.path.points.filter((_, i) => i !== activeWaypoint)
     activeWaypoint = Math.min(activeWaypoint, nextPoints.length - 1)
@@ -355,8 +376,11 @@ export function editorMotionPathDrag({
   }
 
   function cursorAt(at: Point): string | null {
-    if (hitTarget(at)) return 'grab'
-    if (hitCurve(at)) return 'pointer'
+    if (session.readOnly()) return null
+    const hit = hitTarget(at)
+    if (hit) return session.design().nodes[hit.data.layerId]?.lock?.style ? null : 'grab'
+    const curve = hitCurve(at)
+    if (curve) return session.design().nodes[curve.data.layerId]?.lock?.style ? null : 'pointer'
     return null
   }
 

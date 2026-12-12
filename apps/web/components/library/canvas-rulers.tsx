@@ -154,6 +154,7 @@ export function CanvasRulers({
       })
     }
 
+    let live = true
     resize.observe(root)
     const box = root.querySelector(targetSelector)
     const slot = connectorTargetSelector ? root.querySelector(connectorTargetSelector) : null
@@ -161,10 +162,16 @@ export function CanvasRulers({
     if (box) resize.observe(box)
     if (slot) resize.observe(slot)
     if (extra && extra !== box && extra !== slot) resize.observe(extra)
+    window.addEventListener('resize', scheduleMeasure, { passive: true })
+    void document.fonts?.ready.then(() => {
+      if (live) scheduleMeasure()
+    })
     measure()
 
     return () => {
+      live = false
       if (rafId !== null) cancelAnimationFrame(rafId)
+      window.removeEventListener('resize', scheduleMeasure)
       resize.disconnect()
     }
   }, [host, targetSelector, connectorTargetSelector, observeSelector])
@@ -266,17 +273,11 @@ export function CanvasRulers({
         }}
       />
       <span
-        className={cn(
-          'absolute start-5 z-1 border-t border-dashed border-accent opacity-20',
-          extendGuides && 'end-0',
-        )}
+        className={cn('absolute start-5 z-1 border-t border-dashed border-accent opacity-20', extendGuides && 'end-0')}
         style={{ top: geo.boxTop, ...(extendGuides ? {} : { width: Math.max(0, geo.boxLeft - edge) }) }}
       />
       <span
-        className={cn(
-          'absolute start-5 z-1 border-t border-dashed border-accent opacity-20',
-          extendGuides && 'end-0',
-        )}
+        className={cn('absolute start-5 z-1 border-t border-dashed border-accent opacity-20', extendGuides && 'end-0')}
         style={{ top: geo.boxTop + geo.boxH - 1, ...(extendGuides ? {} : { width: Math.max(0, geo.boxLeft - edge) }) }}
       />
 

@@ -71,21 +71,31 @@ export function evalEnterStyle(easedP: number, rawP: number, clip: EnterClip, fr
       const [vx, vy] = enterOriginVector(clip.direction ?? 'up', clip.distancePct ?? 10, frameSize)
       return { dx: vx * inv, dy: vy * inv, opacity: fadeRamp }
     }
-    case 'popIn':
-      return { scaleX: 1 - 0.28 * intensity * inv, scaleY: 1 - 0.28 * intensity * inv, opacity: fadeRamp }
-    case 'springPop':
-      return { scaleX: 1 - 0.42 * intensity * inv, scaleY: 1 - 0.42 * intensity * inv, opacity: fadeRamp }
-    case 'elasticPop':
-      return { scaleX: 1 - 0.48 * intensity * inv, scaleY: 1 - 0.48 * intensity * inv, opacity: fadeRamp }
-    case 'bounceIn':
+    case 'popIn': {
+      const s = Math.max(0, 1 - 0.28 * intensity * inv)
+      return { scaleX: s, scaleY: s, opacity: fadeRamp }
+    }
+    case 'springPop': {
+      const s = Math.max(0, 1 - 0.42 * intensity * inv)
+      return { scaleX: s, scaleY: s, opacity: fadeRamp }
+    }
+    case 'elasticPop': {
+      const s = Math.max(0, 1 - 0.48 * intensity * inv)
+      return { scaleX: s, scaleY: s, opacity: fadeRamp }
+    }
+    case 'bounceIn': {
+      const s = Math.max(0, 1 - 0.3 * intensity * inv)
       return {
         dy: -frameSize.height * 0.1 * intensity * inv,
-        scaleX: 1 - 0.3 * intensity * inv,
-        scaleY: 1 - 0.3 * intensity * inv,
+        scaleX: s,
+        scaleY: s,
         opacity: fadeRamp,
       }
-    case 'zoomIn':
-      return { scaleX: 1 + 0.35 * intensity * inv, scaleY: 1 + 0.35 * intensity * inv, opacity: clamp01(easedP) }
+    }
+    case 'zoomIn': {
+      const s = Math.max(0, 1 + 0.35 * intensity * inv)
+      return { scaleX: s, scaleY: s, opacity: clamp01(easedP) }
+    }
     case 'blurIn':
       return {
         blur: Math.max(0, 18 * intensity * inv),
@@ -110,7 +120,7 @@ export function evalEnterStyle(easedP: number, rawP: number, clip: EnterClip, fr
       return { dx: vx * inv, dy: vy * inv, skewX: sign * 16 * intensity * inv, opacity: fadeRamp }
     }
     case 'dropIn': {
-      const dist = ((clip.distancePct ?? 18) / 100) * frameSize.height
+      const dist = ((clip.distancePct ?? 18) / 100) * frameSize.height * intensity
       return { dy: -dist * inv, opacity: fadeRamp }
     }
     case 'wipeReveal':
@@ -275,7 +285,7 @@ export function evalKineticGlyph(
       case 'waveIn':
         return {
           dy: Math.sin(rawP * Math.PI + unitIndex * 0.35) * -fontScale * 0.5 * intensity * (1 - rawP),
-          scale: 1 - 0.15 * inv,
+          scale: Math.max(0.01, 1 - 0.15 * inv),
           opacity: clamp01(rawP / 0.45),
         }
       case 'glitchIn': {
@@ -380,5 +390,6 @@ function oppositeCardinal(dir: 'up' | 'down' | 'left' | 'right'): 'up' | 'down' 
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return v === Infinity ? 1 : 0
   return v <= 0 ? 0 : v >= 1 ? 1 : v
 }

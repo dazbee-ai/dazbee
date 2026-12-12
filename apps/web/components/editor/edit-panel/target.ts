@@ -284,6 +284,20 @@ export function videoFillOf(target: Target): { index: number; paint: VideoPaint 
   return first
 }
 
+/** The topmost visible video fill of every selected layer, or null if any layer has none. */
+export function videoFillsOf(target: Target): VideoPaint[] | null {
+  const out: VideoPaint[] = []
+  for (const pr of target.props) {
+    const fills = (pr.fills ?? []) as Paint[]
+    const idx = fills.findLastIndex((f) => f.type === 'video' && f.visible !== false)
+    if (idx < 0) return null
+    const fill = fills[idx]
+    if (fill?.type !== 'video') return null
+    out.push(fill)
+  }
+  return out.length > 0 ? out : null
+}
+
 /** A layer's own values, with its box where auto layout places and sizes it, tidied as shown. */
 function shownProps(editor: Editor, id: string): Props {
   const props = editor.drawnPropsOf(id)

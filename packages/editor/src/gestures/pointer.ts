@@ -249,8 +249,6 @@ export function editorPointer({
     if (gesture?.kind === 'motionPath') {
       motionPathDrag?.cancel(gesture)
       gesture = null
-      dragEnded()
-      return
     }
     if (gesture?.kind === 'reorder') autoLayoutDrag.cancel(gesture)
     if (gesture?.kind === 'move') Object.assign(gesture, { drop: null, target: null })
@@ -319,6 +317,7 @@ export function editorPointer({
     if (!zone) {
       const motionHit = motionPathDrag?.press(e)
       if (motionHit) {
+        onLayerEditStart?.()
         gesture = motionHit
         return
       }

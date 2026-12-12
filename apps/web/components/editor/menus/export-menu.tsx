@@ -140,12 +140,19 @@ export function ExportForm({
 
   useEffect(() => {
     let alive = true
-    void editor.supportedVideoFormats().then((supported) => {
-      if (!alive) return
-      setFormats(supported)
-      if (!supported.mp4 && supported.webm) setVideoType((cur) => (cur === 'mp4' ? 'webm' : cur))
-      else if (!supported.mp4 && !supported.webm) setVideoType('gif')
-    })
+    void editor
+      .supportedVideoFormats()
+      .then((supported) => {
+        if (!alive) return
+        setFormats(supported)
+        if (!supported.mp4 && supported.webm) setVideoType((cur) => (cur === 'mp4' ? 'webm' : cur))
+        else if (!supported.mp4 && !supported.webm) setVideoType('gif')
+      })
+      .catch(() => {
+        if (!alive) return
+        setFormats({ mp4: null, webm: null, gif: true, aac: false, opus: false })
+        setVideoType('gif')
+      })
     return () => {
       alive = false
       abortRef.current?.abort()
@@ -166,6 +173,7 @@ export function ExportForm({
     0.5,
     ...frameIds.map((frameId) => resolveFrameTimeline(design.frames[frameId]?.timeline).duration),
   )
+  const clampedMomentAt = Math.min(maxDuration, Math.max(0, momentAt))
   // Ticked frames too big to draw as an image/video at this scale: Export waits until they fit.
   const tooBig = animated
     ? frameIds.filter((frameId) => !animatedExportFits(design.frames[frameId] as Frame, scale))
@@ -216,11 +224,14 @@ export function ExportForm({
           scale,
           name: name.trim() || DEFAULT_EXPORT_NAME,
           ...(animated ? { fps, loop } : {}),
-          ...(!animated && anyAnimated && momentMode === 'live' ? { at: momentAt, atMode: 'live' as const } : {}),
+          ...(!animated && anyAnimated && momentMode === 'live'
+            ? { at: clampedMomentAt, atMode: 'live' as const }
+            : {}),
         },
         (done, total) => setProgress({ done, total }),
         controller.signal,
       )
+      if (controller.signal.aborted) return
       download(file.name, file.type, file.bytes as Uint8Array<ArrayBuffer>)
     } catch (reason) {
       if (controller.signal.aborted) return
@@ -363,7 +374,7 @@ export function ExportForm({
       {!animated && anyAnimated && (
         <StillMomentRow
           mode={momentMode}
-          at={momentAt}
+          at={clampedMomentAt}
           maxDuration={maxDuration}
           onMode={setMomentMode}
           onAt={setMomentAt}

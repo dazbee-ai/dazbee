@@ -46,14 +46,13 @@ export const frameSetTimeline = defineCommand({
   }),
   check: ({ design }, { frameId }) => frameProblem(design, frameId),
   apply: ({ w, design }, { frameId, duration, fps, loop, clear }) => {
-    const frame = design.frames[frameId] as Frame
-    const prev = frame.timeline
+    const prev = w.field('frame', frameId, 'timeline') as FrameTimeline | undefined
     const prevDur = prev?.duration ?? DEFAULT_TIMELINE_DURATION
     if (clear) {
-      if (frame.timeline !== undefined) w.unset('frame', frameId, 'timeline')
+      if (prev !== undefined) w.unset('frame', frameId, 'timeline')
       if (prevDur > DEFAULT_TIMELINE_DURATION) {
         for (const layerId of descendants(design, frameId)) {
-          const motion = design.nodes[layerId]?.props.motion
+          const motion = w.prop(layerId, 'motion') as LayerMotion | undefined
           if (!motion) continue
           const nextMotion = clampMotionToDuration(motion, DEFAULT_TIMELINE_DURATION)
           if (!sameValue(motion, nextMotion)) w.setProp(layerId, 'motion', nextMotion)
@@ -73,7 +72,7 @@ export const frameSetTimeline = defineCommand({
     if (!sameValue(prev, next)) w.set('frame', frameId, 'timeline', next)
     // Clamp any layer active spans, clips, and motion paths that exceed the frame's duration.
     for (const layerId of descendants(design, frameId)) {
-      const motion = design.nodes[layerId]?.props.motion
+      const motion = w.prop(layerId, 'motion') as LayerMotion | undefined
       if (!motion) continue
       const nextMotion = clampMotionToDuration(motion, next.duration)
       if (!sameValue(motion, nextMotion)) w.setProp(layerId, 'motion', nextMotion)
@@ -105,9 +104,10 @@ export const frameCopyTimelineToLinked = defineCommand({
     const srcFrame = design.frames[frameId] as Frame
     const targets = linkedFrames(design, frameId)
     const srcLayerIds = descendants(design, frameId)
-    const srcTimeline = srcFrame.timeline
+    const srcTimeline = w.field('frame', frameId, 'timeline') as FrameTimeline | undefined
     for (const dstFrameId of targets) {
       const dstFrame = design.frames[dstFrameId] as Frame
+      const dstTimeline = w.field('frame', dstFrameId, 'timeline') as FrameTimeline | undefined
       const nextTimeline = srcTimeline
         ? compactTimeline({
             duration: srcTimeline.duration,
@@ -115,14 +115,14 @@ export const frameCopyTimelineToLinked = defineCommand({
             loop: srcTimeline.loop,
             ...(includeAudio && srcTimeline.audio !== undefined
               ? { audio: srcTimeline.audio.map(compactAudioClip) }
-              : dstFrame.timeline?.audio !== undefined
+              : dstTimeline?.audio !== undefined
                 ? {
-                    audio: dstFrame.timeline.audio.map((clip) => clampAudioClipToDuration(clip, srcTimeline.duration)),
+                    audio: dstTimeline.audio.map((clip) => clampAudioClipToDuration(clip, srcTimeline.duration)),
                   }
                 : {}),
           })
         : undefined
-      if (!sameValue(dstFrame.timeline, nextTimeline)) {
+      if (!sameValue(dstTimeline, nextTimeline)) {
         if (nextTimeline === undefined) w.unset('frame', dstFrameId, 'timeline')
         else w.set('frame', dstFrameId, 'timeline', nextTimeline)
       }
@@ -133,9 +133,11 @@ export const frameCopyTimelineToLinked = defineCommand({
         if (!dstLayerId) continue
         const dstLayer = design.nodes[dstLayerId]
         if (!dstLayer || dstLayer.lock?.style) continue
-        const scaled = scaleMotion(srcLayer.props.motion, srcFrame, dstFrame)
+        const srcMotion = w.prop(srcLayerId, 'motion') as LayerMotion | undefined
+        const dstMotion = w.prop(dstLayerId, 'motion') as LayerMotion | undefined
+        const scaled = scaleMotion(srcMotion, srcFrame, dstFrame)
         const nextMotion = scaled && hasLayerMotion(scaled) ? scaled : undefined
-        if (!sameValue(dstLayer.props.motion, nextMotion)) {
+        if (!sameValue(dstMotion, nextMotion)) {
           if (nextMotion === undefined) w.unsetProp(dstLayerId, 'motion')
           else w.setProp(dstLayerId, 'motion', nextMotion)
         }
@@ -166,8 +168,7 @@ export const frameApplyChoreography = defineCommand({
   }),
   check: ({ design }, { frameId }) => frameProblem(design, frameId),
   apply: ({ w, design, newId }, { frameId, style, duration }): number => {
-    const frame = design.frames[frameId] as Frame
-    const prevTimeline = frame.timeline
+    const prevTimeline = w.field('frame', frameId, 'timeline') as FrameTimeline | undefined
     const prevDur = prevTimeline?.duration ?? DEFAULT_TIMELINE_DURATION
     const resolvedDuration = duration ?? prevDur
     const nextAudio =
@@ -185,12 +186,13 @@ export const frameApplyChoreography = defineCommand({
     if (!sameValue(prevTimeline, nextTimeline)) w.set('frame', frameId, 'timeline', nextTimeline)
     const planned = choreographFrame(design, frameId, style, resolvedDuration, newId)
     for (const [layerId, motion] of planned) {
-      if (!sameValue(design.nodes[layerId]?.props.motion, motion)) w.setProp(layerId, 'motion', motion)
+      const prevMotion = w.prop(layerId, 'motion') as LayerMotion | undefined
+      if (!sameValue(prevMotion, motion)) w.setProp(layerId, 'motion', motion)
     }
     if (resolvedDuration < prevDur) {
       for (const layerId of descendants(design, frameId)) {
         if (planned.has(layerId)) continue
-        const motion = design.nodes[layerId]?.props.motion
+        const motion = w.prop(layerId, 'motion') as LayerMotion | undefined
         if (!motion) continue
         const nextMotion = clampMotionToDuration(motion, resolvedDuration)
         if (!sameValue(motion, nextMotion)) w.setProp(layerId, 'motion', nextMotion)
@@ -211,33 +213,36 @@ export const frameUpsertAudioClip = defineCommand({
     frameId: FrameId.describe('The frame whose timeline holds the audio clip.'),
     clip: strict(AudioClip).describe('The audio clip to insert or replace by its id.'),
   }),
-  check: ({ design }, { frameId, clip }) => {
+  check: ({ w, design }, { frameId, clip }) => {
     const problem = frameProblem(design, frameId)
     if (problem) return problem
-    const existing = design.frames[frameId]?.timeline?.audio ?? []
+    const existing = (w.field('frame', frameId, 'timeline') as FrameTimeline | undefined)?.audio ?? []
     const hasClip = existing.some((a) => a.id === clip.id)
     if (!hasClip && existing.length >= MAX_AUDIO_CLIPS)
       return `frame "${frameId}" already has ${MAX_AUDIO_CLIPS} audio clips`
     return undefined
   },
   apply: ({ w, design }, { frameId, clip }) => {
-    const frame = design.frames[frameId] as Frame
-    const prev = frame.timeline
+    const prev = w.field('frame', frameId, 'timeline') as FrameTimeline | undefined
     const list = prev?.audio ?? []
     const clean = compactAudioClip(clip)
     const index = list.findIndex((a) => a.id === clean.id)
+    const prevClip = index >= 0 ? list[index] : undefined
     const nextAudio = index >= 0 ? list.map((a, i) => (i === index ? clean : a)) : [...list, clean]
     const prevDur = prev?.duration ?? DEFAULT_TIMELINE_DURATION
     const clipEnd = Math.min(MAX_TIMELINE_DURATION, Math.round((clean.start + clean.duration) * 1000) / 1000)
     let nextDur = Math.max(prevDur, clipEnd)
-    const contentEnd = explicitContentEndOfFrame(
-      design,
-      frameId,
-      (id) => w.prop(id, 'motion') as LayerMotion | undefined,
-      (id) => w.has('layer', id),
-      nextAudio,
-    )
-    if (contentEnd !== null && contentEnd < nextDur) nextDur = contentEnd
+    // Only shrink when shortening an existing clip that previously defined the frame's end; never shrink a user-extended timeline on add.
+    if (prevClip && prevClip.start + prevClip.duration >= prevDur - 1e-3 && clipEnd < prevDur - 1e-6) {
+      const contentEnd = explicitContentEndOfFrame(
+        design,
+        frameId,
+        (id) => w.prop(id, 'motion') as LayerMotion | undefined,
+        (id) => w.has('layer', id),
+        nextAudio,
+      )
+      if (contentEnd !== null && contentEnd < nextDur) nextDur = contentEnd
+    }
     const next = compactTimeline({
       duration: nextDur,
       fps: prev?.fps ?? DEFAULT_TIMELINE_FPS,
@@ -259,15 +264,15 @@ export const frameDeleteAudioClip = defineCommand({
     frameId: FrameId.describe('The frame holding the audio clip.'),
     clipId: z.string().min(1).max(64).describe('The id of the audio clip to remove.'),
   }),
-  check: ({ design }, { frameId, clipId }) => {
+  check: ({ w, design }, { frameId, clipId }) => {
     const problem = frameProblem(design, frameId)
     if (problem) return problem
-    const list = design.frames[frameId]?.timeline?.audio ?? []
+    const list = (w.field('frame', frameId, 'timeline') as FrameTimeline | undefined)?.audio ?? []
     if (!list.some((a) => a.id === clipId)) return `frame "${frameId}" has no audio clip "${clipId}"`
     return undefined
   },
   apply: ({ w, design }, { frameId, clipId }) => {
-    const prev = design.frames[frameId]?.timeline
+    const prev = w.field('frame', frameId, 'timeline') as FrameTimeline | undefined
     if (!prev?.audio) return
     const nextAudio = prev.audio.filter((a) => a.id !== clipId)
     let nextDur = prev.duration

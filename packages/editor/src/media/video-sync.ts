@@ -42,6 +42,7 @@ interface VideoEntry {
   video: HTMLVideoElement
   image: Image | null
   lastUploadedTime: number
+  lastSeekTarget: number | null
   ready: boolean
   loading: boolean
 }
@@ -79,6 +80,9 @@ export function editorVideoSync({
   const filmstripPending = new Set<string>()
   const filmstripWanted = new Map<string, number>()
   const filmstripListeners = new Set<(assetId: string) => void>()
+  const lifecycle = new AbortController()
+  let destroyed = false
+  const isDead = () => destroyed || signal.aborted
 
   function findActiveVideoPaints(): Map<string, { paint: VideoPaint; trimStart: number; trimEnd: number }> {
     const out = new Map<string, { paint: VideoPaint; trimStart: number; trimEnd: number }>()
@@ -128,15 +132,18 @@ export function editorVideoSync({
       video,
       image: null,
       lastUploadedTime: -1,
+      lastSeekTarget: null,
       ready: false,
       loading: false,
     }
     video.addEventListener('loadeddata', () => {
+      if (isDead()) return
       entry.ready = true
       uploadFrame(entry)
       onFrameReady()
     })
     video.addEventListener('seeked', () => {
+      if (isDead()) return
       uploadFrame(entry)
       onFrameReady()
     })
@@ -146,11 +153,11 @@ export function editorVideoSync({
   }
 
   async function loadVideo(entry: VideoEntry) {
-    if (!assetBytes || entry.loading || entry.url) return
+    if (!assetBytes || entry.loading || entry.url || isDead()) return
     entry.loading = true
     try {
       const bytes = await assetBytes(entry.assetId)
-      if (signal.aborted) return
+      if (isDead() || entries.get(entry.assetId) !== entry) return
       const mime = readMediaHeader(bytes)?.contentType
       const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], mime ? { type: mime } : undefined)
       const url = URL.createObjectURL(blob)
@@ -167,7 +174,7 @@ export function editorVideoSync({
   }
 
   function uploadFrame(entry: VideoEntry) {
-    if (signal.aborted || entry.video.readyState < 2 || entry.video.videoWidth === 0) return
+    if (isDead() || entry.video.readyState < 2 || entry.video.videoWidth === 0) return
     const currentTime = entry.video.currentTime
     if (entry.image && Math.abs(currentTime - entry.lastUploadedTime) < 1e-4) return
     const makeFromSource = (
@@ -183,7 +190,7 @@ export function editorVideoSync({
   }
 
   function sync() {
-    if (signal.aborted) return
+    if (isDead()) return
     const active = findActiveVideoPaints()
     const mode = playback.mode()
     const t = playback.time()
@@ -198,12 +205,9 @@ export function editorVideoSync({
 
     for (const [assetId, { paint, trimStart, trimEnd }] of active) {
       const entry = ensureEntry(assetId)
-      const targetTime = videoMediaTimeOf(
-        paint,
-        mode === 'edit' ? trimStart : Math.min(frameDur, t),
-        trimStart,
-        entry.video.duration,
-      )
+      const spanEnd = Math.min(frameDur, trimEnd)
+      const clampedPlayhead = mode === 'edit' ? trimStart : Math.max(trimStart, Math.min(spanEnd, t))
+      const targetTime = videoMediaTimeOf(paint, clampedPlayhead, trimStart, entry.video.duration)
       if (!entry.ready) continue
       const rate = Math.max(0.25, Math.min(4, (paint.playbackRate ?? 1) * speed))
       if (Math.abs(entry.video.playbackRate - rate) > 0.01) entry.video.playbackRate = rate
@@ -216,6 +220,7 @@ export function editorVideoSync({
       const atNonLoopEnd = paint.loop === false && Number.isFinite(maxEnd) && targetTime >= maxEnd - 0.02
 
       if (mode === 'playing' && inActiveSpan && !atNonLoopEnd) {
+        entry.lastSeekTarget = null
         if (Math.abs(entry.video.currentTime - targetTime) > DRIFT_TOLERANCE_SEC) {
           entry.video.currentTime = targetTime
         }
@@ -224,8 +229,12 @@ export function editorVideoSync({
       } else {
         if (!entry.video.paused) entry.video.pause()
         if (Math.abs(entry.video.currentTime - targetTime) > 0.02) {
-          entry.video.currentTime = targetTime
+          if (entry.lastSeekTarget === null || Math.abs(entry.lastSeekTarget - targetTime) > 0.02) {
+            entry.lastSeekTarget = targetTime
+            entry.video.currentTime = targetTime
+          }
         } else {
+          entry.lastSeekTarget = targetTime
           uploadFrame(entry)
         }
       }
@@ -233,11 +242,11 @@ export function editorVideoSync({
   }
 
   function startFilmstrip(assetId: string, url: string, count: number) {
-    if (filmstrips.has(assetId) || filmstripPending.has(assetId) || signal.aborted) return
+    if (filmstrips.has(assetId) || filmstripPending.has(assetId) || isDead()) return
     filmstripPending.add(assetId)
     void generateFilmstrip(url, count)
       .then((thumbs) => {
-        if (signal.aborted || thumbs.length === 0) return
+        if (isDead() || thumbs.length === 0) return
         filmstrips.set(assetId, thumbs)
         filmstripWanted.delete(assetId)
         for (const fn of filmstripListeners) fn(assetId)
@@ -248,7 +257,7 @@ export function editorVideoSync({
   function filmstrip(assetId: string, count = 8): readonly string[] | null {
     const cached = filmstrips.get(assetId)
     if (cached) return cached
-    if (signal.aborted) return null
+    if (isDead()) return null
     filmstripWanted.set(assetId, count)
     const entry = ensureEntry(assetId)
     if (entry.url) startFilmstrip(assetId, entry.url, count)
@@ -256,51 +265,76 @@ export function editorVideoSync({
   }
 
   async function generateFilmstrip(url: string, count: number): Promise<string[]> {
+    if (isDead()) return []
     const probe = document.createElement('video')
     probe.muted = true
     probe.playsInline = true
     probe.preload = 'auto'
-    probe.src = url
-    await new Promise<void>((resolve) => {
-      probe.onloadedmetadata = () => resolve()
-      probe.onerror = () => resolve()
-    })
-    const dur = Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : 0
-    if (dur <= 0 || probe.videoWidth <= 0) return []
-    const canvas = document.createElement('canvas')
-    canvas.width = 64
-    canvas.height = 36
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return []
-    const out: string[] = []
-    for (let i = 0; i < count; i++) {
-      if (signal.aborted) break
-      const seekAt = ((i + 0.5) / count) * dur
-      await new Promise<void>((resolve) => {
+    const abortSig = lifecycle.signal
+    const waitEvent = (events: readonly string[]) =>
+      new Promise<void>((resolve) => {
+        if (abortSig.aborted || isDead()) {
+          resolve()
+          return
+        }
         const done = () => {
-          probe.removeEventListener('seeked', done)
-          probe.removeEventListener('error', done)
+          for (const ev of events) probe.removeEventListener(ev, done)
+          abortSig.removeEventListener('abort', done)
           resolve()
         }
-        probe.addEventListener('seeked', done, { once: true })
-        probe.addEventListener('error', done, { once: true })
-        probe.currentTime = seekAt
+        for (const ev of events) probe.addEventListener(ev, done, { once: true })
+        abortSig.addEventListener('abort', done, { once: true })
       })
-      if (probe.readyState >= 2) {
-        ctx.drawImage(probe, 0, 0, canvas.width, canvas.height)
-        out.push(canvas.toDataURL('image/jpeg', 0.6))
+    try {
+      const metadataReady = waitEvent(['loadedmetadata', 'error'])
+      probe.src = url
+      await metadataReady
+      if (isDead()) return []
+      const dur = Number.isFinite(probe.duration) && probe.duration > 0 ? probe.duration : 0
+      if (dur <= 0 || probe.videoWidth <= 0) return []
+      const canvas = document.createElement('canvas')
+      canvas.width = 64
+      canvas.height = 36
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return []
+      const out: string[] = []
+      for (let i = 0; i < count; i++) {
+        if (isDead()) break
+        const seekAt = ((i + 0.5) / count) * dur
+        const seekDone = waitEvent(['seeked', 'error'])
+        probe.currentTime = seekAt
+        await seekDone
+        if (isDead()) break
+        if (probe.readyState >= 2) {
+          ctx.drawImage(probe, 0, 0, canvas.width, canvas.height)
+          out.push(canvas.toDataURL('image/jpeg', 0.6))
+        }
       }
+      return out
+    } finally {
+      probe.pause()
+      probe.onloadedmetadata = null
+      probe.onerror = null
+      probe.src = ''
+      probe.removeAttribute('src')
+      probe.load()
     }
-    probe.onloadedmetadata = null
-    probe.onerror = null
-    probe.src = ''
-    return out
   }
 
+  const offChange = playback.onChange(sync)
+  const offTick = playback.onTick(sync)
+
   function destroy() {
+    if (destroyed) return
+    destroyed = true
+    signal.removeEventListener('abort', destroy)
+    lifecycle.abort()
+    offChange()
+    offTick()
     for (const entry of entries.values()) {
       entry.video.pause()
-      entry.video.src = ''
+      entry.video.removeAttribute('src')
+      entry.video.load()
       if (entry.url) URL.revokeObjectURL(entry.url)
       entry.image?.delete()
       entry.image = null
@@ -312,13 +346,8 @@ export function editorVideoSync({
     filmstripListeners.clear()
   }
 
-  const offChange = playback.onChange(sync)
-  const offTick = playback.onTick(sync)
-  signal.addEventListener('abort', () => {
-    offChange()
-    offTick()
-    destroy()
-  })
+  signal.addEventListener('abort', destroy)
+  if (signal.aborted) destroy()
 
   return {
     frames: () => frameMap,

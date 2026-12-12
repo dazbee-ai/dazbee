@@ -63,7 +63,7 @@ export function paintBackground(paint: Paint, workspaceId: string, brandId: stri
     case 'video':
       return paint.posterAssetId
         ? `url("${assetThumbnail(workspaceId, brandId, paint.posterAssetId)}") center / cover no-repeat`
-        : 'linear-gradient(135deg, #1b1e24, #2f3542)'
+        : 'linear-gradient(135deg, var(--surface), var(--raised))'
   }
 }
 

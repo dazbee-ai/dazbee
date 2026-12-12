@@ -2,7 +2,14 @@
 
 // Unified audio clip rows split into fixed left labels (`AudioLaneLabels`) and right-side scrollable
 // waveform bars (`AudioLaneBars`) with trim sliders, fade handles, and settings popover.
-import { type PointerEvent as ReactPointerEvent, type RefObject, useState } from 'react'
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 
 import type { Editor } from '@dazbee/editor'
 import { type AudioClip, type Design, MAX_TIMELINE_DURATION } from '@dazbee/schema'
@@ -94,7 +101,7 @@ export function AudioLaneLabels({
                 title={t.deleteAudio}
                 onClick={() => remove(clip.id)}
                 className={cn(
-                  'grid size-5 shrink-0 cursor-pointer place-items-center rounded text-subtle opacity-0 transition-[opacity,color,background-color] group-hover/arow:opacity-100 hover:bg-hover hover:text-danger-text focus-visible:opacity-100',
+                  'grid size-5 shrink-0 cursor-pointer place-items-center rounded text-subtle opacity-0 transition-[opacity,color,background-color] group-hover/arow:opacity-100 hover:bg-hover hover:text-danger focus-visible:opacity-100',
                   FOCUS_RING,
                 )}
               >
@@ -138,6 +145,8 @@ export function AudioLaneBars({
   const t = useMessages().editor.animate.timeline
   const viewOnly = useViewOnly()
   const [draft, setDraft] = useState<AudioDraft | null>(null)
+  const cleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => cleanupRef.current?.(), [])
   const activeDraft =
     draft && (draft.committedAtVersion === undefined || draft.committedAtVersion === designVersion) ? draft : null
   const endX = TIMELINE_PAD_START + duration * pxPerSec
@@ -154,6 +163,7 @@ export function AudioLaneBars({
     (event: ReactPointerEvent<HTMLElement>) => {
       if (viewOnly || event.button !== 0) return
       event.stopPropagation()
+      cleanupRef.current?.()
       const target = event.currentTarget
       target.setPointerCapture(event.pointerId)
       const originX = event.clientX
@@ -256,6 +266,7 @@ export function AudioLaneBars({
       }
 
       const onUp = () => {
+        cleanupRef.current = null
         autoScroll?.stop()
         raf.flush()
         target.removeEventListener('pointermove', onMove)
@@ -309,9 +320,58 @@ export function AudioLaneBars({
         }
       }
 
+      cleanupRef.current = () => {
+        cleanupRef.current = null
+        autoScroll?.stop()
+        raf.cancel()
+        target.removeEventListener('pointermove', onMove)
+        target.removeEventListener('pointerup', onUp)
+        target.removeEventListener('pointercancel', onUp)
+        setGuide(null)
+        setReach(null)
+        onDragActive(false)
+      }
+
       target.addEventListener('pointermove', onMove)
       target.addEventListener('pointerup', onUp)
       target.addEventListener('pointercancel', onUp)
+    }
+
+  const stepAudioKey =
+    (clip: AudioClip, mode: 'start' | 'end' | 'fadeIn' | 'fadeOut') => (event: ReactKeyboardEvent<HTMLElement>) => {
+      if (viewOnly || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return
+      event.preventDefault()
+      event.stopPropagation()
+      const step = (event.shiftKey ? 0.5 : 0.1) * (event.key === 'ArrowRight' ? 1 : -1)
+      const rate = clip.playbackRate ?? 1
+      if (mode === 'start') {
+        const endAt = clip.start + clip.duration
+        const minStart = Math.max(0, clip.start - clip.sourceStart / rate)
+        const nextStart = roundTime(clamp(clip.start + step, minStart, endAt - MIN_AUDIO_CLIP))
+        const nextDur = roundTime(endAt - nextStart)
+        if (Math.abs(nextStart - clip.start) > 1e-4)
+          upsert({
+            ...clip,
+            start: nextStart,
+            duration: nextDur,
+            sourceStart: roundTime(Math.max(0, clip.sourceStart + (nextStart - clip.start) * rate)),
+            fadeIn: Math.min(clip.fadeIn, nextDur / 2),
+            fadeOut: Math.min(clip.fadeOut, nextDur / 2),
+          })
+      } else if (mode === 'end') {
+        const nextDur = roundTime(clamp(clip.duration + step, MIN_AUDIO_CLIP, MAX_TIMELINE_DURATION - clip.start))
+        if (Math.abs(nextDur - clip.duration) > 1e-4)
+          upsert({
+            ...clip,
+            duration: nextDur,
+            fadeIn: Math.min(clip.fadeIn, nextDur / 2),
+            fadeOut: Math.min(clip.fadeOut, nextDur / 2),
+          })
+      } else {
+        const maxFade = Math.min(15, clip.duration / 2)
+        if (mode === 'fadeIn') upsert({ ...clip, fadeIn: roundTime(clamp(clip.fadeIn + step, 0, maxFade)) })
+        else upsert({ ...clip, fadeOut: roundTime(clamp(clip.fadeOut - step, 0, maxFade)) })
+      }
     }
 
   return (
@@ -381,21 +441,31 @@ export function AudioLaneBars({
                 <>
                   <div
                     role="slider"
+                    tabIndex={0}
                     aria-label={t.trimStart}
                     aria-valuemin={0}
                     aria-valuemax={roundTime(start + dur - MIN_AUDIO_CLIP)}
                     aria-valuenow={roundTime(start)}
                     onPointerDown={startDrag(clip, 'start')}
-                    className="absolute inset-y-0 start-0 z-20 w-2.5 cursor-ew-resize hover:bg-clip-audio-fg/20"
+                    onKeyDown={stepAudioKey(clip, 'start')}
+                    className={cn(
+                      'absolute inset-y-0 start-0 z-20 w-2.5 cursor-ew-resize hover:bg-clip-audio-fg/20',
+                      FOCUS_RING,
+                    )}
                   />
                   <div
                     role="slider"
+                    tabIndex={0}
                     aria-label={t.trimEnd}
                     aria-valuemin={roundTime(start + MIN_AUDIO_CLIP)}
                     aria-valuemax={MAX_TIMELINE_DURATION}
                     aria-valuenow={roundTime(start + dur)}
                     onPointerDown={startDrag(clip, 'end')}
-                    className="absolute inset-y-0 end-0 z-20 w-2.5 cursor-ew-resize hover:bg-clip-audio-fg/20"
+                    onKeyDown={stepAudioKey(clip, 'end')}
+                    className={cn(
+                      'absolute inset-y-0 end-0 z-20 w-2.5 cursor-ew-resize hover:bg-clip-audio-fg/20',
+                      FOCUS_RING,
+                    )}
                   />
 
                   {pillWidth >= 48 && (
@@ -405,6 +475,7 @@ export function AudioLaneBars({
                         aria-label={t.fadeInHandle}
                         title={t.fadeIn}
                         onPointerDown={startDrag(clip, 'fadeIn')}
+                        onKeyDown={stepAudioKey(clip, 'fadeIn')}
                         className={cn(
                           'absolute top-0 z-20 grid size-3.5 cursor-ew-resize place-items-center transition-opacity focus-visible:opacity-100',
                           fadeIn > 0
@@ -421,6 +492,7 @@ export function AudioLaneBars({
                         aria-label={t.fadeOutHandle}
                         title={t.fadeOut}
                         onPointerDown={startDrag(clip, 'fadeOut')}
+                        onKeyDown={stepAudioKey(clip, 'fadeOut')}
                         className={cn(
                           'absolute top-0 z-20 grid size-3.5 cursor-ew-resize place-items-center transition-opacity focus-visible:opacity-100',
                           fadeOut > 0

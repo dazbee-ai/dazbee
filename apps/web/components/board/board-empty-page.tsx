@@ -1,3 +1,5 @@
+'use client'
+
 import { Button } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -14,7 +16,6 @@ export function BoardEmptyPage({
   const b = useMessages().board
   return (
     <div
-      role="status"
       data-testid="board-empty-page"
       className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 pb-28"
     >

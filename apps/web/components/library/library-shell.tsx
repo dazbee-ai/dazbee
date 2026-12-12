@@ -19,7 +19,9 @@ import { StudioSidebar } from './studio-sidebar.tsx'
 export function LibraryShell({ children }: { children: ReactNode }) {
   return (
     <div className="studio-hero-bg w-full flex-1">
-      <main className="mx-auto w-full min-w-0 max-w-[108rem] px-7 pt-8 pb-12 md:px-12 md:pt-11 xl:px-14">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-[108rem] px-7 pt-8 pb-12 md:px-12 md:pt-11 xl:px-14">
+        {children}
+      </main>
     </div>
   )
 }

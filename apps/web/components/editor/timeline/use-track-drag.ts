@@ -7,6 +7,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
+  useEffect,
+  useRef,
   useState,
 } from 'react'
 
@@ -60,6 +62,8 @@ export function useTrackDrag({
   const motion = design.nodes[id]?.props.motion
   const [spanDraft, setSpanDraft] = useState<SpanDraft | null>(null)
   const [clipDraft, setClipDraft] = useState<PinnedClipDraft | null>(null)
+  const cleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => cleanupRef.current?.(), [])
 
   // Drop pinned drafts on the exact render that receives the committed `designVersion` from `onDraw`.
   const activeSpanDraft =
@@ -86,8 +90,16 @@ export function useTrackDrag({
   }
 
   const startSpanDrag = (edge: 'move' | 'start' | 'end') => (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (viewOnly || event.button !== 0) return
+    if (event.button !== 0) return
+    if (viewOnly) {
+      if (edge === 'move') {
+        event.stopPropagation()
+        onSelectLayer()
+      }
+      return
+    }
     event.stopPropagation()
+    cleanupRef.current?.()
     const target = event.currentTarget
     target.setPointerCapture(event.pointerId)
     const originX = event.clientX
@@ -173,6 +185,7 @@ export function useTrackDrag({
     }
 
     const onUp = () => {
+      cleanupRef.current = null
       autoScroll?.stop()
       raf.flush()
       target.removeEventListener('pointermove', onMove)
@@ -217,6 +230,18 @@ export function useTrackDrag({
       }
     }
 
+    cleanupRef.current = () => {
+      cleanupRef.current = null
+      autoScroll?.stop()
+      raf.cancel()
+      target.removeEventListener('pointermove', onMove)
+      target.removeEventListener('pointerup', onUp)
+      target.removeEventListener('pointercancel', onUp)
+      setGuide(null)
+      setReach(null)
+      onDragActive(false)
+    }
+
     target.addEventListener('pointermove', onMove)
     target.addEventListener('pointerup', onUp)
     target.addEventListener('pointercancel', onUp)
@@ -248,8 +273,16 @@ export function useTrackDrag({
       commit: (nextStart: number, nextDur: number) => void,
     ) =>
     (event: ReactPointerEvent<HTMLElement>) => {
-      if (viewOnly || event.button !== 0) return
+      if (event.button !== 0) return
+      if (viewOnly) {
+        if (mode === 'move') {
+          event.stopPropagation()
+          onOpenSubClip(clipId)
+        }
+        return
+      }
       event.stopPropagation()
+      cleanupRef.current?.()
       const target = event.currentTarget
       target.setPointerCapture(event.pointerId)
       const originX = event.clientX
@@ -327,6 +360,7 @@ export function useTrackDrag({
       }
 
       const onUp = () => {
+        cleanupRef.current = null
         autoScroll?.stop()
         raf.flush()
         target.removeEventListener('pointermove', onMove)
@@ -366,6 +400,18 @@ export function useTrackDrag({
           setClipDraft(null)
           onDragActive(false)
         }
+      }
+
+      cleanupRef.current = () => {
+        cleanupRef.current = null
+        autoScroll?.stop()
+        raf.cancel()
+        target.removeEventListener('pointermove', onMove)
+        target.removeEventListener('pointerup', onUp)
+        target.removeEventListener('pointercancel', onUp)
+        setGuide(null)
+        setReach(null)
+        onDragActive(false)
       }
 
       target.addEventListener('pointermove', onMove)

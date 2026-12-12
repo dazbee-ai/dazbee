@@ -2,8 +2,10 @@
 // and any number of Designs.
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 
-import { assets, boards, type Db, designs, newId, projects } from '@dazbee/db'
+import { assetFolders, assets, boards, type Db, designs, newId, projects } from '@dazbee/db'
 import { type CreateProject, type ProjectSummary, summarizeBoardContent, type UpdateProject } from '@dazbee/schema'
+
+import { deleteAssetFoldersWhere } from '../assets/folders.ts'
 
 /** Refusal with an HTTP status for project references (e.g. assigning a design to a missing project). */
 export class ProjectRefusal extends Error {
@@ -149,6 +151,14 @@ export async function deleteProject(db: Db, workspaceId: string, brandId: string
     await tx
       .delete(assets)
       .where(and(eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId), eq(assets.projectId, projectId)))
+    await deleteAssetFoldersWhere(
+      tx,
+      and(
+        eq(assetFolders.workspaceId, workspaceId),
+        eq(assetFolders.brandId, brandId),
+        eq(assetFolders.projectId, projectId),
+      ),
+    )
     await tx
       .delete(projects)
       .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId), eq(projects.brandId, brandId)))

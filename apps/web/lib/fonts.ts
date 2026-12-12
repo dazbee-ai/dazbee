@@ -1,21 +1,37 @@
-// The UI's typefaces, served from our own files: Instrument Sans (variable width + weight) for UI
-// and display text, DM Mono for numbers and technical labels, Noto Naskh Arabic for Arabic, which
-// Instrument Sans doesn't draw. The latin faces take no metric fallback: next/font draws one in
-// Arial, which would take Arabic from Noto.
+// The UI's typefaces, served from our own files: Inter (variable weight) for UI body, Nunito
+// (variable weight) for display headings, DM Mono for numbers and technical labels, and Noto Naskh
+// Arabic for Arabic. The latin faces take no metric fallback: next/font draws one in Arial, which
+// would take Arabic from Noto.
 import localFont from 'next/font/local'
 
-const instrumentSans = localFont({
+const inter = localFont({
   src: [
     {
-      path: '../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2',
-      weight: '400 700',
+      path: '../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',
+      weight: '100 900',
     },
     {
-      path: '../node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-ext-standard-normal.woff2',
-      weight: '400 700',
+      path: '../node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2',
+      weight: '100 900',
     },
   ],
-  variable: '--font-instrument-sans',
+  variable: '--font-inter',
+  display: 'swap',
+  adjustFontFallback: false,
+})
+
+const nunito = localFont({
+  src: [
+    {
+      path: '../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2',
+      weight: '200 1000',
+    },
+    {
+      path: '../node_modules/@fontsource-variable/nunito/files/nunito-latin-ext-wght-normal.woff2',
+      weight: '200 1000',
+    },
+  ],
+  variable: '--font-nunito',
   display: 'swap',
   adjustFontFallback: false,
 })
@@ -41,4 +57,4 @@ const notoArabic = localFont({
   display: 'swap',
 })
 
-export const fontVariables = [instrumentSans, dmMono, notoArabic].map((f) => f.variable).join(' ')
+export const fontVariables = [inter, nunito, dmMono, notoArabic].map((f) => f.variable).join(' ')

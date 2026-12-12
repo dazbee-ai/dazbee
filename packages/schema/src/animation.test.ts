@@ -96,10 +96,13 @@ describe('EaseSpec', () => {
     })
   })
 
-  it('rejects out-of-range spring and steps parameters', () => {
+  it('rejects out-of-range spring, cubic bezier x, and steps parameters', () => {
     expect(EaseSpec.safeParse({ type: 'spring', mass: 0 }).success).toBe(false)
     expect(EaseSpec.safeParse({ type: 'spring', stiffness: 5 }).success).toBe(false)
     expect(EaseSpec.safeParse({ type: 'steps', count: 0 }).success).toBe(false)
+    expect(EaseSpec.safeParse({ type: 'cubic', p: [-0.1, 0, 0.5, 1] }).success).toBe(false)
+    expect(EaseSpec.safeParse({ type: 'cubic', p: [0.2, -0.5, 1.2, 1.5] }).success).toBe(false)
+    expect(EaseSpec.safeParse({ type: 'cubic', p: [0.2, -0.5, 0.8, 1.5] }).success).toBe(true)
     expect(EaseSpec.safeParse('unknownEase').success).toBe(false)
   })
 })
@@ -139,13 +142,16 @@ describe('MotionClip', () => {
     expect(MotionClip.parse(transform)).toEqual(transform)
   })
 
-  it('rejects clip durations below 0.05s or above 60s', () => {
+  it('rejects clip durations below 0.05s or above 60s and loop end before start', () => {
     expect(EnterClip.safeParse({ id: 'c1', kind: 'enter', style: 'fadeIn', start: 0, duration: 0.01 }).success).toBe(
       false,
     )
     expect(EnterClip.safeParse({ id: 'c1', kind: 'enter', style: 'fadeIn', start: 0, duration: 61 }).success).toBe(
       false,
     )
+    expect(
+      LoopClip.safeParse({ id: 'c2', kind: 'loop', style: 'float', start: 2, duration: 1, end: 1.5 }).success,
+    ).toBe(false)
   })
 })
 
@@ -189,6 +195,15 @@ describe('LayerMotion', () => {
     expect(hasLayerMotion(motion)).toBe(true)
     expect(hasLayerMotion(LayerMotion.parse({}))).toBe(false)
     expect(hasLayerMotion(undefined)).toBe(false)
+    expect(LayerMotion.safeParse({ trimStart: 3, trimEnd: 2 }).success).toBe(false)
+    expect(
+      LayerMotion.safeParse({
+        clips: [
+          { id: 'dup', kind: 'enter', style: 'fadeIn', start: 0, duration: 0.5 },
+          { id: 'dup', kind: 'exit', style: 'fadeOut', start: 1, duration: 0.5 },
+        ],
+      }).success,
+    ).toBe(false)
   })
 })
 
@@ -217,6 +232,14 @@ describe('AudioClip and FrameTimeline', () => {
       audio: [],
     })
     expect(ChoreographyStyleId.options).toEqual(['energetic', 'elegant', 'snappy', 'editorial', 'minimal', 'dramatic'])
+    expect(
+      FrameTimeline.safeParse({
+        audio: [
+          { id: 'dup', assetId: 'aud_1', name: 'A', start: 0, duration: 1 },
+          { id: 'dup', assetId: 'aud_2', name: 'B', start: 1, duration: 1 },
+        ],
+      }).success,
+    ).toBe(false)
   })
 })
 
@@ -236,6 +259,8 @@ describe('VideoPaint and design v24 compatibility', () => {
       loop: true,
     })
     expect(Paint.parse(video)).toEqual(video)
+    expect(VideoPaint.safeParse({ type: 'video', assetId: 'vid_1', sourceEnd: -1 }).success).toBe(false)
+    expect(VideoPaint.safeParse({ type: 'video', assetId: 'vid_1', sourceStart: 5, sourceEnd: 3 }).success).toBe(false)
   })
 
   it('keeps existing v23 static designs parsing unchanged and reports animation & media assets', () => {

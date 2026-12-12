@@ -38,6 +38,29 @@ describe('buildPathLut and samplePath', () => {
     expect(end.dx).toBeCloseTo(start.dx, 2)
     expect(end.dy).toBeCloseTo(start.dy, 2)
   })
+
+  it('guards NaN progress and uses second-derivative tangent fallback for collapsed Bezier handles', () => {
+    // Collapsed out-handle at p0 (p1 = p0), p2 directly above p0 -> initial tangent points straight up (-90 deg).
+    const startCollapsed = MotionPath.parse({
+      points: [
+        { x: 0, y: 0, outX: 0, outY: 0 },
+        { x: 100, y: 0, inX: -100, inY: -100 },
+      ],
+    })
+    const lutStart = buildPathLut(startCollapsed)
+    expect(samplePath(lutStart, 0).angleDeg).toBeCloseTo(-90, 2)
+    expect(samplePath(lutStart, Number.NaN)).toEqual(samplePath(lutStart, 0))
+
+    // Collapsed in-handle at p3 (p2 = p3), p1 directly above p3 -> arrival tangent points straight down (+90 deg).
+    const endCollapsed = MotionPath.parse({
+      points: [
+        { x: 0, y: 0, outX: 100, outY: -100 },
+        { x: 100, y: 0, inX: 0, inY: 0 },
+      ],
+    })
+    const lutEnd = buildPathLut(endCollapsed)
+    expect(samplePath(lutEnd, 1).angleDeg).toBeCloseTo(90, 2)
+  })
 })
 
 describe('splitCubicSegment', () => {

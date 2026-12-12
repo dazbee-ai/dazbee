@@ -458,7 +458,7 @@ export function ResizePanel({
           disabled={count === 0 || sending || !take.assetId}
           data-testid="resize-submit"
           onClick={() => void handleSubmit()}
-          className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-accent-solid px-4.5 text-body font-semibold whitespace-nowrap text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-accent-solid px-4.5 text-body font-semibold whitespace-nowrap text-on-accent hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {sending && <CircleNotchIcon size={14} className="animate-spin" aria-hidden />}
           <span>{makeLabel}</span>

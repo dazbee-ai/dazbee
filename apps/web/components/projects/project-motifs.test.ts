@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+
 import { motifs, projectMotifs } from './project-motifs.ts'
 
 describe('project illustrations', () => {

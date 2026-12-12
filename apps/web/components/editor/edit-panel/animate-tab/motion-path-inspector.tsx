@@ -23,6 +23,17 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { EasePicker } from './ease-picker.tsx'
 import { CLIP_TONE, ClipKindGlyph } from './motion-glyphs.tsx'
 
+type AnchorKey =
+  | 'topLeft'
+  | 'topCenter'
+  | 'topRight'
+  | 'middleLeft'
+  | 'center'
+  | 'middleRight'
+  | 'bottomLeft'
+  | 'bottomCenter'
+  | 'bottomRight'
+
 const COMPASS_CELLS: readonly (Direction | null)[] = [
   'upLeft',
   'up',
@@ -45,17 +56,6 @@ const COMPASS_ROTATION: Record<Direction, number> = {
   up: 270,
   upRight: 315,
 }
-
-type AnchorKey =
-  | 'topLeft'
-  | 'topCenter'
-  | 'topRight'
-  | 'middleLeft'
-  | 'center'
-  | 'middleRight'
-  | 'bottomLeft'
-  | 'bottomCenter'
-  | 'bottomRight'
 
 const ANCHOR_POINTS: readonly { x: number; y: number; key: AnchorKey }[] = [
   { x: 0, y: 0, key: 'topLeft' },
@@ -150,7 +150,12 @@ export function MotionPathInspector({
         />
       </div>
 
-      <EasePicker value={path.ease} editor={editor} onChange={(ease) => onChange({ ...path, ease })} />
+      <EasePicker
+        value={path.ease}
+        duration={path.duration}
+        editor={editor}
+        onChange={(ease) => onChange({ ...path, ease })}
+      />
 
       <div className="flex flex-col gap-1 border-t border-line pt-2.5">
         <SwitchRow

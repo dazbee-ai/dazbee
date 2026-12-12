@@ -84,10 +84,14 @@ export default async function SettingsPage({
 
   async function rename(form: FormData) {
     'use server'
+    const nextParams = new URLSearchParams({ tab: 'workspace' })
+    if (brand) nextParams.set('brand', brand)
+    if (safeFrom) nextParams.set('from', safeFrom)
     const name = String(form.get('name') ?? '').trim()
-    if (!name) redirect(`${here}?tab=workspace`)
+    if (!name) redirect(`${here}?${nextParams.toString()}`)
     await updateWorkspace(workspaceId, { name: name.slice(0, 120) })
-    redirect(`${here}?tab=workspace&saved=name`)
+    nextParams.set('saved', 'name')
+    redirect(`${here}?${nextParams.toString()}`)
   }
 
   const sidebarBrand = brands.some((b) => b.id === brand) ? brand : undefined
@@ -117,7 +121,11 @@ export default async function SettingsPage({
             <SettingsNav label={t.settings.tabs.label} items={navItems} initialSection={initialSection} />
 
             <div className="flex min-w-0 max-w-[58rem] flex-col gap-10 pb-16">
-              <section id="settings-you" aria-labelledby="settings-heading-you" className="flex scroll-mt-10 flex-col gap-4">
+              <section
+                id="settings-you"
+                aria-labelledby="settings-heading-you"
+                className="flex scroll-mt-10 flex-col gap-4"
+              >
                 <h2 id="settings-heading-you" className={SECTION_TITLE}>
                   {t.settings.tabs.you}
                 </h2>

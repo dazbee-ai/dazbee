@@ -64,7 +64,7 @@ export function NewBrandCard({
       ref={card}
       action={action}
       id="brand-create"
-      className="mt-6 flex max-w-xl flex-col gap-4 border border-line-strong bg-card p-6 shadow-panel"
+      className="mt-6 flex max-w-xl flex-col gap-4 rounded-card border border-line-strong bg-card p-6 shadow-panel"
     >
       <label htmlFor="new-brand-name" className="text-label font-semibold">
         {words.start}

@@ -4,6 +4,7 @@ import type { Editor } from '@dazbee/editor'
 
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { StudioArt } from '@/components/ui/studio-art.tsx'
 import { sizeText, STUDIO_FORMATS } from '@/lib/brief.ts'
 import { cn } from '@/lib/cn.ts'
@@ -49,7 +50,10 @@ export function EmptyPage({
                 type="button"
                 data-frame-preset={id}
                 onClick={() => editor.addFrame({ width, height }, formats[id])}
-                className="pointer-events-auto flex w-30 cursor-pointer flex-col items-center gap-1 rounded-row border border-line-strong bg-card py-4 shadow-panel transition-colors hover:border-text hover:bg-hover"
+                className={cn(
+                  'pointer-events-auto flex w-30 cursor-pointer flex-col items-center gap-1 rounded-row border border-line-strong bg-card py-4 shadow-panel transition-colors hover:border-text hover:bg-hover',
+                  FOCUS_RING,
+                )}
               >
                 <StudioArt kind={id} className="mb-1 size-14" />
                 <span className="text-body font-semibold">{formats[id]}</span>

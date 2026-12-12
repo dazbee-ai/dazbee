@@ -134,25 +134,11 @@ export function editorPlayback({ view, motion, signal, now }: PlaybackDeps): Edi
     return resolveFrameTimeline(frame?.timeline)
   }
 
-  function duration(frameId?: string | null): number {
-    return timelineOf(frameId).duration
-  }
-
-  function fps(frameId?: string | null): 24 | 30 | 60 {
-    return timelineOf(frameId).fps
-  }
-
-  function loop(frameId?: string | null): boolean {
-    return timelineOf(frameId).loop
-  }
-
-  function isPlaying(): boolean {
-    return mode === 'playing'
-  }
-
-  function isLive(): boolean {
-    return mode !== 'edit'
-  }
+  const duration = (frameId?: string | null): number => timelineOf(frameId).duration
+  const fps = (frameId?: string | null): 24 | 30 | 60 => timelineOf(frameId).fps
+  const loop = (frameId?: string | null): boolean => timelineOf(frameId).loop
+  const isPlaying = (): boolean => mode === 'playing'
+  const isLive = (): boolean => mode !== 'edit'
 
   function poseFor(frameId: string, scene: Scene): FramePose | undefined {
     const design = view.design()
@@ -216,11 +202,20 @@ export function editorPlayback({ view, motion, signal, now }: PlaybackDeps): Edi
   function advancePlayhead(deltaSec: number) {
     const id = resolveActiveFrame()
     if (!id) {
-      pause()
+      activeFrameId = null
+      stop()
       return
     }
     if (activeFrameId !== id) {
+      const switchedFromDeleted = activeFrameId !== null
       activeFrameId = id
+      if (switchedFromDeleted) {
+        time = 0
+        ticks.emit(0, id)
+        changes.emit()
+        view.redraw()
+        return
+      }
       changes.emit()
     }
     const tl = timelineOf(id)
@@ -368,33 +363,40 @@ export function editorPlayback({ view, motion, signal, now }: PlaybackDeps): Edi
 
   function pause() {
     if (mode !== 'playing') return
+    const id = resolveActiveFrame()
+    if (!id) {
+      activeFrameId = null
+      stop()
+      return
+    }
     clearHoverPreviewQuiet()
     const atStart = time <= 1e-3
     if (atStart) time = 0
     mode = atStart ? 'edit' : 'pausedLive'
     stopLoop()
-    ticks.emit(time, resolveActiveFrame())
+    ticks.emit(time, id)
     changes.emit()
     view.redraw()
   }
 
   function stop() {
     const hoverCleared = clearHoverPreviewQuiet()
-    const changed = mode !== 'edit' || time !== 0 || hoverCleared
+    const resolved = resolveActiveFrame()
+    const frameCleared = activeFrameId !== null && resolved === null
+    if (frameCleared) activeFrameId = null
+    const changed = mode !== 'edit' || time !== 0 || hoverCleared || frameCleared
     mode = 'edit'
     time = 0
     stopLoop()
     if (changed) {
-      ticks.emit(time, resolveActiveFrame())
+      ticks.emit(time, resolved)
       changes.emit()
       view.redraw()
     }
   }
 
-  function togglePlay() {
-    if (mode === 'playing') pause()
-    else play()
-  }
+  const togglePlay = () => (mode === 'playing' ? pause() : play())
+  const jumpStart = () => seek(0, 'edit')
 
   function returnToEdit() {
     const hoverCleared = clearHoverPreviewQuiet()
@@ -406,10 +408,15 @@ export function editorPlayback({ view, motion, signal, now }: PlaybackDeps): Edi
   }
 
   function seek(timeSec: number, nextMode: 'scrubbing' | 'pausedLive' | 'edit' = 'scrubbing') {
+    if (!Number.isFinite(timeSec)) return
     const hoverCleared = clearHoverPreviewQuiet()
     const id = resolveActiveFrame()
-    const frameChanged = Boolean(id && activeFrameId !== id)
-    if (id && activeFrameId !== id) activeFrameId = id
+    if (!id) {
+      stop()
+      return
+    }
+    const frameChanged = activeFrameId !== id
+    if (frameChanged) activeFrameId = id
     const dur = duration(id)
     const clamped = Math.max(0, Math.min(dur, timeSec))
     // Never leave the playhead paused in 'pausedLive' at t=0.00 (enter clips evaluate to opacity=0 there).
@@ -426,10 +433,12 @@ export function editorPlayback({ view, motion, signal, now }: PlaybackDeps): Edi
 
   function endScrub() {
     if (mode !== 'scrubbing') return
-    if (time <= 1e-3) {
+    const id = resolveActiveFrame()
+    if (!id || time <= 1e-3) {
+      if (!id) activeFrameId = null
       time = 0
       mode = 'edit'
-      ticks.emit(0, resolveActiveFrame())
+      ticks.emit(0, id)
     } else {
       mode = 'pausedLive'
     }
@@ -450,10 +459,6 @@ export function editorPlayback({ view, motion, signal, now }: PlaybackDeps): Edi
     }
     if (next === time && mode === 'pausedLive') return
     seek(next, 'pausedLive')
-  }
-
-  function jumpStart() {
-    seek(0, 'edit')
   }
 
   function focusLayer(frameId: string, layerId: string) {
@@ -483,7 +488,7 @@ export function editorPlayback({ view, motion, signal, now }: PlaybackDeps): Edi
   function startHoverPreview(frameId: string, layerId: string, clip: MotionClip) {
     hoverPreview = { frameId, layerId, clip, startedAt: now ? now() : 0 }
     hoverElapsed = 0
-    lastTickAt = null
+    if (mode !== 'playing') lastTickAt = null
     changes.emit()
     view.redraw()
     scheduleLoop()
@@ -499,6 +504,7 @@ export function editorPlayback({ view, motion, signal, now }: PlaybackDeps): Edi
   }
 
   function destroy() {
+    signal.removeEventListener('abort', destroy)
     stopLoop()
     changes.clear()
     ticks.clear()

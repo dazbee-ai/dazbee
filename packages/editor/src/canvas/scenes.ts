@@ -256,17 +256,20 @@ export function frameScenes({
   function outlinePaths() {
     return pathsMade
   }
+  function activeHitOptions(frame: Frame, s: Scene, options?: HitOptions): HitOptions | undefined {
+    const pose = poseFor?.(frame.id, s)
+    if (!pose || pose.size === 0) return options
+    const active = (layer: SceneLayer) => pose.get(layer.id)?.visible !== false
+    const outer = options?.visible
+    return { ...options, visible: outer ? (layer) => active(layer) && outer(layer) : active }
+  }
   function hit(frame: Frame, p: Point, options?: HitOptions) {
     const s = shownScene(frame)
-    const pose = poseFor?.(frame.id, s)
-    const activeLayers = pose && pose.size > 0 ? filterActiveLayers(s.layers, pose) : s.layers
-    return hitTest(activeLayers, p, looks, options)
+    return hitTest(s.layers, p, looks, activeHitOptions(frame, s, options))
   }
   function under(frame: Frame, p: Point, options?: HitOptions) {
     const s = shownScene(frame)
-    const pose = poseFor?.(frame.id, s)
-    const activeLayers = pose && pose.size > 0 ? filterActiveLayers(s.layers, pose) : s.layers
-    return layersAt(activeLayers, p, looks, options)
+    return layersAt(s.layers, p, looks, activeHitOptions(frame, s, options))
   }
 
   function pictures(all: Frame[], inView: Frame[], screen: Resources) {
@@ -560,21 +563,6 @@ function followsShape(layer: SceneLayer) {
   if (layer.type === 'graphic' && layer.props.shape.kind !== 'rect') return layer.props.shape.kind !== 'line'
   const radii = cornerRadiiOf(layer)
   return radii !== undefined && (typeof radii === 'number' ? radii > 0 : radii.some((r) => r > 0))
-}
-
-/** Excludes layers hidden by their active visibility span (`pose.visible === false`) from hit testing. */
-function filterActiveLayers(layers: readonly SceneLayer[], pose: FramePose): SceneLayer[] {
-  const out: SceneLayer[] = []
-  for (const layer of layers) {
-    if (pose.get(layer.id)?.visible === false) continue
-    if (layer.children.length > 0) {
-      const children = filterActiveLayers(layer.children, pose)
-      out.push(children.length === layer.children.length ? layer : ({ ...layer, children } as SceneLayer))
-    } else {
-      out.push(layer)
-    }
-  }
-  return out
 }
 
 function sceneHasVideo(scene: Scene): boolean {

@@ -99,23 +99,28 @@ export type ImagePaint = z.infer<typeof ImagePaint>
  * A video fill on a shape or frame (ADR-0006): plays from `sourceStart` to `sourceEnd` at
  * `playbackRate` with the same fit, crop, adjustments and filters as an image fill.
  */
-export const VideoPaint = z.object({
-  type: z.literal('video'),
-  assetId: AssetId,
-  posterAssetId: AssetId.optional(),
-  fit: ImageFit.default('fill'),
-  crop: ImageCrop.optional(),
-  opacity: z.number().min(0).max(1).default(1),
-  visible: paintCommon.visible,
-  adjust: ImageAdjust.optional(),
-  filter: ImageFilter.optional(),
-  sourceStart: z.number().min(0).default(0),
-  sourceEnd: z.number().min(0).optional(),
-  volume: z.number().min(0).max(2).default(1),
-  muted: z.boolean().optional(),
-  playbackRate: z.number().min(0.25).max(4).default(1),
-  loop: z.boolean().default(true),
-})
+export const VideoPaint = z
+  .object({
+    type: z.literal('video'),
+    assetId: AssetId,
+    posterAssetId: AssetId.optional(),
+    fit: ImageFit.default('fill'),
+    crop: ImageCrop.optional(),
+    opacity: z.number().min(0).max(1).default(1),
+    visible: paintCommon.visible,
+    adjust: ImageAdjust.optional(),
+    filter: ImageFilter.optional(),
+    sourceStart: z.number().min(0).default(0),
+    sourceEnd: z.number().min(0).optional(),
+    volume: z.number().min(0).max(2).default(1),
+    muted: z.boolean().optional(),
+    playbackRate: z.number().min(0.25).max(4).default(1),
+    loop: z.boolean().default(true),
+  })
+  .refine((v) => v.sourceEnd === undefined || v.sourceEnd > v.sourceStart, {
+    message: 'video sourceEnd must be greater than sourceStart',
+    path: ['sourceEnd'],
+  })
 export type VideoPaint = z.infer<typeof VideoPaint>
 
 /**

@@ -77,6 +77,17 @@ export interface AnimatedDesignOptions {
   decodedAudio?: Readonly<Record<string, StereoPcm>>
 }
 
+interface PendingGifFrame {
+  index: number
+  indexed: Uint8Array
+  width: number
+  height: number
+  palette: number[][]
+  delayMs: number
+  transparentIndex: number
+  hasAlpha: boolean
+}
+
 const gifenc: typeof gifencModule =
   'GIFEncoder' in gifencModule && typeof gifencModule.GIFEncoder === 'function'
     ? gifencModule
@@ -91,10 +102,15 @@ const ANIMATED_MIME = {
 
 /** Maximum in-flight frames queued in WebCodecs VideoEncoder before backpressure yields. */
 const MAX_ENCODE_QUEUE = 5
+/** Browsers clamp GIF delays < 2 cs (20 ms) to 10 cs; cap GIF playback rate at 50 fps. */
+const MAX_GIF_FPS = 50
+/** Matches gifenc `oneBitAlpha: true` threshold (`alpha <= 127` becomes transparent). */
+const GIF_ALPHA_THRESHOLD = 128
 
 /**
  * Exports one frame as an animated GIF on the CPU surface using `gifenc`.
- * Preserves transparency when pixels have alpha < 255 and works identically in Browser Worker & Node.
+ * Preserves 1-bit transparency (alpha < 128), uses error-diffused centisecond frame delays,
+ * and works identically in Browser Worker & Node.
  */
 export async function exportGif(
   ck: CanvasKit,
@@ -108,10 +124,15 @@ export async function exportGif(
   if (!frame) throw new Error(`no frame "${frameId}"`)
   const timeline = resolveFrameTimeline(frame.timeline)
   const fps = options.fps ?? timeline.fps
+  const effectiveFps = Math.min(MAX_GIF_FPS, Math.max(1, fps))
   const duration = Math.min(MAX_ANIMATED_DURATION, options.duration ?? timeline.duration)
   const loop = options.loop ?? timeline.loop
-  const delayMs = Math.max(20, Math.round(1000 / fps))
   const gif = gifenc.GIFEncoder()
+  const gifState: { emittedCs: number; firstHasAlpha: boolean; pending: PendingGifFrame | null } = {
+    emittedCs: 0,
+    firstHasAlpha: false,
+    pending: null,
+  }
 
   await renderFrameSequence(
     ck,
@@ -119,7 +140,7 @@ export async function exportGif(
     frameId,
     bytes,
     {
-      fps,
+      fps: effectiveFps,
       duration,
       ...(options.scale !== undefined ? { scale: options.scale } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
@@ -134,12 +155,14 @@ export async function exportGif(
       )
       const indexed = gifenc.applyPalette(pixels, palette, hasAlpha ? 'rgba4444' : 'rgb565')
       const transparentIndex = hasAlpha ? findTransparentIndex(palette) : -1
-      gif.writeFrame(indexed, width, height, {
-        palette,
-        delay: delayMs,
-        ...(index === 0 ? { repeat: loop ? 0 : -1 } : {}),
-        ...(transparentIndex >= 0 ? { transparent: true, transparentIndex, dispose: 2 } : {}),
-      })
+      const targetEndCs = Math.round(((index + 1) * 100) / effectiveFps)
+      const delayCs = Math.max(2, targetEndCs - gifState.emittedCs)
+      gifState.emittedCs += delayCs
+      const delayMs = delayCs * 10
+
+      if (index === 0) gifState.firstHasAlpha = hasAlpha
+      if (gifState.pending) writeGifFrame(gif, gifState.pending, loop, gifState.pending.hasAlpha || hasAlpha)
+      gifState.pending = { index, indexed, width, height, palette, delayMs, transparentIndex, hasAlpha }
       options.onProgress?.(index + 1, totalFrames)
       // Yield a macrotask so worker onmessage (cancel events) is never starved during synchronous GIF encoding.
       await yieldMacrotask()
@@ -147,14 +170,18 @@ export async function exportGif(
     cache,
   )
 
+  if (gifState.pending) {
+    writeGifFrame(gif, gifState.pending, loop, gifState.pending.hasAlpha || (loop && gifState.firstHasAlpha))
+  }
   gif.finish()
   return gif.bytes()
 }
 
 /**
  * Exports one frame as MP4 (H.264) or WebM (VP9/VP8) on the CPU surface via WebCodecs + muxer.
- * MP4 composites transparently over white and enforces even dimensions; WebM preserves alpha when
- * supported. Applies backpressure (`encodeQueueSize <= 5`), 2 s keyframe cadence, immediate
+ * MP4 composites transparently over white and enforces even dimensions; WebM writes an opaque
+ * VP9/VP8 track (`alpha: false` because `webm-muxer@5.1.4` cannot mux alpha BlockAdditions).
+ * Applies backpressure (`encodeQueueSize <= 5`), 2 s keyframe cadence, immediate
  * `VideoFrame.close()`, and optional `AudioTrackMuxHook` muxing.
  */
 export async function exportVideo(
@@ -222,7 +249,10 @@ export async function exportVideo(
           codec: codec.startsWith('vp09') ? 'V_VP9' : 'V_VP8',
           width,
           height,
-          alpha: true,
+          // webm-muxer@5.1.4 does not write Matroska BlockAdditions alpha side data and WebCodecs
+          // VideoEncoder defaults to `alpha: 'discard'`; keep AlphaMode off so players do not treat
+          // an opaque VP9/VP8 stream as broken alpha.
+          alpha: false,
         },
         ...(audioTrack
           ? {
@@ -240,8 +270,12 @@ export async function exportVideo(
   let encodeError: Error | null = null
   const encoder = new wc.VideoEncoder({
     output: (chunk, meta) => {
-      if (mp4Muxer) mp4Muxer.addVideoChunk(chunk as never, meta as never)
-      else if (webmMuxer) webmMuxer.addVideoChunk(chunk as never, meta as never)
+      try {
+        if (mp4Muxer) mp4Muxer.addVideoChunk(chunk as never, meta as never)
+        else if (webmMuxer) webmMuxer.addVideoChunk(chunk as never, meta as never)
+      } catch (err) {
+        encodeError = err instanceof Error ? err : new Error(String(err))
+      }
     },
     error: (err) => {
       encodeError = err
@@ -279,6 +313,7 @@ export async function exportVideo(
         if (encodeError) throw encodeError
         while (encoder.encodeQueueSize > MAX_ENCODE_QUEUE) {
           if (options.signal?.aborted) throw new Error('export cancelled')
+          if (encodeError) throw encodeError
           await yieldTick()
         }
         const videoFrame = new wc.VideoFrame(pixels, {
@@ -364,7 +399,8 @@ export async function exportAnimatedDesign(
   // Compute total frame count across all requested frames for smooth unified progress reporting.
   const frameTotals = request.frameIds.map((frameId) => {
     const tl = resolveFrameTimeline(design.frames[frameId]?.timeline)
-    const fps = request.fps ?? tl.fps
+    const rawFps = request.fps ?? tl.fps
+    const fps = type === 'gif' ? Math.min(MAX_GIF_FPS, Math.max(1, rawFps)) : rawFps
     const dur = Math.min(MAX_ANIMATED_DURATION, request.duration ?? tl.duration)
     return Math.max(1, Math.round(dur * fps))
   })
@@ -439,9 +475,24 @@ export async function exportAnimatedDesign(
   }
 }
 
+function writeGifFrame(
+  gif: ReturnType<typeof gifenc.GIFEncoder>,
+  frame: PendingGifFrame,
+  loop: boolean,
+  clearAfter: boolean,
+): void {
+  gif.writeFrame(frame.indexed, frame.width, frame.height, {
+    palette: frame.palette,
+    delay: frame.delayMs,
+    dispose: clearAfter ? 2 : 0,
+    ...(frame.index === 0 ? { repeat: loop ? 0 : -1 } : {}),
+    ...(frame.transparentIndex >= 0 ? { transparent: true, transparentIndex: frame.transparentIndex } : {}),
+  })
+}
+
 function hasTransparency(pixels: Uint8Array): boolean {
   for (let i = 3; i < pixels.length; i += 4) {
-    if ((pixels[i] ?? 255) < 250) return true
+    if ((pixels[i] ?? 255) < GIF_ALPHA_THRESHOLD) return true
   }
   return false
 }

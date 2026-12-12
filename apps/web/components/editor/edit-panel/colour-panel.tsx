@@ -159,7 +159,7 @@ export function ColourChoices({
                 kind: p.paintShort[shownPaint.type],
                 n: shownPaint.stops.length,
               })
-            : p.paintShort.image
+            : p.paintShort[shownPaint.type]
 
   const opacityPct =
     current === 'mixed' || shownPaint === null

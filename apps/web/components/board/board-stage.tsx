@@ -469,7 +469,7 @@ export function BoardStage({
                 if (tk?.sectionId) engineRef.current?.fitSection(tk.sectionId)
                 setArrivedSnapshot(null)
               }}
-              className="studio-btn inline-flex h-6.5 cursor-pointer items-center rounded-full bg-accent-solid px-2.5 text-caption font-semibold text-on-accent hovered:bg-accent-solid-hover"
+              className="studio-btn inline-flex h-6.5 cursor-pointer items-center rounded-full bg-accent-solid px-2.5 text-caption font-semibold text-on-accent hover:bg-accent-solid-hover"
             >
               {b.makeEditable.showSnapshot}
             </button>

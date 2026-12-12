@@ -51,9 +51,9 @@ export function UsagePanel({
   return (
     <div data-testid="usage-panel" className="flex flex-col gap-4">
       <section aria-labelledby="usage-month-title" className="rounded-[1.25rem] border border-line bg-card p-5">
-        <h2 id="usage-month-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
+        <h3 id="usage-month-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {u.thisMonth}
-        </h2>
+        </h3>
         <div className="mt-4 flex flex-wrap items-baseline gap-2.5">
           <span className="text-display leading-none font-semibold tracking-[-0.03em] text-text tabular-nums">
             {percentText}
@@ -105,9 +105,9 @@ export function UsagePanel({
       </section>
 
       <section aria-labelledby="usage-breakdown-title" className="rounded-[1.25rem] border border-line bg-card p-5">
-        <h2 id="usage-breakdown-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
+        <h3 id="usage-breakdown-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {u.whereItWent}
-        </h2>
+        </h3>
         <ul className="mt-1 flex flex-col divide-y divide-line">
           {breakdown.map((row) => (
             <li key={row.action} className="flex items-center gap-3 py-2.5 last:pb-0">
@@ -127,9 +127,9 @@ export function UsagePanel({
       </section>
 
       <section aria-labelledby="usage-plan-title" className="rounded-[1.25rem] border border-line bg-card p-5">
-        <h2 id="usage-plan-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
+        <h3 id="usage-plan-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {u.planTitle}
-        </h2>
+        </h3>
         <div className="mt-3 leading-snug">
           <p className="text-ctl font-medium text-text">{u.planName}</p>
           <p className="mt-0.5 text-small text-muted">

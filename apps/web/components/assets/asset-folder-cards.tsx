@@ -1,14 +1,14 @@
 'use client'
 
 // Filesystem folder cards (auto-folders, project folders, and user nested folders) for the Brand Assets page.
-import { type DragEvent, useState } from 'react'
+import { type DragEvent, useCallback, useState } from 'react'
 
 import type { AssetFolderSummary } from '@dazbee/schema'
 
 import { DotsThreeIcon, FolderIcon, PencilSimpleIcon, TrashIcon } from '@/components/ui/icons.tsx'
-import { StudioArt } from '@/components/ui/studio-art.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
+import { StudioArt } from '@/components/ui/studio-art.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
@@ -25,6 +25,26 @@ export interface FolderCardItem {
   badge?: string | undefined
   dropTarget?: FolderDropTarget | undefined
   onOpen: () => void
+}
+
+/** Formats "2 folders · 5 files", "5 files", "2 folders", or "Empty". */
+export function useFolderMeta() {
+  const locale = useLocale()
+  const f = useMessages().editor.assetLibrary.folders
+  return useCallback(
+    (subfolderCount: number, assetCount: number): string => {
+      if (subfolderCount === 0 && assetCount === 0) return f.empty
+      if (subfolderCount > 0 && assetCount > 0) {
+        return format(f.countJoin, {
+          folders: counted(locale, f.folderCount, subfolderCount),
+          files: counted(locale, f.fileCount, assetCount),
+        })
+      }
+      if (subfolderCount > 0) return counted(locale, f.folderCount, subfolderCount)
+      return counted(locale, f.fileCount, assetCount)
+    },
+    [locale, f],
+  )
 }
 
 export function FolderCardsGrid({
@@ -147,9 +167,9 @@ function FolderCard({
           >
             <path d="M1 56V9Q1 0 10 0H74Q80 0 84 5L91 12Q94 15 99 15H210Q219 15 219 24V56Z" />
           </svg>
-          <span className="absolute inset-x-3 -top-3 h-6 -rotate-2 rounded-md border border-[#121115] bg-[#b596ff] motion-safe:transition-transform motion-safe:group-hover:-translate-y-1" />
-          <span className="absolute inset-x-2 -top-1.5 h-5 rounded-md border border-[#121115] bg-[#fffef7] motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5" />
-          <span className="absolute inset-0 rounded-lg border border-[color-mix(in_srgb,var(--accent)_46%,var(--card))] bg-[color-mix(in_srgb,var(--accent)_17%,var(--card))] group-hover:bg-[color-mix(in_srgb,var(--accent)_24%,var(--card))]" />
+          <span className="absolute inset-x-3 -top-3 h-6 -rotate-2 rounded-md border border-line-strong bg-raised motion-safe:transition-transform motion-safe:group-hover:-translate-y-1" />
+          <span className="absolute inset-x-2 -top-1.5 h-5 rounded-md border border-line-strong bg-card motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5" />
+          <span className="absolute inset-0 rounded-lg border border-[color-mix(in_srgb,var(--accent)_42%,var(--card))] bg-[color-mix(in_srgb,var(--accent)_12%,var(--card))] group-hover:bg-[color-mix(in_srgb,var(--accent)_17%,var(--card))]" />
         </span>
       )}
       <button
@@ -163,7 +183,10 @@ function FolderCard({
           FOCUS_RING,
         )}
       >
-        <StudioArt kind={compact ? 'folder' : art[item.kind]} className={cn('shrink-0', compact ? 'size-9' : 'size-11')} />
+        <StudioArt
+          kind={compact ? 'folder' : art[item.kind]}
+          className={cn('shrink-0', compact ? 'size-9' : 'size-11')}
+        />
         <span className="flex w-full min-w-0 flex-col leading-tight">
           <span className="flex items-center gap-1.5">
             <span
@@ -178,16 +201,14 @@ function FolderCard({
               </span>
             )}
           </span>
-          <span className={cn('mt-0.5 truncate text-muted', compact ? 'text-micro' : 'text-caption')}>
-            {item.meta}
-          </span>
+          <span className={cn('mt-0.5 truncate text-muted', compact ? 'text-micro' : 'text-caption')}>{item.meta}</span>
         </span>
       </button>
 
       {!viewOnly && item.kind === 'user' && item.folder && (
         <div
           className={cn(
-            'relative shrink-0 opacity-0 transition-opacity duration-[var(--chrome-fast)] group-hover:opacity-100 group-focus-within:opacity-100',
+            'relative shrink-0 opacity-0 transition-opacity duration-[var(--chrome-fast)] group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100',
             !compact && 'mt-3',
             menuOpen && 'opacity-100',
           )}
@@ -235,21 +256,4 @@ function FolderCard({
       )}
     </div>
   )
-}
-
-/** Formats "2 folders · 5 files", "5 files", "2 folders", or "Empty". */
-export function useFolderMeta() {
-  const locale = useLocale()
-  const f = useMessages().editor.assetLibrary.folders
-  return (subfolderCount: number, assetCount: number): string => {
-    if (subfolderCount === 0 && assetCount === 0) return f.empty
-    if (subfolderCount > 0 && assetCount > 0) {
-      return format(f.countJoin, {
-        folders: counted(locale, f.folderCount, subfolderCount),
-        files: counted(locale, f.fileCount, assetCount),
-      })
-    }
-    if (subfolderCount > 0) return counted(locale, f.folderCount, subfolderCount)
-    return counted(locale, f.fileCount, assetCount)
-  }
 }

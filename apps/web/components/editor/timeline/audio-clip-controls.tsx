@@ -10,6 +10,7 @@ import type { AudioClip } from '@dazbee/schema'
 import { Segments, SwitchRow } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
+import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { MusicNoteIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
@@ -125,59 +126,61 @@ export function AudioClipPopover({
             <span className="truncate">{clip.name}</span>
           </div>
 
-          <fieldset disabled={viewOnly} className="m-0 flex flex-col gap-3 border-0 p-0">
-            <SliderField
-              label={tl.audioVolume}
-              name="audio-volume"
-              editor={editor}
-              value={Math.round(clip.volume * 100)}
-              min={0}
-              max={200}
-              step={5}
-              unit="%"
-              onSet={(v) => onChange({ ...clip, volume: tidy(clamp(v / 100, 0, 2)) })}
-              onEach={(fn) => onChange({ ...clip, volume: tidy(clamp(fn(clip.volume * 100) / 100, 0, 2)) })}
-            />
+          <ViewOnlyFieldset off={viewOnly}>
+            <div className="flex flex-col gap-3">
+              <SliderField
+                label={tl.audioVolume}
+                name="audio-volume"
+                editor={editor}
+                value={Math.round(clip.volume * 100)}
+                min={0}
+                max={200}
+                step={5}
+                unit="%"
+                onSet={(v) => onChange({ ...clip, volume: tidy(clamp(v / 100, 0, 2)) })}
+                onEach={(fn) => onChange({ ...clip, volume: tidy(clamp(fn(clip.volume * 100) / 100, 0, 2)) })}
+              />
 
-            <div className="grid grid-cols-2 gap-2">
-              <NumberField
-                label={tl.fadeIn}
-                name="audio-fade-in"
-                editor={editor}
-                value={tidy(clip.fadeIn)}
-                unit={t.seconds}
-                min={0}
-                max={maxFade}
-                step={0.1}
-                showFill={false}
-                onSet={(v) => onChange({ ...clip, fadeIn: roundTime(clamp(v, 0, maxFade)) })}
-                onEach={(fn) => onChange({ ...clip, fadeIn: roundTime(clamp(fn(clip.fadeIn), 0, maxFade)) })}
+              <div className="grid grid-cols-2 gap-2">
+                <NumberField
+                  label={tl.fadeIn}
+                  name="audio-fade-in"
+                  editor={editor}
+                  value={tidy(clip.fadeIn)}
+                  unit={t.seconds}
+                  min={0}
+                  max={maxFade}
+                  step={0.1}
+                  showFill={false}
+                  onSet={(v) => onChange({ ...clip, fadeIn: roundTime(clamp(v, 0, maxFade)) })}
+                  onEach={(fn) => onChange({ ...clip, fadeIn: roundTime(clamp(fn(clip.fadeIn), 0, maxFade)) })}
+                />
+                <NumberField
+                  label={tl.fadeOut}
+                  name="audio-fade-out"
+                  editor={editor}
+                  value={tidy(clip.fadeOut)}
+                  unit={t.seconds}
+                  min={0}
+                  max={maxFade}
+                  step={0.1}
+                  showFill={false}
+                  onSet={(v) => onChange({ ...clip, fadeOut: roundTime(clamp(v, 0, maxFade)) })}
+                  onEach={(fn) => onChange({ ...clip, fadeOut: roundTime(clamp(fn(clip.fadeOut), 0, maxFade)) })}
+                />
+              </div>
+
+              <Segments
+                name={tl.speed}
+                value={activeSpeed}
+                options={AUDIO_SPEEDS}
+                labels={AUDIO_SPEED_LABELS}
+                onSet={(next) => onChange({ ...clip, playbackRate: Number(next) })}
               />
-              <NumberField
-                label={tl.fadeOut}
-                name="audio-fade-out"
-                editor={editor}
-                value={tidy(clip.fadeOut)}
-                unit={t.seconds}
-                min={0}
-                max={maxFade}
-                step={0.1}
-                showFill={false}
-                onSet={(v) => onChange({ ...clip, fadeOut: roundTime(clamp(v, 0, maxFade)) })}
-                onEach={(fn) => onChange({ ...clip, fadeOut: roundTime(clamp(fn(clip.fadeOut), 0, maxFade)) })}
-              />
+
+              <SwitchRow name={tl.loopAudio} on={clip.loop === true} onSet={(on) => onChange({ ...clip, loop: on })} />
             </div>
-
-            <Segments
-              name={tl.speed}
-              value={activeSpeed}
-              options={AUDIO_SPEEDS}
-              labels={AUDIO_SPEED_LABELS}
-              onSet={(next) => onChange({ ...clip, playbackRate: Number(next) })}
-            />
-
-            <SwitchRow name={tl.loopAudio} on={clip.loop === true} onSet={(on) => onChange({ ...clip, loop: on })} />
-          </fieldset>
+          </ViewOnlyFieldset>
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

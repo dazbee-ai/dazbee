@@ -155,8 +155,8 @@ export function PromptFrame({
             />
           </svg>
           <bdi className="text-[var(--studio-highlight)]">{brandName}</bdi>
-          {titleAfter}
         </span>
+        {titleAfter}
       </h1>
 
       <SpaceMark label="44" className="hidden h-11 lg:block" />

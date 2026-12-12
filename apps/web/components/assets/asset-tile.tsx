@@ -155,7 +155,13 @@ export function AssetBrowserTile({
         >
           {mediaPreview}
           {videoBadge}
-          {!isAudio && <TileOverlay name={name} dims={mode === 'picker' ? null : dims} visible={menuOpen || isArmed} />}
+          {!isAudio && (
+            <TileOverlay
+              name={name}
+              dims={mode === 'picker' ? null : (pathLabel ?? dims)}
+              visible={menuOpen || isArmed || Boolean(pathLabel)}
+            />
+          )}
         </button>
       ) : (
         <div

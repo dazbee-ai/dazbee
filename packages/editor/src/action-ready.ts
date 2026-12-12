@@ -17,6 +17,7 @@ import type { EditorView } from './canvas/view.ts'
 import { type Remembered, styleKept } from './clipboard.ts'
 import type { EditorPngCopy } from './export/png-copy.ts'
 import { actsOnConnector, actsOnItem } from './frame-actions.ts'
+import type { EditorMotionPathDrag } from './gestures/motion-path/motion-path-drag.ts'
 import type { EditorPen } from './gestures/pen/pen.ts'
 import { lineUpOf, SPREAD_MIN } from './layers/arrange.ts'
 import { layoutChangeOf, whyNotLaidOut } from './layers/box-layout.ts'
@@ -54,6 +55,8 @@ export interface ActionReadyDeps {
   pngCopy: Pick<EditorPngCopy, 'pngToCopy'>
   /** Timeline playback state, read by motion-transport shortcuts. */
   playback: Pick<EditorPlayback, 'mode' | 'time' | 'duration'>
+  /** Motion-path drag state, so `delete` readiness matches waypoint deletion. */
+  motionPathDrag?: Pick<EditorMotionPathDrag, 'shown'> | undefined
   /** Whether the hidden layers shown would turn on or off now (`hiddenToggles`, where they may show). */
   hiddenToggles: () => boolean
 }
@@ -109,6 +112,7 @@ export function editorActionReady({
   place,
   pngCopy,
   playback,
+  motionPathDrag,
   hiddenToggles,
 }: ActionReadyDeps): EditorActionReady {
   function actionReady(action: ShortcutAction): boolean {
@@ -236,9 +240,15 @@ export function editorActionReady({
       case 'lock':
       case 'hide':
         return true
-      case 'delete':
+      case 'delete': {
+        const motion = motionPathDrag?.shown()
+        if (motion?.path && motion.selectedWaypoint !== null) {
+          const node = design.nodes[motion.layerId]
+          if (node?.props.motion && !node.lock?.style) return motion.path.points.length > 2
+        }
         // Delete runs in each frame where it takes all the selected layers.
         return boxes.rootsByFrame(design).some(({ ids }) => deletesAll(design, ids))
+      }
       case 'group':
         return actions.wrapState() === 'ready'
       case 'boxSelection':

@@ -118,7 +118,7 @@ export function TimelineControlsTab({
 
       {frames.length > 1 && (
         <RadioGroup
-          label={t.scopeFrame}
+          label={`${t.scopeFrame} / ${t.scopeAll}`}
           options={SCOPES}
           value={playback.playScope}
           onPick={(scope) => editor.playback.setPlayScope(scope)}

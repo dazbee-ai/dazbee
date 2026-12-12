@@ -114,6 +114,7 @@ export function testBundled(now: () => number): TestBundled {
       projectId: null,
       designId: null,
       boardId: null,
+      folderId: null,
       sha256: input.sha256,
       contentType: contentType === 'image/png' ? 'image/png' : 'image/svg+xml',
       mediaKind: 'image',

@@ -1,5 +1,5 @@
 // Hooks and helpers extracted from AssetBrowser: folder-card builder, empty-state copy, and data/upload loading.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   type AssetFolderSummary,
@@ -14,12 +14,19 @@ import type { AssetUploadItem } from '@/components/editor/flyouts/asset-upload-b
 import type { AssetCategory } from '@/lib/editor/asset-filter.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format, type Messages } from '@/lib/i18n/index.ts'
-import { type AssetUploadOwner, sendAsset } from '@/lib/upload-asset.ts'
+import { sendAsset } from '@/lib/upload-asset.ts'
 
 import type { AssetContext } from './asset-context.ts'
 import { fetchFolderTree } from './asset-folder-api.ts'
 import { type FolderCardItem, useFolderMeta } from './asset-folder-cards.tsx'
-import { type AssetLocation, canUploadAt, EMPTY_FOLDER_TREE, folderParentPathLabel } from './asset-folders-model.ts'
+import {
+  type AssetLocation,
+  assetsUrlForLocation,
+  canUploadAt,
+  EMPTY_FOLDER_TREE,
+  folderParentPathLabel,
+  uploadOwnerForLocation,
+} from './asset-folders-model.ts'
 
 const SEARCH_DELAY_MS = 150
 
@@ -30,9 +37,7 @@ export function useAssetBrowserData({
   context,
   source,
   location,
-  listUrl,
   query,
-  activeOwner,
   changed,
   mode,
   rasterOnly,
@@ -43,31 +48,48 @@ export function useAssetBrowserData({
   context: AssetContext
   source: 'assets' | 'graphics' | 'stock'
   location: AssetLocation
-  listUrl: string | null
   query: string
-  activeOwner: AssetUploadOwner
   changed: number
   mode: 'page' | 'panel' | 'picker'
   rasterOnly: boolean
   onPick?: ((asset: AssetSummary, detail: number, pointerType: string) => void) | undefined
 }) {
   const [tree, setTree] = useState<AssetFolderTree>(EMPTY_FOLDER_TREE)
+  const [treeLoaded, setTreeLoaded] = useState(false)
+  const [treeFailed, setTreeFailed] = useState(false)
   const [fetched, setFetched] = useState<AssetSummary[] | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
+  const [assetLoadFailed, setAssetLoadFailed] = useState(false)
   const [uploads, setUploads] = useState<AssetUploadItem[]>([])
   const [version, setVersion] = useState(0)
+  const prevQueryRef = useRef(query)
+  const prevUrlRef = useRef<string | null>(null)
 
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
+
+  const activeOwner = useMemo(() => uploadOwnerForLocation(tree, location, context), [tree, location, context])
+  const listUrl = useMemo(
+    () => assetsUrlForLocation(workspaceId, brandId, tree, location, query, treeLoaded),
+    [workspaceId, brandId, tree, location, query, treeLoaded],
+  )
+
+  useEffect(() => {
+    setTreeLoaded(false)
+    setTreeFailed(false)
+  }, [workspaceId, brandId])
 
   useEffect(() => {
     if (source !== 'assets') return
     let live = true
+    setTreeFailed(false)
     fetchFolderTree(workspaceId, brandId)
       .then((next) => {
-        if (live) setTree(next)
+        if (!live) return
+        setTree(next)
+        setTreeLoaded(true)
+        setTreeFailed(false)
       })
       .catch(() => {
-        // Keep last known tree; asset fetch surfaces network failure.
+        if (live) setTreeFailed(true)
       })
     return () => {
       live = false
@@ -76,37 +98,47 @@ export function useAssetBrowserData({
 
   useEffect(() => {
     if (source !== 'assets') return
+    const queryChanged = query !== prevQueryRef.current
+    const urlChanged = listUrl !== prevUrlRef.current
+    prevQueryRef.current = query
+    prevUrlRef.current = listUrl
+
     if (!listUrl) {
-      setFetched([])
-      setLoadFailed(false)
+      // Wait for folder tree on deep-linked folders; projects-root has no direct assets.
+      setFetched(location.kind === 'projects-root' ? [] : null)
+      setAssetLoadFailed(false)
       return
     }
+
     const ask = new AbortController()
-    setLoadFailed(false)
-    const timer = setTimeout(
-      () => {
-        fetch(listUrl, { signal: ask.signal })
-          .then(async (response) => {
-            if (!response.ok) throw new Error(`HTTP ${response.status}`)
-            const list = AssetSummary.array().parse(await response.json())
-            if (ask.signal.aborted) return
-            setLoadFailed(false)
-            setFetched(rasterOnly ? list.filter((a) => !isVectorAsset(a) && !isMediaAsset(a)) : list)
-          })
-          .catch(() => {
-            if (!ask.signal.aborted) {
-              setFetched(null)
-              setLoadFailed(true)
-            }
-          })
-      },
-      version === 0 && !query ? 0 : SEARCH_DELAY_MS,
-    )
+    setAssetLoadFailed(false)
+    if (urlChanged && !queryChanged) setFetched(null)
+    const delay = queryChanged && query.trim().length > 0 ? SEARCH_DELAY_MS : 0
+    const timer = setTimeout(() => {
+      fetch(listUrl, { signal: ask.signal })
+        .then(async (response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const list = AssetSummary.array().parse(await response.json())
+          if (ask.signal.aborted) return
+          setAssetLoadFailed(false)
+          setFetched(rasterOnly ? list.filter((a) => !isVectorAsset(a) && !isMediaAsset(a)) : list)
+        })
+        .catch(() => {
+          if (!ask.signal.aborted) {
+            setFetched(null)
+            setAssetLoadFailed(true)
+          }
+        })
+    }, delay)
     return () => {
       clearTimeout(timer)
       ask.abort()
     }
-  }, [listUrl, query, version, changed, source, rasterOnly])
+  }, [listUrl, location.kind, query, version, changed, source, rasterOnly])
+
+  const loadFailed =
+    assetLoadFailed ||
+    (treeFailed && (location.kind === 'projects-root' || (!treeLoaded && location.kind === 'folder')))
 
   const upload = useCallback(
     (files: File[]) => {
@@ -137,7 +169,18 @@ export function useAssetBrowserData({
   const removeFromList = useCallback((id: string) => setFetched((all) => all?.filter((a) => a.id !== id) ?? null), [])
   const dismissUpload = useCallback((key: string) => setUploads((all) => all.filter((x) => x.key !== key)), [])
 
-  return { tree, fetched, loadFailed, uploads, refresh, upload, replaceAsset, removeFromList, dismissUpload }
+  return {
+    tree,
+    activeOwner,
+    fetched,
+    loadFailed,
+    uploads,
+    refresh,
+    upload,
+    replaceAsset,
+    removeFromList,
+    dismissUpload,
+  }
 }
 
 export function useFolderCards({

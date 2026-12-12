@@ -70,7 +70,7 @@ function placeAudioClip(editor: Editor, asset: Placeable) {
   editor.session.run('frame.upsertAudioClip', {
     frameId,
     clip: {
-      id: `aud-${Date.now().toString(36)}`,
+      id: `aud-${crypto.randomUUID()}`,
       assetId: asset.id,
       name: asset.name || 'Audio',
       lane,

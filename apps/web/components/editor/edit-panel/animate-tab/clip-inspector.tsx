@@ -96,12 +96,14 @@ export function ClipInspector({
         ...(nextMeta?.supportsDistance
           ? { distancePct: clip.distancePct ?? nextMeta.defaultDistancePct ?? 10 }
           : { distancePct: undefined }),
-        ...(nextMeta?.defaultSplit
-          ? {
-              split: clip.split ?? nextMeta.defaultSplit,
-              stagger: clip.stagger ?? { each: 0.04, from: 'start', seed: 1 },
-            }
-          : {}),
+        ...(nextMeta?.supportsTextSplit
+          ? nextMeta.defaultSplit
+            ? {
+                split: clip.split ?? nextMeta.defaultSplit,
+                stagger: clip.stagger ?? { each: 0.04, from: 'start', seed: 1 },
+              }
+            : {}
+          : { split: undefined, stagger: undefined }),
       })
     } else if (clip.kind === 'loop') {
       onChange({ ...clip, style: nextStyle as LoopStyleId })
@@ -351,7 +353,12 @@ export function ClipInspector({
             }
           />
         </div>
-        <EasePicker value={clip.ease} editor={editor} onChange={(ease) => onChange({ ...clip, ease })} />
+        <EasePicker
+          value={clip.ease}
+          duration={clip.duration}
+          editor={editor}
+          onChange={(ease) => onChange({ ...clip, ease })}
+        />
       </div>
 
       {isText && clip.kind !== 'transform' && meta?.supportsTextSplit && (

@@ -149,7 +149,12 @@ export function spreadOutline(ck: CanvasKit, layer: SceneLayer, resources: Resou
   const strokes = visibleStrokes(props)
   if (strokes.some((s) => s.dashes.length > 0)) return null
   const paints = [...props.fills, ...strokes.map((s) => s.paint)]
-  if (paints.some((p) => p.type === 'image' && p.visible !== false && !opaqueImage(ck, p, resources))) return null
+  if (
+    paints.some(
+      (p) => p.visible !== false && (p.type === 'video' || (p.type === 'image' && !opaqueImage(ck, p, resources))),
+    )
+  )
+    return null
   if (layer.type === 'box') {
     const box = layer.props
     const covered = box.clip && box.fills.some((p) => opaquePaint(ck, p, resources))

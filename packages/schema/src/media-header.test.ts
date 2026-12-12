@@ -61,5 +61,17 @@ describe('readMediaHeader', () => {
     expect(readMediaHeader(aac)).toMatchObject({ contentType: 'audio/aac', mediaKind: 'audio' })
 
     expect(readMediaHeader(new Uint8Array([0x00, 0x01, 0x02, 0x03]))).toBeNull()
+    // Reject 0xFF 0xFF filler bytes (must not falsely sniff as raw MP3)
+    expect(readMediaHeader(new Uint8Array([0xff, 0xff, 0xff, 0xff]))).toBeNull()
+    expect(readMediaHeader(new Uint8Array([0xff, 0xfb, 0x90, 0x00]))).toMatchObject({
+      contentType: 'audio/mpeg',
+      mediaKind: 'audio',
+    })
+    // ISO BMFF with major brand `isom` and compatible brand `M4A ` sniffs as audio/mp4 without a hint
+    const isomM4a = new Uint8Array([
+      0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0, 0x69, 0x73, 0x6f, 0x6d, 0x4d, 0x34, 0x41,
+      0x20,
+    ])
+    expect(readMediaHeader(isomM4a)).toMatchObject({ contentType: 'audio/mp4', mediaKind: 'audio' })
   })
 })

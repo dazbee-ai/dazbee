@@ -936,7 +936,7 @@ One stackable animation block on a layer — `enter`, `loop`, `exit`, or `transf
 _Avoid_: Effect (that is a shadow or blur in Effects), preset (that is an AI preset), keyframe
 
 **Timeline**:
-A frame's animation settings: its duration in seconds (0.5 to 60), frame rate (24, 30, or 60 fps), loop flag, and audio clips. Stored on the frame's `timeline` property; left out on static frames (defaults to 5 s, 30 fps, looping).
+A frame's animation settings: its duration in seconds (0.5 to 60), frame rate (24, 30, or 60 fps), loop flag, and audio clips. Stored on the frame's `timeline` property; left out on static frames (defaults to 5 s, 30 fps, loop off).
 _Avoid_: Sequence, composition, video track
 
 **Audio clip**:
@@ -951,6 +951,6 @@ _Avoid_: Animation path, flight path
 The current timestamp on a frame's timeline, held as ephemeral tab state and never stored in the design or recorded in undo history.
 _Avoid_: Scrubber position, cursor (that is the pointer or text caret)
 
-**Choreography** _(shown as: Animate frame)_:
+**Choreography** _(shown as: Animate everything)_:
 A one-click, role-aware set of motion clips applied across all layers of a frame in a chosen style (`energetic`, `elegant`, `snappy`, `editorial`, `minimal`, `dramatic`), ordered by layer role with visual reading order as fallback.
 _Avoid_: Auto-animate, magic animate, animation preset

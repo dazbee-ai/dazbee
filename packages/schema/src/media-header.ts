@@ -25,9 +25,13 @@ export function readMediaHeader(bytes: Uint8Array, hint?: string): MediaHeader |
   // ISO BMFF (MP4 / QuickTime MOV / M4A): `ftyp` box at bytes 4..8.
   if (bytes.length >= 12 && ascii(bytes, 4, 4) === 'ftyp') {
     const brand = ascii(bytes, 8, 4)
-    const isAudio = brand === 'M4A ' || brand === 'M4B ' || hint === 'audio/mp4'
-    const isMov = brand === 'qt  '
     const meta = readIsoBmffMeta(bytes)
+    const isAudio =
+      brand === 'M4A ' ||
+      brand === 'M4B ' ||
+      hint === 'audio/mp4' ||
+      (meta.width === 0 && meta.height === 0 && hasAudioCompatBrand(bytes))
+    const isMov = brand === 'qt  '
     if (isAudio) {
       return {
         contentType: 'audio/mp4',
@@ -96,7 +100,19 @@ export function readMediaHeader(bytes: Uint8Array, hint?: string): MediaHeader |
     if (b1 === 0xf1 || b1 === 0xf9) {
       return { contentType: 'audio/aac', mediaKind: 'audio', width: 0, height: 0, durationMs: null }
     }
-    if ((b1 & 0xe0) === 0xe0 && (b1 & 0x06) !== 0) {
+    const b2 = bytes[2] ?? 0xff
+    const validMpegVersion = (b1 & 0x18) !== 0x08
+    const validMpegLayer = (b1 & 0x06) !== 0
+    const validBitrate = (b2 & 0xf0) !== 0xf0
+    const validSampleRate = (b2 & 0x0c) !== 0x0c
+    if (
+      bytes.length >= 3 &&
+      (b1 & 0xe0) === 0xe0 &&
+      validMpegVersion &&
+      validMpegLayer &&
+      validBitrate &&
+      validSampleRate
+    ) {
       return { contentType: 'audio/mpeg', mediaKind: 'audio', width: 0, height: 0, durationMs: null }
     }
   }
@@ -174,4 +190,16 @@ function readIsoBmffMeta(bytes: Uint8Array): { durationMs: number | null; width:
 
   scan(0, bytes.length, 0)
   return { durationMs, width, height }
+}
+
+/** Checks ISO BMFF `ftyp` compatible_brands (bytes 16..ftypEnd) for M4A/M4B audio brands. */
+function hasAudioCompatBrand(bytes: Uint8Array): boolean {
+  if (bytes.length < 20) return false
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const ftypSize = Math.min(bytes.length, view.getUint32(0))
+  for (let at = 16; at + 4 <= ftypSize; at += 4) {
+    const compat = ascii(bytes, at, 4)
+    if (compat === 'M4A ' || compat === 'M4B ') return true
+  }
+  return false
 }

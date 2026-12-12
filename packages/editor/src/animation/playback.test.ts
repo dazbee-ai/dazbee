@@ -97,7 +97,7 @@ function fakeHarness() {
   })
   if (!parsed.success) throw new Error(parsed.errors.join('\n'))
   const design = parsed.design
-  const frames: Frame[] = [
+  let activeFrames: Frame[] = [
     { id: 'f1', x: 0, y: 0, width: 1000, height: 1000, name: 'Square', pageId: 'p1' },
     { id: 'f2', x: 1200, y: 0, width: 1000, height: 1920, name: 'Story', pageId: 'p1' },
   ]
@@ -118,8 +118,8 @@ function fakeHarness() {
   const playback = editorPlayback({
     view: {
       design: () => design,
-      frames: () => frames,
-      frameOf: (id) => frames.find((f) => f.id === id),
+      frames: () => activeFrames,
+      frameOf: (id) => activeFrames.find((f) => f.id === id),
       camera: () => ({ x: 0, y: 0, zoom: 0.5 }),
       viewport: () => ({ width: 800, height: 600 }),
       insets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
@@ -136,7 +136,10 @@ function fakeHarness() {
     rafCallback = null
     cb?.(clockMs)
   }
-  return { playback, stepMs, showArea, redraw, destroy: () => ac.abort() }
+  const setFrames = (next: Frame[]) => {
+    activeFrames = next
+  }
+  return { playback, stepMs, showArea, redraw, setFrames, signal: ac.signal, destroy: () => ac.abort() }
 }
 
 describe('editorPlayback', () => {
@@ -263,5 +266,72 @@ describe('editorPlayback', () => {
     for (let i = 0; i < 10; i++) stepMs(100)
     expect(playback.hoverPreview()).toBeNull()
     destroy()
+  })
+
+  it('ignores non-finite seek values (NaN / Infinity) without corrupting playhead time', () => {
+    const { playback, destroy } = fakeHarness()
+    playback.seek(0.6, 'pausedLive')
+    expect(playback.time()).toBeCloseTo(0.6, 4)
+    expect(playback.mode()).toBe('pausedLive')
+
+    playback.seek(Number.NaN, 'scrubbing')
+    playback.seek(Number.POSITIVE_INFINITY, 'scrubbing')
+    playback.seek(Number.NEGATIVE_INFINITY, 'edit')
+    expect(playback.time()).toBeCloseTo(0.6, 4)
+    expect(playback.mode()).toBe('pausedLive')
+    destroy()
+  })
+
+  it('handles active-frame deletion mid-playback by resetting to 0 on fallback frame or stopping cleanly', () => {
+    const { playback, stepMs, setFrames, destroy } = fakeHarness()
+    playback.setActiveFrame('f1')
+    playback.play('frame')
+    stepMs(0)
+    stepMs(100)
+    stepMs(100)
+    expect(playback.time()).toBeCloseTo(0.2, 4)
+
+    // Delete f1 while f2 remains -> switches to f2 at time=0.
+    setFrames([{ id: 'f2', x: 1200, y: 0, width: 1000, height: 1920, name: 'Story', pageId: 'p1' }])
+    stepMs(50)
+    expect(playback.activeFrameId()).toBe('f2')
+    expect(playback.time()).toBe(0)
+    expect(playback.mode()).toBe('playing')
+
+    // Advance f2, then delete last frame -> stops cleanly in edit mode (never pausedLive with no frame).
+    stepMs(80)
+    expect(playback.time()).toBeCloseTo(0.08, 4)
+    setFrames([])
+    stepMs(50)
+    expect(playback.activeFrameId()).toBeNull()
+    expect(playback.mode()).toBe('edit')
+    expect(playback.time()).toBe(0)
+    destroy()
+  })
+
+  it('keeps advancing playback smoothly when startHoverPreview runs during playback and removes signal listener on destroy', () => {
+    const { playback, stepMs, signal } = fakeHarness()
+    const removeSpy = vi.spyOn(signal, 'removeEventListener')
+    playback.setActiveFrame('f1')
+    playback.play('frame')
+    stepMs(0)
+    stepMs(50)
+    expect(playback.time()).toBeCloseTo(0.05, 4)
+
+    // Starting a hover preview mid-playback must NOT reset lastTickAt (which would stall dt to 0).
+    playback.startHoverPreview('f1', 's1', {
+      id: 'h2',
+      kind: 'enter',
+      style: 'fadeIn',
+      start: 0,
+      duration: 0.4,
+      ease: 'none',
+      holdBefore: true,
+    })
+    stepMs(50)
+    expect(playback.time()).toBeCloseTo(0.1, 4)
+
+    playback.destroy()
+    expect(removeSpy).toHaveBeenCalledWith('abort', expect.any(Function))
   })
 })

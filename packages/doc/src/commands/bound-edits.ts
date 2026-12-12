@@ -52,6 +52,7 @@ function notingWrites(w: StoreWrite) {
   // Every member passes through to `w`; only the writes it notes do more.
   const noting: StoreWrite = {
     has: (part, id) => w.has(part, id),
+    field: (part, id, key) => w.field(part, id, key),
     prop: (id, path) => w.prop(id, path),
     binding: (id, property) => w.binding(id, property),
     isLive: (id) => w.isLive(id),

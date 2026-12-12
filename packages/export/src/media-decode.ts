@@ -16,6 +16,8 @@ export interface ExportVideoFrameProvider {
 interface DecodedVideoFrameLike {
   readonly codedWidth: number
   readonly codedHeight: number
+  readonly displayWidth?: number
+  readonly displayHeight?: number
   readonly timestamp: number
   copyTo?(destination: ArrayBufferView, options?: { format?: string }): Promise<unknown>
   close(): void
@@ -23,6 +25,7 @@ interface DecodedVideoFrameLike {
 
 interface VideoDecoderLike {
   readonly state: string
+  readonly decodeQueueSize?: number
   configure(config: { codec: string; codedWidth?: number; codedHeight?: number; description?: Uint8Array }): void
   decode(chunk: unknown): void
   flush(): Promise<void>
@@ -54,6 +57,7 @@ interface OffscreenCanvasCtor {
 }
 
 interface VideoLayerSpec {
+  slotKey: string
   assetId: string
   paint: VideoPaint
   motion?: LayerMotion | undefined
@@ -68,16 +72,29 @@ interface DecodedTrackState {
   lastSampleIndex: number
   /** True after configure(), reset(), or flush(): WebCodecs requires the next chunk to be a keyframe. */
   needsKey: boolean
-  pendingFrames: DecodedVideoFrameLike[]
+  /** Target presentation timestamp (µs) for the in-flight decodeFrameAt() request. */
+  targetPtsUs: number
+  /** Single retained best-matching decoded VideoFrame (all others closed immediately inside output). */
+  bestFrame: DecodedVideoFrameLike | null
+  /** Wake callback triggered when output delivers the target frame or when an async error fires. */
+  waiter: (() => void) | null
+  closed: boolean
   canvas?: OffscreenCanvasLike | undefined
   ctx?: OffscreenCtx2dLike | undefined
   image: Image | null
   error: Error | null
 }
 
+/** Max queued chunks fed to VideoDecoder before yielding so output callbacks drain and close frames. */
+const MAX_DECODE_QUEUE = 6
+/** Brief settle window (ms) after decodeQueueSize reaches 0 before falling back to flush() for B-frame reorder. */
+const DECODE_SETTLE_MS = 15
+/** Safety cap (ms) waiting for an async streaming decoder before falling back to flush(). */
+const DECODE_WAIT_CAP_MS = 5000
+
 /**
  * Pure media-time computation for a video fill at `timelineSec` on a frame of length `frameDuration`.
- * Returns `null` when the layer is outside its active trim span or past a non-looping clip's end.
+ * Returns `null` when the layer is outside its active trim span; non-looping clips clamp to their end timestamp.
  */
 export function videoMediaTimeAt(
   paint: VideoPaint,
@@ -86,12 +103,19 @@ export function videoMediaTimeAt(
   timelineSec: number,
   mediaDurationSec?: number,
 ): number | null {
-  const trimStart = motion?.trimStart ?? 0
-  const trimEnd = motion?.trimEnd ?? frameDuration
+  const activeMotion = motion && !motion.disabled ? motion : undefined
+  const trimStart = activeMotion?.trimStart ?? 0
+  const trimEnd = activeMotion?.trimEnd ?? frameDuration
   if (timelineSec < trimStart - 1e-4 || timelineSec > trimEnd + 1e-4) return null
 
-  const sourceStart = Math.max(0, paint.sourceStart ?? 0)
-  const rawEnd = paint.sourceEnd ?? mediaDurationSec
+  const rawStart = Math.max(0, paint.sourceStart ?? 0)
+  const sourceStart = mediaDurationSec !== undefined ? Math.min(mediaDurationSec, rawStart) : rawStart
+  const rawEnd =
+    paint.sourceEnd !== undefined
+      ? mediaDurationSec !== undefined
+        ? Math.min(mediaDurationSec, paint.sourceEnd)
+        : paint.sourceEnd
+      : mediaDurationSec
   const rate = Math.max(0.25, Math.min(4, paint.playbackRate ?? 1))
   const elapsed = Math.max(0, timelineSec - trimStart) * rate
 
@@ -103,6 +127,7 @@ export function videoMediaTimeAt(
     if (elapsed >= clipLen) return rawEnd
     return sourceStart + elapsed
   }
+  if (mediaDurationSec !== undefined) return Math.min(mediaDurationSec, sourceStart + elapsed)
   return sourceStart + elapsed
 }
 
@@ -124,52 +149,19 @@ export function createVideoFrameProvider(
   const frame = design.frames[frameId]
   if (!frame) return undefined
   const frameDuration = resolveFrameTimeline(frame.timeline).duration
-  const specs = collectVideoLayers(design, frameId)
+  const specs = collectVideoLayers(design, frameId, frameDuration)
   if (specs.length === 0) return undefined
 
-  const tracks = new Map<string, DecodedTrackState>()
-  for (const spec of specs) {
-    if (tracks.has(spec.assetId)) continue
-    const bytes = mediaBytes[spec.assetId]
-    if (!bytes) continue
-    const demux = demuxMp4Video(bytes)
-    if (!demux || demux.samples.length === 0) continue
-
-    const state: DecodedTrackState = {
-      assetId: spec.assetId,
-      bytes,
-      demux,
-      decoder: null as unknown as VideoDecoderLike,
-      nextDecodeIndex: 0,
-      lastSampleIndex: -1,
-      needsKey: true,
-      pendingFrames: [],
-      image: null,
-      error: null,
-    }
-    state.decoder = new DecoderClass({
-      output: (videoFrame) => {
-        state.pendingFrames.push(videoFrame)
-      },
-      error: (err) => {
-        state.error = err
-      },
-    })
-    state.decoder.configure({
-      codec: demux.codec,
-      codedWidth: demux.codedWidth,
-      codedHeight: demux.codedHeight,
-      ...(demux.description ? { description: demux.description } : {}),
-    })
-    tracks.set(spec.assetId, state)
-  }
-
+  const tracks = openVideoTracks(specs, mediaBytes, DecoderClass)
   if (tracks.size === 0) return undefined
 
   async function videoFramesAt(timeSec: number): Promise<ReadonlyMap<string, Image> | undefined> {
+    // Renderer currently looks up decoded video frames by `fill.assetId` (`Resources.videoFrames`).
+    // Distinctly trimmed layers sharing an `assetId` own separate decoder slots so non-overlapping
+    // cuts never thrash/reset each other or delete another slot's CanvasKit Image.
     const out = new Map<string, Image>()
     for (const spec of specs) {
-      const track = tracks.get(spec.assetId)
+      const track = tracks.get(spec.slotKey)
       if (!track || track.error) continue
       const mediaSec = videoMediaTimeAt(spec.paint, spec.motion, frameDuration, timeSec, track.demux.durationSec)
       if (mediaSec === null) continue
@@ -180,49 +172,158 @@ export function createVideoFrameProvider(
   }
 
   function close() {
-    for (const track of tracks.values()) {
-      for (const f of track.pendingFrames) f.close()
-      track.pendingFrames.length = 0
-      track.image?.delete()
-      track.image = null
-      try {
-        if (track.decoder.state !== 'closed') track.decoder.close()
-      } catch {
-        // Ignore already-closed decoder.
-      }
-    }
-    tracks.clear()
+    closeTracks(tracks)
   }
 
   return { videoFramesAt, close }
 }
 
-function collectVideoLayers(design: Design, frameId: string): VideoLayerSpec[] {
+function openVideoTracks(
+  specs: readonly VideoLayerSpec[],
+  mediaBytes: Readonly<Record<string, Uint8Array>>,
+  DecoderClass: VideoDecoderCtor,
+): Map<string, DecodedTrackState> {
+  const tracks = new Map<string, DecodedTrackState>()
+  const demuxCache = new Map<string, DemuxedMp4Video | null>()
+
+  try {
+    for (const spec of specs) {
+      if (tracks.has(spec.slotKey)) continue
+      const bytes = mediaBytes[spec.assetId]
+      if (!bytes) continue
+
+      let demux = demuxCache.get(spec.assetId)
+      if (demux === undefined) {
+        demux = demuxMp4Video(bytes)
+        demuxCache.set(spec.assetId, demux)
+      }
+      if (!demux || demux.samples.length === 0) continue
+
+      const state: DecodedTrackState = {
+        assetId: spec.assetId,
+        bytes,
+        demux,
+        decoder: null as unknown as VideoDecoderLike,
+        nextDecodeIndex: 0,
+        lastSampleIndex: -1,
+        needsKey: true,
+        targetPtsUs: 0,
+        bestFrame: null,
+        waiter: null,
+        closed: false,
+        image: null,
+        error: null,
+      }
+      state.decoder = new DecoderClass({
+        output: (videoFrame) => {
+          if (state.closed || state.error) {
+            videoFrame.close()
+            return
+          }
+          const nextDelta = Math.abs(videoFrame.timestamp - state.targetPtsUs)
+          if (!state.bestFrame) {
+            state.bestFrame = videoFrame
+          } else {
+            const prevDelta = Math.abs(state.bestFrame.timestamp - state.targetPtsUs)
+            if (nextDelta <= prevDelta) {
+              state.bestFrame.close()
+              state.bestFrame = videoFrame
+            } else {
+              videoFrame.close()
+            }
+          }
+          if (videoFrame.timestamp >= state.targetPtsUs - 1) {
+            const wake = state.waiter
+            state.waiter = null
+            wake?.()
+          }
+        },
+        error: (err) => {
+          state.error = err
+          closeBestFrame(state)
+          const wake = state.waiter
+          state.waiter = null
+          wake?.()
+        },
+      })
+      try {
+        state.decoder.configure({
+          codec: demux.codec,
+          codedWidth: demux.codedWidth,
+          codedHeight: demux.codedHeight,
+          ...(demux.description ? { description: demux.description } : {}),
+        })
+      } catch (err) {
+        closeDecoderSafe(state.decoder)
+        throw err
+      }
+      tracks.set(spec.slotKey, state)
+    }
+  } catch (err) {
+    closeTracks(tracks)
+    throw err
+  }
+  return tracks
+}
+
+function collectVideoLayers(design: Design, frameId: string, frameDuration: number): VideoLayerSpec[] {
   const out: VideoLayerSpec[] = []
   const frame = design.frames[frameId]
   if (frame) {
     for (let i = frame.fills.length - 1; i >= 0; i -= 1) {
       const fill = frame.fills[i]
       if (fill?.type === 'video' && fill.visible !== false) {
-        out.push({ assetId: fill.assetId, paint: fill })
+        out.push({
+          slotKey: trackSlotKey(fill, undefined, frameDuration),
+          assetId: fill.assetId,
+          paint: fill,
+        })
         break
       }
     }
   }
   for (const [id, node] of Object.entries(design.nodes)) {
     if (frameIdOf(design, id) !== frameId) continue
-    if (node.props.visible === false) continue
+    if (!isNodeVisibleInTree(design, id)) continue
     const fills = (node.props as { fills?: readonly { type?: string; visible?: boolean }[] }).fills
     if (!fills) continue
     for (let i = fills.length - 1; i >= 0; i -= 1) {
       const fill = fills[i]
       if (fill?.type === 'video' && fill.visible !== false) {
-        out.push({ assetId: (fill as VideoPaint).assetId, paint: fill as VideoPaint, motion: node.props.motion })
+        const vp = fill as VideoPaint
+        out.push({
+          slotKey: trackSlotKey(vp, node.props.motion, frameDuration),
+          assetId: vp.assetId,
+          paint: vp,
+          motion: node.props.motion,
+        })
         break
       }
     }
   }
   return out
+}
+
+function isNodeVisibleInTree(design: Design, id: string): boolean {
+  const seen = new Set<string>()
+  for (let cur: string | undefined = id; cur !== undefined && !seen.has(cur); cur = design.nodes[cur]?.parentId) {
+    if (Object.hasOwn(design.frames, cur)) return true
+    const node = design.nodes[cur]
+    if (!node || node.props.visible === false) return false
+    seen.add(cur)
+  }
+  return false
+}
+
+function trackSlotKey(paint: VideoPaint, motion: LayerMotion | undefined, frameDuration: number): string {
+  const activeMotion = motion && !motion.disabled ? motion : undefined
+  const trimStart = activeMotion?.trimStart ?? 0
+  const trimEnd = activeMotion?.trimEnd ?? frameDuration
+  const sourceStart = paint.sourceStart ?? 0
+  const sourceEnd = paint.sourceEnd ?? ''
+  const rate = paint.playbackRate ?? 1
+  const loop = paint.loop !== false ? '1' : '0'
+  return `${paint.assetId}|${trimStart}|${trimEnd}|${sourceStart}|${sourceEnd}|${rate}|${loop}`
 }
 
 async function decodeFrameAt(
@@ -235,86 +336,147 @@ async function decodeFrameAt(
   const targetIdx = sampleIndexForTime(track.demux.samples, targetUs)
   if (targetIdx < 0) return track.image
   if (targetIdx === track.lastSampleIndex && track.image) return track.image
+  const targetSample = track.demux.samples[targetIdx]
+  if (!targetSample) return track.image
 
-  // Rewind to the nearest preceding keyframe when seeking backward OR after flush() (WebCodecs spec).
-  if (targetIdx < track.nextDecodeIndex || track.needsKey) {
-    for (const f of track.pendingFrames) f.close()
-    track.pendingFrames.length = 0
-    if (!track.needsKey) {
-      track.decoder.reset()
-      track.decoder.configure({
-        codec: track.demux.codec,
-        codedWidth: track.demux.codedWidth,
-        codedHeight: track.demux.codedHeight,
-        ...(track.demux.description ? { description: track.demux.description } : {}),
-      })
+  const targetPtsUs = targetSample.timestampUs
+  track.targetPtsUs = targetPtsUs
+
+  try {
+    const kf = keyframeAtOrBefore(track.demux.samples, targetIdx)
+    // Rewind to the nearest preceding keyframe on backward seek or after configure()/flush().
+    if (targetIdx < track.nextDecodeIndex || track.needsKey) {
+      closeBestFrame(track)
+      if (!track.needsKey) {
+        track.decoder.reset()
+        track.decoder.configure({
+          codec: track.demux.codec,
+          codedWidth: track.demux.codedWidth,
+          codedHeight: track.demux.codedHeight,
+          ...(track.demux.description ? { description: track.demux.description } : {}),
+        })
+      }
+      track.nextDecodeIndex = kf
+      track.needsKey = false
+    } else if (kf > track.nextDecodeIndex) {
+      // Forward jump past a later keyframe: start directly at the newer GOP without decoding skipped delta frames.
+      closeBestFrame(track)
+      track.nextDecodeIndex = kf
     }
-    track.nextDecodeIndex = keyframeAtOrBefore(track.demux.samples, targetIdx)
-    track.needsKey = false
-  }
 
-  for (let i = track.nextDecodeIndex; i <= targetIdx; i += 1) {
-    const sample = track.demux.samples[i]
-    if (!sample) continue
-    const slice = track.bytes.subarray(sample.offset, sample.offset + sample.size)
-    track.decoder.decode(
-      new ChunkCtor({
-        type: sample.isKey ? 'key' : 'delta',
-        timestamp: sample.timestampUs,
-        duration: sample.durationUs,
-        data: slice,
-      }),
-    )
-  }
-  track.nextDecodeIndex = targetIdx + 1
-  await track.decoder.flush()
-  track.needsKey = true
-
-  if (track.error || track.pendingFrames.length === 0) return track.image
-
-  // Pick the frame closest to targetUs and close every decoded VideoFrame immediately.
-  let chosen = track.pendingFrames[track.pendingFrames.length - 1]
-  if (!chosen) return track.image
-  let bestDelta = Math.abs(chosen.timestamp - targetUs)
-  for (const frame of track.pendingFrames) {
-    const delta = Math.abs(frame.timestamp - targetUs)
-    if (delta <= bestDelta) {
-      bestDelta = delta
-      chosen = frame
+    for (let i = track.nextDecodeIndex; i <= targetIdx; i += 1) {
+      if (track.error) break
+      const sample = track.demux.samples[i]
+      if (!sample) continue
+      if (typeof track.decoder.decodeQueueSize === 'number') {
+        while (track.decoder.decodeQueueSize >= MAX_DECODE_QUEUE && !track.error) {
+          await waitForOutputOrTick(track, 4)
+        }
+        if (track.error) break
+      }
+      const slice = track.bytes.subarray(sample.offset, sample.offset + sample.size)
+      track.decoder.decode(
+        new ChunkCtor({
+          type: sample.isKey ? 'key' : 'delta',
+          timestamp: sample.timestampUs,
+          duration: sample.durationUs,
+          data: slice,
+        }),
+      )
     }
-  }
+    track.nextDecodeIndex = targetIdx + 1
 
-  const rgba = await videoFrameToRgba(chosen, track)
-  for (const f of track.pendingFrames) f.close()
-  track.pendingFrames.length = 0
-
-  if (rgba) {
-    const nextImage = ck.MakeImage(
-      {
-        width: rgba.width,
-        height: rgba.height,
-        colorType: ck.ColorType.RGBA_8888,
-        alphaType: ck.AlphaType.Unpremul,
-        colorSpace: ck.ColorSpace.SRGB,
-      },
-      rgba.pixels,
-      rgba.width * 4,
-    )
-    if (nextImage) {
-      track.image?.delete()
-      track.image = nextImage
-      track.lastSampleIndex = targetIdx
+    if (!track.error) {
+      await waitForTargetFrame(track, targetPtsUs)
+      // Only flush when the decoder still buffers the target frame (e.g. B-frame reorder or flush-only decoder).
+      if (!track.error && !hasReachedTarget(track, targetPtsUs)) {
+        await track.decoder.flush()
+        track.needsKey = true
+      }
     }
+
+    if (track.error || !track.bestFrame) return track.image
+
+    // Detach chosen frame before async readback so a stray output callback cannot close it underneath us.
+    const chosen = track.bestFrame
+    track.bestFrame = null
+    let rgba: { width: number; height: number; pixels: Uint8Array } | null = null
+    try {
+      rgba = await videoFrameToRgba(chosen, track)
+    } finally {
+      chosen.close()
+    }
+
+    if (rgba) {
+      const nextImage = ck.MakeImage(
+        {
+          width: rgba.width,
+          height: rgba.height,
+          colorType: ck.ColorType.RGBA_8888,
+          alphaType: ck.AlphaType.Unpremul,
+          colorSpace: ck.ColorSpace.SRGB,
+        },
+        rgba.pixels,
+        rgba.width * 4,
+      )
+      if (nextImage) {
+        track.image?.delete()
+        track.image = nextImage
+        track.lastSampleIndex = targetIdx
+      }
+    }
+    return track.image
+  } finally {
+    closeBestFrame(track)
   }
-  return track.image
+}
+
+async function waitForTargetFrame(track: DecodedTrackState, targetPtsUs: number): Promise<void> {
+  if (track.error || hasReachedTarget(track, targetPtsUs)) return
+  if (typeof track.decoder.decodeQueueSize !== 'number') {
+    await yieldMacrotask()
+    return
+  }
+
+  const deadline = Date.now() + DECODE_WAIT_CAP_MS
+  let drainedAt: number | null = null
+  while (!track.error && !hasReachedTarget(track, targetPtsUs) && Date.now() < deadline) {
+    const queued = track.decoder.decodeQueueSize
+    if (queued === 0) {
+      if (drainedAt === null) drainedAt = Date.now()
+      else if (Date.now() - drainedAt >= DECODE_SETTLE_MS) break
+    } else {
+      drainedAt = null
+    }
+    await waitForOutputOrTick(track, queued === 0 ? DECODE_SETTLE_MS : 4)
+  }
+}
+
+function hasReachedTarget(track: DecodedTrackState, targetPtsUs: number): boolean {
+  return track.bestFrame !== null && track.bestFrame.timestamp >= targetPtsUs - 1
+}
+
+function waitForOutputOrTick(track: DecodedTrackState, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    let settled = false
+    const timer = setTimeout(finish, ms)
+    track.waiter = finish
+    function finish() {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (track.waiter === finish) track.waiter = null
+      resolve()
+    }
+  })
 }
 
 async function videoFrameToRgba(
   frame: DecodedVideoFrameLike,
   track: DecodedTrackState,
 ): Promise<{ width: number; height: number; pixels: Uint8Array } | null> {
-  const width = frame.codedWidth
-  const height = frame.codedHeight
+  const width = frame.displayWidth || frame.codedWidth
+  const height = frame.displayHeight || frame.codedHeight
   if (width <= 0 || height <= 0) return null
 
   // Preferred universal worker-safe CPU path: 2D OffscreenCanvas (never WebGL, ADR-0005).
@@ -345,6 +507,32 @@ async function videoFrameToRgba(
   return null
 }
 
+function closeBestFrame(track: DecodedTrackState): void {
+  if (track.bestFrame) {
+    track.bestFrame.close()
+    track.bestFrame = null
+  }
+}
+
+function closeTracks(tracks: Map<string, DecodedTrackState>): void {
+  for (const track of tracks.values()) {
+    track.closed = true
+    closeBestFrame(track)
+    track.image?.delete()
+    track.image = null
+    closeDecoderSafe(track.decoder)
+  }
+  tracks.clear()
+}
+
+function closeDecoderSafe(decoder: VideoDecoderLike): void {
+  try {
+    if (decoder.state !== 'closed') decoder.close()
+  } catch {
+    // Ignore already-closed decoder.
+  }
+}
+
 function videoDecoderGlobals(): { VideoDecoder: VideoDecoderCtor; EncodedVideoChunk: EncodedVideoChunkCtor } | null {
   const g = globalThis as unknown as {
     VideoDecoder?: VideoDecoderCtor
@@ -352,4 +540,8 @@ function videoDecoderGlobals(): { VideoDecoder: VideoDecoderCtor; EncodedVideoCh
   }
   if (!g.VideoDecoder || !g.EncodedVideoChunk) return null
   return { VideoDecoder: g.VideoDecoder, EncodedVideoChunk: g.EncodedVideoChunk }
+}
+
+function yieldMacrotask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0))
 }

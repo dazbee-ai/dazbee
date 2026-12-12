@@ -48,9 +48,9 @@ export function AgentsPanel({
       className="rounded-[1.25rem] border border-line bg-card p-5"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="agents-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
+        <h3 id="agents-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {a.title}
-        </h2>
+        </h3>
         {accesses.length > 0 && <span className="font-mono text-caption text-muted tabular-nums">{countLabel}</span>}
       </div>
       {refusal && <Note refused text={refusal} />}
@@ -155,7 +155,7 @@ function ConnectAgent({ address, hasAccesses }: { address: string; hasAccesses: 
   const a = useMessages().settings.agents
   return (
     <div className={hasAccesses ? 'mt-3 border-t border-line pt-4' : 'mt-5'}>
-      <h3 className="text-body font-semibold text-text">{a.connectTitle}</h3>
+      <h4 className="text-body font-semibold text-text">{a.connectTitle}</h4>
       <div className="mt-2.5 flex flex-col gap-2">
         <CopyRow id="mcp-address" label={a.address} value={address} copyLabel={a.copyAddress} />
         <CopyRow id="mcp-command" label={a.claudeCode} value={claudeCodeCommand(address)} copyLabel={a.copyCommand} />

@@ -110,7 +110,7 @@ export function HomeRecents({
               placeholder={r.searchPlaceholder}
               aria-label={r.searchAria}
               autoFocus
-              className="h-9 w-48 rounded-row ps-8 pe-8 text-ctl-sm"
+              className="h-9 w-48 rounded-row ps-8 pe-8 text-ctl-sm [&::-webkit-search-cancel-button]:hidden"
             />
             <button
               type="button"

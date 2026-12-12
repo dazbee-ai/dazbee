@@ -1,7 +1,7 @@
-// The routes of a brand's asset library, its images and SVG files: uploading and recording them, adding one
-// from an outside link, through an agent's upload link or from the files Dazbee bundles, finding them by name
-// and tag, naming and tagging them, their thumbnails, and deleting one nothing shows; and the upload links
-// themselves, which take a file with no session.
+// The routes of a brand's asset library (images, SVGs, video, audio) and asset folders: uploading
+// and recording assets, adding one from an outside link, through an agent's upload link or from the
+// files Dazbee bundles, finding them by name and tag, naming, tagging and moving them, thumbnails,
+// deleting unused assets, and upload links which take a file with no session.
 import { Hono } from 'hono'
 
 import type { Db } from '@dazbee/db'

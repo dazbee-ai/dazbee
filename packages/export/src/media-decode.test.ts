@@ -6,9 +6,21 @@ import { Design, type VideoPaint } from '@dazbee/schema'
 import { createVideoFrameProvider, videoMediaTimeAt } from './media-decode.ts'
 import { demuxMp4Video, keyframeAtOrBefore, sampleIndexForTime } from './mp4-demux.ts'
 
-/** Builds a minimal valid ISO-BMFF MP4 container holding an H.264 (`avc1`) video track with 3 samples. */
-function makeSyntheticMp4(width = 64, height = 48): Uint8Array {
-  const samplePayloads = [new Uint8Array([1, 2, 3, 4]), new Uint8Array([5, 6, 7]), new Uint8Array([8, 9, 10, 11, 12])]
+/** Builds a minimal valid ISO-BMFF MP4 container holding an H.264 (`avc1`) video track. */
+function makeSyntheticMp4(
+  width = 64,
+  height = 48,
+  opts: {
+    sampleCount?: number
+    mdhdVersion?: number
+    mdhdDuration?: [number, number] | number
+    stszOverride?: Uint8Array
+  } = {},
+): Uint8Array {
+  const count = opts.sampleCount ?? 3
+  const samplePayloads = Array.from({ length: count }, (_, i) =>
+    i === 0 ? new Uint8Array([1, 2, 3, 4]) : i === 1 ? new Uint8Array([5, 6, 7]) : new Uint8Array([8, 9, 10, 11, 12]),
+  )
   const mdatPayload = concatBytes(samplePayloads)
 
   const ftyp = box('ftyp', concatBytes([ascii('isom'), u32(0), ascii('isom')]))
@@ -25,13 +37,23 @@ function makeSyntheticMp4(width = 64, height = 48): Uint8Array {
   const avc1 = box('avc1', avc1Body)
   const stsd = fullBox('stsd', 0, concatBytes([u32(1), avc1]))
 
-  // Timescale 1000: 3 samples × 100 ms = 300 ms
-  const mdhd = fullBox('mdhd', 0, concatBytes([u32(0), u32(0), u32(1000), u32(300), u32(0)]))
+  // Timescale 1000: each sample = 100 ms
+  const mdhdVersion = opts.mdhdVersion ?? 0
+  let mdhd: Uint8Array
+  if (mdhdVersion === 1) {
+    const [hi, lo] = Array.isArray(opts.mdhdDuration) ? opts.mdhdDuration : [0, count * 100]
+    mdhd = fullBox('mdhd', 1, concatBytes([u32(0), u32(0), u32(0), u32(0), u32(1000), u32(hi), u32(lo), u32(0)]))
+  } else {
+    const dur = typeof opts.mdhdDuration === 'number' ? opts.mdhdDuration : count * 100
+    mdhd = fullBox('mdhd', mdhdVersion, concatBytes([u32(0), u32(0), u32(1000), u32(dur), u32(0)]))
+  }
   const hdlr = fullBox('hdlr', 0, concatBytes([u32(0), ascii('vide'), u32(0), u32(0), u32(0), new Uint8Array([0])]))
-  const stts = fullBox('stts', 0, concatBytes([u32(1), u32(3), u32(100)]))
+  const stts = fullBox('stts', 0, concatBytes([u32(1), u32(count), u32(100)]))
   const stss = fullBox('stss', 0, concatBytes([u32(1), u32(1)]))
-  const stsc = fullBox('stsc', 0, concatBytes([u32(1), u32(1), u32(3), u32(1)]))
-  const stsz = fullBox('stsz', 0, concatBytes([u32(0), u32(3), u32(4), u32(3), u32(5)]))
+  const stsc = fullBox('stsc', 0, concatBytes([u32(1), u32(1), u32(count), u32(1)]))
+  const stsz =
+    opts.stszOverride ??
+    fullBox('stsz', 0, concatBytes([u32(0), u32(count), ...samplePayloads.map((p) => u32(p.length))]))
   const stco = fullBox('stco', 0, concatBytes([u32(1), u32(dataOffset)]))
 
   const stbl = box('stbl', concatBytes([stsd, stts, stss, stsc, stsz, stco]))
@@ -105,6 +127,25 @@ describe('demuxMp4Video', () => {
   it('returns null for non-MP4 buffers', () => {
     expect(demuxMp4Video(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))).toBeNull()
   })
+
+  it('rejects crafted stsz uniformSize boxes with huge sample counts without allocating', () => {
+    const evilStsz = fullBox('stsz', 0, concatBytes([u32(4), u32(0xffff_ffff)]))
+    const mp4 = makeSyntheticMp4(64, 48, { stszOverride: evilStsz })
+    expect(demuxMp4Video(mp4)).toBeNull()
+  })
+
+  it('handles mdhd unknown-duration sentinels for v0/v1 and rejects unknown mdhd versions', () => {
+    const v0Unknown = demuxMp4Video(makeSyntheticMp4(64, 48, { mdhdVersion: 0, mdhdDuration: 0xffff_ffff }))
+    expect(v0Unknown?.durationSec).toBeCloseTo(0.3, 4)
+
+    const v1Unknown = demuxMp4Video(
+      makeSyntheticMp4(64, 48, { mdhdVersion: 1, mdhdDuration: [0xffff_ffff, 0xffff_ffff] }),
+    )
+    expect(v1Unknown?.durationSec).toBeCloseTo(0.3, 4)
+
+    const badVer = demuxMp4Video(makeSyntheticMp4(64, 48, { mdhdVersion: 2 }))
+    expect(badVer).toBeNull()
+  })
 })
 
 describe('videoMediaTimeAt', () => {
@@ -128,6 +169,17 @@ describe('videoMediaTimeAt', () => {
     expect(videoMediaTimeAt(paint, { trimStart: 0.5, trimEnd: 3, clips: [] }, 5, 1.75)).toBeCloseTo(1.5, 4)
     // Non-looping clamps at sourceEnd
     expect(videoMediaTimeAt({ ...paint, loop: false }, { trimStart: 0.5, trimEnd: 3, clips: [] }, 5, 2.5)).toBe(3)
+  })
+
+  it('ignores trimStart/trimEnd when motion.disabled is true and caps sourceEnd by mediaDurationSec', () => {
+    // motion.disabled === true makes layer visible across the full frame (matching evaluator.ts)
+    expect(videoMediaTimeAt(paint, { disabled: true, trimStart: 2, trimEnd: 3, clips: [] }, 5, 0.25)).toBeCloseTo(
+      1.5,
+      4,
+    )
+    // sourceEnd (3) capped by mediaDurationSec (2) → non-looping clamps to 2, looping wraps modulo 1
+    expect(videoMediaTimeAt({ ...paint, loop: false }, undefined, 5, 4, 2)).toBeCloseTo(2, 4)
+    expect(videoMediaTimeAt(paint, undefined, 5, 0.75, 2)).toBeCloseTo(1.5, 4)
   })
 })
 
@@ -247,5 +299,197 @@ describe('createVideoFrameProvider', () => {
     provider.close()
     expect(closedFrames).toBeGreaterThanOrEqual(3)
     expect(decoderClosed).toBe(true)
+  })
+
+  it('decodes sequential GOP frames in O(N) without per-frame flush, closes unneeded frames immediately, and uses display dimensions', async () => {
+    const ck = await loadCanvasKit()
+    let totalDecodes = 0
+    let flushCalls = 0
+    let openFrames = 0
+    let peakOpenFrames = 0
+    let throwOnCopy = false
+
+    class FakeChunk {
+      readonly type: string
+      readonly timestamp: number
+      constructor(init: { type: string; timestamp: number }) {
+        this.type = init.type
+        this.timestamp = init.timestamp
+      }
+    }
+
+    class StreamingVideoDecoder {
+      state = 'configured'
+      decodeQueueSize = 0
+      private output: (frame: unknown) => void
+      private needsKey = true
+      constructor(init: { output: (frame: unknown) => void }) {
+        this.output = init.output
+      }
+      configure() {
+        this.state = 'configured'
+        this.needsKey = true
+      }
+      decode(chunk: { type: string; timestamp: number }) {
+        if (this.needsKey && chunk.type !== 'key') throw new Error('expected keyframe')
+        this.needsKey = false
+        totalDecodes += 1
+        this.decodeQueueSize += 1
+        queueMicrotask(() => {
+          this.decodeQueueSize -= 1
+          openFrames += 1
+          peakOpenFrames = Math.max(peakOpenFrames, openFrames)
+          let closed = false
+          this.output({
+            codedWidth: 4,
+            codedHeight: 8,
+            displayWidth: 4,
+            displayHeight: 6,
+            timestamp: chunk.timestamp,
+            async copyTo(dest: Uint8Array) {
+              if (throwOnCopy) throw new Error('simulated readback failure')
+              dest.fill(180)
+            },
+            close() {
+              if (!closed) {
+                closed = true
+                openFrames -= 1
+              }
+            },
+          })
+        })
+      }
+      async flush() {
+        flushCalls += 1
+        this.needsKey = true
+      }
+      reset() {
+        this.needsKey = true
+      }
+      close() {
+        this.state = 'closed'
+      }
+    }
+
+    ;(globalThis as Record<string, unknown>).VideoDecoder = StreamingVideoDecoder
+    ;(globalThis as Record<string, unknown>).EncodedVideoChunk = FakeChunk
+
+    const design = Design.parse({
+      meta: { designId: 'd2', name: 'Sequential GOP' },
+      pages: { p1: { name: 'Page 1', order: 'a0' } },
+      frames: { f1: { pageId: 'p1', name: 'Main', order: 'a0', x: 0, y: 0, width: 100, height: 100 } },
+      nodes: {
+        n1: {
+          type: 'graphic',
+          parentId: 'f1',
+          name: 'Clip',
+          link: 'l1',
+          index: 'a0',
+          props: {
+            x: 0,
+            y: 0,
+            width: 100,
+            height: 100,
+            shape: { kind: 'rect' },
+            fills: [{ type: 'video', assetId: 'v1', fit: 'fill' }],
+          },
+        },
+      },
+    })
+
+    const provider = createVideoFrameProvider(ck, design, 'f1', { v1: makeSyntheticMp4(4, 8, { sampleCount: 6 }) })
+    expect(provider).toBeDefined()
+    if (!provider) return
+
+    // Decode 5 sequential frames across one 6-sample GOP without flushing or rewinding
+    for (let i = 0; i < 5; i += 1) {
+      const m = await provider.videoFramesAt(i * 0.1)
+      expect(m?.get('v1')?.width()).toBe(4)
+      expect(m?.get('v1')?.height()).toBe(6)
+    }
+    expect(totalDecodes).toBe(5)
+    expect(flushCalls).toBe(0)
+    expect(peakOpenFrames).toBeLessThanOrEqual(1)
+    expect(openFrames).toBe(0)
+
+    // Verify VideoFrame still closes cleanly if copyTo throws
+    throwOnCopy = true
+    await expect(provider.videoFramesAt(0.5)).rejects.toThrow(/simulated readback failure/)
+    expect(openFrames).toBe(0)
+    provider.close()
+  })
+
+  it('closes previously opened decoders when a later decoder.configure() throws', async () => {
+    const ck = await loadCanvasKit()
+    let created = 0
+    let closed = 0
+
+    class FailingSecondDecoder {
+      state = 'unconfigured'
+      private idx: number
+      constructor() {
+        created += 1
+        this.idx = created
+      }
+      configure() {
+        if (this.idx === 2) throw new Error('unsupported codec')
+        this.state = 'configured'
+      }
+      decode() {}
+      async flush() {}
+      reset() {}
+      close() {
+        if (this.state !== 'closed') {
+          this.state = 'closed'
+          closed += 1
+        }
+      }
+    }
+
+    ;(globalThis as Record<string, unknown>).VideoDecoder = FailingSecondDecoder
+    ;(globalThis as Record<string, unknown>).EncodedVideoChunk = function FakeChunk() {}
+
+    const design = Design.parse({
+      meta: { designId: 'd3', name: 'Cleanup test' },
+      pages: { p1: { name: 'Page 1', order: 'a0' } },
+      frames: { f1: { pageId: 'p1', name: 'Main', order: 'a0', x: 0, y: 0, width: 100, height: 100 } },
+      nodes: {
+        n1: {
+          type: 'graphic',
+          parentId: 'f1',
+          name: 'First',
+          link: 'l1',
+          index: 'a0',
+          props: {
+            x: 0,
+            y: 0,
+            width: 50,
+            height: 50,
+            shape: { kind: 'rect' },
+            fills: [{ type: 'video', assetId: 'v1', fit: 'fill' }],
+          },
+        },
+        n2: {
+          type: 'graphic',
+          parentId: 'f1',
+          name: 'Second',
+          link: 'l2',
+          index: 'a1',
+          props: {
+            x: 50,
+            y: 0,
+            width: 50,
+            height: 50,
+            shape: { kind: 'rect' },
+            fills: [{ type: 'video', assetId: 'v2', fit: 'fill' }],
+          },
+        },
+      },
+    })
+
+    const mp4 = makeSyntheticMp4(4, 4)
+    expect(() => createVideoFrameProvider(ck, design, 'f1', { v1: mp4, v2: mp4 })).toThrow(/unsupported codec/)
+    expect(created).toBe(2)
+    expect(closed).toBe(2)
   })
 })

@@ -182,8 +182,11 @@ function live(
     assetBytes: options.assetBytes,
     signal,
   })
-  const offVideoDesign = tab.store.onChange(() => videoSync?.sync())
-  signal.addEventListener('abort', offVideoDesign)
+  const offMediaDesign = tab.store.onChange(() => {
+    videoSync?.sync()
+    audioMixer.sync()
+  })
+  signal.addEventListener('abort', offMediaDesign)
   videoSync.sync()
   const {
     transformDrag,

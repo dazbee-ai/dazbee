@@ -38,7 +38,8 @@ import {
   USAGE_UNITS,
 } from '@dazbee/schema'
 
-import { assets, boards, designs } from './tables.ts'
+import { assets } from './asset-tables.ts'
+import { boards, designs } from './tables.ts'
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()

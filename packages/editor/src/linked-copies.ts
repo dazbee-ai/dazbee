@@ -14,6 +14,7 @@ import {
 import {
   type Design,
   frameIdOf,
+  hasLayerMotion,
   type Layer,
   type LayerStyle,
   type LayerType,
@@ -447,8 +448,10 @@ function motionReadiness(design: Design, ids: readonly string[]): LinkedMenu['mo
         source.props.motion && sourceFrame && targetFrame
           ? scaleMotion(source.props.motion, sourceFrame, targetFrame)
           : source.props.motion
-      const scaled = raw ? compactMotion(raw) : undefined
-      const current = node.props.motion ? compactMotion(node.props.motion) : undefined
+      const compacted = raw ? compactMotion(raw) : undefined
+      const scaled = compacted && hasLayerMotion(compacted) ? compacted : undefined
+      const currentCompacted = node.props.motion ? compactMotion(node.props.motion) : undefined
+      const current = currentCompacted && hasLayerMotion(currentCompacted) ? currentCompacted : undefined
       if (JSON.stringify(scaled ?? null) === JSON.stringify(current ?? null)) continue
       if (!node.lock?.style) return 'ready'
       locked++

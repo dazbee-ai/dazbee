@@ -434,8 +434,8 @@
   --color-span-bg-hover: var(--span-bg-hover);
   --color-span-line: var(--span-line);
   --color-span-handle: var(--span-handle);
-  --font-sans: 'Inter Variable', var(--font-noto-arabic), system-ui, sans-serif;
-  --font-display: 'Nunito Variable', var(--font-noto-arabic), system-ui, sans-serif;
+  --font-sans: var(--font-inter), var(--font-noto-arabic), system-ui, sans-serif;
+  --font-display: var(--font-nunito), var(--font-noto-arabic), system-ui, sans-serif;
   --font-mono: var(--font-dm-mono), ui-monospace, monospace;
   --radius-row: var(--radius);
   --radius-card: var(--radius-card);

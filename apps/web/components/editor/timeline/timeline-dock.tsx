@@ -18,13 +18,13 @@ import { TimelineDrawerContent, type TimelineZoomApi } from './timeline-drawer.t
 import { DEFAULT_PX_PER_SEC } from './timeline-snap.ts'
 import { ReturnToEditChip, TimelineControlsTab } from './transport-bar.tsx'
 
+type Phase = 'closed' | 'pre-open' | 'open' | 'closing'
+
 /** Distance in CSS pixels the floating collapsed pill sits above the stage bottom edge. */
 const FLOAT_GAP = 18
 const DRAWER_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'
 const OPEN_MS = 280
 const CLOSE_MS = 240
-
-type Phase = 'closed' | 'pre-open' | 'open' | 'closing'
 
 export function TimelineDock({
   editor,
@@ -189,6 +189,7 @@ export function TimelineDock({
           data-testid="timeline-drawer"
           aria-label={t.label}
           aria-hidden={!expanded}
+          inert={!expanded}
           style={{
             height,
             opacity: expanded ? 1 : 0,

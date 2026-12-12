@@ -36,10 +36,12 @@ import {
   evalLoopStyle,
   type FrameSize,
 } from './presets.ts'
-import { splitTextUnits, staggerOffsets } from './stagger.ts'
+import { splitTextUnits, staggerOffsets, unitIndexForOffset } from './stagger.ts'
 
 /** Optional precomputed text splits by layer id and split unit so hot loops avoid re-splitting. */
 export type TextSplitCache = Map<string, { text: string; splits: Partial<Record<TextSplitUnit, TextUnitRange[]>> }>
+
+const SPLIT_RANK: Record<TextSplitUnit, number> = { none: 0, lines: 1, words: 2, chars: 3 }
 
 /**
  * Evaluates every layer in `scene` at `timeSec` in `'edit'` or `'live'` mode.
@@ -55,10 +57,11 @@ export function evaluateFrame(
   mode: EvaluationMode,
   textSplits?: TextSplitCache,
 ): FramePose {
+  const safeT = Number.isFinite(timeSec) ? timeSec : 0
   const { duration } = resolveFrameTimeline(timeline)
   const frameSize: FrameSize = { width: scene.width, height: scene.height }
   const poses = new Map<string, LayerPose>()
-  visitLayers(scene.layers, frameSize, duration, timeSec, mode, poses, textSplits)
+  visitLayers(scene.layers, frameSize, duration, safeT, mode, poses, textSplits)
   return poses
 }
 
@@ -76,18 +79,20 @@ export function evaluateLayer(
 ): LayerPose | undefined {
   const motion = layer.props.motion
   if (!motion || motion.disabled) return undefined
-  if (!isActiveAt(motion, timeSec, frameDuration)) {
+  const safeT = Number.isFinite(timeSec) ? timeSec : 0
+  const safeDur = Number.isFinite(frameDuration) && frameDuration >= 0 ? frameDuration : 0
+  if (!isActiveAt(motion, safeT, safeDur)) {
     return { ...identityPose(motion.origin), visible: false }
   }
   if (mode === 'edit') return undefined
   const pose = identityPose(motion.origin)
-  const trimEnd = motion.trimEnd ?? frameDuration
+  const trimEnd = motion.trimEnd ?? safeDur
   for (const clip of motion.clips) {
     if (clip.disabled) continue
-    applyMotionClip(pose, layer, clip, frameSize, trimEnd, timeSec, textSplits)
+    applyMotionClip(pose, layer, clip, frameSize, trimEnd, safeT, textSplits)
   }
   if (motion.path) {
-    applyMotionPath(pose, motion.path, timeSec)
+    applyMotionPath(pose, motion.path, safeT)
   }
   return isIdentityPose(pose) ? undefined : pose
 }
@@ -104,8 +109,8 @@ export function evaluateClipPreview(
   textSplits?: TextSplitCache,
 ): LayerPose {
   const pose = identityPose(layer.props.motion?.origin)
-  const duration = Math.max(0.05, clip.duration)
-  const localT = Math.max(0, elapsedSec)
+  const duration = Math.max(0.05, Number.isFinite(clip.duration) ? clip.duration : 0.05)
+  const localT = Math.max(0, Number.isFinite(elapsedSec) ? elapsedSec : 0)
   const previewClip: MotionClip =
     clip.kind === 'loop' ? { ...clip, start: 0, duration, repeat: 1, end: duration } : { ...clip, start: 0, duration }
   applyMotionClip(pose, layer, previewClip, frameSize, duration, localT, textSplits)
@@ -115,6 +120,7 @@ export function evaluateClipPreview(
 /** Whether `timeSec` falls within a layer's active span `[trimStart, trimEnd]`. */
 export function isActiveAt(motion: LayerMotion | undefined, timeSec: number, frameDuration: number): boolean {
   if (!motion || motion.disabled) return true
+  if (!Number.isFinite(timeSec)) return false
   const start = motion.trimStart ?? 0
   const end = motion.trimEnd ?? frameDuration
   return timeSec >= start - 1e-4 && timeSec <= end + 1e-4
@@ -202,13 +208,14 @@ function applyEnterClip(
     applyClipDelta(pose, evalEnterStyle(eased, 0, clip, frameSize))
     return
   }
-  if (timeSec >= clip.start + clip.duration) return
+  if (!Number.isFinite(clip.duration) || clip.duration <= 0 || timeSec >= clip.start + clip.duration) return
   const rawP = clamp01((timeSec - clip.start) / clip.duration)
   const easedP = evalEase(clip.ease, rawP, clip.duration)
   applyClipDelta(pose, evalEnterStyle(easedP, rawP, clip, frameSize))
 }
 
 function applyLoopClip(pose: LayerPose, clip: LoopClip, trimEnd: number, timeSec: number): void {
+  if (!Number.isFinite(clip.duration) || clip.duration <= 0) return
   if (timeSec < clip.start) return
   const loopEnd = clip.end !== undefined ? Math.min(clip.end, trimEnd) : trimEnd
   if (timeSec > loopEnd + 1e-6) return
@@ -234,7 +241,7 @@ function applyExitClip(
     return
   }
   if (timeSec < clip.start) return
-  if (timeSec >= clip.start + clip.duration) {
+  if (!Number.isFinite(clip.duration) || clip.duration <= 0 || timeSec >= clip.start + clip.duration) {
     if (!clip.holdAfter) return
     const eased = evalEase(clip.ease, 1, clip.duration)
     applyClipDelta(pose, evalExitStyle(eased, 1, clip, frameSize))
@@ -248,7 +255,7 @@ function applyExitClip(
 function applyTransformClip(pose: LayerPose, clip: TransformClip, timeSec: number): void {
   if (timeSec < clip.start) return
   let easedP: number
-  if (timeSec >= clip.start + clip.duration) {
+  if (!Number.isFinite(clip.duration) || clip.duration <= 0 || timeSec >= clip.start + clip.duration) {
     if (!clip.holdAfter) return
     easedP = 1
   } else {
@@ -258,8 +265,8 @@ function applyTransformClip(pose: LayerPose, clip: TransformClip, timeSec: numbe
   applyClipDelta(pose, {
     dx: clip.dx * easedP,
     dy: clip.dy * easedP,
-    scaleX: 1 + (clip.scaleX - 1) * easedP,
-    scaleY: 1 + (clip.scaleY - 1) * easedP,
+    scaleX: Math.max(0, 1 + (clip.scaleX - 1) * easedP),
+    scaleY: Math.max(0, 1 + (clip.scaleY - 1) * easedP),
     rotation: clip.rotation * easedP,
     skewX: clip.skewX * easedP,
     skewY: clip.skewY * easedP,
@@ -272,7 +279,7 @@ function applyMotionPath(pose: LayerPose, path: MotionPath, timeSec: number): vo
   const lut = buildPathLut(path)
   let progress: number
   if (timeSec <= path.start) progress = 0
-  else if (timeSec >= path.start + path.duration) progress = 1
+  else if (!Number.isFinite(path.duration) || path.duration <= 0 || timeSec >= path.start + path.duration) progress = 1
   else progress = evalEase(path.ease, clamp01((timeSec - path.start) / path.duration), path.duration)
   const sampled = samplePath(lut, progress)
   pose.dx += sampled.dx
@@ -295,53 +302,96 @@ function applyKineticClip(
   const ranges = cachedSplit(layer.id, layer.props.text, unit, textSplits)
   if (ranges.length === 0) return
 
+  const dur = Number.isFinite(clip.duration) && clip.duration > 0 ? clip.duration : 0
+  // Check if clip is completely inactive (settled enter after end, or unstarted exit before start).
+  if (kind === 'enter' && timeSec >= clip.start + dur) return
+  if (kind === 'enter' && timeSec < clip.start && !(clip as EnterClip).holdBefore) return
+  if (kind === 'exit' && timeSec < clip.start) return
+  if (kind === 'exit' && timeSec >= clip.start + dur && !(clip as ExitClip).holdAfter) return
+
   const stagger = clip.stagger ?? { each: unit === 'chars' ? 0.03 : 0.06, from: 'start' as const, seed: 1 }
   const delays = staggerOffsets(ranges.length, stagger)
   const maxDelay = Math.max(0, ...delays)
-  // Scale stagger delays down if total stagger would exceed 70% of clip duration so all units finish on time.
-  const delayScale = maxDelay > clip.duration * 0.7 ? (clip.duration * 0.7) / maxDelay : 1
+  // Keep `scaledMaxDelay + unitDuration <= dur` even for short clips (`dur < 0.133s`) so the last
+  // unit finishes smoothly at `clip.start + dur` without snapping.
+  const minUnitDuration = Math.min(dur, 0.04)
+  const maxAllowedDelay = Math.max(0, Math.min(dur * 0.7, dur - minUnitDuration))
+  const delayScale = maxDelay > maxAllowedDelay && maxDelay > 0 ? maxAllowedDelay / maxDelay : 1
   const scaledMaxDelay = maxDelay * delayScale
-  const unitDuration = Math.max(0.04, clip.duration - scaledMaxDelay)
+  const unitDuration = dur > 0 ? Math.max(1e-6, dur - scaledMaxDelay) : 0
 
-  // Check if clip is completely inactive (settled enter after end, or unstarted exit before start).
-  if (kind === 'enter' && timeSec >= clip.start + clip.duration) return
-  if (kind === 'enter' && timeSec < clip.start && !(clip as EnterClip).holdBefore) return
-  if (kind === 'exit' && timeSec < clip.start) return
-  if (kind === 'exit' && timeSec >= clip.start + clip.duration && !(clip as ExitClip).holdAfter) return
-
-  const glyphPoses = ensureGlyphPoses(pose, unit, ranges)
   if (clipsLineForStyle(clip.style)) pose.clipLines = true
   const intensity = clip.intensity ?? 1
+  const deltas: Partial<GlyphPose>[] = []
 
   for (let i = 0; i < ranges.length; i++) {
     const unitStart = clip.start + (delays[i] ?? 0) * delayScale
-    const rawP = clamp01((timeSec - unitStart) / unitDuration)
-    const easedP = evalEase(clip.ease, rawP, unitDuration)
-    const delta = evalKineticGlyph(
-      kind,
-      clip.style,
-      easedP,
-      rawP,
-      i,
-      intensity,
-      clip.direction,
-      clip.distancePct,
-      frameSize,
-      layer.props,
+    const rawP = unitDuration > 0 ? clamp01((timeSec - unitStart) / unitDuration) : kind === 'enter' ? 0 : 1
+    const easedP = evalEase(clip.ease, rawP, unitDuration || 0.04)
+    deltas.push(
+      evalKineticGlyph(
+        kind,
+        clip.style,
+        easedP,
+        rawP,
+        i,
+        intensity,
+        clip.direction,
+        clip.distancePct,
+        frameSize,
+        layer.props,
+      ),
     )
-    mergeGlyphPose(glyphPoses[i] as GlyphPose, delta)
   }
+
+  composeKineticDeltas(pose, unit, ranges, deltas)
 }
 
-function ensureGlyphPoses(pose: LayerPose, unit: TextSplitUnit, ranges: readonly TextUnitRange[]): GlyphPose[] {
-  if (pose.glyphPoses && pose.glyphUnit === unit && pose.glyphRanges?.length === ranges.length) {
-    return pose.glyphPoses
+function composeKineticDeltas(
+  pose: LayerPose,
+  unit: TextSplitUnit,
+  ranges: readonly TextUnitRange[],
+  deltas: readonly Partial<GlyphPose>[],
+): void {
+  if (!pose.glyphPoses || !pose.glyphRanges || !pose.glyphUnit) {
+    pose.glyphUnit = unit
+    pose.glyphRanges = ranges
+    pose.glyphPoses = ranges.map((_, i) => {
+      const p = identityGlyphPose()
+      mergeGlyphPose(p, deltas[i] as Partial<GlyphPose>)
+      return p
+    })
+    return
   }
-  const fresh = Array.from({ length: ranges.length }, () => identityGlyphPose())
-  pose.glyphUnit = unit
-  pose.glyphRanges = ranges
-  pose.glyphPoses = fresh
-  return fresh
+  if (pose.glyphUnit === unit && pose.glyphRanges.length === ranges.length) {
+    for (let i = 0; i < ranges.length; i++) {
+      mergeGlyphPose(pose.glyphPoses[i] as GlyphPose, deltas[i] as Partial<GlyphPose>)
+    }
+    return
+  }
+  if (SPLIT_RANK[unit] > SPLIT_RANK[pose.glyphUnit]) {
+    // Incoming clip has finer granularity: promote existing coarser poses to the finer ranges.
+    const prevRanges = pose.glyphRanges
+    const prevPoses = pose.glyphPoses
+    const promoted: GlyphPose[] = ranges.map((r, i) => {
+      const prevIdx = unitIndexForOffset(prevRanges, r.start)
+      const base = prevIdx >= 0 && prevPoses[prevIdx] ? { ...(prevPoses[prevIdx] as GlyphPose) } : identityGlyphPose()
+      mergeGlyphPose(base, deltas[i] as Partial<GlyphPose>)
+      return base
+    })
+    pose.glyphUnit = unit
+    pose.glyphRanges = ranges
+    pose.glyphPoses = promoted
+    return
+  }
+  // Incoming clip has coarser granularity: compose each coarse delta onto every fine range inside it.
+  for (let j = 0; j < pose.glyphRanges.length; j++) {
+    const fineRange = pose.glyphRanges[j] as TextUnitRange
+    const coarseIdx = unitIndexForOffset(ranges, fineRange.start)
+    if (coarseIdx >= 0 && deltas[coarseIdx]) {
+      mergeGlyphPose(pose.glyphPoses[j] as GlyphPose, deltas[coarseIdx] as Partial<GlyphPose>)
+    }
+  }
 }
 
 function cachedSplit(
@@ -369,5 +419,6 @@ function resolvedSplit(layer: SceneLayer, explicit: TextSplitUnit | undefined, f
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return v === Infinity ? 1 : 0
   return v <= 0 ? 0 : v >= 1 ? 1 : v
 }

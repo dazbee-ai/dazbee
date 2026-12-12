@@ -1,18 +1,26 @@
 // Opacity-batched RSXform kinetic typography renderer over cached PlacedRun[] (ADR-0021, ADR-0027).
-import type { Canvas, CanvasKit, Paint } from '@dazbee/canvaskit'
-import type { Rect, TextProps } from '@dazbee/schema'
+import type { Canvas, CanvasKit, Paint, Path, PathBuilder, TextBlob } from '@dazbee/canvaskit'
+import {
+  type GradientPaint,
+  type Paint as SchemaPaint,
+  type Rect,
+  shownGradient,
+  shownImage,
+  type TextImagePaint,
+  type TextProps,
+} from '@dazbee/schema'
 
 import type { GlyphPose, LayerPose } from '../animation/pose.ts'
 import { unitIndexForOffset } from '../animation/stagger.ts'
 import { color } from '../color.ts'
-import type { Resources } from '../resources.ts'
+import { imageSizeOf, type Resources } from '../resources.ts'
 import type { SceneLayer } from '../scene.ts'
 import { laidOut } from '../text/cache.ts'
 import { EXTRUSION_SHADE, shadedColour } from '../text/extrusion.ts'
-import { type PlacedLine, placedPoint, type PlacedRun } from '../text/placed.ts'
-import { drawsLines, linesColour, passPaint, type TextPass } from '../text/text-paint.ts'
+import { placedBounds, type PlacedLine, placedPoint, type PlacedRun } from '../text/placed.ts'
+import { drawsLines, gradientKey, imageKey, linesColour, passPaint, type TextPass } from '../text/text-paint.ts'
 import { flipMatrix } from './flip.ts'
-import { fillPath } from './paint.ts'
+import { fillPath, imagePlacement, paintFor } from './paint.ts'
 
 type TextLayer = Extract<SceneLayer, { type: 'text' }>
 
@@ -23,7 +31,7 @@ const ALPHA_EPSILON = 0.002
  * Draws a text layer with per-unit kinetic `glyphPoses`, reusing cached `PlacedRun[]` without
  * re-shaping paragraphs. Groups consecutive glyphs of matching quantized alpha into single
  * `TextBlob.MakeFromRSXformGlyphs` draw calls. Supports curved/bounced text, RTL reading order,
- * line-clipped Word Rise, and smooth 3D extrusion fade-in.
+ * gradient lines, image fills, line-clipped Word Rise, and smooth 3D extrusion fade-in.
  */
 export function drawKineticText(
   ck: CanvasKit,
@@ -37,69 +45,222 @@ export function drawKineticText(
   if (!glyphPoses || !glyphRanges) return
 
   const { blocks, dy, placed, letters, sides, done } = laidOut(ck, layer.props, resources)
-  const { props } = layer
-  const placement = placed ?? letters()
-  const flip = flipMatrix(ck, props)
+  try {
+    const { props } = layer
+    const placement = placed ?? letters()
+    const flip = flipMatrix(ck, props)
 
-  canvas.save()
-  if (flip) canvas.concat(flip)
-  canvas.translate(props.x, props.y)
-  const box: Rect = { x: 0, y: 0, width: props.width, height: props.height }
+    canvas.save()
+    try {
+      if (flip) canvas.concat(flip)
+      canvas.translate(props.x, props.y)
+      const box: Rect = { x: 0, y: 0, width: props.width, height: props.height }
 
-  // 3D extrusion: fade cached sides smoothly by average glyph opacity once letters settle (keeps 60fps).
-  const drawnSides = sides()
-  if (drawnSides) {
-    const avgAlpha = glyphPoses.length > 0 ? glyphPoses.reduce((sum, g) => sum + g.opacity, 0) / glyphPoses.length : 1
-    if (avgAlpha > 0.05) {
-      const fadePaint = new ck.Paint()
-      fadePaint.setAlphaf(avgAlpha)
-      canvas.saveLayer(fadePaint, drawnSides.getBounds())
-      fadePaint.delete()
-      drawKineticSides(ck, canvas, props, drawnSides, box, resources)
+      // 3D extrusion: fade cached sides smoothly by average glyph opacity once letters settle (keeps 60fps).
+      const drawnSides = sides()
+      if (drawnSides) {
+        const avgAlpha =
+          glyphPoses.length > 0 ? glyphPoses.reduce((sum, g) => sum + g.opacity, 0) / glyphPoses.length : 1
+        if (avgAlpha > 0.05) {
+          const fadePaint = new ck.Paint()
+          try {
+            fadePaint.setAlphaf(avgAlpha)
+            canvas.saveLayer(fadePaint, drawnSides.getBounds())
+          } finally {
+            fadePaint.delete()
+          }
+          try {
+            drawKineticSides(ck, canvas, props, drawnSides, box, resources)
+          } finally {
+            canvas.restore()
+          }
+        }
+      }
+
+      const runsOf = (block: number) => placement.runs.filter((r) => r.block === block)
+      for (const [i, b] of blocks.entries()) {
+        if (b.outlineUnder) {
+          drawKineticPass(ck, canvas, runsOf(i), { kind: 'outline', under: true }, box, pose)
+        }
+      }
+      for (const [i, b] of blocks.entries()) {
+        const runs = runsOf(i)
+        drawKineticPass(ck, canvas, runs, { kind: 'fill' }, box, pose)
+        for (const { gradient } of b.gradientLines) {
+          const pass: TextPass = { kind: 'lines', gradient: gradientKey(gradient) }
+          const bounds = kineticBounds(runs, pose, box)
+          if (bounds) {
+            fillKineticWith(ck, canvas, gradient, box, bounds, resources, () =>
+              drawKineticPass(ck, canvas, runs, pass, box, pose),
+            )
+          }
+        }
+        for (const image of b.images) drawKineticImageFill(ck, canvas, image, runs, box, pose, resources)
+        if (b.outline) {
+          drawKineticPass(ck, canvas, runs, { kind: 'outline', under: false }, box, pose)
+        }
+        if (b.marker) canvas.drawParagraph(b.marker, b.markerX, dy + b.y + b.markerY)
+      }
+    } finally {
       canvas.restore()
     }
+  } finally {
+    done()
   }
-
-  const runsOf = (block: number) => placement.runs.filter((r) => r.block === block)
-  for (const [i, b] of blocks.entries()) {
-    if (b.outlineUnder) {
-      drawKineticPass(ck, canvas, runsOf(i), { kind: 'outline', under: true }, box, pose)
-    }
-  }
-  for (const [i, b] of blocks.entries()) {
-    const runs = runsOf(i)
-    drawKineticPass(ck, canvas, runs, { kind: 'fill' }, box, pose)
-    if (b.outline) {
-      drawKineticPass(ck, canvas, runs, { kind: 'outline', under: false }, box, pose)
-    }
-    if (b.marker) canvas.drawParagraph(b.marker, b.markerX, dy + b.y + b.markerY)
-  }
-
-  canvas.restore()
-  done()
 }
 
 function drawKineticSides(
   ck: CanvasKit,
   canvas: Canvas,
   props: TextProps,
-  sides: ReturnType<ReturnType<typeof laidOut>['sides']> & object,
+  sides: Path,
   box: Rect,
   resources: Resources,
 ): void {
   const chosen = props.extrusion?.color
-  if (chosen) {
-    fillPath(ck, canvas, sides, { type: 'solid', color: chosen }, box, resources)
-    return
+  const { style } = props
+  const image = shownImage(style)
+  const gradient = shownGradient(style)
+  let paint: SchemaPaint
+  if (chosen) paint = { type: 'solid', color: chosen }
+  else if (image) {
+    fillPath(ck, canvas, sides, image, box, resources)
+    paint = { type: 'solid', color: EXTRUSION_SHADE }
+  } else if (gradient) {
+    paint = { ...gradient, stops: gradient.stops.map((s) => ({ ...s, color: shadedColour(s.color) })) }
+  } else {
+    paint = { type: 'solid', color: shadedColour(style.color) }
   }
-  const paint = props.style.gradient
-    ? {
-        ...props.style.gradient,
-        stops: props.style.gradient.stops.map((s) => ({ ...s, color: shadedColour(s.color) })),
-      }
-    : { type: 'solid' as const, color: shadedColour(props.style.color) }
   fillPath(ck, canvas, sides, paint, box, resources)
-  if (props.style.image) fillPath(ck, canvas, sides, { type: 'solid', color: EXTRUSION_SHADE }, box, resources)
+}
+
+function drawKineticImageFill(
+  ck: CanvasKit,
+  canvas: Canvas,
+  image: TextImagePaint,
+  runs: readonly PlacedRun[],
+  box: Rect,
+  pose: LayerPose,
+  resources: Resources,
+): void {
+  const pass: TextPass = { kind: 'image', image: imageKey(image) }
+  const painted = runs.filter((run) => drawsLines(run.style, pass))
+  const bounds = kineticBounds(painted, pose, box)
+  if (!bounds) return
+  if (image.fit === 'fit') drawKineticPastPicture(ck, canvas, image, painted, box, pose, resources)
+  fillKineticWith(ck, canvas, image, box, bounds, resources, () =>
+    drawKineticPass(ck, canvas, painted, pass, box, pose),
+  )
+}
+
+function drawKineticPastPicture(
+  ck: CanvasKit,
+  canvas: Canvas,
+  image: TextImagePaint,
+  runs: readonly PlacedRun[],
+  box: Rect,
+  pose: LayerPose,
+  resources: Resources,
+): void {
+  const drawn = resources.images.get(image.assetId)
+  if (!drawn) return
+  const at = imagePlacement(imageSizeOf(resources, image.assetId, drawn), image, box)
+  const glyphPoses = pose.glyphPoses ?? []
+  const glyphRanges = pose.glyphRanges ?? []
+  canvas.save()
+  try {
+    canvas.clipRect(ck.XYWHRect(at.x, at.y, at.width, at.height), ck.ClipOp.Difference, true)
+    for (const run of runs) {
+      const clipLine = pose.clipLines === true
+      if (clipLine) {
+        canvas.save()
+        canvas.clipRect(lineClipRect(ck, run.line, box), ck.ClipOp.Intersect, true)
+      }
+      const paint = new ck.Paint()
+      try {
+        paint.setAntiAlias(true)
+        paint.setColor(color(ck, run.style.color))
+        drawKineticRunGlyphs(ck, canvas, run, paint, glyphRanges, glyphPoses)
+        drawKineticRunLines(ck, canvas, run, paint, glyphRanges, glyphPoses)
+      } finally {
+        paint.delete()
+        if (clipLine) canvas.restore()
+      }
+    }
+  } finally {
+    canvas.restore()
+  }
+}
+
+function fillKineticWith(
+  ck: CanvasKit,
+  canvas: Canvas,
+  fill: GradientPaint | TextImagePaint,
+  box: Rect,
+  bounds: Rect,
+  resources: Resources,
+  draw: () => void,
+): void {
+  const image = resources.vector && fill.type === 'image'
+  const faded = image && fill.opacity < 1
+  const paint = paintFor(ck, faded ? { ...fill, opacity: 1 } : fill, box, resources)
+  if (!paint) return
+  const rect = ck.XYWHRect(bounds.x, bounds.y, bounds.width, bounds.height)
+  let savedImage = false
+  let savedFaded = false
+  let savedLayer = false
+  try {
+    if (image) {
+      canvas.save()
+      savedImage = true
+      canvas.clipRect(rect, ck.ClipOp.Intersect, false)
+      const drawn = resources.images.get(fill.assetId)
+      if (fill.fit === 'fit' && drawn) {
+        const at = imagePlacement(imageSizeOf(resources, fill.assetId, drawn), fill, box)
+        canvas.clipRect(ck.XYWHRect(at.x, at.y, at.width, at.height), ck.ClipOp.Intersect, true)
+      }
+    }
+    if (faded) {
+      const layer = new ck.Paint()
+      try {
+        layer.setAlphaf(fill.opacity)
+        canvas.saveLayer(layer, rect)
+        savedFaded = true
+      } finally {
+        layer.delete()
+      }
+    }
+    canvas.saveLayer(undefined, rect)
+    savedLayer = true
+    draw()
+    paint.setBlendMode(ck.BlendMode.SrcIn)
+    canvas.drawRect(rect, paint)
+  } finally {
+    paint.delete()
+    if (savedLayer) canvas.restore()
+    if (savedFaded) canvas.restore()
+    if (savedImage) canvas.restore()
+  }
+}
+
+function kineticBounds(runs: readonly PlacedRun[], pose: LayerPose, box: Rect): Rect | null {
+  const base = placedBounds(runs)
+  if (!base) return null
+  const maxFont = Math.max(0, ...runs.map((run) => run.font.getSize()))
+  let maxDx = 0
+  let maxDy = 0
+  let maxScale = 1
+  for (const g of pose.glyphPoses ?? []) {
+    maxDx = Math.max(maxDx, Math.abs(g.dx))
+    maxDy = Math.max(maxDy, Math.abs(g.dy))
+    maxScale = Math.max(maxScale, Math.abs(g.scale))
+  }
+  const reach = Math.max(base.height, maxFont) * maxScale + Math.max(maxDx, maxDy) + maxFont
+  const left = Math.min(base.x, box.x) - reach
+  const top = Math.min(base.y, box.y) - reach
+  const right = Math.max(base.x + base.width, box.x + box.width) + reach
+  const bottom = Math.max(base.y + base.height, box.y + box.height) + reach
+  return { x: left, y: top, width: right - left, height: bottom - top }
 }
 
 function drawKineticPass(
@@ -118,24 +279,30 @@ function drawKineticPass(
     if (!paint && !drawLines) continue
 
     const clipLine = pose.clipLines === true
-    if (clipLine) {
-      canvas.save()
-      canvas.clipRect(lineClipRect(ck, run.line, box), ck.ClipOp.Intersect, true)
+    let savedClip = false
+    try {
+      if (clipLine) {
+        canvas.save()
+        savedClip = true
+        canvas.clipRect(lineClipRect(ck, run.line, box), ck.ClipOp.Intersect, true)
+      }
+      if (paint) {
+        drawKineticRunGlyphs(ck, canvas, run, paint, glyphRanges, glyphPoses)
+      }
+      if (drawLines) {
+        const linePaint = new ck.Paint()
+        try {
+          linePaint.setAntiAlias(true)
+          linePaint.setColor(color(ck, linesColour(run.style, pass)))
+          drawKineticRunLines(ck, canvas, run, linePaint, glyphRanges, glyphPoses)
+        } finally {
+          linePaint.delete()
+        }
+      }
+    } finally {
+      paint?.delete()
+      if (savedClip) canvas.restore()
     }
-
-    if (paint) {
-      drawKineticRunGlyphs(ck, canvas, run, paint, glyphRanges, glyphPoses)
-      paint.delete()
-    }
-    if (drawLines) {
-      const linePaint = new ck.Paint()
-      linePaint.setAntiAlias(true)
-      linePaint.setColor(color(ck, linesColour(run.style, pass)))
-      drawKineticRunLines(ck, canvas, run, linePaint, glyphRanges, glyphPoses)
-      linePaint.delete()
-    }
-
-    if (clipLine) canvas.restore()
   }
 }
 
@@ -161,7 +328,7 @@ function drawKineticRunGlyphs(
     const offset = run.offsets[i] ?? 0
     const unitIdx = unitIndexForOffset(ranges, offset)
     const gPose = unitIdx >= 0 ? poses[unitIdx] : undefined
-    const alpha = gPose ? gPose.opacity : 1
+    const alpha = gPose ? gPose.opacity : whitespaceAlpha(ranges, poses, offset)
     if (alpha <= ALPHA_EPSILON) continue
     const key = Math.round(alpha * 255)
     let batch = batches.get(key)
@@ -176,16 +343,17 @@ function drawKineticRunGlyphs(
 
   for (const [key, batch] of batches) {
     const paint = key === 255 ? basePaint : basePaint.copy()
-    if (key !== 255) paint.setAlphaf(baseAlpha * (key / 255))
-    const blob = ck.TextBlob.MakeFromRSXformGlyphs(
-      Uint16Array.from(batch.glyphs),
-      Float32Array.from(batch.xforms),
-      run.font,
-    )
+    let blob: TextBlob | null = null
     try {
-      canvas.drawTextBlob(blob, 0, 0, paint)
+      if (key !== 255) paint.setAlphaf(baseAlpha * (key / 255))
+      blob = ck.TextBlob.MakeFromRSXformGlyphs(
+        Uint16Array.from(batch.glyphs),
+        Float32Array.from(batch.xforms),
+        run.font,
+      )
+      if (blob) canvas.drawTextBlob(blob, 0, 0, paint)
     } finally {
-      blob.delete()
+      blob?.delete()
       if (paint !== basePaint) paint.delete()
     }
   }
@@ -217,29 +385,58 @@ function drawKineticRunLines(
   for (let i = 0; i < run.glyphs.length; i++) {
     const advance = run.advances[i] ?? 0
     if (advance <= 0) continue
-    const unitIdx = unitIndexForOffset(ranges, run.offsets[i] ?? 0)
+    const offset = run.offsets[i] ?? 0
+    const unitIdx = unitIndexForOffset(ranges, offset)
     const gPose = unitIdx >= 0 ? poses[unitIdx] : undefined
-    const alpha = gPose ? gPose.opacity : 1
+    const alpha = gPose ? gPose.opacity : whitespaceAlpha(ranges, poses, offset)
     if (alpha <= ALPHA_EPSILON) continue
     const xf = composeGlyphXform(run, i, gPose)
-    const builder = new ck.PathBuilder()
-    for (const { at, thickness } of lines) {
-      const [top, bottom] = [at - thickness / 2, at + thickness / 2]
-      const corners = [0, top, advance, top, advance, bottom, 0, bottom]
-      const points: number[] = []
-      for (let c = 0; c < 8; c += 2) points.push(...placedPoint(xf, corners[c] ?? 0, corners[c + 1] ?? 0))
-      builder.addPolygon(points, true)
-    }
-    const path = builder.detachAndDelete()
-    const paint = alpha >= 0.999 ? basePaint : basePaint.copy()
-    if (paint !== basePaint) paint.setAlphaf(baseAlpha * alpha)
+    let builder: PathBuilder | null = new ck.PathBuilder()
+    let path: Path | null = null
+    let paint: Paint | null = null
     try {
+      for (const { at, thickness } of lines) {
+        const [top, bottom] = [at - thickness / 2, at + thickness / 2]
+        const corners = [0, top, advance, top, advance, bottom, 0, bottom]
+        const points: number[] = []
+        for (let c = 0; c < 8; c += 2) points.push(...placedPoint(xf, corners[c] ?? 0, corners[c + 1] ?? 0))
+        builder.addPolygon(points, true)
+      }
+      path = builder.detachAndDelete()
+      builder = null
+      paint = alpha >= 0.999 ? basePaint : basePaint.copy()
+      if (paint !== basePaint) paint.setAlphaf(baseAlpha * alpha)
       canvas.drawPath(path, paint)
     } finally {
-      path.delete()
-      if (paint !== basePaint) paint.delete()
+      builder?.delete()
+      path?.delete()
+      if (paint && paint !== basePaint) paint.delete()
     }
   }
+}
+
+/**
+ * Opacity for a skipped whitespace glyph (`unitIdx === -1`): inherits the minimum opacity of its
+ * surrounding units (or the adjacent unit at edges, or 0 when no units exist) so underlines never
+ * float over invisible words.
+ */
+function whitespaceAlpha(
+  ranges: readonly { start: number; end: number }[],
+  poses: readonly GlyphPose[],
+  offset: number,
+): number {
+  if (ranges.length === 0 || poses.length === 0) return 0
+  let lo = 0
+  let hi = ranges.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if ((ranges[mid]?.end ?? 0) <= offset) lo = mid + 1
+    else hi = mid
+  }
+  const left = lo > 0 ? (poses[lo - 1]?.opacity ?? 0) : null
+  const right = lo < ranges.length ? (poses[lo]?.opacity ?? 0) : null
+  if (left !== null && right !== null) return Math.min(left, right)
+  return left ?? right ?? 0
 }
 
 function composeGlyphXform(

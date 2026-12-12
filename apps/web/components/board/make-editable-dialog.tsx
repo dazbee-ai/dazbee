@@ -212,7 +212,7 @@ export function MakeEditableDialog({
             type="submit"
             disabled={submitting}
             data-testid="make-editable-confirm"
-            className="studio-btn inline-flex h-9 cursor-pointer items-center gap-1.75 rounded-full bg-accent-solid px-4 text-small font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:opacity-60"
+            className="studio-btn inline-flex h-9 cursor-pointer items-center gap-1.75 rounded-full bg-accent-solid px-4 text-small font-semibold text-on-accent hover:bg-accent-solid-hover disabled:opacity-60"
           >
             {submitting && <CircleNotchIcon size={14} className="animate-spin" aria-hidden />}
             <span>{submitting ? m.making : m.confirm}</span>

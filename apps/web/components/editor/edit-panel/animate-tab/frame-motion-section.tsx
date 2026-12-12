@@ -1,7 +1,7 @@
 'use client'
 
 // Frame-level one-click Choreography section in the picked frame's inspector panel.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { linkedFrames } from '@dazbee/doc'
 import { CHOREOGRAPHY_STYLES } from '@dazbee/renderer'
@@ -22,10 +22,17 @@ export function FrameMotionSection({ editor, design, frameId }: FrameSectionProp
   const viewOnly = useViewOnly()
   const frame = design.frames[frameId]
   const [appliedStyle, setAppliedStyle] = useState<ChoreographyStyleId | null>(null)
+  useEffect(() => {
+    setAppliedStyle(null)
+  }, [frameId])
   if (!frame) return null
 
   const linkedCount = linkedFrames(design, frameId).length
   const animated = isFrameAnimated(design, frameId)
+  const clearableLayerIds = Object.entries(design.nodes)
+    .filter(([id, node]) => frameIdOf(design, id) === frameId && !node.lock?.style && hasLayerMotion(node.props.motion))
+    .map(([id]) => id)
+  const shownApplied = animated ? appliedStyle : null
 
   const applyChoreography = (style: ChoreographyStyleId) => {
     if (viewOnly) return
@@ -37,13 +44,9 @@ export function FrameMotionSection({ editor, design, frameId }: FrameSectionProp
   }
 
   const clearFrameAnimation = () => {
-    if (viewOnly) return
-    const animatedLayerIds = Object.entries(design.nodes)
-      .filter(([id, node]) => frameIdOf(design, id) === frameId && hasLayerMotion(node.props.motion))
-      .map(([id]) => id)
-    if (animatedLayerIds.length === 0) return
+    if (viewOnly || clearableLayerIds.length === 0) return
     editor.playback.stop()
-    editor.session.run('node.setMotion', { ids: animatedLayerIds, motion: null })
+    editor.session.run('node.setMotion', { ids: clearableLayerIds, motion: null })
     setAppliedStyle(null)
   }
 
@@ -54,7 +57,7 @@ export function FrameMotionSection({ editor, design, frameId }: FrameSectionProp
           <span className="text-caption font-medium text-muted">{f.choreograph}</span>
           <div className="grid grid-cols-3 gap-1.5" data-testid="frame-choreography-grid">
             {CHOREOGRAPHY_STYLES.map((meta) => {
-              const active = appliedStyle === meta.id
+              const active = shownApplied === meta.id
               return (
                 <button
                   key={meta.id}
@@ -79,7 +82,7 @@ export function FrameMotionSection({ editor, design, frameId }: FrameSectionProp
           </div>
         </div>
 
-        {!viewOnly && (linkedCount > 0 || animated) && (
+        {!viewOnly && (linkedCount > 0 || clearableLayerIds.length > 0) && (
           <div className="flex flex-col gap-1.5 pt-0.5">
             {linkedCount > 0 && (
               <button
@@ -95,7 +98,7 @@ export function FrameMotionSection({ editor, design, frameId }: FrameSectionProp
                 <span>{f.copyToSizes}</span>
               </button>
             )}
-            {animated && (
+            {clearableLayerIds.length > 0 && (
               <button
                 type="button"
                 data-testid="frame-clear-motion"

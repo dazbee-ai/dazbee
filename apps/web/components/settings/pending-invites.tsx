@@ -43,9 +43,9 @@ export function PendingInvites({
       data-testid="pending-invites"
       className="rounded-[1.25rem] border border-line bg-card p-5"
     >
-      <h2 id="pending-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
+      <h3 id="pending-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
         {t.pending.title}
-      </h2>
+      </h3>
       {refusal && <Note refused text={refusal} />}
       <ul aria-labelledby="pending-title" className="mt-2 flex flex-col divide-y divide-line">
         {invites.map((each) => (

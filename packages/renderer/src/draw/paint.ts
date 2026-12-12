@@ -117,11 +117,13 @@ export function paintFor(
       break
     }
     case 'video': {
-      const frame =
-        resources.videoFrames?.get(fill.assetId) ??
-        (fill.posterAssetId ? resources.images.get(fill.posterAssetId) : undefined)
+      const videoFrame = resources.videoFrames?.get(fill.assetId)
+      const validVideo = videoFrame && videoFrame.width() > 0 && videoFrame.height() > 0 ? videoFrame : undefined
+      const poster = fill.posterAssetId ? resources.images.get(fill.posterAssetId) : undefined
+      const validPoster = poster && poster.width() > 0 && poster.height() > 0 ? poster : undefined
+      const frame = validVideo ?? validPoster
       if (frame) {
-        const size = resources.videoFrames?.has(fill.assetId)
+        const size = validVideo
           ? { width: frame.width(), height: frame.height() }
           : imageSizeOf(resources, fill.posterAssetId ?? fill.assetId, frame)
         shader = imageShader(ck, frame, size, fill, box, flip)

@@ -54,6 +54,8 @@ export interface StoreWrite {
    * Whether a record of `part` is held under `id`. A deleted record is gone (D1: no tombstones).
    */
   has(part: Part, id: string): boolean
+  /** A held record's top-level field, as written so far; undefined where it has none. */
+  field(part: Part, id: string, key: string): unknown
   /** A held layer's prop, as stored; undefined where it has none. */
   prop(id: string, path: string): unknown
   /** A held layer's binding of `property`, as written so far; undefined where it has none. */

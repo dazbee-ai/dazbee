@@ -9,7 +9,7 @@ import type { Editor } from '@dazbee/editor'
 import { type Design, MAX_TIMELINE_DURATION, type Paint } from '@dazbee/schema'
 
 import { pickSwitcherTab } from '@/components/editor/edit-store.ts'
-import { iconOf } from '@/components/editor/layer-looks.ts'
+import { iconOf, isLocked } from '@/components/editor/layer-looks.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { CaretRightIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
@@ -48,6 +48,7 @@ export function TrackRowLabel({
   const a = t.animate
   const viewOnly = useViewOnly()
   const { id, node, depth } = row
+  const readOnly = viewOnly || isLocked(node)
   const motion = node.props.motion
   const clips = motion?.clips ?? []
   const hasPath = motion?.path !== undefined
@@ -119,7 +120,7 @@ export function TrackRowLabel({
             fills={nodeFills}
             fillIndex={videoFill.index}
             muted={videoFill.paint.muted === true}
-            viewOnly={viewOnly}
+            viewOnly={readOnly}
           />
         )}
       </div>
@@ -132,7 +133,7 @@ export function TrackRowLabel({
           hasPath={hasPath}
           selected={selected}
           selectedClipId={selectedClipId}
-          viewOnly={viewOnly}
+          viewOnly={readOnly}
           editor={editor}
           onOpenClip={openSubClip}
         />
@@ -177,6 +178,7 @@ export function TrackRowLane({
   const a = useMessages().editor.animate
   const viewOnly = useViewOnly()
   const { id, node } = row
+  const readOnly = viewOnly || isLocked(node)
   const motion = node.props.motion
   const clips = motion?.clips ?? []
   const path = motion?.path
@@ -202,7 +204,7 @@ export function TrackRowLane({
     allLayerIds,
     duration,
     pxPerSec,
-    viewOnly,
+    viewOnly: readOnly,
     videoFill,
     editor,
     scrollerRef,
@@ -235,7 +237,7 @@ export function TrackRowLane({
   const trimEnd = clipDraft ? Math.max(rawTrimEnd, clipDraft.start + clipDraft.duration) : rawTrimEnd
   const spanLeft = TIMELINE_PAD_START + trimStart * pxPerSec
   const spanWidth = Math.max(16, (trimEnd - trimStart) * pxPerSec)
-  const canSlideSpan = !viewOnly && trimEnd - trimStart < duration - 0.01
+  const canSlideSpan = !readOnly && trimEnd - trimStart < duration - 0.01
   const endX = TIMELINE_PAD_START + duration * pxPerSec
 
   return (
@@ -260,7 +262,7 @@ export function TrackRowLane({
           style={{ left: spanLeft, width: spanWidth }}
         >
           {videoFill && <VideoFilmstripOverlay editor={editor} assetId={videoFill.paint.assetId} />}
-          {!viewOnly && (
+          {!readOnly && (
             <div
               role="slider"
               tabIndex={0}
@@ -295,7 +297,7 @@ export function TrackRowLane({
               </span>
             )}
           </div>
-          {!viewOnly && (
+          {!readOnly && (
             <div
               role="slider"
               tabIndex={0}
@@ -329,7 +331,7 @@ export function TrackRowLane({
           pxPerSec={pxPerSec}
           selected={selected}
           selectedClipId={selectedClipId}
-          viewOnly={viewOnly}
+          viewOnly={readOnly}
           editor={editor}
           onStartClipDrag={startClipDrag}
           onCommitPath={(s, d) => {

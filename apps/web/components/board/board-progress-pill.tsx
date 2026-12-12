@@ -82,7 +82,7 @@ export function BoardProgressPill({
           data-testid="board-stop-job"
           onClick={() => void handleStop()}
           className={cn(
-            'h-7.5 cursor-pointer rounded-full px-3 font-semibold transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hovered:bg-bg/15 disabled:opacity-60',
+            'h-7.5 cursor-pointer rounded-full px-3 font-semibold transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-bg/15 disabled:opacity-60',
             FOCUS_RING,
           )}
         >

@@ -78,7 +78,7 @@ export function samplePath(lut: PathLut, progress: number): PathPointPose {
   const { samples, totalLength } = lut
   const first = samples[0]
   if (!first) return { dx: 0, dy: 0, angleDeg: 0 }
-  const clamped = Math.max(0, Math.min(1, progress))
+  const clamped = !Number.isFinite(progress) ? (progress === Infinity ? 1 : 0) : Math.max(0, Math.min(1, progress))
   if (samples.length === 1 || totalLength <= 1e-6) {
     return { dx: first.x, dy: first.y, angleDeg: first.angleDeg }
   }
@@ -157,12 +157,22 @@ function evalCubic(a: MotionPathPoint, b: MotionPathPoint, u: number): { x: numb
   const x = inv2 * inv * p0x + 3 * inv2 * u * p1x + 3 * inv * u2 * p2x + u2 * u * p3x
   const y = inv2 * inv * p0y + 3 * inv2 * u * p1y + 3 * inv * u2 * p2y + u2 * u * p3y
 
-  // Derivative (tangent vector), with chord fallback when handles collapse at endpoints.
+  // Derivative (tangent vector), falling back to second-derivative direction at collapsed handles
+  // (`p2 - p0` at u=0, `p3 - p1` at u=1) before the chord `p3 - p0`.
   let tx = 3 * inv2 * (p1x - p0x) + 6 * inv * u * (p2x - p1x) + 3 * u2 * (p3x - p2x)
   let ty = 3 * inv2 * (p1y - p0y) + 6 * inv * u * (p2y - p1y) + 3 * u2 * (p3y - p2y)
   if (Math.hypot(tx, ty) < 1e-5) {
-    tx = p3x - p0x
-    ty = p3y - p0y
+    if (u <= 1e-5) {
+      tx = p2x - p0x
+      ty = p2y - p0y
+    } else if (u >= 1 - 1e-5) {
+      tx = p3x - p1x
+      ty = p3y - p1y
+    }
+    if (Math.hypot(tx, ty) < 1e-5) {
+      tx = p3x - p0x
+      ty = p3y - p0y
+    }
   }
   const angleDeg = Math.hypot(tx, ty) < 1e-5 ? 0 : Math.atan2(ty, tx) * RAD_TO_DEG
   return { x, y, angleDeg }

@@ -1,10 +1,32 @@
-// Read-only DB lookups and owner resolution shared by asset recording, updates, and deletion.
-import { and, eq, isNull, type SQL, sql } from 'drizzle-orm'
+// Read-only DB lookups, asset listing, and owner resolution shared by asset recording, updates, and deletion.
+import { and, desc, eq, isNull, type SQL, sql } from 'drizzle-orm'
 
-import { assetFolders, assets, boards, brandKits, type Db, designJournal, designs, designSaves, projects, templates } from '@dazbee/db'
-import { type AssetUse, designAssetIds, parseDesign } from '@dazbee/schema'
+import {
+  assetFolders,
+  assets,
+  boards,
+  brandKits,
+  type Db,
+  designJournal,
+  designs,
+  designSaves,
+  projects,
+  templates,
+} from '@dazbee/db'
+import {
+  AI_PART_TAG,
+  AI_TAG,
+  type AssetSummary,
+  type AssetUse,
+  designAssetIds,
+  LINK_PICTURE_TAG,
+  parseDesign,
+} from '@dazbee/schema'
 
 import { storedDesign } from '../workspace/designs.ts'
+
+/** Database connection or active Drizzle transaction. */
+export type DbOrTx = Db | Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /** Target ownership of an asset: Brand (all null), Project (`projectId`), loose Draft (`designId` / `boardId`), plus optional `folderId`. */
 export interface AssetOwner {
@@ -21,6 +43,46 @@ export interface NormalizedOwner {
   boardId: string | null
   folderId: string | null
 }
+
+/** Filter for listing assets by scope and optional folder. Default is Brand scope (`projectId/designId/boardId` all null). */
+export interface ListAssetsFilter {
+  scope?: 'brand' | 'project' | 'draft' | 'drafts' | 'all' | undefined
+  projectId?: string | undefined
+  designId?: string | undefined
+  boardId?: string | undefined
+  /** Specific folder id, or `'root'` for unfiled assets directly in the scope root. Omit for all assets in scope. */
+  folderId?: string | undefined
+  /** When true, lists only AI-generated assets (`AI_TAG`). */
+  madeWithAi?: boolean | undefined
+}
+
+export const assetSummaryColumns = {
+  id: assets.id,
+  brandId: assets.brandId,
+  projectId: assets.projectId,
+  designId: assets.designId,
+  boardId: assets.boardId,
+  folderId: assets.folderId,
+  sha256: assets.sha256,
+  contentType: assets.contentType,
+  mediaKind: assets.mediaKind,
+  durationMs: assets.durationMs,
+  posterAssetId: assets.posterAssetId,
+  byteSize: assets.byteSize,
+  width: assets.width,
+  height: assets.height,
+  name: assets.name,
+  tags: assets.tags,
+  createdAt: assets.createdAt,
+}
+
+export const toAssetSummary = (row: Omit<AssetSummary, 'createdAt'> & { createdAt: Date }): AssetSummary => ({
+  ...row,
+  createdAt: row.createdAt.toISOString(),
+})
+
+/** A LIKE pattern that matches `text` literally. */
+const literal = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`)
 
 /** Normalizes optional owner fields so at most one scope column is populated (Project > Design > Board > Brand). */
 export function normalizeOwner(owner?: AssetOwner): NormalizedOwner {
@@ -45,13 +107,100 @@ export function ownerKey(owner: NormalizedOwner): string {
   return 'brand'
 }
 
+/** Whether a Drizzle/Postgres error is a unique-constraint violation (`23505`). */
+export function isUniqueViolation(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false
+  const code =
+    (err as { code?: unknown; cause?: { code?: unknown } }).code ?? (err as { cause?: { code?: unknown } }).cause?.code
+  return code === '23505'
+}
+
+/**
+ * Lists assets for a scope (Brand by default, or Project / Draft / All), newest first, excluding
+ * internal AI part and link preview tags. With `query`, matches every word against name or tags.
+ */
+export async function listAssets(
+  db: Db,
+  workspaceId: string,
+  brandId: string,
+  query = '',
+  filter: ListAssetsFilter = {},
+): Promise<AssetSummary[]> {
+  const words = query.trim().split(/\s+/).filter(Boolean)
+  const scope = filter.scope ?? (filter.projectId ? 'project' : filter.designId || filter.boardId ? 'draft' : 'brand')
+  const scopeWhere: SQL[] = []
+  if (scope === 'brand') {
+    scopeWhere.push(isNull(assets.projectId), isNull(assets.designId), isNull(assets.boardId))
+  } else if (scope === 'project') {
+    if (!filter.projectId) return []
+    scopeWhere.push(eq(assets.projectId, filter.projectId))
+  } else if (scope === 'draft') {
+    if (filter.designId) scopeWhere.push(eq(assets.designId, filter.designId))
+    else if (filter.boardId) scopeWhere.push(eq(assets.boardId, filter.boardId))
+    else return []
+  } else if (scope === 'drafts') {
+    scopeWhere.push(sql`(${assets.designId} is not null or ${assets.boardId} is not null)`)
+  }
+
+  if (filter.folderId && scope !== 'all' && scope !== 'draft' && scope !== 'drafts') {
+    if (filter.folderId === 'root') scopeWhere.push(isNull(assets.folderId))
+    else scopeWhere.push(eq(assets.folderId, filter.folderId))
+  }
+
+  if (filter.madeWithAi) {
+    scopeWhere.push(sql`${AI_TAG} = any(${assets.tags})`)
+  }
+
+  const rows = await db
+    .select(assetSummaryColumns)
+    .from(assets)
+    .where(
+      and(
+        eq(assets.workspaceId, workspaceId),
+        eq(assets.brandId, brandId),
+        isNull(assets.deletedAt),
+        sql`not (${AI_PART_TAG} = any(${assets.tags}))`,
+        sql`not (${LINK_PICTURE_TAG} = any(${assets.tags}))`,
+        ...scopeWhere,
+        ...words.map(matches),
+      ),
+    )
+    .orderBy(desc(assets.createdAt), desc(assets.id))
+  return rows.map(toAssetSummary)
+}
+
+export async function findAsset(
+  db: DbOrTx,
+  workspaceId: string,
+  brandId: string,
+  by: { id: string } | { sha256: string; owner?: AssetOwner | undefined },
+): Promise<AssetSummary | null> {
+  const where =
+    'id' in by
+      ? and(eq(assets.id, by.id), eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId))
+      : and(
+          eq(assets.sha256, by.sha256),
+          eq(assets.workspaceId, workspaceId),
+          eq(assets.brandId, brandId),
+          ownerCondition(normalizeOwner(by.owner)),
+        )
+  // Found by its bytes in the target scope, a previously deleted asset is restored.
+  if ('sha256' in by)
+    await db
+      .update(assets)
+      .set({ deletedAt: null })
+      .where(and(where, sql`${assets.deletedAt} IS NOT NULL`))
+  const [row] = await db.select(assetSummaryColumns).from(assets).where(where)
+  return row ? toAssetSummary(row) : null
+}
+
 /**
  * Verifies that every non-null scope/folder target exists in `(workspaceId, brandId)` and that
  * `folderId` matches the scope, returning the resolved normalized owner (inheriting `projectId`
  * from `folderId` when `projectId` is omitted).
  */
 export async function resolveAssetOwner(
-  db: Db,
+  db: DbOrTx,
   workspaceId: string,
   brandId: string,
   owner: AssetOwner | undefined,
@@ -113,8 +262,31 @@ export async function resolveAssetOwner(
   })
 }
 
+/** Verifies that `posterAssetId` is a non-deleted image asset belonging to `(workspaceId, brandId)`. */
+export async function assertPosterAsset(
+  db: DbOrTx,
+  workspaceId: string,
+  brandId: string,
+  posterAssetId: string,
+  onInvalid: (message: string) => Error,
+): Promise<void> {
+  const [row] = await db
+    .select({ id: assets.id, mediaKind: assets.mediaKind })
+    .from(assets)
+    .where(
+      and(
+        eq(assets.id, posterAssetId),
+        eq(assets.workspaceId, workspaceId),
+        eq(assets.brandId, brandId),
+        isNull(assets.deletedAt),
+      ),
+    )
+  if (!row) throw onInvalid('No such poster image in this brand')
+  if (row.mediaKind !== 'image') throw onInvalid('Poster asset must be an image')
+}
+
 /** Whether the brand has the asset in its library: recorded and not deleted. */
-export async function isListedAsset(db: Db, workspaceId: string, brandId: string, id: string): Promise<boolean> {
+export async function isListedAsset(db: DbOrTx, workspaceId: string, brandId: string, id: string): Promise<boolean> {
   const [row] = await db
     .select({ id: assets.id })
     .from(assets)
@@ -167,8 +339,8 @@ export async function assetUses(db: Db, workspaceId: string, brandId: string, id
   return uses
 }
 
-/** Looks up previously probed media dimensions, duration, or poster for `sha256` across scopes in `workspaceId`. */
-export async function storedMediaMeta(db: Db, workspaceId: string, sha256: string) {
+/** Looks up previously probed media dimensions, duration, or poster for `sha256` within `brandId`. */
+export async function storedMediaMeta(db: DbOrTx, workspaceId: string, brandId: string, sha256: string) {
   const rows = await db
     .select({
       width: assets.width,
@@ -177,11 +349,17 @@ export async function storedMediaMeta(db: Db, workspaceId: string, sha256: strin
       posterAssetId: assets.posterAssetId,
     })
     .from(assets)
-    .where(and(eq(assets.workspaceId, workspaceId), eq(assets.sha256, sha256)))
+    .where(and(eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId), eq(assets.sha256, sha256)))
   return {
     width: rows.find((r) => r.width > 0)?.width ?? 0,
     height: rows.find((r) => r.height > 0)?.height ?? 0,
     durationMs: rows.find((r) => r.durationMs !== null)?.durationMs ?? null,
     posterAssetId: rows.find((r) => r.posterAssetId !== null)?.posterAssetId ?? null,
   }
+}
+
+/** One search word matches an asset whose name has it anywhere, or which has a tag that starts with it. */
+function matches(word: string): SQL {
+  const lower = word.toLowerCase()
+  return sql`(${assets.name} ILIKE ${`%${literal(word)}%`} OR EXISTS (SELECT 1 FROM unnest(${assets.tags}) AS tag WHERE tag LIKE ${`${literal(lower)}%`}))`
 }

@@ -4,10 +4,6 @@ import { type Design, frameIdOf, type VideoPaint } from '@dazbee/schema'
 import type { AudioTrackMuxHook } from './video-export.ts'
 import { type EncodedChunkLike, webCodecsGlobals } from './webcodecs.ts'
 
-export const EXPORT_AUDIO_SAMPLE_RATE = 48_000
-const AUDIO_FRAME_CHUNK = 1024
-const AUDIO_BITRATE_BPS = 128_000
-
 /** Raw planar stereo PCM buffer ([-1, 1] float samples per channel). */
 export interface StereoPcm {
   sampleRate: number
@@ -33,6 +29,13 @@ export interface FrameAudioSource {
 export interface MixableAudioTrack extends FrameAudioSource {
   pcm: StereoPcm
 }
+
+export const EXPORT_AUDIO_SAMPLE_RATE = 48_000
+
+const AUDIO_FRAME_CHUNK = 1024
+const AUDIO_BITRATE_BPS = 128_000
+/** Maximum in-flight chunks queued in WebCodecs AudioEncoder before backpressure yields. */
+const MAX_AUDIO_ENCODE_QUEUE = 8
 
 /**
  * Collects every audible audio clip on `frameId`: frame bottom-lane `AudioClip`s plus unmuted
@@ -81,7 +84,7 @@ export function collectFrameAudioSources(design: Design, frameId: string, frameD
 
   for (const [id, node] of Object.entries(design.nodes)) {
     if (frameIdOf(design, id) !== frameId) continue
-    if (node.props.visible === false || node.props.motion?.disabled) continue
+    if (!isNodeVisibleInTree(design, id)) continue
     const fills = (node.props as { fills?: readonly { type?: string; visible?: boolean }[] }).fills
     if (!fills) continue
     for (let i = fills.length - 1; i >= 0; i -= 1) {
@@ -89,8 +92,9 @@ export function collectFrameAudioSources(design: Design, frameId: string, frameD
       if (fill?.type !== 'video' || fill.visible === false) continue
       const vp = fill as VideoPaint
       if (vp.muted || (vp.volume ?? 1) <= 0) break
-      const trimStart = node.props.motion?.trimStart ?? 0
-      const trimEnd = node.props.motion?.trimEnd ?? frameDuration
+      const activeMotion = node.props.motion && !node.props.motion.disabled ? node.props.motion : undefined
+      const trimStart = activeMotion?.trimStart ?? 0
+      const trimEnd = activeMotion?.trimEnd ?? frameDuration
       const dur = Math.max(0, trimEnd - trimStart)
       if (dur > 0.01) {
         sources.push({
@@ -114,8 +118,8 @@ export function collectFrameAudioSources(design: Design, frameId: string, frameD
 }
 
 /**
- * Decodes an uncompressed RIFF/WAVE file (8/16/24/32-bit PCM or 32-bit IEEE float, mono or stereo)
- * into planar stereo Float32 PCM without requiring browser Web Audio APIs.
+ * Decodes an uncompressed RIFF/WAVE file (8/16/24/32-bit PCM or 32/64-bit IEEE float, mono or
+ * stereo) into planar stereo Float32 PCM without requiring browser Web Audio APIs.
  */
 export function decodeWavPcm(bytes: Uint8Array): StereoPcm | null {
   if (bytes.byteLength < 44) return null
@@ -148,9 +152,14 @@ export function decodeWavPcm(bytes: Uint8Array): StereoPcm | null {
   }
 
   if (dataStart < 0 || channels < 1 || sampleRate < 1000) return null
-  if (formatTag !== 1 && formatTag !== 3) return null
+  if (formatTag === 1) {
+    if (bitsPerSample !== 8 && bitsPerSample !== 16 && bitsPerSample !== 24 && bitsPerSample !== 32) return null
+  } else if (formatTag === 3) {
+    if (bitsPerSample !== 32 && bitsPerSample !== 64) return null
+  } else {
+    return null
+  }
   const bytesPerSample = bitsPerSample / 8
-  if (!Number.isInteger(bytesPerSample) || bytesPerSample < 1 || bytesPerSample > 4) return null
 
   const frameSize = bytesPerSample * channels
   const totalFrames = Math.floor(dataSize / frameSize)
@@ -194,8 +203,14 @@ export function mixAudioTracksToPcm(
     const startSample = Math.max(0, Math.floor(track.start * targetSampleRate))
     const endSample = Math.min(totalSamples, Math.ceil((track.start + track.duration) * targetSampleRate))
     const rate = Math.max(0.25, Math.min(4, track.playbackRate))
-    const fadeIn = Math.max(0, Math.min(track.fadeIn, track.duration / 2))
-    const fadeOut = Math.max(0, Math.min(track.fadeOut, track.duration / 2))
+    let fadeIn = Math.max(0, track.fadeIn)
+    let fadeOut = Math.max(0, track.fadeOut)
+    const fadeSum = fadeIn + fadeOut
+    if (fadeSum > track.duration && fadeSum > 0) {
+      const fadeScale = track.duration / fadeSum
+      fadeIn *= fadeScale
+      fadeOut *= fadeScale
+    }
 
     for (let i = startSample; i < endSample; i += 1) {
       const localSec = i / targetSampleRate - track.start
@@ -280,7 +295,13 @@ export function createPcmAudioMuxHook(pcm: StereoPcm): AudioTrackMuxHook | undef
 
       let encodeError: Error | null = null
       const encoder = new AudioEncoderClass({
-        output: (chunk, meta) => addChunk(chunk, meta),
+        output: (chunk, meta) => {
+          try {
+            addChunk(chunk, meta)
+          } catch (err) {
+            encodeError = err instanceof Error ? err : new Error(String(err))
+          }
+        },
         error: (err) => {
           encodeError = err
         },
@@ -295,9 +316,14 @@ export function createPcmAudioMuxHook(pcm: StereoPcm): AudioTrackMuxHook | undef
         })
 
         const totalFrames = pcm.left.length
-        for (let offset = 0; offset < totalFrames; offset += AUDIO_FRAME_CHUNK) {
+        for (let offset = 0, chunkIdx = 0; offset < totalFrames; offset += AUDIO_FRAME_CHUNK, chunkIdx += 1) {
           if (signal?.aborted) throw new Error('export cancelled')
           if (encodeError) throw encodeError
+          while (encoder.encodeQueueSize > MAX_AUDIO_ENCODE_QUEUE) {
+            if (signal?.aborted) throw new Error('export cancelled')
+            if (encodeError) throw encodeError
+            await yieldTick()
+          }
           const count = Math.min(AUDIO_FRAME_CHUNK, totalFrames - offset)
           const planar = new Float32Array(count * 2)
           planar.set(pcm.left.subarray(offset, offset + count), 0)
@@ -316,7 +342,9 @@ export function createPcmAudioMuxHook(pcm: StereoPcm): AudioTrackMuxHook | undef
           } finally {
             data.close()
           }
+          if (chunkIdx % 16 === 15) await yieldMacrotask()
         }
+        if (encodeError) throw encodeError
         await encoder.flush()
         if (encodeError) throw encodeError
       } finally {
@@ -355,6 +383,17 @@ export function buildFrameAudioHook(
   return createPcmAudioMuxHook(mixed)
 }
 
+function isNodeVisibleInTree(design: Design, id: string): boolean {
+  const seen = new Set<string>()
+  for (let cur: string | undefined = id; cur !== undefined && !seen.has(cur); cur = design.nodes[cur]?.parentId) {
+    if (Object.hasOwn(design.frames, cur)) return true
+    const node = design.nodes[cur]
+    if (!node || node.props.visible === false) return false
+    seen.add(cur)
+  }
+  return false
+}
+
 function readAscii(view: DataView, offset: number, length: number): string {
   let out = ''
   for (let i = 0; i < length; i += 1) out += String.fromCharCode(view.getUint8(offset + i))
@@ -362,7 +401,10 @@ function readAscii(view: DataView, offset: number, length: number): string {
 }
 
 function readWavSample(view: DataView, offset: number, formatTag: number, bits: number): number {
-  if (formatTag === 3 && bits === 32) return view.getFloat32(offset, true)
+  if (formatTag === 3) {
+    const val = bits === 64 ? view.getFloat64(offset, true) : view.getFloat32(offset, true)
+    return Number.isFinite(val) ? val : 0
+  }
   if (bits === 8) return (view.getUint8(offset) - 128) / 128
   if (bits === 16) return view.getInt16(offset, true) / 32768
   if (bits === 24) {
@@ -378,7 +420,16 @@ function readWavSample(view: DataView, offset: number, formatTag: number, bits: 
 }
 
 function softLimit(x: number): number {
+  if (!Number.isFinite(x)) return 0
   if (x > 0.98) return 0.98 + 0.02 * Math.tanh((x - 0.98) / 0.02)
   if (x < -0.98) return -0.98 + 0.02 * Math.tanh((x + 0.98) / 0.02)
   return x
+}
+
+function yieldTick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 4))
+}
+
+function yieldMacrotask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0))
 }

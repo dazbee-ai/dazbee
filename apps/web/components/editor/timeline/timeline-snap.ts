@@ -1,14 +1,6 @@
 // Pure magnetic snapping, adaptive tick calculation, and tabular timecode formatting for the timeline.
 import type { Design, LayerMotion } from '@dazbee/schema'
 
-/** Horizontal snap capture distance in CSS pixels. */
-export const SNAP_THRESHOLD_PX = 5
-/** Minimum and maximum timeline horizontal zoom levels (CSS pixels per second). */
-export const MIN_FIT_PX_PER_SEC = 8
-export const MIN_PX_PER_SEC = 40
-export const MAX_PX_PER_SEC = 320
-export const DEFAULT_PX_PER_SEC = 110
-
 export interface SnapResult {
   time: number
   /** The snapped guide timestamp (seconds), or null when no snap target captured the drag. */
@@ -19,6 +11,14 @@ export interface RulerStep {
   majorSec: number
   minorDivisions: number
 }
+
+/** Horizontal snap capture distance in CSS pixels. */
+export const SNAP_THRESHOLD_PX = 5
+/** Minimum and maximum timeline horizontal zoom levels (CSS pixels per second). */
+export const MIN_FIT_PX_PER_SEC = 8
+export const MIN_PX_PER_SEC = 40
+export const MAX_PX_PER_SEC = 320
+export const DEFAULT_PX_PER_SEC = 110
 
 /**
  * Snaps `rawTime` (clamped to `[min, max]`) to the closest candidate within `SNAP_THRESHOLD_PX`.

@@ -49,9 +49,9 @@ export function YouPanel({
 
       <section aria-labelledby="your-workspaces" className="rounded-[1.25rem] border border-line bg-card p-5">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="your-workspaces" className="text-lead font-semibold tracking-[-0.015em] text-text">
+          <h3 id="your-workspaces" className="text-lead font-semibold tracking-[-0.015em] text-text">
             {s.yourWorkspaces}
-          </h2>
+          </h3>
           <span className="font-mono text-caption text-muted tabular-nums">{countLabel}</span>
         </div>
         <ul aria-labelledby="your-workspaces" className="mt-1 flex flex-col divide-y divide-line">

@@ -46,9 +46,9 @@ export function NotificationsPanel({ initial }: { initial: NotificationPreferenc
       className="rounded-[1.25rem] border border-line bg-card p-5"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="notifications-panel-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
+        <h3 id="notifications-panel-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {n.title}
-        </h2>
+        </h3>
         {status === 'saving' && <span className="font-mono text-micro text-muted">{n.saving}</span>}
         {status === 'saved' && <span className="font-mono text-micro text-success">{n.saved}</span>}
       </div>

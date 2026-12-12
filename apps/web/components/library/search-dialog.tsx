@@ -63,6 +63,7 @@ export function SearchDialog({
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
 
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResults | null>(null)
@@ -170,6 +171,31 @@ export function SearchDialog({
     listRef.current?.querySelector(`[data-hit-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
+  // Trap Tab focus inside the open modal dialog.
+  useEffect(() => {
+    if (!open) return
+    const onTab = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialogRef.current) return
+      const focusables = [
+        ...dialogRef.current.querySelectorAll<HTMLElement>(
+          'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ]
+      if (focusables.length === 0) return
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last?.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
+      }
+    }
+    window.addEventListener('keydown', onTab)
+    return () => window.removeEventListener('keydown', onTab)
+  }, [open])
+
   if (!open) return null
 
   const openHit = (hit: SearchHit) => {
@@ -206,17 +232,15 @@ export function SearchDialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) close()
       }}
-      className="fixed inset-0 z-50 bg-bg/55 transition-opacity duration-[var(--chrome)] ease-[var(--ease-out)]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-bg/55 px-4 pt-[12vh] transition-opacity duration-[var(--chrome)] ease-[var(--ease-out)]"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={s.title}
         data-testid="search-dialog"
-        className={cn(
-          'pop-in absolute start-1/2 top-[12vh] flex max-h-[min(36rem,84dvh)] w-[min(37.5rem,calc(100vw-2rem))] -translate-x-1/2 flex-col rtl:translate-x-1/2',
-          'overflow-hidden rounded-card border border-line-strong bg-card text-text shadow-panel max-lg:inset-x-4 max-lg:w-auto max-lg:translate-x-0',
-        )}
+        className="pop-in flex max-h-[min(36rem,84dvh)] w-full max-w-[37.5rem] flex-col overflow-hidden rounded-card border border-line-strong bg-card text-text shadow-panel"
       >
         <div className={cn('flex h-14 shrink-0 items-center gap-2.5 px-4.5', trimmed && 'border-b border-line')}>
           <MagnifyingGlassIcon size={17} aria-hidden className="shrink-0 text-muted" />
@@ -225,7 +249,7 @@ export function SearchDialog({
             name="workspace-search"
             type="text"
             role="combobox"
-            aria-expanded
+            aria-expanded={Boolean(trimmed)}
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={flatHits[active] ? `${id}-hit-${active}` : undefined}

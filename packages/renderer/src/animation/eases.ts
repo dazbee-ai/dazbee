@@ -25,14 +25,18 @@ const HALF_PI = Math.PI / 2
  * elastic, spring, and cubic curves).
  */
 export function evalEase(spec: EaseSpec, t: number, durationSec = 0.8): number {
+  if (!Number.isFinite(t)) return t === Infinity ? 1 : 0
   if (t <= 0) return 0
   if (t >= 1) return 1
   if (typeof spec === 'string') return evalNamedEase(spec, t)
   switch (spec.type) {
     case 'cubic':
       return cubicBezier(spec.p[0], spec.p[1], spec.p[2], spec.p[3], t)
-    case 'steps':
-      return Math.min(1, Math.floor(t * spec.count) / spec.count)
+    case 'steps': {
+      const count = Math.floor(spec.count)
+      if (!Number.isFinite(count) || count <= 0) return 0
+      return Math.min(1, Math.floor(t * count) / count)
+    }
     case 'back':
       return evalBack(spec.mode, spec.overshoot, t)
     case 'elastic':
@@ -49,6 +53,7 @@ export function evalEase(spec: EaseSpec, t: number, durationSec = 0.8): number {
  * using Newton-Raphson with a guaranteed bisection fallback for steep slopes.
  */
 export function cubicBezier(x1: number, y1: number, x2: number, y2: number, t: number): number {
+  if (!Number.isFinite(t)) return t === Infinity ? 1 : 0
   if (t <= 0) return 0
   if (t >= 1) return 1
   if (x1 === y1 && x2 === y2) return t
@@ -92,17 +97,19 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number, t: n
  * overdamped regimes in O(1) for instant random-access scrubbing.
  */
 export function evalSpring(mass: number, stiffness: number, damping: number, t: number, durationSec = 0.8): number {
+  if (!Number.isFinite(t)) return t === Infinity ? 1 : 0
   if (t <= 0) return 0
   if (t >= 1) return 1
-  const m = Math.max(0.01, mass)
-  const k = Math.max(0.01, stiffness)
-  const c = Math.max(0.01, damping)
+  const dur = Number.isFinite(durationSec) ? Math.max(0.1, durationSec) : 0.8
+  const m = Math.max(0.01, Number.isFinite(mass) ? mass : 1)
+  const k = Math.max(0.01, Number.isFinite(stiffness) ? stiffness : 200)
+  const c = Math.max(0.01, Number.isFinite(damping) ? damping : 20)
   const omega0 = Math.sqrt(k / m)
   const zeta = c / (2 * Math.sqrt(k * m))
-  const tau = t * Math.max(0.1, durationSec)
+  const tau = t * dur
   const raw = rawSpringDisplacement(omega0, zeta, tau)
   // Smoothly remove any tiny residual tail in the final 4% so the spring lands cleanly on 1.0.
-  const endResidual = 1 - rawSpringDisplacement(omega0, zeta, Math.max(0.1, durationSec))
+  const endResidual = 1 - rawSpringDisplacement(omega0, zeta, dur)
   if (t > 0.96 && Math.abs(endResidual) > 1e-5) {
     const blend = (t - 0.96) / 0.04
     const smooth = blend * blend * (3 - 2 * blend)

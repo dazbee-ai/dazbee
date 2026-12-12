@@ -59,9 +59,9 @@ export function MembersPanel({
       className="rounded-[1.25rem] border border-line bg-card p-5"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="members-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
+        <h3 id="members-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {workspaceName}
-        </h2>
+        </h3>
         <span className="font-mono text-caption text-muted tabular-nums">{countLabel}</span>
       </div>
       {refusal && <Note refused text={refusal} />}

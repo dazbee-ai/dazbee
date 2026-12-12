@@ -1,18 +1,17 @@
-// Uploaded images. Originals are stored once per workspace by content hash; every scope
-// (Brand, Project, or loose Draft) keeps its own asset row so drafts never pollute Brand libraries
-// and promoting a Project/Draft asset to Brand never duplicates bytes in storage (#52).
-import { and, desc, eq, isNull, type SQL, sql } from 'drizzle-orm'
+// Uploaded media assets (images, SVGs, video, and audio). Originals are stored once per workspace
+// by content hash; every scope (Brand, Project, or loose Draft) keeps its own asset row so drafts
+// never pollute Brand libraries and promoting an asset never duplicates bytes in storage (#52).
+import { and, eq, isNull, sql } from 'drizzle-orm'
 
 import { assets, type Db, newId } from '@dazbee/db'
 import {
-  AI_PART_TAG,
-  AI_TAG,
   type AssetSummary,
   type AssetType,
   type AssetUse,
   imageFits,
-  LINK_PICTURE_TAG,
+  isMediaAsset,
   MAX_ASSET_TAGS,
+  maxBytesOf,
   readImageHeader,
   readMediaHeader,
   type UpdateAsset,
@@ -23,133 +22,53 @@ import { originalKey, type Storage } from '@dazbee/storage'
 import { logError } from '../log.ts'
 import { assetThumbnailKey, checkUpload, signedUpload } from '../storage-keys.ts'
 import {
+  assertPosterAsset,
   type AssetOwner,
+  assetSummaryColumns,
   assetUses,
+  type DbOrTx,
+  findAsset,
   isListedAsset,
+  isUniqueViolation,
+  listAssets,
+  type ListAssetsFilter,
   type NormalizedOwner,
   normalizeOwner,
-  ownerCondition,
   ownerKey,
   resolveAssetOwner,
   storedMediaMeta,
+  toAssetSummary,
 } from './asset-queries.ts'
 import { readSvgAsset, SvgBusy, SvgRefused } from './svg-assets.ts'
 import { makeThumbnail, type Thumbnail, THUMBNAIL_SIZE } from './thumbnails.ts'
 
-export { type AssetOwner, normalizeOwner }
+export { type AssetOwner, findAsset, listAssets, type ListAssetsFilter, normalizeOwner }
 export class InvalidUpload extends Error {}
 
-/** Filter for listing assets by scope and optional folder. Default is Brand scope (`projectId/designId/boardId` all null). */
-export interface ListAssetsFilter {
-  scope?: 'brand' | 'project' | 'draft' | 'drafts' | 'all' | undefined
-  projectId?: string | undefined
-  designId?: string | undefined
-  boardId?: string | undefined
-  /** Specific folder id, or `'root'` for unfiled assets directly in the scope root. Omit for all assets in scope. */
-  folderId?: string | undefined
-  /** When true, lists only AI-generated assets (`AI_TAG`). */
-  madeWithAi?: boolean | undefined
-}
-
-/** Optional media dimensions, duration, and poster id supplied when recording video/audio assets. */
+/** Optional media dimensions, duration, MIME hint, and poster id supplied when recording video/audio assets. */
 export interface MediaUploadMeta {
+  contentType?: AssetType | undefined
   width?: number | undefined
   height?: number | undefined
   durationMs?: number | undefined
   posterAssetId?: string | undefined
 }
 
-const summary = {
-  id: assets.id,
-  brandId: assets.brandId,
-  projectId: assets.projectId,
-  designId: assets.designId,
-  boardId: assets.boardId,
-  folderId: assets.folderId,
-  sha256: assets.sha256,
-  contentType: assets.contentType,
-  mediaKind: assets.mediaKind,
-  durationMs: assets.durationMs,
-  posterAssetId: assets.posterAssetId,
-  byteSize: assets.byteSize,
-  width: assets.width,
-  height: assets.height,
-  name: assets.name,
-  tags: assets.tags,
-  createdAt: assets.createdAt,
-}
-const toSummary = (row: Omit<AssetSummary, 'createdAt'> & { createdAt: Date }): AssetSummary => ({
-  ...row,
-  createdAt: row.createdAt.toISOString(),
-})
+const UPLOAD_HINT_TTL_MS = 10 * 60 * 1000
+const MAX_UPLOAD_HINTS = 2000
+
+/** Each original being recorded, by workspace, brand, owner scope, and SHA-256. */
+const recording = new Map<string, Promise<AssetSummary>>()
+/** Short-lived MIME hints remembered from `startUpload` for containers like `audio/mp4` (`isom` brand). */
+const uploadHints = new Map<string, { contentType: AssetType; expiresAt: number }>()
 
 export function assertAssetOwner(
-  db: Db,
+  db: DbOrTx,
   workspaceId: string,
   brandId: string,
   owner?: AssetOwner,
 ): Promise<NormalizedOwner> {
   return resolveAssetOwner(db, workspaceId, brandId, owner, (message) => new InvalidUpload(message))
-}
-
-/** A LIKE pattern that matches `text` literally. */
-const literal = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`)
-
-/** Each original being recorded, by workspace, brand, owner scope, and SHA-256. */
-const recording = new Map<string, Promise<AssetSummary>>()
-
-/**
- * Lists assets for a scope (Brand by default, or Project / Draft / All), newest first, excluding
- * internal AI part and link preview tags. With `query`, matches every word against name or tags.
- */
-export async function listAssets(
-  db: Db,
-  workspaceId: string,
-  brandId: string,
-  query = '',
-  filter: ListAssetsFilter = {},
-): Promise<AssetSummary[]> {
-  const words = query.trim().split(/\s+/).filter(Boolean)
-  const scope = filter.scope ?? (filter.projectId ? 'project' : filter.designId || filter.boardId ? 'draft' : 'brand')
-  const scopeWhere: SQL[] = []
-  if (scope === 'brand') {
-    scopeWhere.push(isNull(assets.projectId), isNull(assets.designId), isNull(assets.boardId))
-  } else if (scope === 'project') {
-    if (!filter.projectId) return []
-    scopeWhere.push(eq(assets.projectId, filter.projectId))
-  } else if (scope === 'draft') {
-    if (filter.designId) scopeWhere.push(eq(assets.designId, filter.designId))
-    else if (filter.boardId) scopeWhere.push(eq(assets.boardId, filter.boardId))
-    else return []
-  } else if (scope === 'drafts') {
-    scopeWhere.push(sql`(${assets.designId} is not null or ${assets.boardId} is not null)`)
-  }
-
-  if (filter.folderId && scope !== 'all' && scope !== 'draft' && scope !== 'drafts') {
-    if (filter.folderId === 'root') scopeWhere.push(isNull(assets.folderId))
-    else scopeWhere.push(eq(assets.folderId, filter.folderId))
-  }
-
-  if (filter.madeWithAi) {
-    scopeWhere.push(sql`${AI_TAG} = any(${assets.tags})`)
-  }
-
-  const rows = await db
-    .select(summary)
-    .from(assets)
-    .where(
-      and(
-        eq(assets.workspaceId, workspaceId),
-        eq(assets.brandId, brandId),
-        isNull(assets.deletedAt),
-        sql`not (${AI_PART_TAG} = any(${assets.tags}))`,
-        sql`not (${LINK_PICTURE_TAG} = any(${assets.tags}))`,
-        ...scopeWhere,
-        ...words.map(matches),
-      ),
-    )
-    .orderBy(desc(assets.createdAt), desc(assets.id))
-  return rows.map(toSummary)
 }
 
 /** What of the brand shows the asset, or null when its library has no such asset. */
@@ -190,9 +109,9 @@ export async function deleteAsset(
 }
 
 /**
- * Renames an asset, sets its tags, or moves it across Brand root, user folders, and projects.
- * If moving into a scope that already holds an asset with the same bytes, updates metadata/folder on
- * that existing asset and returns it cleanly.
+ * Renames a listed asset, sets its tags, or moves it across Brand root, user folders, and projects.
+ * Refuses soft-deleted assets (returns null). If moving into a scope that already holds an asset
+ * with the same bytes, updates metadata/folder on that existing asset and returns it cleanly.
  */
 export async function updateAsset(
   db: Db,
@@ -201,85 +120,114 @@ export async function updateAsset(
   id: string,
   update: UpdateAsset,
 ): Promise<AssetSummary | null> {
-  const current = await findAsset(db, workspaceId, brandId, { id })
-  if (!current) return null
+  try {
+    return await db.transaction(async (tx) => {
+      const [currentRow] = await tx
+        .select(assetSummaryColumns)
+        .from(assets)
+        .where(
+          and(
+            eq(assets.id, id),
+            eq(assets.workspaceId, workspaceId),
+            eq(assets.brandId, brandId),
+            isNull(assets.deletedAt),
+          ),
+        )
+      if (!currentRow) return null
+      const current = toAssetSummary(currentRow)
 
-  const patch: Partial<typeof assets.$inferInsert> = {
-    ...(update.name === undefined ? {} : { name: update.name }),
-    ...(update.tags === undefined ? {} : { tags: update.tags }),
-  }
-
-  const movingScopeOrFolder = update.projectId !== undefined || update.folderId !== undefined
-  if (movingScopeOrFolder) {
-    let targetProjectId: string | null = current.projectId ?? null
-    let targetFolderId: string | null = current.folderId ?? null
-    let clearingDraft = false
-
-    if (update.folderId) {
-      // Moving into a specific user folder: inherit its projectId (or validate explicit match).
-      const resolved = await assertAssetOwner(db, workspaceId, brandId, {
-        projectId: update.projectId ?? undefined,
-        folderId: update.folderId,
-      })
-      if (update.projectId === null && resolved.projectId !== null) {
-        throw new InvalidUpload('Folder belongs to a project, not Brand root')
+      const patch: Partial<typeof assets.$inferInsert> = {
+        ...(update.name === undefined ? {} : { name: update.name }),
+        ...(update.tags === undefined ? {} : { tags: update.tags }),
       }
-      targetProjectId = resolved.projectId
-      targetFolderId = resolved.folderId
-      clearingDraft = true
-    } else if (update.projectId !== undefined) {
-      await assertAssetOwner(db, workspaceId, brandId, { projectId: update.projectId })
-      targetProjectId = update.projectId
-      // Moving across scopes (or explicitly passing folderId: null) clears any old folderId.
-      if (update.folderId === null || targetProjectId !== (current.projectId ?? null)) {
-        targetFolderId = null
-      }
-      clearingDraft = true
-    } else if (update.folderId === null) {
-      targetFolderId = null
-    }
 
-    const scopeChanged =
-      clearingDraft &&
-      (targetProjectId !== (current.projectId ?? null) ||
-        Boolean(current.designId) ||
-        Boolean(current.boardId))
+      const movingScopeOrFolder = update.projectId !== undefined || update.folderId !== undefined
+      if (movingScopeOrFolder) {
+        let targetProjectId: string | null = current.projectId ?? null
+        let targetFolderId: string | null = current.folderId ?? null
+        let clearingDraft = false
 
-    if (scopeChanged) {
-      const targetOwner = normalizeOwner({ projectId: targetProjectId, folderId: targetFolderId })
-      const existingInTarget = await findAsset(db, workspaceId, brandId, { sha256: current.sha256, owner: targetOwner })
-      if (existingInTarget && existingInTarget.id !== current.id) {
-        const mergePatch: Partial<typeof assets.$inferInsert> = {
-          ...(update.name === undefined ? {} : { name: update.name }),
-          ...(update.tags === undefined ? {} : { tags: update.tags }),
-          ...(update.folderId === undefined ? {} : { folderId: targetFolderId }),
+        if (update.folderId) {
+          const resolved = await assertAssetOwner(tx, workspaceId, brandId, {
+            projectId: update.projectId ?? undefined,
+            folderId: update.folderId,
+          })
+          if (update.projectId === null && resolved.projectId !== null) {
+            throw new InvalidUpload('Folder belongs to a project, not Brand root')
+          }
+          targetProjectId = resolved.projectId
+          targetFolderId = resolved.folderId
+          clearingDraft = true
+        } else if (update.projectId !== undefined) {
+          await assertAssetOwner(tx, workspaceId, brandId, { projectId: update.projectId })
+          targetProjectId = update.projectId
+          if (update.folderId === null || targetProjectId !== (current.projectId ?? null)) {
+            targetFolderId = null
+          }
+          clearingDraft = true
+        } else if (update.folderId === null) {
+          targetFolderId = null
         }
-        if (Object.keys(mergePatch).length > 0) {
-          const [merged] = await db
-            .update(assets)
-            .set(mergePatch)
-            .where(
-              and(eq(assets.id, existingInTarget.id), eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId)),
-            )
-            .returning(summary)
-          return merged ? toSummary(merged) : existingInTarget
+
+        const scopeChanged =
+          clearingDraft &&
+          (targetProjectId !== (current.projectId ?? null) || Boolean(current.designId) || Boolean(current.boardId))
+
+        if (scopeChanged) {
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`asset-move:${brandId}:${current.sha256}`}))`)
+          const targetOwner = normalizeOwner({ projectId: targetProjectId, folderId: targetFolderId })
+          const existingInTarget = await findAsset(tx, workspaceId, brandId, {
+            sha256: current.sha256,
+            owner: targetOwner,
+          })
+          if (existingInTarget && existingInTarget.id !== current.id) {
+            const mergePatch: Partial<typeof assets.$inferInsert> = {
+              ...(update.name === undefined ? {} : { name: update.name }),
+              ...(update.tags === undefined ? {} : { tags: update.tags }),
+              ...(update.folderId === undefined ? {} : { folderId: targetFolderId }),
+            }
+            if (Object.keys(mergePatch).length > 0) {
+              const [merged] = await tx
+                .update(assets)
+                .set(mergePatch)
+                .where(
+                  and(
+                    eq(assets.id, existingInTarget.id),
+                    eq(assets.workspaceId, workspaceId),
+                    eq(assets.brandId, brandId),
+                  ),
+                )
+                .returning(assetSummaryColumns)
+              return merged ? toAssetSummary(merged) : existingInTarget
+            }
+            return existingInTarget
+          }
+          patch.projectId = targetProjectId
+          patch.designId = null
+          patch.boardId = null
         }
-        return existingInTarget
+
+        patch.folderId = targetFolderId
       }
-      patch.projectId = targetProjectId
-      patch.designId = null
-      patch.boardId = null
-    }
 
-    patch.folderId = targetFolderId
+      const [row] = await tx
+        .update(assets)
+        .set(patch)
+        .where(
+          and(
+            eq(assets.id, id),
+            eq(assets.workspaceId, workspaceId),
+            eq(assets.brandId, brandId),
+            isNull(assets.deletedAt),
+          ),
+        )
+        .returning(assetSummaryColumns)
+      return row ? toAssetSummary(row) : null
+    })
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new InvalidUpload('An asset with these bytes already exists in that scope')
+    throw err
   }
-
-  const [row] = await db
-    .update(assets)
-    .set(patch)
-    .where(and(eq(assets.id, id), eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId)))
-    .returning(summary)
-  return row ? toSummary(row) : null
 }
 
 /** The asset with `tags` joining its own, kept once each and at most `MAX_ASSET_TAGS`; as it is when they add none. */
@@ -297,40 +245,16 @@ export async function withTags(
 
 /**
  * The key of the asset's thumbnail, made from the original and stored first if it isn't yet.
+ * Media assets (video/audio) render a placeholder tile directly without downloading the original.
  */
 export async function ensureThumbnail(storage: Storage, workspaceId: string, asset: AssetSummary): Promise<string> {
   const key = assetThumbnailKey(workspaceId, asset.sha256)
   if (await storage.exists(key)) return key
-  const original = await storage.get(originalKey(workspaceId, asset.sha256))
+  const original = isMediaAsset(asset) ? new Uint8Array(0) : await storage.get(originalKey(workspaceId, asset.sha256))
   if (!original) throw new Error(`the original of asset ${asset.id} is missing from storage`)
   const thumbnail = await makeThumbnail(original, asset.contentType)
   await storage.put(key, thumbnail.bytes, thumbnail.contentType)
   return key
-}
-
-export async function findAsset(
-  db: Db,
-  workspaceId: string,
-  brandId: string,
-  by: { id: string } | { sha256: string; owner?: AssetOwner | undefined },
-): Promise<AssetSummary | null> {
-  const where =
-    'id' in by
-      ? and(eq(assets.id, by.id), eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId))
-      : and(
-          eq(assets.sha256, by.sha256),
-          eq(assets.workspaceId, workspaceId),
-          eq(assets.brandId, brandId),
-          ownerCondition(normalizeOwner(by.owner)),
-        )
-  // Found by its bytes in the target scope, a previously deleted asset is restored.
-  if ('sha256' in by)
-    await db
-      .update(assets)
-      .set({ deletedAt: null })
-      .where(and(where, sql`${assets.deletedAt} IS NOT NULL`))
-  const [row] = await db.select(summary).from(assets).where(where)
-  return row ? toSummary(row) : null
 }
 
 /**
@@ -398,6 +322,9 @@ export async function startUpload(
     boardId: upload.boardId,
     folderId: upload.folderId,
   })
+  if (upload.posterAssetId) {
+    await assertPosterAsset(db, workspaceId, brandId, upload.posterAssetId, (m) => new InvalidUpload(m))
+  }
   const existing = await findAsset(db, workspaceId, brandId, { sha256: upload.sha256, owner })
   if (existing) {
     if (owner.folderId && !existing.folderId) {
@@ -409,6 +336,7 @@ export async function startUpload(
   const key = originalKey(workspaceId, upload.sha256)
   if (await storage.exists(key)) {
     const mediaMeta: MediaUploadMeta = {
+      contentType: upload.contentType,
       width: upload.width,
       height: upload.height,
       durationMs: upload.durationMs,
@@ -434,17 +362,12 @@ export async function startUpload(
       if (!(e instanceof InvalidUpload)) throw e
     }
   }
+  rememberUploadHint(workspaceId, upload.sha256, upload.contentType)
   const { url, expiresAt } = await signedUpload(storage, key, {
     contentType: upload.contentType,
     size: upload.byteSize,
   })
   return { asset: null, upload: { url, headers: { 'content-type': upload.contentType }, expiresAt } }
-}
-
-/** One search word matches an asset whose name has it anywhere, or which has a tag that starts with it. */
-function matches(word: string): SQL {
-  const lower = word.toLowerCase()
-  return sql`(${assets.name} ILIKE ${`%${literal(word)}%`} OR EXISTS (SELECT 1 FROM unnest(${assets.tags}) AS tag WHERE tag LIKE ${`${literal(lower)}%`}))`
 }
 
 /** Records the original into `owner`, reading bytes once from `stored` or storage. */
@@ -460,6 +383,9 @@ async function recordOnce(
   initialTags?: readonly string[],
   mediaMeta?: MediaUploadMeta,
 ): Promise<AssetSummary> {
+  if (mediaMeta?.posterAssetId) {
+    await assertPosterAsset(db, workspaceId, brandId, mediaMeta.posterAssetId, (m) => new InvalidUpload(m))
+  }
   const existing = await findAsset(db, workspaceId, brandId, { sha256, owner })
   if (existing) {
     if (owner.folderId && !existing.folderId) {
@@ -471,24 +397,34 @@ async function recordOnce(
   const bytes = stored ?? (await storage.get(key))
   if (!bytes) throw new InvalidUpload('Nothing was uploaded for that SHA-256')
   const refuse = await checkUpload(storage, key, bytes, sha256, InvalidUpload)
+  const hint = mediaMeta?.contentType ?? getUploadHint(workspaceId, sha256)
   const image = readImageHeader(bytes)
-  const media = image ? null : readMediaHeader(bytes)
+  const media = image ? null : readMediaHeader(bytes, hint)
   const svg = image || media ? null : await readSvg(bytes, refuse)
   if (!image && !media && !svg) throw await refuse('The upload is not a supported image, SVG, video, or audio file')
+  const contentType = image?.contentType ?? media?.contentType ?? svg?.header.contentType
+  if (!contentType) throw await refuse('The upload could not be identified')
+  const maxBytes = maxBytesOf(contentType)
+  if (bytes.length > maxBytes) {
+    const label = maxBytes % (1024 * 1024) === 0 ? `${maxBytes / (1024 * 1024)} MB` : `${maxBytes / 1_000_000} MB`
+    throw await refuse(`This upload is too big: at most ${label}`)
+  }
   if (image && !imageFits(image))
     throw await refuse('This image is too big: at most 16,384 pixels a side and 100 megapixels')
-  const contentType = image?.contentType ?? media?.contentType ?? svg?.header.contentType
   const mediaKind = media?.mediaKind ?? 'image'
   const prior =
-    media && (media.durationMs === null || media.width === 0 || media.height === 0)
-      ? await storedMediaMeta(db, workspaceId, sha256)
+    media &&
+    (media.durationMs === null ||
+      media.width === 0 ||
+      media.height === 0 ||
+      (mediaKind === 'video' && !mediaMeta?.posterAssetId))
+      ? await storedMediaMeta(db, workspaceId, brandId, sha256)
       : null
   const width = image?.width ?? svg?.header.width ?? (media ? media.width || mediaMeta?.width || prior?.width || 0 : 0)
   const height =
     image?.height ?? svg?.header.height ?? (media ? media.height || mediaMeta?.height || prior?.height || 0 : 0)
   const durationMs = media ? (media.durationMs ?? mediaMeta?.durationMs ?? prior?.durationMs ?? null) : null
   const posterAssetId = mediaKind === 'video' ? (mediaMeta?.posterAssetId ?? prior?.posterAssetId ?? null) : null
-  if (!contentType) throw await refuse('The upload could not be identified')
   const thumbnail = assetThumbnailKey(workspaceId, sha256)
   if (!(await storage.exists(thumbnail))) {
     let made: Thumbnail
@@ -535,4 +471,29 @@ async function readSvg(bytes: Uint8Array, refuse: (message: string) => Promise<I
     logError('svg-asset-failed', error)
     throw await refuse('This SVG file could not be drawn')
   }
+}
+
+function rememberUploadHint(workspaceId: string, sha256: string, contentType: AssetType): void {
+  const now = Date.now()
+  if (uploadHints.size >= MAX_UPLOAD_HINTS) {
+    for (const [k, entry] of uploadHints) {
+      if (entry.expiresAt <= now) uploadHints.delete(k)
+    }
+    if (uploadHints.size >= MAX_UPLOAD_HINTS) {
+      const oldest = uploadHints.keys().next().value
+      if (oldest) uploadHints.delete(oldest)
+    }
+  }
+  uploadHints.set(`${workspaceId}/${sha256}`, { contentType, expiresAt: now + UPLOAD_HINT_TTL_MS })
+}
+
+function getUploadHint(workspaceId: string, sha256: string): AssetType | undefined {
+  const key = `${workspaceId}/${sha256}`
+  const entry = uploadHints.get(key)
+  if (!entry) return undefined
+  if (entry.expiresAt <= Date.now()) {
+    uploadHints.delete(key)
+    return undefined
+  }
+  return entry.contentType
 }

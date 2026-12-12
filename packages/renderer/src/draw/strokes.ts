@@ -59,49 +59,59 @@ export function strokePath(
     for (const stroke of props.strokes) {
       const paint = paintFor(ck, stroke.paint, props, resources)
       if (!paint) continue
-      paint.setStyle(ck.PaintStyle.Stroke)
-      paint.setStrokeCap(
-        { butt: ck.StrokeCap.Butt, round: ck.StrokeCap.Round, square: ck.StrokeCap.Square }[stroke.cap],
-      )
-      paint.setStrokeJoin(
-        { miter: ck.StrokeJoin.Miter, round: ck.StrokeJoin.Round, bevel: ck.StrokeJoin.Bevel }[stroke.join],
-      )
-      paint.setStrokeMiter(stroke.miterLimit)
-      if (stroke.dashes.length > 0) {
-        // Skia needs dash and gap pairs; an odd list repeats, as in SVG.
-        const dash = ck.PathEffect.MakeDash(
-          stroke.dashes.length % 2 === 0 ? [...stroke.dashes] : [...stroke.dashes, ...stroke.dashes],
-          stroke.dashOffset,
+      try {
+        paint.setStyle(ck.PaintStyle.Stroke)
+        paint.setStrokeCap(
+          { butt: ck.StrokeCap.Butt, round: ck.StrokeCap.Round, square: ck.StrokeCap.Square }[stroke.cap],
         )
-        paint.setPathEffect(dash)
-        dash.delete()
-      }
-      canvas.save()
-      if (line) {
-        paint.setStrokeWidth(stroke.width)
-        drawLine(ck, canvas, props, line, stroke, paint, strokeTrim)
-        canvas.restore()
-        paint.delete()
-        continue
-      }
-      if (stroke.align === 'center') {
-        paint.setStrokeWidth(stroke.width)
-      } else {
-        // Half of a doubled stroke falls on each side of the outline; the clip keeps the wanted half.
-        paint.setStrokeWidth(stroke.width * 2)
-        if (stroke.align === 'inside') canvas.clipPath(path, ck.ClipOp.Intersect, true)
-        else {
-          if (!outside) {
-            const everywhere = new ck.PathBuilder().addRect(EVERYWHERE).detachAndDelete()
-            outside = ck.Path.MakeFromOp(everywhere, path, ck.PathOp.Difference)
-            everywhere.delete()
+        paint.setStrokeJoin(
+          { miter: ck.StrokeJoin.Miter, round: ck.StrokeJoin.Round, bevel: ck.StrokeJoin.Bevel }[stroke.join],
+        )
+        paint.setStrokeMiter(stroke.miterLimit)
+        if (stroke.dashes.length > 0) {
+          // Skia needs dash and gap pairs; an odd list repeats, as in SVG.
+          const dash = ck.PathEffect.MakeDash(
+            stroke.dashes.length % 2 === 0 ? [...stroke.dashes] : [...stroke.dashes, ...stroke.dashes],
+            stroke.dashOffset,
+          )
+          try {
+            paint.setPathEffect(dash)
+          } finally {
+            dash.delete()
           }
-          if (outside) canvas.clipPath(outside, ck.ClipOp.Intersect, true)
         }
+        canvas.save()
+        try {
+          if (line) {
+            paint.setStrokeWidth(stroke.width)
+            drawLine(ck, canvas, props, line, stroke, paint, strokeTrim)
+            continue
+          }
+          if (stroke.align === 'center') {
+            paint.setStrokeWidth(stroke.width)
+          } else {
+            // Half of a doubled stroke falls on each side of the outline; the clip keeps the wanted half.
+            paint.setStrokeWidth(stroke.width * 2)
+            if (stroke.align === 'inside') canvas.clipPath(path, ck.ClipOp.Intersect, true)
+            else {
+              if (!outside) {
+                const everywhere = new ck.PathBuilder().addRect(EVERYWHERE).detachAndDelete()
+                try {
+                  outside = ck.Path.MakeFromOp(everywhere, path, ck.PathOp.Difference)
+                } finally {
+                  everywhere.delete()
+                }
+              }
+              if (outside) canvas.clipPath(outside, ck.ClipOp.Intersect, true)
+            }
+          }
+          canvas.drawPath(activePath, paint)
+        } finally {
+          canvas.restore()
+        }
+      } finally {
+        paint.delete()
       }
-      canvas.drawPath(activePath, paint)
-      canvas.restore()
-      paint.delete()
     }
   } finally {
     outside?.delete()
@@ -169,20 +179,29 @@ function drawLine(
         .lineTo(tip, y)
         .lineTo(base, y + size / 2)
         .detachAndDelete()
-      canvas.drawPath(shaft, paint)
-      shaft.delete()
+      try {
+        canvas.drawPath(shaft, paint)
+      } finally {
+        shaft.delete()
+      }
       continue
     }
     const fill = paint.copy()
-    fill.setStyle(ck.PaintStyle.Fill)
-    if (kind === 'circle') canvas.drawCircle(tip, y, size / 2, fill)
-    else {
-      const head = new ck.PathBuilder()
-        .addPolygon([tip, y, base, y - size / 2, base, y + size / 2], true)
-        .detachAndDelete()
-      canvas.drawPath(head, fill)
-      head.delete()
+    try {
+      fill.setStyle(ck.PaintStyle.Fill)
+      if (kind === 'circle') canvas.drawCircle(tip, y, size / 2, fill)
+      else {
+        const head = new ck.PathBuilder()
+          .addPolygon([tip, y, base, y - size / 2, base, y + size / 2], true)
+          .detachAndDelete()
+        try {
+          canvas.drawPath(head, fill)
+        } finally {
+          head.delete()
+        }
+      }
+    } finally {
+      fill.delete()
     }
-    fill.delete()
   }
 }

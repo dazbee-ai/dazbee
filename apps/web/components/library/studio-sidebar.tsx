@@ -135,7 +135,7 @@ export function StudioSidebar({
 
   const navItems = useMemo<NavItem[]>(() => {
     // Workspace-level screens (Brands, Welcome, workspace Settings) show only the rail's top
-    // mark/switcher and bottom usage/theme/account controls; brand pages show full nav.
+    // mark/switcher and bottom usage/account controls; brand pages show full nav.
     if (!brandId) return []
     const page = (key: string, label: string, icon: NavigationMark, path?: string): NavItem => ({
       key,

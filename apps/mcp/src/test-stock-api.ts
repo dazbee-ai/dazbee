@@ -78,6 +78,7 @@ export function testStock(now: () => number): TestStock {
       projectId: null,
       designId: null,
       boardId: null,
+      folderId: null,
       sha256: 'd'.repeat(64),
       contentType: 'image/jpeg',
       mediaKind: 'image',

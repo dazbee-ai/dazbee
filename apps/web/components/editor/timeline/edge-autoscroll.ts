@@ -1,9 +1,6 @@
 // Smooth requestAnimationFrame drag coalescing and edge auto-scroll primitives for timeline bars.
 import { MAX_TIMELINE_DURATION } from '@dazbee/schema'
 
-const EDGE_ZONE_PX = 44
-const MAX_PX_PER_FRAME = 10
-
 export interface EdgeAutoScroll {
   update: (clientX: number) => void
   stop: () => void
@@ -14,6 +11,9 @@ export interface RafCoalescer {
   flush: () => void
   cancel: () => void
 }
+
+const EDGE_ZONE_PX = 44
+const MAX_PX_PER_FRAME = 10
 
 /**
  * Coalesces high-frequency pointermove callbacks (120–1000Hz) to at most one update per display
@@ -79,8 +79,12 @@ export function createEdgeAutoScroll(scroller: HTMLElement | null, onStep: () =>
     if (maxScroll <= 0) return
     const prev = scroller.scrollLeft
     scroller.scrollLeft = Math.max(0, Math.min(maxScroll, prev + velocity))
-    if (scroller.scrollLeft !== prev) onStep()
-    if (velocity !== 0) rafId = requestAnimationFrame(tick)
+    if (scroller.scrollLeft !== prev) {
+      onStep()
+      if (velocity !== 0) rafId = requestAnimationFrame(tick)
+    } else {
+      velocity = 0
+    }
   }
 
   return {

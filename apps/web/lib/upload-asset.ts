@@ -26,6 +26,8 @@ interface ProbedMedia {
   durationMs?: number
 }
 
+const PROBE_TIMEOUT_MS = 4000
+
 /** Probes duration and video dimensions locally in the browser without blocking the upload. */
 async function probeLocalMedia(file: File): Promise<ProbedMedia> {
   if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') return {}
@@ -33,27 +35,38 @@ async function probeLocalMedia(file: File): Promise<ProbedMedia> {
   const isAudio = file.type.startsWith('audio/') || /\.(mp3|wav|aac|m4a|ogg)$/i.test(file.name)
   if (!isVideo && !isAudio) return {}
   const url = URL.createObjectURL(file)
+  const el = document.createElement(isVideo ? 'video' : 'audio')
   try {
     return await new Promise<ProbedMedia>((resolve) => {
-      const el = document.createElement(isVideo ? 'video' : 'audio')
+      let settled = false
+      const timer = setTimeout(() => done({}), PROBE_TIMEOUT_MS)
+      function done(result: ProbedMedia) {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        el.onloadedmetadata = null
+        el.onerror = null
+        resolve(result)
+      }
       el.preload = 'metadata'
-      const finish = () => {
+      el.onloadedmetadata = () => {
         const durationMs = Number.isFinite(el.duration) && el.duration > 0 ? Math.round(el.duration * 1000) : undefined
         const width =
           isVideo && (el as HTMLVideoElement).videoWidth > 0 ? (el as HTMLVideoElement).videoWidth : undefined
         const height =
           isVideo && (el as HTMLVideoElement).videoHeight > 0 ? (el as HTMLVideoElement).videoHeight : undefined
-        resolve({
+        done({
           ...(durationMs !== undefined ? { durationMs } : {}),
           ...(width !== undefined ? { width } : {}),
           ...(height !== undefined ? { height } : {}),
         })
       }
-      el.onloadedmetadata = finish
-      el.onerror = () => resolve({})
+      el.onerror = () => done({})
       el.src = url
     })
   } finally {
+    el.removeAttribute('src')
+    el.load()
     URL.revokeObjectURL(url)
   }
 }

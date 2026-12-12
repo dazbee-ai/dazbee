@@ -191,24 +191,21 @@ export function EditorShell({
       reported.current = key
       report.current?.(insets)
     }
-    remeasure.current = measure
     const watch = new ResizeObserver(measure)
     const observeAll = () => {
       watch.disconnect()
       for (const el of [stage.current, endIsland.current, dock.current, ...cornerPieces()]) if (el) watch.observe(el)
     }
-    observeAll()
-    const mutations = new MutationObserver(() => {
+    remeasure.current = () => {
       observeAll()
       measure()
-    })
-    if (stage.current) mutations.observe(stage.current, { childList: true, subtree: true })
+    }
+    observeAll()
     measure()
     return () => {
-      mutations.disconnect()
       watch.disconnect()
     }
-  }, [rtl, timelineOpen])
+  }, [rtl, timelineOpen, drawerHeight])
 
   const dockedHeader = (
     <div className="flex h-11 items-center gap-1 pe-1">

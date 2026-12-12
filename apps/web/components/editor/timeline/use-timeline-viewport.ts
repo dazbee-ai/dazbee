@@ -53,10 +53,13 @@ export function useTimelineViewport({
   const [scrollEdges, setScrollEdges] = useState<ScrollEdges>({ left: false, right: false })
   const [panning, setPanning] = useState(false)
   const pendingAnchorRef = useRef<{ anchorSec: number; anchorOffsetPx: number } | null>(null)
+  const activeDragCleanup = useRef<(() => void) | null>(null)
   const pxPerSecRef = useRef(pxPerSec)
   pxPerSecRef.current = pxPerSec
   const durationRef = useRef(duration)
   durationRef.current = duration
+
+  useEffect(() => () => activeDragCleanup.current?.(), [])
 
   const activeScroller = useCallback(
     () => hScrollerRef.current ?? rulerScrollerRef.current,
@@ -197,6 +200,7 @@ export function useTimelineViewport({
       const maxScroll = Math.max(0, scroller.scrollWidth - scroller.clientWidth)
       if (maxScroll <= 0) return
       event.preventDefault()
+      activeDragCleanup.current?.()
       const target = event.currentTarget
       target.setPointerCapture(event.pointerId)
       const originX = event.clientX
@@ -209,11 +213,13 @@ export function useTimelineViewport({
         setHorizontalScroll(next)
       }
       const onUp = () => {
+        activeDragCleanup.current = null
         setPanning(false)
         target.removeEventListener('pointermove', onMove)
         target.removeEventListener('pointerup', onUp)
         target.removeEventListener('pointercancel', onUp)
       }
+      activeDragCleanup.current = onUp
       target.addEventListener('pointermove', onMove)
       target.addEventListener('pointerup', onUp)
       target.addEventListener('pointercancel', onUp)
@@ -231,6 +237,7 @@ export function useTimelineViewport({
       if (event.target instanceof Element && event.target.closest(SCRUB_BLOCK_SELECTOR)) return
       const lanes = lanesRef.current
       if (!lanes) return
+      activeDragCleanup.current?.()
       const target = event.currentTarget
       target.setPointerCapture(event.pointerId)
 
@@ -244,11 +251,13 @@ export function useTimelineViewport({
       seekAt(event.clientX)
       const onMove = (ev: PointerEvent) => seekAt(ev.clientX)
       const onUp = () => {
+        activeDragCleanup.current = null
         editor.playback.endScrub()
         target.removeEventListener('pointermove', onMove)
         target.removeEventListener('pointerup', onUp)
         target.removeEventListener('pointercancel', onUp)
       }
+      activeDragCleanup.current = onUp
       target.addEventListener('pointermove', onMove)
       target.addEventListener('pointerup', onUp)
       target.addEventListener('pointercancel', onUp)

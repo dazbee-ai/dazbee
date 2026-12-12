@@ -1,3 +1,16 @@
+/* Base defaults for shared studio tokens so buttons and highlights work outside .studio-workspace too. */
+:root {
+  --studio-cobalt: #3355ff;
+  --studio-action: var(--accent-solid);
+  --studio-action-text: var(--on-accent);
+  --studio-action-edge: var(--accent-deep);
+  --studio-highlight: var(--accent-text);
+  --studio-shadow: #000;
+}
+:root[data-theme='light'] {
+  --studio-highlight: var(--studio-cobalt);
+  --studio-shadow: transparent;
+}
 /* Apply the studio palette to the workspace and its portalled controls. */
 :root:has(.studio-workspace) {
   --bg: #0d0d0f;
@@ -69,16 +82,14 @@
   --shadow: 0 0 transparent;
   --studio-overlay-shadow: none;
 }
-:root[data-theme='light']:has(.studio-workspace) .studio-primary {
-  box-shadow: none;
-  translate: none;
-}
 :root[data-theme='light'] .brand-poster:is(:hover, :focus-visible) {
   box-shadow: none;
 }
-:is(h1, h2).font-display {
-  font-weight: 760;
-  letter-spacing: -0.035em;
+@layer base {
+  :is(h1, h2).font-display {
+    font-weight: 760;
+    letter-spacing: -0.035em;
+  }
 }
 .studio-hero-bg {
   background-color: var(--bg);
@@ -98,8 +109,8 @@
 :root:has(.studio-workspace) .studio-primary,
 :root .studio-primary.studio-tonal {
   --edge: var(--studio-action-edge);
-  color: var(--studio-action-text, var(--accent-text));
-  background: var(--studio-action, var(--accent-soft));
+  color: var(--studio-action-text, var(--on-accent));
+  background: var(--studio-action, var(--accent-solid));
 }
 .studio-current {
   color: var(--accent-text);
@@ -111,6 +122,11 @@
 :root:has(.studio-workspace) .studio-primary:active:not(:disabled) {
   translate: 0 3px;
   box-shadow: 0 0 0 var(--edge, var(--studio-edge));
+}
+:root[data-theme='light']:has(.studio-workspace) .studio-primary,
+:root[data-theme='light']:has(.studio-workspace) .studio-primary:active:not(:disabled) {
+  box-shadow: none;
+  translate: none;
 }
 /* Radix portals and hand-positioned panels share the same surface.
    Leave each panel's own width and scrolling rules intact. */

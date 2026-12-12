@@ -4,7 +4,6 @@ import { z } from 'zod'
 import {
   DEFAULT_TIMELINE_FPS,
   type Design,
-  type Frame,
   frameIdOf,
   type FrameTimeline,
   hasLayerMotion,
@@ -20,6 +19,7 @@ import {
 
 import { copiesOf } from '../links.ts'
 import { sameValue } from '../same-value.ts'
+import type { StoreWrite } from '../store.ts'
 import { lockProblem, missingLayer } from './checks.ts'
 import { defineCommand, strict } from './define.ts'
 import { compactMotion, scaleMotion } from './motion-scale.ts'
@@ -46,12 +46,22 @@ export const nodeSetMotion = defineCommand({
       .nullable()
       .describe('The motion settings to apply, or null to clear all animation from the layers.'),
   }),
-  check: ({ design }, { ids, motion }) => {
+  check: ({ w, design }, { ids, motion }) => {
     const missing = missingLayer(design, ids)
     if (missing) return missing
     const locked = lockedStyleLayer(design, ids)
     if (locked) return locked
-    if (motion) return trimRangeProblem(motion.trimStart, motion.trimEnd)
+    if (motion) {
+      if (new Set(motion.clips.map((c) => c.id)).size !== motion.clips.length) {
+        return 'motion clip ids must be unique on a layer'
+      }
+      for (const id of ids) {
+        const fid = frameIdOf(design, id)
+        const frameDur = liveFrameDuration(w, fid)
+        const rangeErr = trimRangeProblem(motion.trimStart, motion.trimEnd, frameDur)
+        if (rangeErr) return rangeErr
+      }
+    }
     return undefined
   },
   apply: ({ w, design }, { ids, motion }) => {
@@ -59,10 +69,10 @@ export const nodeSetMotion = defineCommand({
     const shrinkCandidates = new Set<string>()
     for (const id of ids) {
       const fid = frameIdOf(design, id)
-      const frameDur = resolveFrameTimeline(fid ? design.frames[fid]?.timeline : undefined).duration
+      const frameDur = liveFrameDuration(w, fid)
       const expanded = motion ? expandMotionSpans(motion, frameDur) : null
       const next = expanded && hasLayerMotion(expanded) ? compactMotion(expanded) : undefined
-      const prev = design.nodes[id]?.props.motion
+      const prev = w.prop(id, 'motion') as LayerMotion | undefined
       if (!sameValue(prev, next)) {
         if (next === undefined) w.unsetProp(id, 'motion')
         else w.setProp(id, 'motion', next)
@@ -97,23 +107,23 @@ export const nodeUpsertClip = defineCommand({
     id: NodeId.describe('The layer to add or update the motion clip on.'),
     clip: strict(MotionClip).describe('The motion clip to insert or replace by its id.'),
   }),
-  check: ({ design }, { id, clip }) => {
+  check: ({ w, design }, { id, clip }) => {
     const node = design.nodes[id]
     if (!node) return missingLayer(design, [id])
     const locked = lockProblem(id, node, 'style')
     if (locked) return locked
-    const clips = node.props.motion?.clips ?? []
+    const clips = (w.prop(id, 'motion') as LayerMotion | undefined)?.clips ?? []
     const exists = clips.some((c) => c.id === clip.id)
     if (!exists && clips.length >= MAX_LAYER_CLIPS) return `layer "${id}" already has ${MAX_LAYER_CLIPS} motion clips`
     return undefined
   },
   apply: ({ w, design }, { id, clip }) => {
-    const prev = (w.prop(id, 'motion') as LayerMotion | undefined) ?? design.nodes[id]?.props.motion
+    const prev = w.prop(id, 'motion') as LayerMotion | undefined
     const clips = prev?.clips ?? []
     const index = clips.findIndex((c) => c.id === clip.id)
     const nextClips = index >= 0 ? clips.map((c, i) => (i === index ? clip : c)) : [...clips, clip]
     const fid = frameIdOf(design, id)
-    const frameDur = resolveFrameTimeline(fid ? design.frames[fid]?.timeline : undefined).duration
+    const frameDur = liveFrameDuration(w, fid)
     const next = compactMotion(expandMotionSpans({ ...prev, clips: nextClips }, frameDur, clip.id))
     if (!sameValue(prev, next)) w.setProp(id, 'motion', next)
     ensureFrameDuration(w, design, id, requiredFrameDurationOf(next))
@@ -131,17 +141,17 @@ export const nodeDeleteClip = defineCommand({
     id: NodeId.describe('The layer holding the motion clip.'),
     clipId: z.string().min(1).max(64).describe('The id of the motion clip to remove.'),
   }),
-  check: ({ design }, { id, clipId }) => {
+  check: ({ w, design }, { id, clipId }) => {
     const node = design.nodes[id]
     if (!node) return missingLayer(design, [id])
     const locked = lockProblem(id, node, 'style')
     if (locked) return locked
-    const clips = node.props.motion?.clips ?? []
+    const clips = (w.prop(id, 'motion') as LayerMotion | undefined)?.clips ?? []
     if (!clips.some((c) => c.id === clipId)) return `layer "${id}" has no motion clip "${clipId}"`
     return undefined
   },
-  apply: ({ w, design }, { id, clipId }) => {
-    const prev = (w.prop(id, 'motion') as LayerMotion | undefined) ?? design.nodes[id]?.props.motion
+  apply: ({ w }, { id, clipId }) => {
+    const prev = w.prop(id, 'motion') as LayerMotion | undefined
     if (!prev) return
     const next = compactMotion({ ...prev, clips: prev.clips.filter((c) => c.id !== clipId) })
     if (!hasLayerMotion(next)) w.unsetProp(id, 'motion')
@@ -160,12 +170,12 @@ export const nodeReorderClips = defineCommand({
     id: NodeId.describe('The layer whose motion clips to reorder.'),
     clipIds: z.string().min(1).max(64).array().min(1).describe('All clip ids on the layer, in their new order.'),
   }),
-  check: ({ design }, { id, clipIds }) => {
+  check: ({ w, design }, { id, clipIds }) => {
     const node = design.nodes[id]
     if (!node) return missingLayer(design, [id])
     const locked = lockProblem(id, node, 'style')
     if (locked) return locked
-    const clips = node.props.motion?.clips ?? []
+    const clips = (w.prop(id, 'motion') as LayerMotion | undefined)?.clips ?? []
     if (clips.length !== clipIds.length) return `clipIds must list all ${clips.length} clips on layer "${id}"`
     const existing = new Set(clips.map((c) => c.id))
     const seen = new Set<string>()
@@ -175,8 +185,8 @@ export const nodeReorderClips = defineCommand({
     }
     return undefined
   },
-  apply: ({ w, design }, { id, clipIds }) => {
-    const prev = (w.prop(id, 'motion') as LayerMotion | undefined) ?? design.nodes[id]?.props.motion
+  apply: ({ w }, { id, clipIds }) => {
+    const prev = w.prop(id, 'motion') as LayerMotion | undefined
     if (!prev) return
     const byId = new Map(prev.clips.map((c) => [c.id, c]))
     const ordered = clipIds.map((cid) => byId.get(cid) as MotionClip)
@@ -224,29 +234,38 @@ export const nodeSetTrim = defineCommand({
         'Optional new source out-point (seconds) for the layer’s topmost visible video fill, or null to clear.',
       ),
   }),
-  check: ({ design }, { id, trimStart, trimEnd, sourceStart, sourceEnd }) => {
+  check: ({ w, design }, { id, trimStart, trimEnd, sourceStart, sourceEnd }) => {
     const node = design.nodes[id]
     if (!node) return missingLayer(design, [id])
     const locked = lockProblem(id, node, 'style')
     if (locked) return locked
-    const prev = node.props.motion
+    const prev = w.prop(id, 'motion') as LayerMotion | undefined
     const nextStart = trimStart === undefined ? prev?.trimStart : (trimStart ?? undefined)
     const nextEnd = trimEnd === undefined ? prev?.trimEnd : (trimEnd ?? undefined)
-    const rangeErr = trimRangeProblem(nextStart, nextEnd)
+    const frameDur = liveFrameDuration(w, frameIdOf(design, id))
+    const rangeErr = trimRangeProblem(nextStart, nextEnd, frameDur)
     if (rangeErr) return rangeErr
-    if (sourceStart !== undefined && sourceEnd !== undefined && sourceEnd !== null && sourceEnd <= sourceStart)
-      return 'video sourceEnd must be greater than sourceStart'
+    if (sourceStart !== undefined || sourceEnd !== undefined) {
+      const fills = 'fills' in node.props ? ((w.prop(id, 'fills') as Paint[] | undefined) ?? []) : []
+      const video = fills.findLast((f) => f.type === 'video' && f.visible !== false)
+      const effectiveStart = sourceStart ?? (video?.type === 'video' ? video.sourceStart : 0)
+      const effectiveEnd =
+        sourceEnd === undefined ? (video?.type === 'video' ? video.sourceEnd : undefined) : (sourceEnd ?? undefined)
+      if (effectiveEnd !== undefined && effectiveEnd <= effectiveStart) {
+        return 'video sourceEnd must be greater than sourceStart'
+      }
+    }
     return undefined
   },
   apply: ({ w, design }, { id, trimStart, trimEnd, sourceStart, sourceEnd }) => {
     const node = design.nodes[id] as Layer
-    const prev = (w.prop(id, 'motion') as LayerMotion | undefined) ?? node.props.motion
+    const prev = w.prop(id, 'motion') as LayerMotion | undefined
     const rawStart = trimStart === undefined ? prev?.trimStart : (trimStart ?? undefined)
     // Snap near-zero trimStart (<= 5ms) cleanly back to frame start so layers never vanish at t=0.00.
     const nextStart = rawStart !== undefined && rawStart <= ZERO_TRIM_SNAP ? undefined : rawStart
     const nextEnd = trimEnd === undefined ? prev?.trimEnd : (trimEnd ?? undefined)
     const fid = frameIdOf(design, id)
-    const curFrameDur = resolveFrameTimeline(fid ? design.frames[fid]?.timeline : undefined).duration
+    const curFrameDur = liveFrameDuration(w, fid)
     const nextFrameDur =
       nextEnd !== undefined && nextEnd > curFrameDur ? Math.min(MAX_TIMELINE_DURATION, roundTime(nextEnd)) : curFrameDur
     const oldStart = prev?.trimStart ?? 0
@@ -278,7 +297,7 @@ export const nodeSetTrim = defineCommand({
     if (nextFrameDur > curFrameDur + 1e-6) ensureFrameDuration(w, design, id, nextFrameDur)
     else if (fid && nextEnd !== undefined) shrinkFrameDurationToContent(w, design, fid)
     if ((sourceStart !== undefined || sourceEnd !== undefined) && 'fills' in node.props) {
-      const fills = ((w.prop(id, 'fills') as Paint[] | undefined) ?? node.props.fills) as Paint[]
+      const fills = (w.prop(id, 'fills') as Paint[] | undefined) ?? []
       const videoIndex = fills.findLastIndex((f) => f.type === 'video' && f.visible !== false)
       if (videoIndex >= 0) {
         const video = fills[videoIndex]
@@ -319,19 +338,20 @@ export const nodeCopyMotionToLinked = defineCommand({
   apply: ({ w, design }, { ids }): string[] => {
     const updated: string[] = []
     for (const id of new Set(ids)) {
-      const src = design.nodes[id] as Layer
       const srcFrameId = frameIdOf(design, id)
       const srcFrame = srcFrameId ? design.frames[srcFrameId] : undefined
       if (!srcFrame) continue
+      const srcMotion = w.prop(id, 'motion') as LayerMotion | undefined
       for (const copyId of copiesOf(design, id)) {
         const copy = design.nodes[copyId]
         if (!copy || copy.lock?.style) continue
         const dstFrameId = frameIdOf(design, copyId)
         const dstFrame = dstFrameId ? design.frames[dstFrameId] : undefined
         if (!dstFrame) continue
-        const scaled = scaleMotion(src.props.motion, srcFrame, dstFrame)
+        const scaled = scaleMotion(srcMotion, srcFrame, dstFrame)
         const next = scaled && hasLayerMotion(scaled) ? scaled : undefined
-        if (!sameValue(copy.props.motion, next)) {
+        const prevCopy = w.prop(copyId, 'motion') as LayerMotion | undefined
+        if (!sameValue(prevCopy, next)) {
           if (next === undefined) w.unsetProp(copyId, 'motion')
           else w.setProp(copyId, 'motion', next)
         }
@@ -352,7 +372,22 @@ function lockedStyleLayer(design: Design, ids: readonly string[]): string | unde
   return undefined
 }
 
-function trimRangeProblem(trimStart: number | undefined, trimEnd: number | undefined): string | undefined {
+function liveFrameDuration(w: Pick<StoreWrite, 'field'>, frameId: string | undefined): number {
+  const timeline = frameId ? (w.field('frame', frameId, 'timeline') as FrameTimeline | undefined) : undefined
+  return resolveFrameTimeline(timeline).duration
+}
+
+function trimRangeProblem(
+  trimStart: number | undefined,
+  trimEnd: number | undefined,
+  frameDuration: number,
+): string | undefined {
+  if (trimEnd !== undefined && trimStart === undefined && trimEnd < MIN_TRIM_SPAN - 1e-9) {
+    return `trimEnd (${trimEnd}) must be at least ${MIN_TRIM_SPAN}s`
+  }
+  if (trimStart !== undefined && trimEnd === undefined && frameDuration - trimStart < MIN_TRIM_SPAN - 1e-9) {
+    return `trimStart (${trimStart}) must leave at least ${MIN_TRIM_SPAN}s before frame end (${frameDuration}s)`
+  }
   if (trimStart !== undefined && trimEnd !== undefined && trimEnd - trimStart < MIN_TRIM_SPAN - 1e-9) {
     return `trimEnd (${trimEnd}) must be at least ${MIN_TRIM_SPAN}s after trimStart (${trimStart})`
   }
@@ -361,15 +396,14 @@ function trimRangeProblem(trimStart: number | undefined, trimEnd: number | undef
 
 /** Auto-expands the owning frame's timeline duration in the same undo step when motion exceeds it. */
 function ensureFrameDuration(
-  w: { set(part: 'frame', id: string, key: string, value: unknown): void },
+  w: Pick<StoreWrite, 'field' | 'set'>,
   design: Design,
   nodeId: string,
   requiredEnd: number,
 ): void {
   const fid = frameIdOf(design, nodeId)
-  const frame: Frame | undefined = fid ? design.frames[fid] : undefined
-  if (!fid || !frame) return
-  const prev = frame.timeline
+  if (!fid || !design.frames[fid]) return
+  const prev = w.field('frame', fid, 'timeline') as FrameTimeline | undefined
   const curDur = resolveFrameTimeline(prev).duration
   const target = Math.min(MAX_TIMELINE_DURATION, roundTime(requiredEnd))
   if (target <= curDur + 1e-6) return

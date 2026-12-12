@@ -4,7 +4,7 @@
 // panel, and Replace/Fill/Logo pickers. Provides filesystem-style nested user folders, auto-folders
 // (Projects, Made with AI, Drafts), global search across folders, real media-type filters
 // (All | Images | Vectors | Videos | Audio), drag-and-drop uploads & moves, and inline panel navigation.
-import { type DragEvent, type ReactNode, useCallback, useMemo, useState } from 'react'
+import { type DragEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import type { AssetFolderSummary, AssetFolderTree, AssetSummary } from '@dazbee/schema'
 
@@ -30,17 +30,15 @@ import { FolderCardsGrid } from './asset-folder-cards.tsx'
 import { DeleteFolderDialog, FolderNameDialog, MoveFolderDialog } from './asset-folder-dialogs.tsx'
 import {
   type AssetLocation,
-  assetsUrlForLocation,
   breadcrumbsOf,
   canCreateSubfolder,
   canMoveFolderTo,
   canUploadAt,
   defaultLocationFor,
-  EMPTY_FOLDER_TREE,
+  descendantsOfFolder,
   type FolderDropTarget,
   parentLocationOf,
   subfoldersOf,
-  uploadOwnerForLocation,
   visibleProjectFolders,
 } from './asset-folders-model.ts'
 import { AssetCompactToolbar, AssetPageHeader, type AssetPageHeaderConfig } from './asset-page-header.tsx'
@@ -125,33 +123,45 @@ export function AssetBrowser({
   const location = controlledLocation ?? innerLocation
   const isPage = mode === 'page'
 
-  const [treeSnapshot, setTreeSnapshot] = useState<AssetFolderTree>(EMPTY_FOLDER_TREE)
-  const activeOwner = useMemo(
-    () => uploadOwnerForLocation(treeSnapshot, location, stableContext),
-    [treeSnapshot, location, stableContext],
-  )
-  const listUrl = useMemo(
-    () => assetsUrlForLocation(workspaceId, brandId, treeSnapshot, location, query),
-    [workspaceId, brandId, treeSnapshot, location, query],
-  )
+  const locationKey =
+    location.kind === 'folder'
+      ? `folder:${location.folderId}`
+      : location.kind === 'project-root'
+        ? `project:${location.projectId}`
+        : location.kind
+  const prevLocationKeyRef = useRef(locationKey)
+  useEffect(() => {
+    if (prevLocationKeyRef.current === locationKey) return
+    prevLocationKeyRef.current = locationKey
+    setActionError(null)
+    setQuery('')
+    setCategory('all')
+    setMadeWithAi(false)
+  }, [locationKey])
 
-  const { tree, fetched, loadFailed, uploads, refresh, upload, replaceAsset, removeFromList, dismissUpload } =
-    useAssetBrowserData({
-      workspaceId,
-      brandId,
-      context: stableContext,
-      source,
-      location,
-      listUrl,
-      query,
-      activeOwner,
-      changed,
-      mode,
-      rasterOnly,
-      onPick,
-    })
-
-  if (tree !== treeSnapshot) setTreeSnapshot(tree)
+  const {
+    tree,
+    activeOwner,
+    fetched,
+    loadFailed,
+    uploads,
+    refresh,
+    upload,
+    replaceAsset,
+    removeFromList,
+    dismissUpload,
+  } = useAssetBrowserData({
+    workspaceId,
+    brandId,
+    context: stableContext,
+    source,
+    location,
+    query,
+    changed,
+    mode,
+    rasterOnly,
+    onPick,
+  })
 
   const navigate = useCallback(
     (next: AssetLocation) => {
@@ -213,8 +223,10 @@ export function AssetBrowser({
   }
 
   const handleDeleteFolder = async (folderId: string) => {
-    const fallback =
-      location.kind === 'folder' && location.folderId === folderId ? parentLocationOf(tree, location) : null
+    const insideDeleted =
+      location.kind === 'folder' &&
+      (location.folderId === folderId || descendantsOfFolder(tree, folderId).has(location.folderId))
+    const fallback = insideDeleted ? parentLocationOf(tree, { kind: 'folder', folderId }) : null
     await deleteFolderRequest(workspaceId, brandId, folderId)
     if (fallback) navigate(fallback)
     refresh()
@@ -465,9 +477,9 @@ export function AssetBrowser({
             />
           </div>
 
-          {(dropping || uploads.length > 0) && allowUpload && (
+          {((dropping && allowUpload) || uploads.length > 0) && (
             <AssetUploadBox
-              dropping={dropping}
+              dropping={dropping && allowUpload}
               uploads={uploads}
               onDismissError={dismissUpload}
               floating={isPage ? 'page' : 'panel'}

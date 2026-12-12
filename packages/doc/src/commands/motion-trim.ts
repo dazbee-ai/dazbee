@@ -17,11 +17,11 @@ import type { StoreWrite } from '../store.ts'
 /** Shortest allowed layer active visibility span, in seconds. */
 export const MIN_TRIM_SPAN = 0.05
 
-/** Shortest retained audio clip duration when clamping a stranded audio clip inside a shortened frame. */
-const MIN_CLAMPED_AUDIO_DURATION = 0.1
-
 /** Threshold below which a near-zero `trimStart` snaps cleanly back to frame start (`0`). */
 export const ZERO_TRIM_SNAP = 0.005
+
+/** Shortest retained audio clip duration when clamping a stranded audio clip inside a shortened frame. */
+const MIN_CLAMPED_AUDIO_DURATION = 0.1
 
 export function roundTime(v: number): number {
   return Math.round(v * 1000) / 1000
@@ -57,6 +57,7 @@ export function expandMotionSpans(motion: LayerMotion, frameDur: number, editedC
   if (motion.path) {
     const ps = Math.max(0, Math.min(MAX_TIMELINE_DURATION, motion.path.start))
     const pe = Math.min(MAX_TIMELINE_DURATION, ps + motion.path.duration)
+    if (ps > 0 && ps < minClipStart) minClipStart = ps
     if (pe > maxEnd) maxEnd = pe
   }
   if (!Number.isFinite(minClipStart) && maxEnd <= 0) return motion
@@ -99,20 +100,6 @@ export function requiredFrameDurationOf(motion: LayerMotion): number {
     maxEnd = Math.max(maxEnd, Math.min(MAX_TIMELINE_DURATION, motion.path.start + motion.path.duration))
   }
   return Math.min(MAX_TIMELINE_DURATION, roundTime(maxEnd))
-}
-
-function clampClipToSpan(clip: MotionClip, effStart: number, effEnd: number): MotionClip {
-  const maxStart = Math.max(effStart, roundTime(effEnd - MIN_TRIM_SPAN))
-  const start = clampTime(clip.start, effStart, maxStart)
-  const maxDur = Math.max(MIN_TRIM_SPAN, roundTime(effEnd - start))
-  const duration = clampTime(clip.duration, MIN_TRIM_SPAN, maxDur)
-  if (clip.kind === 'loop' && clip.end !== undefined) {
-    const end = clampTime(clip.end, start + MIN_TRIM_SPAN, effEnd)
-    if (start === clip.start && duration === clip.duration && end === clip.end) return clip
-    return { ...clip, start, duration, end }
-  }
-  if (start === clip.start && duration === clip.duration) return clip
-  return { ...clip, start, duration }
 }
 
 /** Keeps clips & motion path aligned inside `[effStart, effEnd]` when trimming or sliding a layer's active span. */
@@ -226,7 +213,8 @@ export function clampMotionToDuration(motion: LayerMotion, maxDuration: number):
       return { ...clip, start, duration }
     }
     if (clip.kind === 'loop') {
-      const start = clip.start > maxStart ? clampTime(maxStart, effStart, maxStart) : clip.start
+      const start =
+        clip.start > maxStart ? clampTime(Math.min(maxStart, effEnd - clip.duration), effStart, maxStart) : clip.start
       const maxDur = Math.max(MIN_TRIM_SPAN, roundTime(effEnd - start))
       const duration = clip.duration > maxDur ? clampTime(clip.duration, MIN_TRIM_SPAN, maxDur) : clip.duration
       const end =
@@ -299,14 +287,13 @@ export function explicitContentEndOfFrame(
         const hasVisibleChild = childrenOf(design, id).some(
           ([cid, child]) => isLayerLive(cid) && child.props.visible !== false,
         )
-        if (hasVisibleChild) {
-          if (!visit(id, effectiveEnd)) return false
-          if (effectiveEnd !== undefined) {
-            hasContent = true
-            maxEnd = Math.max(maxEnd, effectiveEnd)
-          }
-          continue
+        if (!hasVisibleChild) continue
+        if (!visit(id, effectiveEnd)) return false
+        if (effectiveEnd !== undefined) {
+          hasContent = true
+          maxEnd = Math.max(maxEnd, effectiveEnd)
         }
+        continue
       }
 
       if (effectiveEnd === undefined) return false
@@ -336,14 +323,14 @@ export function explicitContentEndOfFrame(
  * than the current frame duration. Writes inside the caller's atomic transaction.
  */
 export function shrinkFrameDurationToContent(
-  w: Pick<StoreWrite, 'has' | 'prop' | 'set'>,
+  w: Pick<StoreWrite, 'field' | 'has' | 'prop' | 'set'>,
   design: Design,
   frameId: string,
   audioOverride?: readonly AudioClip[],
 ): void {
-  const frame = design.frames[frameId]
-  if (!frame) return
-  const resolved = resolveFrameTimeline(frame.timeline)
+  if (!design.frames[frameId]) return
+  const liveTimeline = w.field('frame', frameId, 'timeline') as FrameTimeline | undefined
+  const resolved = resolveFrameTimeline(liveTimeline)
   const audio = audioOverride ?? resolved.audio
   const target = explicitContentEndOfFrame(
     design,
@@ -360,4 +347,18 @@ export function shrinkFrameDurationToContent(
     ...(audio.length > 0 ? { audio: [...audio] } : {}),
   }
   w.set('frame', frameId, 'timeline', next)
+}
+
+function clampClipToSpan(clip: MotionClip, effStart: number, effEnd: number): MotionClip {
+  const maxStart = Math.max(effStart, roundTime(effEnd - MIN_TRIM_SPAN))
+  const start = clampTime(clip.start, effStart, maxStart)
+  const maxDur = Math.max(MIN_TRIM_SPAN, roundTime(effEnd - start))
+  const duration = clampTime(clip.duration, MIN_TRIM_SPAN, maxDur)
+  if (clip.kind === 'loop' && clip.end !== undefined) {
+    const end = clampTime(clip.end, start + MIN_TRIM_SPAN, effEnd)
+    if (start === clip.start && duration === clip.duration && end === clip.end) return clip
+    return { ...clip, start, duration, end }
+  }
+  if (start === clip.start && duration === clip.duration) return clip
+  return { ...clip, start, duration }
 }

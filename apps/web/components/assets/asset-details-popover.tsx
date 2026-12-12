@@ -6,9 +6,25 @@
 import * as Popover from '@radix-ui/react-popover'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
-import { type AssetFolderTree, AssetInUse, AssetSummary, AssetUse, type UpdateAsset } from '@dazbee/schema'
+import {
+  type AssetFolderTree,
+  AssetInUse,
+  AssetSummary,
+  AssetUse,
+  isAudioAsset,
+  isVideoAsset,
+  type UpdateAsset,
+} from '@dazbee/schema'
 
-import { ArrowUpRightIcon, DotsThreeIcon, FolderIcon, PlusIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
+import {
+  ArrowUpRightIcon,
+  DotsThreeIcon,
+  FolderIcon,
+  MusicNoteIcon,
+  PlusIcon,
+  TrashIcon,
+  XIcon,
+} from '@/components/ui/icons.tsx'
 import { DANGER_SOLID, FOCUS_RING } from '@/components/ui/looks.ts'
 import { brandPath, readJson, RouteError } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -135,7 +151,10 @@ export function AssetDetailsPopover({
     setError(null)
     save(workspaceId, brandId, asset.id, { name: trimmed })
       .then(onSaved)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => {
+        setName(asset.name)
+        setError(e instanceof Error ? e.message : String(e))
+      })
   }
 
   const commitTags = (next: string[]) => {
@@ -196,8 +215,7 @@ export function AssetDetailsPopover({
 
   const moveTargets = folderTree ? flattenedFolderTargets(folderTree, { root: f.brandRoot }) : []
   const isCurrentTarget = (target: FolderDropTarget) => {
-    if (target.kind === 'brand-root')
-      return !asset.projectId && !asset.designId && !asset.boardId && !asset.folderId
+    if (target.kind === 'brand-root') return !asset.projectId && !asset.designId && !asset.boardId && !asset.folderId
     if (target.kind === 'project-root') return asset.projectId === target.projectId && !asset.folderId
     return asset.folderId === target.folderId
   }
@@ -229,9 +247,23 @@ export function AssetDetailsPopover({
       .finally(() => setBusy(false))
   }
 
-  const cutout = isCutoutAsset(asset)
+  const isVideo = isVideoAsset(asset)
+  const isAudio = isAudioAsset(asset)
+  const cutout = !isVideo && !isAudio && isCutoutAsset(asset)
   const promotable = canPromoteToBrand(asset)
   const shownName = asset.name || t.untitled
+  const durationLabel = asset.durationMs && asset.durationMs > 0 ? `${(asset.durationMs / 1000).toFixed(1)}s` : null
+  const metaLine = isAudio
+    ? durationLabel
+    : asset.width > 0 && asset.height > 0
+      ? durationLabel
+        ? `${format(t.dimensions, { w: asset.width, h: asset.height })} · ${durationLabel}`
+        : format(t.dimensions, { w: asset.width, h: asset.height })
+      : durationLabel
+  const thumbUrl =
+    isVideo && asset.posterAssetId
+      ? brandPath(workspaceId, brandId, 'assets', asset.posterAssetId, 'thumbnail')
+      : brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')
 
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
@@ -261,15 +293,32 @@ export function AssetDetailsPopover({
             <div
               className={cn(
                 'size-12 shrink-0 overflow-hidden rounded-lg border border-line',
-                cutout ? 'checker' : 'bg-surface',
+                isAudio
+                  ? 'grid place-items-center bg-clip-audio-bg text-clip-audio-fg'
+                  : cutout
+                    ? 'checker'
+                    : 'bg-surface',
               )}
             >
-              <img
-                src={brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')}
-                alt=""
-                draggable={false}
-                className={cn('size-full', cutout ? 'object-contain p-1' : 'object-cover')}
-              />
+              {isAudio ? (
+                <MusicNoteIcon size={18} aria-hidden />
+              ) : isVideo && !asset.posterAssetId ? (
+                <video
+                  src={`${brandPath(workspaceId, brandId, 'assets', asset.id)}#t=0.05`}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  aria-hidden
+                  className="size-full object-cover"
+                />
+              ) : (
+                <img
+                  src={thumbUrl}
+                  alt=""
+                  draggable={false}
+                  className={cn('size-full', cutout ? 'object-contain p-1' : 'object-cover')}
+                />
+              )}
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <input
@@ -282,9 +331,7 @@ export function AssetDetailsPopover({
                 onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 className="h-8 w-full rounded-lg border border-line bg-bg px-2 text-small font-medium text-text outline-none focus:border-accent"
               />
-              <span className="font-mono text-micro text-muted tabular-nums">
-                {format(t.dimensions, { w: asset.width, h: asset.height })}
-              </span>
+              {metaLine && <span className="font-mono text-micro text-muted tabular-nums">{metaLine}</span>}
             </div>
           </div>
 

@@ -104,9 +104,30 @@ export interface AudioDataCtor {
   }): AudioDataLike
 }
 
-/** Codec fallback ladders matching ADR-0027. */
-export const MP4_CODECS = ['avc1.64002a', 'avc1.4d0034', 'avc1.42001f'] as const
+/** Codec fallback ladders matching ADR-0027 (filtered by H.264 level capacity in `pickSupportedVideoCodec`). */
+export const MP4_CODECS = [
+  'avc1.64002a', // High L4.2 (1080p60)
+  'avc1.4d002a', // Main L4.2
+  'avc1.640028', // High L4.0 (1080p30)
+  'avc1.4d0028', // Main L4.0
+  'avc1.420028', // Baseline L4.0
+  'avc1.640033', // High L5.1 (4K30)
+  'avc1.4d0033', // Main L5.1
+  'avc1.640034', // High L5.2 (4K60)
+  'avc1.4d0034', // Main L5.2
+  'avc1.42001f', // Baseline L3.1 (<= 720p only)
+] as const
 export const WEBM_CODECS = ['vp09.00.10.08', 'vp8'] as const
+
+/** ITU-T H.264 Annex A level caps (macroblocks per frame and per second) keyed by level byte (level * 10). */
+const AVC_LEVEL_LIMITS: Readonly<Record<number, { maxFs: number; maxMbps: number }>> = {
+  0x1f: { maxFs: 3_600, maxMbps: 108_000 }, // L3.1 (720p30)
+  0x28: { maxFs: 8_192, maxMbps: 245_760 }, // L4.0 (1080p30)
+  0x2a: { maxFs: 8_704, maxMbps: 522_240 }, // L4.2 (1080p60)
+  0x32: { maxFs: 22_080, maxMbps: 589_824 }, // L5.0
+  0x33: { maxFs: 36_864, maxMbps: 983_040 }, // L5.1 (4K30)
+  0x34: { maxFs: 36_864, maxMbps: 2_073_600 }, // L5.2 (4K60)
+}
 
 /** Returns runtime WebCodecs constructors when present (browser / worker), or null in Node. */
 export function webCodecsGlobals(): {
@@ -162,6 +183,7 @@ export async function pickSupportedVideoCodec(
 ): Promise<string | null> {
   const bitrate = estimateBitrate(width, height, fps)
   for (const codec of candidates) {
+    if (!avcCodecFits(codec, width, height, fps)) continue
     try {
       const check = await VideoEncoderClass.isConfigSupported({
         codec,
@@ -183,6 +205,15 @@ export function estimateBitrate(width: number, height: number, fps: number): num
   const pixelsPerSec = width * height * fps
   // ~0.16 bits/pixel gives crisp ad typography & gradients without bloated files (clamped 1.5–25 Mbps).
   return Math.max(1_500_000, Math.min(25_000_000, Math.round(pixelsPerSec * 0.16)))
+}
+
+function avcCodecFits(codec: string, width: number, height: number, fps: number): boolean {
+  const match = /^avc[13]\.[0-9a-f]{4}([0-9a-f]{2})$/i.exec(codec)
+  if (!match?.[1]) return true
+  const limit = AVC_LEVEL_LIMITS[Number.parseInt(match[1], 16)]
+  if (!limit) return true
+  const mbs = Math.ceil(width / 16) * Math.ceil(height / 16)
+  return mbs <= limit.maxFs && mbs * fps <= limit.maxMbps
 }
 
 async function isAudioCodecSupported(AudioEncoderClass: AudioEncoderCtor, codec: string): Promise<boolean> {

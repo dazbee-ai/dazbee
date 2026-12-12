@@ -2,22 +2,12 @@
 // cycle/depth guards on move, safe deletion reparenting assets & child folders, and folder filtering.
 import { describe, expect, it } from 'vitest'
 
-import {
-  AssetFolderSummary,
-  AssetFolderTree,
-  AssetSummary,
-  ProjectSummary,
-  UploadTicket,
-} from '@dazbee/schema'
+import { AssetFolderSummary, AssetFolderTree, AssetSummary, ProjectSummary, UploadTicket } from '@dazbee/schema'
 
-import { brand, call, run } from '../test-api.ts'
+import { brand, call, run, sibling } from '../test-api.ts'
 import { png, sha256 } from '../test-files.ts'
 
-async function uploadTo(
-  bytes: Uint8Array,
-  name: string,
-  owner: { projectId?: string; folderId?: string } = {},
-) {
+async function uploadTo(bytes: Uint8Array, name: string, owner: { projectId?: string; folderId?: string } = {}) {
   const hash = sha256(bytes)
   const ticketRes = await call('a', 'POST', `/brands/${brand.id}/assets/uploads`, {
     sha256: hash,
@@ -48,9 +38,7 @@ describe('asset folders', { timeout: 30_000 }, () => {
     const l1 = AssetFolderSummary.parse(l1Res.json)
 
     // Duplicate sibling name (case-insensitive) is rejected with 409
-    expect(
-      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: `shoot ${run}` })).status,
-    ).toBe(409)
+    expect((await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: `shoot ${run}` })).status).toBe(409)
 
     const l2 = AssetFolderSummary.parse(
       (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: 'Raw', parentId: l1.id })).json,
@@ -80,12 +68,12 @@ describe('asset folders', { timeout: 30_000 }, () => {
     expect(l2Ids).toEqual([nestedAsset.id])
 
     // 3. Cycle check and depth check on PATCH move
-    expect(
-      (await call('a', 'PATCH', `/brands/${brand.id}/asset-folders/${l1.id}`, { parentId: l3.id })).status,
-    ).toBe(400)
-    expect(
-      (await call('a', 'PATCH', `/brands/${brand.id}/asset-folders/${l2.id}`, { parentId: l2.id })).status,
-    ).toBe(400)
+    expect((await call('a', 'PATCH', `/brands/${brand.id}/asset-folders/${l1.id}`, { parentId: l3.id })).status).toBe(
+      400,
+    )
+    expect((await call('a', 'PATCH', `/brands/${brand.id}/asset-folders/${l2.id}`, { parentId: l2.id })).status).toBe(
+      400,
+    )
 
     // 4. Folder tree reports counts and ancestor fallback previews
     const tree = AssetFolderTree.parse((await call('a', 'GET', `/brands/${brand.id}/asset-folders`)).json)
@@ -123,9 +111,9 @@ describe('asset folders', { timeout: 30_000 }, () => {
     expect(
       (await listAssetsBy(`?scope=project&projectId=${project.id}&folderId=${projFolder.id}`)).map((a) => a.id),
     ).toEqual([heroAsset.id])
-    expect(
-      (await listAssetsBy(`?scope=project&projectId=${project.id}&folderId=root`)).map((a) => a.id),
-    ).not.toContain(heroAsset.id)
+    expect((await listAssetsBy(`?scope=project&projectId=${project.id}&folderId=root`)).map((a) => a.id)).not.toContain(
+      heroAsset.id,
+    )
 
     // Move asset from project subfolder into a Brand folder
     const brandFolder = AssetFolderSummary.parse(
@@ -150,5 +138,120 @@ describe('asset folders', { timeout: 30_000 }, () => {
     expect(moveFolderRes.status).toBe(200)
     expect(AssetFolderSummary.parse(moveFolderRes.json).projectId).toBeNull()
     expect((await listAssetsBy(`?scope=brand&folderId=${projFolder.id}`)).map((a) => a.id)).toContain(secondAsset.id)
+  })
+
+  it('disambiguates 80-char child names on delete without 23505 collision and handles concurrent creates', async () => {
+    const longName = `L${run}`.padEnd(80, 'x')
+    const rootSame = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: longName })).json,
+    )
+    const parent = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: `Wrap ${run}` })).json,
+    )
+    const childSame = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: longName, parentId: parent.id })).json,
+    )
+
+    // Deleting parent moves childSame up to root alongside rootSame without truncating off ` (2)`.
+    expect((await call('a', 'DELETE', `/brands/${brand.id}/asset-folders/${parent.id}`)).status).toBe(204)
+    const tree = AssetFolderTree.parse((await call('a', 'GET', `/brands/${brand.id}/asset-folders`)).json)
+    const reparented = tree.folders.find((f) => f.id === childSame.id)
+    expect(reparented?.parentId).toBeNull()
+    expect(reparented?.name).not.toBe(rootSame.name)
+    expect(reparented?.name.length).toBeLessThanOrEqual(80)
+    expect(reparented?.name.endsWith(' (2)')).toBe(true)
+
+    // Deleting a parent folder whose child has the exact same name promotes the child cleanly without 23505.
+    const sameName = `NestedSame ${run}`
+    const sameParent = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: sameName })).json,
+    )
+    const sameChild = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: sameName, parentId: sameParent.id })).json,
+    )
+    expect((await call('a', 'DELETE', `/brands/${brand.id}/asset-folders/${sameParent.id}`)).status).toBe(204)
+    const afterSameDel = AssetFolderTree.parse((await call('a', 'GET', `/brands/${brand.id}/asset-folders`)).json)
+    expect(afterSameDel.folders.find((f) => f.id === sameChild.id)).toMatchObject({
+      parentId: null,
+      name: sameName,
+    })
+
+    // Concurrent creates with identical sibling name produce one 201 and one 409 (never 500).
+    const raceName = `Race ${run}`
+    const [r1, r2] = await Promise.all([
+      call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: raceName }),
+      call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: raceName }),
+    ])
+    expect([r1.status, r2.status].sort()).toEqual([201, 409])
+
+    // Cross-brand isolation: sibling brand cannot use brand's folder as parent or modify/delete it.
+    expect(
+      (await call('a', 'POST', `/brands/${sibling.id}/asset-folders`, { name: 'Stolen', parentId: rootSame.id }))
+        .status,
+    ).toBe(404)
+    expect(
+      (await call('a', 'PATCH', `/brands/${sibling.id}/asset-folders/${rootSame.id}`, { name: 'Nope' })).status,
+    ).toBe(404)
+    expect((await call('a', 'DELETE', `/brands/${sibling.id}/asset-folders/${rootSame.id}`)).status).toBe(404)
+  })
+
+  it('deletes project folders cleanly on project deletion even when names collide with Brand root', async () => {
+    const sharedName = `Shared ${run}`
+    const brandFolder = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: sharedName })).json,
+    )
+    const project = ProjectSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/projects`, { name: `Del folder proj ${run}` })).json,
+    )
+    const projTop = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: sharedName, projectId: project.id })).json,
+    )
+    const projChild = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: sharedName, parentId: projTop.id })).json,
+    )
+
+    expect((await call('a', 'DELETE', `/brands/${brand.id}/projects/${project.id}`)).status).toBe(204)
+    const tree = AssetFolderTree.parse((await call('a', 'GET', `/brands/${brand.id}/asset-folders`)).json)
+    expect(tree.folders.some((f) => f.id === brandFolder.id)).toBe(true)
+    expect(tree.folders.some((f) => f.id === projTop.id || f.id === projChild.id)).toBe(false)
+  })
+
+  it('handles soft-deleted and live sha256 collisions safely when moving a folder across scopes', async () => {
+    const project = ProjectSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/projects`, { name: `Move dup proj ${run}` })).json,
+    )
+    const projFolder = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: `Move dup ${run}`, projectId: project.id }))
+        .json,
+    )
+    const existingBrandFolder = AssetFolderSummary.parse(
+      (await call('a', 'POST', `/brands/${brand.id}/asset-folders`, { name: `Keep mine ${run}` })).json,
+    )
+
+    // 1. Live duplicate already inside another Brand folder must NOT be stolen.
+    const liveBytes = png(6, 7, `${run}-live-dup`)
+    const brandLive = await uploadTo(liveBytes, 'Brand live', { folderId: existingBrandFolder.id })
+    await uploadTo(liveBytes, 'Proj live', { folderId: projFolder.id })
+
+    // 2. Soft-deleted duplicate in Brand scope must be restored into the moved folder.
+    const deletedBytes = png(6, 8, `${run}-del-dup`)
+    const brandDeleted = await uploadTo(deletedBytes, 'Brand deleted')
+    expect((await call('a', 'DELETE', `/brands/${brand.id}/assets/${brandDeleted.id}`)).status).toBe(204)
+    await uploadTo(deletedBytes, 'Proj live over deleted', { folderId: projFolder.id })
+
+    const moveRes = await call('a', 'PATCH', `/brands/${brand.id}/asset-folders/${projFolder.id}`, {
+      projectId: null,
+      parentId: null,
+    })
+    expect(moveRes.status).toBe(200)
+
+    const inExistingBrandFolder = (await listAssetsBy(`?scope=brand&folderId=${existingBrandFolder.id}`)).map(
+      (a) => a.id,
+    )
+    expect(inExistingBrandFolder).toContain(brandLive.id)
+
+    const inMovedFolder = (await listAssetsBy(`?scope=brand&folderId=${projFolder.id}`)).map((a) => a.id)
+    expect(inMovedFolder).toContain(brandDeleted.id)
+    expect(inMovedFolder).not.toContain(brandLive.id)
   })
 })

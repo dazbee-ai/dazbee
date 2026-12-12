@@ -31,6 +31,16 @@ describe('evalEase', () => {
     expect(a).toEqual(b)
     expect(a).not.toEqual(c)
   })
+
+  it('guards NaN inputs and non-positive step counts', () => {
+    expect(evalEase('power2.out', Number.NaN)).toBe(0)
+    expect(evalEase('power2.out', Number.NEGATIVE_INFINITY)).toBe(0)
+    expect(evalEase('power2.out', Number.POSITIVE_INFINITY)).toBe(1)
+    expect(cubicBezier(0.42, 0, 0.58, 1, Number.NaN)).toBe(0)
+    expect(evalSpring(1, 280, 16, Number.NaN, 0.8)).toBe(0)
+    expect(evalEase({ type: 'steps', count: 0 }, 0.5)).toBe(0)
+    expect(evalEase({ type: 'steps', count: -4 }, 0.5)).toBe(0)
+  })
 })
 
 describe('cubicBezier', () => {

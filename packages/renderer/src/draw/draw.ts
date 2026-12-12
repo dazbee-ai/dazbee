@@ -147,33 +147,38 @@ function withLayerPose(
   body: () => void,
 ) {
   canvas.save()
-  applyPoseTransform(ck, canvas, layer.props, layerPose)
-  if (layerPose.clips.length > 0) applyClipReveals(ck, canvas, layer.props, layerPose.clips)
-  const needsOpacity = layerPose.opacity < 1 - 1e-4
-  const needsBlur = layerPose.blur > 1e-4
-  if (!needsOpacity && !needsBlur) {
-    body()
-    canvas.restore()
-    return
-  }
-  const reach = layerReach(ck, layer, resources)
-  const pad = needsBlur ? Math.ceil(sigma(layerPose.blur) * 3) + 2 : 1
-  const bounds = ck.XYWHRect(reach.x - pad, reach.y - pad, reach.width + pad * 2, reach.height + pad * 2)
-  const layerPaint = new ck.Paint()
-  layerPaint.setAlphaf(layerPose.opacity)
-  let blurFilter: ReturnType<typeof ck.ImageFilter.MakeBlur> | null = null
-  if (needsBlur) {
-    const s = sigma(layerPose.blur)
-    blurFilter = ck.ImageFilter.MakeBlur(s, s, ck.TileMode.Decal, null)
-    layerPaint.setImageFilter(blurFilter)
-  }
-  canvas.saveLayer(layerPaint, bounds)
-  layerPaint.delete()
-  blurFilter?.delete()
   try {
-    body()
+    applyPoseTransform(ck, canvas, layer.props, layerPose)
+    if (layerPose.clips.length > 0) applyClipReveals(ck, canvas, layer.props, layerPose.clips)
+    const needsOpacity = layerPose.opacity < 1 - 1e-4
+    const needsBlur = layerPose.blur > 1e-4
+    if (!needsOpacity && !needsBlur) {
+      body()
+      return
+    }
+    const reach = layerReach(ck, layer, resources)
+    const pad = needsBlur ? Math.ceil(sigma(layerPose.blur) * 3) + 2 : 1
+    const bounds = ck.XYWHRect(reach.x - pad, reach.y - pad, reach.width + pad * 2, reach.height + pad * 2)
+    const layerPaint = new ck.Paint()
+    let blurFilter: ReturnType<typeof ck.ImageFilter.MakeBlur> | null = null
+    try {
+      layerPaint.setAlphaf(layerPose.opacity)
+      if (needsBlur) {
+        const s = sigma(layerPose.blur)
+        blurFilter = ck.ImageFilter.MakeBlur(s, s, ck.TileMode.Decal, null)
+        layerPaint.setImageFilter(blurFilter)
+      }
+      canvas.saveLayer(layerPaint, bounds)
+    } finally {
+      layerPaint.delete()
+      blurFilter?.delete()
+    }
+    try {
+      body()
+    } finally {
+      canvas.restore()
+    }
   } finally {
-    canvas.restore()
     canvas.restore()
   }
 }
@@ -326,6 +331,11 @@ function hasDescendantPose(layer: SceneLayer, pose: FramePose): boolean {
 
 function hasVideoFill(layer: SceneLayer): boolean {
   if ('fills' in layer.props && layer.props.fills.some((f) => f.type === 'video' && f.visible !== false)) return true
+  if (
+    'strokes' in layer.props &&
+    layer.props.strokes.some((s) => s.paint.type === 'video' && s.paint.visible !== false)
+  )
+    return true
   return layer.children.some(hasVideoFill)
 }
 

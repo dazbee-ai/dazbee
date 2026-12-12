@@ -435,6 +435,15 @@ export function buildCore({
     shownChanged,
   })
   const findReplace = editorFindReplace({ session, view, selection, typing })
+  const motionPathDrag = editorMotionPathDrag({
+    session,
+    view,
+    selection,
+    playback,
+    boxes,
+    hold: hold.hold,
+    shownChanged,
+  })
   const ready = editorActionReady({
     session,
     remembered,
@@ -450,6 +459,7 @@ export function buildCore({
     place,
     pngCopy,
     playback,
+    motionPathDrag,
     hiddenToggles: hiddenShownToggles,
   })
   const guideDrag = editorGuideDrag({
@@ -463,15 +473,6 @@ export function buildCore({
     transformDrag,
     frameResize,
     onMac,
-    shownChanged,
-  })
-  const motionPathDrag = editorMotionPathDrag({
-    session,
-    view,
-    selection,
-    playback,
-    boxes,
-    hold: hold.hold,
     shownChanged,
   })
   const leftOut = editorLeftOut({ session, listening: notices.heard, notify: notices.emit })

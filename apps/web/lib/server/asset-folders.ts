@@ -3,12 +3,7 @@ import 'server-only'
 
 import { z } from 'zod'
 
-import {
-  AssetFolderSummary,
-  AssetFolderTree,
-  type CreateAssetFolder,
-  type UpdateAssetFolder,
-} from '@dazbee/schema'
+import { AssetFolderSummary, AssetFolderTree, type CreateAssetFolder, type UpdateAssetFolder } from '@dazbee/schema'
 
 import { brandRoot, call, type CallOptions } from './api.ts'
 
@@ -21,12 +16,7 @@ export const createAssetFolder = (
   input: CreateAssetFolder,
   options?: CallOptions,
 ) =>
-  call(
-    AssetFolderSummary,
-    `${brandRoot(workspaceId, brandId)}/asset-folders`,
-    { method: 'POST', body: input },
-    options,
-  )
+  call(AssetFolderSummary, `${brandRoot(workspaceId, brandId)}/asset-folders`, { method: 'POST', body: input }, options)
 
 export const updateAssetFolder = (
   workspaceId: string,

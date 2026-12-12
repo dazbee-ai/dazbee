@@ -23,8 +23,12 @@ export function SettingsNav({
   initialSection?: string | undefined
 }) {
   const firstId = items[0]?.id ?? 'you'
+  const itemIdsKey = items.map((item) => item.id).join(',')
+  const itemIdsRef = useRef<readonly string[]>(items.map((item) => item.id))
+  itemIdsRef.current = items.map((item) => item.id)
   const [active, setActive] = useState<string>(initialSection ?? firstId)
   const lockUntilRef = useRef(0)
+  const lastInitialRef = useRef<string | null>(null)
 
   const scrollToSection = useCallback((id: string, behavior: ScrollBehavior) => {
     const target = document.getElementById(`settings-${id}`)
@@ -39,17 +43,37 @@ export function SettingsNav({
   }, [])
 
   // Deep link support (`#settings-preferences`, `#preferences`, or `?tab=usage`).
+  // Keyed on primitive strings so parent Server Component refreshes don't yank scroll position.
   useEffect(() => {
-    const rawHash = window.location.hash.replace(/^#/, '').replace(/^settings-/, '')
-    const targetId = items.some((item) => item.id === rawHash)
-      ? rawHash
-      : initialSection && items.some((item) => item.id === initialSection)
-        ? initialSection
-        : null
-    if (!targetId) return
-    const frame = requestAnimationFrame(() => scrollToSection(targetId, 'auto'))
-    return () => cancelAnimationFrame(frame)
-  }, [initialSection, items, scrollToSection])
+    const ids = itemIdsRef.current
+    const resolveHash = () => {
+      const rawHash = window.location.hash.replace(/^#/, '').replace(/^settings-/, '')
+      return ids.includes(rawHash) ? rawHash : null
+    }
+    const key = initialSection ?? ''
+    let frame = 0
+    if (lastInitialRef.current !== key) {
+      const targetId = resolveHash() ?? (initialSection && ids.includes(initialSection) ? initialSection : null)
+      if (targetId) {
+        frame = requestAnimationFrame(() => {
+          lastInitialRef.current = key
+          scrollToSection(targetId, 'auto')
+        })
+      } else {
+        lastInitialRef.current = key
+      }
+    }
+
+    const onHashChange = () => {
+      const hashTarget = resolveHash()
+      if (hashTarget) scrollToSection(hashTarget, 'auto')
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => {
+      if (frame) cancelAnimationFrame(frame)
+      window.removeEventListener('hashchange', onHashChange)
+    }
+  }, [initialSection, itemIdsKey, scrollToSection])
 
   // Scrollspy: track which section is closest to the top of the viewport, or the last section at bottom.
   useEffect(() => {
@@ -59,6 +83,7 @@ export function SettingsNav({
       raf = 0
       if (performance.now() < lockUntilRef.current) return
 
+      const ids = itemIdsRef.current
       const doc = document.documentElement
       const body = document.body
       const scrollTop = Math.max(window.scrollY, doc.scrollTop, body.scrollTop)
@@ -66,17 +91,17 @@ export function SettingsNav({
       const scrollHeight = Math.max(doc.scrollHeight, body.scrollHeight)
 
       if (scrollHeight > viewportHeight + 16 && scrollTop + viewportHeight >= scrollHeight - 24) {
-        const last = items[items.length - 1]
-        if (last) setActive(last.id)
+        const last = ids[ids.length - 1]
+        if (last) setActive(last)
         return
       }
 
       const triggerY = Math.min(180, viewportHeight * 0.28)
-      let current = items[0]?.id ?? 'you'
-      for (const item of items) {
-        const el = document.getElementById(`settings-${item.id}`)
+      let current = ids[0] ?? 'you'
+      for (const id of ids) {
+        const el = document.getElementById(`settings-${id}`)
         if (!el) continue
-        if (el.getBoundingClientRect().top <= triggerY) current = item.id
+        if (el.getBoundingClientRect().top <= triggerY) current = id
       }
       setActive(current)
     }
@@ -86,6 +111,8 @@ export function SettingsNav({
       raf = requestAnimationFrame(updateActive)
     }
 
+    // Sync once on mount so browser scroll restoration highlights the visible section.
+    raf = requestAnimationFrame(updateActive)
     window.addEventListener('scroll', onScroll, { passive: true })
     document.body.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll, { passive: true })
@@ -95,7 +122,7 @@ export function SettingsNav({
       document.body.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
     }
-  }, [items])
+  }, [itemIdsKey])
 
   const handleClick = (id: string) => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches

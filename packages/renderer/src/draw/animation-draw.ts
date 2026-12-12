@@ -10,6 +10,7 @@ export { markVolatile }
 
 const DEG_TO_RAD = Math.PI / 180
 const EPSILON = 1e-4
+const MAX_SKEW_DEG = 85
 
 /**
  * Applies a `LayerPose`'s translation, origin-anchored 3D perspective (`rotateX`/`rotateY`),
@@ -47,7 +48,7 @@ export function applyPoseTransform(ck: CanvasKit, canvas: Canvas, box: Rect, pos
     canvas.rotate(pose.rotation, 0, 0)
   }
   if (Math.abs(pose.skewX) > EPSILON || Math.abs(pose.skewY) > EPSILON) {
-    canvas.skew(Math.tan(pose.skewX * DEG_TO_RAD), Math.tan(pose.skewY * DEG_TO_RAD))
+    canvas.skew(Math.tan(clampSkewDeg(pose.skewX) * DEG_TO_RAD), Math.tan(clampSkewDeg(pose.skewY) * DEG_TO_RAD))
   }
   if (Math.abs(pose.scaleX - 1) > EPSILON || Math.abs(pose.scaleY - 1) > EPSILON) {
     canvas.scale(pose.scaleX, pose.scaleY)
@@ -139,8 +140,8 @@ export function expandedPoseBounds(reach: Rect, box: Rect, pose: LayerPose | und
   const rad = pose.rotation * DEG_TO_RAD
   const cos = Math.cos(rad)
   const sin = Math.sin(rad)
-  const tanX = Math.tan(pose.skewX * DEG_TO_RAD)
-  const tanY = Math.tan(pose.skewY * DEG_TO_RAD)
+  const tanX = Math.tan(clampSkewDeg(pose.skewX) * DEG_TO_RAD)
+  const tanY = Math.tan(clampSkewDeg(pose.skewY) * DEG_TO_RAD)
   // Slight perspective expansion factor when rotated in 3D.
   const perspBoost = Math.abs(pose.rotateX) > EPSILON || Math.abs(pose.rotateY) > EPSILON ? 1.25 : 1
 
@@ -161,4 +162,9 @@ export function expandedPoseBounds(reach: Rect, box: Rect, pose: LayerPose | und
     if (ry > maxY) maxY = ry
   }
   return { x: minX, y: minY, width: Math.max(0, maxX - minX), height: Math.max(0, maxY - minY) }
+}
+
+function clampSkewDeg(deg: number): number {
+  if (!Number.isFinite(deg)) return 0
+  return Math.max(-MAX_SKEW_DEG, Math.min(MAX_SKEW_DEG, deg))
 }

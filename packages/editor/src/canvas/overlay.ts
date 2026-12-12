@@ -561,7 +561,7 @@ export function editorOverlay({
       ...measured.pills,
       ...(selected?.radius.pills ?? []),
       ...pathParts(pen.shown(), view.camera()),
-      ...motionPathParts(offSpan ? null : (motionPathDrag?.shown() ?? null), view.camera()),
+      ...motionPathParts(hideChrome || offSpan ? null : (motionPathDrag?.shown() ?? null), view.camera()),
       ...cropParts(cropping.shown(), outline),
       ...flowParts(autoLayoutDrag.shown(gesture?.kind === 'reorder' ? gesture : null), outline),
       ...flowParts(

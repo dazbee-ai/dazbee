@@ -137,6 +137,11 @@ export function clientStore(
   const layer = (id: string) => working().get('layer', id)
   const snapshot = () => working().toRecords()
 
+  function field(part: Part, id: string, key: string): unknown {
+    const record = working().get(part, id)
+    return record && Object.hasOwn(record, key) ? record[key] : undefined
+  }
+
   function prop(id: string, path: string): unknown {
     const props = propsOf(id)
     return props && Object.hasOwn(props, path) ? props[path] : undefined
@@ -543,6 +548,7 @@ export function clientStore(
     settle,
     release,
     has,
+    field,
     prop,
     isLive,
     create,

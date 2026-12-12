@@ -23,9 +23,7 @@ export type AssetLocation =
 
 /** A target destination that accepts moved assets or moved folders. */
 export type FolderDropTarget =
-  | { kind: 'brand-root' }
-  | { kind: 'project-root'; projectId: string }
-  | { kind: 'folder'; folderId: string }
+  { kind: 'brand-root' } | { kind: 'project-root'; projectId: string } | { kind: 'folder'; folderId: string }
 
 export interface BreadcrumbSegment {
   key: string
@@ -59,9 +57,7 @@ export function defaultLocationFor(context: AssetContext): AssetLocation {
 }
 
 /** Reads an AssetLocation from URL query parameters on the Brand Assets page. */
-export function locationFromSearchParams(params: {
-  get(name: string): string | null
-}): AssetLocation {
+export function locationFromSearchParams(params: { get(name: string): string | null }): AssetLocation {
   const folder = params.get('folder')
   if (folder) return { kind: 'folder', folderId: folder }
   const project = params.get('project')
@@ -93,10 +89,10 @@ export function locationToQueryString(location: AssetLocation, tree?: AssetFolde
   return qs ? `?${qs}` : ''
 }
 
-/** Depth of a folder (1 = direct child of Brand root or Project root). */
-export function depthOfFolder(tree: AssetFolderTree, folderId: string): number {
+/** Ancestor chain from top-most folder down to `folderId`. */
+function folderChainOf(tree: AssetFolderTree, folderId: string): AssetFolderSummary[] {
   const byId = new Map(tree.folders.map((f) => [f.id, f]))
-  let depth = 0
+  const chain: AssetFolderSummary[] = []
   let cur: string | null = folderId
   const seen = new Set<string>()
   while (cur) {
@@ -104,14 +100,14 @@ export function depthOfFolder(tree: AssetFolderTree, folderId: string): number {
     seen.add(cur)
     const row = byId.get(cur)
     if (!row) break
-    depth++
+    chain.unshift(row)
     cur = row.parentId
   }
-  return depth
+  return chain
 }
 
-/** Height of the subtree rooted at `folderId` (1 = leaf folder with no children). */
-export function subtreeHeightOf(tree: AssetFolderTree, folderId: string): number {
+/** Map of parent folder id -> direct child folder ids. */
+function childrenMapOf(tree: AssetFolderTree): Map<string, string[]> {
   const childrenByParent = new Map<string, string[]>()
   for (const f of tree.folders) {
     if (!f.parentId) continue
@@ -119,6 +115,17 @@ export function subtreeHeightOf(tree: AssetFolderTree, folderId: string): number
     list.push(f.id)
     childrenByParent.set(f.parentId, list)
   }
+  return childrenByParent
+}
+
+/** Depth of a folder (1 = direct child of Brand root or Project root). */
+export function depthOfFolder(tree: AssetFolderTree, folderId: string): number {
+  return folderChainOf(tree, folderId).length
+}
+
+/** Height of the subtree rooted at `folderId` (1 = leaf folder with no children). */
+export function subtreeHeightOf(tree: AssetFolderTree, folderId: string): number {
+  const childrenByParent = childrenMapOf(tree)
   const walk = (id: string, seen = new Set<string>()): number => {
     if (seen.has(id)) return 0
     seen.add(id)
@@ -130,13 +137,7 @@ export function subtreeHeightOf(tree: AssetFolderTree, folderId: string): number
 }
 
 export function descendantsOfFolder(tree: AssetFolderTree, folderId: string): Set<string> {
-  const childrenByParent = new Map<string, string[]>()
-  for (const f of tree.folders) {
-    if (!f.parentId) continue
-    const list = childrenByParent.get(f.parentId) ?? []
-    list.push(f.id)
-    childrenByParent.set(f.parentId, list)
-  }
+  const childrenByParent = childrenMapOf(tree)
   const out = new Set<string>()
   const stack = [...(childrenByParent.get(folderId) ?? [])]
   while (stack.length > 0) {
@@ -247,18 +248,7 @@ export function breadcrumbsOf(
   }
 
   // User folder: walk up parentId chain to collect ancestor folders.
-  const byId = new Map(tree.folders.map((f) => [f.id, f]))
-  const chain: AssetFolderSummary[] = []
-  let cur: string | null = location.folderId
-  const seen = new Set<string>()
-  while (cur) {
-    if (seen.has(cur)) break
-    seen.add(cur)
-    const row = byId.get(cur)
-    if (!row) break
-    chain.unshift(row)
-    cur = row.parentId
-  }
+  const chain = folderChainOf(tree, location.folderId)
 
   const segs: BreadcrumbSegment[] = [rootSeg]
   const topProjectId = chain[0]?.projectId ?? null
@@ -320,6 +310,7 @@ export function assetsUrlForLocation(
   tree: AssetFolderTree,
   location: AssetLocation,
   query = '',
+  treeLoaded = true,
 ): string | null {
   const q = query.trim()
   const params = new URLSearchParams()
@@ -330,6 +321,7 @@ export function assetsUrlForLocation(
   }
 
   if (location.kind === 'projects-root') return null
+  if (location.kind === 'folder' && !treeLoaded) return null
   if (location.kind === 'brand-root') {
     params.set('scope', 'brand')
     params.set('folderId', 'root')
@@ -362,18 +354,7 @@ export function assetPathLabel(
   labels: { root: string; projects: string; drafts: string },
 ): string {
   if (asset.folderId) {
-    const byId = new Map(tree.folders.map((f) => [f.id, f]))
-    const names: string[] = []
-    let cur: string | null = asset.folderId
-    const seen = new Set<string>()
-    while (cur) {
-      if (seen.has(cur)) break
-      seen.add(cur)
-      const row = byId.get(cur)
-      if (!row) break
-      names.unshift(row.name)
-      cur = row.parentId
-    }
+    const names = folderChainOf(tree, asset.folderId).map((row) => row.name)
     if (asset.projectId) {
       const proj = tree.projects.find((p) => p.projectId === asset.projectId)
       if (proj) names.unshift(proj.name)
@@ -394,20 +375,7 @@ export function folderParentPathLabel(
   folder: Pick<AssetFolderSummary, 'projectId' | 'parentId'>,
   labels: { root: string; projects: string },
 ): string {
-  const names: string[] = []
-  if (folder.parentId) {
-    const byId = new Map(tree.folders.map((f) => [f.id, f]))
-    let cur: string | null = folder.parentId
-    const seen = new Set<string>()
-    while (cur) {
-      if (seen.has(cur)) break
-      seen.add(cur)
-      const row = byId.get(cur)
-      if (!row) break
-      names.unshift(row.name)
-      cur = row.parentId
-    }
-  }
+  const names = folder.parentId ? folderChainOf(tree, folder.parentId).map((row) => row.name) : []
   if (folder.projectId) {
     const proj = tree.projects.find((p) => p.projectId === folder.projectId)
     names.unshift(proj ? proj.name : labels.projects)
@@ -422,7 +390,9 @@ export function flattenedFolderTargets(
   labels: { root: string },
   options?: { excludeFolderId?: string | undefined },
 ): FlattenedFolderTarget[] {
-  const out: FlattenedFolderTarget[] = [{ key: 'brand-root', label: labels.root, depth: 0, target: { kind: 'brand-root' } }]
+  const out: FlattenedFolderTarget[] = [
+    { key: 'brand-root', label: labels.root, depth: 0, target: { kind: 'brand-root' } },
+  ]
   const excluded = options?.excludeFolderId
   const excludedSet = excluded ? new Set([excluded, ...descendantsOfFolder(tree, excluded)]) : null
 

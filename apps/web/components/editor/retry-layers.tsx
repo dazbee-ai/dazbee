@@ -61,7 +61,7 @@ function Pill({ editor, frameIds }: { editor: Editor; frameIds: string[] }) {
         size="sm"
         disabled={busy}
         onClick={() => void retry(frameIds)}
-        className="h-7.5 font-semibold text-bg hovered:bg-bg/15 hovered:text-bg active:bg-bg/25 active:text-bg"
+        className="h-7.5 font-semibold text-bg hover:bg-bg/15 hover:text-bg active:bg-bg/25 active:text-bg"
       >
         {busy && <CircleNotchIcon size={14} aria-hidden className="animate-spin" />}
         {g.tryAgain}

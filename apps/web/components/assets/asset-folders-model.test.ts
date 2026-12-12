@@ -114,6 +114,7 @@ describe('asset-folders-model', () => {
     expect(assetsUrlForLocation('w1', 'b1', TREE, { kind: 'folder', folderId: 'pf1' })).toBe(
       '/w/w1/brands/b1/assets/data?scope=project&projectId=p1&folderId=pf1',
     )
+    expect(assetsUrlForLocation('w1', 'b1', TREE, { kind: 'folder', folderId: 'pf1' }, '', false)).toBeNull()
     expect(assetsUrlForLocation('w1', 'b1', TREE, { kind: 'folder', folderId: 'pf1' }, 'bottle')).toBe(
       '/w/w1/brands/b1/assets/data?scope=all&q=bottle',
     )

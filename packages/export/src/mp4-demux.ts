@@ -38,6 +38,9 @@ interface StscEntry {
   samplesPerChunk: number
 }
 
+/** Upper bound on parsed MP4 samples to prevent crafted stsz boxes from causing OOM. */
+const MAX_MP4_SAMPLES = 2_000_000
+
 /**
  * Demuxes the first video track from an MP4/MOV buffer into WebCodecs-ready config + sample table.
  * Returns null if the buffer is not an ISO-BMFF container or has no parseable video track.
@@ -112,7 +115,7 @@ function parseVideoTrack(bytes: Uint8Array, view: DataView, trak: Box): DemuxedM
   const codecInfo = parseStsd(bytes, view, stsd)
   if (!codecInfo) return null
 
-  const sizes = parseStsz(view, stsz)
+  const sizes = parseStsz(view, stsz, bytes.byteLength)
   const sampleCount = sizes.length
   if (sampleCount === 0) return null
 
@@ -199,14 +202,21 @@ function parseMdhd(view: DataView, box: Box): { timescale: number; duration: num
   const p = box.dataStart
   if (box.end - p < 24) return null
   const version = view.getUint8(p)
+  if (version === 0) {
+    const timescale = view.getUint32(p + 12)
+    const rawDuration = view.getUint32(p + 16)
+    const duration = rawDuration === 0xffff_ffff ? 0 : rawDuration
+    return { timescale, duration }
+  }
   if (version === 1) {
     if (box.end - p < 32) return null
     const timescale = view.getUint32(p + 20)
     const hi = view.getUint32(p + 24)
     const lo = view.getUint32(p + 28)
-    return { timescale, duration: hi * 0x1_0000_0000 + lo }
+    const duration = hi === 0xffff_ffff && lo === 0xffff_ffff ? 0 : hi * 0x1_0000_0000 + lo
+    return { timescale, duration }
   }
-  return { timescale: view.getUint32(p + 12), duration: view.getUint32(p + 16) }
+  return null
 }
 
 function parseStsd(
@@ -255,15 +265,22 @@ function parseStsd(
   return null
 }
 
-function parseStsz(view: DataView, box: Box): number[] {
+function parseStsz(view: DataView, box: Box, totalBytes: number): number[] {
   const p = box.dataStart
   if (box.end - p < 12) return []
   const uniformSize = view.getUint32(p + 4)
   const count = view.getUint32(p + 8)
-  if (uniformSize > 0) return Array.from({ length: count }, () => uniformSize)
+  if (uniformSize > 0) {
+    const maxByBytes = Math.ceil(totalBytes / uniformSize)
+    if (count > maxByBytes || count > MAX_MP4_SAMPLES) return []
+    return Array.from({ length: count }, () => uniformSize)
+  }
+  const maxInBox = Math.floor((box.end - (p + 12)) / 4)
+  const limit = Math.min(count, maxInBox)
+  if (limit > MAX_MP4_SAMPLES) return []
   const sizes: number[] = []
   let cur = p + 12
-  for (let i = 0; i < count && cur + 4 <= box.end; i += 1) {
+  for (let i = 0; i < limit; i += 1) {
     sizes.push(view.getUint32(cur))
     cur += 4
   }

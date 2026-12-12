@@ -61,7 +61,10 @@ export type NamedEase = z.infer<typeof NamedEase>
 
 export const EaseSpec = z.union([
   NamedEase,
-  z.object({ type: z.literal('cubic'), p: z.tuple([z.number(), z.number(), z.number(), z.number()]) }),
+  z.object({
+    type: z.literal('cubic'),
+    p: z.tuple([z.number().min(0).max(1), z.number(), z.number().min(0).max(1), z.number()]),
+  }),
   z.object({ type: z.literal('steps'), count: z.number().int().min(1).max(60) }),
   z.object({ type: z.literal('back'), mode: z.enum(['in', 'out', 'inOut']), overshoot: z.number().min(0.5).max(5) }),
   z.object({
@@ -183,15 +186,20 @@ export const EnterClip = z.object({
 })
 export type EnterClip = z.infer<typeof EnterClip>
 
-export const LoopClip = z.object({
-  ...clipCommon,
-  ...styleKnobs,
-  kind: z.literal('loop'),
-  style: LoopStyleId,
-  /** Optional end time in seconds; omitted repeats until layer trimEnd or frame end. */
-  end: z.number().min(0).max(MAX_TIMELINE_DURATION).optional(),
-  repeat: z.number().int().min(-1).max(1000).optional(),
-})
+export const LoopClip = z
+  .object({
+    ...clipCommon,
+    ...styleKnobs,
+    kind: z.literal('loop'),
+    style: LoopStyleId,
+    /** Optional end time in seconds; omitted repeats until layer trimEnd or frame end. */
+    end: z.number().min(0).max(MAX_TIMELINE_DURATION).optional(),
+    repeat: z.number().int().min(-1).max(1000).optional(),
+  })
+  .refine((c) => c.end === undefined || c.end >= c.start, {
+    message: 'loop clip end must be on or after start',
+    path: ['end'],
+  })
 export type LoopClip = z.infer<typeof LoopClip>
 
 export const ExitClip = z.object({
@@ -251,16 +259,25 @@ export const MotionOrigin = z.object({
 })
 export type MotionOrigin = z.infer<typeof MotionOrigin>
 
-export const LayerMotion = z.object({
-  disabled: z.boolean().optional(),
-  /** Optional layer active visibility span on the frame timeline (seconds). Omitted = full frame. */
-  trimStart: z.number().min(0).max(MAX_TIMELINE_DURATION).optional(),
-  trimEnd: z.number().min(0).max(MAX_TIMELINE_DURATION).optional(),
-  origin: MotionOrigin.optional(),
-  /** Stackable motion clips, evaluated in order and composed additively/multiplicatively. */
-  clips: MotionClip.array().max(MAX_LAYER_CLIPS).default([]),
-  path: MotionPath.optional(),
-})
+export const LayerMotion = z
+  .object({
+    disabled: z.boolean().optional(),
+    /** Optional layer active visibility span on the frame timeline (seconds). Omitted = full frame. */
+    trimStart: z.number().min(0).max(MAX_TIMELINE_DURATION).optional(),
+    trimEnd: z.number().min(0).max(MAX_TIMELINE_DURATION).optional(),
+    origin: MotionOrigin.optional(),
+    /** Stackable motion clips, evaluated in order and composed additively/multiplicatively. */
+    clips: MotionClip.array().max(MAX_LAYER_CLIPS).default([]),
+    path: MotionPath.optional(),
+  })
+  .refine((m) => m.trimStart === undefined || m.trimEnd === undefined || m.trimEnd > m.trimStart, {
+    message: 'trimEnd must be greater than trimStart',
+    path: ['trimEnd'],
+  })
+  .refine((m) => new Set(m.clips.map((c) => c.id)).size === m.clips.length, {
+    message: 'motion clip ids must be unique on a layer',
+    path: ['clips'],
+  })
 export type LayerMotion = z.infer<typeof LayerMotion>
 export type LayerMotionInput = z.input<typeof LayerMotion>
 
@@ -291,12 +308,17 @@ export const TimelineFps = z.union([z.literal(24), z.literal(30), z.literal(60)]
 export type TimelineFps = z.infer<typeof TimelineFps>
 
 /** Frame-level timeline settings; omitted on static frames (defaults: 5 s, 30 fps, loop: false). */
-export const FrameTimeline = z.object({
-  duration: z.number().min(MIN_TIMELINE_DURATION).max(MAX_TIMELINE_DURATION).default(DEFAULT_TIMELINE_DURATION),
-  fps: TimelineFps.default(DEFAULT_TIMELINE_FPS),
-  loop: z.boolean().default(false),
-  audio: AudioClip.array().max(MAX_AUDIO_CLIPS).optional(),
-})
+export const FrameTimeline = z
+  .object({
+    duration: z.number().min(MIN_TIMELINE_DURATION).max(MAX_TIMELINE_DURATION).default(DEFAULT_TIMELINE_DURATION),
+    fps: TimelineFps.default(DEFAULT_TIMELINE_FPS),
+    loop: z.boolean().default(false),
+    audio: AudioClip.array().max(MAX_AUDIO_CLIPS).optional(),
+  })
+  .refine((t) => !t.audio || new Set(t.audio.map((c) => c.id)).size === t.audio.length, {
+    message: 'audio clip ids must be unique on a frame',
+    path: ['audio'],
+  })
 export type FrameTimeline = z.infer<typeof FrameTimeline>
 export type FrameTimelineInput = z.input<typeof FrameTimeline>
 

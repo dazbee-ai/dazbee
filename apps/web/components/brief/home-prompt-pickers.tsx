@@ -68,7 +68,7 @@ export function HomeAttachMenu({
           type="button"
           aria-label={s.attach}
           data-testid="home-attach-button"
-          className={cn(buttonStyles({ variant: 'secondary', size: 'icon' }), 'size-11 bg-bg')}
+          className={cn(buttonStyles({ variant: 'ghost', size: 'icon' }), 'size-11 text-text')}
         >
           <AttachmentIcon className="size-4.5" aria-hidden />
         </button>

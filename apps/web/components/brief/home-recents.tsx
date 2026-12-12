@@ -84,7 +84,7 @@ export function HomeRecents({
   return (
     <section
       aria-labelledby="home-recents-heading"
-      className="mx-auto mt-12 flex w-full max-w-284 flex-col gap-5 border-t border-line pt-7"
+      className="mt-12 flex w-full flex-col gap-5 border-t border-line pt-7"
     >
       <div className="flex flex-wrap items-center gap-1">
         <h2 id="home-recents-heading" className="me-4 text-heading font-semibold tracking-[-0.02em]">

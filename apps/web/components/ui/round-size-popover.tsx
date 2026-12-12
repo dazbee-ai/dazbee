@@ -15,8 +15,8 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { rovingIndex } from '@/lib/roving-index.ts'
 
-/** A picker's button on the brief's toolbar: a 44 px outlined pill with an icon, its words and a caret. */
-export const PICKER = cn(buttonStyles({ variant: 'secondary', size: 'lg' }), 'min-w-0 gap-2 ps-3.5 pe-3 text-ctl-sm')
+/** A picker's button on the brief's toolbar: a 44 px borderless trigger with an icon, its words and a caret. */
+export const PICKER = cn(buttonStyles({ variant: 'ghost', size: 'lg' }), 'min-w-0 gap-2 px-3 text-ctl-sm text-text')
 /** A row of the toolbar's menus: 40 px at least, as tall as two lines need. */
 export const PICKER_ROW = cn(MENU_ITEM, 'h-auto min-h-10 justify-start rounded-row py-1')
 /** Where the toolbar's menus open: under their button, from its start. */

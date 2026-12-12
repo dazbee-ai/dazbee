@@ -1,11 +1,8 @@
-// The Projects page (`/w/[workspaceId]/brands/[brandId]/projects`, mock `03-projects`): the active
-// and archived projects, each with its latest designs.
 import { notFound } from 'next/navigation'
 
 import { LibraryShell } from '@/components/library/library-shell.tsx'
-import { latestDesignsByProject } from '@/components/projects/project-cards.ts'
 import { ProjectsGrid } from '@/components/projects/projects-grid.tsx'
-import { getRole, listBrands, listDesigns } from '@/lib/server/api.ts'
+import { getRole, listBrands } from '@/lib/server/api.ts'
 import { getProjects } from '@/lib/server/projects.ts'
 import { canChange } from '@/lib/settings-rights.ts'
 
@@ -23,10 +20,9 @@ export default async function ProjectsPage({
   const brand = brands.find((item) => item.id === brandId)
   if (!brand) notFound()
 
-  const [active, archived, designs] = await Promise.all([
+  const [active, archived] = await Promise.all([
     getProjects(workspaceId, brand.id, 'false'),
     getProjects(workspaceId, brand.id, 'true'),
-    listDesigns(workspaceId, brand.id),
   ])
 
   return (
@@ -36,7 +32,6 @@ export default async function ProjectsPage({
         brandId={brand.id}
         active={active}
         archived={archived}
-        projectDesigns={Object.fromEntries(latestDesignsByProject(designs))}
         canEdit={canChange(role)}
         startNew={startNew === '1'}
       />

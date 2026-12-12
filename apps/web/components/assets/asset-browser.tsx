@@ -416,21 +416,12 @@ export function AssetBrowser({
 
             {(dropping || uploads.length > 0) && allowUpload && (
               <div className={cn(isPage && pageHeader && 'mt-4')}>
-                <AssetUploadBox
-                  dropping={dropping}
-                  uploads={uploads}
-                  onFiles={upload}
-                  onDismissError={dismissUpload}
-                />
+                <AssetUploadBox dropping={dropping} uploads={uploads} onFiles={upload} onDismissError={dismissUpload} />
               </div>
             )}
 
             {showCategoryPills && (
-              <AssetCategoryBar
-                category={category}
-                onSelect={setCategory}
-                pageStyle={Boolean(isPage && pageHeader)}
-              />
+              <AssetCategoryBar category={category} onSelect={setCategory} pageStyle={Boolean(isPage && pageHeader)} />
             )}
           </div>
 
@@ -443,8 +434,6 @@ export function AssetBrowser({
           >
             {folderCards.length > 0 && (
               <FolderCardsGrid
-                workspaceId={workspaceId}
-                brandId={brandId}
                 items={folderCards}
                 viewOnly={!canManageFolders}
                 compact={!isPage}

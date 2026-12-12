@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { briefParagraphs, CARD_DESIGNS, kindsIn, latestDesignsByProject, sizeKindOf } from './project-cards.ts'
-
-const at = (day: number) => `2026-12-${String(day).padStart(2, '0')}T10:00:00.000Z`
+import { briefParagraphs, kindsIn, sizeKindOf } from './project-cards.ts'
 
 describe('sizeKindOf & kindsIn', () => {
   it('classifies aspect ratios and deduplicates cover kinds in filter order', () => {
@@ -20,22 +18,8 @@ describe('sizeKindOf & kindsIn', () => {
   })
 })
 
-describe('latestDesignsByProject & briefParagraphs', () => {
-  it('keeps at most CARD_DESIGNS latest per project and splits brief paragraphs', () => {
-    const byProject = latestDesignsByProject([
-      { id: 'a', projectId: 'p1', updatedAt: at(1) },
-      { id: 'b', projectId: 'p1', updatedAt: at(5) },
-      { id: 'c', projectId: 'p1', updatedAt: at(3) },
-      { id: 'd', projectId: 'p1', updatedAt: at(4) },
-      { id: 'e', projectId: 'p1', updatedAt: at(2) },
-      { id: 'f', projectId: 'p2', updatedAt: at(1) },
-      { id: 'g', projectId: null, updatedAt: at(9) },
-      { id: 'h', updatedAt: at(9) },
-    ])
-    expect(byProject.get('p1')?.map((d) => d.id)).toEqual(['b', 'd', 'c', 'e'])
-    expect(byProject.get('p1')).toHaveLength(CARD_DESIGNS)
-    expect([...byProject.keys()].sort()).toEqual(['p1', 'p2'])
-
+describe('briefParagraphs', () => {
+  it('splits a brief at blank lines', () => {
     expect(briefParagraphs('First line\nstill first.\n\n  Second.  \n \n\n')).toEqual([
       'First line\nstill first.',
       'Second.',

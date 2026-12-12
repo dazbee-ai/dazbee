@@ -28,7 +28,7 @@ export default async function NoticesPage() {
   const words = (await getMessages()).pages.notices
   return (
     <main className="studio-hero-bg min-h-dvh text-text">
-      <div className="mx-auto flex w-full max-w-[52.5rem] flex-col px-10 pt-9 pb-16">
+      <div className="mx-auto flex w-full max-w-[64rem] flex-col px-7 pt-8 pb-16 md:px-12 md:pt-10">
         <Link
           href="/"
           aria-label={words.action}
@@ -44,7 +44,7 @@ export default async function NoticesPage() {
           <h1 className={PAGE_TITLE}>{words.title}</h1>
           <p className="max-w-[42rem] text-body text-muted">{words.line}</p>
         </header>
-        <div className="mt-7 flex max-w-[47.5rem] flex-col gap-2.5">
+        <div className="mt-7 flex max-w-[56rem] flex-col gap-2.5">
           {SET_NOTICES.map((notice, i) => (
             <section
               key={notice.title}

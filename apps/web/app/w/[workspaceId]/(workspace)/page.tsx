@@ -1,4 +1,3 @@
-// Workspace brands with their latest design or a monogram cover.
 import { redirect } from 'next/navigation'
 
 import { addBrand } from '@/app/actions.ts'
@@ -9,11 +8,10 @@ import { PageHead } from '@/components/library/page-head.tsx'
 import { SortMenu } from '@/components/library/pick-menu.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
-import { designPictureSrc } from '@/lib/design-picture.ts'
 import { needsWelcome, openingBrand } from '@/lib/home.ts'
 import { brandWords, counted, designCount, format } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
-import { designCover, getAccess, getWorkspace, listBrands, listDesigns, listProjects } from '@/lib/server/api.ts'
+import { getAccess, getWorkspace, listBrands, listDesigns, listProjects } from '@/lib/server/api.ts'
 import { canAddBrand } from '@/lib/settings-rights.ts'
 
 export const dynamic = 'force-dynamic'
@@ -46,14 +44,9 @@ export default async function HomePage({
         listProjects(workspaceId, brand.id).catch(() => []),
       ])
       const latest = designs[0]
-      const cover = latest ? await designCover(workspaceId, brand.id, latest.id).catch(() => null) : null
       const card: BrandCardData = {
         ...brand,
         designCount: designs.length,
-        latest:
-          latest && cover
-            ? { src: designPictureSrc(workspaceId, brand.id, latest, cover), width: cover.width, height: cover.height }
-            : null,
       }
       return { card, projects: projects.length, changedAt: latest?.updatedAt ?? '' }
     }),

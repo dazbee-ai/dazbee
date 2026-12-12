@@ -20,7 +20,6 @@ import { DEFAULT_DRAWER_HEIGHT } from '@/components/editor/timeline/timeline-dra
 import { AiNote } from '@/components/ui/ai-note.tsx'
 import { CaretLeftIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
-import { cn } from '@/lib/cn.ts'
 import type { ValueStore } from '@/lib/editor/value-store.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { dirOf } from '@/lib/i18n/index.ts'
@@ -36,7 +35,6 @@ import { OpeningHeaderActions } from './header-actions.tsx'
 import { useKeepOpeningFrames } from './opening-state.tsx'
 import { SaveStatus } from './save-status.tsx'
 import { type ChromeInsets, measureInsets } from './stage-insets.ts'
-import { BAR_DIVIDER } from './styles.ts'
 import { NoticeToast, ToastSlot } from './toasts.tsx'
 import { type Tool, ToolDock } from './tool-dock.tsx'
 import { useViewOnly } from './view-only.tsx'
@@ -50,7 +48,6 @@ export function EditorShell({
   designName,
   onRename,
   status,
-  history,
   tool: shownTool,
   shape = 'rect',
   selectTool = 'select',
@@ -73,8 +70,6 @@ export function EditorShell({
   onRename?: (name: string) => Promise<void>
   /** The editor's save state, or what it is doing before it opens. */
   status: ValueStore<string>
-  /** Undo, after the dock's tools. */
-  history?: ReactNode
   /** The tool in use, when the editor decides it (a key, or drawing a shape ends); the dock keeps its own otherwise. */
   tool?: Tool
   /** The shape the shape tool draws (#44). */
@@ -276,20 +271,18 @@ export function EditorShell({
           />
 
           <main ref={stage} className="group/stage studio-board-bg relative min-w-0 flex-1 overflow-clip">
-            {/* Over the stage's top: Undo/Redo + Zoom capsule and Snapshot/Share/Export at end. */}
+            {/* Over the stage's top: Zoom and Snapshot/Share/Export at end. */}
             <header className="studio-editor-actions pointer-events-none absolute start-4 end-4 top-4 z-30 flex items-center justify-end gap-3">
               <div
                 ref={endIsland}
                 data-testid="island-end"
                 className="pointer-events-auto flex shrink-0 items-center gap-1.5"
               >
-                {(history || corner) && (
+                {corner && (
                   <div
                     data-testid="island-utility"
-                    className="flex h-10 shrink-0 items-center gap-0.5 rounded-card border border-line-strong bg-card px-1 shadow-panel"
+                    className="flex h-10 shrink-0 items-center rounded-card border border-line-strong bg-card shadow-panel"
                   >
-                    {history}
-                    {history && corner && <span aria-hidden className={cn(BAR_DIVIDER, 'mx-0.5 h-4.5')} />}
                     {corner}
                   </div>
                 )}

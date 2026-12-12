@@ -130,24 +130,45 @@ export function PromptFrame({
 
   return (
     <section aria-labelledby="studio-home-title" className="relative z-10 flex flex-col items-center">
-      <div className="flex w-full items-center justify-between gap-6 pb-7 lg:pb-10">
-        <h1
-          id="studio-home-title"
-          className="min-w-0 flex-1 font-display text-[clamp(2.5rem,4vw,4.25rem)] leading-[1.05] font-semibold text-balance [overflow-wrap:anywhere]"
-        >
-          {titleBefore}
+      <h1
+        id="studio-home-title"
+        className="w-full pb-8 text-center font-display text-[clamp(1.25rem,4.95cqw,3.25rem)] font-semibold text-balance [overflow-wrap:anywhere] lg:pb-10"
+      >
+        {titleBefore}
+        <span className="relative isolate mx-[0.28em] px-[0.14em] inline-block max-w-[85%]">
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-[5%] -top-[12%] -z-10 h-[130%] w-[110%] text-[var(--accent)]"
+            viewBox="0 0 440 90"
+            preserveAspectRatio="none"
+            fill="currentColor"
+          >
+            <path opacity=".16" d="M9 43Q155 24 420 26L413 34L433 35L425 62Q197 59 15 79L22 68L5 69Z" />
+            <path
+              d="M318 7C200 5 4 2 4 48C4 94 431 99 436 46C441 5 353 5 272 10"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeWidth="1.8"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
           <bdi className="text-[var(--studio-highlight)]">{brandName}</bdi>
           {titleAfter}
-        </h1>
-        <img src="/studio/camera.webp" width="1000" height="417" alt="" className="w-[35%] max-w-100" />
-      </div>
+        </span>
+      </h1>
       <div className="relative w-full">
         <form
           id="studio-prompt-frame"
           onSubmit={(event) => void handleSubmit(event)}
           className="brief-sheet relative flex min-h-52 flex-col gap-4 border bg-prompt-bg px-5 pt-5 pb-4 md:px-6 md:pt-6"
         >
-          <span aria-hidden className="brief-corners" />
+          <span aria-hidden className="brief-corners">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
 
           <HomeAttachments
             workspaceId={workspaceId}
@@ -226,6 +247,7 @@ export function PromptFrame({
                   value={mode}
                   onPick={setMode}
                   testId="studio-mode"
+                  className="border-0 bg-transparent p-0"
                 />
                 <Popover
                   open={modeHelpOpen}

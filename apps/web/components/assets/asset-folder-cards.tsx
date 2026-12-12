@@ -1,21 +1,14 @@
 'use client'
 
 // Filesystem folder cards (auto-folders, project folders, and user nested folders) for the Brand Assets page.
-import { type DragEvent, type ReactNode, useState } from 'react'
+import { type DragEvent, useState } from 'react'
 
 import type { AssetFolderSummary } from '@dazbee/schema'
 
-import {
-  DotsThreeIcon,
-  FilesIcon,
-  FolderIcon,
-  PencilSimpleIcon,
-  SparksIcon,
-  TrashIcon,
-} from '@/components/ui/icons.tsx'
+import { DotsThreeIcon, FolderIcon, PencilSimpleIcon, TrashIcon } from '@/components/ui/icons.tsx'
+import { StudioArt } from '@/components/ui/studio-art.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
-import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
@@ -28,7 +21,6 @@ export interface FolderCardItem {
   kind: 'user' | 'project' | 'projects-root' | 'ai' | 'drafts'
   name: string
   meta: string
-  previewAssetIds: readonly string[]
   folder?: AssetFolderSummary
   badge?: string | undefined
   dropTarget?: FolderDropTarget | undefined
@@ -36,8 +28,6 @@ export interface FolderCardItem {
 }
 
 export function FolderCardsGrid({
-  workspaceId,
-  brandId,
   items,
   viewOnly,
   compact = false,
@@ -47,8 +37,6 @@ export function FolderCardsGrid({
   onDropAsset,
   onDropFolder,
 }: {
-  workspaceId: string
-  brandId: string
   items: readonly FolderCardItem[]
   viewOnly: boolean
   compact?: boolean
@@ -63,14 +51,12 @@ export function FolderCardsGrid({
     <ul
       className={cn(
         'grid',
-        compact ? 'mb-2.5 grid-cols-1 gap-1.5' : 'grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',
+        compact ? 'mb-2.5 grid-cols-1 gap-1.5' : 'grid-cols-[repeat(auto-fill,minmax(min(100%,13.5rem),1fr))] gap-3',
       )}
     >
       {items.map((item) => (
         <li key={item.key}>
           <FolderCard
-            workspaceId={workspaceId}
-            brandId={brandId}
             item={item}
             viewOnly={viewOnly}
             compact={compact}
@@ -87,8 +73,6 @@ export function FolderCardsGrid({
 }
 
 function FolderCard({
-  workspaceId,
-  brandId,
   item,
   viewOnly,
   compact,
@@ -98,8 +82,6 @@ function FolderCard({
   onDropAsset,
   onDropFolder,
 }: {
-  workspaceId: string
-  brandId: string
   item: FolderCardItem
   viewOnly: boolean
   compact: boolean
@@ -113,14 +95,7 @@ function FolderCard({
   const [menuOpen, setMenuOpen] = useState(false)
   const [dragOver, setDragOver] = useState(false)
 
-  const icon =
-    item.kind === 'ai' ? (
-      <SparksIcon aria-hidden className="size-4.5 text-accent-text" />
-    ) : item.kind === 'drafts' ? (
-      <FilesIcon aria-hidden className="size-4.5 text-muted" />
-    ) : (
-      <FolderIcon aria-hidden className={cn('size-4.5', item.kind === 'user' ? 'text-text' : 'text-accent-text')} />
-    )
+  const art = { ai: 'bloom', drafts: 'pictures', project: 'parcel', 'projects-root': 'layers', user: 'folder' } as const
 
   const canDrop = !viewOnly && Boolean(item.dropTarget)
   const handleDragOver = (e: DragEvent) => {
@@ -157,35 +132,43 @@ function FolderCard({
       }}
       onDrop={handleDrop}
       className={cn(
-        'group relative flex items-center rounded-xl border border-line bg-card/75 transition-[border-color,background-color] duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-card',
-        compact ? 'gap-2 p-2' : 'gap-3 p-2.5',
-        dragOver && 'border-accent bg-accent-soft/35 ring-1 ring-accent',
-        menuOpen && 'border-accent',
+        'group relative isolate flex items-center rounded-lg',
+        compact ? 'gap-2 p-2 hover:bg-hover' : 'mt-8 gap-1 px-3 pe-2',
+        (dragOver || menuOpen) && 'ring-2 ring-accent',
       )}
     >
+      {!compact && (
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+          <svg
+            className="absolute -top-8 h-14 w-full text-accent"
+            viewBox="0 0 220 56"
+            preserveAspectRatio="none"
+            fill="currentColor"
+          >
+            <path d="M1 56V9Q1 0 10 0H74Q80 0 84 5L91 12Q94 15 99 15H210Q219 15 219 24V56Z" />
+          </svg>
+          <span className="absolute inset-x-3 -top-3 h-6 -rotate-2 rounded-md border border-[#121115] bg-[#b596ff] motion-safe:transition-transform motion-safe:group-hover:-translate-y-1" />
+          <span className="absolute inset-x-2 -top-1.5 h-5 rounded-md border border-[#121115] bg-[#fffef7] motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5" />
+          <span className="absolute inset-0 rounded-lg border border-[color-mix(in_srgb,var(--accent)_46%,var(--card))] bg-[color-mix(in_srgb,var(--accent)_17%,var(--card))] group-hover:bg-[color-mix(in_srgb,var(--accent)_24%,var(--card))]" />
+        </span>
+      )}
       <button
         type="button"
         onClick={item.onOpen}
         className={cn(
           'flex min-w-0 flex-1 cursor-pointer items-center rounded-lg text-start',
-          compact ? 'gap-2.5' : 'gap-3',
+          compact ? 'gap-2.5' : 'min-h-16 gap-2.5 before:absolute before:inset-x-0 before:-top-8 before:bottom-0',
           FOCUS_RING,
         )}
       >
-        <FolderThumb
-          workspaceId={workspaceId}
-          brandId={brandId}
-          previewAssetIds={item.previewAssetIds}
-          fallbackIcon={icon}
-          compact={compact}
-        />
+        <StudioArt kind={compact ? 'folder' : art[item.kind]} className="size-9 shrink-0" />
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           <span className="flex items-center gap-1.5">
             <span title={item.name} className="truncate text-small font-medium text-text">
               {item.name}
             </span>
             {item.badge && (
-              <span className="shrink-0 rounded bg-surface px-1.5 py-0.5 font-mono text-[0.625rem] text-muted">
+              <span className="shrink-0 rounded bg-card/60 px-1.5 py-0.5 font-mono text-[0.625rem] text-muted">
                 {item.badge}
               </span>
             )}
@@ -197,7 +180,7 @@ function FolderCard({
       {!viewOnly && item.kind === 'user' && item.folder && (
         <div
           className={cn(
-            'shrink-0 opacity-0 transition-opacity duration-[var(--chrome-fast)] group-hover:opacity-100 group-focus-within:opacity-100',
+            'relative shrink-0 opacity-0 transition-opacity duration-[var(--chrome-fast)] group-hover:opacity-100 group-focus-within:opacity-100',
             menuOpen && 'opacity-100',
           )}
         >
@@ -243,53 +226,6 @@ function FolderCard({
         </div>
       )}
     </div>
-  )
-}
-
-function FolderThumb({
-  workspaceId,
-  brandId,
-  previewAssetIds,
-  fallbackIcon,
-  compact,
-}: {
-  workspaceId: string
-  brandId: string
-  previewAssetIds: readonly string[]
-  fallbackIcon: ReactNode
-  compact: boolean
-}) {
-  const sizeClass = compact ? 'size-9' : 'size-11'
-  if (previewAssetIds.length === 0) {
-    return <span className={cn('grid shrink-0 place-items-center rounded-lg bg-surface', sizeClass)}>{fallbackIcon}</span>
-  }
-  const picks = previewAssetIds.slice(0, 4)
-  if (picks.length === 1) {
-    return (
-      <span className={cn('shrink-0 overflow-hidden rounded-lg bg-surface', sizeClass)}>
-        <img
-          src={brandPath(workspaceId, brandId, 'assets', picks[0] ?? '', 'thumbnail')}
-          alt=""
-          loading="lazy"
-          draggable={false}
-          className="size-full object-cover"
-        />
-      </span>
-    )
-  }
-  return (
-    <span className={cn('grid shrink-0 grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-lg bg-surface p-0.5', sizeClass)}>
-      {picks.map((id) => (
-        <img
-          key={id}
-          src={brandPath(workspaceId, brandId, 'assets', id, 'thumbnail')}
-          alt=""
-          loading="lazy"
-          draggable={false}
-          className="size-full rounded-[0.1875rem] object-cover"
-        />
-      ))}
-    </span>
   )
 }
 

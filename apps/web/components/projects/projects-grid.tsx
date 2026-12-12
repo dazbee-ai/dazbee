@@ -1,16 +1,12 @@
 'use client'
 
-// The Projects page (`mocks/03-projects`): the title with its counts, search, sort and New project;
-// Active and Archived tabs; each project as a card of its latest designs in a 2×2 grid (or a drawing
-// and No designs yet); and the first-project card while there are none.
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
-import type { DesignSummary, ProjectSummary } from '@dazbee/schema'
+import type { ProjectSummary } from '@dazbee/schema'
 
 import { SortMenu } from '@/components/library/pick-menu.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { EmptyArt } from '@/components/ui/empty-art.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import { MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
@@ -18,12 +14,10 @@ import { useLibraryTime } from '@/components/ui/library-clock.tsx'
 import { PAGE_TITLE } from '@/components/ui/looks.ts'
 import { Pill } from '@/components/ui/pill.tsx'
 import { projectPath, projectsPath } from '@/lib/brand-routes.ts'
-import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
 
-import { CollageGrid } from './board-collage.tsx'
 import { FirstProject } from './first-project.tsx'
 import { NewProjectDialog } from './new-project-dialog.tsx'
 import {
@@ -33,7 +27,9 @@ import {
   visibleProjects,
   withoutNewProject,
 } from './project-flows.ts'
-import { DesignPicture, ProjectTile } from './project-tile.tsx'
+import { ProjectCover } from './project-cover.tsx'
+import { projectMotifs, type ProjectMotif } from './project-motifs.ts'
+import { ProjectTile } from './project-tile.tsx'
 
 type Tab = 'active' | 'archived'
 type SortKey = 'recent' | 'name'
@@ -43,7 +39,6 @@ export function ProjectsGrid({
   brandId,
   active,
   archived,
-  projectDesigns,
   canEdit,
   startNew = false,
 }: {
@@ -51,8 +46,6 @@ export function ProjectsGrid({
   brandId: string
   active: ProjectSummary[]
   archived: ProjectSummary[]
-  /** Each project's latest designs, at most four, by project id. */
-  projectDesigns: Readonly<Record<string, DesignSummary[]>>
   canEdit: boolean
   /** Whether the page was opened to make a new project (`?new=1`, the sidebar's New project). */
   startNew?: boolean
@@ -74,6 +67,7 @@ export function ProjectsGrid({
   const openDialog = () => setAsk((prev) => ({ ...prev, open: true }))
 
   const trimmedQuery = query.trim()
+  const covers = useMemo(() => projectMotifs([...active, ...archived]), [active, archived])
   const visible = useMemo(
     () => visibleProjects({ active, archived }, tab, query, sort, locale),
     [active, archived, tab, query, sort, locale],
@@ -223,7 +217,7 @@ export function ProjectsGrid({
                 workspaceId={workspaceId}
                 brandId={brandId}
                 project={project}
-                designs={projectDesigns[project.id] ?? []}
+                motif={covers.get(project.id) ?? 'cat'}
               />
             </li>
           ))}
@@ -237,21 +231,16 @@ export function ProjectsGrid({
   )
 }
 
-/**
- * A project's card: its latest designs as a 2×2 grid, or the picture-cards drawing and No designs
- * yet; its name, and its design count with when it last changed (or was made, with none yet). The
- * latest-changed card is edged in cobalt, as the mock draws it.
- */
 function ProjectCard({
   workspaceId,
   brandId,
   project,
-  designs,
+  motif,
 }: {
   workspaceId: string
   brandId: string
+  motif: ProjectMotif
   project: ProjectSummary
-  designs: DesignSummary[]
 }) {
   const t = useMessages()
   const locale = useLocale()
@@ -262,24 +251,15 @@ function ProjectCard({
     project.designCount === 0
       ? format(p.cardMade, { designs: count, when: formatRelativeTime(locale, project.createdAt, now) })
       : format(p.cardMeta, { designs: count, when: formatRelativeTime(locale, project.updatedAt, now) })
-  const empty = designs.length === 0
   return (
     <ProjectTile
       href={projectPath(workspaceId, brandId, project.id)}
       name={project.name}
       meta={meta}
       testId={`project-card-${project.id}`}
-      box={cn('aspect-[1.65]', empty && 'border-line-strong bg-card')}
+      box="aspect-[1.65]"
     >
-      {empty ? (
-        <EmptyArt kind="folder" className="h-32 w-52 max-w-full" />
-      ) : (
-        <CollageGrid>
-          {designs.map((design) => (
-            <DesignPicture key={design.id} workspaceId={workspaceId} brandId={brandId} design={design} />
-          ))}
-        </CollageGrid>
-      )}
+      <ProjectCover motif={motif} />
     </ProjectTile>
   )
 }

@@ -134,14 +134,8 @@ export function useAssetBrowserData({
     (updated: AssetSummary) => setFetched((all) => all?.map((a) => (a.id === updated.id ? updated : a)) ?? null),
     [],
   )
-  const removeFromList = useCallback(
-    (id: string) => setFetched((all) => all?.filter((a) => a.id !== id) ?? null),
-    [],
-  )
-  const dismissUpload = useCallback(
-    (key: string) => setUploads((all) => all.filter((x) => x.key !== key)),
-    [],
-  )
+  const removeFromList = useCallback((id: string) => setFetched((all) => all?.filter((a) => a.id !== id) ?? null), [])
+  const dismissUpload = useCallback((key: string) => setUploads((all) => all.filter((x) => x.key !== key)), [])
 
   return { tree, fetched, loadFailed, uploads, refresh, upload, replaceAsset, removeFromList, dismissUpload }
 }
@@ -180,7 +174,6 @@ export function useFolderCards({
             kind: 'user',
             name: folder.name,
             meta: format(f.searchFolderMeta, { path: parentPath, meta: counts }),
-            previewAssetIds: folder.previewAssetIds,
             folder,
             dropTarget: { kind: 'folder', folderId: folder.id },
             onOpen: () => navigate({ kind: 'folder', folderId: folder.id }),
@@ -196,7 +189,6 @@ export function useFolderCards({
             path: f.projectsAuto,
             meta: folderMeta(p.subfolderCount, p.assetCount),
           }),
-          previewAssetIds: p.previewAssetIds,
           badge: p.archived ? f.archivedBadge : f.autoBadge,
           dropTarget: { kind: 'project-root', projectId: p.projectId },
           onOpen: () => navigate({ kind: 'project-root', projectId: p.projectId }),
@@ -210,7 +202,6 @@ export function useFolderCards({
         kind: 'project',
         name: p.name,
         meta: folderMeta(p.subfolderCount, p.assetCount),
-        previewAssetIds: p.previewAssetIds,
         badge: p.archived ? f.archivedBadge : undefined,
         dropTarget: { kind: 'project-root', projectId: p.projectId },
         onOpen: () => navigate({ kind: 'project-root', projectId: p.projectId }),
@@ -220,13 +211,11 @@ export function useFolderCards({
     const cards: FolderCardItem[] = []
     if (location.kind === 'brand-root') {
       if (activeProjects.length > 0) {
-        const previewIds = activeProjects.flatMap((p) => p.previewAssetIds).slice(0, 4)
         cards.push({
           key: 'auto-projects',
           kind: 'projects-root',
           name: f.projectsAuto,
           meta: counted(locale, f.projectCount, activeProjects.length),
-          previewAssetIds: previewIds,
           badge: f.autoBadge,
           onOpen: () => navigate({ kind: 'projects-root' }),
         })
@@ -237,7 +226,6 @@ export function useFolderCards({
           kind: 'ai',
           name: t.madeWithAi,
           meta: counted(locale, f.fileCount, tree.aiCount),
-          previewAssetIds: tree.aiPreviewAssetIds,
           badge: f.autoBadge,
           onOpen: () => navigate({ kind: 'ai' }),
         })
@@ -248,7 +236,6 @@ export function useFolderCards({
           kind: 'drafts',
           name: f.draftsAuto,
           meta: counted(locale, f.fileCount, tree.draftCount),
-          previewAssetIds: tree.draftPreviewAssetIds,
           badge: f.autoBadge,
           onOpen: () => navigate({ kind: 'drafts' }),
         })
@@ -261,7 +248,6 @@ export function useFolderCards({
         kind: 'user',
         name: folder.name,
         meta: folderMeta(folder.subfolderCount, folder.assetCount),
-        previewAssetIds: folder.previewAssetIds,
         folder,
         dropTarget: { kind: 'folder', folderId: folder.id },
         onOpen: () => navigate({ kind: 'folder', folderId: folder.id }),

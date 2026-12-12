@@ -108,7 +108,7 @@ export default async function SettingsPage({
   return (
     <LibraryFrame words={brandWords(t)} workspaceId={workspaceId} brandId={sidebarBrand}>
       <LibraryShell>
-        <div className="mx-auto flex w-full max-w-250 flex-col gap-6">
+        <div className="flex w-full max-w-[78rem] flex-col gap-6">
           <div className="flex flex-col items-start gap-2">
             <Link
               href={backHref}
@@ -146,7 +146,7 @@ export default async function SettingsPage({
               })}
             </nav>
 
-            <div className="flex min-w-0 max-w-190 flex-col gap-4">
+            <div className="flex min-w-0 max-w-[58rem] flex-col gap-4">
               {activeTab === 'you' && deletion && (
                 <YouPanel
                   t={t}

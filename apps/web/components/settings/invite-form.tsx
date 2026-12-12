@@ -10,6 +10,7 @@ import { type BrandSummary, INVITE_ROLES, type InviteRole } from '@dazbee/schema
 import { invite, type InviteAnswer } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
 import { CheckIcon, MailIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
+import { StudioArt } from '@/components/ui/studio-art.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -206,73 +207,20 @@ export function AloneInviteCard({ workspaceId, viewerInitials }: { workspaceId: 
 
 function AloneIllustration({ initials }: { initials: string }) {
   return (
-    <svg width="240" height="150" viewBox="0 0 240 150" aria-hidden="true" className="block shrink-0 overflow-visible">
-      <rect x="14" y="15" width="211" height="126" rx="30" style={{ fill: 'var(--surface)' }} />
-      <circle cx="206" cy="30" r="14" style={{ fill: 'var(--accent)' }} />
-      <rect x="193" y="16" width="27" height="27" fill="none" strokeWidth="1.2" style={{ stroke: 'var(--accent)' }} />
-      <rect
-        x="189.5"
-        y="12.5"
-        width="7"
-        height="7"
-        strokeWidth="1.4"
-        style={{ fill: 'var(--bg)', stroke: 'var(--accent)' }}
-      />
-      <rect
-        x="216.5"
-        y="12.5"
-        width="7"
-        height="7"
-        strokeWidth="1.4"
-        style={{ fill: 'var(--bg)', stroke: 'var(--accent)' }}
-      />
-      <rect
-        x="189.5"
-        y="39.5"
-        width="7"
-        height="7"
-        strokeWidth="1.4"
-        style={{ fill: 'var(--bg)', stroke: 'var(--accent)' }}
-      />
-      <rect
-        x="216.5"
-        y="39.5"
-        width="7"
-        height="7"
-        strokeWidth="1.4"
-        style={{ fill: 'var(--bg)', stroke: 'var(--accent)' }}
-      />
-      <rect
-        x="7"
-        y="87"
-        width="33"
-        height="33"
-        rx="8"
-        transform="rotate(-10 24 103)"
-        style={{ fill: 'var(--highlight-cell)' }}
-      />
-      <path d="M202 135 l18 -30 l18 30Z" style={{ fill: 'var(--line-strong)', opacity: 0.7 }} />
-      <rect x="29" y="21" width="38" height="8" rx="4" style={{ fill: 'var(--line-strong)', opacity: 0.8 }} />
-      <circle cx="64" cy="75" r="26" strokeWidth="4" style={{ fill: 'var(--accent)', stroke: 'var(--card)' }} />
-      <text x="64" y="81" textAnchor="middle" style={{ fill: 'var(--on-accent)', fontWeight: 600, fontSize: 15 }}>
-        {initials}
-      </text>
-      <circle cx="108" cy="75" r="26" strokeWidth="4" style={{ fill: 'var(--text)', stroke: 'var(--card)' }} />
-      <path d="M108 69 v12 M102 75 h12" strokeWidth="2.2" strokeLinecap="round" style={{ stroke: 'var(--bg)' }} />
-      <circle
-        cx="152"
-        cy="75"
-        r="26"
-        strokeWidth="1.6"
-        strokeDasharray="5 4"
-        style={{ fill: 'var(--card)', stroke: 'var(--accent)' }}
-      />
-      <path d="M152 66 v18 M143 75 h18" strokeWidth="2.2" strokeLinecap="round" style={{ stroke: 'var(--accent)' }} />
-      <path
-        d="M190 38 L191.96 43.04 L197 45 L191.96 46.96 L190 52 L188.04 46.96 L183 45 L188.04 43.04Z"
-        style={{ fill: 'var(--accent)' }}
-      />
-    </svg>
+    <StudioArt kind="people" scene className="h-auto w-52 shrink-0">
+      <g transform="rotate(-6 40 40)">
+        <path d="M7 24L39 6L73 24V61H7Z" fill="#b596ff" />
+        <rect x="16" y="12" width="47" height="44" fill="#fffef7" />
+        <circle cx="39" cy="30" r="13" fill="#3355ff" />
+        <text x="39" y="34" fontWeight="800" fontSize="11" stroke="none" fill="white" textAnchor="middle">
+          {initials}
+        </text>
+        <path d="M7 24L40 47L73 24V63H7Z" fill="#ffbc78" />
+        <path d="M7 63L35 43Q40 39 45 43L73 63Z" fill="#61ecab" />
+        <circle cx="63" cy="59" r="12" fill="#fffef7" />
+        <path d="M63 52V66M56 59H70" strokeWidth="3" />
+      </g>
+    </StudioArt>
   )
 }
 

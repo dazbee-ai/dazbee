@@ -150,7 +150,10 @@ export default async function TemplatesPage({
         />
       ) : (
         <>
-          <ul aria-label={l.templates} className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5 md:grid-cols-3 xl:grid-cols-4">
+          <ul
+            aria-label={l.templates}
+            className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-x-4 gap-y-5"
+          >
             {shown.map((template, i) => {
               const card = (
                 <TemplateCard

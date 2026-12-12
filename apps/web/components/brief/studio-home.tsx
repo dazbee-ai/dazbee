@@ -43,7 +43,7 @@ export function StudioHome({
 
   return (
     <RulerCanvas targetSelector="#studio-prompt-frame" className="studio-hero-bg min-h-dvh w-full">
-      <div className="relative z-[5] mx-auto flex w-full max-w-320 flex-col px-6 pt-7 pb-14 md:px-12 md:pt-11">
+      <div className="relative z-[5] mx-auto flex w-full max-w-[108rem] flex-col px-7 pt-7 pb-14 md:px-12 md:pt-10 xl:px-14">
         <div className="flex items-center justify-end gap-3">
           <button
             type="button"
@@ -51,7 +51,7 @@ export function StudioHome({
             disabled={startingBlank}
             aria-busy={startingBlank}
             onClick={() => startBlankTransition(() => startBlank())}
-            className={cn(buttonStyles({ variant: 'outline', size: 'lg' }), 'ps-3.5 text-body')}
+            className={cn(buttonStyles({ variant: 'accent', size: 'lg' }), 'ps-3.5 text-body')}
           >
             <FrameCornersIcon className="size-4" aria-hidden />
             <span>{t.home.studio.createFromScratch}</span>
@@ -73,7 +73,7 @@ export function StudioHome({
           </Tooltip>
         </div>
 
-        <div className="mx-auto mt-7 w-full max-w-284">
+        <div className="mx-auto mt-7 w-full max-w-[76rem]">
           <PromptFrame
             workspaceId={workspaceId}
             brandId={brand.id}

@@ -1,13 +1,8 @@
-// What the Projects page and the project page show of their designs: each project's latest designs
-// for its card, the kind of size a design is (Social, Story, Ad, Banner), and a brief's paragraphs.
 import { shapeOf } from '@dazbee/schema'
 
 /** The kinds of size the project page filters its designs by, in the order its filters show them. */
 export const SIZE_KINDS = ['social', 'story', 'ad', 'banner'] as const
 export type SizeKind = (typeof SIZE_KINDS)[number]
-
-/** How many designs a project card shows. */
-export const CARD_DESIGNS = 4
 
 /** The kind of size a frame `width` by `height` is: portrait is Social, tall is Story, square is Ad, wide is Banner. */
 export function sizeKindOf(width: number, height: number): SizeKind {
@@ -24,27 +19,10 @@ export function kindsIn(covers: readonly ({ width: number; height: number } | nu
   return SIZE_KINDS.filter((kind) => found.has(kind))
 }
 
-/** Each project's latest-changed designs, at most CARD_DESIGNS of them, by project id; drafts are left out. */
-export function latestDesignsByProject<D extends { projectId?: string | null | undefined; updatedAt: string }>(
-  designs: readonly D[],
-): Map<string, D[]> {
-  const byProject = new Map<string, D[]>()
-  for (const design of [...designs].sort(byLatest)) {
-    if (!design.projectId) continue
-    const shown = byProject.get(design.projectId) ?? []
-    if (shown.length < CARD_DESIGNS) byProject.set(design.projectId, [...shown, design])
-  }
-  return byProject
-}
-
 /** A brief's paragraphs, split at blank lines; the brief card shows the first in ink and the rest muted. */
 export function briefParagraphs(brief: string): string[] {
   return brief
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
     .filter(Boolean)
-}
-
-function byLatest(a: { updatedAt: string }, b: { updatedAt: string }): number {
-  return Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
 }

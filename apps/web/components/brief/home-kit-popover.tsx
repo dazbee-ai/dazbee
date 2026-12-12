@@ -119,7 +119,7 @@ export function HomeKitPopover({
           type="button"
           data-testid="home-kit-button"
           aria-label={t.home.studio.kitLabel}
-          className={cn(PICKER, 'gap-1.5 border-line-strong px-2.5', !(useKit && !kitEmpty) && 'text-muted')}
+          className={cn(PICKER, 'gap-1.5 px-2.5', !(useKit && !kitEmpty) && 'text-muted')}
         >
           {dot && useKit && !kitEmpty ? (
             <span

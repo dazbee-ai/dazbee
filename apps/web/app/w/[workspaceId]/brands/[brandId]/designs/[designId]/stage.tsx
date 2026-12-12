@@ -20,7 +20,6 @@ import { LayersPanel } from '@/components/editor/flyouts/layers-panel.tsx'
 import { FrameRename } from '@/components/editor/frame-rename.tsx'
 import { FromBoardBanner, useAutoLayerFromBoard } from '@/components/editor/from-board-banner.tsx'
 import { EditorHeaderActions } from '@/components/editor/header-actions.tsx'
-import { HistoryButtons } from '@/components/editor/menus/history-buttons.tsx'
 import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
 import { StageMenu } from '@/components/editor/menus/stage-menu.tsx'
 import { rightClickAt, type StageMenuOpen } from '@/components/editor/menus/stage-menu-at.ts'
@@ -370,7 +369,6 @@ export function EditorStage({
                 onRename: async (next: string) => setName(await renameFromEditor(workspaceId, brandId, designId, next)),
               })}
           status={status}
-          history={editor && !viewOnly && !viewingVersion ? <HistoryButtons editor={editor} /> : undefined}
           tool={dockTool}
           shape={shape}
           selectTool={selectTool}

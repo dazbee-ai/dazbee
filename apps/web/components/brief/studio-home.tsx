@@ -42,7 +42,12 @@ export function StudioHome({
   const searchButtonRef = useRef<HTMLButtonElement>(null)
 
   return (
-    <RulerCanvas targetSelector="#studio-prompt-frame" className="studio-hero-bg min-h-dvh w-full">
+    <RulerCanvas
+      targetSelector="#studio-prompt-frame"
+      showSizeBadge
+      extendGuides
+      className="studio-hero-bg min-h-dvh w-full"
+    >
       <div className="relative z-[5] mx-auto flex w-full max-w-[108rem] flex-col px-7 pt-7 pb-14 md:px-12 md:pt-10 xl:px-14">
         <div className="flex items-center justify-end gap-3">
           <button

@@ -124,7 +124,7 @@ export function ShareMenu({
               type="button"
               data-testid="view-only-pill"
               className={cn(
-                'inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-surface px-4 text-[0.8125rem] font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
+                'inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-surface px-4 text-ctl-sm font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
                 FOCUS_RING,
               )}
             >
@@ -191,7 +191,7 @@ export function ShareMenu({
           setAsked(null)
           setOpen((was) => (was === 'export' ? null : 'export'))
         }}
-        className="h-10 ps-3.5 pe-4 text-[0.8125rem]"
+        className="h-10 ps-3.5 pe-4 text-ctl-sm"
       >
         <DownloadSimpleIcon size={18} aria-hidden />
         <span>{t.editor.exports.open}</span>

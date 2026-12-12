@@ -206,7 +206,7 @@ export function NewRoundBar({
               disabled={submitting || uploading || !words.trim()}
               aria-label={a.startRound}
               data-testid="board-new-round-submit"
-              className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-9.5')}
+              className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-9.5 rounded-full')}
             >
               {submitting ? (
                 <CircleNotchIcon size={16} className="animate-spin" aria-hidden />

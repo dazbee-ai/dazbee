@@ -266,6 +266,7 @@ export const ar: Messages = {
       },
       sizeLabel: '{name} \u2066{dims}\u2069',
       printMeta: 'A4',
+      hugSize: '{w} × {h}، يحتضن المحتوى',
       mode: {
         label: 'وضع التوليد',
         fast: 'سريع',

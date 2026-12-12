@@ -274,7 +274,7 @@ export function AssetBrowser({
   return (
     <div
       data-testid="asset-library"
-      className={cn('flex min-h-0 flex-1 flex-col', dropping && 'rounded-xl bg-accent-soft/40')}
+      className="relative flex min-h-0 flex-1 flex-col"
       onDragOver={(e) => {
         if (source !== 'assets' || !hasFiles(e)) return
         e.preventDefault()
@@ -414,12 +414,6 @@ export function AssetBrowser({
               </p>
             )}
 
-            {(dropping || uploads.length > 0) && allowUpload && (
-              <div className={cn(isPage && pageHeader && 'mt-4')}>
-                <AssetUploadBox dropping={dropping} uploads={uploads} onFiles={upload} onDismissError={dismissUpload} />
-              </div>
-            )}
-
             {showCategoryPills && (
               <AssetCategoryBar category={category} onSelect={setCategory} pageStyle={Boolean(isPage && pageHeader)} />
             )}
@@ -470,6 +464,15 @@ export function AssetBrowser({
               onMenuOpenChange={setOpenMenuId}
             />
           </div>
+
+          {(dropping || uploads.length > 0) && allowUpload && (
+            <AssetUploadBox
+              dropping={dropping}
+              uploads={uploads}
+              onDismissError={dismissUpload}
+              floating={isPage ? 'page' : 'panel'}
+            />
+          )}
         </div>
       )}
 

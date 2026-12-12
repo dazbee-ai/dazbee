@@ -286,6 +286,7 @@ export const en = {
       },
       sizeLabel: '{name} {dims}',
       printMeta: 'A4',
+      hugSize: '{w} × {h}, hug',
       mode: {
         label: 'Generation mode',
         fast: 'Fast',

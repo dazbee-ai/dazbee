@@ -2,6 +2,15 @@
 :root:has(.studio-workspace) {
   --studio-display: 'Nunito Variable';
   --studio-sans: 'Inter Variable';
+  --text-body: 0.9125rem;
+  --text-ctl: 0.9375rem;
+  --text-ctl-sm: 0.84rem;
+  --text-small: 0.825rem;
+  --text-label: 0.8rem;
+  --text-ctl-xs: 0.78rem;
+  --text-caption: 0.79rem;
+  --text-tiny: 0.79rem;
+  --text-micro: 0.765rem;
   --bg: #0d0d0f;
   --surface: #19191c;
   --raised: #202024;
@@ -71,15 +80,6 @@
   --shadow: 0 0 transparent;
   --studio-overlay-shadow: none;
 }
-@media (min-width: 1600px) and (min-height: 900px) {
-  :root:has(.studio-workspace) {
-    --density: 0.95;
-  }
-  /* Keep the controls within the fixed-width inspector as the rest of the UI grows. */
-  .studio-editor-actions {
-    --spacing: 3.3px;
-  }
-}
 :root[data-theme='light']:has(.studio-workspace) .studio-primary {
   box-shadow: none;
   translate: none;
@@ -115,7 +115,6 @@
 .studio-current {
   color: var(--accent-text);
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 :root:has(.studio-workspace) .studio-primary:hover:enabled {
   filter: brightness(0.95);
@@ -128,13 +127,6 @@
    Leave each panel's own width and scrolling rules intact. */
 :root:has(.studio-workspace) {
   :is(.studio-menu, .modal-in, .pop-in[role='dialog']:not(#edit-panel), [data-radix-popper-content-wrapper] > .pop-in) {
-    --text-body: 0.956rem;
-    --text-label: 0.846rem;
-    --text-small: 0.864rem;
-    --text-ctl-sm: 0.9rem;
-    --text-caption: 0.81rem;
-    --text-micro: 0.755rem;
-    --text-tiny: 0.806rem;
     border-radius: var(--radius-card);
     border-color: var(--line-strong);
     background-color: var(--card);
@@ -178,16 +170,6 @@
 }
 .studio-nav a[aria-current] {
   font-weight: 650;
-}
-.studio-workspace {
-  --text-body: 1rem;
-  --text-small: 0.89rem;
-  --text-caption: 0.825rem;
-  --text-tiny: 0.83rem;
-  --text-ctl-xs: 0.84rem;
-  --text-label: 0.86rem;
-  --text-ctl-sm: 0.91rem;
-  --text-ctl: 1rem;
 }
 @media (prefers-reduced-motion: reduce) {
   :root:has(.studio-workspace) .studio-primary {
@@ -282,6 +264,20 @@
 }
 section[aria-labelledby='studio-home-title'] {
   container-type: inline-size;
+}
+.format-strip-wrap {
+  padding-block-start: 2.5rem;
+}
+@media (width >= 64rem) {
+  .format-strip-wrap {
+    padding-block-start: 3.75rem;
+  }
+}
+.format-space-mark {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: -2.75rem;
+  height: 3.75rem;
 }
 @container (min-width: 53rem) {
   .format-strip {

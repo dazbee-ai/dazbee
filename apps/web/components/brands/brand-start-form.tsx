@@ -135,7 +135,7 @@ export function BrandStartForm({
             type="submit"
             aria-label={words.open}
             title={words.open}
-            className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-11')}
+            className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-11 rounded-full')}
           >
             <ArrowUpIcon size={20} aria-hidden />
           </button>

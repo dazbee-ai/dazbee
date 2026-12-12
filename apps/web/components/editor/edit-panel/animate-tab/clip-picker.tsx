@@ -1,13 +1,13 @@
 'use client'
 
-// Categorized preset grid (equal 4-column In | Loop | Out | Move) with curated top-6 Enter
-// presets + "More styles" progressive disclosure, intentional 80ms hover-to-preview, and clean cleanup.
-import { useEffect, useRef, useState } from 'react'
+// Categorized preset grid (equal 4-column In | Loop | Out | Move) showing all styles by default,
+// with intentional 80ms hover-to-preview and clean cleanup.
+import { useEffect, useRef } from 'react'
 
 import { ENTER_STYLES, EXIT_STYLES, LOOP_STYLES } from '@dazbee/renderer'
 import type { EnterStyleId, ExitStyleId, LayerMotion, LoopStyleId, MotionClip, MotionPath } from '@dazbee/schema'
 
-import { CaretDownIcon, CheckIcon, PlusIcon } from '@/components/ui/icons.tsx'
+import { CheckIcon, PlusIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -232,12 +232,6 @@ export function ClipPicker({
 
   const featuredEnter = isText ? FEATURED_ENTER_TEXT : FEATURED_ENTER
   const featuredSet = new Set<EnterStyleId>(featuredEnter)
-  const hasNonFeaturedEnter = [...appliedEnter].some((id) => !featuredSet.has(id))
-  const [moreOpen, setMoreOpen] = useState(hasNonFeaturedEnter)
-
-  useEffect(() => {
-    if (hasNonFeaturedEnter) setMoreOpen(true)
-  }, [hasNonFeaturedEnter])
 
   return (
     <div className="flex flex-col gap-3" onPointerLeave={clearPreview}>
@@ -282,57 +276,37 @@ export function ClipPicker({
             ))}
           </div>
 
-          <button
-            type="button"
-            data-testid="animate-more-styles"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((was) => !was)}
-            className={cn(
-              'flex h-7.5 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-bg text-micro font-medium text-muted transition-colors hover:border-line-strong hover:text-text',
-              FOCUS_RING,
-            )}
-          >
-            <span>{moreOpen ? t.lessStyles : t.moreStyles}</span>
-            <CaretDownIcon
-              size={11}
-              aria-hidden
-              className={cn('transition-transform duration-150', moreOpen && 'rotate-180')}
-            />
-          </button>
-
-          {moreOpen && (
-            <div className="flex flex-col gap-3 pt-0.5">
-              {EXTRA_ENTER_GROUPS.filter((g) => g.key !== 'text' || isText).map((group) => {
-                const visible = group.ids.filter((id) => {
-                  if (featuredSet.has(id)) return false
-                  const meta = enterMetaById.get(id)
-                  return meta !== undefined && (!meta.textOnly || isText)
-                })
-                if (visible.length === 0) return null
-                return (
-                  <div key={group.key} className="flex flex-col gap-1.5">
-                    <span className="text-[0.6875rem] font-medium text-muted">{t.groups[group.key]}</span>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {visible.map((id) => (
-                        <PresetTile
-                          key={id}
-                          styleId={id}
-                          label={t.enterStyles[id]}
-                          active={appliedEnter.has(id)}
-                          onPick={() => {
-                            clearPreview()
-                            onAddStyle('enter', id)
-                          }}
-                          onHover={() => schedulePreview(defaultClipFor('enter', id, frameDuration, `preview-${id}`))}
-                          onHoverEnd={clearPreview}
-                        />
-                      ))}
-                    </div>
+          <div className="flex flex-col gap-3 pt-0.5">
+            {EXTRA_ENTER_GROUPS.filter((g) => g.key !== 'text' || isText).map((group) => {
+              const visible = group.ids.filter((id) => {
+                if (featuredSet.has(id)) return false
+                const meta = enterMetaById.get(id)
+                return meta !== undefined && (!meta.textOnly || isText)
+              })
+              if (visible.length === 0) return null
+              return (
+                <div key={group.key} className="flex flex-col gap-1.5">
+                  <span className="text-[0.6875rem] font-medium text-muted">{t.groups[group.key]}</span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {visible.map((id) => (
+                      <PresetTile
+                        key={id}
+                        styleId={id}
+                        label={t.enterStyles[id]}
+                        active={appliedEnter.has(id)}
+                        onPick={() => {
+                          clearPreview()
+                          onAddStyle('enter', id)
+                        }}
+                        onHover={() => schedulePreview(defaultClipFor('enter', id, frameDuration, `preview-${id}`))}
+                        onHoverEnd={clearPreview}
+                      />
+                    ))}
                   </div>
-                )
-              })}
-            </div>
-          )}
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
 

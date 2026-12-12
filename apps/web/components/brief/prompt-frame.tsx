@@ -9,6 +9,7 @@ import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 
 import { AiJobRefused, type AiMode, OpenedBoard, type ProjectSummary, type StoredBrandKit } from '@dazbee/schema'
 
+import { SpaceMark } from '@/components/library/canvas-rulers.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { Chip } from '@/components/ui/chip.tsx'
 import { ArrowUpIcon, CircleNotchIcon, InfoIcon } from '@/components/ui/icons.tsx'
@@ -132,7 +133,7 @@ export function PromptFrame({
     <section aria-labelledby="studio-home-title" className="relative z-10 flex flex-col items-center">
       <h1
         id="studio-home-title"
-        className="w-full pb-8 text-center font-display text-[clamp(1.25rem,4.95cqw,3.25rem)] font-semibold text-balance [overflow-wrap:anywhere] lg:pb-10"
+        className="w-full pb-6 text-center font-display text-[clamp(1.25rem,4.95cqw,3.25rem)] font-semibold text-balance [overflow-wrap:anywhere] lg:pb-2"
       >
         {titleBefore}
         <span className="relative isolate mx-[0.28em] px-[0.14em] inline-block max-w-[85%]">
@@ -157,6 +158,9 @@ export function PromptFrame({
           {titleAfter}
         </span>
       </h1>
+
+      <SpaceMark label="44" className="hidden h-11 lg:block" />
+
       <div className="relative w-full">
         <form
           id="studio-prompt-frame"
@@ -200,7 +204,7 @@ export function PromptFrame({
             }}
             placeholder={s.placeholder}
             data-testid="studio-prompt-input"
-            className="min-h-20 flex-1 resize-none bg-transparent text-[1.35rem] leading-normal text-text placeholder:text-muted focus:outline-none"
+            className="min-h-20 flex-1 resize-none bg-transparent text-[1.1875rem] leading-normal text-text placeholder:text-muted focus:outline-none"
           />
 
           <input
@@ -294,7 +298,7 @@ export function PromptFrame({
                 aria-label={submitting ? s.starting : s.submit}
                 title={s.submit}
                 data-testid="studio-prompt-submit"
-                className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-11')}
+                className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-11 rounded-full')}
               >
                 {submitting ? (
                   <CircleNotchIcon className="size-4.5 animate-spin" aria-hidden />

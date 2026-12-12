@@ -86,7 +86,7 @@ export function OpeningHeaderActions() {
       <Button variant="outline" size="rail" tabIndex={-1}>
         <ShareFatIcon size={18} className="rtl:-scale-x-100" />
       </Button>
-      <Button variant="primary" tabIndex={-1} className="h-10 ps-3.5 pe-4 text-[0.8125rem]">
+      <Button variant="primary" tabIndex={-1} className="h-10 ps-3.5 pe-4 text-ctl-sm">
         <DownloadSimpleIcon size={18} />
         <span>{t.editor.exports.open}</span>
       </Button>

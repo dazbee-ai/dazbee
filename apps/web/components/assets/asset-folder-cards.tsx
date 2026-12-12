@@ -132,8 +132,8 @@ function FolderCard({
       }}
       onDrop={handleDrop}
       className={cn(
-        'group relative isolate flex items-center rounded-lg',
-        compact ? 'gap-2 p-2 hover:bg-hover' : 'mt-8 gap-1 px-3 pe-2',
+        'group relative isolate flex rounded-lg',
+        compact ? 'items-center gap-2 p-2 hover:bg-hover' : 'mt-8 items-start gap-1 px-4 pe-3',
         (dragOver || menuOpen) && 'ring-2 ring-accent',
       )}
     >
@@ -156,15 +156,20 @@ function FolderCard({
         type="button"
         onClick={item.onOpen}
         className={cn(
-          'flex min-w-0 flex-1 cursor-pointer items-center rounded-lg text-start',
-          compact ? 'gap-2.5' : 'min-h-16 gap-2.5 before:absolute before:inset-x-0 before:-top-8 before:bottom-0',
+          'flex min-w-0 flex-1 cursor-pointer rounded-lg text-start',
+          compact
+            ? 'items-center gap-2.5'
+            : 'min-h-28 flex-col justify-between gap-3 py-3.5 before:absolute before:inset-x-0 before:-top-8 before:bottom-0',
           FOCUS_RING,
         )}
       >
-        <StudioArt kind={compact ? 'folder' : art[item.kind]} className="size-9 shrink-0" />
-        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <StudioArt kind={compact ? 'folder' : art[item.kind]} className={cn('shrink-0', compact ? 'size-9' : 'size-11')} />
+        <span className="flex w-full min-w-0 flex-col leading-tight">
           <span className="flex items-center gap-1.5">
-            <span title={item.name} className="truncate text-small font-medium text-text">
+            <span
+              title={item.name}
+              className={cn('truncate text-text', compact ? 'text-small font-medium' : 'text-body font-semibold')}
+            >
               {item.name}
             </span>
             {item.badge && (
@@ -173,7 +178,9 @@ function FolderCard({
               </span>
             )}
           </span>
-          <span className="mt-0.5 truncate text-micro text-muted">{item.meta}</span>
+          <span className={cn('mt-0.5 truncate text-muted', compact ? 'text-micro' : 'text-caption')}>
+            {item.meta}
+          </span>
         </span>
       </button>
 
@@ -181,6 +188,7 @@ function FolderCard({
         <div
           className={cn(
             'relative shrink-0 opacity-0 transition-opacity duration-[var(--chrome-fast)] group-hover:opacity-100 group-focus-within:opacity-100',
+            !compact && 'mt-3',
             menuOpen && 'opacity-100',
           )}
         >

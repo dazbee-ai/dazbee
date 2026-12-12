@@ -111,7 +111,7 @@ export function SaveStatus({
         title={save ? t.editor.statusHint[shown] : undefined}
         className={cn(
           'flex shrink-0 items-center gap-1.5 transition-colors duration-[var(--chrome)]',
-          line ? 'font-mono text-[0.625rem] lowercase' : 'h-7 text-tiny font-medium',
+          line ? 'font-mono text-micro lowercase' : 'h-7 text-tiny font-medium',
           failed ? 'text-danger' : line ? 'text-muted' : save ? save.tone : 'text-subtle',
         )}
       >

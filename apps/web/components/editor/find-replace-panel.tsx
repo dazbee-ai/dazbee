@@ -126,7 +126,7 @@ function FindReplace({ editor }: { editor: Editor }) {
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 id={titleId} className="font-display text-[1rem] font-semibold tracking-tight">
+        <h2 id={titleId} className="font-display text-ctl-lg font-semibold tracking-tight">
           {f.title}
         </h2>
         <button

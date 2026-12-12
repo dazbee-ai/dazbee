@@ -21,7 +21,7 @@ export function WaitingList({ requests }: { requests: AccessRequest[] }) {
   return (
     <div data-testid="waiting-list" className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="waiting-title" className="text-[1.0625rem] font-semibold">
+        <h2 id="waiting-title" className="text-lead font-semibold">
           {t.waiting.title}
         </h2>
         <span className="font-mono text-caption text-muted">{requests.length}</span>

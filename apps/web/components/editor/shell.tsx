@@ -281,7 +281,7 @@ export function EditorShell({
                 {corner && (
                   <div
                     data-testid="island-utility"
-                    className="flex h-10 shrink-0 items-center rounded-card border border-line-strong bg-card shadow-panel"
+                    className="flex h-10 shrink-0 items-center rounded-row border border-line-strong bg-card shadow-panel"
                   >
                     {corner}
                   </div>

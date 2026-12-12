@@ -17,7 +17,7 @@ export function BrandCard({ workspaceId, brand, stats }: { workspaceId: string; 
     <Link
       href={brandPath(workspaceId, brand.id)}
       data-brand={brand.id}
-      className="brand-poster group flex min-w-0 flex-col border border-line-strong bg-card"
+      className="brand-poster group flex min-w-0 flex-col overflow-hidden rounded-card border border-line-strong bg-card"
     >
       <span className="relative block aspect-[2/1] overflow-hidden border-b border-line">
         <LibraryCover id={brand.id} name={brand.name} />

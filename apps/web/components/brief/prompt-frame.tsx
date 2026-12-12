@@ -161,7 +161,7 @@ export function PromptFrame({
 
       <SpaceMark label="44" className="hidden h-11 lg:block" />
 
-      <div className="relative w-full">
+      <div className="relative mx-auto w-full max-w-[56rem]">
         <form
           id="studio-prompt-frame"
           onSubmit={(event) => void handleSubmit(event)}
@@ -204,7 +204,7 @@ export function PromptFrame({
             }}
             placeholder={s.placeholder}
             data-testid="studio-prompt-input"
-            className="min-h-20 flex-1 resize-none bg-transparent text-[1.1875rem] leading-normal text-text placeholder:text-muted focus:outline-none"
+            className="min-h-20 flex-1 resize-none bg-transparent text-lead leading-normal text-text placeholder:text-muted focus:outline-none"
           />
 
           <input

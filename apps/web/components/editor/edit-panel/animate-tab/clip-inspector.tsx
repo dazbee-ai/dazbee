@@ -433,7 +433,7 @@ export function ClipInspector({
                   onSet={(v) => onChange({ ...clip, distancePct: tidy(v) })}
                   onEach={(fn) => onChange({ ...clip, distancePct: tidy(clamp(fn(distPct), 0, 100)) })}
                 />
-                <span className="text-end font-mono text-[0.6875rem] text-subtle tabular-nums">
+                <span className="text-end font-mono text-micro text-subtle tabular-nums">
                   {format(t.distanceApproxPx, { px: distPx })}
                 </span>
               </div>

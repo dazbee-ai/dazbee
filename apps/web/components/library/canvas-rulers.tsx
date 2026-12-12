@@ -316,7 +316,7 @@ export function SpaceMark({ label, className }: { label: string; className?: str
       className={cn('pointer-events-none relative z-6 w-2.25 border-y border-accent opacity-40', className)}
     >
       <span className="absolute inset-y-0 start-1 border-s border-accent" />
-      <span className="absolute start-2.5 top-1/2 -translate-y-1/2 rounded-[0.1875rem] bg-accent-solid px-1.25 py-0.25 font-mono text-[0.625rem] leading-[0.875rem] text-on-accent">
+      <span className="absolute start-2.5 top-1/2 -translate-y-1/2 rounded-[0.1875rem] bg-accent-solid px-1.25 py-0.25 font-mono text-micro leading-[0.875rem] text-on-accent">
         {label}
       </span>
     </span>

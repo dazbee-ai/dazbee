@@ -204,7 +204,7 @@ export function TimeRuler({
             >
               <span className={tick.major ? 'block h-2.5 w-px bg-line-strong' : 'block h-1.5 w-px bg-line'} />
               {tick.major && (
-                <span className="absolute start-1 bottom-2.5 font-mono text-[0.72rem] text-muted tabular-nums">
+                <span className="absolute start-1 bottom-2.5 font-mono text-micro text-muted tabular-nums">
                   {tick.label}
                 </span>
               )}
@@ -221,7 +221,7 @@ export function TimeRuler({
             <div className="flex -translate-x-1/2 flex-col items-center">
               <span
                 ref={flagTextRef}
-                className="inline-flex h-[1.125rem] items-center rounded-[5px] bg-[var(--studio-action)] px-1.5 font-mono text-[0.72rem] leading-none font-semibold text-[var(--studio-action-text)] tabular-nums"
+                className="inline-flex h-[1.125rem] items-center rounded-[5px] bg-[var(--studio-action)] px-1.5 font-mono text-micro leading-none font-semibold text-[var(--studio-action-text)] tabular-nums"
               >
                 {formatShortSeconds(editor.playback.time())}
               </span>

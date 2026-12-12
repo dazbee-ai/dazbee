@@ -24,7 +24,7 @@ export function LeaveWorkspace({ workspace }: { workspace: { id: string; name: s
             type="button"
             disabled={busy}
             aria-label={label}
-            className="studio-ghost inline-flex h-8.5 shrink-0 cursor-pointer items-center rounded-full border border-line px-3.5 text-[0.8125rem] font-medium text-text hover:border-line-strong hover:text-danger disabled:opacity-50"
+            className="studio-ghost inline-flex h-8.5 shrink-0 cursor-pointer items-center rounded-full border border-line px-3.5 text-small font-medium text-text hover:border-line-strong hover:text-danger disabled:opacity-50"
           >
             {s.leave.leave}
           </button>

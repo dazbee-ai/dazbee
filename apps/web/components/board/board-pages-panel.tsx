@@ -199,7 +199,7 @@ export function BoardPagesPill({
                       <span
                         aria-hidden
                         className={cn(
-                          'pointer-events-none grid place-items-center font-mono text-[0.625rem] font-semibold',
+                          'pointer-events-none grid place-items-center font-mono text-micro font-semibold',
                           thumbs.length > 0
                             ? 'absolute inset-s-0.5 bottom-0.5 rounded-[0.25rem] bg-bg/90 px-1 leading-4 text-text shadow-sm'
                             : 'col-span-2 row-span-2 text-subtle',
@@ -223,7 +223,7 @@ export function BoardPagesPill({
                           }}
                           className="h-6 w-full rounded-[0.3125rem] border border-accent bg-bg px-1.5 text-small font-medium text-text focus:outline-none"
                         />
-                        <span className="block truncate font-mono text-[0.6875rem] text-muted tabular-nums">
+                        <span className="block truncate font-mono text-micro text-muted tabular-nums">
                           {format(g.counts, {
                             sections: counted(locale, g.sectionCount, items.sections.length),
                             pictures: counted(locale, g.pictureCount, items.pictures.length),
@@ -246,7 +246,7 @@ export function BoardPagesPill({
                         className="min-w-0 flex-1 cursor-pointer rounded-[0.375rem] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         <span className="block truncate text-small font-semibold text-text">{page.name}</span>
-                        <span className="block truncate font-mono text-[0.6875rem] text-muted tabular-nums">
+                        <span className="block truncate font-mono text-micro text-muted tabular-nums">
                           {format(g.counts, {
                             sections: counted(locale, g.sectionCount, items.sections.length),
                             pictures: counted(locale, g.pictureCount, items.pictures.length),
@@ -262,7 +262,7 @@ export function BoardPagesPill({
                           <span
                             key={person.tabId}
                             title={person.name}
-                            className="grid size-5 place-items-center rounded-row border border-bg font-mono text-[0.5625rem] font-semibold text-white"
+                            className="grid size-5 place-items-center rounded-row border border-bg font-mono text-micro font-semibold text-white"
                             style={{ backgroundColor: collaboratorColour(person.colour) }}
                           >
                             {initialsOf(person.name)}
@@ -374,7 +374,7 @@ export function BoardPagesPill({
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
           className={cn(
-            'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-row border px-3.25 text-[0.78125rem] font-semibold tabular-nums',
+            'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-row border px-3.25 text-small font-semibold tabular-nums',
             open ? 'border-transparent bg-accent-soft text-accent-text' : 'border-line bg-bg text-text',
           )}
         >
@@ -391,7 +391,7 @@ export function BoardPagesPill({
             <button
               type="button"
               data-testid="board-zoom-pill"
-              className="studio-ghost inline-flex h-9 cursor-pointer items-center justify-center gap-1.25 rounded-row border border-line bg-bg ps-3 pe-2.5 font-mono text-[0.71875rem] text-text tabular-nums"
+              className="studio-ghost inline-flex h-9 cursor-pointer items-center justify-center gap-1.25 rounded-row border border-line bg-bg ps-3 pe-2.5 font-mono text-caption text-text tabular-nums"
             >
               <ZoomPercent cameraStore={cameraStore} />
               <CaretDownIcon size={12} aria-hidden className="text-muted" />

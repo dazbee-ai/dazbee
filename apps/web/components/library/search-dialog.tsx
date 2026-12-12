@@ -236,7 +236,7 @@ export function SearchDialog({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            className="h-full min-w-0 flex-1 bg-transparent text-[1rem] text-text caret-accent outline-none placeholder:text-muted focus-visible:outline-none!"
+            className="h-full min-w-0 flex-1 bg-transparent text-ctl-lg text-text caret-accent outline-none placeholder:text-muted focus-visible:outline-none!"
           />
           <kbd className="shrink-0 font-mono text-micro text-muted">{s.esc}</kbd>
         </div>

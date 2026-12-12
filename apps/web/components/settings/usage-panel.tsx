@@ -51,14 +51,14 @@ export function UsagePanel({
   return (
     <div data-testid="usage-panel" className="flex flex-col gap-4">
       <section aria-labelledby="usage-month-title" className="rounded-[1.25rem] border border-line bg-card p-5">
-        <h2 id="usage-month-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+        <h2 id="usage-month-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {u.thisMonth}
         </h2>
         <div className="mt-4 flex flex-wrap items-baseline gap-2.5">
-          <span className="text-[2.75rem] leading-none font-semibold tracking-[-0.03em] text-text tabular-nums">
+          <span className="text-display leading-none font-semibold tracking-[-0.03em] text-text tabular-nums">
             {percentText}
           </span>
-          <span className="text-[0.875rem] text-muted">{u.ofAllowance}</span>
+          <span className="text-body text-muted">{u.ofAllowance}</span>
         </div>
 
         <div
@@ -93,32 +93,32 @@ export function UsagePanel({
           />
         </div>
 
-        <div className="flex justify-between font-mono text-[0.6875rem] text-muted tabular-nums">
+        <div className="flex justify-between font-mono text-micro text-muted tabular-nums">
           <span>{t.library.sidebar.minPercent}</span>
           <span>{u.midPercent}</span>
           <span>{t.library.sidebar.maxPercent}</span>
         </div>
 
-        <p className="mt-2.5 text-[0.8125rem] text-muted">
+        <p className="mt-2.5 text-small text-muted">
           {resetDate ? format(u.startsAgain, { date: resetDate }) : u.resetNote}
         </p>
       </section>
 
       <section aria-labelledby="usage-breakdown-title" className="rounded-[1.25rem] border border-line bg-card p-5">
-        <h2 id="usage-breakdown-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+        <h2 id="usage-breakdown-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {u.whereItWent}
         </h2>
         <ul className="mt-1 flex flex-col divide-y divide-line">
           {breakdown.map((row) => (
             <li key={row.action} className="flex items-center gap-3 py-2.5 last:pb-0">
-              <span className="min-w-0 flex-1 truncate text-[0.875rem] text-text">{row.label}</span>
+              <span className="min-w-0 flex-1 truncate text-body text-text">{row.label}</span>
               <div className="h-1.5 w-60 shrink-0 overflow-hidden rounded-full bg-surface">
                 <div
                   className="h-full rounded-full bg-accent transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]"
                   style={{ width: `${row.percent}%` }}
                 />
               </div>
-              <span className="w-11 shrink-0 text-end font-mono text-[0.75rem] text-text tabular-nums">
+              <span className="w-11 shrink-0 text-end font-mono text-caption text-text tabular-nums">
                 {row.percentText}
               </span>
             </li>
@@ -127,12 +127,12 @@ export function UsagePanel({
       </section>
 
       <section aria-labelledby="usage-plan-title" className="rounded-[1.25rem] border border-line bg-card p-5">
-        <h2 id="usage-plan-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+        <h2 id="usage-plan-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {u.planTitle}
         </h2>
         <div className="mt-3 leading-snug">
-          <p className="text-[0.9375rem] font-medium text-text">{u.planName}</p>
-          <p className="mt-0.5 text-[0.8125rem] text-muted">
+          <p className="text-ctl font-medium text-text">{u.planName}</p>
+          <p className="mt-0.5 text-small text-muted">
             {format(u.planSummary, { people: peopleLabel, brands: brandsSummary })}
             {resetDate && ` · ${format(u.planRenews, { date: resetDate })}`}
           </p>

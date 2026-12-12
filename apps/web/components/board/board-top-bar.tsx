@@ -106,7 +106,7 @@ export function BoardTopBar({
           <CaretLeftIcon size={16} aria-hidden className="rtl:-scale-x-100" />
         </Link>
 
-        <div className="flex h-9 min-w-0 items-center gap-1.75 rounded-row border border-line-strong bg-card shadow-panel ps-3 pe-3.5 text-[0.78125rem]">
+        <div className="flex h-9 min-w-0 items-center gap-1.75 rounded-row border border-line-strong bg-card shadow-panel ps-3 pe-3.5 text-small">
           <FolderIcon size={14} aria-hidden className="shrink-0 text-text" />
           {projectName ? (
             <>
@@ -127,7 +127,7 @@ export function BoardTopBar({
           <span
             data-testid="board-sync-status"
             className={cn(
-              'ms-1.25 shrink-0 font-mono text-[0.65625rem]',
+              'ms-1.25 shrink-0 font-mono text-micro',
               status === 'reconnecting' ? 'text-danger' : 'text-muted',
             )}
           >
@@ -147,7 +147,7 @@ export function BoardTopBar({
                 <span
                   key={person.tabId}
                   title={tip}
-                  className="grid size-7 place-items-center rounded-full border border-text text-[0.6875rem] font-semibold text-white ring-2 ring-bg"
+                  className="grid size-7 place-items-center rounded-full border border-text text-micro font-semibold text-white ring-2 ring-bg"
                   style={{ backgroundColor: collaboratorColour(person.colour) }}
                 >
                   {initialsOf(person.name)}

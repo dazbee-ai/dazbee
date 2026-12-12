@@ -286,7 +286,7 @@ export function ClipPicker({
               if (visible.length === 0) return null
               return (
                 <div key={group.key} className="flex flex-col gap-1.5">
-                  <span className="text-[0.6875rem] font-medium text-muted">{t.groups[group.key]}</span>
+                  <span className="text-micro font-medium text-muted">{t.groups[group.key]}</span>
                   <div className="grid grid-cols-3 gap-1.5">
                     {visible.map((id) => (
                       <PresetTile
@@ -351,7 +351,7 @@ export function ClipPicker({
       {category === 'move' && (
         <div className="flex flex-col gap-3.5">
           <div className="flex flex-col gap-2 rounded-xl border border-line bg-bg p-3">
-            <span className="text-[0.6875rem] font-medium text-muted">{t.transform}</span>
+            <span className="text-micro font-medium text-muted">{t.transform}</span>
             <p className="text-micro leading-relaxed text-muted">{t.transformHint}</p>
             <button
               type="button"
@@ -371,7 +371,7 @@ export function ClipPicker({
           </div>
 
           <div className="flex flex-col gap-2">
-            <span className="text-[0.6875rem] font-medium text-muted">{t.path.title}</span>
+            <span className="text-micro font-medium text-muted">{t.path.title}</span>
             <div className="grid grid-cols-2 gap-1.5" data-testid="animate-path-grid">
               {PATH_PRESETS.map((preset) => (
                 <PresetTile

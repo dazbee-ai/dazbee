@@ -136,7 +136,7 @@ export default async function SettingsPage({
                     aria-current={current ? 'page' : undefined}
                     data-testid={`settings-tab-${id}`}
                     className={cn(
-                      'flex h-10 shrink-0 items-center rounded-[0.75rem] px-3 text-[0.875rem] whitespace-nowrap transition-colors',
+                      'flex h-10 shrink-0 items-center rounded-[0.75rem] px-3 text-body whitespace-nowrap transition-colors',
                       current ? 'bg-accent-soft font-semibold text-accent-text' : 'studio-ghost font-medium text-muted',
                     )}
                   >
@@ -166,14 +166,14 @@ export default async function SettingsPage({
                   >
                     <h2
                       id="workspace-name-title"
-                      className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text"
+                      className="text-lead font-semibold tracking-[-0.015em] text-text"
                     >
                       {t.settings.workspaceName}
                     </h2>
                     {canRenameWorkspace(role) ? (
                       <RenameWorkspace name={workspace.name} saved={saved === 'name'} action={rename} />
                     ) : (
-                      <p className="mt-3 text-[0.9375rem] font-medium text-text" data-testid="workspace-name">
+                      <p className="mt-3 text-ctl font-medium text-text" data-testid="workspace-name">
                         {workspace.name}
                       </p>
                     )}
@@ -195,19 +195,19 @@ export default async function SettingsPage({
                       <section className="flex items-center gap-3 rounded-[1.25rem] border border-line bg-card px-5 py-4">
                         <span
                           aria-hidden
-                          className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-[0.8125rem] font-semibold text-on-accent"
+                          className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-small font-semibold text-on-accent"
                         >
                           {initialsOf(soleName)}
                         </span>
                         <div className="min-w-0 flex-1 leading-snug">
-                          <p className="truncate text-[0.875rem] font-medium text-text">
+                          <p className="truncate text-body font-medium text-text">
                             {soleName} <span className="font-normal text-muted">{t.settings.youSuffix}</span>
                           </p>
                           {soleMember.name && (
-                            <p className="truncate text-[0.8125rem] text-muted">{soleMember.email}</p>
+                            <p className="truncate text-small text-muted">{soleMember.email}</p>
                           )}
                         </div>
-                        <span className="inline-flex h-8.5 shrink-0 items-center rounded-full border border-line px-3.5 text-[0.8125rem] font-medium text-text">
+                        <span className="inline-flex h-8.5 shrink-0 items-center rounded-full border border-line px-3.5 text-small font-medium text-text">
                           {t.settings.roles[soleMember.role]}
                         </span>
                       </section>

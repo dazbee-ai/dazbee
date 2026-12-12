@@ -24,7 +24,7 @@ export function DesignName({
   const t = useMessages()
   const [editing, setEditing] = useState(false)
   const focusBack = useFocusBack()
-  const title = cn('font-display font-semibold tracking-tight', large ? 'text-[0.875rem]' : 'text-label')
+  const title = cn('font-display font-semibold tracking-tight', large ? 'text-body' : 'text-label')
   if (!onRename) return <h1 className={cn(title, 'truncate')}>{name}</h1>
   if (!editing) {
     // The button's hover fill reaches past the words on both sides, so the heading is pulled out by

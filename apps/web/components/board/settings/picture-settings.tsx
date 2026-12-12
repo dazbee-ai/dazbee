@@ -187,7 +187,7 @@ export function PictureSettings({
               <button
                 type="button"
                 data-testid="take-action-versions"
-                className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-surface ps-2.5 pe-2 font-mono text-[0.71875rem] font-medium whitespace-nowrap text-text tabular-nums"
+                className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-surface ps-2.5 pe-2 font-mono text-caption font-medium whitespace-nowrap text-text tabular-nums"
               >
                 <ClockIcon size={14} aria-hidden />
                 <span>{format(a.versions, { n: shownVersionNum, total: versions.length })}</span>

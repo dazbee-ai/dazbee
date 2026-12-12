@@ -249,7 +249,7 @@ export function ExportForm({
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 id={`${id}-title`} className="font-display text-[1rem] font-semibold tracking-tight">
+        <h2 id={`${id}-title`} className="font-display text-ctl-lg font-semibold tracking-tight">
           {t.editor.exports.title}
         </h2>
         {onClose && (

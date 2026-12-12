@@ -13,12 +13,12 @@ export function PhoneSoon({ title, line }: { title: string; line: string }) {
       className="phone-soon studio-hero-bg min-h-dvh flex-col items-center justify-center gap-3.5 px-8 text-center text-text"
       style={{ display: 'none' }}
     >
-      <div className="mb-6 flex items-center gap-2.5 text-[1.125rem] font-semibold tracking-[-0.02em]">
+      <div className="mb-6 flex items-center gap-2.5 text-lead font-semibold tracking-[-0.02em]">
         <DazbeeMark size={18} />
         <span>{WORDMARK}</span>
       </div>
       <EmptyArt kind="computer" className="size-16 rounded-[1.125rem] text-text" />
-      <h1 className="text-[1.5rem] leading-[1.2] font-semibold tracking-[-0.02em] text-balance">{title}</h1>
+      <h1 className="text-heading-lg leading-[1.2] font-semibold tracking-[-0.02em] text-balance">{title}</h1>
       <p className="max-w-xs text-body text-muted text-balance">{line}</p>
     </main>
   )

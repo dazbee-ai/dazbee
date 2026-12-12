@@ -43,7 +43,7 @@ export function PendingInvites({
       data-testid="pending-invites"
       className="rounded-[1.25rem] border border-line bg-card p-5"
     >
-      <h2 id="pending-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+      <h2 id="pending-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
         {t.pending.title}
       </h2>
       {refusal && <Note refused text={refusal} />}
@@ -116,7 +116,7 @@ export function InviteRow({
   }
 
   const action =
-    'studio-ghost inline-flex h-8 cursor-pointer items-center rounded-full px-2.5 text-[0.8125rem] font-semibold text-text disabled:opacity-50'
+    'studio-ghost inline-flex h-8 cursor-pointer items-center rounded-full px-2.5 text-small font-semibold text-text disabled:opacity-50'
 
   return (
     <li data-invite={invite.email} aria-busy={busy || undefined} className="flex flex-col gap-1.5 py-3.5 last:pb-0">
@@ -128,10 +128,10 @@ export function InviteRow({
           <MailIcon size={15} />
         </span>
         <span className="flex min-w-0 flex-1 basis-48 flex-col leading-snug">
-          <span title={invite.email} className="truncate text-[0.875rem] font-medium text-text">
+          <span title={invite.email} className="truncate text-body font-medium text-text">
             {invite.email}
           </span>
-          <span className="font-mono text-[0.75rem] text-muted [overflow-wrap:anywhere]">
+          <span className="font-mono text-caption text-muted [overflow-wrap:anywhere]">
             {detail}
             <time dateTime={invite.expiresAt}>{format(p.expires, { date: expires })}</time>
           </span>
@@ -180,7 +180,7 @@ function RowAnswer({ answer, linkLabel }: { answer: Answer; linkLabel: string })
         value={answer.link}
         aria-label={linkLabel}
         onFocus={(e) => e.currentTarget.select()}
-        className="h-9 w-full rounded-[0.625rem] border border-line bg-bg px-3 font-mono text-[0.75rem] text-text outline-none focus:border-accent"
+        className="h-9 w-full rounded-[0.625rem] border border-line bg-bg px-3 font-mono text-caption text-text outline-none focus:border-accent"
       />
     )
   return <Note text={answer.done} />

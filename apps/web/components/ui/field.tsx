@@ -15,7 +15,7 @@ export const fieldStyles = cva(
   {
     variants: {
       size: {
-        lg: 'h-11 rounded-row bg-prompt-bg px-3.5 text-[0.9375rem]',
+        lg: 'h-11 rounded-row bg-prompt-bg px-3.5 text-ctl',
         sm: 'h-8 rounded-row bg-bg px-2.5 font-mono text-ctl-xs',
         area: 'resize-none rounded-row bg-prompt-bg px-3.5 py-3 text-body leading-normal',
       },

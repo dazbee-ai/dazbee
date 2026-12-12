@@ -59,7 +59,7 @@ interface NavItem extends NavTarget {
 const TOP_BUTTON = 'studio-ghost grid h-11 w-10 shrink-0 cursor-pointer place-items-center rounded-row text-muted'
 /** A labelled tile of the rail: 68 × 60, its icon over its name. */
 const RAIL_TILE =
-  'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-row text-[0.8rem] font-medium'
+  'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-row text-label font-medium'
 
 /** The narrowest screen the sidebar opens on by itself, where the person hasn't picked. */
 const NARROW = '(max-width: 1023px)'
@@ -241,7 +241,7 @@ export function StudioSidebar({
           <div className="flex h-11 shrink-0 items-center gap-2.5 ps-2.5">
             <Link href={homeHref} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg">
               <DazbeeMark className="size-6" />
-              <span className="truncate font-display text-[1.8rem] font-extrabold tracking-[-0.045em] lowercase">
+              <span className="truncate font-display text-title font-extrabold tracking-[-0.045em] lowercase">
                 {t.app.name}
               </span>
             </Link>

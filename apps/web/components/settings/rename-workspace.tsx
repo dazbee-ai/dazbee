@@ -32,14 +32,14 @@ export function RenameWorkspace({
           onChange={(event) => setValue(event.target.value)}
           aria-label={t.workspaceName}
           autoComplete="organization"
-          className="h-11 min-w-0 flex-1 basis-56 rounded-full border border-line bg-bg px-4 text-[0.875rem] text-text outline-none hover:border-line-strong focus:border-[1.5px] focus:border-accent"
+          className="h-11 min-w-0 flex-1 basis-56 rounded-full border border-line bg-bg px-4 text-body text-text outline-none hover:border-line-strong focus:border-[1.5px] focus:border-accent"
         />
         <Button type="submit" variant="primary" size="lg" disabled={!changed}>
           {t.save}
         </Button>
       </div>
       {saved && !changed && (
-        <span role="status" className="inline-flex items-center gap-1.5 text-[0.8125rem] text-muted">
+        <span role="status" className="inline-flex items-center gap-1.5 text-small text-muted">
           <CheckIcon size={15} weight="bold" aria-hidden className="text-success" />
           {t.saved}
         </span>

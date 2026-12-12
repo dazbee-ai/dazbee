@@ -92,7 +92,7 @@ export function useChange() {
 export function AiHeading({ id, title, hint }: { id: string; title: string; hint?: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <h2 id={id} className="text-[1.0625rem] font-semibold">
+      <h2 id={id} className="text-lead font-semibold">
         {title}
       </h2>
       {hint && <p className="text-caption text-muted">{hint}</p>}

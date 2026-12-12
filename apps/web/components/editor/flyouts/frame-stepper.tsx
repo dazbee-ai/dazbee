@@ -123,7 +123,7 @@ export function FrameStepper({
           style={{ height: Math.max(28, arrow) }}
         >
           {/* Its own direction, so a name in another script is cut at its end. */}
-          <span dir="auto" className="max-w-full truncate text-[0.8125rem] leading-none font-medium">
+          <span dir="auto" className="max-w-full truncate text-small leading-none font-medium">
             {frame.name}
           </span>
         </button>

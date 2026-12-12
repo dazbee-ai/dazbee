@@ -38,7 +38,7 @@ export function StatTile({
         {warn && <WarningCircleIcon size={14} weight="bold" aria-hidden className="shrink-0 text-danger" />}
         {label}
       </span>
-      <span className="text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-text tabular-nums">
+      <span className="text-title leading-tight font-semibold tracking-[-0.02em] text-text tabular-nums">
         {value}
       </span>
       {meter !== undefined && (

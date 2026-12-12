@@ -95,7 +95,7 @@ export function SwatchSettings({
             type="button"
             data-testid="swatch-colour"
             aria-label={s.ink}
-            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-1 pe-2.5 font-mono text-[0.71875rem] font-medium text-text"
+            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-1 pe-2.5 font-mono text-caption font-medium text-text"
           >
             <span aria-hidden className="size-6 rounded-full border border-line" style={{ backgroundColor: hex }} />
             <span>{hex}</span>
@@ -151,7 +151,7 @@ export function SwatchSettings({
             type="button"
             disabled={locked}
             data-testid="swatch-name"
-            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[0.78125rem] font-medium text-text disabled:cursor-default disabled:opacity-40"
+            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-3 text-small font-medium text-text disabled:cursor-default disabled:opacity-40"
           >
             <PencilSimpleIcon size={14} aria-hidden />
             <span className="max-w-32 truncate">{swatch.text || s.name}</span>

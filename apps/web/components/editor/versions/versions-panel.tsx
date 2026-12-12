@@ -59,7 +59,7 @@ const ROW =
 /** A day's heading over its versions. */
 const DAY_HEADING = 'px-1 pt-1 text-tiny text-muted'
 /** A version's time, under who kept it. */
-const TIME = 'font-mono text-[0.625rem] text-muted'
+const TIME = 'font-mono text-micro text-muted'
 
 /**
  * The design's versions, read as the card opens, again on `reload`, after a restore and when another
@@ -185,7 +185,7 @@ function VersionList({
             disabled={blocked !== null}
             onClick={() => saveAsked.set(1)}
             data-testid="save-version-open"
-            className={cn(DASHED_BUTTON, 'h-10 rounded-xl bg-bg text-[0.8125rem] text-text')}
+            className={cn(DASHED_BUTTON, 'h-10 rounded-xl bg-bg text-small text-text')}
           >
             <PlusIcon size={16} aria-hidden className="shrink-0" />
             <span>{words.save}</span>

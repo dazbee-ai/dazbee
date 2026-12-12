@@ -92,10 +92,7 @@ export function BrandStartForm({
           </span>
         </p>
 
-        <h1
-          className="text-center font-display text-[2.5rem] leading-[1.1] font-medium tracking-[-0.035em] text-balance md:text-[3rem]"
-          style={{ fontStretch: '96%' }}
-        >
+        <h1 className="text-center font-display text-display font-semibold tracking-[-0.035em] text-balance">
           {titleBefore}
           <span className="text-accent-text">{words.titleWord}</span>
           {titleAfter}
@@ -128,7 +125,7 @@ export function BrandStartForm({
             aria-label={words.start}
             value={start}
             onChange={(e) => setStart(e.target.value)}
-            className="h-full min-w-0 flex-1 bg-transparent text-[1.1875rem] text-text outline-none placeholder:text-muted"
+            className="h-full min-w-0 flex-1 bg-transparent text-lead text-text outline-none placeholder:text-muted"
             autoFocus
           />
           <button

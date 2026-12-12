@@ -48,7 +48,7 @@ export function EmptyState({
       <Title
         className={cn(
           'max-w-full font-semibold text-text [overflow-wrap:anywhere]',
-          tight ? 'text-body' : 'text-xl tracking-[-0.02em]',
+          tight ? 'text-body' : 'font-display text-heading tracking-[-0.02em]',
           !tight && !row && 'mt-3.5',
         )}
       >

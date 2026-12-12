@@ -136,7 +136,7 @@ export function TypeFeaturesRow({ target }: { target: Target }) {
           >
             <span>{t.editor.editPanel.openType}</span>
             {activeProCount > 0 && (
-              <span className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-accent-soft px-1 font-mono text-[0.625rem] font-medium text-accent-text tabular-nums">
+              <span className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-accent-soft px-1 font-mono text-micro font-medium text-accent-text tabular-nums">
                 {activeProCount}
               </span>
             )}

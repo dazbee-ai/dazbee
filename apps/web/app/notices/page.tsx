@@ -33,7 +33,7 @@ export default async function NoticesPage() {
           href="/"
           aria-label={words.action}
           className={cn(
-            'mb-7 inline-flex items-center gap-2.5 self-start rounded-lg text-[1.0625rem] font-semibold tracking-[-0.02em] text-text',
+            'mb-7 inline-flex items-center gap-2.5 self-start rounded-lg text-lead font-semibold tracking-[-0.02em] text-text',
             FOCUS_RING,
           )}
         >

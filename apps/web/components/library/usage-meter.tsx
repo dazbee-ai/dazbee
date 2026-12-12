@@ -51,7 +51,7 @@ export function UsageMeter({
             className="stroke-accent transition-[stroke-dasharray] duration-[var(--chrome)] ease-[var(--ease-out)]"
           />
         </svg>
-        <span className="font-mono text-[0.625rem] leading-none tabular-nums">{short}</span>
+        <span className="font-mono text-micro leading-none tabular-nums">{short}</span>
       </Link>
     )
 

@@ -1,16 +1,5 @@
 /* Apply the studio palette to the workspace and its portalled controls. */
 :root:has(.studio-workspace) {
-  --studio-display: 'Nunito Variable';
-  --studio-sans: 'Inter Variable';
-  --text-body: 0.9125rem;
-  --text-ctl: 0.9375rem;
-  --text-ctl-sm: 0.84rem;
-  --text-small: 0.825rem;
-  --text-label: 0.8rem;
-  --text-ctl-xs: 0.78rem;
-  --text-caption: 0.79rem;
-  --text-tiny: 0.79rem;
-  --text-micro: 0.765rem;
   --bg: #0d0d0f;
   --surface: #19191c;
   --raised: #202024;
@@ -32,12 +21,12 @@
   --text-subtle: #9999a2;
   --field: var(--surface);
   --field-line: var(--line-strong);
-  --radius: 4px;
-  --radius-card: 7px;
-  --radius-lg: 5px;
-  --radius-xl: 6px;
-  --radius-2xl: 7px;
-  --radius-3xl: 8px;
+  --radius: 8px;
+  --radius-card: 12px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 14px;
   --studio-cobalt: #3355ff;
   --accent: var(--studio-cobalt);
   --accent-text: #aebfff;
@@ -87,7 +76,7 @@
 :root[data-theme='light'] .brand-poster:is(:hover, :focus-visible) {
   box-shadow: none;
 }
-.studio-workspace :is(h1, h2).font-display {
+:is(h1, h2).font-display {
   font-weight: 760;
   letter-spacing: -0.035em;
 }
@@ -286,7 +275,7 @@ section[aria-labelledby='studio-home-title'] {
 }
 .format-stamp {
   border: 1px solid transparent;
-  border-radius: var(--radius);
+  border-radius: var(--radius-xl);
 }
 .format-stamp svg {
   transition: translate 170ms var(--ease-out);

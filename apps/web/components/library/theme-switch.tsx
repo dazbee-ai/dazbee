@@ -46,7 +46,7 @@ export function ThemeSwitch() {
           key={each}
           value={each}
           className={cn(
-            'grid h-7 cursor-pointer place-items-center rounded-[0.4375rem] px-2.5 text-[0.8125rem] font-semibold transition-colors',
+            'grid h-7 cursor-pointer place-items-center rounded-[0.4375rem] px-2.5 text-small font-semibold transition-colors',
             'text-muted hover:text-text aria-checked:bg-accent-soft aria-checked:text-accent-text',
           )}
         >

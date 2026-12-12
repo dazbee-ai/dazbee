@@ -46,15 +46,15 @@ export function NotificationsPanel({ initial }: { initial: NotificationPreferenc
       className="rounded-[1.25rem] border border-line bg-card p-5"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="notifications-panel-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+        <h2 id="notifications-panel-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {n.title}
         </h2>
-        {status === 'saving' && <span className="font-mono text-[0.6875rem] text-muted">{n.saving}</span>}
-        {status === 'saved' && <span className="font-mono text-[0.6875rem] text-success">{n.saved}</span>}
+        {status === 'saving' && <span className="font-mono text-micro text-muted">{n.saving}</span>}
+        {status === 'saved' && <span className="font-mono text-micro text-success">{n.saved}</span>}
       </div>
 
       <div className="mt-1 flex items-center justify-between gap-4 pt-3.5">
-        <span className="text-[0.875rem] text-text">{n.invitesTitle}</span>
+        <span className="text-body text-text">{n.invitesTitle}</span>
         <button
           type="button"
           role="switch"
@@ -79,7 +79,7 @@ export function NotificationsPanel({ initial }: { initial: NotificationPreferenc
       </div>
 
       {status === 'error' && (
-        <p role="alert" className="mt-2.5 text-[0.8125rem] text-danger">
+        <p role="alert" className="mt-2.5 text-small text-danger">
           {n.failed}
         </p>
       )}

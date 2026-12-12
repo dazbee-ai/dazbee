@@ -28,7 +28,7 @@ export function LocaleSwitch() {
           type="button"
           aria-label={`${t.label}: ${LOCALE_NAMES[locale]}`}
           data-testid="locale-switch"
-          className="studio-ghost inline-flex h-9.5 cursor-pointer items-center gap-2 rounded-full border border-line bg-transparent px-4 text-[0.875rem] font-medium text-text hover:border-line-strong"
+          className="studio-ghost inline-flex h-9.5 cursor-pointer items-center gap-2 rounded-full border border-line bg-transparent px-4 text-body font-medium text-text hover:border-line-strong"
         >
           <span lang={locale}>{LOCALE_NAMES[locale]}</span>
           <CaretDownIcon size={13} aria-hidden className="shrink-0 text-muted" />

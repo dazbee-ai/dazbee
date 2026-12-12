@@ -113,13 +113,13 @@ export function NewRoundBar({
       onPointerDown={(event) => event.stopPropagation()}
       className="pointer-events-auto absolute inset-x-4 bottom-16 z-20 mx-auto flex w-[min(640px,calc(100%-32px))] flex-col gap-1.25 lg:bottom-4.5 lg:w-[min(640px,calc(100%-380px))]"
     >
-      <div className="flex items-baseline justify-between gap-2 px-1 text-[0.65625rem] leading-[0.8125rem]">
+      <div className="flex items-baseline justify-between gap-2 px-1 text-micro leading-[0.8125rem]">
         <span className="font-semibold text-text">{a.newRoundEyebrow}</span>
       </div>
 
       <form
         onSubmit={(event) => void handleSubmit(event)}
-        className="flex flex-col brief-sheet relative gap-2 border bg-prompt-bg px-3.5 pt-3 pb-3"
+        className="flex flex-col brief-sheet relative gap-2 rounded-card border bg-prompt-bg px-3.5 pt-3 pb-3"
       >
         {uploads.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -157,7 +157,7 @@ export function NewRoundBar({
             if (error) setError(null)
           }}
           placeholder={a.newRoundPlaceholder}
-          className="h-6 w-full bg-transparent text-[0.90625rem] leading-[1.45] text-text placeholder:text-muted focus:outline-none"
+          className="h-6 w-full bg-transparent text-body leading-[1.45] text-text placeholder:text-muted focus:outline-none"
         />
 
         <input

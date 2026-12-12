@@ -114,7 +114,7 @@ export function AssetBrowserTile({
   )
 
   const videoBadge = isVideo && (
-    <span className="pointer-events-none absolute start-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-media-badge px-1.5 py-0.5 font-mono text-[0.625rem] font-medium text-on-media tabular-nums">
+    <span className="pointer-events-none absolute start-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-media-badge px-1.5 py-0.5 font-mono text-micro font-medium text-on-media tabular-nums">
       <MediaVideoIcon size={11} aria-hidden />
       {durationLabel}
     </span>

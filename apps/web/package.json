@@ -9,7 +9,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . && node scripts/check-logical.ts",
+    "lint": "eslint . && node scripts/check-logical.ts && node scripts/check-typography.ts",
     "test": "vitest run"
   },
   "dependencies": {

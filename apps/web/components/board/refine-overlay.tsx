@@ -137,7 +137,7 @@ export function RefineOverlay({
     >
       {/* Top heading */}
       <div className="flex items-baseline gap-2.5 ps-4 pt-2">
-        <h2 className="text-[1.125rem] font-semibold tracking-tight text-text">{r.title}</h2>
+        <h2 className="text-lead font-semibold tracking-tight text-text">{r.title}</h2>
         <span className="truncate text-small text-muted">{take.name}</span>
       </div>
 
@@ -165,7 +165,7 @@ export function RefineOverlay({
 
       {/* Bottom cobalt Message composer */}
       <div className="mx-auto w-full max-w-[36rem]">
-        <div className="mb-1 flex items-center justify-between gap-2 px-1 font-mono text-[0.6875rem]">
+        <div className="mb-1 flex items-center justify-between gap-2 px-1 font-mono text-micro">
           <span className="flex items-center gap-1.5 font-semibold text-text">
             <MagicWandIcon size={12} aria-hidden className="text-muted" />
             <span>{r.messageLabel}</span>
@@ -194,13 +194,13 @@ export function RefineOverlay({
               }
             }}
             placeholder={r.placeholder}
-            className="w-full resize-none bg-transparent text-[1rem] leading-[1.5] text-text placeholder:text-muted focus:outline-none"
+            className="w-full resize-none bg-transparent text-ctl-lg leading-[1.5] text-text placeholder:text-muted focus:outline-none"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               {markCount > 0 && (
-                <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-hlc ps-3 pe-2 text-[0.8125rem] font-medium text-text">
+                <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-hlc ps-3 pe-2 text-small font-medium text-text">
                   <MagicWandIcon size={15} aria-hidden />
                   <span>{counted(locale, r.markCount, markCount)}</span>
                   <button
@@ -229,7 +229,7 @@ export function RefineOverlay({
                     aria-checked={mode === choice}
                     onClick={() => setMode(choice)}
                     className={cn(
-                      'h-9.5 cursor-pointer rounded-full px-4.5 text-[0.875rem] font-medium transition-colors duration-150',
+                      'h-9.5 cursor-pointer rounded-full px-4.5 text-body font-medium transition-colors duration-150',
                       mode === choice ? 'bg-accent-soft text-accent-text' : 'text-muted hover:text-text',
                     )}
                   >

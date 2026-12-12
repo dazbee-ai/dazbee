@@ -120,7 +120,7 @@ export function RefineVersions({
                   </span>
                   <span className="truncate font-medium text-text">{ver.message || r.firstTake}</span>
                 </div>
-                <span className="block font-mono text-[0.625rem] text-muted">
+                <span className="block font-mono text-micro text-muted">
                   {formatRelativeTime(locale, ver.createdAt)}
                 </span>
               </div>
@@ -148,7 +148,7 @@ export function RefineVersions({
             type="button"
             data-testid="refine-make-new-take"
             onClick={() => onMakeNewTake(shownVersion.assetId, shownNumber)}
-            className="studio-ghost mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line bg-transparent ps-3.5 pe-3 text-[0.8125rem] font-medium text-text"
+            className="studio-ghost mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line bg-transparent ps-3.5 pe-3 text-small font-medium text-text"
           >
             <PlusIcon size={13} aria-hidden />
             <span>{format(r.makeNewTake, { n: shownNumber })}</span>

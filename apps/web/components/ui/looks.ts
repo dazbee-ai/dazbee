@@ -6,12 +6,11 @@ export const TOUCH_FIELD = '[@media(hover:none)]:h-[44px]'
 /** The space between targets and fields on a touch screen, so a finger presses the one it means. */
 export const TOUCH_GAP = '[@media(hover:none)]:gap-[8px]'
 
-/** A page's title, as every Library, project and settings page sets it: large, tight and a touch narrow. */
-export const PAGE_TITLE =
-  'font-display text-[2.75rem] leading-[1.12] font-semibold tracking-[-0.045em] text-text [font-stretch:96%]'
+/** A page's title, as every Library, project and settings page sets it: large, tight and display-set. */
+export const PAGE_TITLE = 'font-display text-display font-semibold tracking-[-0.035em] text-text'
 
 /** A section's title on a page (Designs, Assets, Drafts) and a dialog's title. */
-export const SECTION_TITLE = 'text-xl font-semibold tracking-[-0.025em] text-text'
+export const SECTION_TITLE = 'font-display text-heading font-semibold tracking-[-0.025em] text-text'
 
 /** The ring a focused control shows when reached by keyboard. */
 export const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent'
@@ -73,7 +72,7 @@ export const MENU_ITEM_ON = 'bg-accent-soft text-accent-text'
 export const MENU_ITEM_GREYED =
   'aria-disabled:cursor-not-allowed aria-disabled:opacity-55 aria-disabled:text-muted aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent'
 /** A short line over a menu's rows saying what they act on. */
-export const MENU_HEADING = 'px-2.5 pt-2 pb-1.5 font-mono text-[0.76rem] uppercase tracking-[0.08em] text-muted'
+export const MENU_HEADING = 'px-2.5 pt-2 pb-1.5 font-mono text-micro uppercase tracking-[0.08em] text-muted'
 /** The hairline between a menu's groups of rows. */
 export const MENU_DIVIDER = 'mx-1.5 my-1.5 border-t border-line'
 /** A short value at the end of a menu row, in a shortcut's look, as a frame's size in Export. */

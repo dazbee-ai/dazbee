@@ -52,7 +52,7 @@ function Pill({ editor, frameIds }: { editor: Editor; frameIds: string[] }) {
     <div
       role="status"
       data-testid="layers-unfinished"
-      className="absolute start-1/2 top-5.5 z-30 flex h-9.5 -translate-x-1/2 items-center gap-2.5 rounded-full bg-text ps-4 pe-1 font-sans text-[0.8125rem] text-bg rtl:translate-x-1/2"
+      className="absolute start-1/2 top-5.5 z-30 flex h-9.5 -translate-x-1/2 items-center gap-2.5 rounded-full bg-text ps-4 pe-1 font-sans text-small text-bg rtl:translate-x-1/2"
     >
       <WarningCircleIcon size={14} aria-hidden className="shrink-0" />
       <span className="whitespace-nowrap">{said ?? g.unfinished}</span>

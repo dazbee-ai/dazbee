@@ -87,7 +87,7 @@ export function HomeRecents({
       className="mt-12 flex w-full flex-col gap-5 border-t border-line pt-7"
     >
       <div className="flex flex-wrap items-center gap-1">
-        <h2 id="home-recents-heading" className="me-4 text-heading font-semibold tracking-[-0.02em]">
+        <h2 id="home-recents-heading" className="me-4 font-display text-heading font-semibold tracking-[-0.025em]">
           {r.title}
         </h2>
         <div role="group" aria-label={r.title} className="flex flex-wrap items-center gap-1">
@@ -194,7 +194,7 @@ export function HomeRecents({
                   ) : (
                     <span
                       aria-hidden
-                      className="grid size-full place-items-center font-display text-2xl font-bold text-on-accent"
+                      className="grid size-full place-items-center font-display text-heading-lg font-bold text-on-accent"
                       style={{ background: tileOf(entry.item.id) }}
                     >
                       {entry.item.name.trim().charAt(0).toUpperCase()}

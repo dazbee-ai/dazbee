@@ -63,7 +63,7 @@ export function FromBoardBanner({
       <Link
         href={href}
         data-testid="editor-back-to-board"
-        className="studio-ghost -order-1 inline-flex h-7.5 shrink-0 items-center gap-1.25 rounded-full border border-line bg-bg/90 px-2.5 text-[0.75rem] font-medium whitespace-nowrap text-text"
+        className="studio-ghost -order-1 inline-flex h-7.5 shrink-0 items-center gap-1.25 rounded-full border border-line bg-bg/90 px-2.5 text-caption font-medium whitespace-nowrap text-text"
       >
         <ArrowLeftIcon size={12} aria-hidden className="rtl:-scale-x-100" />
         <span>{b.backToBoard}</span>
@@ -74,7 +74,7 @@ export function FromBoardBanner({
   return (
     <div
       data-testid="from-board-banner"
-      className="mx-2 mb-2 flex items-center justify-between gap-2 rounded-[0.625rem] border border-line bg-surface/75 px-2.5 py-2 text-[0.75rem]"
+      className="mx-2 mb-2 flex items-center justify-between gap-2 rounded-[0.625rem] border border-line bg-surface/75 px-2.5 py-2 text-caption"
     >
       <span className="flex min-w-0 items-center gap-1.5 text-muted">
         <SquaresFourIcon size={14} aria-hidden className="shrink-0 text-accent-text" />

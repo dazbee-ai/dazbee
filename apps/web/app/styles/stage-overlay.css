@@ -73,7 +73,7 @@
   position: absolute;
   height: 18px;
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--text-small);
   font-weight: 600;
   line-height: 18px;
   white-space: nowrap;

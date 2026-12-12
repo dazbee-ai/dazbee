@@ -456,7 +456,7 @@ export function BoardStage({
           <div
             role="status"
             data-testid="board-snapshot-arrived"
-            className="toast-in absolute inset-x-0 top-17 z-30 mx-auto flex w-fit items-center gap-2.5 rounded-full border border-line-strong bg-bg py-1.5 ps-3 pe-1.5 text-[0.78125rem] text-text"
+            className="toast-in absolute inset-x-0 top-17 z-30 mx-auto flex w-fit items-center gap-2.5 rounded-full border border-line-strong bg-bg py-1.5 ps-3 pe-1.5 text-small text-text"
           >
             <CameraIcon size={14} aria-hidden className="text-accent-text" />
             <span>{b.makeEditable.snapshotArrived}</span>
@@ -469,7 +469,7 @@ export function BoardStage({
                 if (tk?.sectionId) engineRef.current?.fitSection(tk.sectionId)
                 setArrivedSnapshot(null)
               }}
-              className="studio-btn inline-flex h-6.5 cursor-pointer items-center rounded-full bg-accent-solid px-2.5 text-[0.71875rem] font-semibold text-on-accent hovered:bg-accent-solid-hover"
+              className="studio-btn inline-flex h-6.5 cursor-pointer items-center rounded-full bg-accent-solid px-2.5 text-caption font-semibold text-on-accent hovered:bg-accent-solid-hover"
             >
               {b.makeEditable.showSnapshot}
             </button>

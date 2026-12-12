@@ -173,7 +173,7 @@ function FolderCard({
               {item.name}
             </span>
             {item.badge && (
-              <span className="shrink-0 rounded bg-card/60 px-1.5 py-0.5 font-mono text-[0.625rem] text-muted">
+              <span className="shrink-0 rounded bg-card/60 px-1.5 py-0.5 font-mono text-micro text-muted">
                 {item.badge}
               </span>
             )}

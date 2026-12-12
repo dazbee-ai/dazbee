@@ -59,10 +59,10 @@ export function MembersPanel({
       className="rounded-[1.25rem] border border-line bg-card p-5"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="members-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+        <h2 id="members-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {workspaceName}
         </h2>
-        <span className="font-mono text-[0.75rem] text-muted tabular-nums">{countLabel}</span>
+        <span className="font-mono text-caption text-muted tabular-nums">{countLabel}</span>
       </div>
       {refusal && <Note refused text={refusal} />}
       <ul aria-labelledby="members-title" className="mt-2 flex flex-col divide-y divide-line">
@@ -139,19 +139,19 @@ function MemberRow({
         <span
           aria-hidden
           className={cn(
-            'grid size-9 shrink-0 place-items-center rounded-full border text-[0.75rem] font-semibold',
+            'grid size-9 shrink-0 place-items-center rounded-full border text-caption font-semibold',
             avatarTone,
           )}
         >
           {initialsOf(name)}
         </span>
         <span className="flex min-w-0 flex-1 flex-col leading-snug">
-          <span title={name} className="truncate text-[0.875rem] font-medium text-text">
+          <span title={name} className="truncate text-body font-medium text-text">
             {name}
             {isYou && <span className="ms-1 font-normal text-muted">{s.youSuffix}</span>}
           </span>
           {member.name && (
-            <span title={member.email} className="truncate text-[0.8125rem] text-muted">
+            <span title={member.email} className="truncate text-small text-muted">
               {member.email}
             </span>
           )}
@@ -168,10 +168,10 @@ function MemberRow({
             onSave={(brandIds) => act(() => changeBrands(workspaceId, member.id, brandIds))}
           />
         ) : !canLimit(member.role) ? (
-          <span className="px-1.5 text-[0.8125rem] text-muted">{s.everyBrand}</span>
+          <span className="px-1.5 text-small text-muted">{s.everyBrand}</span>
         ) : (
           !(viewerLimited && member.brandIds?.length === 0) && (
-            <span data-testid="member-brands" className="max-w-52 truncate px-1.5 text-[0.8125rem] text-muted">
+            <span data-testid="member-brands" className="max-w-52 truncate px-1.5 text-small text-muted">
               {brandsLabel(member.brandIds, brands, s.brands)}
             </span>
           )
@@ -186,7 +186,7 @@ function MemberRow({
             onPick={(role) => act(() => changeRole(workspaceId, member.id, role))}
           />
         ) : (
-          <span className="inline-flex h-8.5 items-center rounded-full border border-line px-3.5 text-[0.8125rem] font-medium text-text">
+          <span className="inline-flex h-8.5 items-center rounded-full border border-line px-3.5 text-small font-medium text-text">
             {s.roles[member.role]}
           </span>
         )}
@@ -235,7 +235,7 @@ function RoleMenu({
           type="button"
           disabled={busy}
           aria-label={`${label}: ${s.roles[role]}`}
-          className="studio-ghost inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent px-3.5 text-[0.8125rem] font-medium text-text hover:border-line-strong disabled:opacity-50"
+          className="studio-ghost inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent px-3.5 text-small font-medium text-text hover:border-line-strong disabled:opacity-50"
         >
           <span>{s.roles[role]}</span>
           <CaretDownIcon size={12} aria-hidden className="shrink-0 text-muted" />

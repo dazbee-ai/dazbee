@@ -209,10 +209,10 @@ function PageList({ editor, onRemoved }: { editor: Editor; onRemoved: (message: 
                       </span>
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col items-start">
-                      <span className="w-full truncate text-[0.8125rem] leading-tight font-medium text-text">
+                      <span className="w-full truncate text-small leading-tight font-medium text-text">
                         {pageTitle(g, i + 1, page.name)}
                       </span>
-                      <span className="w-full truncate text-[0.6875rem] leading-tight text-muted">
+                      <span className="w-full truncate text-micro leading-tight text-muted">
                         {format(frames.length === 0 ? g.framesNone : frames.length === 1 ? g.framesOne : g.framesMany, {
                           n: frames.length,
                         })}
@@ -262,7 +262,7 @@ function PageList({ editor, onRemoved }: { editor: Editor; onRemoved: (message: 
           type="button"
           onClick={add}
           data-testid="add-page"
-          className={cn(DASHED_BUTTON, 'h-10 rounded-xl bg-bg text-[0.8125rem] text-text')}
+          className={cn(DASHED_BUTTON, 'h-10 rounded-xl bg-bg text-small text-text')}
         >
           <PlusIcon size={16} aria-hidden className="shrink-0" />
           <span>{g.add}</span>

@@ -282,7 +282,7 @@ export function ResizePanel({
             key={pill.id}
             type="button"
             onClick={() => applyGroup(pill.id)}
-            className="studio-ghost h-8 cursor-pointer rounded-full border border-line bg-transparent px-3 text-[0.75rem] font-medium whitespace-nowrap text-text"
+            className="studio-ghost h-8 cursor-pointer rounded-full border border-line bg-transparent px-3 text-caption font-medium whitespace-nowrap text-text"
           >
             {pill.label}
           </button>
@@ -293,7 +293,7 @@ export function ResizePanel({
             setPickedKeys(new Set())
             setError(null)
           }}
-          className="studio-ghost h-8 cursor-pointer rounded-full border border-line bg-transparent px-3 text-[0.75rem] font-medium whitespace-nowrap text-muted"
+          className="studio-ghost h-8 cursor-pointer rounded-full border border-line bg-transparent px-3 text-caption font-medium whitespace-nowrap text-muted"
         >
           {rz.quickClear}
         </button>
@@ -333,7 +333,7 @@ export function ResizePanel({
                 </span>
                 <span className="truncate font-medium text-text">{rz.presets[preset.id]}</span>
               </span>
-              <span className="shrink-0 font-mono text-[0.65625rem] text-subtle">{isCurrent ? rz.thisOne : dims}</span>
+              <span className="shrink-0 font-mono text-micro text-subtle">{isCurrent ? rz.thisOne : dims}</span>
             </button>
           )
         })}
@@ -364,7 +364,7 @@ export function ResizePanel({
                 </span>
                 <span className="truncate font-medium text-text">{rz.customSize}</span>
               </span>
-              <span className="shrink-0 font-mono text-[0.65625rem] text-subtle">{dims}</span>
+              <span className="shrink-0 font-mono text-micro text-subtle">{dims}</span>
             </button>
           )
         })}
@@ -429,7 +429,7 @@ export function ResizePanel({
             const { pw, ph } = previewBox(s.width, s.height)
             return (
               <div key={s.key} className="flex shrink-0 flex-col items-start gap-1">
-                <span className="font-mono text-[0.59375rem] leading-none text-muted">{s.tag}</span>
+                <span className="font-mono text-micro leading-none text-muted">{s.tag}</span>
                 <div
                   className="rounded-[0.25rem] border border-accent bg-accent-soft"
                   style={{ width: pw, height: ph }}
@@ -450,7 +450,7 @@ export function ResizePanel({
       <div className="flex items-center justify-between gap-3 pt-1">
         <div className="flex flex-col">
           <span className="text-small font-semibold text-text">{format(rz.pickedCount, { n: count })}</span>
-          <span className="font-mono text-[0.65625rem] text-subtle">{rz.landsSection}</span>
+          <span className="font-mono text-micro text-subtle">{rz.landsSection}</span>
         </div>
 
         <button
@@ -458,7 +458,7 @@ export function ResizePanel({
           disabled={count === 0 || sending || !take.assetId}
           data-testid="resize-submit"
           onClick={() => void handleSubmit()}
-          className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-accent-solid px-4.5 text-[0.875rem] font-semibold whitespace-nowrap text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full bg-accent-solid px-4.5 text-body font-semibold whitespace-nowrap text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45"
         >
           {sending && <CircleNotchIcon size={14} className="animate-spin" aria-hidden />}
           <span>{makeLabel}</span>

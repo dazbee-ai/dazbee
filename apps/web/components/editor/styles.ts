@@ -175,4 +175,4 @@ export const BAR_DIVIDER = 'mx-0.5 h-5 w-px shrink-0 bg-line'
  * A small notice floating above the tool dock: inverted ink pill in Studio style.
  */
 export const TOAST =
-  'toast-in pointer-events-auto flex min-h-11 items-center gap-3 rounded-full bg-text py-1.5 ps-4 pe-2 text-[0.8125rem] text-bg shadow-panel'
+  'toast-in pointer-events-auto flex min-h-11 items-center gap-3 rounded-full bg-text py-1.5 ps-4 pe-2 text-small text-bg shadow-panel'

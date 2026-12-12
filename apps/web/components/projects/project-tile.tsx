@@ -40,10 +40,10 @@ export function ProjectTile({
       data-testid={testId}
       className="group flex min-w-0 flex-col gap-2 rounded-row focus-visible:outline-none"
     >
-      {eyebrow && <span className="truncate px-0.5 font-mono text-[0.78rem] text-muted">{eyebrow}</span>}
+      {eyebrow && <span className="truncate px-0.5 font-mono text-caption text-muted">{eyebrow}</span>}
       <span
         className={cn(
-          'relative block rounded-row border border-line bg-card text-muted transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:border-accent group-focus-visible:border-accent',
+          'relative block rounded-xl border border-line bg-card text-muted transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:border-accent group-focus-visible:border-accent',
           box,
         )}
       >

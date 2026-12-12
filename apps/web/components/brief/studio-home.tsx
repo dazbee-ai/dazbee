@@ -50,17 +50,6 @@ export function StudioHome({
     >
       <div className="relative z-[5] mx-auto flex w-full max-w-[108rem] flex-col px-7 pt-7 pb-14 md:px-12 md:pt-10 xl:px-14">
         <div className="flex items-center justify-end gap-3">
-          <button
-            type="button"
-            data-testid="create-from-scratch"
-            disabled={startingBlank}
-            aria-busy={startingBlank}
-            onClick={() => startBlankTransition(() => startBlank())}
-            className={cn(buttonStyles({ variant: 'accent', size: 'lg' }), 'ps-3.5 text-body')}
-          >
-            <FrameCornersIcon className="size-4" aria-hidden />
-            <span>{t.home.studio.createFromScratch}</span>
-          </button>
           <Tooltip label={t.library.sidebar.search} side="bottom" align="end">
             <button
               ref={searchButtonRef}
@@ -76,9 +65,20 @@ export function StudioHome({
               <MagnifyingGlassIcon className="size-4.5" aria-hidden />
             </button>
           </Tooltip>
+          <button
+            type="button"
+            data-testid="create-from-scratch"
+            disabled={startingBlank}
+            aria-busy={startingBlank}
+            onClick={() => startBlankTransition(() => startBlank())}
+            className={cn(buttonStyles({ variant: 'accent', size: 'lg' }), 'ps-3.5 text-body')}
+          >
+            <FrameCornersIcon className="size-4" aria-hidden />
+            <span>{t.home.studio.createFromScratch}</span>
+          </button>
         </div>
 
-        <div className="mx-auto mt-7 w-full max-w-[76rem]">
+        <div className="mx-auto mt-7 w-full max-w-6xl">
           <PromptFrame
             workspaceId={workspaceId}
             brandId={brand.id}

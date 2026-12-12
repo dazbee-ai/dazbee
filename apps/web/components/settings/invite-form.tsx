@@ -62,7 +62,7 @@ export function InviteForm({
         data-testid="invite-form"
         className="flex flex-col gap-3"
       >
-        <h2 id="invite-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+        <h2 id="invite-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {w.title}
         </h2>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -84,7 +84,7 @@ export function InviteForm({
               autoComplete="off"
               aria-invalid={emailRefused || undefined}
               aria-describedby={shown && (emailRefused || !('error' in shown)) ? 'invite-answer' : undefined}
-              className="h-11 w-full rounded-full border border-line bg-bg ps-10 pe-4 text-[0.875rem] text-text outline-none hover:border-line-strong focus:border-[1.5px] focus:border-accent"
+              className="h-11 w-full rounded-full border border-line bg-bg ps-10 pe-4 text-body text-text outline-none hover:border-line-strong focus:border-[1.5px] focus:border-accent"
             />
           </div>
           <input type="hidden" name="role" value={role} />
@@ -99,7 +99,7 @@ export function InviteForm({
               <Radio
                 key={each}
                 value={each}
-                className="grid h-9 cursor-pointer place-items-center rounded-full px-3.5 text-[0.8125rem] font-medium text-muted transition-colors hover:text-text aria-checked:bg-accent-soft aria-checked:font-semibold aria-checked:text-accent-text"
+                className="grid h-9 cursor-pointer place-items-center rounded-full px-3.5 text-small font-medium text-muted transition-colors hover:text-text aria-checked:bg-accent-soft aria-checked:font-semibold aria-checked:text-accent-text"
               >
                 {t.roles[each]}
               </Radio>
@@ -108,12 +108,12 @@ export function InviteForm({
           <button
             type="submit"
             disabled={sending || !loaded}
-            className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-[0.875rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-body font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {sending ? w.sending : w.send}
           </button>
         </div>
-        <p className="text-[0.8125rem] text-muted">{w.roleHints[role]}</p>
+        <p className="text-small text-muted">{w.roleHints[role]}</p>
         {canLimit(role) && (
           <>
             <input type="hidden" name="brands" value={pick.all ? 'all' : 'chosen'} />
@@ -154,10 +154,10 @@ export function AloneInviteCard({ workspaceId, viewerInitials }: { workspaceId: 
     >
       <AloneIllustration initials={viewerInitials} />
       <div className="min-w-0 flex-1">
-        <h2 id="alone-invite-title" className="text-[1.25rem] font-semibold tracking-[-0.02em] text-text">
+        <h2 id="alone-invite-title" className="text-heading font-semibold tracking-[-0.02em] text-text">
           {t.alone.title}
         </h2>
-        <p className="mt-1 text-[0.875rem] text-muted">{t.alone.subtitle}</p>
+        <p className="mt-1 text-body text-muted">{t.alone.subtitle}</p>
         <form
           method="post"
           onSubmit={(event) => {
@@ -187,13 +187,13 @@ export function AloneInviteCard({ workspaceId, viewerInitials }: { workspaceId: 
                 aria-label={w.email}
                 placeholder={w.emailPlaceholder}
                 autoComplete="off"
-                className="h-11 w-full rounded-full border-[1.5px] border-accent bg-bg ps-10 pe-4 text-[0.875rem] text-text outline-none"
+                className="h-11 w-full rounded-full border-[1.5px] border-accent bg-bg ps-10 pe-4 text-body text-text outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={sending || !loaded}
-              className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-[0.875rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-body font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {sending ? w.sending : w.send}
             </button>
@@ -232,7 +232,7 @@ function Answer({ answer, sentWords }: { answer: NonNullable<InviteAnswer>; sent
       role={refused ? 'alert' : 'status'}
       data-testid="invite-answer"
       className={cn(
-        'flex min-w-0 items-center gap-1.5 text-[0.8125rem] [overflow-wrap:anywhere]',
+        'flex min-w-0 items-center gap-1.5 text-small [overflow-wrap:anywhere]',
         refused ? 'text-danger' : 'text-muted',
       )}
     >

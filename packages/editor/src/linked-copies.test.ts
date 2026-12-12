@@ -270,6 +270,7 @@ describe('linkedMenu', () => {
       pasteStyle: 'nothingCopied',
       style: 'copiesHaveStyle',
       text: 'hidden',
+      motion: 'copiesHaveMotion',
       layer: 'everyFrame',
       lock: 'lock',
       hide: 'hide',

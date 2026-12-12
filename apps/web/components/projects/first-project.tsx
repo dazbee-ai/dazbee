@@ -1,48 +1,23 @@
 'use client'
 
-// The Projects page while a brand has no projects (`mocks/03-projects` projects-empty): a wide card
-// with the folder drawing, Start your first project, New project and Start a draft, then the three
-// steps a project goes through.
-import Link from 'next/link'
-
-import { Button, buttonStyles } from '@/components/ui/button.tsx'
+// The Projects page while a brand has no projects: a centred folder illustration over the title and
+// short explanation, followed by the three steps a project goes through.
 import { EmptyState } from '@/components/ui/empty-state.tsx'
-import { PlusIcon, SquaresFourIcon, StackIcon, TextLinesIcon } from '@/components/ui/icons.tsx'
-import { brandPath } from '@/lib/brand-routes.ts'
+import { SquaresFourIcon, StackIcon, TextLinesIcon } from '@/components/ui/icons.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
 const STEP_ICONS = [TextLinesIcon, SquaresFourIcon, StackIcon] as const
 
-export function FirstProject({
-  workspaceId,
-  brandId,
-  onNewProject,
-}: {
-  workspaceId: string
-  brandId: string
-  onNewProject: () => void
-}) {
-  const p = useMessages().projects
-  const f = p.first
+export function FirstProject() {
+  const f = useMessages().projects.first
   return (
-    <div className="mt-7.5 flex flex-col gap-5">
+    <div className="mt-6 flex flex-col gap-8">
       <EmptyState
-        row
         art="folder"
         title={f.title}
         line={f.line}
-        className="rounded-3xl border border-line bg-card pe-10 [&_h2]:text-heading-lg [&_p]:text-ctl"
-        action={
-          <Button variant="primary" size="lg" onClick={onNewProject} className="ps-3.5">
-            <PlusIcon aria-hidden className="size-4" />
-            {p.newProject}
-          </Button>
-        }
-        secondary={
-          <Link href={brandPath(workspaceId, brandId)} className={buttonStyles({ variant: 'outline', size: 'lg' })}>
-            {f.startDraft}
-          </Link>
-        }
+        artClassName="h-72 w-111 max-w-full"
+        className="px-4 pt-8 pb-4 [&_h2]:mt-5 [&_h2]:text-heading-lg [&_p]:max-w-115 [&_p]:text-ctl"
       />
       <ol className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {f.steps.map((step, index) => {

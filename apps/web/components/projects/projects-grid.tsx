@@ -2,12 +2,11 @@
 
 // The Projects page (`mocks/03-projects`): the title with its counts, search, sort and New project;
 // Active and Archived tabs; each project as a card of its latest designs in a 2×2 grid (or a drawing
-// and No designs yet), with New project as the last card; the first-project card while there are
-// none; and the Drafts under them.
+// and No designs yet); and the first-project card while there are none.
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
-import type { BoardSummary, DesignSummary, ProjectSummary } from '@dazbee/schema'
+import type { DesignSummary, ProjectSummary } from '@dazbee/schema'
 
 import { SortMenu } from '@/components/library/pick-menu.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -15,7 +14,7 @@ import { EmptyArt } from '@/components/ui/empty-art.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import { MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING, PAGE_TITLE } from '@/components/ui/looks.ts'
+import { PAGE_TITLE } from '@/components/ui/looks.ts'
 import { Pill } from '@/components/ui/pill.tsx'
 import { projectPath, projectsPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -24,7 +23,6 @@ import { counted, format } from '@/lib/i18n/index.ts'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
 
 import { CollageGrid } from './board-collage.tsx'
-import { type DraftDesignCard, DraftsShelf } from './drafts-shelf.tsx'
 import { FirstProject } from './first-project.tsx'
 import { NewProjectDialog } from './new-project-dialog.tsx'
 import {
@@ -36,8 +34,6 @@ import {
 } from './project-flows.ts'
 import { DesignPicture, ProjectTile } from './project-tile.tsx'
 
-export type { DraftDesignCard }
-
 type Tab = 'active' | 'archived'
 type SortKey = 'recent' | 'name'
 
@@ -47,8 +43,6 @@ export function ProjectsGrid({
   active,
   archived,
   projectDesigns,
-  draftDesigns,
-  draftBoards,
   canEdit,
   startNew = false,
 }: {
@@ -58,8 +52,6 @@ export function ProjectsGrid({
   archived: ProjectSummary[]
   /** Each project's latest designs, at most four, by project id. */
   projectDesigns: Readonly<Record<string, DesignSummary[]>>
-  draftDesigns: DraftDesignCard[]
-  draftBoards: BoardSummary[]
   canEdit: boolean
   /** Whether the page was opened to make a new project (`?new=1`, the sidebar's New project). */
   startNew?: boolean
@@ -86,8 +78,7 @@ export function ProjectsGrid({
     [active, archived, tab, query, sort, locale],
   )
 
-  const totalDrafts = draftDesigns.length + draftBoards.length
-  const firstTime = active.length === 0 && archived.length === 0 && totalDrafts === 0
+  const firstTime = active.length === 0 && archived.length === 0
   const empty = projectsEmpty(tab, { active: active.length, archived: archived.length }, !!trimmedQuery, canEdit)
   const showFirst = visible.length === 0 && empty === 'first'
   const allArchived = empty === 'allArchived'
@@ -199,7 +190,7 @@ export function ProjectsGrid({
       </div>
 
       {showFirst ? (
-        <FirstProject workspaceId={workspaceId} brandId={brandId} onNewProject={() => openDialog()} />
+        <FirstProject />
       ) : visible.length === 0 ? (
         <EmptyState
           art={trimmedQuery ? 'find' : tab === 'archived' ? 'archive' : 'folder'}
@@ -235,34 +226,8 @@ export function ProjectsGrid({
               />
             </li>
           ))}
-          {tab === 'active' && canEdit && !trimmedQuery && (
-            <li>
-              <button
-                type="button"
-                onClick={() => openDialog()}
-                data-testid="new-project-card"
-                className={cn('flex w-full cursor-pointer flex-col rounded-md text-start', FOCUS_RING)}
-              >
-                <span className="flex h-67.5 w-full flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-line-strong text-text transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:border-text">
-                  <span className="grid size-12 place-items-center rounded-full border border-text">
-                    <PlusIcon aria-hidden className="size-4.5" />
-                  </span>
-                  <span className="text-body font-semibold">{p.newProject}</span>
-                  <span className="text-ctl-sm text-muted">{p.newCardLine}</span>
-                </span>
-              </button>
-            </li>
-          )}
         </ul>
       )}
-
-      <DraftsShelf
-        workspaceId={workspaceId}
-        brandId={brandId}
-        designs={draftDesigns}
-        boards={draftBoards}
-        className={showFirst ? 'mt-11' : 'mt-10'}
-      />
 
       {canEdit && (
         <NewProjectDialog open={dialogOpen} onClose={closeDialog} workspaceId={workspaceId} brandId={brandId} />

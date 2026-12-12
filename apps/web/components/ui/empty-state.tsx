@@ -21,6 +21,7 @@ export function EmptyState({
   tight = false,
   row = false,
   titleAs = tight ? 'p' : 'h2',
+  artClassName,
   className,
 }: {
   /** The drawing of what will go here. */
@@ -37,6 +38,8 @@ export function EmptyState({
   tight?: boolean
   /** A wide card's layout: the drawing at the start and the words beside it, lined up at their start. */
   row?: boolean
+  /** Optional sizing or spacing classes for the empty-state drawing. */
+  artClassName?: string | undefined
   className?: string | undefined
 }) {
   const Title = titleAs
@@ -82,7 +85,7 @@ export function EmptyState({
         data-row=""
         className={cn('flex min-w-0 items-center gap-10 p-7 text-start max-md:flex-col max-md:text-center', className)}
       >
-        <EmptyArt kind={art} />
+        <EmptyArt kind={art} className={artClassName} />
         <div className="flex min-w-0 flex-col gap-1.5">{words}</div>
       </div>
     )
@@ -96,7 +99,7 @@ export function EmptyState({
         className,
       )}
     >
-      <EmptyArt kind={art} className={tight ? 'mb-2' : undefined} />
+      <EmptyArt kind={art} className={cn(tight && 'mb-2', artClassName)} />
       {words}
     </div>
   )

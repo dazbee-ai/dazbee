@@ -16,6 +16,12 @@ export const EVERYWHERE = Float32Array.of(-1e6, -1e6, 1e6, 1e6)
 export const rectPath = (ck: CanvasKit, box: Rect) =>
   new ck.PathBuilder().addRect(ck.XYWHRect(box.x, box.y, box.width, box.height)).detachAndDelete()
 
+/** Marks a dynamically created Skia path as volatile when the CanvasKit build exposes it. */
+export function markVolatile(path: Path): void {
+  const maybe = path as unknown as { setIsVolatile?: (v: boolean) => void }
+  maybe.setIsVolatile?.(true)
+}
+
 /**
  * A box layer's outline, its fills and its clip: its rect with its corners, mirrored as it is flipped.
  * Each corner's own radius is scaled down with the others where two would overlap, as CSS does, and

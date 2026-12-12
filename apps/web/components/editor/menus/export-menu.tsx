@@ -5,26 +5,41 @@
 // the editor's export worker draws them while the stage stays responsive. The frames are listed
 // under their sections' titles (`export-frame-list.tsx`), and the ticked ones export in that order.
 // One file downloads as itself, more as one zip.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-import type { Editor } from '@dazbee/editor'
+import type { Editor, SupportedVideoFormats } from '@dazbee/editor'
 import {
+  animatedExportFits,
   DEFAULT_EXPORT_NAME,
   type Design,
   EXPORT_SCALES,
   exportFits,
   type ExportScale,
-  ExportType,
+  type ExportType,
   type Frame,
   inOrder,
+  isAnimatedExport,
+  isFrameAnimated,
   isRasterExport,
   numberedFrameNames,
+  resolveFrameTimeline,
+  type TimelineFps,
 } from '@dazbee/schema'
 
 import { NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import { useDesignAi, useShownPage } from '@/components/editor/editor-hooks.ts'
 import { ExportCheck } from '@/components/editor/menus/export-check.tsx'
 import { ExportFrameList } from '@/components/editor/menus/export-frame-list.tsx'
+import {
+  type ExportKind,
+  ExportKindRow,
+  STILL_TYPES,
+  type StillExportType,
+  StillMomentRow,
+  type VideoExportType,
+  VideoSettingsRows,
+  VideoTypeRow,
+} from '@/components/editor/menus/export-motion-fields.tsx'
 import { exportGroups, firstTicks, shownOrder, type Ticked } from '@/components/editor/menus/export-ticks.ts'
 import { pageTitle } from '@/components/editor/page-title.ts'
 import { ICON_BUTTON } from '@/components/editor/styles.ts'
@@ -40,8 +55,8 @@ import { counted, format } from '@/lib/i18n/index.ts'
 
 /** The scales as the Scale row's choices. */
 const SCALES = EXPORT_SCALES.map(String) as readonly `${ExportScale}`[]
-/** Display casing for export file types, matching the Studio mock. */
-const TYPE_LABELS: Record<ExportType, string> = {
+/** Display casing for still export file types, matching the Studio mock. */
+const STILL_LABELS: Record<StillExportType, string> = {
   png: 'PNG',
   jpg: 'JPG',
   webp: 'WebP',
@@ -108,11 +123,34 @@ export function ExportForm({
   if (ticks.pageId !== thisPage) setTicks({ pageId: thisPage, ticked: firstTicks(design, thisPage, aiFrames) })
   const ticked = ticks.pageId === thisPage ? ticks.ticked : firstTicks(design, thisPage, aiFrames)
   const [name, setName] = useState(DEFAULT_EXPORT_NAME)
-  const [type, setType] = useState<ExportType>('png')
+  const [kind, setKind] = useState<ExportKind>('still')
+  const [stillType, setStillType] = useState<StillExportType>('png')
+  const [videoType, setVideoType] = useState<VideoExportType>('mp4')
   const [quality, setQuality] = useState(90)
   const [scale, setScale] = useState<ExportScale>(1)
+  const [fps, setFps] = useState<TimelineFps>(30)
+  const [loop, setLoop] = useState(true)
+  const [momentMode, setMomentMode] = useState<'edit' | 'live'>(() => (editor.playback.isLive() ? 'live' : 'edit'))
+  const [momentAt, setMomentAt] = useState(() => Number(editor.playback.time().toFixed(1)))
+  const [formats, setFormats] = useState<SupportedVideoFormats | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const [cancelling, setCancelling] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    void editor.supportedVideoFormats().then((supported) => {
+      if (!alive) return
+      setFormats(supported)
+      if (!supported.mp4 && supported.webm) setVideoType((cur) => (cur === 'mp4' ? 'webm' : cur))
+      else if (!supported.mp4 && !supported.webm) setVideoType('gif')
+    })
+    return () => {
+      alive = false
+      abortRef.current?.abort()
+    }
+  }, [editor])
 
   // The page's frames as the list shows them, each by its numbered name; the ticked ones are exported, in that order.
   const groups = exportGroups(design, thisPage)
@@ -120,11 +158,21 @@ export function ExportForm({
   const isTicked = (frameId: string) => ticked === 'all' || ticked.has(frameId)
   const frameIds = shownOrder(groups).filter(isTicked)
   const count = frameIds.length
+  const type: ExportType = kind === 'video' ? videoType : stillType
+  const animated = isAnimatedExport(type)
   const raster = isRasterExport(type)
-  // Ticked frames too big to draw as an image at this scale: Export waits until they fit. Those too
-  // big at 1x too are named alone, as only a PDF or an SVG takes them.
-  const tooBig = raster ? frameIds.filter((frameId) => !exportFits(design.frames[frameId] as Frame, scale)) : []
-  const neverFit = tooBig.filter((frameId) => !exportFits(design.frames[frameId] as Frame, 1))
+  const anyAnimated = frameIds.some((frameId) => isFrameAnimated(design, frameId))
+  const maxDuration = Math.max(
+    0.5,
+    ...frameIds.map((frameId) => resolveFrameTimeline(design.frames[frameId]?.timeline).duration),
+  )
+  // Ticked frames too big to draw as an image/video at this scale: Export waits until they fit.
+  const tooBig = animated
+    ? frameIds.filter((frameId) => !animatedExportFits(design.frames[frameId] as Frame, scale))
+    : raster
+      ? frameIds.filter((frameId) => !exportFits(design.frames[frameId] as Frame, scale))
+      : []
+  const neverFit = !animated ? tooBig.filter((frameId) => !exportFits(design.frames[frameId] as Frame, 1)) : []
   const words = t.editor.exports
   const listed = (ids: readonly string[]) => {
     const named = ids.slice(0, NAMED).map((frameId) => {
@@ -136,9 +184,11 @@ export function ExportForm({
     return new Intl.ListFormat(locale, { type: 'conjunction' }).format(named)
   }
   const tooBigWords = () =>
-    neverFit.length > 0
-      ? format(words.tooBigForImage, { frames: listed(neverFit) })
-      : format(words.tooBig, { frames: listed(tooBig), scale: isolated(format(words.scaleValue, { scale })) })
+    animated
+      ? format(words.animatedTooBig, { frames: listed(tooBig), scale: isolated(format(words.scaleValue, { scale })) })
+      : neverFit.length > 0
+        ? format(words.tooBigForImage, { frames: listed(neverFit) })
+        : format(words.tooBig, { frames: listed(tooBig), scale: isolated(format(words.scaleValue, { scale })) })
   const waitsFor = count === 0 ? words.tickOne : tooBig.length > 0 ? tooBigWords() : null
 
   const choosePage = (pageId: string) => setChosen(pageId)
@@ -153,18 +203,38 @@ export function ExportForm({
 
   const run = async () => {
     setError(null)
-    setProgress({ done: 0, total: count })
+    setCancelling(false)
+    const controller = new AbortController()
+    abortRef.current = controller
+    setProgress({ done: 0, total: animated ? Math.max(1, Math.round(maxDuration * fps)) : count })
     try {
       const file = await editor.exportFiles(
-        { frameIds, type, quality, scale, name: name.trim() || DEFAULT_EXPORT_NAME },
+        {
+          frameIds,
+          type,
+          quality,
+          scale,
+          name: name.trim() || DEFAULT_EXPORT_NAME,
+          ...(animated ? { fps, loop } : {}),
+          ...(!animated && anyAnimated && momentMode === 'live' ? { at: momentAt, atMode: 'live' as const } : {}),
+        },
         (done, total) => setProgress({ done, total }),
+        controller.signal,
       )
       download(file.name, file.type, file.bytes as Uint8Array<ArrayBuffer>)
     } catch (reason) {
+      if (controller.signal.aborted) return
       setError(format(t.editor.exports.failed, { reason: reason instanceof Error ? reason.message : String(reason) }))
     } finally {
+      abortRef.current = null
       setProgress(null)
+      setCancelling(false)
     }
+  }
+
+  const cancelExport = () => {
+    setCancelling(true)
+    abortRef.current?.abort()
   }
 
   return (
@@ -175,7 +245,7 @@ export function ExportForm({
       data-testid="export"
       className={cn(
         POPOVER,
-        'absolute end-0 top-full z-30 mt-2 flex w-[21.25rem] max-w-[calc(100vw-2rem)] flex-col gap-3 p-4',
+        'absolute end-0 top-full z-30 mt-2 flex max-h-[calc(100dvh-5.5rem)] w-[21.25rem] max-w-[calc(100vw-2rem)] flex-col gap-3 overflow-y-auto overscroll-contain p-4',
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -227,25 +297,38 @@ export function ExportForm({
 
       <div className="border-t border-line" />
 
-      <div className="flex items-center gap-2">
-        <span className={ROW_LABEL}>{t.editor.exports.type}</span>
-        <RadioGroup
-          label={t.editor.exports.type}
-          options={ExportType.options}
-          value={type}
-          onPick={setType}
-          className={GROUP}
-        >
-          {ExportType.options.map((value) => (
-            <Radio key={value} value={value} data-type={value} className={GROUP_ITEM}>
-              {TYPE_LABELS[value]}
-            </Radio>
-          ))}
-        </RadioGroup>
-      </div>
+      <ExportKindRow kind={kind} onPick={setKind} rowLabel={ROW_LABEL} groupClass={GROUP} itemClass={GROUP_ITEM} />
 
-      {/* PDF and SVG are vectors, drawn at any size, so only images take a scale. */}
-      {raster && (
+      {kind === 'still' ? (
+        <div className="flex items-center gap-2">
+          <span className={ROW_LABEL}>{t.editor.exports.type}</span>
+          <RadioGroup
+            label={t.editor.exports.type}
+            options={STILL_TYPES}
+            value={stillType}
+            onPick={setStillType}
+            className={GROUP}
+          >
+            {STILL_TYPES.map((value) => (
+              <Radio key={value} value={value} data-type={value} className={GROUP_ITEM}>
+                {STILL_LABELS[value]}
+              </Radio>
+            ))}
+          </RadioGroup>
+        </div>
+      ) : (
+        <VideoTypeRow
+          type={videoType}
+          formats={formats}
+          onPick={setVideoType}
+          rowLabel={ROW_LABEL}
+          groupClass={GROUP}
+          itemClass={GROUP_ITEM}
+        />
+      )}
+
+      {/* PDF and SVG are vectors, drawn at any size, so only images and videos take a scale. */}
+      {(raster || animated) && (
         <div className="flex items-center gap-2">
           <span className={ROW_LABEL}>{words.scale}</span>
           <RadioGroup
@@ -262,6 +345,32 @@ export function ExportForm({
             ))}
           </RadioGroup>
         </div>
+      )}
+
+      {animated && (
+        <VideoSettingsRows
+          type={videoType}
+          fps={fps}
+          loop={loop}
+          onFps={setFps}
+          onLoop={setLoop}
+          rowLabel={ROW_LABEL}
+          groupClass={GROUP}
+          itemClass={GROUP_ITEM}
+        />
+      )}
+
+      {!animated && anyAnimated && (
+        <StillMomentRow
+          mode={momentMode}
+          at={momentAt}
+          maxDuration={maxDuration}
+          onMode={setMomentMode}
+          onAt={setMomentAt}
+          rowLabel={ROW_LABEL}
+          groupClass={GROUP}
+          itemClass={GROUP_ITEM}
+        />
       )}
 
       {(type === 'jpg' || type === 'webp') && (
@@ -312,24 +421,45 @@ export function ExportForm({
             className={cn('mt-1 w-full', TOUCH_FIELD, GREYED)}
           >
             <DownloadSimpleIcon size={16} aria-hidden />
-            <span>{counted(locale, t.editor.exports.run, count)}</span>
+            <span>{counted(locale, animated ? words.runVideo : words.run, count)}</span>
           </Button>
         </Tooltip>
+      ) : progress !== null ? (
+        <div className="mt-1 flex flex-col gap-2">
+          <div className="flex items-center justify-between text-tiny text-muted">
+            <span className="font-mono tabular-nums">
+              {cancelling
+                ? words.cancelling
+                : format(animated ? words.encodingFrame : words.making, { done: progress.done, total: progress.total })}
+            </span>
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={cancelExport}
+              className="cursor-pointer font-medium text-danger hover:underline disabled:opacity-50"
+            >
+              {words.cancel}
+            </button>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-surface">
+            <div
+              className="h-full rounded-full bg-accent-solid transition-[width] duration-150"
+              style={{
+                width: `${Math.min(100, Math.round((progress.done / Math.max(1, progress.total)) * 100))}%`,
+              }}
+            />
+          </div>
+        </div>
       ) : (
         <Button
           variant="primary"
           size="lg"
-          disabled={progress !== null}
           onClick={() => void run()}
           data-testid="export-run"
           className={cn('mt-1 w-full', TOUCH_FIELD)}
         >
           <DownloadSimpleIcon size={16} aria-hidden />
-          <span>
-            {progress
-              ? format(t.editor.exports.making, { done: progress.done, total: progress.total })
-              : counted(locale, t.editor.exports.run, count)}
-          </span>
+          <span>{counted(locale, animated ? words.runVideo : words.run, count)}</span>
         </Button>
       )}
       <ExportCheck editor={editor} design={design} frameIds={frameIds} />

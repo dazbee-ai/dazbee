@@ -5,11 +5,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
-import { type AssetSummary, imageAssetIds } from '@dazbee/schema'
+import { type AssetSummary, designAssetIds } from '@dazbee/schema'
 
 import { AssetBrowser } from '@/components/assets/asset-browser.tsx'
 import { defaultUploadOwner } from '@/components/assets/asset-context.ts'
-import { useBrandKit } from '@/components/brand-kit/use-brand-kit.ts'
 import { useEditState } from '@/components/editor/edit-store.ts'
 import { useEditorDesign } from '@/components/editor/editor-hooks.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
@@ -32,7 +31,6 @@ export function AssetLibrary({
   designId?: string | undefined
   changed?: number
 }) {
-  const kit = useBrandKit(workspaceId, brandId)
   const { design } = useEditorDesign(editor)
   const viewOnly = useViewOnly()
   const [addedCount, setAddedCount] = useState(0)
@@ -61,7 +59,7 @@ export function AssetLibrary({
     [workspaceId, brandId, projectId, designId, design.meta.designId],
   )
   const defaultOwner = useMemo(() => defaultUploadOwner(context), [context])
-  const usedIds = useMemo(() => new Set(imageAssetIds(design)), [design])
+  const usedIds = useMemo(() => new Set(designAssetIds(design)), [design])
 
   const pick = useCallback(
     (asset: AssetSummary, detail: number, pointerType: string) => {
@@ -91,7 +89,6 @@ export function AssetLibrary({
         armedId={armed}
         usedIds={usedIds}
         openDesignId={design.meta.designId}
-        logoAssetId={kit?.logoAssetId ?? null}
         onPick={pick}
         onQuickPlace={quickPlace}
         graphicsTab={

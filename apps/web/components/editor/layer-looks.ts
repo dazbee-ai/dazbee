@@ -7,6 +7,7 @@ import {
   CircleIcon,
   type Icon,
   ImageIcon,
+  MediaVideoIcon,
   PenNibIcon,
   SquareIcon,
   TextTIcon,
@@ -24,6 +25,7 @@ export function iconOf(node: Layer, words: Words): Icon {
   if (node.type === 'box') return boxLook(layoutOf(node.props), words).Icon
   if (node.type === 'boolean') return UniteIcon
   const props = node.props as { shape?: { kind?: string }; fills?: { type: string }[] }
+  if (props.fills?.some((f) => f.type === 'video')) return MediaVideoIcon
   if (props.fills?.some((f) => f.type === 'image')) return ImageIcon
   if (props.shape?.kind === 'ellipse') return CircleIcon
   if (props.shape?.kind === 'path') return PenNibIcon

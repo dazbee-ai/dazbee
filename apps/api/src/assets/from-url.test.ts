@@ -136,7 +136,7 @@ describe('addAssetFromUrl, through POST /brands/:brandId/assets/from-url', { tim
       '/broken.png',
       () => png(8, 8, `${run}-broken`).fill(0x55, 33),
       'image/png',
-      'The image could not be decoded',
+      'The media file could not be decoded',
     ],
   ])('refuses %s in a sentence, adding nothing', async (_name, path, body, contentType, sentence) => {
     serve(path, body(), contentType)

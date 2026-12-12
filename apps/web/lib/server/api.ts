@@ -14,6 +14,7 @@ import {
   AssetInUse,
   AssetLink,
   AssetSummary,
+  type AssetType,
   AssetUse,
   type BrandFromWebsite,
   BrandFromWebsiteAnswer,
@@ -27,7 +28,6 @@ import {
   FontLink,
   type FontType,
   FontUploadTicket,
-  type ImageType,
   InvitationToken,
   LinkCard,
   Me,
@@ -357,10 +357,12 @@ export const startFromTemplate = (workspaceId: string, brandId: string, template
 /** The brand's assets, newest first; with a query, those whose name or tags match every word of it (#52). */
 /** Optional scope query for listing assets (Brand by default, or Project / Draft / All). */
 export interface ListAssetsQuery {
-  scope?: 'brand' | 'project' | 'draft' | 'all' | undefined
+  scope?: 'brand' | 'project' | 'draft' | 'drafts' | 'all' | undefined
   projectId?: string | undefined
   designId?: string | undefined
   boardId?: string | undefined
+  folderId?: string | undefined
+  madeWithAi?: boolean | undefined
 }
 
 /** Optional ownership target when uploading an asset; omitted means Brand scope. */
@@ -368,6 +370,7 @@ export interface UploadAssetOwner {
   projectId?: string | undefined
   designId?: string | undefined
   boardId?: string | undefined
+  folderId?: string | undefined
 }
 
 export const listAssets = (
@@ -383,6 +386,8 @@ export const listAssets = (
   if (filter.projectId) params.set('projectId', filter.projectId)
   if (filter.designId) params.set('designId', filter.designId)
   if (filter.boardId) params.set('boardId', filter.boardId)
+  if (filter.folderId) params.set('folderId', filter.folderId)
+  if (filter.madeWithAi) params.set('madeWithAi', '1')
   const qs = params.toString()
   return call(
     AssetSummary.array(),
@@ -392,15 +397,16 @@ export const listAssets = (
   )
 }
 
-/** Uploads an image for the brand, project, or loose draft: asks, PUTs bytes to storage, records it (#52). */
+/** Uploads an image, SVG, video, or audio asset for the brand, project, or loose draft (#52). */
 export async function uploadAsset(
   workspaceId: string,
   brandId: string,
   bytes: Uint8Array<ArrayBuffer>,
-  contentType: ImageType,
+  contentType: AssetType,
   name: string,
   owner: UploadAssetOwner = {},
   options?: CallOptions,
+  mediaMeta?: { width?: number | undefined; height?: number | undefined; durationMs?: number | undefined },
 ) {
   const brand = `${brandRoot(workspaceId, brandId)}/assets`
   const sha256 = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex')
@@ -408,20 +414,26 @@ export async function uploadAsset(
     ...(owner.projectId ? { projectId: owner.projectId } : {}),
     ...(owner.designId ? { designId: owner.designId } : {}),
     ...(owner.boardId ? { boardId: owner.boardId } : {}),
+    ...(owner.folderId ? { folderId: owner.folderId } : {}),
+  }
+  const metaFields = {
+    ...(mediaMeta?.width !== undefined ? { width: mediaMeta.width } : {}),
+    ...(mediaMeta?.height !== undefined ? { height: mediaMeta.height } : {}),
+    ...(mediaMeta?.durationMs !== undefined ? { durationMs: mediaMeta.durationMs } : {}),
   }
   const ticket = await call(
     UploadTicket,
     `${brand}/uploads`,
     {
       method: 'POST',
-      body: { sha256, byteSize: bytes.length, contentType, name, ...scopeFields },
+      body: { sha256, byteSize: bytes.length, contentType, name, ...scopeFields, ...metaFields },
     },
     options,
   )
   if (ticket.asset) return ticket.asset
   const put = await fetch(ticket.upload.url, { method: 'PUT', body: bytes, headers: ticket.upload.headers })
   if (!put.ok) throw new ApiFailure(502, `Storage answered ${put.status} to the upload`)
-  return call(AssetSummary, brand, { method: 'POST', body: { sha256, name, ...scopeFields } }, options)
+  return call(AssetSummary, brand, { method: 'POST', body: { sha256, name, ...scopeFields, ...metaFields } }, options)
 }
 
 /** An asset and a signed URL to its original, or null when the API has no such asset for this session. */
@@ -591,7 +603,7 @@ export async function call<T extends z.ZodType>(
   { signIn = true }: CallOptions = {},
 ): Promise<z.infer<T>> {
   const response = await send(path, init, { signIn })
-  const json: unknown = response.status === 204 ? null : await response.json()
+  const json: unknown = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok)
     throw new ApiFailure(
       response.status,

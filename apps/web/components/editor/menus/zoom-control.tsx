@@ -78,7 +78,7 @@ export function ZoomControl({ zoom, editor }: { zoom: number | null; editor: Edi
             aria-label={t.editor.zoomMenu}
             disabled={off}
             data-testid="zoom"
-            className="flex h-10 min-w-14 cursor-pointer items-center justify-center rounded-full px-3 font-mono text-[0.75rem] text-text tabular-nums transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover active:bg-pressed disabled:cursor-default disabled:opacity-40"
+            className="flex h-8 min-w-11 cursor-pointer items-center justify-center rounded-full px-2 font-mono text-[0.75rem] text-text tabular-nums transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover active:bg-pressed disabled:cursor-default disabled:opacity-40"
           >
             {/* The editor's whole percent, which zooming in and out steps from. */}
             {zoom === null ? '' : percent.format(zoomPercent(zoom) / 100)}
@@ -89,7 +89,7 @@ export function ZoomControl({ zoom, editor }: { zoom: number | null; editor: Edi
         onOpenChange={setOpen}
         label={t.editor.zoomMenu}
         testId="zoom-menu"
-        place={{ side: 'top', align: 'end', sideOffset: 10, collisionPadding: 12 }}
+        place={{ side: 'bottom', align: 'end', sideOffset: 10, collisionPadding: 12 }}
         className="w-62.5"
       >
         {zooms.map((z) => (

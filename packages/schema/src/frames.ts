@@ -8,8 +8,8 @@ import type { PageBox } from './sections.ts'
 /** The gap the frame rule leaves between a page's rightmost frame and a new one. */
 export const FRAME_GAP = 200
 
-/** A new frame's background: white. */
-export const NEW_FRAME_FILLS: Paint[] = [{ type: 'solid', color: '#FFFFFFFF' }]
+/** A new frame's background: transparent (no fills), showing the stage checkerboard until filled. */
+export const NEW_FRAME_FILLS: Paint[] = []
 
 /** A page's frames as `[id, frame]` pairs, by order, ties broken by id. */
 export function framesOf<F extends { readonly pageId: string; readonly order: string }>(
@@ -125,7 +125,7 @@ export function frameIdOf(
 }
 
 /**
- * A blank design: one page, "Page 1", holding an empty white frame of each size given, in the order
+ * A blank design: one page, "Page 1", holding an empty transparent frame of each size given, in the order
  * given, in a row by the frame rule (newFramePosition), with ids `f1`, `f2` …
  */
 export function blankDesign(

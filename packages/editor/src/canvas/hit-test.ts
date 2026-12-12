@@ -370,7 +370,7 @@ function textShade(props: TextProps, luminance: boolean) {
 function paintStrongest(paint: Paint) {
   const opacity = paint.opacity ?? 1
   if (paint.type === 'solid') return rgbaOf(paint.color)[3] * opacity
-  if (paint.type === 'image') return opacity
+  if (paint.type === 'image' || paint.type === 'video') return opacity
   return Math.max(...paint.stops.map((s) => rgbaOf(s.color)[3])) * opacity
 }
 
@@ -502,6 +502,9 @@ function paintRgba(looks: Looks, paint: Paint, box: Rect, q: Point): Rgba {
     case 'image':
       rgba = [1, 1, 1, photoOpacity(looks, paint, box, q)]
       break
+    case 'video':
+      rgba = [1, 1, 1, 1]
+      break
     default:
       rgba = stopsAt(paint.stops, gradientAt(paint, box, q))
   }
@@ -519,7 +522,7 @@ function rgbaOf(hex: Color): Rgba {
 }
 
 /** Where a point of a box falls along a gradient, from 0 at its first stop to 1 at its last, as the renderer places it in the box. */
-function gradientAt(paint: Exclude<Paint, { type: 'solid' | 'image' }>, box: Rect, q: Point) {
+function gradientAt(paint: Exclude<Paint, { type: 'solid' | 'image' | 'video' }>, box: Rect, q: Point) {
   const u = { x: box.width > 0 ? (q.x - box.x) / box.width : 0, y: box.height > 0 ? (q.y - box.y) / box.height : 0 }
   let t: number
   if (paint.type === 'linear') {

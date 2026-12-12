@@ -2,8 +2,7 @@
 
 // The project page's designs (`mocks/03-projects` project): Designs with All and a filter for each
 // kind of size the project holds (Social, Story, Ad, Banner), search, sort and New design; the
-// designs six across, each labelled with its kind and size; with none yet, a dashed card with the
-// picture-cards drawing. Below, the brand's drafts that can be moved in.
+// designs six across, each labelled with its kind and size; with none yet, a centred empty state.
 import { useMemo, useState, useTransition } from 'react'
 
 import type { DesignCover, DesignSummary } from '@dazbee/schema'
@@ -13,7 +12,7 @@ import { SortMenu } from '@/components/library/pick-menu.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { Field } from '@/components/ui/field.tsx'
-import { FolderIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
+import { MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
 import { SECTION_TITLE } from '@/components/ui/looks.ts'
 import { Pill } from '@/components/ui/pill.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
@@ -22,7 +21,6 @@ import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
 
-import { useSizeLabel } from './drafts-shelf.tsx'
 import { kindsIn, type SizeKind, sizeKindOf } from './project-cards.ts'
 import { DesignPicture, ProjectTile } from './project-tile.tsx'
 
@@ -30,24 +28,31 @@ export interface ProjectDesignCard extends DesignSummary {
   cover: DesignCover | null
 }
 
+/** The grey label over a design's card: its kind of size and its cover frame's size, as "Ad 1080×1080". */
+function useSizeLabel() {
+  const t = useMessages()
+  return (cover: Pick<DesignCover, 'width' | 'height'> | null): string | undefined =>
+    cover
+      ? format(t.projects.hub.designSize, {
+          shape: t.projects.hub.kinds[sizeKindOf(cover.width, cover.height)],
+          w: cover.width,
+          h: cover.height,
+        })
+      : undefined
+}
+
 export function ProjectDesignsSection({
   workspaceId,
   brandId,
   projectId,
   designs,
-  drafts,
   canEdit,
-  movingId,
-  onMoveDraftIn,
 }: {
   workspaceId: string
   brandId: string
   projectId: string
   designs: ProjectDesignCard[]
-  drafts: ProjectDesignCard[]
   canEdit: boolean
-  movingId: string | null
-  onMoveDraftIn: (draft: ProjectDesignCard) => void
 }) {
   const t = useMessages()
   const locale = useLocale()
@@ -94,8 +99,7 @@ export function ProjectDesignsSection({
   )
 
   return (
-    <>
-      <section aria-labelledby="project-designs-heading" className="mt-10 flex flex-col gap-3.5">
+    <section aria-labelledby="project-designs-heading" className="mt-10 flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center gap-1">
           <h2 id="project-designs-heading" className={cn(SECTION_TITLE, 'me-2')}>
             {h.designs}
@@ -171,11 +175,11 @@ export function ProjectDesignsSection({
 
         {designs.length === 0 ? (
           <EmptyState
-            row
-            art="designs"
+            art="cards"
             title={h.noDesigns}
             line={canEdit ? h.noDesignsLine : h.reviewerNoDesignsLine}
-            className="rounded-[1.25rem] border border-dashed border-line-strong bg-bg px-6.5 py-4.5 [&_h2]:text-ctl-lg"
+            artClassName="h-72 w-111 max-w-full"
+            className="px-4 pt-8 pb-4 [&_h2]:mt-5 [&_h2]:text-heading-lg [&_p]:max-w-115 [&_p]:text-ctl"
           />
         ) : shown.length === 0 ? (
           <EmptyState art="find" title={h.noKind.title} line={h.noKind.line} />
@@ -201,48 +205,6 @@ export function ProjectDesignsSection({
             ))}
           </ul>
         )}
-      </section>
-
-      {canEdit && drafts.length > 0 && (
-        <section aria-labelledby="move-drafts-heading" className="mt-10 flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h2 id="move-drafts-heading" className={SECTION_TITLE}>
-              {p.drafts.moveTitle}
-            </h2>
-            <span className="text-ctl-sm text-muted">{p.drafts.moveSubtitle}</span>
-          </div>
-          <ul className="grid grid-cols-3 gap-x-4 gap-y-5 md:grid-cols-4 lg:grid-cols-6">
-            {drafts.map((draft) => (
-              <li key={draft.id} className="flex flex-col gap-2">
-                <ProjectTile
-                  href={brandPath(workspaceId, brandId, 'designs', draft.id)}
-                  eyebrow={sizeLabel(draft.cover) ?? t.library.designs}
-                  name={draft.name}
-                  meta={format(p.drafts.designMeta, { when: formatRelativeTime(locale, draft.updatedAt) })}
-                >
-                  <DesignPicture
-                    workspaceId={workspaceId}
-                    brandId={brandId}
-                    design={draft}
-                    draftAssetId={draft.cover?.draftAssetId}
-                  />
-                </ProjectTile>
-                <Button
-                  variant="outline"
-                  size="md"
-                  disabled={movingId === draft.id}
-                  data-testid={`move-draft-${draft.id}`}
-                  onClick={() => onMoveDraftIn(draft)}
-                  className="w-full"
-                >
-                  <FolderIcon aria-hidden className="size-3.5" />
-                  {movingId === draft.id ? p.drafts.moving : p.drafts.moveIn}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+    </section>
   )
 }

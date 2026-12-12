@@ -145,6 +145,30 @@
   --chart-grid: #242826;
   --chart-axis: #464e49;
   --chart-critical: #e5484d;
+  /* Motion clip & timeline track accents: restrained tints with ≥4.5:1 foreground contrast on dark surfaces. */
+  --clip-enter-bg: rgb(16 185 129 / 0.14);
+  --clip-enter-line: rgb(52 211 153 / 0.42);
+  --clip-enter-fg: #6ee7b7;
+  --clip-loop-bg: rgb(139 92 246 / 0.16);
+  --clip-loop-line: rgb(167 139 250 / 0.42);
+  --clip-loop-fg: #c4b5fd;
+  --clip-exit-bg: rgb(244 63 94 / 0.15);
+  --clip-exit-line: rgb(251 113 133 / 0.42);
+  --clip-exit-fg: #fda4af;
+  --clip-transform-bg: rgb(14 165 233 / 0.15);
+  --clip-transform-line: rgb(56 189 248 / 0.42);
+  --clip-transform-fg: #7dd3fc;
+  --clip-path-bg: rgb(245 158 11 / 0.15);
+  --clip-path-line: rgb(251 191 36 / 0.42);
+  --clip-path-fg: #fcd34d;
+  --clip-audio-bg: rgb(219 39 119 / 0.14);
+  --clip-audio-line: rgb(244 114 182 / 0.36);
+  --clip-audio-fg: #f9a8d4;
+  /* Timeline layer active-span bars: elevated surface with crisp border and tactile trim grabbers. */
+  --span-bg: #262d2a;
+  --span-bg-hover: #2f3834;
+  --span-line: #49544f;
+  --span-handle: #a0aba5;
 }
 
 [data-theme='light'] {
@@ -271,6 +295,29 @@
   --chart-grid: #ecefed;
   --chart-axis: #c3c8c5;
   --chart-critical: #d03b3b;
+  /* Motion clip & timeline track accents: crisp tints with ≥4.5:1 foreground contrast on light surfaces. */
+  --clip-enter-bg: rgb(16 185 129 / 0.12);
+  --clip-enter-line: rgb(5 150 105 / 0.38);
+  --clip-enter-fg: #046c4e;
+  --clip-loop-bg: rgb(124 58 237 / 0.1);
+  --clip-loop-line: rgb(109 40 217 / 0.36);
+  --clip-loop-fg: #5b21b6;
+  --clip-exit-bg: rgb(225 29 72 / 0.1);
+  --clip-exit-line: rgb(190 18 60 / 0.36);
+  --clip-exit-fg: #9f1239;
+  --clip-transform-bg: rgb(2 132 199 / 0.11);
+  --clip-transform-line: rgb(3 105 161 / 0.36);
+  --clip-transform-fg: #075985;
+  --clip-path-bg: rgb(217 119 6 / 0.12);
+  --clip-path-line: rgb(180 83 9 / 0.38);
+  --clip-path-fg: #92400e;
+  --clip-audio-bg: rgb(190 24 93 / 0.1);
+  --clip-audio-line: rgb(190 24 93 / 0.32);
+  --clip-audio-fg: #9d174d;
+  --span-bg: #e5ebe8;
+  --span-bg-hover: #dae2de;
+  --span-line: #b4bfb9;
+  --span-handle: #5b645f;
 }
 
 /* The AI gradient, pink → cobalt → yellow; it never touches the canvas. */
@@ -365,6 +412,28 @@
   --color-ring: var(--ring);
   --color-well: var(--glass-well);
   --color-chip: var(--glass-chip);
+  --color-clip-enter-bg: var(--clip-enter-bg);
+  --color-clip-enter-line: var(--clip-enter-line);
+  --color-clip-enter-fg: var(--clip-enter-fg);
+  --color-clip-loop-bg: var(--clip-loop-bg);
+  --color-clip-loop-line: var(--clip-loop-line);
+  --color-clip-loop-fg: var(--clip-loop-fg);
+  --color-clip-exit-bg: var(--clip-exit-bg);
+  --color-clip-exit-line: var(--clip-exit-line);
+  --color-clip-exit-fg: var(--clip-exit-fg);
+  --color-clip-transform-bg: var(--clip-transform-bg);
+  --color-clip-transform-line: var(--clip-transform-line);
+  --color-clip-transform-fg: var(--clip-transform-fg);
+  --color-clip-path-bg: var(--clip-path-bg);
+  --color-clip-path-line: var(--clip-path-line);
+  --color-clip-path-fg: var(--clip-path-fg);
+  --color-clip-audio-bg: var(--clip-audio-bg);
+  --color-clip-audio-line: var(--clip-audio-line);
+  --color-clip-audio-fg: var(--clip-audio-fg);
+  --color-span-bg: var(--span-bg);
+  --color-span-bg-hover: var(--span-bg-hover);
+  --color-span-line: var(--span-line);
+  --color-span-handle: var(--span-handle);
   --font-sans: var(--font-instrument-sans), var(--font-noto-arabic), system-ui, sans-serif;
   --font-display: var(--font-instrument-sans), var(--font-noto-arabic), system-ui, sans-serif;
   --font-mono: var(--font-dm-mono), ui-monospace, monospace;

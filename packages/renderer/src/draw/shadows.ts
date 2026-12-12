@@ -176,6 +176,8 @@ export function opaquePaint(ck: CanvasKit, paint: Paint, resources: Resources) {
       return paint.stops.every((s) => opaqueHex(s.color))
     case 'image':
       return opaqueImage(ck, paint, resources)
+    case 'video':
+      return false
   }
 }
 

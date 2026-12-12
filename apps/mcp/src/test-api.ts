@@ -222,6 +222,8 @@ export const TEST_DESIGNS: DesignSummary[] = [
   },
 ]
 
+const IMAGE_META = { mediaKind: 'image' as const, durationMs: null, posterAssetId: null }
+
 export const TEST_ASSETS: AssetSummary[] = [
   {
     id: 'asset-logo',
@@ -231,6 +233,7 @@ export const TEST_ASSETS: AssetSummary[] = [
     boardId: null,
     sha256: 'a'.repeat(64),
     contentType: 'image/svg+xml',
+    ...IMAGE_META,
     byteSize: 1200,
     width: 400,
     height: 120,
@@ -246,6 +249,7 @@ export const TEST_ASSETS: AssetSummary[] = [
     boardId: null,
     sha256: 'b'.repeat(64),
     contentType: 'image/png',
+    ...IMAGE_META,
     byteSize: 50_000,
     width: 1600,
     height: 2400,
@@ -261,6 +265,7 @@ export const TEST_ASSETS: AssetSummary[] = [
     boardId: null,
     sha256: 'c'.repeat(64),
     contentType: 'image/png',
+    ...IMAGE_META,
     byteSize: 50_000,
     width: 400,
     height: 400,
@@ -276,6 +281,7 @@ export const TEST_ASSETS: AssetSummary[] = [
     boardId: null,
     sha256: 'd'.repeat(64),
     contentType: 'image/svg+xml',
+    ...IMAGE_META,
     byteSize: 900,
     width: 400,
     height: 300,
@@ -304,6 +310,7 @@ export const TEST_WEBSITE_ANSWER: BrandFromWebsiteAnswer = {
     boardId: null,
     sha256: 'e'.repeat(64),
     contentType: 'image/png',
+    ...IMAGE_META,
     byteSize: 4_000,
     width: 160,
     height: 40,
@@ -459,6 +466,7 @@ export function testApi({ now = Date.now }: TestApiOptions = {}): TestApi {
       boardId: null,
       sha256: 'c'.repeat(64),
       contentType: 'image/png',
+      ...IMAGE_META,
       byteSize: 30_000,
       width: 640,
       height: 480,

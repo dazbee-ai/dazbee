@@ -1,17 +1,14 @@
 'use client'
 
-// The picked frame's Position & Size section: preset picker, W & H with inline Lock ratio button,
-// and X & Y. Every value is whole pixels; resizing uses `editor.resizeFrame` (one undo step).
+// The picked frame's Position & Size section: W & H with inline Lock ratio button, and X & Y.
+// Every value is whole pixels; resizing uses `editor.resizeFrame` (one undo step).
 import { useState } from 'react'
-
-import { SIZE_PRESETS } from '@dazbee/schema'
 
 import { PanelTitle } from '@/components/editor/edit-panel/fields.tsx'
 import { NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import { INSPECTOR_SECTION, KNOBS } from '@/components/editor/styles.ts'
 import { LinkIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
-import { Select } from '@/components/ui/select.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { sizeTo } from '@/lib/editor/size.ts'
@@ -44,12 +41,6 @@ export function FramePositionSection({ editor, design, frameId }: FrameSectionPr
     if (now) editor.session.run('frame.update', { frameId, [spot]: Math.round(to(now[spot])) })
   }
 
-  const matchedPreset = SIZE_PRESETS.find((pr) => pr.width === frame.width && pr.height === frame.height)
-  const presetOptions = SIZE_PRESETS.map((pr) => ({
-    value: pr.id,
-    label: t.editor.sizes.preset[pr.id],
-  }))
-
   const sides = [
     { key: 'width', label: p.width, name: p.widthName },
     { key: 'height', label: p.height, name: p.heightName },
@@ -63,18 +54,6 @@ export function FramePositionSection({ editor, design, frameId }: FrameSectionPr
     <section aria-labelledby="frame-size-title" className={INSPECTOR_SECTION} data-testid="frame-position-card">
       <PanelTitle id="frame-size-title">{b.frameSize}</PanelTitle>
       <div className="flex flex-col gap-2">
-        <Select
-          name="frame-preset"
-          label={b.framePreset}
-          value={matchedPreset?.id ?? ''}
-          placeholder={b.customSize}
-          options={presetOptions}
-          onChange={(id) => {
-            const preset = SIZE_PRESETS.find((pr) => pr.id === id)
-            if (preset) editor.resizeFrame(frameId, { width: preset.width, height: preset.height })
-          }}
-          className="h-9 w-full rounded-lg border border-line bg-bg px-3 text-small text-text"
-        />
         <div className="flex items-center gap-2">
           <div className={cn(KNOBS, 'min-w-0 flex-1')}>
             {sides.map((f) => (

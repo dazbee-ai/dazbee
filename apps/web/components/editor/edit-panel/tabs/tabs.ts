@@ -4,8 +4,8 @@
 // Which controls only act is said once, here: a tab that may only view leaves them out.
 import type { Facts, Kind, PanelProps } from '@/components/editor/edit-panel/target.ts'
 
-/** The two fixed inspector tabs: visual styling (Design) and geometry/arrangement (Layout). */
-export type SwitcherTabId = 'design' | 'layout'
+/** The three fixed inspector tabs: visual styling (Design), geometry/arrangement (Layout), and motion (Animate). */
+export type SwitcherTabId = 'design' | 'layout' | 'animate'
 /** A visual style section on the Design tab, by its id. */
 export type StyleSectionId = 'mask' | 'colour' | 'appearance' | 'outline' | 'effects'
 /** A control of the edit panel, by its key. */
@@ -40,21 +40,25 @@ export type Control =
   | StyleSectionId
   | 'background'
   | 'frame-position'
-  | 'frame-more'
+  | 'frame-motion'
+  | 'video'
+  | 'animate'
 /** A section of the selected layers' inspector, by its id. */
 export type LayerSectionId =
   | 'quick-align'
   | 'position'
   | 'typography'
   | 'image'
+  | 'video'
   | 'shape'
   | 'combine'
   | 'combine-shapes'
   | 'layout'
   | StyleSectionId
   | 'order'
+  | 'animate'
 /** A section of the picked frame's inspector, by its id. */
-export type FrameSectionId = 'frame-position' | 'background'
+export type FrameSectionId = 'frame-position' | 'background' | 'frame-motion'
 /** One block of the inspector, by its id, with the controls it shows. */
 export interface Section<Id extends string = LayerSectionId> {
   id: Id
@@ -98,7 +102,7 @@ export const ONLY_ACTS: ReadonlySet<Control> = new Set([
 ])
 
 /** Sections that never show a text heading: the top align icon bar on Layout is self-explanatory. */
-const UNHEADED: ReadonlySet<string> = new Set<LayerSectionId>(['quick-align'])
+const UNHEADED: ReadonlySet<string> = new Set<LayerSectionId>(['quick-align', 'animate'])
 
 /** A section showing one control. */
 const oneControl = (id: Section['id'], control: Control): Section => ({ id, controls: [control] })
@@ -121,22 +125,24 @@ export function panelOf(selected: Selected): PanelLayout {
   const switcherTabs: SwitcherTab[] = [
     { id: 'design', sections: designSections },
     { id: 'layout', sections: layoutSections },
+    { id: 'animate', sections: [oneControl('animate', 'animate')] },
   ]
   return selected.viewOnly ? viewOnly(header, switcherTabs) : { header, switcherTabs }
 }
 
 /**
- * The edit panel for the picked frame: its ⋯ in the header, then Dimensions & Position and
- * Background fill in one compact view (fits comfortably without tab switching).
+ * The edit panel for the picked frame: Dimensions & Position, Background fill, and Animation &
+ * choreography in one compact view.
  */
 export function framePanelOf(picked: { viewOnly: boolean }): PanelLayout<FrameSectionId> {
-  const header: Control[] = ['frame-more']
+  const header: Control[] = []
   const switcherTabs: SwitcherTab<FrameSectionId>[] = [
     {
       id: 'design',
       sections: [
         { id: 'frame-position', controls: ['frame-position'] },
         { id: 'background', controls: ['background'] },
+        { id: 'frame-motion', controls: ['frame-motion'] },
       ],
     },
   ]
@@ -187,6 +193,9 @@ function designKindSectionsOf({ kind, facts, several }: Selected): Section[] {
   if (kind === 'photo') {
     return [{ id: 'image', controls: several ? ['replace', 'fit', 'edit'] : ['replace', 'crop', 'fit', 'edit'] }]
   }
+  if (facts.videos) {
+    return [oneControl('video', 'video')]
+  }
   if (kind === 'shape') {
     return [
       // A rectangle's corners live in Appearance so Corners has one consistent home everywhere.
@@ -214,7 +223,7 @@ function styleSectionsOf({ kind, facts }: Selected): Section[] {
   const shapesOrBoxes = kind === 'shape' || kind === 'box' || (kind === 'mixed' && facts.shapesOrBoxes)
   const sections: Section[] = []
   if (facts.masks) sections.push(oneControl('mask', 'mask'))
-  if (kind === 'text' || (shapesOrBoxes && !facts.lines)) sections.push(oneControl('colour', 'colour'))
+  if (kind === 'text' || (shapesOrBoxes && !facts.lines && !facts.videos)) sections.push(oneControl('colour', 'colour'))
   sections.push({
     id: 'appearance',
     controls: facts.eachCorner ? ['appearance', 'corners'] : ['appearance'],

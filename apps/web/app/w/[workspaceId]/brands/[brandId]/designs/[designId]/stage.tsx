@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { type Editor, SHAPE_MENU_TOOLS, type ShapeMenuTool, startEditor, TabStopped, type Tool } from '@dazbee/editor'
 import { labelTextAt, sectionTitleAt } from '@dazbee/editor/dom-input'
-import { isVectorAsset, type Member } from '@dazbee/schema'
+import { isMediaAsset, isVectorAsset, type Member } from '@dazbee/schema'
 
 import { defaultUploadOwner } from '@/components/assets/asset-context.ts'
 import { AssetScopeProvider } from '@/components/assets/asset-scope-context.tsx'
@@ -370,7 +370,7 @@ export function EditorStage({
                 onRename: async (next: string) => setName(await renameFromEditor(workspaceId, brandId, designId, next)),
               })}
           status={status}
-          history={editor && !viewOnly && !viewingVersion ? <HistoryButtons editor={editor} docked /> : undefined}
+          history={editor && !viewOnly && !viewingVersion ? <HistoryButtons editor={editor} /> : undefined}
           tool={dockTool}
           shape={shape}
           selectTool={selectTool}
@@ -504,7 +504,7 @@ export function EditorStage({
               if (!asset) return
               e.preventDefault()
               const at = { x: e.clientX, y: e.clientY }
-              const into = isVectorAsset(asset) ? null : editor.imageTarget(at)
+              const into = isVectorAsset(asset) || isMediaAsset(asset) ? null : editor.imageTarget(at)
               if (!into || !editor.fillWithImage(into, asset)) placeAsset(editor, workspaceId, brandId, asset, at)
               editor.imageTarget(null)
             }}

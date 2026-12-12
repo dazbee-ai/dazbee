@@ -120,7 +120,8 @@ body {
   .rise,
   .pop-in,
   .modal-in,
-  .toast-in {
+  .toast-in,
+  .drawer-in {
     animation: none !important;
   }
 }
@@ -131,6 +132,7 @@ body {
  */
 .os-theme-dazbee {
   box-sizing: border-box;
+  z-index: 35;
   --os-size: 12px;
   --os-padding-perpendicular: 2px;
   --os-padding-axis: 4px;
@@ -149,6 +151,19 @@ body {
   inset-inline-end: 0;
 }
 .os-theme-dazbee.os-scrollbar-horizontal .os-scrollbar-handle {
+  bottom: 0;
+}
+/* A scrolling area whose horizontal bar is hidden while keeping horizontal scroll working (e.g. timeline). */
+[data-hide-x-scrollbar] {
+  scrollbar-width: none;
+}
+[data-hide-x-scrollbar]::-webkit-scrollbar {
+  display: none;
+}
+[data-hide-x-scrollbar] > .os-scrollbar-horizontal {
+  display: none;
+}
+[data-hide-x-scrollbar] > .os-scrollbar-vertical {
   bottom: 0;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -337,6 +352,29 @@ body {
 }
 .toast-in {
   animation: toast-in var(--enter) var(--ease-pop) backwards;
+}
+
+/* Bottom studio timeline drawer slides cleanly from the bottom edge. */
+@keyframes drawer-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(100%);
+  }
+}
+.drawer-in {
+  animation: drawer-in 220ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+
+/* Subtle tactile hover lift on fine-pointer animation preset tiles. */
+@media (hover: hover) and (pointer: fine) {
+  .preset-tile:hover .preset-glyph {
+    transform: translateY(-1.5px) scale(1.04);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preset-tile:hover .preset-glyph {
+    transform: none;
+  }
 }
 
 /* Tiles lift on hover, with a deeper shadow under them (lift); in a .group, hovering the group

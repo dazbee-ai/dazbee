@@ -132,13 +132,7 @@ export default async function TemplatesPage({
       </div>
 
       {noneHere ? (
-        <TemplatesEmpty
-          t={t}
-          brandName={brand.name}
-          changes={changes}
-          designsHref={brandPath(workspaceId, brand.id, 'designs')}
-          everyBrandHref={pickedScope === 'brand' && everyBrand > 0 ? urlOf({ scope: 'workspace' }) : null}
-        />
+        <TemplatesEmpty t={t} brandName={brand.name} changes={changes} />
       ) : shown.length === 0 ? (
         <EmptyState
           art="search"
@@ -266,19 +260,7 @@ function TemplateCard({
 }
 
 /** The page while this brand (or every brand) has no templates: how one is kept, and where to find it. */
-function TemplatesEmpty({
-  t,
-  brandName,
-  changes,
-  designsHref,
-  everyBrandHref,
-}: {
-  t: Messages
-  brandName: string
-  changes: boolean
-  designsHref: string
-  everyBrandHref: string | null
-}) {
+function TemplatesEmpty({ t, brandName, changes }: { t: Messages; brandName: string; changes: boolean }) {
   const e = t.library.templatesEmpty
   // The design's Share menu, where Save as template is.
   const rows = [
@@ -288,31 +270,15 @@ function TemplatesEmpty({
   return (
     <>
       <EmptyState
-        row
         art="template"
-        className="mt-7.5 rounded-3xl border border-line bg-card"
         title={e.title}
         line={changes ? format(e.line, { brand: brandName }) : t.library.review.noTemplates}
-        action={
-          <Link href={designsHref} className={buttonStyles({ variant: 'primary', className: 'h-10' })}>
-            {e.action}
-          </Link>
-        }
-        secondary={
-          everyBrandHref && (
-            <Link
-              href={everyBrandHref}
-              scroll={false}
-              className={buttonStyles({ variant: 'outline', className: 'h-10' })}
-            >
-              {e.secondary}
-            </Link>
-          )
-        }
+        artClassName="h-72 w-111 max-w-full"
+        className="mt-6 px-4 pt-8 pb-4 [&_h2]:mt-5 [&_h2]:text-heading-lg [&_p]:max-w-115 [&_p]:text-ctl"
       />
       {changes && (
-        <div className="mt-6 flex items-center gap-6">
-          <span className="w-30 text-tiny text-muted">{e.where}</span>
+        <div className="mt-6 flex items-center justify-center gap-4">
+          <span className="text-tiny text-muted">{e.where}</span>
           <div aria-hidden className="flex w-62.5 flex-col rounded-[0.875rem] border border-line bg-card p-2">
             {rows.map(({ icon: Icon, label, on }) => (
               <span

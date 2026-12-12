@@ -4,10 +4,10 @@
 // placement, and the flat AssetDetailsPopover with rename, 1-click Save to Brand, and delete.
 import { useRef } from 'react'
 
-import type { AssetSummary } from '@dazbee/schema'
+import { type AssetFolderTree, type AssetSummary, isAudioAsset, isVideoAsset } from '@dazbee/schema'
 
 import { carryAsset } from '@/components/editor/asset-drag.ts'
-import { PlusIcon } from '@/components/ui/icons.tsx'
+import { MediaVideoIcon, MusicNoteIcon, PlusIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -16,11 +16,15 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { AssetDetailsPopover } from './asset-details-popover.tsx'
+import { ASSET_DRAG_MIME } from './asset-folder-api.ts'
+import type { FolderDropTarget } from './asset-folders-model.ts'
 
 export function AssetBrowserTile({
   asset,
   workspaceId,
   brandId,
+  folderTree,
+  pathLabel,
   mode,
   square,
   viewOnly,
@@ -32,12 +36,16 @@ export function AssetBrowserTile({
   onQuickPlace,
   onSaved,
   onPromoted,
+  onMoved,
   onDeleted,
   onMenuOpenChange,
 }: {
   asset: AssetSummary
   workspaceId: string
   brandId: string
+  folderTree?: AssetFolderTree | undefined
+  /** Optional location path shown beneath the tile on global search hits. */
+  pathLabel?: string | undefined
   mode: 'page' | 'panel' | 'picker'
   square: boolean
   viewOnly: boolean
@@ -49,6 +57,7 @@ export function AssetBrowserTile({
   onQuickPlace?: ((asset: AssetSummary) => void) | undefined
   onSaved: (updated: AssetSummary) => void
   onPromoted: () => void
+  onMoved?: (updated: AssetSummary, target: FolderDropTarget) => void
   onDeleted: () => void
   onMenuOpenChange: (open: boolean) => void
 }) {
@@ -56,11 +65,60 @@ export function AssetBrowserTile({
   const pressedWith = useRef<string>('mouse')
 
   const name = asset.name || t.untitled
-  const cutout = isCutoutAsset(asset)
-  const ratio = square ? 1 : Math.min(1.85, Math.max(0.62, asset.width / Math.max(1, asset.height)))
-  const dims = asset.width > 0 && asset.height > 0 ? format(t.dimensions, { w: asset.width, h: asset.height }) : null
+  const isVideo = isVideoAsset(asset)
+  const isAudio = isAudioAsset(asset)
+  const cutout = !isVideo && !isAudio && isCutoutAsset(asset)
+  const ratio = square
+    ? 1
+    : isAudio
+      ? 1.5
+      : asset.width > 0 && asset.height > 0
+        ? Math.min(1.85, Math.max(0.62, asset.width / Math.max(1, asset.height)))
+        : 16 / 9
+  const durationLabel = asset.durationMs && asset.durationMs > 0 ? `${(asset.durationMs / 1000).toFixed(1)}s` : null
+  const dims =
+    durationLabel ??
+    (asset.width > 0 && asset.height > 0 ? format(t.dimensions, { w: asset.width, h: asset.height }) : null)
   const interactive = Boolean(onPick) && !viewOnly
-  const thumbUrl = brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')
+  const thumbUrl =
+    isVideo && asset.posterAssetId
+      ? brandPath(workspaceId, brandId, 'assets', asset.posterAssetId, 'thumbnail')
+      : brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')
+  const videoUrl = isVideo ? `${brandPath(workspaceId, brandId, 'assets', asset.id)}#t=0.05` : null
+
+  const mediaPreview = isAudio ? (
+    <div className="flex size-full flex-col items-center justify-center gap-1 bg-clip-audio-bg px-2 text-clip-audio-fg">
+      <MusicNoteIcon size={20} aria-hidden />
+      <span className="w-full truncate text-center text-tiny font-medium">{name}</span>
+      {durationLabel && <span className="font-mono text-micro opacity-80 tabular-nums">{durationLabel}</span>}
+    </div>
+  ) : isVideo && !asset.posterAssetId && videoUrl ? (
+    <video
+      src={videoUrl}
+      muted
+      playsInline
+      preload="metadata"
+      aria-hidden
+      className="pointer-events-none size-full object-cover"
+    />
+  ) : (
+    <img
+      src={thumbUrl}
+      alt=""
+      width={asset.width || 320}
+      height={asset.height || 180}
+      draggable={false}
+      loading="lazy"
+      className={cn('size-full', cutout ? 'object-contain p-2' : 'object-cover')}
+    />
+  )
+
+  const videoBadge = isVideo && (
+    <span className="pointer-events-none absolute start-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-media-badge px-1.5 py-0.5 font-mono text-[0.625rem] font-medium text-on-media tabular-nums">
+      <MediaVideoIcon size={11} aria-hidden />
+      {durationLabel}
+    </span>
+  )
 
   return (
     <div data-asset={asset.id} className="group relative w-full">
@@ -79,7 +137,12 @@ export function AssetBrowserTile({
           onDragStart={(e) => {
             if (mode !== 'panel') return
             carryAsset(e, asset)
-            e.dataTransfer.effectAllowed = 'copy'
+            if (!viewOnly) {
+              e.dataTransfer.setData(ASSET_DRAG_MIME, asset.id)
+              e.dataTransfer.effectAllowed = 'copyMove'
+            } else {
+              e.dataTransfer.effectAllowed = 'copy'
+            }
           }}
           className={cn(
             'relative block w-full overflow-hidden rounded-lg border border-line transition-colors duration-[var(--chrome-fast)]',
@@ -90,37 +153,30 @@ export function AssetBrowserTile({
             FOCUS_RING,
           )}
         >
-          <img
-            src={thumbUrl}
-            alt=""
-            width={asset.width}
-            height={asset.height}
-            draggable={false}
-            loading="lazy"
-            className={cn('size-full', cutout ? 'object-contain p-2' : 'object-cover')}
-          />
-          <TileOverlay name={name} dims={mode === 'picker' ? null : dims} visible={menuOpen || isArmed} />
+          {mediaPreview}
+          {videoBadge}
+          {!isAudio && <TileOverlay name={name} dims={mode === 'picker' ? null : dims} visible={menuOpen || isArmed} />}
         </button>
       ) : (
         <div
+          draggable={mode === 'page' && !viewOnly}
+          onDragStart={(e) => {
+            if (mode !== 'page' || viewOnly) return
+            e.dataTransfer.setData(ASSET_DRAG_MIME, asset.id)
+            e.dataTransfer.effectAllowed = 'move'
+          }}
           style={{ aspectRatio: ratio }}
           title={name}
           className={cn(
             'relative block w-full overflow-hidden rounded-lg border border-line',
+            mode === 'page' && !viewOnly && 'cursor-grab active:cursor-grabbing',
             cutout ? 'checker' : 'bg-surface',
             menuOpen && 'border-accent ring-1 ring-accent',
           )}
         >
-          <img
-            src={thumbUrl}
-            alt=""
-            width={asset.width}
-            height={asset.height}
-            draggable={false}
-            loading="lazy"
-            className={cn('size-full', cutout ? 'object-contain p-2' : 'object-cover')}
-          />
-          <TileOverlay name={name} dims={dims} visible={menuOpen} />
+          {mediaPreview}
+          {videoBadge}
+          {!isAudio && <TileOverlay name={name} dims={pathLabel ?? dims} visible={menuOpen || Boolean(pathLabel)} />}
         </div>
       )}
 
@@ -135,10 +191,12 @@ export function AssetBrowserTile({
             asset={asset}
             workspaceId={workspaceId}
             brandId={brandId}
+            folderTree={folderTree}
             openDesignId={openDesignId}
             usedHere={usedHere}
             onSaved={onSaved}
             onPromoted={onPromoted}
+            onMoved={onMoved}
             onDeleted={onDeleted}
             onOpenChange={onMenuOpenChange}
           />

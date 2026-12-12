@@ -10,6 +10,13 @@ export {
   type ViewerOptions,
 } from './editor-interface.ts'
 export { startEditor } from './editor.ts'
+export {
+  type EditorPlayback,
+  type HoverPreview,
+  type PlaybackMode,
+  type PlaybackSpeed,
+  type PlayScope,
+} from './animation/playback.ts'
 export { type AiStart, type EditorAi } from './ai/arrivals.ts'
 export { layeringJobOf } from './ai/layer-pieces.ts'
 export { type MatchSources } from './ai/piece-matcher.ts'
@@ -32,6 +39,7 @@ export { HANDLE_SIZE } from './gestures/hit-zones.ts'
 export { CLICK_SLOP } from './gestures/press.ts'
 export { type LayerAt } from './gestures/pointer.ts'
 export type { Point } from '@dazbee/schema'
+export type { SupportedVideoFormats } from '@dazbee/export'
 export { onMac } from './gestures/dom-input.ts'
 export {
   pressFor,

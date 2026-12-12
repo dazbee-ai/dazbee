@@ -74,6 +74,7 @@ export function AssetFilterPopover({
               : owner?.boardId
                 ? { boardId: owner.boardId }
                 : {}),
+          ...(owner?.folderId ? { folderId: owner.folderId } : {}),
         }),
       })
       const asset = AssetSummary.parse(await readJson(res))
@@ -295,16 +296,18 @@ export function UploadButton({
   label,
   onFiles,
   iconSize = 14,
+  iconOnly = false,
 }: {
   className: string
   label: string
   onFiles: (files: File[]) => void
   iconSize?: number
+  iconOnly?: boolean
 }) {
   return (
-    <label className={className}>
+    <label className={className} title={iconOnly ? label : undefined}>
       <UploadSimpleIcon size={iconSize} aria-hidden />
-      {label}
+      {iconOnly ? <span className="sr-only">{label}</span> : label}
       <input
         name="images"
         type="file"

@@ -28,6 +28,8 @@ export interface Resources {
    */
   familySuperSubs?: FamilySuperSubs
   images: ReadonlyMap<string, Image>
+  /** Decoded live video frames by asset id for VideoPaint fills, updated per tick or export frame. */
+  videoFrames?: ReadonlyMap<string, Image>
   /**
    * Each image's own size, where the image drawn is a smaller display copy of it, as the editor's
    * screen draws: placement, crops and tiles are in the image's own pixels. An image with no entry

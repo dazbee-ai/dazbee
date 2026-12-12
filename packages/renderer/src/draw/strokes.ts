@@ -4,7 +4,13 @@ import type { BooleanProps, GraphicProps, Rect, Shape, Stroke } from '@dazbee/sc
 
 import type { Resources } from '../resources.ts'
 import { fillPath, paintFor } from './paint.ts'
-import { EVERYWHERE } from './paths.ts'
+import { EVERYWHERE, markVolatile } from './paths.ts'
+
+/** Normalized stroke trim interval `[start, end]` in `[0, 1]` for stroke draw/erase animations. */
+export interface StrokeTrim {
+  start: number
+  end: number
+}
 
 type LineShape = Extract<Shape, { kind: 'line' }>
 
@@ -19,9 +25,10 @@ export function drawShape(
   props: GraphicProps | BooleanProps,
   resources: Resources,
   line: LineShape | null,
+  strokeTrim?: StrokeTrim,
 ) {
   if (!line) for (const fill of props.fills) fillPath(ck, canvas, path, fill, props, resources)
-  strokePath(ck, canvas, path, props, resources, line)
+  strokePath(ck, canvas, path, props, resources, line, strokeTrim)
 }
 
 /**
@@ -36,54 +43,70 @@ export function strokePath(
   props: Rect & Flips & { strokes: readonly Stroke[] },
   resources: Resources,
   line: LineShape | null,
+  strokeTrim?: StrokeTrim,
 ) {
+  const isTrimmed = strokeTrim !== undefined && (strokeTrim.start > 1e-4 || strokeTrim.end < 1 - 1e-4)
+  if (isTrimmed && strokeTrim.end - strokeTrim.start <= 1e-4) return
+  let trimmedPath: Path | null = null
+  if (isTrimmed && !line) {
+    trimmedPath = path.makeTrimmed(strokeTrim.start, strokeTrim.end, false)
+    if (!trimmedPath) return
+    markVolatile(trimmedPath)
+  }
+  const activePath = trimmedPath ?? path
   let outside: Path | null = null
-  for (const stroke of props.strokes) {
-    const paint = paintFor(ck, stroke.paint, props, resources)
-    if (!paint) continue
-    paint.setStyle(ck.PaintStyle.Stroke)
-    paint.setStrokeCap({ butt: ck.StrokeCap.Butt, round: ck.StrokeCap.Round, square: ck.StrokeCap.Square }[stroke.cap])
-    paint.setStrokeJoin(
-      { miter: ck.StrokeJoin.Miter, round: ck.StrokeJoin.Round, bevel: ck.StrokeJoin.Bevel }[stroke.join],
-    )
-    paint.setStrokeMiter(stroke.miterLimit)
-    if (stroke.dashes.length > 0) {
-      // Skia needs dash and gap pairs; an odd list repeats, as in SVG.
-      const dash = ck.PathEffect.MakeDash(
-        stroke.dashes.length % 2 === 0 ? [...stroke.dashes] : [...stroke.dashes, ...stroke.dashes],
-        stroke.dashOffset,
+  try {
+    for (const stroke of props.strokes) {
+      const paint = paintFor(ck, stroke.paint, props, resources)
+      if (!paint) continue
+      paint.setStyle(ck.PaintStyle.Stroke)
+      paint.setStrokeCap(
+        { butt: ck.StrokeCap.Butt, round: ck.StrokeCap.Round, square: ck.StrokeCap.Square }[stroke.cap],
       )
-      paint.setPathEffect(dash)
-      dash.delete()
-    }
-    canvas.save()
-    if (line) {
-      paint.setStrokeWidth(stroke.width)
-      drawLine(ck, canvas, props, line, stroke, paint)
+      paint.setStrokeJoin(
+        { miter: ck.StrokeJoin.Miter, round: ck.StrokeJoin.Round, bevel: ck.StrokeJoin.Bevel }[stroke.join],
+      )
+      paint.setStrokeMiter(stroke.miterLimit)
+      if (stroke.dashes.length > 0) {
+        // Skia needs dash and gap pairs; an odd list repeats, as in SVG.
+        const dash = ck.PathEffect.MakeDash(
+          stroke.dashes.length % 2 === 0 ? [...stroke.dashes] : [...stroke.dashes, ...stroke.dashes],
+          stroke.dashOffset,
+        )
+        paint.setPathEffect(dash)
+        dash.delete()
+      }
+      canvas.save()
+      if (line) {
+        paint.setStrokeWidth(stroke.width)
+        drawLine(ck, canvas, props, line, stroke, paint, strokeTrim)
+        canvas.restore()
+        paint.delete()
+        continue
+      }
+      if (stroke.align === 'center') {
+        paint.setStrokeWidth(stroke.width)
+      } else {
+        // Half of a doubled stroke falls on each side of the outline; the clip keeps the wanted half.
+        paint.setStrokeWidth(stroke.width * 2)
+        if (stroke.align === 'inside') canvas.clipPath(path, ck.ClipOp.Intersect, true)
+        else {
+          if (!outside) {
+            const everywhere = new ck.PathBuilder().addRect(EVERYWHERE).detachAndDelete()
+            outside = ck.Path.MakeFromOp(everywhere, path, ck.PathOp.Difference)
+            everywhere.delete()
+          }
+          if (outside) canvas.clipPath(outside, ck.ClipOp.Intersect, true)
+        }
+      }
+      canvas.drawPath(activePath, paint)
       canvas.restore()
       paint.delete()
-      continue
     }
-    if (stroke.align === 'center') {
-      paint.setStrokeWidth(stroke.width)
-    } else {
-      // Half of a doubled stroke falls on each side of the outline; the clip keeps the wanted half.
-      paint.setStrokeWidth(stroke.width * 2)
-      if (stroke.align === 'inside') canvas.clipPath(path, ck.ClipOp.Intersect, true)
-      else {
-        if (!outside) {
-          const everywhere = new ck.PathBuilder().addRect(EVERYWHERE).detachAndDelete()
-          outside = ck.Path.MakeFromOp(everywhere, path, ck.PathOp.Difference)
-          everywhere.delete()
-        }
-        if (outside) canvas.clipPath(outside, ck.ClipOp.Intersect, true)
-      }
-    }
-    canvas.drawPath(path, paint)
-    canvas.restore()
-    paint.delete()
+  } finally {
+    outside?.delete()
+    trimmedPath?.delete()
   }
-  outside?.delete()
 }
 
 /**
@@ -107,23 +130,38 @@ export function strokeReach(strokes: readonly Stroke[], line: boolean) {
  * point stays sharp. It runs from its start edge to its end edge, the right one first when flipped
  * across its vertical centre line; across its horizontal one it is the same line.
  */
-function drawLine(ck: CanvasKit, canvas: Canvas, box: Rect & Flips, line: LineShape, stroke: Stroke, paint: CkPaint) {
+function drawLine(
+  ck: CanvasKit,
+  canvas: Canvas,
+  box: Rect & Flips,
+  line: LineShape,
+  stroke: Stroke,
+  paint: CkPaint,
+  strokeTrim?: StrokeTrim,
+) {
   const w = stroke.width
   const size = w * END_SIZE
   const y = box.y + box.height / 2
   const ahead = box.flipX ? -1 : 1
-  const start = box.flipX ? box.x + box.width : box.x
-  const end = box.flipX ? box.x : box.x + box.width
-  const from = start + ahead * (line.start === 'triangle' ? size / 2 : 0)
-  const to = end - ahead * (line.end === 'triangle' ? size / 2 : 0)
+  const fullStart = box.flipX ? box.x + box.width : box.x
+  const fullEnd = box.flipX ? box.x : box.x + box.width
+  const trimStart = strokeTrim?.start ?? 0
+  const trimEnd = strokeTrim?.end ?? 1
+  const span = fullEnd - fullStart
+  const start = fullStart + span * trimStart
+  const end = fullStart + span * trimEnd
+  const showStartEnd = trimStart <= 0.01
+  const showFinishEnd = trimEnd >= 0.99
+  const from = start + ahead * (showStartEnd && line.start === 'triangle' ? size / 2 : 0)
+  const to = end - ahead * (showFinishEnd && line.end === 'triangle' ? size / 2 : 0)
   if ((to - from) * ahead > 0) canvas.drawLine(from, y, to, y, paint)
   // Ends are solid, whatever the dashes.
   paint.setPathEffect(null)
-  for (const [kind, tip, back] of [
-    [line.start, start, ahead],
-    [line.end, end, -ahead],
+  for (const [kind, tip, back, show] of [
+    [line.start, start, ahead, showStartEnd],
+    [line.end, end, -ahead, showFinishEnd],
   ] as const) {
-    if (kind === 'none') continue
+    if (kind === 'none' || !show) continue
     const base = tip + back * size
     if (kind === 'arrow') {
       const shaft = new ck.PathBuilder()

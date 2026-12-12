@@ -9,8 +9,8 @@ import { withFreshIds } from '@dazbee/doc'
 import {
   coverFrame,
   type Design,
+  designAssetIds,
   type DesignSummary,
-  imageAssetIds,
   parseDesign,
   type TemplateScope,
   type TemplateSummary,
@@ -107,9 +107,9 @@ export async function saveTemplate(
   const parsed = parseDesign(input.content)
   if (!parsed.success) throw new InvalidContent(parsed.errors.slice(0, 5).join('; '))
   const design = parsed.design
-  for (const assetId of imageAssetIds(design)) {
+  for (const assetId of designAssetIds(design)) {
     if (!(await findAsset(db, workspaceId, brandId, { id: assetId })))
-      throw new InvalidContent(`the image "${assetId}" is not an asset of this brand`)
+      throw new InvalidContent(`the asset "${assetId}" is not an asset of this brand`)
   }
   const cover = coverFrame(design)?.[1]
   if (!cover) throw new InvalidContent('the design has no frame')
@@ -151,7 +151,7 @@ export async function startFromTemplate(
   const mapped =
     row.fromBrandId === brandId
       ? new Map<string, string>()
-      : await assetsFor(db, workspaceId, row.fromBrandId, brandId, imageAssetIds(fresh))
+      : await assetsFor(db, workspaceId, row.fromBrandId, brandId, designAssetIds(fresh))
   return createDesign(db, workspaceId, brandId, name ?? row.name, withAssets(fresh, mapped))
 }
 

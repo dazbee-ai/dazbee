@@ -63,5 +63,10 @@ export const STEP_NAMES = [
   'makeEditable',
   'retryLayers',
   'swapColour',
+  'animate',
+  'editTimeline',
+  'copyMotion',
+  'editAudio',
+  'trimMedia',
 ] as const
 export type StepName = (typeof STEP_NAMES)[number]

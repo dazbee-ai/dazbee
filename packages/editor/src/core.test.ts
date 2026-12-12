@@ -35,6 +35,7 @@ describe('buildCore, opened in Node with nothing stubbed', () => {
         // The select tool's key and the fit's have something to change: another tool, another zoom.
         if (action === 'toolSelect') core.setTool('rect')
         if (action === 'zoomToFit') core.zoomIn()
+        if (action === 'stepFrameBack' || action === 'jumpTimelineStart') core.playback.seek(1, 'pausedLive')
         const before = stored(editor)
         const beforeAround = around(editor)
 
@@ -78,6 +79,7 @@ describe('buildCore, opened in Node with nothing stubbed', () => {
       'pickColour',
       'styleToLinked',
       'textToLinked',
+      'motionToLinked',
       'toggleHiddenShown',
       'showVersions',
       'assets',

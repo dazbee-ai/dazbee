@@ -1,52 +1,57 @@
 import type { Canvas, CanvasKit } from '@dazbee/canvaskit'
 import type { BackgroundBlur, LayerBlur } from '@dazbee/schema'
 
+import { type FramePose, isIdentityPose, type LayerPose, requiresContentRedraw } from '../animation/pose.ts'
 import type { Resources } from '../resources.ts'
 import type { Scene, SceneLayer } from '../scene.ts'
 import { LUMA_TO_ALPHA } from './adjust.ts'
+import { applyClipReveals, applyPoseTransform, expandedPoseBounds } from './animation-draw.ts'
 import { fillPath } from './paint.ts'
 import { booleanPath, boxPath, EVERYWHERE, outlineOf, rectPath, shapePath } from './paths.ts'
 import { layerReach, sigma, unturnedReach } from './reach.ts'
 import { type Cast, drawShadowed } from './shadow-hiding.ts'
 import { drawInnerShadow, withFilter } from './shadows.ts'
-import { drawShape, strokePath } from './strokes.ts'
+import { drawShape, strokePath, type StrokeTrim } from './strokes.ts'
 import { drawText } from './text.ts'
 
 /**
  * Draws a scene. The one drawing path for every surface: the same calls run on the CPU surface for
  * exports and on WebGL for the editor screen (ADR-0005), so only the surface differs.
  */
-export function drawScene(ck: CanvasKit, canvas: Canvas, scene: Scene, resources: Resources) {
+export function drawScene(ck: CanvasKit, canvas: Canvas, scene: Scene, resources: Resources, pose?: FramePose) {
   canvas.clear(ck.TRANSPARENT)
-  drawFrameContent(ck, canvas, scene, resources)
+  drawFrameContent(ck, canvas, scene, resources, pose)
 }
 
 /**
  * Draws a scene onto part of a bigger canvas, such as one frame of the editor's infinite canvas:
  * nothing outside the frame shows and nothing else on the canvas is cleared. The caller places it.
  */
-export function drawFrame(ck: CanvasKit, canvas: Canvas, scene: Scene, resources: Resources) {
+export function drawFrame(ck: CanvasKit, canvas: Canvas, scene: Scene, resources: Resources, pose?: FramePose) {
   canvas.save()
   canvas.clipRect(ck.XYWHRect(0, 0, scene.width, scene.height), ck.ClipOp.Intersect, true)
-  drawFrameContent(ck, canvas, scene, resources)
+  drawFrameContent(ck, canvas, scene, resources, pose)
   canvas.restore()
 }
 
 /**
  * Draws one parent's layers in order. A mask isn't drawn (#48): the layers after it, up to the next
  * mask, are drawn together, then kept only where the mask is opaque or, for a luminance mask, bright.
+ * When a mask layer has an active animation pose, its offscreen bounds expand to its posed reach.
  */
 export function drawLayers(
   ck: CanvasKit,
   canvas: Canvas,
   layers: readonly SceneLayer[],
   resources: Resources,
-  draw = (layer: SceneLayer) => drawLayer(ck, canvas, layer, resources),
+  draw?: (layer: SceneLayer) => void,
+  pose?: FramePose,
 ) {
+  const drawOne = draw ?? ((layer: SceneLayer) => drawLayer(ck, canvas, layer, resources, pose))
   for (let i = 0; i < layers.length; i++) {
     const mask = layers[i] as SceneLayer
     if (!mask.props.mask) {
-      draw(mask)
+      drawOne(mask)
       continue
     }
     let end = i + 1
@@ -54,11 +59,15 @@ export function drawLayers(
     const masked = layers.slice(i + 1, end)
     i = end - 1
     if (masked.length === 0) continue
+    const maskPose = pose?.get(mask.id)
+    if (maskPose && (!maskPose.visible || maskPose.opacity <= 0.001)) continue
     // Nothing shows outside what the mask draws, so the offscreen layers need be no bigger.
-    const reach = layerReach(ck, mask, resources)
+    const baseReach = layerReach(ck, mask, resources)
+    const reach =
+      maskPose && !isIdentityPose(maskPose) ? expandedPoseBounds(baseReach, mask.props, maskPose) : baseReach
     const bounds = ck.XYWHRect(reach.x - 1, reach.y - 1, reach.width + 2, reach.height + 2)
     canvas.saveLayer(undefined, bounds)
-    for (const layer of masked) draw(layer)
+    for (const layer of masked) drawOne(layer)
     const keep = new ck.Paint()
     keep.setBlendMode(ck.BlendMode.DstIn)
     const luminance = mask.props.mask === 'luminance'
@@ -71,31 +80,112 @@ export function drawLayers(
     keep.delete()
     // Over black, what the mask leaves transparent is dark, and so hides too.
     if (luminance) canvas.drawColor(ck.BLACK, ck.BlendMode.Src)
-    draw(mask)
+    drawOne(mask)
     canvas.restore()
     canvas.restore()
   }
 }
 
-function drawFrameContent(ck: CanvasKit, canvas: Canvas, scene: Scene, resources: Resources) {
+function drawFrameContent(ck: CanvasKit, canvas: Canvas, scene: Scene, resources: Resources, pose?: FramePose) {
   const frame = { x: 0, y: 0, width: scene.width, height: scene.height }
   const framePath = rectPath(ck, frame)
   for (const fill of scene.fills) fillPath(ck, canvas, framePath, fill, frame, resources)
   framePath.delete()
   const { layers } = resources
+  const hasPose = pose !== undefined && pose.size > 0
   drawLayers(
     ck,
     canvas,
     scene.layers,
     resources,
     layers
-      ? (layer) =>
-          canvas.drawPicture(layers.picture(ck, layer, resources, (into) => drawLayer(ck, into, layer, resources)))
-      : (layer) => drawLayer(ck, canvas, layer, resources),
+      ? (layer) => {
+          if (!hasPose) {
+            if (hasVideoFill(layer)) {
+              drawLayer(ck, canvas, layer, resources)
+            } else {
+              canvas.drawPicture(layers.picture(ck, layer, resources, (into) => drawLayer(ck, into, layer, resources)))
+            }
+            return
+          }
+          const layerPose = pose.get(layer.id)
+          if (layerPose && (!layerPose.visible || layerPose.opacity <= 0.001)) return
+          if (!requiresContentRedraw(layerPose) && !hasDescendantPose(layer, pose) && !hasVideoFill(layer)) {
+            const pic = layers.picture(ck, layer, resources, (into) => drawLayer(ck, into, layer, resources))
+            if (!layerPose || isIdentityPose(layerPose)) {
+              canvas.drawPicture(pic)
+            } else {
+              withLayerPose(ck, canvas, layer, layerPose, resources, () => canvas.drawPicture(pic))
+            }
+            return
+          }
+          drawLayer(ck, canvas, layer, resources, pose)
+        }
+      : (layer) => drawLayer(ck, canvas, layer, resources, pose),
+    pose,
   )
 }
 
-function drawLayer(ck: CanvasKit, canvas: Canvas, layer: SceneLayer, resources: Resources) {
+function drawLayer(ck: CanvasKit, canvas: Canvas, layer: SceneLayer, resources: Resources, pose?: FramePose) {
+  const layerPose = pose?.get(layer.id)
+  if (layerPose && (!layerPose.visible || layerPose.opacity <= 0.001)) return
+  if (layerPose && !isIdentityPose(layerPose)) {
+    withLayerPose(ck, canvas, layer, layerPose, resources, () =>
+      drawLayerBody(ck, canvas, layer, resources, pose, layerPose),
+    )
+    return
+  }
+  drawLayerBody(ck, canvas, layer, resources, pose, layerPose)
+}
+
+function withLayerPose(
+  ck: CanvasKit,
+  canvas: Canvas,
+  layer: SceneLayer,
+  layerPose: LayerPose,
+  resources: Resources,
+  body: () => void,
+) {
+  canvas.save()
+  applyPoseTransform(ck, canvas, layer.props, layerPose)
+  if (layerPose.clips.length > 0) applyClipReveals(ck, canvas, layer.props, layerPose.clips)
+  const needsOpacity = layerPose.opacity < 1 - 1e-4
+  const needsBlur = layerPose.blur > 1e-4
+  if (!needsOpacity && !needsBlur) {
+    body()
+    canvas.restore()
+    return
+  }
+  const reach = layerReach(ck, layer, resources)
+  const pad = needsBlur ? Math.ceil(sigma(layerPose.blur) * 3) + 2 : 1
+  const bounds = ck.XYWHRect(reach.x - pad, reach.y - pad, reach.width + pad * 2, reach.height + pad * 2)
+  const layerPaint = new ck.Paint()
+  layerPaint.setAlphaf(layerPose.opacity)
+  let blurFilter: ReturnType<typeof ck.ImageFilter.MakeBlur> | null = null
+  if (needsBlur) {
+    const s = sigma(layerPose.blur)
+    blurFilter = ck.ImageFilter.MakeBlur(s, s, ck.TileMode.Decal, null)
+    layerPaint.setImageFilter(blurFilter)
+  }
+  canvas.saveLayer(layerPaint, bounds)
+  layerPaint.delete()
+  blurFilter?.delete()
+  try {
+    body()
+  } finally {
+    canvas.restore()
+    canvas.restore()
+  }
+}
+
+function drawLayerBody(
+  ck: CanvasKit,
+  canvas: Canvas,
+  layer: SceneLayer,
+  resources: Resources,
+  pose?: FramePose,
+  layerPose?: LayerPose,
+) {
   const { props } = layer
   canvas.save()
   if (props.rotation !== 0) canvas.rotate(props.rotation, props.x + props.width / 2, props.y + props.height / 2)
@@ -104,7 +194,7 @@ function drawLayer(ck: CanvasKit, canvas: Canvas, layer: SceneLayer, resources: 
   const glass = props.effects.find((e): e is BackgroundBlur => e.type === 'backgroundBlur' && e.radius > 0)
   if (glass) blurBehind(ck, canvas, layer, glass.radius)
 
-  const content = () => drawContent(ck, canvas, layer, resources)
+  const content = () => drawContent(ck, canvas, layer, resources, pose, layerPose)
   const own = props.effects.filter((e) => e.type !== 'backgroundBlur')
   // A group or box is drawn by itself first unless it passes through; other layers only for a mode that isn't normal.
   const container = layer.type === 'group' || layer.type === 'box'
@@ -173,39 +263,70 @@ function blurBehind(ck: CanvasKit, canvas: Canvas, layer: SceneLayer, radius: nu
   blur.delete()
 }
 
-function drawContent(ck: CanvasKit, canvas: Canvas, layer: SceneLayer, resources: Resources) {
+function drawContent(
+  ck: CanvasKit,
+  canvas: Canvas,
+  layer: SceneLayer,
+  resources: Resources,
+  pose?: FramePose,
+  layerPose?: LayerPose,
+) {
+  const strokeTrim: StrokeTrim | undefined =
+    layerPose && (layerPose.strokeStart > 1e-4 || layerPose.strokeEnd < 1 - 1e-4)
+      ? { start: layerPose.strokeStart, end: layerPose.strokeEnd }
+      : undefined
   switch (layer.type) {
     case 'graphic': {
       const path = shapePath(ck, layer)
-      drawShape(ck, canvas, path, layer.props, resources, layer.props.shape.kind === 'line' ? layer.props.shape : null)
+      drawShape(
+        ck,
+        canvas,
+        path,
+        layer.props,
+        resources,
+        layer.props.shape.kind === 'line' ? layer.props.shape : null,
+        strokeTrim,
+      )
       path.delete()
       return
     }
     case 'boolean': {
       const path = booleanPath(ck, layer)
-      drawShape(ck, canvas, path, layer.props, resources, null)
+      drawShape(ck, canvas, path, layer.props, resources, null, strokeTrim)
       path.delete()
       return
     }
     case 'text':
-      return drawText(ck, canvas, layer, resources)
+      return drawText(ck, canvas, layer, resources, layerPose)
     case 'box': {
       const { props } = layer
       const path = boxPath(ck, props)
       for (const fill of props.fills) fillPath(ck, canvas, path, fill, props, resources)
       canvas.save()
       if (props.clip) canvas.clipPath(path, ck.ClipOp.Intersect, true)
-      drawLayers(ck, canvas, layer.children, resources)
+      drawLayers(ck, canvas, layer.children, resources, undefined, pose)
       canvas.restore()
       // Over what is inside, and never cut by the clip, so an outside stroke shows whole.
-      strokePath(ck, canvas, path, props, resources, null)
+      strokePath(ck, canvas, path, props, resources, null, strokeTrim)
       path.delete()
       return
     }
     case 'group':
-      drawLayers(ck, canvas, layer.children, resources)
+      drawLayers(ck, canvas, layer.children, resources, undefined, pose)
       return
   }
+}
+
+function hasDescendantPose(layer: SceneLayer, pose: FramePose): boolean {
+  for (const child of layer.children) {
+    if (pose.has(child.id) || hasDescendantPose(child, pose)) return true
+  }
+  return false
+}
+
+function hasVideoFill(layer: SceneLayer): boolean {
+  if ('fills' in layer.props && layer.props.fills.some((f) => f.type === 'video' && f.visible !== false)) return true
+  return layer.children.some(hasVideoFill)
 }
 
 function blendMode(ck: CanvasKit, mode: SceneLayer['props']['blendMode']) {

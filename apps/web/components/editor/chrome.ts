@@ -9,6 +9,7 @@ export const CHROME = [
   '#edit-panel',
   '#editor-flyout',
   '[data-dock]',
+  '[data-timeline-chrome]',
   '[data-zoom]',
   '[data-pages]',
   '[data-testid="island-end"]',

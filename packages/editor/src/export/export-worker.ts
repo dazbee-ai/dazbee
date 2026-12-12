@@ -3,30 +3,54 @@
 // It runs in the editor's worker (`editor-worker`) with its own CanvasKit and keeps the
 // fonts and images it was sent between jobs, so each is decoded once.
 import type { CanvasKit } from '@dazbee/canvaskit'
-import { exportDesign, type ExportedFile } from '@dazbee/export'
+import { exportAnimatedDesign, exportDesign, type ExportedFile } from '@dazbee/export'
 import { renderPixels, type ResourceBytes, type ResourceCache, resourceCache } from '@dazbee/renderer'
+import { ExportRequest, isAnimatedExport } from '@dazbee/schema'
 
 import { loadCanvasKit } from '../vendor.ts'
 import type { ExportJob, ExportReply, SampleJob } from './export-client.ts'
 
 let loaded: Promise<{ ck: CanvasKit; cache: ResourceCache }> | undefined
 const bytes: ResourceBytes = { fonts: [], fallbackFamilies: [], images: {} }
+const controllers = new Map<number, AbortController>()
+
+/** Cancels an active animated export job if it is still running. */
+export function cancelExportJob(id: number) {
+  controllers.get(id)?.abort()
+}
 
 /** Runs an export job, answering with its progress and then its file, transferred, or what went wrong. */
 export async function exportJob(job: ExportJob, answer: (reply: ExportReply, transfer?: Transferable[]) => void) {
+  const controller = new AbortController()
+  controllers.set(job.id, controller)
   try {
     const { ck, cache } = await kept(job)
-    const file: ExportedFile = exportDesign(
-      ck,
-      JSON.parse(job.design),
-      job.request,
-      { ...bytes, ...(job.variables ? { variables: job.variables } : {}) },
-      cache,
-      (done, total) => answer({ id: job.id, kind: 'progress', done, total }),
-    )
+    const parsedRequest = ExportRequest.safeParse(job.request)
+    const designJson: unknown = JSON.parse(job.design)
+    const resourceBytes = { ...bytes, ...(job.variables ? { variables: job.variables } : {}) }
+    const file: ExportedFile =
+      parsedRequest.success && isAnimatedExport(parsedRequest.data.type)
+        ? await exportAnimatedDesign(
+            ck,
+            designJson,
+            job.request,
+            resourceBytes,
+            {
+              signal: controller.signal,
+              onProgress: (done, total) => answer({ id: job.id, kind: 'progress', done, total }),
+              ...(job.media ? { mediaBytes: job.media } : {}),
+              ...(job.decodedAudio ? { decodedAudio: job.decodedAudio } : {}),
+            },
+            cache,
+          )
+        : exportDesign(ck, designJson, job.request, resourceBytes, cache, (done, total) =>
+            answer({ id: job.id, kind: 'progress', done, total }),
+          )
     answer({ id: job.id, kind: 'done', file }, [file.bytes.buffer])
   } catch (error) {
     answer({ id: job.id, kind: 'error', message: error instanceof Error ? error.message : String(error) })
+  } finally {
+    controllers.delete(job.id)
   }
 }
 

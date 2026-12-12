@@ -3,6 +3,7 @@
 // waiting list belong to no workspace. Each change comes with its migration (docs/agents/code-layout.md, Data).
 import { sql } from 'drizzle-orm'
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -35,8 +36,22 @@ const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
   fromDriver: (value) => new Uint8Array(value),
 })
 
-/** The types of image an asset, or the file an upload link takes, may be. */
+/** The types of image an upload link takes. */
 export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'] as const
+/** Every asset MIME type stored in `assets` (images, videos, and audio). */
+export const ASSET_TYPES = [
+  ...IMAGE_TYPES,
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'audio/mpeg',
+  'audio/wav',
+  'audio/aac',
+  'audio/mp4',
+  'audio/ogg',
+] as const
+/** High-level media kind stored on `assets`. */
+export const MEDIA_KINDS = ['image', 'video', 'audio'] as const
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 const updatedAt = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 
@@ -447,6 +462,44 @@ export const designJournalDead = pgTable(
  * (workspaces/<workspace>/thumbnails/<sha256>); each brand that uploads it gets one asset row, with
  * its own name and tags (#52).
  */
+/**
+ * User-created nested folders inside a brand's asset library (or inside a project's auto-folder).
+ * Deleting a folder sets `folder_id = null` on assets as a DB safety net; the API transactionally
+ * reparents child folders and moves direct assets up to the deleted folder's parent.
+ */
+export const assetFolders = pgTable(
+  'asset_folders',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    brandId: text('brand_id').notNull(),
+    /** Optional project auto-folder owner; null for folders under Brand root. */
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+    /** Nullable parent folder for nesting (max depth enforced by API). */
+    parentId: text('parent_id').references((): AnyPgColumn => assetFolders.id, { onDelete: 'set null' }),
+    name: text().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('asset_folders_brand_parent').on(t.workspaceId, t.brandId, t.parentId),
+    index('asset_folders_brand_project').on(t.workspaceId, t.brandId, t.projectId),
+    uniqueIndex('asset_folders_sibling_name').on(
+      t.brandId,
+      sql`coalesce(${t.projectId}, '')`,
+      sql`coalesce(${t.parentId}, '')`,
+      sql`lower(${t.name})`,
+    ),
+    foreignKey({
+      name: 'asset_folders_brand_in_workspace',
+      columns: [t.brandId, t.workspaceId],
+      foreignColumns: [brands.id, brands.workspaceId],
+    }),
+  ],
+)
+
 export const assets = pgTable(
   'assets',
   {
@@ -461,8 +514,13 @@ export const assets = pgTable(
     designId: text('design_id').references(() => designs.id, { onDelete: 'set null' }),
     /** Loose draft board scope: keeps unattached draft board uploads out of the brand library until promoted or moved to a project. */
     boardId: text('board_id').references(() => boards.id, { onDelete: 'set null' }),
+    /** Optional user-created folder inside Brand root or inside the asset's Project auto-folder. */
+    folderId: text('folder_id').references(() => assetFolders.id, { onDelete: 'set null' }),
     sha256: text().notNull(),
-    contentType: text('content_type', { enum: IMAGE_TYPES }).notNull(),
+    contentType: text('content_type', { enum: ASSET_TYPES }).notNull(),
+    mediaKind: text('media_kind', { enum: MEDIA_KINDS }).notNull().default('image'),
+    durationMs: integer('duration_ms'),
+    posterAssetId: text('poster_asset_id'),
     byteSize: integer('byte_size').notNull(),
     width: integer().notNull(),
     height: integer().notNull(),
@@ -497,6 +555,7 @@ export const assets = pgTable(
     index('assets_project').on(t.workspaceId, t.brandId, t.projectId),
     index('assets_design').on(t.workspaceId, t.brandId, t.designId),
     index('assets_board').on(t.workspaceId, t.brandId, t.boardId),
+    index('assets_folder').on(t.workspaceId, t.brandId, t.folderId),
     index('assets_project_fk')
       .on(t.projectId)
       .where(sql`${t.projectId} is not null`),
@@ -506,6 +565,9 @@ export const assets = pgTable(
     index('assets_board_fk')
       .on(t.boardId)
       .where(sql`${t.boardId} is not null`),
+    index('assets_folder_fk')
+      .on(t.folderId)
+      .where(sql`${t.folderId} is not null`),
     check('assets_single_scope', sql`num_nonnulls(${t.projectId}, ${t.designId}, ${t.boardId}) <= 1`),
     foreignKey({
       name: 'assets_brand_in_workspace',

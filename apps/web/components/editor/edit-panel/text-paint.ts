@@ -106,6 +106,7 @@ function paintTexts(target: Target, paintOf: (style: Style) => PaintSet): boolea
 /** What a style sets to paint with `next` in place of `now`: a colour switched to from an image fill is the colour kept under it. */
 function paintSet(style: Style, now: Paint, next: Paint): PaintSet {
   if (next.type === 'solid') return { color: now.type === 'image' ? style.color : next.color }
+  if (next.type === 'video') return { color: style.color }
   return next.type === 'image' ? { image: textImage(next) } : { gradient: next }
 }
 

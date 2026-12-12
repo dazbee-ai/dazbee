@@ -1,6 +1,6 @@
 // The project page (`/w/[workspaceId]/brands/[brandId]/projects/[projectId]`, mock `03-projects`):
-// the board's mini view, worked out here so the board's whole content stays on the server, the brief
-// and reference pictures, the project's designs, and the drafts that can be moved in.
+// the board's mini view, worked out here so the board's whole content stays on the server, the brief,
+// the project's designs, and the project's assets.
 import { notFound } from 'next/navigation'
 
 import { LibraryShell } from '@/components/library/library-shell.tsx'
@@ -27,20 +27,17 @@ export default async function ProjectPage({
   if (!brand || !project) notFound()
 
   const canEdit = canChange(role)
-  const [board, projectDesigns, draftDesigns] = await Promise.all([
+  const [board, projectDesigns] = await Promise.all([
     project.boardId ? findBoard(workspaceId, brand.id, project.boardId) : Promise.resolve(null),
     listDesigns(workspaceId, brand.id, { projectId: project.id }),
-    canEdit ? listDesigns(workspaceId, brand.id, { drafts: true }) : Promise.resolve([]),
   ])
 
-  const withCover = (design: (typeof projectDesigns)[number]): Promise<ProjectDesignCard> =>
-    designCover(workspaceId, brand.id, design.id)
-      .catch(() => null)
-      .then((cover) => ({ ...design, cover }))
-  const [designs, drafts] = await Promise.all([
-    Promise.all(projectDesigns.map(withCover)),
-    Promise.all(draftDesigns.map(withCover)),
-  ])
+  const designs: ProjectDesignCard[] = await Promise.all(
+    projectDesigns.map(async (design) => ({
+      ...design,
+      cover: await designCover(workspaceId, brand.id, design.id).catch(() => null),
+    })),
+  )
 
   return (
     <LibraryShell>
@@ -49,8 +46,7 @@ export default async function ProjectPage({
         brandId={brand.id}
         initialProject={project}
         boardView={board ? boardMiniView(board.content) : null}
-        initialDesigns={designs}
-        initialDrafts={drafts}
+        designs={designs}
         canEdit={canEdit}
       />
     </LibraryShell>

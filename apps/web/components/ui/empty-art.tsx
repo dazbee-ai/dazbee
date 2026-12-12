@@ -10,7 +10,7 @@ import { cn } from '@/lib/cn.ts'
 import { FlashIcon } from './icons.tsx'
 
 /** The drawings a page's empty state can show. */
-export const PAGE_ARTS = ['cards', 'folder', 'board', 'template', 'kit', 'people', 'search', 'missing'] as const
+export const PAGE_ARTS = ['cards', 'folder', 'board', 'template', 'media', 'kit', 'people', 'search', 'missing'] as const
 /** The smaller drawings of a panel's, a tab's or a search's empty state. */
 export const SMALL_ARTS = [
   'layers',
@@ -197,6 +197,13 @@ const PAGE: Record<(typeof PAGE_ARTS)[number], ReactNode> = {
         className="fill-card stroke-accent"
       />
       <path d="M219 152 v16 M211 160 h16" strokeWidth={2} strokeLinecap="round" className="stroke-accent" />
+    </>
+  ),
+  media: (
+    <>
+      <Picture x={106} y={62} w={128} h={100} />
+      <circle cx={232} cy={154} r={20} className="fill-accent" />
+      <path d="M232 145 v18 M223 154 h18" strokeWidth={2.6} strokeLinecap="round" className="stroke-on-accent" />
     </>
   ),
   kit: (

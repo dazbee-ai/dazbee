@@ -60,6 +60,10 @@ export function paintBackground(paint: Paint, workspaceId: string, brandId: stri
       return `conic-gradient(from ${paint.angle + 90}deg at ${tidy(paint.center.x * 100)}% ${tidy(paint.center.y * 100)}%, ${stopsCss(paint.stops, 'degrees')})`
     case 'image':
       return `url("${assetThumbnail(workspaceId, brandId, paint.assetId)}") center / cover no-repeat`
+    case 'video':
+      return paint.posterAssetId
+        ? `url("${assetThumbnail(workspaceId, brandId, paint.posterAssetId)}") center / cover no-repeat`
+        : 'linear-gradient(135deg, #1b1e24, #2f3542)'
   }
 }
 
@@ -68,7 +72,11 @@ function convertPaint(now: Paint, to: 'solid' | 'gradient'): Paint {
   const keep = keepOf(now)
   if (to === 'solid') {
     const color =
-      now.type === 'solid' ? now.color : now.type === 'image' ? '#D9D9D9FF' : (now.stops[0]?.color ?? '#D9D9D9FF')
+      now.type === 'solid'
+        ? now.color
+        : now.type === 'image' || now.type === 'video'
+          ? '#D9D9D9FF'
+          : (now.stops[0]?.color ?? '#D9D9D9FF')
     const alpha = alphaOf(color) * (now.opacity ?? 1)
     return {
       type: 'solid',

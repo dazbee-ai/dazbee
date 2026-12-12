@@ -1,7 +1,7 @@
 // What `startEditor` is given and what it resolves to: the open editor, its options and the events
 // it tells the page of; and what `startViewer` is given and resolves to: a version shown read-only.
 import type { ReadVersion } from '@dazbee/doc'
-import type { ExportedFile } from '@dazbee/export'
+import type { ExportedFile, SupportedVideoFormats } from '@dazbee/export'
 import type { Design, DesignAi, ExportRequestInput, Member, Point, Rect, SyncToken, Variables } from '@dazbee/schema'
 
 import type { AiStart, EditorAi } from './ai/arrivals.ts'
@@ -53,6 +53,19 @@ export interface EditorOptions extends CoreOptions {
    * split pieces to rebuild as live text and shapes; without it, every split piece stays a picture.
    */
   matchers?: () => Promise<MatchSources>
+}
+
+export interface EditorMedia {
+  /** Cached normalized peak amplitudes (0..1) for an audio asset, or null while decoding. */
+  waveform(assetId: string): Float32Array | null
+  /** Triggers background decoding of an audio asset so `waveform` populates. */
+  ensureWaveform(assetId: string): void
+  /** Called whenever an audio asset's waveform finishes decoding. */
+  onWaveform(listener: (assetId: string) => void): () => void
+  /** Cached filmstrip data URLs for a video asset, or null while extracting. */
+  filmstrip(assetId: string, count?: number): readonly string[] | null
+  /** Called whenever a video asset's filmstrip finishes generating. */
+  onFilmstrip(listener: (assetId: string) => void): () => void
 }
 
 /**
@@ -138,7 +151,15 @@ export interface Editor extends EditorBase {
    * Exports the frames a request names, as this tab holds the design now, drawn in the export
    * worker so the stage stays responsive (#55). One file comes as itself, more as one zip.
    */
-  exportFiles(request: ExportRequestInput, progress?: (done: number, total: number) => void): Promise<ExportedFile>
+  exportFiles(
+    request: ExportRequestInput,
+    progress?: (done: number, total: number) => void,
+    signal?: AbortSignal,
+  ): Promise<ExportedFile>
+  /** Probes WebCodecs codecs available for MP4, WebM, GIF, AAC, and Opus export in this browser. */
+  supportedVideoFormats(): Promise<SupportedVideoFormats>
+  /** Live video filmstrips & decoded audio waveforms for timeline display. */
+  media?: EditorMedia | undefined
   /** Whether everything of this tab's is stored on the sync server (C34): nothing queued, owed or open. */
   synced: () => boolean
   /** Resolves once the tab copy holds what is due now: a check in the browser waits for it before a reload. */
@@ -208,5 +229,6 @@ export type Viewer = EditorBase &
     | 'showFrame'
     | 'screenPoint'
     | 'drawn'
+    | 'media'
     | 'destroy'
   >

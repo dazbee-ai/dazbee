@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  briefParagraphs,
-  CARD_DESIGNS,
-  draftShelf,
-  kindsIn,
-  latestDesignsByProject,
-  sizeKindOf,
-} from './project-cards.ts'
+import { briefParagraphs, CARD_DESIGNS, kindsIn, latestDesignsByProject, sizeKindOf } from './project-cards.ts'
 
 const at = (day: number) => `2026-12-${String(day).padStart(2, '0')}T10:00:00.000Z`
 
@@ -27,8 +20,8 @@ describe('sizeKindOf & kindsIn', () => {
   })
 })
 
-describe('latestDesignsByProject, draftShelf & briefParagraphs', () => {
-  it('keeps at most CARD_DESIGNS latest per project, merges drafts by recency, and splits brief paragraphs', () => {
+describe('latestDesignsByProject & briefParagraphs', () => {
+  it('keeps at most CARD_DESIGNS latest per project and splits brief paragraphs', () => {
     const byProject = latestDesignsByProject([
       { id: 'a', projectId: 'p1', updatedAt: at(1) },
       { id: 'b', projectId: 'p1', updatedAt: at(5) },
@@ -42,15 +35,6 @@ describe('latestDesignsByProject, draftShelf & briefParagraphs', () => {
     expect(byProject.get('p1')?.map((d) => d.id)).toEqual(['b', 'd', 'c', 'e'])
     expect(byProject.get('p1')).toHaveLength(CARD_DESIGNS)
     expect([...byProject.keys()].sort()).toEqual(['p1', 'p2'])
-
-    const shelf = draftShelf(
-      [
-        { id: 'd1', updatedAt: at(2) },
-        { id: 'd2', updatedAt: at(6) },
-      ],
-      [{ id: 'b1', updatedAt: at(4) }],
-    )
-    expect(shelf.map((e) => `${e.kind}:${e.item.id}`)).toEqual(['design:d2', 'board:b1', 'design:d1'])
 
     expect(briefParagraphs('First line\nstill first.\n\n  Second.  \n \n\n')).toEqual([
       'First line\nstill first.',

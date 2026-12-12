@@ -1,6 +1,5 @@
-// What the Projects page and the project page show of their designs and drafts: each project's
-// latest designs for its card, the drafts shelf in the order they changed, the kind of size a design
-// is (Social, Story, Ad, Banner), and a brief's paragraphs.
+// What the Projects page and the project page show of their designs: each project's latest designs
+// for its card, the kind of size a design is (Social, Story, Ad, Banner), and a brief's paragraphs.
 import { shapeOf } from '@dazbee/schema'
 
 /** The kinds of size the project page filters its designs by, in the order its filters show them. */
@@ -36,17 +35,6 @@ export function latestDesignsByProject<D extends { projectId?: string | null | u
     if (shown.length < CARD_DESIGNS) byProject.set(design.projectId, [...shown, design])
   }
   return byProject
-}
-
-/** Draft designs and draft boards as one shelf, the latest changed first. */
-export function draftShelf<D extends { updatedAt: string }, B extends { updatedAt: string }>(
-  designs: readonly D[],
-  boards: readonly B[],
-): ({ kind: 'design'; item: D } | { kind: 'board'; item: B })[] {
-  return [
-    ...designs.map((item) => ({ kind: 'design' as const, item })),
-    ...boards.map((item) => ({ kind: 'board' as const, item })),
-  ].sort((a, b) => byLatest(a.item, b.item))
 }
 
 /** A brief's paragraphs, split at blank lines; the brief card shows the first in ink and the rest muted. */

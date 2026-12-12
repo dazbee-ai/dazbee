@@ -1,14 +1,14 @@
 'use client'
 
 // The Studio sidebar, as the mocks draw it (mocks/02-home, and folded to the rail in mocks/04-board):
-// the Dazbee mark with search and fold, the brand (or, before a brand is open, the workspace) and its
-// switcher, Home, Projects, Templates and Brand kit, the brand's projects with the current one marked,
-// this month's usage as a meter, and the person with their account menu and Settings. Folded, it is
-// the 84 px rail: the mark (which opens it again, or leads home while it can't be opened), the brand's square, search, the four pages as labelled
-// tiles, the usage ring, Settings and the person.
+// the Dazbee mark with fold, the brand (or, before a brand is open, the workspace) and its switcher,
+// Home, Projects, Templates and Brand kit, the brand's projects with the current one marked, this
+// month's usage as a meter, and the person with their account menu and Settings. Folded, it is the
+// 84 px rail: the mark (which opens it again, or leads home while it can't be opened), the brand's
+// square, the four pages as labelled tiles, the usage ring, Settings and the person.
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import type { BrandSummary, MemberRole, ProjectSummary, WorkspaceSummary } from '@dazbee/schema'
 
@@ -19,7 +19,6 @@ import {
   HouseIcon,
   type Icon,
   ImagesIcon,
-  MagnifyingGlassIcon,
   PaletteIcon,
   SidebarCollapseIcon,
   SquaresFourIcon,
@@ -32,7 +31,6 @@ import { foldCookie, foldCookieValue, foldPick, SIDEBAR_CAN_UNFOLD, SIDEBAR_FOLD
 import { isNavCurrent, type NavTarget } from '@/lib/sidebar-nav.ts'
 
 import { AccountMenu } from './account-menu.tsx'
-import { SearchDialog } from './search-dialog.tsx'
 import { SidebarBrandSwitcher } from './sidebar-brand-switcher.tsx'
 import { ThemeToggleButton } from './theme-switch.tsx'
 import { UsageMeter } from './usage-meter.tsx'
@@ -133,8 +131,6 @@ export function StudioSidebar({
   const t = useMessages()
   const pathname = usePathname()
   const [folded, setFolded] = useFold(initialFolded, remember)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const searchButtonRef = useRef<HTMLButtonElement>(null)
 
   const brandId = activeBrand?.id
   const settingsBase = workspacePath(workspace.id, 'settings')
@@ -145,7 +141,7 @@ export function StudioSidebar({
 
   const navItems = useMemo<NavItem[]>(() => {
     // Workspace-level screens (Brands, Welcome, workspace Settings) show only the rail's top
-    // mark/switcher and bottom usage/theme/account controls; brand pages show search and full nav.
+    // mark/switcher and bottom usage/theme/account controls; brand pages show full nav.
     if (!brandId) return []
     const page = (key: string, label: string, icon: Icon, path?: string): NavItem => ({
       key,
@@ -183,16 +179,15 @@ export function StudioSidebar({
   }
 
   return (
-    <>
-      <nav
-        aria-label={t.library.sidebar.nav}
-        data-testid="studio-sidebar"
-        data-folded={folded || undefined}
-        className={cn(
-          'sticky top-0 z-30 flex h-dvh shrink-0 flex-col overflow-hidden border-e border-side-edge bg-side text-text transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]',
-          folded ? 'w-21' : 'w-62',
-        )}
-      >
+    <nav
+      aria-label={t.library.sidebar.nav}
+      data-testid="studio-sidebar"
+      data-folded={folded || undefined}
+      className={cn(
+        'sticky top-0 z-30 flex h-dvh shrink-0 flex-col overflow-hidden border-e border-side-edge bg-side text-text transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]',
+        folded ? 'w-21' : 'w-62',
+      )}
+    >
         {folded ? (
           <div className="flex h-full flex-col items-center gap-1 py-3.5">
             {SIDEBAR_CAN_UNFOLD ? (
@@ -225,20 +220,6 @@ export function StudioSidebar({
               words={words}
               folded
             />
-            {brandId && (
-              <button
-                ref={searchButtonRef}
-                type="button"
-                aria-label={t.library.sidebar.search}
-                title={t.library.sidebar.search}
-                data-testid="rail-search-open"
-                onClick={() => setSearchOpen(true)}
-                className={cn(RAIL_TILE, 'studio-ghost text-muted')}
-              >
-                <MagnifyingGlassIcon aria-hidden className="size-5" />
-                <span className="max-w-full truncate px-1">{t.library.search.title}</span>
-              </button>
-            )}
             {navItems.map((item) => (
               <RailLink key={item.key} item={item} current={isActive(item)} />
             ))}
@@ -267,19 +248,6 @@ export function StudioSidebar({
                 <DazbeeMark className="h-4.75 w-4.5" />
                 <span className="truncate text-lead font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
               </Link>
-              {brandId && (
-                <button
-                  ref={searchButtonRef}
-                  type="button"
-                  aria-label={t.library.sidebar.search}
-                  title={t.library.sidebar.search}
-                  data-testid="sidebar-search-open"
-                  onClick={() => setSearchOpen(true)}
-                  className={TOP_BUTTON}
-                >
-                  <MagnifyingGlassIcon aria-hidden className="size-4.5" />
-                </button>
-              )}
               <button
                 type="button"
                 aria-label={t.library.sidebar.fold}
@@ -344,17 +312,6 @@ export function StudioSidebar({
           </div>
         )}
       </nav>
-      {brandId && (
-        <SearchDialog
-          workspaceId={workspace.id}
-          activeBrand={activeBrand}
-          open={searchOpen}
-          onOpenChange={setSearchOpen}
-          returnFocusTo={searchButtonRef}
-          anchor={folded ? 'rail' : 'sidebar'}
-        />
-      )}
-    </>
   )
 }
 

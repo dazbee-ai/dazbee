@@ -223,6 +223,7 @@ export function LayerActions({ editor, ids, onDone }: { editor: Editor; ids: str
         >
           {subRow('styleToLinked', short.styleToLinked, whyOf(linked.style))}
           {linked.text !== 'hidden' && subRow('textToLinked', short.textToLinked, whyOf(linked.text))}
+          {subRow('motionToLinked', short.motionToLinked, whyOf(linked.motion))}
           {subRow('layerToLinked', short.layerToLinked, whyOf(linked.layer))}
           <MenuDivider />
           {subRow(

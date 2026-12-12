@@ -1,14 +1,17 @@
 // The main thread's side of the export worker (#55). It sends the design as the tab holds it, and
 // fonts and images only the first time the worker needs them. It also asks the worker for a frame
 // drawn whole at 1x, which picking a colour reads: only the latest of those waits.
-import type { ExportedFile } from '@dazbee/export'
+import type { ExportedFile, StereoPcm, SupportedVideoFormats } from '@dazbee/export'
+import { probeVideoFormats } from '@dazbee/export'
 import type { ResourceBytes } from '@dazbee/renderer'
 import {
+  animatedExportFits,
   type Design,
   exportedSize,
   exportFits,
   ExportRequest,
   type ExportRequestInput,
+  isAnimatedExport,
   isRasterExport,
   type Variables,
 } from '@dazbee/schema'
@@ -26,11 +29,25 @@ export interface ExportJob {
   images: Record<string, Uint8Array>
   /** The brand kit's values bound layers take (#53), sent with every job: they are small. */
   variables?: Variables
+  /** Raw video/audio asset bytes for animated exports containing video fills or audio clips. */
+  media?: Record<string, Uint8Array>
+  /** Predecoded planar stereo PCM by assetId (decoded on the main thread for worker AAC/Opus muxing). */
+  decodedAudio?: Record<string, StereoPcm>
+}
+
+export interface ExportMediaPayload {
+  media?: Record<string, Uint8Array>
+  decodedAudio?: Record<string, StereoPcm>
 }
 /** A frame to draw whole at 1x, as the 1x export draws it, for picking a colour; fonts and images as an export's. */
 export interface SampleJob extends Omit<ExportJob, 'kind' | 'request'> {
   kind: 'sample'
   frameId: string
+}
+/** Cancels an in-flight animated export job in the export worker. */
+export interface CancelExportJob {
+  kind: 'cancel'
+  id: number
 }
 /** The worker the client posts to: a dedicated worker, or a stand-in in a test. */
 export type ExportWorker = Pick<Worker, 'postMessage' | 'terminate' | 'onmessage' | 'onerror'>
@@ -54,10 +71,12 @@ export const BIG_EXPORT_PIXELS = 20_000_000
  */
 export function biggestFramePixels(design: Design, input: ExportRequestInput): number {
   const parsed = ExportRequest.safeParse(input)
-  if (!parsed.success || !isRasterExport(parsed.data.type)) return 0
-  const { frameIds, scale } = parsed.data
+  if (!parsed.success) return 0
+  const { type, frameIds, scale } = parsed.data
+  const animated = isAnimatedExport(type)
+  if (!isRasterExport(type) && !animated) return 0
   const frames = frameIds.map((frameId) => design.frames[frameId])
-  if (frames.some((frame) => !frame || !exportFits(frame, scale))) return 0
+  if (frames.some((frame) => !frame || !(animated ? animatedExportFits : exportFits)(frame, scale))) return 0
   return Math.max(
     0,
     ...frames.map((frame) => {
@@ -177,21 +196,44 @@ export function exportClient(
   }
 
   return {
-    /** Exports the request from `design` in the worker; `progress` hears each file as it is made. */
+    /** Exports the request from `design` in the worker; `progress` hears each file or frame as it is made. */
     run(
       design: Design,
       request: ExportJob['request'],
       bytes: ResourceBytes,
       progress?: (done: number, total: number) => void,
+      signal?: AbortSignal,
+      mediaPayload?: ExportMediaPayload,
     ) {
       const id = next++
+      if (signal?.aborted) return Promise.reject(new Error('export cancelled'))
       const result = post<ExportedFile>(
-        (sent) => ({ kind: 'export', id, design: JSON.stringify(design), request, ...sent }),
+        (sent) => ({
+          kind: 'export',
+          id,
+          design: JSON.stringify(design),
+          request,
+          ...sent,
+          ...(mediaPayload?.media ? { media: mediaPayload.media } : {}),
+          ...(mediaPayload?.decodedAudio ? { decodedAudio: mediaPayload.decodedAudio } : {}),
+        }),
         bytes,
         progress,
       )
+      if (signal) {
+        const onAbort = () => {
+          worker?.postMessage({ kind: 'cancel', id } satisfies CancelExportJob)
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+        const cleanup = () => signal.removeEventListener('abort', onAbort)
+        result.then(cleanup, cleanup)
+      }
       if (biggestFramePixels(design, request) > BIG_EXPORT_PIXELS) endWhenIdle = true
       return result
+    },
+    /** Probes WebCodecs capabilities for MP4, WebM, GIF, AAC, and Opus. */
+    supportedVideoFormats(): Promise<SupportedVideoFormats> {
+      return probeVideoFormats()
     },
     /**
      * Draws a frame of `design` whole at 1x in the worker, as the 1x export draws it, and gives its

@@ -117,7 +117,7 @@ describe('designs per brand', () => {
     (await db.select({ schemaVersion: designs.schemaVersion }).from(designs).where(eq(designs.id, id)))[0]
       ?.schemaVersion
 
-  it('starts a design as one page holding one empty, white 1080×1080 frame, already in the store for the sync server', async () => {
+  it('starts a design as one page holding one empty, transparent 1080×1080 frame, already in the store for the sync server', async () => {
     const { json } = await call('a', 'POST', `/brands/${brand.id}/designs`, { name: 'Blank' })
     const { id } = DesignSummary.parse(json)
     const state = await savedState(db, id)
@@ -132,7 +132,7 @@ describe('designs per brand', () => {
           height: 1080,
           x: 0,
           y: 0,
-          fills: [{ type: 'solid', color: '#FFFFFFFF' }],
+          fills: [],
           order: 'a0',
         },
       },

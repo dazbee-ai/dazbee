@@ -63,7 +63,7 @@ export function FromBoardBanner({
       <Link
         href={href}
         data-testid="editor-back-to-board"
-        className="studio-ghost inline-flex h-7.5 shrink-0 items-center gap-1.25 rounded-full border border-line bg-bg/90 px-2.5 text-[0.75rem] font-medium whitespace-nowrap text-text"
+        className="studio-ghost -order-1 inline-flex h-7.5 shrink-0 items-center gap-1.25 rounded-full border border-line bg-bg/90 px-2.5 text-[0.75rem] font-medium whitespace-nowrap text-text"
       >
         <ArrowLeftIcon size={12} aria-hidden className="rtl:-scale-x-100" />
         <span>{b.backToBoard}</span>

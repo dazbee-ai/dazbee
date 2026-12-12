@@ -117,6 +117,8 @@ function reset(ed: TestEditor, opened: { design: string; camera: string; rulers:
   if (core.shownPage() !== opened.page) core.showPage(opened.page)
   if (core.rulers() !== opened.rulers) core.perform('toggleRulers')
   core.setHiddenShown(false)
+  core.playback.stop()
+  core.playback.setTimelineOpen(false)
   core.setCamera(JSON.parse(opened.camera))
   remembered.clear()
   core.redraw()
@@ -141,6 +143,7 @@ function snapshot(ed: TestEditor) {
     armed: core.imageArmed(),
     rulers: core.rulers(),
     hidden: core.hiddenShown(),
+    playback: [core.playback.timelineOpen(), core.playback.mode(), core.playback.time()],
     history: [core.canUndo(), core.canRedo(), core.undoName(), core.redoName()],
     remembered: REMEMBERED.map((key) => remembered.get(key) ?? null),
   })

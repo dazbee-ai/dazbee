@@ -23,6 +23,8 @@ import { NO_FONTS, type OpenedFonts, openedFonts } from './font-loads.ts'
 import { editorDomInput, onMac } from './gestures/dom-input.ts'
 import { editorStageField } from './gestures/stage-field.ts'
 import { imageClient } from './image-client.ts'
+import { editorAudioMixer } from './media/audio-mixer.ts'
+import { type EditorVideoSync, editorVideoSync } from './media/video-sync.ts'
 import { type OpenTab, openTab } from './open-tab.ts'
 import { loadImages } from './resources.ts'
 import { type SaveStateWatch, watchSaveState } from './save-state.ts'
@@ -142,6 +144,7 @@ function live(
     const timer = setTimeout(run, ms)
     return () => clearTimeout(timer)
   }
+  let videoSync: EditorVideoSync | null = null
   const { core, shared, nextDraw, notify, modules, sync, session } = buildCore({
     ck,
     cache,
@@ -161,9 +164,27 @@ function live(
     motion: SCREEN_MOTION,
     copyMaker: copying.make,
     sampler: { sample: exporter.sample, cancel: exporter.cancelSample },
+    videoFrames: () => videoSync?.frames(),
   })
   tab.bind(sync, signal)
   const { view, resources, selection, boxes, scenes, typing, pen, cropping, drawing } = modules
+  videoSync = editorVideoSync({
+    ck,
+    design: core.session.design,
+    playback: core.playback,
+    assetBytes: options.assetBytes,
+    onFrameReady: view.redraw,
+    signal,
+  })
+  const audioMixer = editorAudioMixer({
+    design: core.session.design,
+    playback: core.playback,
+    assetBytes: options.assetBytes,
+    signal,
+  })
+  const offVideoDesign = tab.store.onChange(() => videoSync?.sync())
+  signal.addEventListener('abort', offVideoDesign)
+  videoSync.sync()
   const {
     transformDrag,
     frameResize,
@@ -176,6 +197,7 @@ function live(
     redrawing,
     colourPick,
     guideDrag,
+    motionPathDrag,
     presence,
   } = modules
   // What only a browser can run, in the code layout's order. A browser with no WebGL has no stage:
@@ -188,7 +210,13 @@ function live(
     exporter.destroy()
     throw error
   }
-  const exportingFiles = editorExportFiles({ session: core.session, resources, exporter, pngCopy })
+  const exportingFiles = editorExportFiles({
+    session: core.session,
+    resources,
+    assetBytes: options.assetBytes,
+    exporter,
+    pngCopy,
+  })
   const holder = options.holder ?? crypto.randomUUID()
   const shown = pageShown(signal)
   const arrivals: EditorArrivals | null = options.ai
@@ -249,6 +277,8 @@ function live(
     pointer,
     colourPick,
     guideDrag,
+    motionPathDrag,
+    playback: core.playback,
     presence,
     aiWaiting: () => arrivals?.waiting() ?? [],
     aiEditable: () => arrivals?.editable() ?? new Set(),
@@ -360,6 +390,14 @@ function live(
     screenPoint: surface.screenPoint,
     drawn: () => (surface.scheduled() ? nextDraw() : Promise.resolve()),
     exportFiles: exportingFiles.files,
+    supportedVideoFormats: exportingFiles.supportedVideoFormats,
+    media: {
+      waveform: audioMixer.waveform,
+      ensureWaveform: audioMixer.ensureWaveform,
+      onWaveform: audioMixer.onWaveform,
+      filmstrip: videoSync.filmstrip,
+      onFilmstrip: videoSync.onFilmstrip,
+    },
     synced: tab.synced,
     keptOnDevice: tab.flushed,
     fetchVersion: tab.fetchVersion,

@@ -25,8 +25,10 @@ import { isGradient, PaintEditor, PaintRow, PaintSwatch } from '@/components/edi
 import { rememberColour } from '@/components/editor/paint/recent-swatches.tsx'
 import { usePopoverFocus } from '@/components/editor/popover-focus.tsx'
 import { ListBody } from '@/components/editor/reorder-list.tsx'
-import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
+import { useViewOnly, ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
+import { XIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
+import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { hexOf } from '@/lib/colour.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -107,6 +109,9 @@ export function ColourChoices({
   b,
   current,
   activePaint,
+  emptyLabel,
+  onClear,
+  clearLabel,
   paint,
   picker,
 }: {
@@ -116,7 +121,10 @@ export function ColourChoices({
   p: P
   b: Messages['editor']['bar']
   current: string | 'mixed' | undefined
-  activePaint?: Paint | undefined
+  activePaint?: Paint | null | undefined
+  emptyLabel?: string
+  onClear?: (() => void) | undefined
+  clearLabel?: string
   paint: (hex: string) => void
   onBrand?: (token: string, hex: string) => void
   picker: ReactNode
@@ -124,36 +132,41 @@ export function ColourChoices({
   const [open, setOpen] = useState(false)
   const beside = useBesidePanel()
   const focus = usePopoverFocus()
+  const viewOnly = useViewOnly()
   const kit = useBrandKit(workspaceId, brandId)
   const roles = useMessages().editor.brandKit.brandRoles
   const kitColors = inBrandRoleOrder('color', kit?.colors ?? [])
 
-  const shownPaint: Paint =
-    activePaint ??
-    (current && current !== 'mixed' ? { type: 'solid', color: current } : { type: 'solid', color: '#1B1E1CFF' })
-  const solidHex = shownPaint.type === 'solid' ? hexOf(shownPaint.color).toUpperCase() : null
+  const isEmpty = activePaint === null
+  const shownPaint: Paint | null = isEmpty
+    ? null
+    : (activePaint ??
+      (current && current !== 'mixed' ? { type: 'solid', color: current } : { type: 'solid', color: '#1B1E1CFF' }))
+  const solidHex = shownPaint?.type === 'solid' ? hexOf(shownPaint.color).toUpperCase() : null
   const matchedKit = solidHex ? kitColors.find((c) => hexOf(c.value).toUpperCase() === solidHex) : undefined
 
   const label =
     current === 'mixed'
       ? p.mixed
-      : shownPaint.type === 'solid'
-        ? matchedKit
-          ? kitEntryName(roles, 'color', matchedKit)
-          : (solidHex?.replace(/^#/, '') ?? '')
-        : isGradient(shownPaint)
-          ? format(b.colourPanel.stopsSummary, {
-              kind: p.paintShort[shownPaint.type],
-              n: shownPaint.stops.length,
-            })
-          : p.paintShort.image
+      : shownPaint === null
+        ? (emptyLabel ?? '')
+        : shownPaint.type === 'solid'
+          ? matchedKit
+            ? kitEntryName(roles, 'color', matchedKit)
+            : (solidHex?.replace(/^#/, '') ?? '')
+          : isGradient(shownPaint)
+            ? format(b.colourPanel.stopsSummary, {
+                kind: p.paintShort[shownPaint.type],
+                n: shownPaint.stops.length,
+              })
+            : p.paintShort.image
 
   const opacityPct =
-    current === 'mixed'
+    current === 'mixed' || shownPaint === null
       ? ''
       : `${Math.round((shownPaint.type === 'solid' ? alphaOf(shownPaint.color) : (shownPaint.opacity ?? 1)) * 100)}%`
 
-  const monoLabel = shownPaint.type === 'solid' && !matchedKit && current !== 'mixed'
+  const monoLabel = shownPaint?.type === 'solid' && !matchedKit && current !== 'mixed'
 
   return (
     <div className="flex items-center gap-2">
@@ -182,6 +195,8 @@ export function ColourChoices({
                 className="size-4.5 shrink-0 rounded border border-line"
                 style={{ background: 'conic-gradient(var(--bg) 0 50%, var(--surface) 0)' }}
               />
+            ) : shownPaint === null ? (
+              <span aria-hidden className="checker size-4.5 shrink-0 rounded shadow-[inset_0_0_0_1px_var(--line)]" />
             ) : (
               <PaintSwatch
                 paint={shownPaint}
@@ -193,7 +208,7 @@ export function ColourChoices({
             <span
               className={cn(
                 'min-w-0 flex-1 truncate text-start',
-                current === 'mixed' && 'text-muted',
+                (current === 'mixed' || isEmpty) && 'text-muted',
                 monoLabel && 'font-mono',
               )}
             >
@@ -218,6 +233,22 @@ export function ColourChoices({
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
+      {onClear && !viewOnly && (
+        <Tooltip label={clearLabel ?? ''}>
+          <button
+            type="button"
+            data-testid="colour-clear"
+            aria-label={clearLabel}
+            onClick={onClear}
+            className={cn(
+              'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-line bg-bg text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:text-text',
+              FOCUS_RING,
+            )}
+          >
+            <XIcon size={14} aria-hidden />
+          </button>
+        </Tooltip>
+      )}
       <div className="shrink-0">
         <EyedropperButton
           editor={editor}

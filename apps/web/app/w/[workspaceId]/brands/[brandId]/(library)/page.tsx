@@ -1,8 +1,10 @@
 // A brand's Home (`mocks/02-home`): the brief that starts a round on the picked project's board (or a
-// new draft board), Create from scratch's blank sizes, and Recents. A reviewer, who can't make
-// anything, gets an empty state pointing to the designs; the old `?show=` links redirect.
+// new draft board), Create from scratch, Search, and Recents. A reviewer, who can't make anything,
+// gets an empty state pointing to the designs; the old `?show=` links redirect.
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
+
+import { blankDesign } from '@dazbee/schema'
 
 import type { HomeRecentEntry } from '@/components/brief/home-recents.tsx'
 import { StudioHome } from '@/components/brief/studio-home.tsx'
@@ -10,7 +12,6 @@ import { LibraryShell } from '@/components/library/library-shell.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
-import { briefDesign, type BriefSize } from '@/lib/brief.ts'
 import { brandPage } from '@/lib/home.ts'
 import { format } from '@/lib/i18n/index.ts'
 import { getMessages } from '@/lib/i18n/server.ts'
@@ -95,16 +96,15 @@ export default async function BrandPage({
   }))
 
   const untitled = t.library.untitled
-  const presetName = t.editor.sizes.preset
 
-  /** A design of one empty frame in one size, named Untitled design. */
-  async function startBlank(sizeId: BriefSize) {
+  /** An empty-page design named Untitled design, opened straight in the editor. */
+  async function startBlank() {
     'use server'
     const design = await createDesign(
       workspaceId,
       brandId,
       untitled,
-      briefDesign(untitled, [sizeId], (id) => presetName[id]),
+      blankDesign({ designId: 'replaced-by-the-api', name: untitled }, []),
     )
     redirect(brandPath(workspaceId, brandId, 'designs', design.id))
   }
@@ -113,8 +113,7 @@ export default async function BrandPage({
     <main className="min-w-0 flex-1">
       <StudioHome
         workspaceId={workspaceId}
-        brandId={brand.id}
-        brandName={brand.name}
+        brand={brand}
         initialProjects={projects}
         kit={kit}
         references={references}

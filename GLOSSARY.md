@@ -924,3 +924,33 @@ _Avoid_: Embedding, signature, font hash
 **Match copy**:
 A copy of a Google font face cut down to the characters ads use, which only the text matcher loads, so a person downloads less while it works. Text with other characters loads the whole face.
 _Avoid_: Subset, cut-down file, display copy (that is an image's)
+
+## Motion and timeline
+
+**Motion**:
+A layer's timeline settings: its active span (`trimStart` and `trimEnd`), its stack of motion clips, and its optional motion path. Stored on the layer's `motion` property; left out on static layers.
+_Avoid_: Animation config, keyframe track
+
+**Motion clip** _(shown as: Animation)_:
+One stackable animation block on a layer — `enter`, `loop`, `exit`, or `transform` — with its start time, duration, ease or spring, and parameters. Multiple clips on the same layer compose cleanly (offsets, rotation, skew, and blur add; scale and opacity multiply; clip reveals intersect).
+_Avoid_: Effect (that is a shadow or blur in Effects), preset (that is an AI preset), keyframe
+
+**Timeline**:
+A frame's animation settings: its duration in seconds (0.5 to 60), frame rate (24, 30, or 60 fps), loop flag, and audio clips. Stored on the frame's `timeline` property; left out on static frames (defaults to 5 s, 30 fps, looping).
+_Avoid_: Sequence, composition, video track
+
+**Audio clip**:
+One trimmed audio segment on a frame's timeline, placed on a numbered lane with its start time, trimmed duration, source in-point, volume, fade-in, fade-out, playback rate, and loop flag.
+_Avoid_: Sound effect, audio layer (audio lives on the frame timeline, not the layer tree)
+
+**Motion path**:
+A cubic Bézier curve a layer follows over time, with optional auto-rotation along its tangent and a rotation offset.
+_Avoid_: Animation path, flight path
+
+**Playhead**:
+The current timestamp on a frame's timeline, held as ephemeral tab state and never stored in the design or recorded in undo history.
+_Avoid_: Scrubber position, cursor (that is the pointer or text caret)
+
+**Choreography** _(shown as: Animate frame)_:
+A one-click, role-aware set of motion clips applied across all layers of a frame in a chosen style (`energetic`, `elegant`, `snappy`, `editorial`, `minimal`, `dramatic`), ordered by layer role with visual reading order as fallback.
+_Avoid_: Auto-animate, magic animate, animation preset

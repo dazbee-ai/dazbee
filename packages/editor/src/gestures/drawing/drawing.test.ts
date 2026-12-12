@@ -365,7 +365,7 @@ describe('editorDrawing', () => {
       expect(log).toEqual(['stop typing', 'draw'])
     })
 
-    it('adds an empty white frame named Frame where it was dragged, on whole pixels, as one undo step, picked and shown, the select tool back', () => {
+    it('adds an empty transparent frame named Frame where it was dragged, on whole pixels, as one undo step, picked and shown, the select tool back', () => {
       const { session, selection, log, madeFrames, drawFrame } = harness()
       selection.select(['rect'], 'sq')
       drawFrame({ x: 1500.4, y: 400.6 }, { x: 1200.4, y: 100.6 })
@@ -377,7 +377,7 @@ describe('editorDrawing', () => {
         y: 101,
         width: 300,
         height: 300,
-        fills: WHITE,
+        fills: [],
       })
       expect(made?.[1].order).toBe('a1')
       expect(Object.values(session.design().nodes).filter((n) => n.parentId === made?.[0])).toEqual([])

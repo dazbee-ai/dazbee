@@ -1,22 +1,21 @@
 'use client'
 
 // The project page (`mocks/03-projects` project): the breadcrumb, the project's name with its counts,
-// Share (copy link) and ⋯ (Rename, Archive or Unarchive, Delete); the board's mini view beside the
-// brief and reference pictures; then the project's designs. Every change saves through the projects
-// route.
+// Share (copy link) and ⋯ (Rename, Assets, Archive or Unarchive, Delete); the board's mini view
+// beside the brief; then the project's designs. Every change saves through the projects route.
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useState } from 'react'
 
 import { ProjectSummary, type UpdateProject } from '@dazbee/schema'
 
-import { AssetBrowser } from '@/components/assets/asset-browser.tsx'
 import { Button } from '@/components/ui/button.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import {
   ArchiveIcon,
   CheckIcon,
   DotsThreeIcon,
+  ImagesIcon,
   PencilSimpleIcon,
   TrashIcon,
   UploadSimpleIcon,
@@ -41,8 +40,7 @@ export function ProjectView({
   brandId,
   initialProject,
   boardView,
-  initialDesigns,
-  initialDrafts,
+  designs,
   canEdit,
 }: {
   workspaceId: string
@@ -50,8 +48,7 @@ export function ProjectView({
   initialProject: ProjectSummary
   /** The board's first page as a mini view, or null when the project has no board or it is empty. */
   boardView: BoardMiniView | null
-  initialDesigns: ProjectDesignCard[]
-  initialDrafts: ProjectDesignCard[]
+  designs: ProjectDesignCard[]
   canEdit: boolean
 }) {
   const t = useMessages()
@@ -61,15 +58,11 @@ export function ProjectView({
   const router = useRouter()
 
   const [project, setProject] = useState(initialProject)
-  const [designs, setDesigns] = useState(initialDesigns)
-  const [drafts, setDrafts] = useState(initialDrafts)
   const [menuOpen, setMenuOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [nameDraft, setNameDraft] = useState(project.name)
   const [copied, setCopied] = useState(false)
-  const [movingId, setMovingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [assetsVersion, setAssetsVersion] = useState(0)
 
   const saveProject = async (patch: UpdateProject) => {
     setActionError(null)
@@ -80,7 +73,6 @@ export function ProjectView({
     })
     const updated = ProjectSummary.parse(await readJson(response))
     setProject(updated)
-    setAssetsVersion((v) => v + 1)
     router.refresh()
     return updated
   }
@@ -123,28 +115,6 @@ export function ProjectView({
       window.setTimeout(() => setCopied(false), 1800)
     } catch {
       // The clipboard is out of reach outside a secure page; the address bar still holds the link.
-    }
-  }
-
-  const moveDraftIn = async (draft: ProjectDesignCard) => {
-    setMovingId(draft.id)
-    setActionError(null)
-    try {
-      const response = await fetch(brandPath(workspaceId, brandId, 'designs', draft.id, 'data'), {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ projectId: project.id }),
-      })
-      await readJson(response)
-      setDrafts((prev) => prev.filter((item) => item.id !== draft.id))
-      setDesigns((prev) => [{ ...draft, projectId: project.id }, ...prev])
-      setProject((prev) => ({ ...prev, designCount: prev.designCount + 1 }))
-      setAssetsVersion((v) => v + 1)
-      router.refresh()
-    } catch {
-      setActionError(h.saveFailed)
-    } finally {
-      setMovingId(null)
     }
   }
 
@@ -228,6 +198,15 @@ export function ProjectView({
                 {h.rename}
               </span>
             </MenuItem>
+            <MenuItem
+              label={h.assets}
+              onSelect={() => router.push(`${brandPath(workspaceId, brandId, 'assets')}?project=${encodeURIComponent(project.id)}`)}
+            >
+              <span className="flex items-center gap-2">
+                <ImagesIcon aria-hidden className="size-3.5" />
+                {h.assets}
+              </span>
+            </MenuItem>
             <MenuItem label={project.archivedAt ? h.unarchive : h.archive} onSelect={() => void toggleArchive()}>
               <span className="flex items-center gap-2">
                 <ArchiveIcon aria-hidden className="size-3.5" />
@@ -264,14 +243,7 @@ export function ProjectView({
           view={boardView}
           canEdit={canEdit}
         />
-        <ProjectBrief
-          workspaceId={workspaceId}
-          brandId={brandId}
-          project={project}
-          canEdit={canEdit}
-          onSave={saveProject}
-          onError={setActionError}
-        />
+        <ProjectBrief project={project} canEdit={canEdit} onSave={saveProject} onError={setActionError} />
       </div>
 
       <ProjectDesignsSection
@@ -279,21 +251,8 @@ export function ProjectView({
         brandId={brandId}
         projectId={project.id}
         designs={designs}
-        drafts={drafts}
         canEdit={canEdit}
-        movingId={movingId}
-        onMoveDraftIn={(draft) => void moveDraftIn(draft)}
       />
-
-      <section aria-labelledby="project-assets-heading" className="mt-10 flex flex-col">
-        <AssetBrowser
-          mode="page"
-          context={{ workspaceId, brandId, projectId: project.id }}
-          viewOnly={!canEdit}
-          changed={assetsVersion}
-          pageHeader={{ title: h.assets, headingId: 'project-assets-heading', level: 'h2' }}
-        />
-      </section>
     </div>
   )
 }

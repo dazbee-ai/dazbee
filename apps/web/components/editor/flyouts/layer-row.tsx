@@ -9,13 +9,20 @@
 import { memo, useState } from 'react'
 
 import { isMask } from '@dazbee/doc'
-import { layoutOf } from '@dazbee/schema'
+import { hasLayerMotion, layoutOf } from '@dazbee/schema'
 
 import { boxLook } from '@/components/editor/box-layouts.ts'
 import { isLocked } from '@/components/editor/layer-looks.ts'
 import { DROP_LINE } from '@/components/editor/styles.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
-import { EyeIcon, EyeSlashIcon, type Icon, LockSimpleIcon, LockSimpleOpenIcon } from '@/components/ui/icons.tsx'
+import {
+  EyeIcon,
+  EyeSlashIcon,
+  type Icon,
+  LockSimpleIcon,
+  LockSimpleOpenIcon,
+  SparksIcon,
+} from '@/components/ui/icons.tsx'
 import { LIT_ROW } from '@/components/ui/looks.ts'
 import { RenameField } from '@/components/ui/rename-field.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -187,6 +194,15 @@ export const LayerRow = memo(function LayerRow({
       )}
       {!renaming && (
         <span className="flex shrink-0 items-center" style={{ gap: toggle.gap }}>
+          {hasLayerMotion(node.props.motion) && (
+            <span
+              data-testid="layer-animated"
+              aria-label={t.editor.animate.title}
+              className="grid size-4 shrink-0 place-items-center text-accent-text"
+            >
+              <SparksIcon size={11} aria-hidden />
+            </span>
+          )}
           {label !== null && (
             <span
               data-testid={labelId}

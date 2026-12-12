@@ -9,6 +9,7 @@ import {
   type TextProps,
 } from '@dazbee/schema'
 
+import type { LayerPose } from '../animation/pose.ts'
 import { color } from '../color.ts'
 import { imageSizeOf, type Resources } from '../resources.ts'
 import type { SceneLayer } from '../scene.ts'
@@ -18,6 +19,7 @@ import type { TextBlock } from '../text/layout.ts'
 import { placedBounds, placedPoint, type PlacedRun, type Placement } from '../text/placed.ts'
 import { drawsLines, gradientKey, imageKey, linesColour, passPaint, type TextPass } from '../text/text-paint.ts'
 import { flipMatrix } from './flip.ts'
+import { drawKineticText } from './kinetic-text.ts'
 import { fillPath, imagePlacement, paintFor } from './paint.ts'
 import { EVERYWHERE } from './paths.ts'
 
@@ -30,7 +32,11 @@ type TextLayer = Extract<SceneLayer, { type: 'text' }>
  * letters and its marker. A placed text draws its letters where its placement puts them, in the same
  * passes and order.
  */
-export function drawText(ck: CanvasKit, canvas: Canvas, layer: TextLayer, resources: Resources) {
+export function drawText(ck: CanvasKit, canvas: Canvas, layer: TextLayer, resources: Resources, layerPose?: LayerPose) {
+  if (layerPose?.glyphPoses && layerPose.glyphRanges && layerPose.glyphPoses.length > 0) {
+    drawKineticText(ck, canvas, layer, layerPose, resources)
+    return
+  }
   const { blocks, dy, placed, letters, sides, done } = laidOut(ck, layer.props, resources)
   const { props } = layer
   const flip = flipMatrix(ck, props)

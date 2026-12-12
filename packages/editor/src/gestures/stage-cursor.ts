@@ -12,8 +12,9 @@ import type { EditorTools } from '../tools.ts'
 import type { EditorCropping } from './crop/cropping.ts'
 import { isDrawTool } from './drawing/draw-tools.ts'
 import type { EditorGuideDrag } from './guides/guide-drag.ts'
-import type { EditorHeldKeys } from './held-keys.ts'
+import { type EditorHeldKeys } from './held-keys.ts'
 import type { Grab } from './hit-zones.ts'
+import type { EditorMotionPathDrag } from './motion-path/motion-path-drag.ts'
 import type { EditorPan } from './pan.ts'
 import type { Gesture } from './pointer.ts'
 import type { EditorFrameResize } from './select/frame-resize.ts'
@@ -27,6 +28,7 @@ export interface StageCursorDeps {
   transformDrag: Pick<EditorTransformDrag, 'handleUnder' | 'carries'>
   frameResize: Pick<EditorFrameResize, 'handleUnder'>
   guideDrag: Pick<EditorGuideDrag, 'cursorAt'>
+  motionPathDrag?: Pick<EditorMotionPathDrag, 'cursorAt'> | undefined
   held: Pick<EditorHeldKeys, 'alt' | 'deep'>
   pan: Pick<EditorPan, 'held'>
   panning: EditorPan['ready']
@@ -59,6 +61,7 @@ export function editorStageCursor({
   transformDrag,
   frameResize,
   guideDrag,
+  motionPathDrag,
   held,
   pan,
   panning,
@@ -94,19 +97,20 @@ export function editorStageCursor({
   function showCursor(handle?: Grab | null) {
     const tool = tools.tool()
     const drawing = isDrawTool(tool) || tool === 'frame' || tool === 'pen' || (tool === 'image' && tools.imageToPlace())
-    const next = pan.held()
-      ? 'grabbing'
-      : panning()
-        ? 'grab'
-        : picking()
-          ? 'none'
-          : drawing
-            ? 'crosshair'
-            : tool === 'text'
-              ? 'text'
-              : copies(handle)
-                ? 'copy'
-                : hoverCursor
+    const next =
+      pan.held() || gesture()?.kind === 'motionPath'
+        ? 'grabbing'
+        : panning()
+          ? 'grab'
+          : picking()
+            ? 'none'
+            : drawing
+              ? 'crosshair'
+              : tool === 'text'
+                ? 'text'
+                : copies(handle)
+                  ? 'copy'
+                  : hoverCursor
     if (next === shownCursor) return
     shownCursor = next
     cursorListeners.emit(next)
@@ -120,8 +124,15 @@ export function editorStageCursor({
       showCursor()
       return
     }
-    // The pointer hovering passes over the radius dots while the deep key is held.
     const handle = transformDrag.handleUnder(screen, false, !held.deep()) ?? frameResize.handleUnder(screen)
+    if (!handle) {
+      const motionCursor = motionPathDrag?.cursorAt(screen)
+      if (motionCursor) {
+        hoverCursor = motionCursor
+        showCursor(null)
+        return
+      }
+    }
     // A ruler is over the handles; a guide under them.
     hoverCursor =
       guideDrag.cursorAt(screen, handle !== null) || grabCursor(handle, boxes.selectionBox()?.drawn.rotation ?? 0)

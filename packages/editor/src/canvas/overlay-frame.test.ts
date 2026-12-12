@@ -69,5 +69,23 @@ describe('editorOverlay', () => {
       expect(part('frame-picked')?.dataset).toEqual({ frame: 'one-sq' })
       expect(part('frame-picked')?.children).toEqual([])
     })
+
+    it('hides the picked frame outline and handles while live playback is active', () => {
+      let live = true
+      const { overlay, part } = harness({ selected: false, picked: true, frameHandles: true }, (deps) => ({
+        ...deps,
+        playback: {
+          isLive: () => live,
+          isPlaying: () => live,
+          hoverPreview: () => null,
+          poseFor: () => undefined,
+        },
+      }))
+      overlay.draw()
+      expect(part('frame-picked')).toBeUndefined()
+      live = false
+      overlay.draw()
+      expect(part('frame-picked')?.dataset.frame).toBe('one-sq')
+    })
   })
 })

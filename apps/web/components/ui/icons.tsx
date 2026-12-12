@@ -39,15 +39,19 @@ import {
   Drag,
   DragHandGesture,
   DragSolid,
+  EaseCurveControlPoints,
   EditPencil,
   Exclude,
   Eye,
   EyeClosed,
   EyeSolid,
+  FastArrowLeft,
+  FastArrowRight,
   FillColor,
   FillColorSolid,
   Flash,
   Folder,
+  FolderPlus,
   Frame,
   FrameTool,
   FrameToolSolid,
@@ -60,6 +64,7 @@ import {
   Intersect,
   Italic,
   KeyCommand,
+  Keyframe,
   Link as LinkGlyph,
   List,
   Lock,
@@ -69,12 +74,14 @@ import {
   Mail,
   MediaImage,
   MediaImageList,
+  MediaVideo,
   Menu,
   Message,
   Minus,
   MoreHoriz,
   MultiplePages,
   MultiplePagesEmpty,
+  MusicDoubleNote,
   NavArrowDown,
   NavArrowDownSolid,
   NavArrowLeft,
@@ -88,12 +95,17 @@ import {
   Page,
   Palette,
   PasteClipboard,
+  Pause,
+  PauseSolid,
   Pentagon,
+  Play,
+  PlaySolid,
   Plus,
   Redo,
   RefreshCircle,
   RefreshCircleSolid,
   RefreshDouble,
+  Repeat,
   ScaleFrameEnlarge,
   Search,
   SelectWindow,
@@ -101,7 +113,12 @@ import {
   ShareIos,
   Shuffle,
   SidebarCollapse,
+  SkipNext,
+  SkipPrev,
   Sort,
+  SoundHigh,
+  SoundOff,
+  Sparks,
   Square,
   Star,
   StarSolid,
@@ -123,6 +140,8 @@ import {
   WarningCircleSolid,
   WarningTriangle,
   Xmark,
+  ZoomIn,
+  ZoomOut,
 } from 'iconoir-react'
 import { type ComponentType, forwardRef, type ReactNode, type SVGProps } from 'react'
 
@@ -312,6 +331,7 @@ export const FlipVerticalIcon = makeSvg(
   </>,
 )
 export const FolderIcon = make(Folder)
+export const FolderPlusIcon = make(FolderPlus)
 export const FrameCornersIcon = make(FrameTool, FrameToolSolid)
 export const GearSixIcon = make(Settings)
 export const GlobeIcon = make(Globe)
@@ -380,3 +400,27 @@ export const WarningTriangleIcon = make(WarningTriangle)
 export const MoonIcon = make(HalfMoon)
 export const SunIcon = make(SunLight)
 export const XIcon = make(Xmark)
+export const PlayIcon = make(Play, PlaySolid)
+export const PauseIcon = make(Pause, PauseSolid)
+export const SkipPrevIcon = make(SkipPrev)
+export const SkipNextIcon = make(SkipNext)
+export const StepBackIcon = make(FastArrowLeft)
+export const StepForwardIcon = make(FastArrowRight)
+export const RepeatIcon = make(Repeat)
+export const SparksIcon = make(Sparks)
+export const KeyframeIcon = make(Keyframe)
+export const TimelineIcon = makeSvg(
+  <>
+    <path d="M3.5 5.5h17" />
+    <path d="M11 3.5v4" />
+    <rect x="3.5" y="9.5" width="11.5" height="3.5" rx="1.25" />
+    <rect x="9" y="15.5" width="11.5" height="3.5" rx="1.25" />
+  </>,
+)
+export const EaseCurveIcon = make(EaseCurveControlPoints)
+export const MediaVideoIcon = make(MediaVideo)
+export const MusicNoteIcon = make(MusicDoubleNote)
+export const SoundHighIcon = make(SoundHigh)
+export const SoundOffIcon = make(SoundOff)
+export const ZoomInIcon = make(ZoomIn)
+export const ZoomOutIcon = make(ZoomOut)

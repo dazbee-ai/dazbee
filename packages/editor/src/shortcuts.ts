@@ -23,6 +23,7 @@ export const SHORTCUT_GROUPS = [
   'linked',
   'align',
   'move',
+  'motion',
   'view',
 ] as const
 export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number]
@@ -86,6 +87,7 @@ export const SHORTCUTS = [
   { action: 'selectLinkedCopies', keys: ['Mod+Alt+A'], group: 'linked' },
   { action: 'styleToLinked', keys: ['Mod+Alt+Shift+C'], group: 'linked', step: 'style' },
   { action: 'textToLinked', keys: ['Mod+Alt+Shift+T'], group: 'linked', step: 'editText' },
+  { action: 'motionToLinked', keys: ['Mod+Alt+Shift+M'], group: 'linked', step: 'copyMotion' },
   { action: 'lockLinked', keys: ['Mod+Alt+Shift+L'], group: 'linked', step: 'lock' },
   { action: 'hideLinked', keys: ['Mod+Alt+Shift+H'], group: 'linked', step: 'hide' },
   { action: 'layerToLinked', keys: [], group: 'linked', step: 'copyToFrames' },
@@ -106,6 +108,11 @@ export const SHORTCUTS = [
   { action: 'nudgeRightFar', keys: ['Shift+ArrowRight'], kept: ['Alt+Shift+ArrowRight'], group: 'move', step: 'move' },
   { action: 'nudgeUpFar', keys: ['Shift+ArrowUp'], kept: ['Alt+Shift+ArrowUp'], group: 'move', step: 'move' },
   { action: 'nudgeDownFar', keys: ['Shift+ArrowDown'], kept: ['Alt+Shift+ArrowDown'], group: 'move', step: 'move' },
+  { action: 'playPause', keys: ['Shift+Space'], group: 'motion' },
+  { action: 'toggleTimeline', keys: ['Alt+T'], group: 'motion' },
+  { action: 'stepFrameBack', keys: ['Comma'], group: 'motion' },
+  { action: 'stepFrameForward', keys: ['Period'], group: 'motion' },
+  { action: 'jumpTimelineStart', keys: ['Home'], group: 'motion' },
   { action: 'zoomIn', keys: ['Mod+Equal', 'Mod+Shift+Equal', 'Mod+NumpadAdd'], group: 'view' },
   { action: 'zoomOut', keys: ['Mod+Minus', 'Mod+NumpadSubtract'], group: 'view' },
   { action: 'zoomToFit', keys: ['Shift+Digit1'], group: 'view' },

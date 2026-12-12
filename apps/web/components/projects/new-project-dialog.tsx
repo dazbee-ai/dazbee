@@ -1,13 +1,13 @@
 'use client'
 
-// The New project dialog (`mocks/03-projects` projects-new): Name, Brief ("You can change it later")
-// and optional Reference pictures, uploaded into the brand's assets as they are added, then Cancel
-// and Create project. It has no shadow; the page behind fades instead. It rises in and sinks out
-// with the motion tokens, closes on Esc and a press outside, and opens the new project once made.
+// The New project dialog (`mocks/03-projects` projects-new): Name and Brief ("You can change it
+// later"), then Cancel and Create project. It has no shadow; the page behind fades instead. It
+// rises in and sinks out with the motion tokens, closes on Esc and a press outside, and opens the
+// new project once made.
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
 
-import { MAX_PROJECT_ATTACHMENTS, MAX_PROJECT_BRIEF, ProjectSummary } from '@dazbee/schema'
+import { MAX_PROJECT_BRIEF, ProjectSummary } from '@dazbee/schema'
 
 import { Button } from '@/components/ui/button.tsx'
 import { Field, FieldArea } from '@/components/ui/field.tsx'
@@ -16,10 +16,6 @@ import { DIALOG_BACKDROP, SECTION_TITLE } from '@/components/ui/looks.ts'
 import { brandPath, projectPath, readJson } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
-import { sendAsset } from '@/lib/upload-asset.ts'
-
-import { uploadEach } from './project-flows.ts'
-import { AddPicture, ReferencePicture } from './reference-pictures.tsx'
 
 export function NewProjectDialog({
   open,
@@ -46,8 +42,6 @@ export function NewProjectDialog({
 
   const [name, setName] = useState('')
   const [brief, setBrief] = useState('')
-  const [refIds, setRefIds] = useState<string[]>([])
-  const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Kept on the page after `open` turns false until its fade ends.
@@ -56,7 +50,6 @@ export function NewProjectDialog({
     setShown(true)
     setError(null)
   }
-  const busy = saving || uploading
 
   useEffect(() => {
     if (!open) return
@@ -74,19 +67,6 @@ export function NewProjectDialog({
   if (!shown) return null
   const state = open ? 'open' : 'closed'
 
-  const handleFiles = async (files: File[]) => {
-    setError(null)
-    setUploading(true)
-    const { failed } = await uploadEach(
-      files,
-      MAX_PROJECT_ATTACHMENTS - refIds.length,
-      (file) => sendAsset(workspaceId, brandId, file, () => {}),
-      (id) => setRefIds((prev) => [...prev, id]),
-    )
-    if (failed) setError(d.uploadFailed)
-    setUploading(false)
-  }
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     const trimmed = name.trim()
@@ -101,12 +81,11 @@ export function NewProjectDialog({
       const response = await fetch(brandPath(workspaceId, brandId, 'projects', 'data'), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: trimmed, brief: brief.trim(), attachmentAssetIds: refIds }),
+        body: JSON.stringify({ name: trimmed, brief: brief.trim() }),
       })
       const created = ProjectSummary.parse(await readJson(response))
       setName('')
       setBrief('')
-      setRefIds([])
       onCreated?.(created)
       onClose()
       if (!stay) router.push(projectPath(workspaceId, brandId, created.id))
@@ -189,34 +168,6 @@ export function NewProjectDialog({
             />
           </label>
 
-          <div className="flex flex-col gap-2">
-            <span className="flex items-baseline justify-between gap-2 text-ctl-sm font-semibold">
-              {d.refsLabel}
-              <span className="text-label font-normal text-muted">{d.refsOptional}</span>
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {refIds.map((assetId) => (
-                <ReferencePicture
-                  key={assetId}
-                  workspaceId={workspaceId}
-                  brandId={brandId}
-                  assetId={assetId}
-                  removeLabel={d.removePicture}
-                  onRemove={() => setRefIds((prev) => prev.filter((id) => id !== assetId))}
-                  className="size-18"
-                />
-              ))}
-              {refIds.length < MAX_PROJECT_ATTACHMENTS && (
-                <AddPicture
-                  label={uploading ? d.uploading : d.add}
-                  disabled={busy}
-                  onFiles={(files) => void handleFiles(files)}
-                  className="size-18 text-micro"
-                />
-              )}
-            </div>
-          </div>
-
           {error && (
             <p role="alert" className="text-ctl-sm text-danger">
               {error}
@@ -227,7 +178,7 @@ export function NewProjectDialog({
             <Button variant="secondary" size="lg" onClick={onClose} disabled={saving} className="text-ctl-sm">
               {d.cancel}
             </Button>
-            <Button type="submit" variant="primary" size="lg" disabled={busy} data-testid="new-project-submit">
+            <Button type="submit" variant="primary" size="lg" disabled={saving} data-testid="new-project-submit">
               {saving ? d.creating : d.create}
             </Button>
           </div>

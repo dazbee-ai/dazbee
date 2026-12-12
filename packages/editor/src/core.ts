@@ -5,6 +5,7 @@
 import { derivedValues, frameIdOf, openSession, type Session } from '@dazbee/doc'
 import {
   type Design,
+  isFrameAnimated,
   type Point,
   type SafeZoneChoice,
   sectionBox,
@@ -16,6 +17,7 @@ import {
 import { toggled } from './across-frames.ts'
 import { editorActionReady } from './action-ready.ts'
 import { editorActions } from './actions.ts'
+import { editorPlayback } from './animation/playback.ts'
 import { editorBrandKit } from './brand-kit.ts'
 import { connectorAt as connectorUnder, connectorsShown } from './canvas/connectors.ts'
 import { frameIn } from './canvas/frames.ts'
@@ -37,6 +39,7 @@ import { editorDrawing } from './gestures/drawing/drawing.ts'
 import { editorGuideDrag } from './gestures/guides/guide-drag.ts'
 import { editorHold } from './gestures/hold.ts'
 import type { PointerInput } from './gestures/inputs.ts'
+import { editorMotionPathDrag } from './gestures/motion-path/motion-path-drag.ts'
 import { editorPen } from './gestures/pen/pen.ts'
 import { editorPointer } from './gestures/pointer.ts'
 import { editorAutoLayoutDrag } from './gestures/select/auto-layout-drag.ts'
@@ -111,6 +114,7 @@ export function buildCore({
   copyMaker,
   sampler,
   hiddenShowable = true,
+  videoFrames,
 }: CoreStart) {
   const status = options.onStatus ?? (() => {})
   /** Told when the text being edited, or its selected range, changes. */
@@ -142,6 +146,7 @@ export function buildCore({
     motion,
   })
   const { frameOf, camera, design: drawn, frames } = view
+  const playback = editorPlayback({ view, motion, signal })
   const resources = editorResources({
     ck,
     cache,
@@ -174,6 +179,8 @@ export function buildCore({
     live: session.design,
     previewed: () => ({ design: view.previewed(), frames: view.previewedFrames() }),
     hiddenShown: view.hiddenShown,
+    poseFor: playback.poseFor,
+    ...(videoFrames ? { videoFrames } : {}),
   })
   const tools = editorTools({
     finish: finishPath,
@@ -442,6 +449,7 @@ export function buildCore({
     textStyles,
     place,
     pngCopy,
+    playback,
     hiddenToggles: hiddenShownToggles,
   })
   const guideDrag = editorGuideDrag({
@@ -455,6 +463,15 @@ export function buildCore({
     transformDrag,
     frameResize,
     onMac,
+    shownChanged,
+  })
+  const motionPathDrag = editorMotionPathDrag({
+    session,
+    view,
+    selection,
+    playback,
+    boxes,
+    hold: hold.hold,
     shownChanged,
   })
   const leftOut = editorLeftOut({ session, listening: notices.heard, notify: notices.emit })
@@ -499,6 +516,20 @@ export function buildCore({
     frameResize,
     sectionMove,
     guideDrag,
+    motionPathDrag,
+    onSpaceTap: () => {
+      const activeId = playback.activeFrameId()
+      const animated = activeId !== null && isFrameAnimated(session.design(), activeId)
+      if (playback.timelineOpen() || animated || playback.isPlaying()) playback.togglePlay()
+    },
+    onLayerEditStart: () => {
+      if (playback.isLive() || playback.hoverPreview()) playback.returnToEdit()
+    },
+    onEscapeLive: () => {
+      if (!playback.isLive() && !playback.hoverPreview()) return false
+      playback.returnToEdit()
+      return true
+    },
     selectPress,
     colourPick,
     renameFrame: (frameId: string) => pickFrame(frameId, true),
@@ -601,6 +632,27 @@ export function buildCore({
     return step ? session.gesture(step, () => performAction(action)) : performAction(action)
   }
   function performAction(action: StageAction) {
+    if (action === 'playPause') {
+      playback.togglePlay()
+      return true
+    }
+    if (action === 'toggleTimeline') {
+      playback.toggleTimeline()
+      return true
+    }
+    if (action === 'stepFrameBack') {
+      playback.stepFrame(-1)
+      return true
+    }
+    if (action === 'stepFrameForward') {
+      playback.stepFrame(1)
+      return true
+    }
+    if (action === 'jumpTimelineStart') {
+      playback.jumpStart()
+      return true
+    }
+    if (action === 'delete' && motionPathDrag.deleteWaypoint()) return true
     if (isLinkedAction(action)) return linked.perform(action)
     if (isStyleToggle(action)) return textStyles.perform(action)
     const same = sameByOf(action)
@@ -668,6 +720,7 @@ export function buildCore({
    */
   function showPage(pageId: string) {
     pen.finish()
+    playback.stop()
     view.showPage(pageId)
     selection.dropOffPage()
     const editing = typing.editing()
@@ -819,9 +872,29 @@ export function buildCore({
     tools.destroy()
     scenes.destroy()
     resources.destroy()
+    playback.destroy()
     session.destroy()
     view.destroy()
   }
+  // Keep timeline active frame aligned when user picks a frame or selects a layer in another frame.
+  signal.addEventListener(
+    'abort',
+    selection.onSelection(() => {
+      playback.stopHoverPreview()
+      const frameId = firstFrameOf(selection.current())
+      if (frameId && frameId !== playback.activeFrameId()) playback.setActiveFrame(frameId)
+    }),
+  )
+  signal.addEventListener(
+    'abort',
+    selection.onFramePick((frameId) => {
+      if (frameId && frameId !== playback.activeFrameId()) playback.setActiveFrame(frameId)
+    }),
+  )
+  signal.addEventListener(
+    'abort',
+    playback.onChange(() => shownChanged()),
+  )
   // A change to the design asks for a redraw until the signal aborts, which lets it go first.
   signal.addEventListener(
     'abort',
@@ -979,6 +1052,7 @@ export function buildCore({
     fillWithImage: (id: string, asset: PlacedAsset) => place.fillWithImage(id, asset),
     pageThumbnail: thumbnails.page,
     layerThumbnail: thumbnails.layer,
+    playback,
   })
   const routePointer = viewOnly.guard(pointer.route, { handled: true, hold: false })
   const core: EditorCore = {
@@ -1044,6 +1118,7 @@ export function buildCore({
     sync: { recompute: derivedValues(fit), onFontsSettled: resources.onSettle },
     modules: {
       view,
+      playback,
       resources,
       scenes,
       selection,
@@ -1061,6 +1136,7 @@ export function buildCore({
       brandKit,
       colourPick,
       guideDrag,
+      motionPathDrag,
       selectPress,
       pointer,
       redrawing,

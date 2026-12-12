@@ -1,17 +1,16 @@
 'use client'
 
-// The frame stepper, the row at the top of the layers panel: ‹, the shown frame's name and size,
-// and ›. The arrows step through the page's frames by order, wrapping round, changing only the
-// frame whose layers the panel lists; with one frame on the page they don't show, their room kept
-// so the name stays where it is. A click on the name picks the frame and a double click renames it
-// in place; a layer of the frame dropped on the row goes to the frame's top.
+// The frame stepper, the compact single-line row at the top of the layers panel: ‹, the shown
+// frame's name, and ›. The arrows step through the page's frames by order, wrapping round, changing
+// only the frame whose layers the panel lists; with one frame on the page they don't show, their
+// room kept so the name stays where it is. A click on the name picks the frame and a double click
+// renames it in place; a layer of the frame dropped on the row goes to the frame's top.
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
 
 import type { Frame } from '@dazbee/schema'
 
-import { SizeText } from '@/components/editor/size-text.tsx'
 import { CaretLeftIcon, CaretRightIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING, LIT_ROW } from '@/components/ui/looks.ts'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { RenameField } from '@/components/ui/rename-field.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -21,20 +20,17 @@ import { format } from '@/lib/i18n/index.ts'
 
 import { LAYER_ROW, ROW_INSET } from './tree-row.tsx'
 
-/** An arrow's circle, as drawn; on a touch screen, a 44 px target a finger can hit. */
-const ARROW = 32
+/** An arrow's button size; on a touch screen, a 44 px target a finger can hit. */
+const ARROW = 26
 const ROOMY_ARROW = 44
-/** The arrows' look: a quiet icon that lights under the pointer and presses in. */
-const ARROW_LOOK = `grid shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] ${LIT_ROW} ${FOCUS_RING}`
-/** Picked frame look: tonal accent fill without an outline or weight shift. */
-const FRAME_PICKED = 'bg-accent-soft text-text lit'
+/** The arrows' look: a quiet icon that brightens under the pointer without a box fill. */
+const ARROW_LOOK = `grid shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] hover:text-text active:scale-95 ${FOCUS_RING}`
 
 /** The frame stepper. `onStep` shows the frame before (-1) or after (1) the shown one. */
 export function FrameStepper({
   frameId,
   frame,
   steps,
-  place,
   picked,
   renaming,
   dropInto,
@@ -53,8 +49,6 @@ export function FrameStepper({
   frame: Frame
   /** The page has another frame to step to: the arrows show. */
   steps: boolean
-  /** Where the frame is among the page's frames: the nth of how many. */
-  place: { n: number; total: number }
   picked: boolean
   renaming: boolean
   /** A layer dragged over the row would go to the frame's top. */
@@ -93,14 +87,14 @@ export function FrameStepper({
         event.stopPropagation()
       }}
       className={cn(
-        'mb-2 flex shrink-0 items-center gap-1',
+        'mb-1 flex shrink-0 items-center gap-1',
         '[@media(hover:none)]:gap-2',
         dropInto && 'rounded-[0.5rem] ring-2 ring-accent ring-inset',
       )}
-      style={{ height: Math.max(44, pitch), paddingInline: ROW_INSET }}
+      style={{ height: Math.max(30, pitch), paddingInline: ROW_INSET }}
     >
       <StepArrow shown={steps} label={t.editor.layersPanel.previousFrame} size={arrow} onClick={() => onStep(-1)}>
-        <CaretLeftIcon size={13} weight="bold" aria-hidden className="rtl:-scale-x-100" />
+        <CaretLeftIcon size={12} weight="bold" aria-hidden className="rtl:-scale-x-100" />
       </StepArrow>
       {renaming ? (
         <RenameField
@@ -122,27 +116,20 @@ export function FrameStepper({
           onDoubleClick={onRename}
           onKeyDown={onNameKey}
           className={cn(
-            'flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[0.5rem] px-2 transition-colors duration-[var(--chrome-fast)]',
+            'flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[0.5rem] px-1.5 transition-colors duration-[var(--chrome-fast)]',
             FOCUS_RING,
-            picked ? FRAME_PICKED : LIT_ROW,
+            picked ? 'text-accent-text' : 'text-muted hover:text-text',
           )}
-          style={{ height: Math.max(40, arrow) }}
+          style={{ height: Math.max(28, arrow) }}
         >
           {/* Its own direction, so a name in another script is cut at its end. */}
-          <span className="flex min-w-0 flex-col items-center leading-[1.2]">
-            <span dir="auto" className="max-w-full truncate text-[0.8125rem] font-medium">
-              {frame.name}
-            </span>
-            <span className="flex max-w-full items-center gap-1 overflow-hidden font-mono text-[0.625rem] font-normal whitespace-nowrap text-muted">
-              <SizeText size={frame} short />
-              <span aria-hidden>·</span>
-              <span className="shrink-0 whitespace-nowrap">{format(t.editor.layersPanel.place, place)}</span>
-            </span>
+          <span dir="auto" className="max-w-full truncate text-[0.8125rem] leading-none font-medium">
+            {frame.name}
           </span>
         </button>
       )}
       <StepArrow shown={steps} label={t.editor.layersPanel.nextFrame} size={arrow} onClick={() => onStep(1)}>
-        <CaretRightIcon size={13} weight="bold" aria-hidden className="rtl:-scale-x-100" />
+        <CaretRightIcon size={12} weight="bold" aria-hidden className="rtl:-scale-x-100" />
       </StepArrow>
     </div>
   )

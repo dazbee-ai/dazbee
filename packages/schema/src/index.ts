@@ -4,7 +4,9 @@ export * from './ai.ts'
 export * from './ai-flow.ts'
 export * from './ai-api.ts'
 export * from './ai-admin.ts'
+export * from './animation.ts'
 export * from './api.ts'
+export * from './asset-folders.ts'
 export * from './board.ts'
 export * from './board-place.ts'
 export * from './board-sync.ts'
@@ -20,6 +22,7 @@ export {
   checkPages,
   checkStructure,
   Design,
+  designAssetIds,
   type DesignInput,
   type Fail,
   DesignMeta,
@@ -29,7 +32,10 @@ export {
   Guide,
   hasGuides,
   imageAssetIds,
+  isFrameAnimated,
   MAX_GUIDES,
+  type MediaAssetIds,
+  mediaAssetIds,
   Page,
   parseDesign,
   type ParseResult,
@@ -53,6 +59,8 @@ export * from './export.ts'
 export * from './figma-import.ts'
 export * from './font-uses.ts'
 export * from './image-header.ts'
+export * from './media-header.ts'
+export * from './media-types.ts'
 export { deepFreeze, isRecord } from './json.ts'
 export * from './layers.ts'
 export * from './matching.ts'

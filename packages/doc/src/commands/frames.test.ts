@@ -6,7 +6,6 @@ import { childrenOf, readDesign } from '../index.ts'
 import { badge, openTestSession, testDesign } from '../test-design.ts'
 import { openTestStore } from '../test-store.ts'
 
-const white = [{ type: 'solid' as const, color: '#FFFFFFFF' }]
 const group = { type: 'group', name: 'G', props: { x: 10, y: 0, width: 100, height: 40 } } as const
 
 /** The test design's page with its frames moved to the given places and sizes. */
@@ -20,7 +19,7 @@ const placed = (frames: Record<string, { x: number; y: number; width: number; he
 }
 
 describe('frame.add', () => {
-  it('adds an empty white frame right of the page’s rightmost one, after its last, in one undo step', () => {
+  it('adds an empty transparent frame right of the page’s rightmost one, after its last, in one undo step', () => {
     const store = openTestStore()
     const tab = openTestSession(store)
 
@@ -36,7 +35,7 @@ describe('frame.add', () => {
       height: 250,
       x: 1800,
       y: 0,
-      fills: white,
+      fills: [],
       order: 'a2',
     })
     expect(framesOf(design, 'p1').map(([f]) => f)).toEqual(['sq', 'banner', 'mpu'])

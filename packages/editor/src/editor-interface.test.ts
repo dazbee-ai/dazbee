@@ -21,6 +21,8 @@ describe('Editor', () => {
       | 'screenPoint'
       | 'drawn'
       | 'exportFiles'
+      | 'supportedVideoFormats'
+      | 'media'
       | 'synced'
       | 'keptOnDevice'
       | 'fetchVersion'
@@ -157,6 +159,8 @@ describe('Editor', () => {
       | 'onShown'
       | 'exportPixels'
       | 'exportFiles'
+      | 'supportedVideoFormats'
+      | 'media'
       | 'fontCheck'
       | 'loadedFamilies'
       | 'setFont'
@@ -183,6 +187,7 @@ describe('Editor', () => {
       | 'fillWithImage'
       | 'pageThumbnail'
       | 'layerThumbnail'
+      | 'playback'
       | 'synced'
       | 'keptOnDevice'
       | 'fetchVersion'
@@ -210,6 +215,7 @@ describe('Viewer', () => {
       | 'showFrame'
       | 'screenPoint'
       | 'drawn'
+      | 'media'
       | 'destroy'
     >()
   })

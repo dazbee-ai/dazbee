@@ -6,9 +6,9 @@
 import * as Popover from '@radix-ui/react-popover'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
-import { AssetInUse, AssetSummary, AssetUse, type UpdateAsset } from '@dazbee/schema'
+import { type AssetFolderTree, AssetInUse, AssetSummary, AssetUse, type UpdateAsset } from '@dazbee/schema'
 
-import { ArrowUpRightIcon, DotsThreeIcon, PlusIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
+import { ArrowUpRightIcon, DotsThreeIcon, FolderIcon, PlusIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
 import { DANGER_SOLID, FOCUS_RING } from '@/components/ui/looks.ts'
 import { brandPath, readJson, RouteError } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -17,6 +17,8 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { canPromoteToBrand } from './asset-context.ts'
+import { moveAssetToTarget } from './asset-folder-api.ts'
+import { flattenedFolderTargets, type FolderDropTarget } from './asset-folders-model.ts'
 
 async function save(workspaceId: string, brandId: string, id: string, update: UpdateAsset): Promise<AssetSummary> {
   const response = await fetch(brandPath(workspaceId, brandId, 'assets', id), {
@@ -45,24 +47,29 @@ export function AssetDetailsPopover({
   asset,
   workspaceId,
   brandId,
+  folderTree,
   openDesignId,
   usedHere = false,
   onSaved,
   onPromoted,
+  onMoved,
   onDeleted,
   onOpenChange,
 }: {
   asset: AssetSummary
   workspaceId: string
   brandId: string
+  folderTree?: AssetFolderTree | undefined
   openDesignId?: string | undefined
   usedHere?: boolean
   onSaved: (asset: AssetSummary) => void
-  onPromoted?: (asset: AssetSummary) => void
+  onPromoted?: ((asset: AssetSummary) => void) | undefined
+  onMoved?: ((asset: AssetSummary, target: FolderDropTarget) => void) | undefined
   onDeleted: () => void
-  onOpenChange?: (open: boolean) => void
+  onOpenChange?: ((open: boolean) => void) | undefined
 }) {
   const t = useMessages().editor.assetLibrary
+  const f = t.folders
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(asset.name)
   const [tags, setTags] = useState(asset.tags)
@@ -71,6 +78,7 @@ export function AssetDetailsPopover({
   const [places, setPlaces] = useState<string[] | null>(null)
   const [blockedUses, setBlockedUses] = useState<string[] | null>(null)
   const [askingDelete, setAskingDelete] = useState(false)
+  const [pickingMove, setPickingMove] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const tagInput = useRef<HTMLInputElement>(null)
@@ -80,6 +88,7 @@ export function AssetDetailsPopover({
     onOpenChange?.(next)
     if (!next) {
       setAskingDelete(false)
+      setPickingMove(false)
       setBlockedUses(null)
       setError(null)
       setAddingTag(false)
@@ -170,6 +179,27 @@ export function AssetDetailsPopover({
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setBusy(false))
+  }
+
+  const moveTo = (target: FolderDropTarget) => {
+    setBusy(true)
+    setError(null)
+    moveAssetToTarget(workspaceId, brandId, asset.id, target)
+      .then((moved) => {
+        onSaved(moved)
+        onMoved?.(moved, target)
+        handleOpenChange(false)
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false))
+  }
+
+  const moveTargets = folderTree ? flattenedFolderTargets(folderTree, { root: f.brandRoot }) : []
+  const isCurrentTarget = (target: FolderDropTarget) => {
+    if (target.kind === 'brand-root')
+      return !asset.projectId && !asset.designId && !asset.boardId && !asset.folderId
+    if (target.kind === 'project-root') return asset.projectId === target.projectId && !asset.folderId
+    return asset.folderId === target.folderId
   }
 
   const askDelete = () => {
@@ -336,9 +366,63 @@ export function AssetDetailsPopover({
                 {t.delete}
               </button>
             </div>
+          ) : pickingMove ? (
+            <div className="flex flex-col gap-1.5 border-t border-line pt-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-micro font-medium text-muted">{f.moveTo}</span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setPickingMove(false)}
+                  className="cursor-pointer rounded px-1.5 py-0.5 text-micro text-muted hover:bg-hover hover:text-text"
+                >
+                  {f.cancel}
+                </button>
+              </div>
+              <ul className="max-h-44 overflow-y-auto">
+                {moveTargets.map((entry) => {
+                  const current = isCurrentTarget(entry.target)
+                  return (
+                    <li key={entry.key}>
+                      <button
+                        type="button"
+                        disabled={busy || current}
+                        onClick={() => moveTo(entry.target)}
+                        style={{ paddingInlineStart: `${0.375 + entry.depth * 0.75}rem` }}
+                        className={cn(
+                          'flex h-7.5 w-full cursor-pointer items-center gap-1.5 rounded-lg pe-2 text-start text-caption hover:bg-hover disabled:pointer-events-none disabled:opacity-45',
+                          FOCUS_RING,
+                        )}
+                      >
+                        <FolderIcon
+                          size={13}
+                          aria-hidden
+                          className={cn('shrink-0', entry.isProject ? 'text-accent-text' : 'text-muted')}
+                        />
+                        <span className="truncate">{entry.label}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           ) : (
             <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-              {promotable ? (
+              {folderTree ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-testid="move-asset-trigger"
+                  onClick={() => setPickingMove(true)}
+                  className={cn(
+                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-surface px-2.5 text-caption font-medium text-text transition-colors hover:bg-hover disabled:opacity-45',
+                    FOCUS_RING,
+                  )}
+                >
+                  <FolderIcon size={13} aria-hidden />
+                  <span>{f.moveTo}</span>
+                </button>
+              ) : promotable ? (
                 <button
                   type="button"
                   disabled={busy}

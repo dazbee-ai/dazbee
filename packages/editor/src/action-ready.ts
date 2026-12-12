@@ -12,6 +12,7 @@ import type { Session } from '@dazbee/doc'
 import { type Design, type Layer, styleOf } from '@dazbee/schema'
 
 import { cropItemOf, type EditorActions, TOOL_ACTIONS } from './actions.ts'
+import type { EditorPlayback } from './animation/playback.ts'
 import type { EditorView } from './canvas/view.ts'
 import { type Remembered, styleKept } from './clipboard.ts'
 import type { EditorPngCopy } from './export/png-copy.ts'
@@ -51,6 +52,8 @@ export interface ActionReadyDeps {
   place: Pick<EditorPlace, 'canCopy' | 'canPasteLayers'>
   /** What Copy as PNG draws. */
   pngCopy: Pick<EditorPngCopy, 'pngToCopy'>
+  /** Timeline playback state, read by motion-transport shortcuts. */
+  playback: Pick<EditorPlayback, 'mode' | 'time' | 'duration'>
   /** Whether the hidden layers shown would turn on or off now (`hiddenToggles`, where they may show). */
   hiddenToggles: () => boolean
 }
@@ -105,6 +108,7 @@ export function editorActionReady({
   textStyles,
   place,
   pngCopy,
+  playback,
   hiddenToggles,
 }: ActionReadyDeps): EditorActionReady {
   function actionReady(action: ShortcutAction): boolean {
@@ -163,6 +167,8 @@ export function editorActionReady({
         return menu.style === 'ready'
       case 'textToLinked':
         return menu.text === 'ready'
+      case 'motionToLinked':
+        return menu.motion === 'ready'
       case 'layerToLinked':
         return menu.layer === 'ready'
       case 'deleteLinked':
@@ -193,7 +199,13 @@ export function editorActionReady({
     if (ends && (pen.drawing() || selection.cropping() || editingPath)) return true
     if (editingPath && action === 'delete') return editingPath.selected.length > 0
     if (action === 'deselect' && tools.tool() !== 'select') return true
-    if (VIEW_ROWS.has(action) || action === 'toggleRulers') return true
+    if (VIEW_ROWS.has(action) || action === 'toggleRulers' || action === 'toggleTimeline') return true
+    if (action === 'playPause') return frames().length > 0
+    if (action === 'stepFrameBack') return frames().length > 0 && (playback.time() > 0 || playback.mode() === 'playing')
+    if (action === 'stepFrameForward')
+      return frames().length > 0 && (playback.time() < playback.duration() || playback.mode() !== 'pausedLive')
+    if (action === 'jumpTimelineStart')
+      return frames().length > 0 && (playback.time() > 0 || playback.mode() !== 'edit')
     if (action === 'toggleHiddenShown') return hiddenToggles()
     // Select all selects in some frame of the shown page, whatever is selected; a page with none has nothing.
     if (action === 'selectAll') return frames().length > 0

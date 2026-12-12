@@ -4,11 +4,12 @@
 // design (D7), kept apart; its scene, which hit tests and outlines read, stays the drawn one. While
 // hidden layers are shown, the stage draws, hits and outlines each frame's shown scene, which holds
 // them faded, kept apart too; `scene`, which thumbnails and the rest read, never holds them.
-import type { CanvasKit, Path, SkPicture } from '@dazbee/canvaskit'
+import type { CanvasKit, Image, Path, SkPicture } from '@dazbee/canvaskit'
 import { childrenOf } from '@dazbee/doc'
 import {
   drawFrame,
   drawLayers,
+  type FramePose,
   layerPictures,
   lru,
   type MeasureText,
@@ -46,6 +47,10 @@ export interface ScenesDeps {
   live?: () => Design
   /** Whether the stage shows the hidden layers (`EditorView.hiddenShown`); never unless told. */
   hiddenShown?: () => boolean
+  /** Evaluated animation pose for `frameId`, if any (undefined on static frames or settled edit state). */
+  poseFor?: (frameId: string, scene: Scene) => FramePose | undefined
+  /** Live decoded video frames for VideoPaint fills, keyed by asset id (Phase B). */
+  videoFrames?: () => ReadonlyMap<string, Image> | undefined
 }
 
 export interface FrameScenes {
@@ -145,9 +150,13 @@ export function frameScenes({
   previewed,
   live = drawn,
   hiddenShown = () => false,
+  poseFor,
+  videoFrames,
 }: ScenesDeps): FrameScenes {
   /** Each frame's scene and picture, by frame id. */
   const frames = new Map<string, FrameCache>()
+  /** Transient per-tick wrapper pictures for animated or video frames, disposed on the next redraw. */
+  const transientPictures: SkPicture[] = []
   /** Each frame's shown scene and picture, with its hidden layers, while they are shown. */
   const withHidden = new Map<string, FrameCache>()
   /** The scene and picture of each frame a preview shows otherwise, from the previewed design. */
@@ -248,13 +257,20 @@ export function frameScenes({
     return pathsMade
   }
   function hit(frame: Frame, p: Point, options?: HitOptions) {
-    return hitTest(shownScene(frame).layers, p, looks, options)
+    const s = shownScene(frame)
+    const pose = poseFor?.(frame.id, s)
+    const activeLayers = pose && pose.size > 0 ? filterActiveLayers(s.layers, pose) : s.layers
+    return hitTest(activeLayers, p, looks, options)
   }
   function under(frame: Frame, p: Point, options?: HitOptions) {
-    return layersAt(shownScene(frame).layers, p, looks, options)
+    const s = shownScene(frame)
+    const pose = poseFor?.(frame.id, s)
+    const activeLayers = pose && pose.size > 0 ? filterActiveLayers(s.layers, pose) : s.layers
+    return layersAt(activeLayers, p, looks, options)
   }
 
   function pictures(all: Frame[], inView: Frame[], screen: Resources) {
+    freeTransientPictures()
     if (screen !== picturesFor) {
       for (const entry of frames.values()) {
         entry.picture?.delete()
@@ -291,8 +307,20 @@ export function frameScenes({
 
     let recorded = 0
     const shown: { frame: Frame; picture: SkPicture }[] = []
+    const liveVideos = videoFrames?.()
     for (const frame of inView) {
       const entry = withPreviews?.frames.has(frame.id) ? previewedEntry(frame, withPreviews.design) : stageEntry(frame)
+      const pose = poseFor?.(frame.id, entry.scene)
+      const hasPose = pose !== undefined && pose.size > 0
+      const hasVideo = liveVideos !== undefined && liveVideos.size > 0 && sceneHasVideo(entry.scene)
+      if (hasPose || hasVideo) {
+        const res = hasVideo ? { ...withParagraphs(screen), videoFrames: liveVideos } : withParagraphs(screen)
+        const pic = record(entry.scene, res, pose)
+        transientPictures.push(pic)
+        recorded++
+        shown.push({ frame, picture: pic })
+        continue
+      }
       if (!entry.picture) {
         entry.picture = record(entry.scene, withParagraphs(screen))
         recorded++
@@ -300,6 +328,10 @@ export function frameScenes({
       shown.push({ frame, picture: entry.picture })
     }
     return { pictures: shown, recorded }
+  }
+  function freeTransientPictures() {
+    for (const pic of transientPictures) pic.delete()
+    transientPictures.length = 0
   }
   function ghost(frame: Frame, ids: readonly string[], screen: Resources) {
     const { scene } = stageEntry(frame)
@@ -398,10 +430,10 @@ export function frameScenes({
     walk(frame.id)
     return deps
   }
-  function record(scene: Scene, with_: Resources) {
+  function record(scene: Scene, with_: Resources, pose?: FramePose) {
     const recorder = new ck.PictureRecorder()
     try {
-      drawFrame(ck, recorder.beginRecording(ck.XYWHRect(0, 0, scene.width, scene.height)), scene, with_)
+      drawFrame(ck, recorder.beginRecording(ck.XYWHRect(0, 0, scene.width, scene.height)), scene, with_, pose)
       return recorder.finishRecordingAsPicture()
     } finally {
       recorder.delete()
@@ -419,6 +451,7 @@ export function frameScenes({
 
   function destroy() {
     stopArriving()
+    freeTransientPictures()
     ghosted?.picture.delete()
     forget()
     bands.clear()
@@ -527,4 +560,30 @@ function followsShape(layer: SceneLayer) {
   if (layer.type === 'graphic' && layer.props.shape.kind !== 'rect') return layer.props.shape.kind !== 'line'
   const radii = cornerRadiiOf(layer)
   return radii !== undefined && (typeof radii === 'number' ? radii > 0 : radii.some((r) => r > 0))
+}
+
+/** Excludes layers hidden by their active visibility span (`pose.visible === false`) from hit testing. */
+function filterActiveLayers(layers: readonly SceneLayer[], pose: FramePose): SceneLayer[] {
+  const out: SceneLayer[] = []
+  for (const layer of layers) {
+    if (pose.get(layer.id)?.visible === false) continue
+    if (layer.children.length > 0) {
+      const children = filterActiveLayers(layer.children, pose)
+      out.push(children.length === layer.children.length ? layer : ({ ...layer, children } as SceneLayer))
+    } else {
+      out.push(layer)
+    }
+  }
+  return out
+}
+
+function sceneHasVideo(scene: Scene): boolean {
+  if (scene.fills.some((f) => f.type === 'video' && f.visible !== false)) return true
+  const walk = (list: readonly SceneLayer[]): boolean =>
+    list.some(
+      (l) =>
+        ('fills' in l.props && l.props.fills.some((f) => f.type === 'video' && f.visible !== false)) ||
+        walk(l.children),
+    )
+  return walk(scene.layers)
 }

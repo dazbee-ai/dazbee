@@ -9,6 +9,7 @@ import type { Design, DesignInput } from '@dazbee/schema'
 
 import { openSession, type Session } from '../session.ts'
 import { type DesignStore, readDesign } from '../store.ts'
+import { animatedDesign } from '../test-animation-inputs.ts'
 import { type Case, casesOf, COMMAND_INPUTS, sweepWorld, type World } from '../test-commands.ts'
 import { kindsDesign, linkedDesign, sectionedDesign, testDesign } from '../test-design.ts'
 import { brokenDocument, brokenInvariants, tiedIndexes } from '../test-invariants.ts'
@@ -29,6 +30,7 @@ const DESIGNS: Record<string, () => DesignInput> = {
   'linked frames': testDesign,
   'two pages': linkedDesign,
   'sections and connectors': sectionedDesign,
+  'animated frame': animatedDesign,
 }
 
 /** The most problems one command's test lists; the rest are counted. */
@@ -133,6 +135,17 @@ describe('every command', () => {
       'frame.update',
       'frame.showPicture',
       'frame.resize',
+      'frame.setTimeline',
+      'node.setMotion',
+      'node.upsertClip',
+      'node.deleteClip',
+      'node.reorderClips',
+      'node.setTrim',
+      'node.copyMotionToLinked',
+      'frame.copyTimelineToLinked',
+      'frame.applyChoreography',
+      'frame.upsertAudioClip',
+      'frame.deleteAudioClip',
     ])
   })
 

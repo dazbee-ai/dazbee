@@ -2,6 +2,7 @@ import type { Canvas, CanvasKit } from '@dazbee/canvaskit'
 import { EMOJI_FAMILY, scriptFamilies } from '@dazbee/fonts'
 import { type Paint, type Rect, shownGradient, shownImage, type TextProps, withRunStyle } from '@dazbee/schema'
 
+import type { FramePose } from '../animation/pose.ts'
 import type { Resources } from '../resources.ts'
 import type { Scene, SceneLayer } from '../scene.ts'
 import { drawLayers, drawScene } from './draw.ts'
@@ -32,11 +33,13 @@ export function drawVectorFrame(
   resources: Resources,
   target: VectorTarget,
   scale = 1,
+  pose?: FramePose,
 ) {
   const raster: Resources = {
     fonts: resources.fonts,
     fallbackFamilies: resources.fallbackFamilies,
     images: resources.images,
+    ...(resources.videoFrames ? { videoFrames: resources.videoFrames } : {}),
     ...(resources.imageSizes ? { imageSizes: resources.imageSizes } : {}),
     ...(resources.familyFeatures ? { familyFeatures: resources.familyFeatures } : {}),
     ...(resources.familySuperSubs ? { familySuperSubs: resources.familySuperSubs } : {}),
@@ -46,6 +49,13 @@ export function drawVectorFrame(
   const frame = { x: 0, y: 0, width: scene.width, height: scene.height }
   canvas.save()
   canvas.clipRect(ck.XYWHRect(0, 0, scene.width, scene.height), ck.ClipOp.Intersect, true)
+
+  if (pose && pose.size > 0) {
+    // When an animation pose is active for a timestamped snapshot, draw through the posed CPU pipeline.
+    drawImage(ck, canvas, frame, scale, (into) => drawScene(ck, into, scene, raster, pose))
+    canvas.restore()
+    return
+  }
 
   if (target === 'svg' && scene.fills.some((fill) => !svgPaint(fill))) {
     drawImage(ck, canvas, frame, scale, (into) => drawScene(ck, into, { ...scene, layers: [] }, raster))

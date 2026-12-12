@@ -10,6 +10,7 @@ import { type BrandSummary, INVITE_ROLES, type InviteRole } from '@dazbee/schema
 import { invite, type InviteAnswer } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
 import { CheckIcon, MailIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
+import { StudioArt, studioInk } from '@/components/ui/studio-art.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -61,9 +62,9 @@ export function InviteForm({
         data-testid="invite-form"
         className="flex flex-col gap-3"
       >
-        <h2 id="invite-title" className="text-[1.0625rem] font-semibold tracking-[-0.015em] text-text">
+        <h3 id="invite-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
           {w.title}
-        </h2>
+        </h3>
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative min-w-0 flex-1 basis-60">
             <MailIcon
@@ -83,7 +84,7 @@ export function InviteForm({
               autoComplete="off"
               aria-invalid={emailRefused || undefined}
               aria-describedby={shown && (emailRefused || !('error' in shown)) ? 'invite-answer' : undefined}
-              className="h-11 w-full rounded-full border border-line bg-bg ps-10 pe-4 text-[0.875rem] text-text outline-none hover:border-line-strong focus:border-[1.5px] focus:border-accent"
+              className="h-11 w-full rounded-full border border-line bg-bg ps-10 pe-4 text-body text-text outline-none hover:border-line-strong focus:border-[1.5px] focus:border-accent"
             />
           </div>
           <input type="hidden" name="role" value={role} />
@@ -98,7 +99,7 @@ export function InviteForm({
               <Radio
                 key={each}
                 value={each}
-                className="grid h-9 cursor-pointer place-items-center rounded-full px-3.5 text-[0.8125rem] font-medium text-muted transition-colors hover:text-text aria-checked:bg-accent-soft aria-checked:font-semibold aria-checked:text-accent-text"
+                className="grid h-9 cursor-pointer place-items-center rounded-full px-3.5 text-small font-medium text-muted transition-colors hover:text-text aria-checked:bg-accent-soft aria-checked:font-semibold aria-checked:text-accent-text"
               >
                 {t.roles[each]}
               </Radio>
@@ -107,12 +108,12 @@ export function InviteForm({
           <button
             type="submit"
             disabled={sending || !loaded}
-            className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-[0.875rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-body font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {sending ? w.sending : w.send}
           </button>
         </div>
-        <p className="text-[0.8125rem] text-muted">{w.roleHints[role]}</p>
+        <p className="text-small text-muted">{w.roleHints[role]}</p>
         {canLimit(role) && (
           <>
             <input type="hidden" name="brands" value={pick.all ? 'all' : 'chosen'} />
@@ -153,10 +154,10 @@ export function AloneInviteCard({ workspaceId, viewerInitials }: { workspaceId: 
     >
       <AloneIllustration initials={viewerInitials} />
       <div className="min-w-0 flex-1">
-        <h2 id="alone-invite-title" className="text-[1.25rem] font-semibold tracking-[-0.02em] text-text">
+        <h3 id="alone-invite-title" className="text-heading font-semibold tracking-[-0.02em] text-text">
           {t.alone.title}
-        </h2>
-        <p className="mt-1 text-[0.875rem] text-muted">{t.alone.subtitle}</p>
+        </h3>
+        <p className="mt-1 text-body text-muted">{t.alone.subtitle}</p>
         <form
           method="post"
           onSubmit={(event) => {
@@ -186,13 +187,13 @@ export function AloneInviteCard({ workspaceId, viewerInitials }: { workspaceId: 
                 aria-label={w.email}
                 placeholder={w.emailPlaceholder}
                 autoComplete="off"
-                className="h-11 w-full rounded-full border-[1.5px] border-accent bg-bg ps-10 pe-4 text-[0.875rem] text-text outline-none"
+                className="h-11 w-full rounded-full border-[1.5px] border-accent bg-bg ps-10 pe-4 text-body text-text outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={sending || !loaded}
-              className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-[0.875rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="studio-btn inline-flex h-11 shrink-0 cursor-pointer items-center rounded-full bg-accent-solid px-5.5 text-body font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {sending ? w.sending : w.send}
             </button>
@@ -205,74 +206,22 @@ export function AloneInviteCard({ workspaceId, viewerInitials }: { workspaceId: 
 }
 
 function AloneIllustration({ initials }: { initials: string }) {
+  const { paper, peach, lilac, mint, blue } = studioInk
   return (
-    <svg width="240" height="150" viewBox="0 0 240 150" aria-hidden="true" className="block shrink-0 overflow-visible">
-      <rect x="14" y="15" width="211" height="126" rx="30" style={{ fill: 'var(--surface)' }} />
-      <circle cx="206" cy="30" r="14" style={{ fill: 'var(--accent)' }} />
-      <rect x="193" y="16" width="27" height="27" fill="none" strokeWidth="1.2" style={{ stroke: 'var(--accent)' }} />
-      <rect
-        x="189.5"
-        y="12.5"
-        width="7"
-        height="7"
-        strokeWidth="1.4"
-        style={{ fill: 'var(--bg)', stroke: 'var(--accent)' }}
-      />
-      <rect
-        x="216.5"
-        y="12.5"
-        width="7"
-        height="7"
-        strokeWidth="1.4"
-        style={{ fill: 'var(--bg)', stroke: 'var(--accent)' }}
-      />
-      <rect
-        x="189.5"
-        y="39.5"
-        width="7"
-        height="7"
-        strokeWidth="1.4"
-        style={{ fill: 'var(--bg)', stroke: 'var(--accent)' }}
-      />
-      <rect
-        x="216.5"
-        y="39.5"
-        width="7"
-        height="7"
-        strokeWidth="1.4"
-        style={{ fill: 'var(--bg)', stroke: 'var(--accent)' }}
-      />
-      <rect
-        x="7"
-        y="87"
-        width="33"
-        height="33"
-        rx="8"
-        transform="rotate(-10 24 103)"
-        style={{ fill: 'var(--highlight-cell)' }}
-      />
-      <path d="M202 135 l18 -30 l18 30Z" style={{ fill: 'var(--line-strong)', opacity: 0.7 }} />
-      <rect x="29" y="21" width="38" height="8" rx="4" style={{ fill: 'var(--line-strong)', opacity: 0.8 }} />
-      <circle cx="64" cy="75" r="26" strokeWidth="4" style={{ fill: 'var(--accent)', stroke: 'var(--card)' }} />
-      <text x="64" y="81" textAnchor="middle" style={{ fill: 'var(--on-accent)', fontWeight: 600, fontSize: 15 }}>
-        {initials}
-      </text>
-      <circle cx="108" cy="75" r="26" strokeWidth="4" style={{ fill: 'var(--text)', stroke: 'var(--card)' }} />
-      <path d="M108 69 v12 M102 75 h12" strokeWidth="2.2" strokeLinecap="round" style={{ stroke: 'var(--bg)' }} />
-      <circle
-        cx="152"
-        cy="75"
-        r="26"
-        strokeWidth="1.6"
-        strokeDasharray="5 4"
-        style={{ fill: 'var(--card)', stroke: 'var(--accent)' }}
-      />
-      <path d="M152 66 v18 M143 75 h18" strokeWidth="2.2" strokeLinecap="round" style={{ stroke: 'var(--accent)' }} />
-      <path
-        d="M190 38 L191.96 43.04 L197 45 L191.96 46.96 L190 52 L188.04 46.96 L183 45 L188.04 43.04Z"
-        style={{ fill: 'var(--accent)' }}
-      />
-    </svg>
+    <StudioArt kind="people" scene className="h-auto w-52 shrink-0">
+      <g transform="rotate(-6 40 40)">
+        <path d="M7 24L39 6L73 24V61H7Z" fill={lilac} />
+        <rect x="16" y="12" width="47" height="44" fill={paper} />
+        <circle cx="39" cy="30" r="13" fill={blue} />
+        <text x="39" y="34" fontWeight="800" fontSize="11" stroke="none" fill="var(--on-accent)" textAnchor="middle">
+          {initials}
+        </text>
+        <path d="M7 24L40 47L73 24V63H7Z" fill={peach} />
+        <path d="M7 63L35 43Q40 39 45 43L73 63Z" fill={mint} />
+        <circle cx="63" cy="59" r="12" fill={paper} />
+        <path d="M63 52V66M56 59H70" strokeWidth="3" />
+      </g>
+    </StudioArt>
   )
 }
 
@@ -284,7 +233,7 @@ function Answer({ answer, sentWords }: { answer: NonNullable<InviteAnswer>; sent
       role={refused ? 'alert' : 'status'}
       data-testid="invite-answer"
       className={cn(
-        'flex min-w-0 items-center gap-1.5 text-[0.8125rem] [overflow-wrap:anywhere]',
+        'flex min-w-0 items-center gap-1.5 text-small [overflow-wrap:anywhere]',
         refused ? 'text-danger' : 'text-muted',
       )}
     >

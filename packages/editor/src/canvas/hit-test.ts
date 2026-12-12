@@ -39,6 +39,8 @@ export interface Looks {
 export interface HitOptions {
   /** Whether a layer can be picked; one that can't (locked) is passed over with everything in it. */
   pickable?: ((layer: SceneLayer) => boolean) | undefined
+  /** Whether a layer is currently visible (e.g. inside its active timeline span); hidden layers and their subtrees are skipped without cloning SceneLayers. */
+  visible?: ((layer: SceneLayer) => boolean) | undefined
   /** The id of a layer that counts everywhere in its box, as the text being typed in does. */
   wholeBox?: string | undefined
   /**
@@ -173,23 +175,28 @@ function underIn(
   visit: Visit,
 ): boolean {
   const pickable = options.pickable ?? everything
+  const visible = options.visible ?? everything
   // A mask isn't drawn, and what it masks shows only inside it, as opaque or bright as it is there.
   const maskOf: (SceneLayer | null)[] = []
   let mask: SceneLayer | null = null
   for (const layer of layers) {
+    if (!visible(layer)) {
+      maskOf.push(null)
+      continue
+    }
     maskOf.push(layer.props.mask ? null : mask)
     if (layer.props.mask) mask = layer
   }
   const masksShowing = new Map<SceneLayer, number | null>()
   const maskShows = (m: SceneLayer) => {
     let shows = masksShowing.get(m)
-    if (shows === undefined) masksShowing.set(m, (shows = maskAt(m, p, looks, options.unit)))
+    if (shows === undefined) masksShowing.set(m, (shows = maskAt(m, p, looks, options.unit, visible)))
     return shows
   }
   for (let i = layers.length - 1; i >= 0; i--) {
     const layer = layers[i] as SceneLayer
     const masked = maskOf[i]
-    if (layer.props.mask || !pickable(layer)) continue
+    if (layer.props.mask || !visible(layer) || !pickable(layer)) continue
     const through = masked ? maskShows(masked) : 1
     if (through === null) continue
     if (layerUnder(layer, p, looks, options, fade * through, depth, visit)) return true
@@ -212,25 +219,33 @@ function maskAt(
   p: Point,
   looks: Looks,
   unit: number,
+  visible: (layer: SceneLayer) => boolean,
   luminance = mask.props.mask === 'luminance',
 ): number | null {
   const q = unrotate(p, mask)
   let shown: number | null
   if (mask.type === 'text') shown = onLines(looks, mask, q) ? textShade(mask.props, luminance) : null
-  else if (mask.type === 'group') shown = brightest(mask.children, q, looks, unit, luminance)
+  else if (mask.type === 'group') shown = brightest(mask.children, q, looks, unit, visible, luminance)
   else {
     shown = paintAt(looks, mask, q, 1, luminance, unit)
-    const inside = mask.type === 'box' ? brightest(mask.children, q, looks, unit, luminance) : null
+    const inside = mask.type === 'box' ? brightest(mask.children, q, looks, unit, visible, luminance) : null
     if (inside !== null) shown = Math.max(shown ?? 0, inside)
   }
   return shown === null ? null : mask.props.opacity * shown
 }
 
 /** The most that the layers of a group or box used as a mask let show at a point; null where none of them draws. */
-function brightest(layers: SceneLayer[], q: Point, looks: Looks, unit: number, luminance: boolean): number | null {
+function brightest(
+  layers: SceneLayer[],
+  q: Point,
+  looks: Looks,
+  unit: number,
+  visible: (layer: SceneLayer) => boolean,
+  luminance: boolean,
+): number | null {
   let most: number | null = null
   for (const layer of layers) {
-    const shown = layer.props.mask ? null : maskAt(layer, q, looks, unit, luminance)
+    const shown = layer.props.mask || !visible(layer) ? null : maskAt(layer, q, looks, unit, visible, luminance)
     if (shown !== null) most = Math.max(most ?? 0, shown)
   }
   return most
@@ -252,8 +267,9 @@ function layerUnder(
 ): boolean {
   const fade = layer.faded ? outer / layer.faded : outer
   const q = unrotate(p, layer)
+  const visible = options.visible ?? everything
   if (layer.id === options.wholeBox) return inBox(q, layer.props) && visitAlone(visit, layer, depth)
-  if (options.selected?.includes(layer.id) && inBox(q, layer.props) && fade * strongest(layer) < SEE_THROUGH)
+  if (options.selected?.includes(layer.id) && inBox(q, layer.props) && fade * strongest(layer, visible) < SEE_THROUGH)
     return visitAlone(visit, layer, depth)
   const shown = fade * layer.props.opacity
   switch (layer.type) {
@@ -274,7 +290,9 @@ function layerUnder(
       return visit({
         layer,
         depth,
-        reaches: shapeUnder(looks, layer.children, q, options.pickable ?? everything) ?? layer,
+        reaches:
+          shapeUnder(looks, layer.children, q, (shape) => visible(shape) && (options.pickable ?? everything)(shape)) ??
+          layer,
         holds: false,
       })
     case 'text':
@@ -341,12 +359,13 @@ function inBox(q: Point, box: Rect, grow = 0) {
  * or a box by its strongest layer too, frosted glass as opaque, and a shape with no paint as
  * showing inside its outline.
  */
-function strongest(layer: SceneLayer): number {
+function strongest(layer: SceneLayer, visible: (layer: SceneLayer) => boolean): number {
   if (frosted(layer)) return 1
   const { opacity } = layer.props
   if (layer.type === 'text') return opacity * textShade(layer.props, false)
-  const inside = layer.type === 'group' || layer.type === 'box' ? layer.children.filter((c) => !c.props.mask) : []
-  const most = Math.max(0, ...inside.map(strongest))
+  const inside =
+    layer.type === 'group' || layer.type === 'box' ? layer.children.filter((c) => !c.props.mask && visible(c)) : []
+  const most = Math.max(0, ...inside.map((c) => strongest(c, visible)))
   if (layer.type === 'group') return opacity * most
   const paints = [...layer.props.fills, ...strokePaints(layer.props.strokes)].filter((f) => f.visible !== false)
   const own = paints.length === 0 ? 1 : Math.max(...paints.map(paintStrongest))
@@ -370,7 +389,7 @@ function textShade(props: TextProps, luminance: boolean) {
 function paintStrongest(paint: Paint) {
   const opacity = paint.opacity ?? 1
   if (paint.type === 'solid') return rgbaOf(paint.color)[3] * opacity
-  if (paint.type === 'image') return opacity
+  if (paint.type === 'image' || paint.type === 'video') return opacity
   return Math.max(...paint.stops.map((s) => rgbaOf(s.color)[3])) * opacity
 }
 
@@ -502,6 +521,9 @@ function paintRgba(looks: Looks, paint: Paint, box: Rect, q: Point): Rgba {
     case 'image':
       rgba = [1, 1, 1, photoOpacity(looks, paint, box, q)]
       break
+    case 'video':
+      rgba = [1, 1, 1, 1]
+      break
     default:
       rgba = stopsAt(paint.stops, gradientAt(paint, box, q))
   }
@@ -519,7 +541,7 @@ function rgbaOf(hex: Color): Rgba {
 }
 
 /** Where a point of a box falls along a gradient, from 0 at its first stop to 1 at its last, as the renderer places it in the box. */
-function gradientAt(paint: Exclude<Paint, { type: 'solid' | 'image' }>, box: Rect, q: Point) {
+function gradientAt(paint: Exclude<Paint, { type: 'solid' | 'image' | 'video' }>, box: Rect, q: Point) {
   const u = { x: box.width > 0 ? (q.x - box.x) / box.width : 0, y: box.height > 0 ? (q.y - box.y) / box.height : 0 }
   let t: number
   if (paint.type === 'linear') {

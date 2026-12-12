@@ -292,7 +292,7 @@ function Card({
   return (
     <section aria-labelledby={id} data-testid={testId} className={cn(CARD, className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="text-[1.0625rem] font-semibold">
+        <h2 id={id} className="text-lead font-semibold">
           {title}
         </h2>
         {controls}

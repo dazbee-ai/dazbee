@@ -1,18 +1,25 @@
 import { z } from 'zod'
 
+import { MAX_TIMELINE_DURATION, MIN_TIMELINE_DURATION, TimelineFps } from './animation.ts'
 import { framesOf } from './frames.ts'
 import { FrameId } from './primitives.ts'
 
-/** The image files an export makes. JPG has no transparency, so it is drawn over white. */
-export const ExportType = z.enum(['png', 'jpg', 'webp', 'pdf', 'svg'])
+/** The files an export makes. JPG and MP4 have no transparency, so they are drawn over white. */
+export const ExportType = z.enum(['png', 'jpg', 'webp', 'pdf', 'svg', 'mp4', 'webm', 'gif'])
 export type ExportType = z.infer<typeof ExportType>
-/** The types drawn as pixels, which a scale makes denser; PDF and SVG are vectors and ignore it. */
+/** The static image types drawn as pixels, which a scale makes denser; PDF and SVG are vectors and ignore it. */
 export const RASTER_EXPORT_TYPES = ['png', 'jpg', 'webp'] as const satisfies readonly ExportType[]
+/** The animated formats exported frame by frame on the CPU surface (ADR-0005). */
+export const ANIMATED_EXPORT_TYPES = ['mp4', 'webm', 'gif'] as const satisfies readonly ExportType[]
 export const EXPORT_SCALES = [1, 2, 3] as const
 /** The longest side WebP holds, which every raster export keeps to, so a frame exports the same in every type. */
 export const MAX_EXPORT_SIDE = 16_383
-/** The most pixels an export draws, so a browser tab's export worker never runs out of memory. */
+/** The most pixels a static raster export draws, so a browser tab's export worker never runs out of memory. */
 export const MAX_EXPORT_PIXELS = 50_000_000
+/** Maximum pixel area per frame for animated CPU exports (~4K: 3840 × 2160 ≈ 8.29M px). */
+export const MAX_ANIMATED_EXPORT_PIXELS = 8_300_000
+/** Maximum duration in seconds for animated exports. */
+export const MAX_ANIMATED_DURATION = MAX_TIMELINE_DURATION
 
 /** The tokens a file name is built from: the design's, the page's and the frame's names. */
 export const EXPORT_NAME_TOKENS = ['design', 'page', 'frame'] as const
@@ -28,6 +35,10 @@ const UNSAFE_IN_NAMES = /[/\\:*?"<>|\u0000-\u001f]/g
 export const ExportScale = z.literal(EXPORT_SCALES)
 export type ExportScale = z.infer<typeof ExportScale>
 
+/** Evaluation mode for static snapshot exports taken from an animated frame. */
+export const SnapshotMode = z.enum(['edit', 'live'])
+export type SnapshotMode = z.infer<typeof SnapshotMode>
+
 /**
  * What to export from a design: some frames, as one file type. The same request runs in the
  * browser's export worker and in Node. More than one file comes as one zip.
@@ -37,16 +48,28 @@ export const ExportRequest = z.object({
   type: ExportType,
   /** JPG and WebP quality, 1 to 100; WebP at 100 is lossless. */
   quality: z.number().int().min(1).max(100).default(90),
-  /** PNG, JPG and WebP are drawn this many times the frame's size; PDF and SVG ignore it. */
+  /** PNG, JPG, WebP, MP4, WebM and GIF are drawn this many times the frame's size; PDF and SVG ignore it. */
   scale: ExportScale.default(1),
   /** The file name, from `{design}`, `{page}` and `{frame}`; the extension is added. */
   name: z.string().min(1).max(200).default(DEFAULT_EXPORT_NAME),
+  /** Optional FPS override for animated exports; omitted uses each frame's timeline fps. */
+  fps: TimelineFps.optional(),
+  /** Optional duration override (seconds) for animated exports; omitted uses each frame's timeline duration. */
+  duration: z.number().min(MIN_TIMELINE_DURATION).max(MAX_ANIMATED_DURATION).optional(),
+  /** Optional loop flag for GIF exports; omitted uses each frame's timeline loop flag. */
+  loop: z.boolean().optional(),
+  /** Timestamp (seconds) for a static snapshot export taken from an animated frame. */
+  at: z.number().min(0).max(MAX_ANIMATED_DURATION).optional(),
+  /** Whether a static snapshot evaluates settled resting presets ('edit') or exact animated pose ('live'). */
+  atMode: SnapshotMode.optional(),
 })
 export type ExportRequest = z.infer<typeof ExportRequest>
 /** A request as a caller writes it, before the defaults are filled in. */
 export type ExportRequestInput = z.input<typeof ExportRequest>
 
 export const isRasterExport = (type: ExportType) => (RASTER_EXPORT_TYPES as readonly ExportType[]).includes(type)
+
+export const isAnimatedExport = (type: ExportType) => (ANIMATED_EXPORT_TYPES as readonly ExportType[]).includes(type)
 
 /** A frame's width and height in pixels when drawn at `scale`. */
 export function exportedSize(frame: { readonly width: number; readonly height: number }, scale: number) {
@@ -57,6 +80,12 @@ export function exportedSize(frame: { readonly width: number; readonly height: n
 export function exportFits(frame: { readonly width: number; readonly height: number }, scale: number): boolean {
   const { width, height } = exportedSize(frame, scale)
   return width <= MAX_EXPORT_SIDE && height <= MAX_EXPORT_SIDE && width * height <= MAX_EXPORT_PIXELS
+}
+
+/** Whether a frame drawn at `scale` fits within the animated CPU export pixel budget (~4K). */
+export function animatedExportFits(frame: { readonly width: number; readonly height: number }, scale: number): boolean {
+  const { width, height } = exportedSize(frame, scale)
+  return width <= MAX_EXPORT_SIDE && height <= MAX_EXPORT_SIDE && width * height <= MAX_ANIMATED_EXPORT_PIXELS
 }
 
 /** The name a frame's file takes, and the number added to it to keep it apart from the others. */

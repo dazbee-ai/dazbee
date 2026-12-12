@@ -14,6 +14,8 @@ export interface PanDeps {
   hold: () => void
   /** Shows the cursor again: a pan that is ready or held changes it. */
   showCursor: () => void
+  /** Called on a quick Space tap with no drag (toggles timeline playback when animated or timeline is open). */
+  onSpaceTap?: () => void
 }
 
 export interface EditorPan {
@@ -43,17 +45,20 @@ export interface EditorPan {
   blur(): void
 }
 
-export function editorPan({ view, tools, hold, showCursor }: PanDeps): EditorPan {
+export function editorPan({ view, tools, hold, showCursor, onSpaceTap }: PanDeps): EditorPan {
   /** A pan by a drag: where it started on the stage, and the camera then. */
   let pan: { from: Point; camera: Camera } | null = null
   /** Whether space is held, which makes a drag pan. */
   let spaceHeld = false
+  /** Whether a pointer drag occurred while space was held (suppresses Space-tap play toggle). */
+  let draggedDuringSpace = false
 
   const ready = () => tools.tool() === 'hand' || spaceHeld
 
   function press(e: PointerInput) {
     // Middle button, space or the hand tool pan; nothing else does.
     if (e.button !== 1 && !(e.button === 0 && ready())) return false
+    if (spaceHeld) draggedDuringSpace = true
     hold()
     // The pan starts from where a glide under way is now, which stays there.
     view.stopGlide()
@@ -89,20 +94,25 @@ export function editorPan({ view, tools, hold, showCursor }: PanDeps): EditorPan
   }
 
   function keyDown(e: KeyInput) {
-    if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.target.field || e.target.control) return false
+    if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.shiftKey || e.target.field || e.target.control) return false
     if (!spaceHeld) {
       spaceHeld = true
+      draggedDuringSpace = false
       showCursor()
     }
     return true
   }
   function keyUp(e: KeyInput) {
     if (e.code !== 'Space') return
+    const wasTap = spaceHeld && !draggedDuringSpace
     spaceHeld = false
+    draggedDuringSpace = false
     showCursor()
+    if (wasTap) onSpaceTap?.()
   }
   function blur() {
     spaceHeld = false
+    draggedDuringSpace = false
     showCursor()
   }
 

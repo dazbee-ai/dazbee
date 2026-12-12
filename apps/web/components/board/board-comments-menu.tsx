@@ -123,7 +123,7 @@ export function BoardCommentsMenu({
         aria-haspopup="dialog"
         onClick={() => setMenuOpen((prev) => !prev)}
         className={cn(
-          'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[0.78125rem] font-medium whitespace-nowrap transition-colors',
+          'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-row border px-3 text-small font-medium whitespace-nowrap transition-colors',
           menuOpen
             ? 'border-transparent bg-accent-soft text-accent-text'
             : 'border-line bg-bg text-text hover:bg-hover',
@@ -134,7 +134,7 @@ export function BoardCommentsMenu({
         {open.length > 0 && (
           <span
             data-testid="board-comments-open-count"
-            className="inline-grid h-4.5 min-w-4.5 place-items-center rounded-full bg-accent px-1 font-mono text-[0.625rem] font-semibold text-on-accent tabular-nums"
+            className="inline-grid h-4.5 min-w-4.5 place-items-center rounded-full bg-accent px-1 font-mono text-micro font-semibold text-on-accent tabular-nums"
           >
             {open.length}
           </span>
@@ -148,7 +148,7 @@ export function BoardCommentsMenu({
           aria-label={c.title}
           data-testid="board-comments-panel"
           onPointerDown={(event) => event.stopPropagation()}
-          className="pop-in absolute inset-e-0 top-full z-30 mt-2 flex w-80 flex-col overflow-hidden rounded-[1.125rem] border border-line-strong bg-bg/96 backdrop-blur-md"
+          className="pop-in absolute inset-e-0 top-full z-30 mt-2 flex w-80 flex-col overflow-hidden rounded-card border border-line-strong bg-bg/96 backdrop-blur-md"
         >
           <div className="p-2 pb-1.5">
             <div
@@ -168,7 +168,7 @@ export function BoardCommentsMenu({
                 )}
               >
                 <span>{c.openTab}</span>
-                <span className="font-mono text-[0.65625rem] text-subtle tabular-nums">{open.length}</span>
+                <span className="font-mono text-micro text-subtle tabular-nums">{open.length}</span>
               </button>
               <button
                 type="button"
@@ -182,7 +182,7 @@ export function BoardCommentsMenu({
                 )}
               >
                 <span>{c.resolvedTab}</span>
-                <span className="font-mono text-[0.65625rem] text-subtle tabular-nums">{resolved.length}</span>
+                <span className="font-mono text-micro text-subtle tabular-nums">{resolved.length}</span>
               </button>
             </div>
           </div>
@@ -221,12 +221,12 @@ export function BoardCommentsMenu({
                     >
                       <div className="flex w-full items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-1.5">
-                          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-cur font-mono text-[0.5625rem] font-semibold text-text">
+                          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-cur font-mono text-micro font-semibold text-text">
                             {initialsOf(thread.comment.author)}
                           </span>
                           <span className="truncate text-caption font-medium text-text">{thread.comment.author}</span>
                         </div>
-                        <span className="shrink-0 font-mono text-[0.625rem] text-subtle">
+                        <span className="shrink-0 font-mono text-micro text-subtle">
                           {formatRelativeTime(locale, thread.comment.createdAt, now)}
                         </span>
                       </div>
@@ -237,13 +237,13 @@ export function BoardCommentsMenu({
 
                     {(meta || canEdit) && (
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-mono text-[0.625rem] text-subtle">{meta}</span>
+                        <span className="truncate font-mono text-micro text-subtle">{meta}</span>
                         {canEdit &&
                           (thread.comment.resolved ? (
                             <button
                               type="button"
                               onClick={() => onToggleResolve(thread.id, false)}
-                              className="inline-flex h-5.5 shrink-0 cursor-pointer items-center rounded-full bg-surface px-2 text-[0.6875rem] font-medium text-text transition-colors hover:bg-accent-soft hover:text-accent-text"
+                              className="inline-flex h-5.5 shrink-0 cursor-pointer items-center rounded-full bg-surface px-2 text-micro font-medium text-text transition-colors hover:bg-accent-soft hover:text-accent-text"
                             >
                               {items.reopen}
                             </button>
@@ -251,7 +251,7 @@ export function BoardCommentsMenu({
                             <button
                               type="button"
                               onClick={() => onToggleResolve(thread.id, true)}
-                              className="inline-flex h-5.5 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 text-[0.6875rem] font-medium text-muted transition-colors hover:bg-accent-soft hover:text-accent-text"
+                              className="inline-flex h-5.5 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 text-micro font-medium text-muted transition-colors hover:bg-accent-soft hover:text-accent-text"
                             >
                               <CheckIcon size={11} aria-hidden />
                               <span>{items.resolve}</span>

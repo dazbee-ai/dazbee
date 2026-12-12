@@ -71,13 +71,13 @@ export function BrandsChoice({
       >
         <Radio
           value="all"
-          className="grid h-7.5 cursor-pointer place-items-center rounded-full px-3 text-[0.8125rem] font-medium text-muted transition-colors hover:text-text aria-checked:bg-card aria-checked:font-semibold aria-checked:text-text aria-checked:ring-1 aria-checked:ring-line"
+          className="grid h-7.5 cursor-pointer place-items-center rounded-full px-3 text-small font-medium text-muted transition-colors hover:text-text aria-checked:bg-card aria-checked:font-semibold aria-checked:text-text aria-checked:ring-1 aria-checked:ring-line"
         >
           {b.all}
         </Radio>
         <Radio
           value="chosen"
-          className="grid h-7.5 cursor-pointer place-items-center rounded-full px-3 text-[0.8125rem] font-medium text-muted transition-colors hover:text-text aria-checked:bg-card aria-checked:font-semibold aria-checked:text-text aria-checked:ring-1 aria-checked:ring-line"
+          className="grid h-7.5 cursor-pointer place-items-center rounded-full px-3 text-small font-medium text-muted transition-colors hover:text-text aria-checked:bg-card aria-checked:font-semibold aria-checked:text-text aria-checked:ring-1 aria-checked:ring-line"
         >
           {b.chosen}
         </Radio>
@@ -94,7 +94,7 @@ export function BrandsChoice({
                 data-brand={brand.id}
                 onClick={() => onPick(toggled(pick, brands, brand.id))}
                 className={cn(
-                  'inline-flex h-8 max-w-64 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-medium transition-colors',
+                  'inline-flex h-8 max-w-64 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-small font-medium transition-colors',
                   on
                     ? 'border-accent bg-accent-soft text-text'
                     : 'border-line bg-bg text-muted hover:border-line-strong hover:text-text',
@@ -146,7 +146,7 @@ export function BrandsMenu({
           disabled={busy}
           aria-label={`${label}: ${shown}`}
           data-testid="member-brands"
-          className="studio-ghost inline-flex h-8.5 max-w-56 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent px-3 text-[0.8125rem] font-medium text-text hover:border-line-strong disabled:opacity-50"
+          className="studio-ghost inline-flex h-8.5 max-w-56 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-transparent px-3 text-small font-medium text-text hover:border-line-strong disabled:opacity-50"
         >
           <FolderIcon size={14} aria-hidden className="shrink-0 text-muted" />
           <span className="truncate">{shown}</span>
@@ -162,7 +162,7 @@ export function BrandsMenu({
       place={{ side: 'bottom', align: 'end', sideOffset: 6, collisionPadding: 12 }}
       className="w-70 p-2.5"
     >
-      <p className="px-2 pt-0.5 pb-1.5 text-[0.875rem] font-semibold text-text">{label}</p>
+      <p className="px-2 pt-0.5 pb-1.5 text-body font-semibold text-text">{label}</p>
       <MenuRadios
         value={pick.all ? 'all' : 'chosen'}
         label={label}

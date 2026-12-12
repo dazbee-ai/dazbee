@@ -6,6 +6,8 @@
 import { type ReactNode, useId, useLayoutEffect, useState } from 'react'
 
 import { cn } from '@/lib/cn.ts'
+import { useMessages } from '@/lib/i18n/client.tsx'
+import { format } from '@/lib/i18n/index.ts'
 
 export interface CanvasRulerGeometry {
   hostW: number
@@ -73,6 +75,8 @@ export function RulerCanvas({
   targetSelector,
   connectorTargetSelector,
   observeSelector,
+  showSizeBadge = false,
+  extendGuides = false,
   className,
   children,
 }: {
@@ -80,6 +84,10 @@ export function RulerCanvas({
   connectorTargetSelector?: string | undefined
   /** Extra container to watch for height changes (for example, a form whose layout grows). */
   observeSelector?: string | undefined
+  /** Draw the live `{w} × {h}, hug` size pill below the target's bottom-end corner. */
+  showSizeBadge?: boolean | undefined
+  /** Extend dashed alignment guides past the target frame across the canvas. */
+  extendGuides?: boolean | undefined
   className?: string | undefined
   children: ReactNode
 }) {
@@ -91,6 +99,8 @@ export function RulerCanvas({
         targetSelector={targetSelector}
         connectorTargetSelector={connectorTargetSelector}
         observeSelector={observeSelector}
+        showSizeBadge={showSizeBadge}
+        extendGuides={extendGuides}
       />
       {children}
     </div>
@@ -106,13 +116,18 @@ export function CanvasRulers({
   targetSelector,
   connectorTargetSelector,
   observeSelector,
+  showSizeBadge = false,
+  extendGuides = false,
 }: {
   host: HTMLDivElement | null
   targetSelector: string
   connectorTargetSelector?: string | undefined
   observeSelector?: string | undefined
+  showSizeBadge?: boolean | undefined
+  extendGuides?: boolean | undefined
 }) {
   const id = useId()
+  const hug = useMessages().home.studio.hugSize
   const [geo, setGeo] = useState<CanvasRulerGeometry | null>(null)
 
   useLayoutEffect(() => {
@@ -139,6 +154,7 @@ export function CanvasRulers({
       })
     }
 
+    let live = true
     resize.observe(root)
     const box = root.querySelector(targetSelector)
     const slot = connectorTargetSelector ? root.querySelector(connectorTargetSelector) : null
@@ -146,10 +162,16 @@ export function CanvasRulers({
     if (box) resize.observe(box)
     if (slot) resize.observe(slot)
     if (extra && extra !== box && extra !== slot) resize.observe(extra)
+    window.addEventListener('resize', scheduleMeasure, { passive: true })
+    void document.fonts?.ready.then(() => {
+      if (live) scheduleMeasure()
+    })
     measure()
 
     return () => {
+      live = false
       if (rafId !== null) cancelAnimationFrame(rafId)
+      window.removeEventListener('resize', scheduleMeasure)
       resize.disconnect()
     }
   }, [host, targetSelector, connectorTargetSelector, observeSelector])
@@ -234,20 +256,39 @@ export function CanvasRulers({
 
       <span
         className="absolute top-5 z-1 border-s border-dashed border-accent opacity-20"
-        style={{ left: geo.boxLeft, height: Math.max(0, geo.boxTop - edge) }}
+        style={{
+          left: geo.boxLeft,
+          height: extendGuides
+            ? Math.min(geo.hostH - edge, geo.boxTop + geo.boxH + 200 * scale)
+            : Math.max(0, geo.boxTop - edge),
+        }}
       />
       <span
         className="absolute top-5 z-1 border-s border-dashed border-accent opacity-20"
-        style={{ left: geo.boxLeft + geo.boxW - 1, height: Math.max(0, geo.boxTop - edge) }}
+        style={{
+          left: geo.boxLeft + geo.boxW - 1,
+          height: extendGuides
+            ? Math.min(geo.hostH - edge, geo.boxTop + geo.boxH + 200 * scale)
+            : Math.max(0, geo.boxTop - edge),
+        }}
       />
       <span
-        className="absolute start-5 z-1 border-t border-dashed border-accent opacity-20"
-        style={{ top: geo.boxTop, width: Math.max(0, geo.boxLeft - edge) }}
+        className={cn('absolute start-5 z-1 border-t border-dashed border-accent opacity-20', extendGuides && 'end-0')}
+        style={{ top: geo.boxTop, ...(extendGuides ? {} : { width: Math.max(0, geo.boxLeft - edge) }) }}
       />
       <span
-        className="absolute start-5 z-1 border-t border-dashed border-accent opacity-20"
-        style={{ top: geo.boxTop + geo.boxH - 1, width: Math.max(0, geo.boxLeft - edge) }}
+        className={cn('absolute start-5 z-1 border-t border-dashed border-accent opacity-20', extendGuides && 'end-0')}
+        style={{ top: geo.boxTop + geo.boxH - 1, ...(extendGuides ? {} : { width: Math.max(0, geo.boxLeft - edge) }) }}
       />
+
+      {showSizeBadge && (
+        <span
+          className="absolute z-6 -translate-x-full rounded-[0.25rem] bg-accent-solid px-2 py-0.75 font-mono text-micro whitespace-nowrap text-on-accent opacity-50"
+          style={{ left: geo.boxLeft + geo.boxW, top: geo.boxTop + geo.boxH + 10 * scale }}
+        >
+          {format(hug, { w: Math.round(geo.boxW / scale), h: Math.round(geo.boxH / scale) })}
+        </span>
+      )}
 
       {hasCurve && (
         <svg className="absolute inset-0 z-4 size-full overflow-visible opacity-45">
@@ -261,5 +302,24 @@ export function CanvasRulers({
         </svg>
       )}
     </div>
+  )
+}
+
+/**
+ * A spacing caliper, as a design tool measures the gap between two parts: a vertical line capped
+ * top and bottom with its length in mock px on a small cobalt pill beside it.
+ */
+export function SpaceMark({ label, className }: { label: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      dir="ltr"
+      className={cn('pointer-events-none relative z-6 w-2.25 border-y border-accent opacity-40', className)}
+    >
+      <span className="absolute inset-y-0 start-1 border-s border-accent" />
+      <span className="absolute start-2.5 top-1/2 -translate-y-1/2 rounded-[0.1875rem] bg-accent-solid px-1.25 py-0.25 font-mono text-micro leading-[0.875rem] text-on-accent">
+        {label}
+      </span>
+    </span>
   )
 }

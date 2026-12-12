@@ -8,6 +8,20 @@
       "when": 1796673841547,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796831578877,
+      "tag": "0001_media-assets",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796989282462,
+      "tag": "0002_asset_folders",
+      "breakpoints": true
     }
   ]
 }

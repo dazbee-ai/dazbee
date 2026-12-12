@@ -91,7 +91,7 @@ export function dropTrigger(label: string, testId: string) {
     <button
       type="button"
       data-testid={testId}
-      className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1 rounded-full ps-2.5 pe-2 text-[0.78125rem] font-semibold whitespace-nowrap text-text"
+      className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1 rounded-full ps-2.5 pe-2 text-small font-semibold whitespace-nowrap text-text"
     >
       <span>{label}</span>
       <CaretDownIcon size={12} aria-hidden className="text-muted" />
@@ -125,7 +125,7 @@ export function BarButton({
       title={iconOnly ? label : undefined}
       data-testid={testId}
       onClick={onClick}
-      className={`studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full text-[0.78125rem] font-medium whitespace-nowrap disabled:cursor-default disabled:opacity-40 ${
+      className={`studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full text-small font-medium whitespace-nowrap disabled:cursor-default disabled:opacity-40 ${
         iconOnly ? 'w-8 justify-center' : 'ps-2.5 pe-3'
       } text-text ${pressed ? 'bg-hover' : ''}`}
     >

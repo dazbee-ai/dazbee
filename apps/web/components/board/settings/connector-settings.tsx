@@ -99,7 +99,7 @@ export function ConnectorSettings({
             type="button"
             disabled={locked}
             data-testid="connector-label"
-            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[0.78125rem] font-medium text-text disabled:cursor-default disabled:opacity-40"
+            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-3 text-small font-medium text-text disabled:cursor-default disabled:opacity-40"
           >
             <PencilSimpleIcon size={14} aria-hidden />
             <span className="max-w-32 truncate">{connector.label || s.connectorLabel}</span>

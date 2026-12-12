@@ -6,36 +6,22 @@ import type { ReactNode } from 'react'
 import type { ProjectSummary } from '@dazbee/schema'
 
 import { AiNote } from '@/components/ui/ai-note.tsx'
+import { LibraryClock } from '@/components/ui/library-clock.tsx'
 import type { BrandWords } from '@/lib/i18n/index.ts'
 import { getAccess, getMe, getWorkspace, getWorkspaceUsage, listBrands, listProjects } from '@/lib/server/api.ts'
 import { SESSION_COOKIE } from '@/lib/server/sign-in.ts'
 import { canAddBrand } from '@/lib/settings-rights.ts'
 import { foldPick, SIDEBAR_CAN_UNFOLD, SIDEBAR_FOLD_KEY } from '@/lib/sidebar-fold.ts'
 
-import { RulerCanvas } from './canvas-rulers.tsx'
 import { StudioSidebar } from './studio-sidebar.tsx'
 
 /** A page's content inside the Studio frame, on the Studio backdrop. */
-export function LibraryShell({
-  children,
-  rulersTarget,
-}: {
-  children: ReactNode
-  /** CSS selector of the main content box to align optional Studio canvas rulers against. */
-  rulersTarget?: string | undefined
-}) {
-  if (rulersTarget) {
-    return (
-      <RulerCanvas targetSelector={rulersTarget} className="studio-hero-bg w-full flex-1">
-        <main className="relative z-5 mx-auto w-full min-w-0 max-w-360 px-8 pt-10 pb-12 md:px-10 md:pt-12 md:pb-12">
-          {children}
-        </main>
-      </RulerCanvas>
-    )
-  }
+export function LibraryShell({ children }: { children: ReactNode }) {
   return (
     <div className="studio-hero-bg w-full flex-1">
-      <main className="mx-auto w-full min-w-0 max-w-360 px-8 pt-7 pb-12 md:px-10 md:pt-9 md:pb-12">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-[108rem] px-7 pt-8 pb-12 md:px-12 md:pt-11 xl:px-14">
+        {children}
+      </main>
     </div>
   )
 }
@@ -71,7 +57,7 @@ export async function LibraryFrame({
   const signedIn = jar.has(SESSION_COOKIE)
 
   return (
-    <div className="relative isolate flex min-h-dvh bg-bg text-text">
+    <div className="studio-workspace relative isolate flex min-h-dvh bg-bg text-text">
       <StudioSidebar
         workspace={workspace}
         workspaces={me.workspaces}
@@ -87,7 +73,9 @@ export async function LibraryFrame({
         words={words}
         initialFolded={foldPick(jar.get(SIDEBAR_FOLD_KEY)?.value) ?? false}
       />
-      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-clip">
+        <LibraryClock initialTime={Date.now()}>{children}</LibraryClock>
+      </div>
       <AiNote />
     </div>
   )

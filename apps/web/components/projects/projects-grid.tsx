@@ -1,32 +1,26 @@
 'use client'
 
-// The Projects page (`mocks/03-projects`): the title with its counts, search, sort and New project;
-// Active and Archived tabs; each project as a card of its latest designs in a 2×2 grid (or a drawing
-// and No designs yet), with New project as the last card; the first-project card while there are
-// none; and the Drafts under them.
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 
-import type { BoardSummary, DesignSummary, ProjectSummary } from '@dazbee/schema'
+import type { ProjectSummary } from '@dazbee/schema'
 
 import { SortMenu } from '@/components/library/pick-menu.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { EmptyArt } from '@/components/ui/empty-art.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import { MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING, PAGE_TITLE } from '@/components/ui/looks.ts'
+import { useLibraryTime } from '@/components/ui/library-clock.tsx'
+import { PAGE_TITLE } from '@/components/ui/looks.ts'
 import { Pill } from '@/components/ui/pill.tsx'
 import { projectPath, projectsPath } from '@/lib/brand-routes.ts'
-import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
 
-import { CollageGrid } from './board-collage.tsx'
-import { type DraftDesignCard, DraftsShelf } from './drafts-shelf.tsx'
 import { FirstProject } from './first-project.tsx'
 import { NewProjectDialog } from './new-project-dialog.tsx'
+import { ProjectCover } from './project-cover.tsx'
 import {
   askNewProject,
   type NewProjectAsk,
@@ -34,9 +28,8 @@ import {
   visibleProjects,
   withoutNewProject,
 } from './project-flows.ts'
-import { DesignPicture, ProjectTile } from './project-tile.tsx'
-
-export type { DraftDesignCard }
+import { type ProjectMotif, projectMotifs } from './project-motifs.ts'
+import { ProjectTile } from './project-tile.tsx'
 
 type Tab = 'active' | 'archived'
 type SortKey = 'recent' | 'name'
@@ -46,9 +39,6 @@ export function ProjectsGrid({
   brandId,
   active,
   archived,
-  projectDesigns,
-  draftDesigns,
-  draftBoards,
   canEdit,
   startNew = false,
 }: {
@@ -56,10 +46,6 @@ export function ProjectsGrid({
   brandId: string
   active: ProjectSummary[]
   archived: ProjectSummary[]
-  /** Each project's latest designs, at most four, by project id. */
-  projectDesigns: Readonly<Record<string, DesignSummary[]>>
-  draftDesigns: DraftDesignCard[]
-  draftBoards: BoardSummary[]
   canEdit: boolean
   /** Whether the page was opened to make a new project (`?new=1`, the sidebar's New project). */
   startNew?: boolean
@@ -81,13 +67,13 @@ export function ProjectsGrid({
   const openDialog = () => setAsk((prev) => ({ ...prev, open: true }))
 
   const trimmedQuery = query.trim()
+  const covers = useMemo(() => projectMotifs([...active, ...archived]), [active, archived])
   const visible = useMemo(
     () => visibleProjects({ active, archived }, tab, query, sort, locale),
     [active, archived, tab, query, sort, locale],
   )
 
-  const totalDrafts = draftDesigns.length + draftBoards.length
-  const firstTime = active.length === 0 && archived.length === 0 && totalDrafts === 0
+  const firstTime = active.length === 0 && archived.length === 0
   const empty = projectsEmpty(tab, { active: active.length, archived: archived.length }, !!trimmedQuery, canEdit)
   const showFirst = visible.length === 0 && empty === 'first'
   const allArchived = empty === 'allArchived'
@@ -128,7 +114,7 @@ export function ProjectsGrid({
                   placeholder={p.searchPlaceholder}
                   aria-label={p.searchAria}
                   autoFocus
-                  className="w-56 rounded-full ps-10 pe-10 text-ctl-sm"
+                  className="w-56 rounded-row ps-10 pe-10 text-ctl-sm [&::-webkit-search-cancel-button]:hidden"
                 />
                 <Button
                   variant="ghost"
@@ -199,7 +185,7 @@ export function ProjectsGrid({
       </div>
 
       {showFirst ? (
-        <FirstProject workspaceId={workspaceId} brandId={brandId} onNewProject={() => openDialog()} />
+        <FirstProject />
       ) : visible.length === 0 ? (
         <EmptyState
           art={trimmedQuery ? 'find' : tab === 'archived' ? 'archive' : 'folder'}
@@ -224,45 +210,19 @@ export function ProjectsGrid({
           className="mt-6"
         />
       ) : (
-        <ul data-testid="projects-grid" className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3">
+        <ul data-testid="projects-grid" className="mt-6 grid project-grid gap-5">
           {visible.map((project) => (
             <li key={project.id}>
               <ProjectCard
                 workspaceId={workspaceId}
                 brandId={brandId}
                 project={project}
-                designs={projectDesigns[project.id] ?? []}
+                motif={covers.get(project.id) ?? 'cat'}
               />
             </li>
           ))}
-          {tab === 'active' && canEdit && !trimmedQuery && (
-            <li>
-              <button
-                type="button"
-                onClick={() => openDialog()}
-                data-testid="new-project-card"
-                className={cn('flex w-full cursor-pointer flex-col rounded-md text-start', FOCUS_RING)}
-              >
-                <span className="flex h-67.5 w-full flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-line-strong text-text transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:border-text">
-                  <span className="grid size-12 place-items-center rounded-full border border-text">
-                    <PlusIcon aria-hidden className="size-4.5" />
-                  </span>
-                  <span className="text-body font-semibold">{p.newProject}</span>
-                  <span className="text-ctl-sm text-muted">{p.newCardLine}</span>
-                </span>
-              </button>
-            </li>
-          )}
         </ul>
       )}
-
-      <DraftsShelf
-        workspaceId={workspaceId}
-        brandId={brandId}
-        designs={draftDesigns}
-        boards={draftBoards}
-        className={showFirst ? 'mt-11' : 'mt-10'}
-      />
 
       {canEdit && (
         <NewProjectDialog open={dialogOpen} onClose={closeDialog} workspaceId={workspaceId} brandId={brandId} />
@@ -271,54 +231,35 @@ export function ProjectsGrid({
   )
 }
 
-/**
- * A project's card: its latest designs as a 2×2 grid, or the picture-cards drawing and No designs
- * yet; its name, and its design count with when it last changed (or was made, with none yet). The
- * latest-changed card is edged in cobalt, as the mock draws it.
- */
 function ProjectCard({
   workspaceId,
   brandId,
   project,
-  designs,
+  motif,
 }: {
   workspaceId: string
   brandId: string
+  motif: ProjectMotif
   project: ProjectSummary
-  designs: DesignSummary[]
 }) {
   const t = useMessages()
   const locale = useLocale()
+  const now = useLibraryTime()
   const p = t.projects
   const count = counted(locale, t.library.designCount, project.designCount)
   const meta =
     project.designCount === 0
-      ? format(p.cardMade, { designs: count, when: formatRelativeTime(locale, project.createdAt) })
-      : format(p.cardMeta, { designs: count, when: formatRelativeTime(locale, project.updatedAt) })
-  const empty = designs.length === 0
+      ? format(p.cardMade, { designs: count, when: formatRelativeTime(locale, project.createdAt, now) })
+      : format(p.cardMeta, { designs: count, when: formatRelativeTime(locale, project.updatedAt, now) })
   return (
     <ProjectTile
       href={projectPath(workspaceId, brandId, project.id)}
       name={project.name}
       meta={meta}
       testId={`project-card-${project.id}`}
-      box={cn('h-67.5', empty && 'border-dashed border-line-strong bg-bg')}
+      box="aspect-[1.65]"
     >
-      {empty ? (
-        <span className="flex flex-col items-center gap-2.5 px-6 text-center">
-          <EmptyArt kind="designs" className="h-25 w-45" />
-          <span className="flex flex-col items-center gap-0.5">
-            <span className="text-body font-semibold text-text">{p.noDesignsCard.title}</span>
-            <span className="text-ctl-sm text-muted">{p.noDesignsCard.line}</span>
-          </span>
-        </span>
-      ) : (
-        <CollageGrid>
-          {designs.map((design) => (
-            <DesignPicture key={design.id} workspaceId={workspaceId} brandId={brandId} design={design} />
-          ))}
-        </CollageGrid>
-      )}
+      <ProjectCover motif={motif} />
     </ProjectTile>
   )
 }

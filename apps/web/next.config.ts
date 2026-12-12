@@ -4,6 +4,8 @@ import type { NextConfig } from 'next'
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Keep the dev badge clear of the account menu and canvas controls.
+  devIndicators: false,
   // The image runs the standalone server, traced from the repo's root so the workspace's packages come along.
   output: 'standalone',
   outputFileTracingRoot: join(import.meta.dirname, '..', '..'),
@@ -22,6 +24,8 @@ const config: NextConfig = {
   // next dev writes no AGENTS.md: the repo's own CLAUDE.md is the agents' guide.
   agentRules: false,
   experimental: {
+    // A stale Windows dev cache can serve earlier server markup alongside fresh client chunks.
+    ...(process.platform === 'win32' ? { turbopackFileSystemCacheForDev: false } : {}),
     // next dev tells an agent to run `next upgrade` when the installed Next.js has a security advisory.
     agentUpgrade: 'security',
     optimizePackageImports: ['iconoir-react'],

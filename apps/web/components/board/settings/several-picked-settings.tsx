@@ -80,7 +80,7 @@ export function SeveralPickedSettings({
   }
   return (
     <>
-      <span className="inline-flex h-8 items-center px-2.5 text-[0.78125rem] font-semibold whitespace-nowrap text-text tabular-nums">
+      <span className="inline-flex h-8 items-center px-2.5 text-small font-semibold whitespace-nowrap text-text tabular-nums">
         {format(s.picked, { n: count })}
       </span>
       <BarDivider />
@@ -102,7 +102,7 @@ export function SeveralPickedSettings({
           <button
             type="button"
             data-testid="several-align"
-            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-2 text-[0.78125rem] font-medium whitespace-nowrap text-text"
+            className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full ps-2.5 pe-2 text-small font-medium whitespace-nowrap text-text"
           >
             <AlignLeftIcon size={14} aria-hidden />
             <span>{s.align}</span>

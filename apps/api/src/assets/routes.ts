@@ -1,7 +1,7 @@
-// The routes of a brand's asset library, its images and SVG files: uploading and recording them, adding one
-// from an outside link, through an agent's upload link or from the files Dazbee bundles, finding them by name
-// and tag, naming and tagging them, their thumbnails, and deleting one nothing shows; and the upload links
-// themselves, which take a file with no session.
+// The routes of a brand's asset library (images, SVGs, video, audio) and asset folders: uploading
+// and recording assets, adding one from an outside link, through an agent's upload link or from the
+// files Dazbee bundles, finding them by name and tag, naming, tagging and moving them, thumbnails,
+// deleting unused assets, and upload links which take a file with no session.
 import { Hono } from 'hono'
 
 import type { Db } from '@dazbee/db'
@@ -10,11 +10,13 @@ import {
   AddBundledAsset,
   type AssetInUse,
   type AssetLink,
+  CreateAssetFolder,
   RecordAsset,
   type SignedLink,
   StartUpload,
   StartUploadLink,
   UpdateAsset,
+  UpdateAssetFolder,
   UPLOAD_LINK_PATH,
 } from '@dazbee/schema'
 import { originalKey, type Storage } from '@dazbee/storage'
@@ -35,6 +37,7 @@ import {
   updateAsset,
 } from './assets.ts'
 import { addBundledAsset, NotBundled } from './bundled.ts'
+import { createAssetFolder, deleteAssetFolder, listAssetFolders, updateAssetFolder } from './folders.ts'
 import { addAssetFromUrl } from './from-url.ts'
 import { createUploadLink, UPLOADS_PER_ADDRESS_PER_HOUR, uploadToLink } from './upload-links.ts'
 
@@ -56,6 +59,34 @@ export function assetRoutes({
   // Upload links count as many in an hour as pictures from links do, apart from them.
   const uploadLinkLimit = requestLimit({ perWindow: fromUrlPerHour })
 
+  app.get('/brands/:brandId/asset-folders', async (c) => {
+    const { workspaceId } = c.var.membership
+    return c.json(await listAssetFolders(db, workspaceId, c.var.brand.id))
+  })
+
+  app.post('/brands/:brandId/asset-folders', requireWriter, async (c) => {
+    const { workspaceId } = c.var.membership
+    const input = await body(c.req.raw, CreateAssetFolder)
+    if (input instanceof Response) return input
+    return c.json(await createAssetFolder(db, workspaceId, c.var.brand.id, input), 201)
+  })
+
+  app.patch('/brands/:brandId/asset-folders/:folderId', requireWriter, async (c) => {
+    const { workspaceId } = c.var.membership
+    const input = await body(c.req.raw, UpdateAssetFolder)
+    if (input instanceof Response) return input
+    const folder = await updateAssetFolder(db, workspaceId, c.var.brand.id, c.req.param('folderId'), input)
+    if (!folder) return c.json(error('No such folder'), 404)
+    return c.json(folder)
+  })
+
+  app.delete('/brands/:brandId/asset-folders/:folderId', requireWriter, async (c) => {
+    const { workspaceId } = c.var.membership
+    const deleted = await deleteAssetFolder(db, workspaceId, c.var.brand.id, c.req.param('folderId'))
+    if (!deleted) return c.json(error('No such folder'), 404)
+    return c.body(null, 204)
+  })
+
   // Images: uploads go straight to storage through a signed URL, then are recorded here (#35).
   // The asset library (#52) finds them by name and tag: ?q=summer sale.
   app.get('/brands/:brandId/assets', async (c) => {
@@ -64,7 +95,11 @@ export function assetRoutes({
     if (query.length > 200) return c.json(error('A search is at most 200 characters'), 400)
     const rawScope = c.req.query('scope')
     const scope =
-      rawScope === 'brand' || rawScope === 'project' || rawScope === 'draft' || rawScope === 'all'
+      rawScope === 'brand' ||
+      rawScope === 'project' ||
+      rawScope === 'draft' ||
+      rawScope === 'drafts' ||
+      rawScope === 'all'
         ? rawScope
         : undefined
     return c.json(
@@ -73,6 +108,8 @@ export function assetRoutes({
         projectId: c.req.query('projectId'),
         designId: c.req.query('designId'),
         boardId: c.req.query('boardId'),
+        folderId: c.req.query('folderId'),
+        madeWithAi: c.req.query('madeWithAi') === '1',
       }),
     )
   })
@@ -89,11 +126,28 @@ export function assetRoutes({
     const input = await body(c.req.raw, RecordAsset)
     if (input instanceof Response) return input
     return c.json(
-      await recordAsset(db, storage, workspaceId, c.var.brand.id, input.sha256, input.name, undefined, {
-        projectId: input.projectId,
-        designId: input.designId,
-        boardId: input.boardId,
-      }),
+      await recordAsset(
+        db,
+        storage,
+        workspaceId,
+        c.var.brand.id,
+        input.sha256,
+        input.name,
+        undefined,
+        {
+          projectId: input.projectId,
+          designId: input.designId,
+          boardId: input.boardId,
+          folderId: input.folderId,
+        },
+        undefined,
+        {
+          width: input.width,
+          height: input.height,
+          durationMs: input.durationMs,
+          posterAssetId: input.posterAssetId,
+        },
+      ),
       201,
     )
   })
@@ -189,7 +243,13 @@ export function assetRoutes({
     const { workspaceId } = c.var.membership
     const asset = await findAsset(db, workspaceId, c.var.brand.id, { id: c.req.param('assetId') })
     if (!asset) return c.json(error('No such asset'), 404)
-    return c.json((await signedLink(storage, await ensureThumbnail(storage, workspaceId, asset))) satisfies SignedLink)
+    const poster = asset.posterAssetId
+      ? await findAsset(db, workspaceId, c.var.brand.id, { id: asset.posterAssetId })
+      : null
+    const thumbTarget = poster ?? asset
+    return c.json(
+      (await signedLink(storage, await ensureThumbnail(storage, workspaceId, thumbTarget))) satisfies SignedLink,
+    )
   })
 
   return app

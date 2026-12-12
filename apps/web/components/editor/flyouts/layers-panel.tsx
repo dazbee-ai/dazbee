@@ -165,6 +165,9 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
     anchor.current = click.anchor
     if ('toggle' in click) editor.toggleSelected(click.toggle)
     else editor.select(click.select)
+    if (frameId && (editor.playback.timelineOpen() || editor.playback.isLive())) {
+      editor.playback.focusLayer(frameId, id)
+    }
   }
   const toggle = (id: string, open = !expanded.has(id)) => {
     const next = new Set(expanded)
@@ -375,7 +378,6 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
             frameId={frameId}
             frame={frame}
             steps={canStep(frameIds)}
-            place={{ n: frameIds.indexOf(frameId) + 1, total: frameIds.length }}
             picked={picked === frameId}
             renaming={renaming === frameId}
             dropInto={drop?.id === frameId}

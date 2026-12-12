@@ -3,7 +3,8 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, foreignKey, index, jsonb, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
-import { brands, IMAGE_TYPES, users, workspaces } from './tables.ts'
+import { IMAGE_TYPES } from './asset-tables.ts'
+import { brands, users, workspaces } from './tables.ts'
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
 

@@ -6,13 +6,12 @@ import { MATCH_COPY_VERSION } from '@dazbee/fonts'
 
 import { BRAND_KIT_LIMITS, BRAND_ROLE_TOKENS, brandRoleOf, LOGO_ROLE } from './brand-roles.ts'
 import { BrandTextStyle, brandTextStyleLook } from './brand-text-styles.ts'
+import { AssetName, AssetSummary, ImageType, isMediaAsset, isVectorAsset, RecordId, Sha256 } from './media-types.ts'
 import { byCodeUnits, Color } from './primitives.ts'
 import { Member } from './sync.ts'
 import { brandRef, BrandToken, type Variables } from './variables.ts'
 
-/** Server-made ids of workspaces, brands and designs. A design's id names it on the sync URL too. */
-export const RecordId = z.string().regex(/^[\w-]{1,64}$/, 'ids are 1–64 letters, digits, _ and -')
-export type RecordId = z.infer<typeof RecordId>
+export { RecordId } from './media-types.ts'
 
 /** The roles a member can have in their workspace (ADR-0012), from the most rights to the fewest. */
 export const MEMBER_ROLES = ['owner', 'admin', 'editor', 'reviewer'] as const
@@ -198,44 +197,6 @@ export type SyncToken = z.infer<typeof SyncToken>
 export const SyncTokenRequest = z.object({ agent: z.string().optional() })
 export type SyncTokenRequest = z.infer<typeof SyncTokenRequest>
 
-/**
- * The image types we accept: PNG, JPEG and WebP, decoded with CanvasKit (ADR-0006: images are
- * fills), and SVG, which is never decoded as an image but placed as layers.
- */
-export const ImageType = z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'])
-export type ImageType = z.infer<typeof ImageType>
-
-const Sha256 = z.string().regex(/^[0-9a-f]{64}$/, 'a SHA-256 is 64 lowercase hex digits')
-
-/** Which tier an asset lives in: reusable brand library, campaign project, or isolated loose draft. */
-export const AssetScope = z.enum(['brand', 'project', 'draft'])
-export type AssetScope = z.infer<typeof AssetScope>
-
-/** Optional ownership target passed when uploading or recording an asset; omitted means brand scope. */
-export const AssetOwnerInput = z.object({
-  projectId: RecordId.optional(),
-  designId: RecordId.optional(),
-  boardId: RecordId.optional(),
-})
-export type AssetOwnerInput = z.infer<typeof AssetOwnerInput>
-
-export const AssetSummary = z.object({
-  id: RecordId,
-  brandId: RecordId,
-  projectId: RecordId.nullable().optional().default(null),
-  designId: RecordId.nullable().optional().default(null),
-  boardId: RecordId.nullable().optional().default(null),
-  sha256: Sha256,
-  contentType: ImageType,
-  byteSize: z.number().int().positive(),
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
-  name: z.string(),
-  tags: z.array(z.string()),
-  createdAt: z.iso.datetime(),
-})
-export type AssetSummary = z.infer<typeof AssetSummary>
-
 /** Something of the brand's that shows an asset: a design or a template by its images, or the brand's logo. */
 export const AssetUse = z.object({
   kind: z.enum(['design', 'template', 'logo']),
@@ -248,56 +209,6 @@ export type AssetUse = z.infer<typeof AssetUse>
 export const AssetInUse = ApiError.extend({ usedIn: AssetUse.array().min(1) })
 export type AssetInUse = z.infer<typeof AssetInUse>
 
-/** Largest original we accept, in bytes. */
-export const MAX_UPLOAD_BYTES = 30 * 1024 * 1024
-/** The longest side of an image we accept, in pixels. */
-export const MAX_IMAGE_SIDE = 16_384
-/** The most pixels an image we accept has: 100 million, 400 MB decoded. */
-export const MAX_IMAGE_PIXELS = 100_000_000
-/** Largest SVG file we accept, in bytes: more is more than a logo or an icon needs. */
-export const MAX_SVG_BYTES = 5_000_000
-
-/** Asks to upload an original; the API answers with the asset when it already has those bytes. */
-export const StartUpload = z
-  .object({
-    sha256: Sha256,
-    byteSize: z.number().int().positive().max(MAX_UPLOAD_BYTES),
-    contentType: ImageType,
-    /** The asset's name, used when the API records it straight away. */
-    name: z.string().trim().min(1).max(120).optional(),
-    projectId: RecordId.optional(),
-    designId: RecordId.optional(),
-    boardId: RecordId.optional(),
-  })
-  .refine((u) => u.contentType !== 'image/svg+xml' || u.byteSize <= MAX_SVG_BYTES, {
-    message: `An SVG file is at most ${MAX_SVG_BYTES / 1_000_000} MB`,
-    path: ['byteSize'],
-  })
-export type StartUpload = z.infer<typeof StartUpload>
-
-export const UploadTicket = z.union([
-  z.object({ asset: AssetSummary, upload: z.null() }),
-  /** PUT the bytes to url with these headers, then record the asset with its sha256. */
-  z.object({
-    asset: z.null(),
-    upload: z.object({ url: z.url(), headers: z.record(z.string(), z.string()), expiresAt: z.iso.datetime() }),
-  }),
-])
-export type UploadTicket = z.infer<typeof UploadTicket>
-
-/** What a brand calls an asset (#52). */
-export const AssetName = z.string().trim().min(1).max(120)
-export type AssetName = z.infer<typeof AssetName>
-
-export const RecordAsset = z.object({
-  sha256: Sha256,
-  name: AssetName.optional(),
-  projectId: RecordId.optional(),
-  designId: RecordId.optional(),
-  boardId: RecordId.optional(),
-})
-export type RecordAsset = z.infer<typeof RecordAsset>
-
 /** A word a brand finds assets by: lowercase, without spaces at either end (#52). */
 export const AssetTag = z.string().trim().toLowerCase().min(1).max(40)
 export type AssetTag = z.infer<typeof AssetTag>
@@ -309,16 +220,17 @@ const AssetTags = z
   .max(MAX_ASSET_TAGS)
   .transform((tags) => [...new Set(tags)])
 
-/** Renames an asset, sets its tags, or promotes its scope (projectId: null -> Brand; projectId: id -> Project). */
+/** Renames an asset, sets its tags, or moves it across Brand root, user folders, and projects. */
 export const UpdateAsset = z
   .object({
     name: AssetName.optional(),
     tags: AssetTags.optional(),
     projectId: RecordId.nullable().optional(),
+    folderId: RecordId.nullable().optional(),
   })
   .refine(
-    (u) => u.name !== undefined || u.tags !== undefined || u.projectId !== undefined,
-    'send a name, tags or scope',
+    (u) => u.name !== undefined || u.tags !== undefined || u.projectId !== undefined || u.folderId !== undefined,
+    'send a name, tags, folderId or projectId',
   )
 export type UpdateAsset = z.infer<typeof UpdateAsset>
 
@@ -338,6 +250,7 @@ export const AddAssetFromUrl = z.object({
   projectId: RecordId.optional(),
   designId: RecordId.optional(),
   boardId: RecordId.optional(),
+  folderId: RecordId.optional(),
 })
 export type AddAssetFromUrl = z.infer<typeof AddAssetFromUrl>
 
@@ -352,6 +265,7 @@ export const AddBundledAsset = z.object({
   projectId: RecordId.optional(),
   designId: RecordId.optional(),
   boardId: RecordId.optional(),
+  folderId: RecordId.optional(),
 })
 export type AddBundledAsset = z.infer<typeof AddBundledAsset>
 
@@ -693,12 +607,6 @@ export const AgentMe = z.object({
 })
 export type AgentMe = z.infer<typeof AgentMe>
 
-/** Whether an asset is an SVG file, placed as layers rather than as an image fill. */
-export const isVectorAsset = (asset: { contentType: ImageType }) => asset.contentType === 'image/svg+xml'
-
-/** The most bytes a file of `type` may have: an SVG file `MAX_SVG_BYTES`, a picture `MAX_UPLOAD_BYTES`. */
-export const maxBytesOf = (type: ImageType): number => (type === 'image/svg+xml' ? MAX_SVG_BYTES : MAX_UPLOAD_BYTES)
-
 /**
  * The values a kit gives its tokens, for drawing designs bound to them: each colour, font and text
  * style's look, its font resolved through the kit. With the kit's logo asset,
@@ -711,7 +619,9 @@ export const brandVariables = (kit: BrandKit, logo?: Pick<AssetSummary, 'id' | '
     ...kit.colors.map((c) => [brandRef(c.token), c.value]),
     ...kit.fonts.map((f) => [brandRef(f.token), f.family]),
     ...kit.textStyles.map((style) => [brandRef(style.token), brandTextStyleLook(kit, style)]),
-    ...(logo && logo.id === kit.logoAssetId && !isVectorAsset(logo) ? [[brandRef(LOGO_ROLE), logo.id]] : []),
+    ...(logo && logo.id === kit.logoAssetId && !isVectorAsset(logo) && !isMediaAsset(logo)
+      ? [[brandRef(LOGO_ROLE), logo.id]]
+      : []),
   ])
 
 /** Whether a member with `role` may change a design: an Owner, Admin or Editor can, a Reviewer only reads. */

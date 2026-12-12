@@ -42,8 +42,12 @@ export async function addBundledAsset(
   input: AddBundledAsset,
 ): Promise<AssetSummary> {
   if (!(await storage.exists(bundledKey(input.sha256)))) throw new NotBundled()
-  const owner = { projectId: input.projectId, designId: input.designId, boardId: input.boardId }
-  await assertAssetOwner(db, workspaceId, brandId, owner)
+  const owner = await assertAssetOwner(db, workspaceId, brandId, {
+    projectId: input.projectId,
+    designId: input.designId,
+    boardId: input.boardId,
+    folderId: input.folderId,
+  })
   const asset =
     (await findAsset(db, workspaceId, brandId, { sha256: input.sha256, owner })) ??
     (await recordBundled(db, storage, workspaceId, brandId, input))
@@ -76,9 +80,9 @@ async function recordBundled(
   storage: Storage,
   workspaceId: string,
   brandId: string,
-  { sha256, name, projectId, designId, boardId }: AddBundledAsset,
+  { sha256, name, projectId, designId, boardId, folderId }: AddBundledAsset,
 ): Promise<AssetSummary> {
-  const owner = { projectId, designId, boardId }
+  const owner = { projectId, designId, boardId, folderId }
   const original = originalKey(workspaceId, sha256)
   if (await storage.exists(original))
     return recordAsset(db, storage, workspaceId, brandId, sha256, name, undefined, owner)

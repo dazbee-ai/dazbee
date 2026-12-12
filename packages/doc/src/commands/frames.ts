@@ -34,6 +34,7 @@ import type { StoreWrite } from '../store.ts'
 import { frameProblem, idProblem, pageProblem, sectionOnPageProblem } from './checks.ts'
 import { type CommandContext, defineCommand, strict } from './define.ts'
 import { readableBox, readableScale, scaledSizes, type Size, smallerRatio } from './fit.ts'
+import { scaleMotion } from './motion-scale.ts'
 import { keepDrawnIn } from './paths.ts'
 import { forgetFrame, recordsOfFrame, removeEmptied } from './tidy-page.ts'
 import { copyFrameLayers, type Slot, writeOrder } from './tree.ts'
@@ -411,7 +412,8 @@ function sizedLayers(design: Design, frameId: string, size: Size): Map<string, L
     const box = { x: by(x), y: by(y), width: by(width), height: by(height) }
     const textScale = node.type === 'text' ? readableScale(node.props, s, readable) : s
     if (textScale > s) raised.set(id, { scaled: box, raise: textScale / s })
-    nodes[id] = { ...node, props: { ...scaledSizes(node.props, textScale), ...box } } as Layer
+    const scaledMotion = node.props.motion ? { motion: scaleMotion(node.props.motion, frame, size) } : {}
+    nodes[id] = { ...node, props: { ...scaledSizes(node.props, textScale), ...scaledMotion, ...box } } as Layer
   }
   const from = { x: 0, y: 0, width: frame.width * s, height: frame.height * s }
   const guesses = guessesUnder({ ...design, nodes }, frameId, from)

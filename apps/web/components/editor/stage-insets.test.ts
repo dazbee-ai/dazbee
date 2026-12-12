@@ -30,6 +30,13 @@ describe('measureInsets', () => {
     expect(insets).toEqual({ top: 88, right: 0, bottom: 80, left: 328 })
   })
 
+  it('reserves the side panel on a laptop even when Layers narrows the stage', () => {
+    const stage = box(360, 0, 900, 752)
+    const chrome = { islands: [], dock: [] }
+    expect(measureInsets(stage, chrome, false, 1260).right).toBe(328)
+    expect(measureInsets(stage, chrome, true, 1260).left).toBe(328)
+  })
+
   it('keeps the top clear of the islands, and of none while they are hidden', () => {
     expect(measureInsets(DESKTOP, { islands: ISLANDS, dock: [] }, false).top).toBe(88)
     expect(measureInsets(DESKTOP, { islands: [null, box(0, 0, 0, 0)], dock: [] }, false).top).toBe(0)

@@ -8,15 +8,15 @@ import type { ReactNode } from 'react'
 import type { Editor } from '@dazbee/editor'
 
 import { useFontCatalog } from '@/components/brand-kit/font-catalog.ts'
+import { AnimateSection } from '@/components/editor/edit-panel/animate-tab/animate-tab.tsx'
+import { FrameMotionSection } from '@/components/editor/edit-panel/animate-tab/frame-motion-section.tsx'
 import { OrderSection, PositionSection, QuickAlignSection } from '@/components/editor/edit-panel/arrange/arrange.tsx'
 import { BackgroundSection } from '@/components/editor/edit-panel/frame/background.tsx'
-import { FrameMore } from '@/components/editor/edit-panel/frame/frame-more.tsx'
 import { FramePositionSection } from '@/components/editor/edit-panel/frame/position.tsx'
 import type { FrameSectionProps } from '@/components/editor/edit-panel/frame/types.ts'
 import { ImageSection } from '@/components/editor/edit-panel/image-tab/image-tab.tsx'
 import { ConnectorPanel } from '@/components/editor/edit-panel/section/connector-panel.tsx'
 import { SectionPanel } from '@/components/editor/edit-panel/section/section-panel.tsx'
-import { PANEL_HEADER_ID, PanelHeader } from '@/components/editor/edit-panel/tabs/panel-header.tsx'
 import { STYLE_SECTION_PARTS } from '@/components/editor/edit-panel/tabs/style-sections.tsx'
 import {
   framePanelOf,
@@ -36,11 +36,10 @@ import {
 } from '@/components/editor/edit-store.ts'
 import { usePickedConnector, usePickedFrame, usePickedSection, useSelection } from '@/components/editor/editor-hooks.ts'
 import { FontChooser } from '@/components/editor/fonts/font-chooser.tsx'
-import { SizeText } from '@/components/editor/size-text.tsx'
 import { ICON_BUTTON } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { useViewOnly, ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
-import { FrameCornersIcon, LockSimpleIcon } from '@/components/ui/icons.tsx'
+import { LockSimpleIcon } from '@/components/ui/icons.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
@@ -51,6 +50,7 @@ import { CombineSection, CombineShapesSection, ShapeSection } from './shape-sect
 import { usePressWatch, useSheetClear } from './sheet-clear.ts'
 import { useEditSheet } from './sheet-heights.ts'
 import { factsOf, kindOf, type PanelProps, type Target, useTarget } from './target.ts'
+import { VideoSection } from './video-panel.tsx'
 
 /** What each section holds for the selection, by the section's id. */
 const SECTIONS: Record<Section['id'], (props: SectionProps) => ReactNode> = {
@@ -58,17 +58,20 @@ const SECTIONS: Record<Section['id'], (props: SectionProps) => ReactNode> = {
   position: PositionSection,
   typography: TypographySection,
   image: ImageSection,
+  video: VideoSection,
   shape: ShapeSection,
   combine: CombineSection,
   'combine-shapes': CombineShapesSection,
   layout: LayoutSection,
   ...STYLE_SECTION_PARTS,
   order: OrderSection,
+  animate: AnimateSection,
 }
 /** What each section holds for the picked frame, by the section's id. */
 const FRAME_SECTIONS: Record<FrameSectionId, (props: FrameSectionProps) => ReactNode> = {
   'frame-position': FramePositionSection,
   background: BackgroundSection,
+  'frame-motion': FrameMotionSection,
 }
 
 /** The picked section or connector as the edit panel's pop-ups follow it, told apart from a frame; null with neither. */
@@ -111,8 +114,8 @@ export function EditPanel({ editor, workspaceId, brandId }: { editor: Editor; wo
 }
 
 /**
- * The edit panel for the picked frame, while nothing takes its place: its name, size and ⋯, then
- * Dimensions & Position and Background in one compact view.
+ * The edit panel for the picked frame, while nothing takes its place: Dimensions & Position,
+ * Background, and Animation in one compact view with an sr-only heading for accessibility.
  */
 function FramePanel({ editor, frameId, workspaceId, brandId }: Omit<FrameSectionProps, 'design'>) {
   const { open } = useEditState()
@@ -126,22 +129,7 @@ function FramePanel({ editor, frameId, workspaceId, brandId }: Omit<FrameSection
       editor={editor}
       layout={layout}
       named={{ 'data-frame': frameId }}
-      header={
-        <PanelHeader
-          editor={editor}
-          icon={<FrameCornersIcon size={14} aria-hidden />}
-          name={frame.name}
-          subtitle={
-            <SizeText
-              size={{ width: frame.width, height: frame.height }}
-              className="shrink-0 font-mono text-tiny text-muted tabular-nums"
-            />
-          }
-          controls={layout.header}
-        >
-          {layout.header.includes('frame-more') && <FrameMore editor={editor} frameId={frameId} design={design} />}
-        </PanelHeader>
-      }
+      srTitle={frame.name}
       section={(section) => {
         const Content = FRAME_SECTIONS[section.id]
         return (
@@ -226,11 +214,7 @@ function LayersPanel({
       editor={target.editor}
       layout={layout}
       named={{ 'data-selection': target.ids.join(' ') }}
-      header={
-        <h2 id={PANEL_HEADER_ID} className="sr-only">
-          {layersName(target, t.editor.props)}
-        </h2>
-      }
+      srTitle={layersName(target, t.editor.props)}
       tabEnd={lockAction}
       banner={
         locked.length > 0 ? (

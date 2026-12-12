@@ -9,186 +9,28 @@
 // drag's (`guides/guide-drag.ts`), after the selection's handles. A hover with the select tool asks
 // the select press which label's star to offer. While a colour is picked, `colour-pick.ts` takes
 // the inputs, but a pan's and the wheel.
-import type { Session } from '@dazbee/doc'
 import type { Point } from '@dazbee/schema'
 
 import { toWorld } from '../canvas/camera.ts'
 import type { Frame } from '../canvas/frames.ts'
-import type { EditorView } from '../canvas/view.ts'
-import type { EditorBoxes } from '../layers/boxes.ts'
 import { type Box, localTo } from '../layers/transform.ts'
-import { type EditorSelection, type HeldSelection, idsOf, samePick } from '../selection.ts'
+import { type HeldSelection, idsOf, samePick } from '../selection.ts'
 import { deepKeyHeld, rightClick } from '../shortcuts.ts'
 import { paragraphAt } from '../text/text-edit.ts'
-import type { EditorTyping } from '../text/typing.ts'
-import type { EditorTools } from '../tools.ts'
-import type { EditorColourPick } from './colour-pick.ts'
-import type { CropDrag, EditorCropping } from './crop/cropping.ts'
 import { editorDoubleClick } from './double-click.ts'
-import type { EditorDragStart } from './drag-start.ts'
-import {
-  type EditorDrawing,
-  type FrameDrag,
-  type ImageBoxDrag,
-  isDrawing,
-  type ShapeDrag,
-  type TextBoxDrag,
-} from './drawing/drawing.ts'
+import { isDrawing } from './drawing/drawing.ts'
 import { toolPress } from './drawing/tool-press.ts'
-import type { EditorGuideDrag, GuideDrag } from './guides/guide-drag.ts'
-import { type EditorHeldKeys, editorHeldKeys } from './held-keys.ts'
+import { editorHeldKeys } from './held-keys.ts'
 import type { Grab } from './hit-zones.ts'
-import type { EditorHold } from './hold.ts'
 import type { KeyInput, PointerAnswer, PointerInput } from './inputs.ts'
-import { type EditorMeasuring, editorMeasuring } from './measuring.ts'
+import { editorMeasuring } from './measuring.ts'
 import { editorPan } from './pan.ts'
-import type { EditorPen, PathDrag } from './pen/pen.ts'
-import type { EditorAutoLayoutDrag, ReorderDrag } from './select/auto-layout-drag.ts'
-import { type EditorFrameResize, type FrameGesture, isFrameGesture } from './select/frame-resize.ts'
-import type { MoveDrag } from './select/move-drag.ts'
-import type { EditorSectionMove, SectionMoveDrag } from './select/section-move.ts'
-import type { EditorSelectPress } from './select/select-press.ts'
-import { carried, type EditorTransformDrag, type HandleDrag, type MarqueeDrag } from './select/transform-drag.ts'
+import type { EditorPointer, Gesture, LayerAt, PointerDeps } from './pointer-types.ts'
+import { isFrameGesture } from './select/frame-resize.ts'
+import { carried } from './select/transform-drag.ts'
 import { editorStageCursor } from './stage-cursor.ts'
 
-/** What a drag on the stage is doing, from pointer down to up. */
-export type Gesture =
-  | MoveDrag
-  | HandleDrag
-  | ReorderDrag
-  | MarqueeDrag
-  | { kind: 'textSelect'; frame: Frame; around: Box[] }
-  | TextBoxDrag
-  | ImageBoxDrag
-  | CropDrag
-  | ShapeDrag
-  | FrameDrag
-  | FrameGesture
-  | SectionMoveDrag
-  | PathDrag
-  | GuideDrag
-
-export interface PointerDeps {
-  /** The press in progress, told of each press and asked on each move whether it has become a drag. */
-  dragStart: EditorDragStart
-  /** Holds the pointer from a press, and says after each pointer input whether one asked for it. */
-  hold: EditorHold
-  session: Pick<Session, 'design' | 'readOnly'>
-  view: Pick<EditorView, 'camera' | 'design' | 'redraw' | 'setCamera' | 'stopGlide' | 'viewport' | 'zoomTo' | 'pointOn'>
-  tools: Pick<EditorTools, 'tool' | 'setTool' | 'imageToPlace' | 'snapping'>
-  selection: Pick<
-    EditorSelection,
-    | 'current'
-    | 'hover'
-    | 'hovered'
-    | 'cropping'
-    | 'pathEditing'
-    | 'enter'
-    | 'select'
-    | 'selectKeepingModes'
-    | 'held'
-    | 'restore'
-    | 'editPath'
-  >
-  boxes: Pick<
-    EditorBoxes,
-    'pickable' | 'selectionBox' | 'target' | 'lockedAt' | 'pickAt' | 'layersAt' | 'deepAt' | 'drawnBoxOf'
-  >
-  typing: Pick<EditorTyping, 'editing' | 'caretFromPoint' | 'caretTo' | 'selectText' | 'start' | 'stop'>
-  pen: Pick<EditorPen, 'drawing' | 'down' | 'move' | 'up' | 'pressPoints' | 'pointsAt' | 'dragPoints' | 'releasePoints'>
-  cropping: Pick<EditorCropping, 'start' | 'cursorAt' | 'press' | 'drag' | 'release'>
-  drawing: Pick<EditorDrawing, 'pressShape' | 'pressImage' | 'pressText' | 'pressFrame' | 'drag' | 'release'>
-  transformDrag: Pick<
-    EditorTransformDrag,
-    | 'handleUnder'
-    | 'sawPointer'
-    | 'hoverDot'
-    | 'marquee'
-    | 'drag'
-    | 'release'
-    | 'clearSnapLines'
-    | 'setAlt'
-    | 'carries'
-    | 'copiesUnmoved'
-  >
-  autoLayoutDrag: Pick<EditorAutoLayoutDrag, 'drag' | 'setAlt' | 'cancel' | 'release'>
-  frameResize: Pick<EditorFrameResize, 'drag' | 'release' | 'handleUnder'>
-  sectionMove: Pick<EditorSectionMove, 'drag' | 'release'>
-  /** Guides: a press on a ruler or a guide, its drag and release, the guide under the pointer and its cursor. */
-  guideDrag: Pick<EditorGuideDrag, 'press' | 'drag' | 'release' | 'hover' | 'cursorAt'>
-  /** What the select tool's press picks, and what it selects once it ends as a click. */
-  selectPress: EditorSelectPress
-  /** Picking a colour, which takes the pointer's inputs while it is on, but a pan's and the wheel. */
-  colourPick: Pick<EditorColourPick, 'route' | 'stop' | 'picking'>
-  /** Asks the page to rename a frame in place, after a double click on its label, and a section, after one on its title. */
-  renameFrame: (frameId: string) => void
-  renameSection: (sectionId: string) => void
-  /** Whether this computer is Apple's, whose deep key is ⌘ and where Ctrl with a click is the right-click. */
-  onMac: () => boolean
-  /** Tells that what is shown changed. */
-  shownChanged: () => void
-}
-
-/** A layer that shows under a point of the stage, in its frame, how many groups, boxes and booleans deep. */
-export interface LayerAt {
-  id: string
-  frameId: string
-  depth: number
-}
-
-export interface EditorPointer {
-  /**
-   * Takes one pointer input and sends it to what it is for. Answers whether it was the editor's
-   * alone, a press that pans or a turn of the wheel, and whether the pointer is to be held from it.
-   */
-  route(e: PointerInput): PointerAnswer
-  /** The drag on the stage, from its press until it ends, or null. */
-  gesture(): Gesture | null
-  /** Where the pointer last was over the stage, as a stage point, or null. */
-  pointerAt(): Point | null
-  /** What Alt measures (see `EditorMeasuring`). */
-  measured: EditorMeasuring['measured']
-  /** Whether a drag runs or Alt shows a measure: when the small menu by the selection keeps out of the way. */
-  busy(): boolean
-  /** Outlines the layer under the pointer, as a move there does; returns whether the hover changed. */
-  rehover(): boolean
-  /** Shows the cursor for the tool, a pan, a move that copies, or the handle under the pointer. */
-  showCursor(): void
-  /** The cursor the stage shows now, as CSS names it; empty for the browser's own. */
-  cursor(): string
-  /** Adds a listener told the cursor each time it changes; returns the function that stops it. */
-  onCursor(listener: (cursor: string) => void): () => void
-  /** Ends the drag on the stage, as a pointerup does. */
-  endDrag(): void
-  /**
-   * Picks what a right-click at a stage point acts on: the selection when the point is on it, else
-   * the layer there, selected, locked or not. Returns the selected layers.
-   */
-  selectAt(stage: Point): string[]
-  /**
-   * Every layer that shows at a stage point, front-most first, each before the layers it holds
-   * there, locked ones too, as the right-click's Select layer lists them; none off every frame.
-   */
-  layersAt(stage: Point): LayerAt[]
-  /**
-   * Drops the drag held, if one is: all its step wrote is put back, leaving no undo step, with the
-   * selection as the press found it, and no drop, snap lines or click. Returns whether one was held.
-   */
-  dropDrag(): boolean
-  /**
-   * Escape while a colour is picked ends picking, and while a drag is held drops it (`dropDrag`).
-   * Returns whether there was either, whose key it then is and nothing else's.
-   */
-  cancelOnEscape(e: KeyInput): boolean
-  /**
-   * The keys and the window's blur that hold and let go of Space's pan, the deep key and Alt (see
-   * `EditorHeldKeys`); each key answers whether it is the editor's alone.
-   */
-  keyDown: EditorHeldKeys['keyDown']
-  followKey: EditorHeldKeys['followKey']
-  keyUp: EditorHeldKeys['keyUp']
-  blur: EditorHeldKeys['blur']
-}
+export type { EditorPointer, Gesture, LayerAt, PointerDeps } from './pointer-types.ts'
 
 export function editorPointer({
   dragStart,
@@ -207,6 +49,10 @@ export function editorPointer({
   frameResize,
   sectionMove,
   guideDrag,
+  motionPathDrag,
+  onSpaceTap,
+  onLayerEditStart,
+  onEscapeLive,
   selectPress,
   colourPick,
   renameFrame,
@@ -223,7 +69,13 @@ export function editorPointer({
   let pointer: PointerInput | null = null
   /** The selection, the group gone into and the picked frame as the last press found them, which Escape puts back. */
   let pressedOn: HeldSelection | null = null
-  const pan = editorPan({ view, tools, hold: hold.hold, showCursor })
+  const pan = editorPan({
+    view,
+    tools,
+    hold: hold.hold,
+    showCursor,
+    ...(onSpaceTap ? { onSpaceTap } : {}),
+  })
   const held = editorHeldKeys({ view, pan, onMac, keysChanged })
 
   const currentGesture = () => gesture
@@ -253,6 +105,7 @@ export function editorPointer({
     transformDrag,
     frameResize,
     guideDrag,
+    motionPathDrag,
     held,
     pan,
     panning,
@@ -351,6 +204,12 @@ export function editorPointer({
       dragEnded()
       return
     }
+    if (gesture?.kind === 'motionPath') {
+      motionPathDrag?.release(gesture)
+      gesture = null
+      dragEnded()
+      return
+    }
     if (gesture?.kind === 'reorder') autoLayoutDrag.release(gesture)
     else if (isFrameGesture(gesture)) frameResize.release(gesture)
     else if (gesture?.kind === 'sectionMove') sectionMove.release(gesture)
@@ -380,11 +239,17 @@ export function editorPointer({
   }
   function cancelOnEscape(e: KeyInput) {
     if (e.code === 'Escape' && colourPick.stop()) return true
-    if (e.code !== 'Escape' || !gesture) return false
-    return dropDrag()
+    if (e.code !== 'Escape') return false
+    if (gesture) return dropDrag()
+    if (motionPathDrag?.clearSelection()) return true
+    return Boolean(onEscapeLive?.())
   }
   const cancelDrag = () => {
     // A drag the browser took away drops nothing into a flow, and selects nothing as a click.
+    if (gesture?.kind === 'motionPath') {
+      motionPathDrag?.cancel(gesture)
+      gesture = null
+    }
     if (gesture?.kind === 'reorder') autoLayoutDrag.cancel(gesture)
     if (gesture?.kind === 'move') Object.assign(gesture, { drop: null, target: null })
     if (gesture?.kind === 'guide') Object.assign(gesture, { to: null, onRuler: false })
@@ -427,6 +292,7 @@ export function editorPointer({
     const at = pointIn(e)
     const pressed = toolPress(e, screen, at, { view, tools, drawing, pen })
     if (pressed) {
+      onLayerEditStart?.()
       if (pressed.drag) gesture = pressed.drag
       return
     }
@@ -445,11 +311,18 @@ export function editorPointer({
         return
       }
     }
-    // A ruler or a guide takes the press first, then a frame label's text, drawn over the canvas,
-    // before what is under it, once the selection's handles and turning zones have let it go; a
-    // click in a zone over it picks its frame.
+    // Check selection resize/rotate handles before motion path handles so normal transform handles are never stolen.
     const label = labelUnder(e)
     const zone = selection.current() && transformDrag.handleUnder(screen, e.pointerType === 'touch')
+    if (!zone) {
+      const motionHit = motionPathDrag?.press(e)
+      if (motionHit) {
+        onLayerEditStart?.()
+        gesture = motionHit
+        return
+      }
+    }
+    motionPathDrag?.clearSelection()
     const grabbed =
       guideDrag.press(e) ||
       (label && !zone && selectPress.pressLabel(e, screen, label)) ||
@@ -461,6 +334,7 @@ export function editorPointer({
     }
     const editing = typing.editing()
     const deepest = at && deepestAt(at, boxes.pickable)
+    if (deepest || zone || at) onLayerEditStart?.()
     if (at && editing && deepest?.id === editing.id && editing.frameId === at.frame.id) {
       // In the text being edited (#47): a press puts the caret there, Shift extends the range to
       // it, a drag selects, and a third click selects the paragraph.
@@ -519,6 +393,10 @@ export function editorPointer({
     if (!dragged) return
     // Holding the deep key turns snapping off for as long as it is held.
     const snap = tools.snapping() && !deepKeyHeld(e, onMac())
+    if (gesture.kind === 'motionPath') {
+      motionPathDrag?.drag(gesture, e)
+      return
+    }
     if (gesture.kind === 'guide') return guideDrag.drag(gesture, screen, snap)
     if (gesture.kind === 'sectionMove') return sectionMove.drag(gesture, world, e.shiftKey)
     if (gesture.kind === 'frameDraw') return drawing.drag(gesture, world, e.shiftKey, e.altKey)
@@ -562,8 +440,9 @@ export function editorPointer({
       if (pressing) cancelDrag()
     } else if (e.type === 'pointerleave') leave()
     else if (e.type === 'click') selectPress.clicked(e)
-    else if (e.type === 'dblclick') doubleClick(e)
-    else {
+    else if (e.type === 'dblclick') {
+      if (!motionPathDrag?.doubleClick(e)) doubleClick(e)
+    } else {
       pan.wheel(e)
       handled = true
     }

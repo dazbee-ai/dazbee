@@ -21,6 +21,8 @@ import { openedFonts } from './font-loads.ts'
 import { editorDomInput, onMac } from './gestures/dom-input.ts'
 import { editorStageField } from './gestures/stage-field.ts'
 import { imageClient } from './image-client.ts'
+import { editorAudioMixer } from './media/audio-mixer.ts'
+import { type EditorVideoSync, editorVideoSync } from './media/video-sync.ts'
 import { loadImages } from './resources.ts'
 import { loadCanvasKit, shippedFonts } from './vendor.ts'
 
@@ -44,6 +46,7 @@ export async function startViewer(options: ViewerOptions): Promise<Viewer> {
   const { signal } = listening
   const copying = imageClient()
   signal.addEventListener('abort', () => copying.destroy())
+  let videoSync: EditorVideoSync | null = null
   const { core, shared, nextDraw, notify, modules } = buildCore({
     ck,
     cache,
@@ -68,10 +71,36 @@ export async function startViewer(options: ViewerOptions): Promise<Viewer> {
     motion: SCREEN_MOTION,
     copyMaker: copying.make,
     hiddenShowable: false,
+    videoFrames: () => videoSync?.frames(),
   })
   const { view, selection, boxes, scenes, typing, pen, cropping, drawing } = modules
-  const { transformDrag, frameResize, frameMove, autoLayoutDrag, place, pointer, colourPick, guideDrag, presence } =
-    modules
+  videoSync = editorVideoSync({
+    ck,
+    design: core.session.design,
+    playback: core.playback,
+    assetBytes: options.assetBytes,
+    onFrameReady: view.redraw,
+    signal,
+  })
+  const audioMixer = editorAudioMixer({
+    design: core.session.design,
+    playback: core.playback,
+    assetBytes: options.assetBytes,
+    signal,
+  })
+  videoSync.sync()
+  const {
+    transformDrag,
+    frameResize,
+    frameMove,
+    autoLayoutDrag,
+    place,
+    pointer,
+    colourPick,
+    guideDrag,
+    motionPathDrag,
+    presence,
+  } = modules
   const { redrawing } = modules
   // What only a browser can run, as the editor builds it. A browser with no WebGL has no stage.
   let surface: EditorSurface
@@ -100,6 +129,8 @@ export async function startViewer(options: ViewerOptions): Promise<Viewer> {
     pointer,
     colourPick,
     guideDrag,
+    motionPathDrag,
+    playback: core.playback,
     presence,
     // A viewed version has no AI frames.
     aiWaiting: () => [],
@@ -163,6 +194,13 @@ export async function startViewer(options: ViewerOptions): Promise<Viewer> {
     showFrame,
     screenPoint: surface.screenPoint,
     drawn: () => (surface.scheduled() ? nextDraw() : Promise.resolve()),
+    media: {
+      waveform: audioMixer.waveform,
+      ensureWaveform: audioMixer.ensureWaveform,
+      onWaveform: audioMixer.onWaveform,
+      filmstrip: videoSync.filmstrip,
+      onFilmstrip: videoSync.onFilmstrip,
+    },
     destroy() {
       surface.destroy()
       listening.abort()

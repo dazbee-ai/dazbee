@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { LayerMotion } from './animation.ts'
 import { Effect } from './effects.ts'
 import { Paint } from './paint.ts'
 import { BlendMode, Color, ContainerBlendMode, FractionalIndex, FrameId, LinkId, NodeId } from './primitives.ts'
@@ -44,6 +45,8 @@ const commonProps = {
   mask: z.enum(['alpha', 'luminance']).optional(),
   /** How the layer follows its parent's edges when the parent is resized; left out, it keeps to the left and top. */
   constraints: Constraints.optional(),
+  /** Timeline active span, stackable motion clips, and optional motion path; left out on static layers. */
+  motion: LayerMotion.optional(),
 }
 
 /**

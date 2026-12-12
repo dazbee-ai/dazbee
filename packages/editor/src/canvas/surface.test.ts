@@ -191,7 +191,7 @@ describe('editorSurface', () => {
       expect(surface.paint([], null, [], [])).toBe(false)
     })
 
-    it('draws the pictures it is handed at the camera, each on its page over white inside a 1 px edge, and shows them', () => {
+    it('draws the pictures it is handed at the camera, each on its page over a checkerboard inside a 1 px edge, and shows them', () => {
       vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
       const { view, surface, log } = harness()
       surface.resize()
@@ -212,9 +212,12 @@ describe('editorSurface', () => {
         'save',
         'scale 2 2',
         'rect -1 -1 542 542',
+        'save',
+        'translate 0 0',
+        'rect 0 0 540 540',
+        'restore',
         'translate 0 0',
         'scale 0.5 0.5',
-        'rect 0 0 1080 1080',
         'save',
         'translate 0 0',
         'picture one-sq',
@@ -286,7 +289,7 @@ describe('editorSurface', () => {
         expect.stringMatching(/^triangles with \d+ corners in #2f5be0$/),
         'circle 10 150 round 5 in #2f5be0',
       ])
-      expect(log.slice(9, 12)).toEqual(['restore', 'rect -1 -1 542 542', 'translate 0 0'])
+      expect(log.slice(9, 13)).toEqual(['restore', 'rect -1 -1 542 542', 'save', 'translate 0 0'])
     })
 
     it('leaves out a connector far off the stage, but builds those just past it, ready for a pan', () => {
@@ -389,7 +392,7 @@ describe('editorSurface', () => {
   })
 
   describe('the frames on the stage', () => {
-    it('are white boxes with no shadow or blur under them, at any zoom, wherever the camera is', () => {
+    it('are stage-pixel checkerboard boxes with no shadow or blur under them, at any zoom, wherever the camera is', () => {
       const drawnAt = (camera: { x: number; y: number; zoom: number }) => {
         const { view, surface, log } = harness()
         surface.resize()
@@ -411,14 +414,14 @@ describe('editorSurface', () => {
       ]) {
         const { frames, made, log } = drawnAt(camera)
         expect(frames.length).toBeGreaterThan(0)
-        // Two rects for each frame, its edge round it in stage pixels then its white box, and nothing blurred made or drawn.
+        // Two stage-pixel rects per frame: its 1 px edge round it, then its checkerboard backing, and nothing blurred.
         const { x, y, zoom } = camera
-        expect(log.filter((line) => line.startsWith('rect '))).toEqual([
-          ...frames.map(
-            (f) => `rect ${f.x * zoom + x - 1} ${f.y * zoom + y - 1} ${f.width * zoom + 2} ${f.height * zoom + 2}`,
-          ),
-          ...frames.map((frame) => `rect ${frame.x} ${frame.y} ${frame.width} ${frame.height}`),
-        ])
+        expect(log.filter((line) => line.startsWith('rect '))).toEqual(
+          frames.flatMap((f) => [
+            `rect ${f.x * zoom + x - 1} ${f.y * zoom + y - 1} ${f.width * zoom + 2} ${f.height * zoom + 2}`,
+            `rect 0 0 ${f.width * zoom} ${f.height * zoom}`,
+          ]),
+        )
         for (const line of ['blur', 'image filter']) {
           expect(made).not.toContain(line)
           expect(log).not.toContain(line)

@@ -6,9 +6,25 @@
 import * as Popover from '@radix-ui/react-popover'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
-import { AssetInUse, AssetSummary, AssetUse, type UpdateAsset } from '@dazbee/schema'
+import {
+  type AssetFolderTree,
+  AssetInUse,
+  AssetSummary,
+  AssetUse,
+  isAudioAsset,
+  isVideoAsset,
+  type UpdateAsset,
+} from '@dazbee/schema'
 
-import { ArrowUpRightIcon, DotsThreeIcon, PlusIcon, TrashIcon, XIcon } from '@/components/ui/icons.tsx'
+import {
+  ArrowUpRightIcon,
+  DotsThreeIcon,
+  FolderIcon,
+  MusicNoteIcon,
+  PlusIcon,
+  TrashIcon,
+  XIcon,
+} from '@/components/ui/icons.tsx'
 import { DANGER_SOLID, FOCUS_RING } from '@/components/ui/looks.ts'
 import { brandPath, readJson, RouteError } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -17,6 +33,8 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
 import { canPromoteToBrand } from './asset-context.ts'
+import { moveAssetToTarget } from './asset-folder-api.ts'
+import { flattenedFolderTargets, type FolderDropTarget } from './asset-folders-model.ts'
 
 async function save(workspaceId: string, brandId: string, id: string, update: UpdateAsset): Promise<AssetSummary> {
   const response = await fetch(brandPath(workspaceId, brandId, 'assets', id), {
@@ -45,24 +63,29 @@ export function AssetDetailsPopover({
   asset,
   workspaceId,
   brandId,
+  folderTree,
   openDesignId,
   usedHere = false,
   onSaved,
   onPromoted,
+  onMoved,
   onDeleted,
   onOpenChange,
 }: {
   asset: AssetSummary
   workspaceId: string
   brandId: string
+  folderTree?: AssetFolderTree | undefined
   openDesignId?: string | undefined
   usedHere?: boolean
   onSaved: (asset: AssetSummary) => void
-  onPromoted?: (asset: AssetSummary) => void
+  onPromoted?: ((asset: AssetSummary) => void) | undefined
+  onMoved?: ((asset: AssetSummary, target: FolderDropTarget) => void) | undefined
   onDeleted: () => void
-  onOpenChange?: (open: boolean) => void
+  onOpenChange?: ((open: boolean) => void) | undefined
 }) {
   const t = useMessages().editor.assetLibrary
+  const f = t.folders
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(asset.name)
   const [tags, setTags] = useState(asset.tags)
@@ -71,6 +94,7 @@ export function AssetDetailsPopover({
   const [places, setPlaces] = useState<string[] | null>(null)
   const [blockedUses, setBlockedUses] = useState<string[] | null>(null)
   const [askingDelete, setAskingDelete] = useState(false)
+  const [pickingMove, setPickingMove] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const tagInput = useRef<HTMLInputElement>(null)
@@ -80,6 +104,7 @@ export function AssetDetailsPopover({
     onOpenChange?.(next)
     if (!next) {
       setAskingDelete(false)
+      setPickingMove(false)
       setBlockedUses(null)
       setError(null)
       setAddingTag(false)
@@ -126,7 +151,10 @@ export function AssetDetailsPopover({
     setError(null)
     save(workspaceId, brandId, asset.id, { name: trimmed })
       .then(onSaved)
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => {
+        setName(asset.name)
+        setError(e instanceof Error ? e.message : String(e))
+      })
   }
 
   const commitTags = (next: string[]) => {
@@ -172,6 +200,26 @@ export function AssetDetailsPopover({
       .finally(() => setBusy(false))
   }
 
+  const moveTo = (target: FolderDropTarget) => {
+    setBusy(true)
+    setError(null)
+    moveAssetToTarget(workspaceId, brandId, asset.id, target)
+      .then((moved) => {
+        onSaved(moved)
+        onMoved?.(moved, target)
+        handleOpenChange(false)
+      })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setBusy(false))
+  }
+
+  const moveTargets = folderTree ? flattenedFolderTargets(folderTree, { root: f.brandRoot }) : []
+  const isCurrentTarget = (target: FolderDropTarget) => {
+    if (target.kind === 'brand-root') return !asset.projectId && !asset.designId && !asset.boardId && !asset.folderId
+    if (target.kind === 'project-root') return asset.projectId === target.projectId && !asset.folderId
+    return asset.folderId === target.folderId
+  }
+
   const askDelete = () => {
     setError(null)
     setBlockedUses(null)
@@ -199,9 +247,23 @@ export function AssetDetailsPopover({
       .finally(() => setBusy(false))
   }
 
-  const cutout = isCutoutAsset(asset)
+  const isVideo = isVideoAsset(asset)
+  const isAudio = isAudioAsset(asset)
+  const cutout = !isVideo && !isAudio && isCutoutAsset(asset)
   const promotable = canPromoteToBrand(asset)
   const shownName = asset.name || t.untitled
+  const durationLabel = asset.durationMs && asset.durationMs > 0 ? `${(asset.durationMs / 1000).toFixed(1)}s` : null
+  const metaLine = isAudio
+    ? durationLabel
+    : asset.width > 0 && asset.height > 0
+      ? durationLabel
+        ? `${format(t.dimensions, { w: asset.width, h: asset.height })} · ${durationLabel}`
+        : format(t.dimensions, { w: asset.width, h: asset.height })
+      : durationLabel
+  const thumbUrl =
+    isVideo && asset.posterAssetId
+      ? brandPath(workspaceId, brandId, 'assets', asset.posterAssetId, 'thumbnail')
+      : brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')
 
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
@@ -231,15 +293,32 @@ export function AssetDetailsPopover({
             <div
               className={cn(
                 'size-12 shrink-0 overflow-hidden rounded-lg border border-line',
-                cutout ? 'checker' : 'bg-surface',
+                isAudio
+                  ? 'grid place-items-center bg-clip-audio-bg text-clip-audio-fg'
+                  : cutout
+                    ? 'checker'
+                    : 'bg-surface',
               )}
             >
-              <img
-                src={brandPath(workspaceId, brandId, 'assets', asset.id, 'thumbnail')}
-                alt=""
-                draggable={false}
-                className={cn('size-full', cutout ? 'object-contain p-1' : 'object-cover')}
-              />
+              {isAudio ? (
+                <MusicNoteIcon size={18} aria-hidden />
+              ) : isVideo && !asset.posterAssetId ? (
+                <video
+                  src={`${brandPath(workspaceId, brandId, 'assets', asset.id)}#t=0.05`}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  aria-hidden
+                  className="size-full object-cover"
+                />
+              ) : (
+                <img
+                  src={thumbUrl}
+                  alt=""
+                  draggable={false}
+                  className={cn('size-full', cutout ? 'object-contain p-1' : 'object-cover')}
+                />
+              )}
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <input
@@ -252,9 +331,7 @@ export function AssetDetailsPopover({
                 onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                 className="h-8 w-full rounded-lg border border-line bg-bg px-2 text-small font-medium text-text outline-none focus:border-accent"
               />
-              <span className="font-mono text-micro text-muted tabular-nums">
-                {format(t.dimensions, { w: asset.width, h: asset.height })}
-              </span>
+              {metaLine && <span className="font-mono text-micro text-muted tabular-nums">{metaLine}</span>}
             </div>
           </div>
 
@@ -336,9 +413,63 @@ export function AssetDetailsPopover({
                 {t.delete}
               </button>
             </div>
+          ) : pickingMove ? (
+            <div className="flex flex-col gap-1.5 border-t border-line pt-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-micro font-medium text-muted">{f.moveTo}</span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setPickingMove(false)}
+                  className="cursor-pointer rounded px-1.5 py-0.5 text-micro text-muted hover:bg-hover hover:text-text"
+                >
+                  {f.cancel}
+                </button>
+              </div>
+              <ul className="max-h-44 overflow-y-auto">
+                {moveTargets.map((entry) => {
+                  const current = isCurrentTarget(entry.target)
+                  return (
+                    <li key={entry.key}>
+                      <button
+                        type="button"
+                        disabled={busy || current}
+                        onClick={() => moveTo(entry.target)}
+                        style={{ paddingInlineStart: `${0.375 + entry.depth * 0.75}rem` }}
+                        className={cn(
+                          'flex h-7.5 w-full cursor-pointer items-center gap-1.5 rounded-lg pe-2 text-start text-caption hover:bg-hover disabled:pointer-events-none disabled:opacity-45',
+                          FOCUS_RING,
+                        )}
+                      >
+                        <FolderIcon
+                          size={13}
+                          aria-hidden
+                          className={cn('shrink-0', entry.isProject ? 'text-accent-text' : 'text-muted')}
+                        />
+                        <span className="truncate">{entry.label}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           ) : (
             <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-              {promotable ? (
+              {folderTree ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-testid="move-asset-trigger"
+                  onClick={() => setPickingMove(true)}
+                  className={cn(
+                    'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-surface px-2.5 text-caption font-medium text-text transition-colors hover:bg-hover disabled:opacity-45',
+                    FOCUS_RING,
+                  )}
+                >
+                  <FolderIcon size={13} aria-hidden />
+                  <span>{f.moveTo}</span>
+                </button>
+              ) : promotable ? (
                 <button
                   type="button"
                   disabled={busy}

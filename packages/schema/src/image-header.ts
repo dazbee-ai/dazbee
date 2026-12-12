@@ -1,7 +1,7 @@
 // Reads an image's type and size from its header, so the API can refuse what isn't the image it
 // claims to be before recording it, and the SVG reader can size the pictures a file embeds without
 // decoding them. Decoding stays with CanvasKit in the renderer.
-import { type ImageType, MAX_IMAGE_PIXELS, MAX_IMAGE_SIDE } from './api.ts'
+import { type ImageType, MAX_IMAGE_PIXELS, MAX_IMAGE_SIDE } from './media-types.ts'
 
 export interface ImageHeader {
   contentType: ImageType

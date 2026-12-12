@@ -183,6 +183,7 @@ export const around = ({ core, remembered }: TestEditor) =>
     core.camera(),
     core.rulers(),
     core.hiddenShown(),
+    [core.playback.timelineOpen(), core.playback.mode(), core.playback.time()],
     core.textSelection(),
     [...remembered],
   ])

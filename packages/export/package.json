@@ -14,7 +14,10 @@
     "@dazbee/canvaskit": "workspace:*",
     "@dazbee/doc": "workspace:*",
     "@dazbee/renderer": "workspace:*",
-    "@dazbee/schema": "workspace:*"
+    "@dazbee/schema": "workspace:*",
+    "gifenc": "^1.0.3",
+    "mp4-muxer": "^5.2.2",
+    "webm-muxer": "^5.1.4"
   },
   "devDependencies": {
     "@dazbee/config": "workspace:*",

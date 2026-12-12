@@ -1,10 +1,10 @@
 'use client'
 
-// The tool dock, in the mocks' order: Select with its menu of Select and Hand, Frame, Text, the shape tool with its
-// menu of shapes, the pen, and Image, the tool in use lit, then after a divider Undo and the zoom.
-import type { ReactNode, RefObject } from 'react'
+// The unified bottom tool dock: Create tools (Select/Hand, Frame, Text, Shape, Pen) plus
+// Reset/Play with circular progress ring and a Timeline toggle button that stays in place when expanded.
+import type { RefObject } from 'react'
 
-import { type ShapeMenuTool, type ShortcutAction, VIEW_TOOLS } from '@dazbee/editor'
+import { type Editor, type ShapeMenuTool, type ShortcutAction, VIEW_TOOLS } from '@dazbee/editor'
 
 import { type SelectTool, SelectTools } from '@/components/editor/menus/select-menu.tsx'
 import { ShapeTools } from '@/components/editor/menus/shape-menu.tsx'
@@ -12,10 +12,10 @@ import {
   CursorIcon,
   FrameCornersIcon,
   type Icon,
-  ImagesIcon,
   PenNibIcon,
   ShapesIcon,
   TextTIcon,
+  TimelineIcon,
 } from '@/components/ui/icons.tsx'
 import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -23,6 +23,8 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import type { Messages } from '@/lib/i18n/index.ts'
 import { keyOf } from '@/lib/shortcut-keys.ts'
 
+import { DockShoulderFillets } from './dock-chrome.tsx'
+import { DockPlayback } from './dock-playback.tsx'
 import { BAR_DIVIDER, dockTool } from './styles.ts'
 
 export type Tool = 'select' | 'frame' | 'shape' | 'text' | 'pen' | 'hand'
@@ -52,29 +54,34 @@ const viewTools = (viewOnly: boolean) =>
 
 export function ToolDock({
   box,
+  editor = null,
   tool,
   shape,
   selectTool = 'select',
   viewOnly = false,
-  end,
-  onImage,
+  expanded = false,
+  onToggleTimeline,
   onPick,
 }: {
   /** The dock's element, which the shell measures. */
   box: RefObject<HTMLDivElement | null>
+  /** Active editor instance for inline Reset / Play controls. */
+  editor?: Editor | null
   tool: Tool
   shape: ShapeMenuTool
   /** The tool the Select button picks: the last of Select and Hand picked. */
   selectTool?: SelectTool
   /** The tab may only view: the dock holds Select and Hand alone. */
   viewOnly?: boolean
-  /** Undo and the zoom at the dock's end, after a divider. */
-  end?: ReactNode
-  /** Image opens Assets, to place a picture; left out in a tab that may only view. */
-  onImage?: () => void
+  /** Animated expanded visual state (synchronized to the drawer's compositor transition). */
+  expanded?: boolean
+  /** Toggles the bottom timeline drawer. */
+  onToggleTimeline?: (() => void) | undefined
   onPick: (tool: Tool, shape: ShapeMenuTool) => void
 }) {
   const t = useMessages()
+  const timeline = t.editor.animate.timeline
+
   return (
     <div
       ref={box}
@@ -82,8 +89,26 @@ export function ToolDock({
       role="toolbar"
       aria-label={t.editor.tools}
       data-dock
-      className="absolute inset-x-0 bottom-6 z-10 mx-auto flex w-max items-center gap-0.5 rounded-full border border-line bg-bg p-1 shadow-panel"
+      style={{
+        borderRadius: expanded ? 'var(--radius-card) var(--radius-card) 0 0' : 'var(--radius-card)',
+        transition: expanded
+          ? 'border-radius 170ms cubic-bezier(0.32, 0.72, 0, 1)'
+          : 'border-radius 180ms cubic-bezier(0.32, 0.72, 0, 1) 60ms',
+      }}
+      className="pointer-events-auto relative z-20 flex w-max items-center gap-1 border border-side-edge bg-side p-1.5"
     >
+      {/* Floating dock shadow, fading via compositor opacity as the pill merges into the drawer */}
+      <span
+        aria-hidden
+        style={{
+          opacity: expanded ? 0 : 1,
+          transition: 'opacity 180ms ease-out',
+        }}
+        className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] shadow-panel"
+      />
+
+      {onToggleTimeline && <DockShoulderFillets expanded={expanded} />}
+
       {viewTools(viewOnly).map(({ id, icon: ToolIcon }) => {
         if (id === 'select') {
           return (
@@ -128,24 +153,26 @@ export function ToolDock({
           </Tooltip>
         )
       })}
-      {onImage && !viewOnly && (
-        <Tooltip label={t.editor.image}>
+
+      {(editor || onToggleTimeline) && <span aria-hidden className={cn(BAR_DIVIDER, 'mx-1 h-5.5')} />}
+
+      {editor && <DockPlayback editor={editor} />}
+
+      {onToggleTimeline && (
+        <Tooltip label={withShortcut(expanded ? timeline.close : timeline.open, keyOf('toggleTimeline'))}>
           <button
             type="button"
-            aria-label={t.editor.image}
-            data-tool="image"
-            onClick={onImage}
-            className={dockTool(false)}
+            aria-label={expanded ? timeline.close : timeline.open}
+            aria-expanded={expanded}
+            aria-pressed={expanded}
+            data-tool="timeline"
+            data-testid="timeline-toggle"
+            onClick={onToggleTimeline}
+            className={cn(dockTool(expanded), 'shrink-0 active:scale-95')}
           >
-            <ImagesIcon size={20} aria-hidden />
+            <TimelineIcon size={19} aria-hidden />
           </button>
         </Tooltip>
-      )}
-      {end && (
-        <>
-          <span aria-hidden className={cn(BAR_DIVIDER, 'mx-1 h-5.5')} />
-          {end}
-        </>
       )}
     </div>
   )

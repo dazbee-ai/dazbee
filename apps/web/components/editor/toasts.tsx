@@ -151,7 +151,7 @@ export function ToastSlot({ editor, children }: { editor: Editor | null; childre
   )
 }
 
-const TOAST_ACTION = `inline-flex h-8 ${TOUCH_FIELD} shrink-0 cursor-pointer items-center rounded-full px-2.5 text-[0.8125rem] font-semibold text-bg transition-opacity duration-[var(--chrome-fast)] hover:opacity-80 active:opacity-70 ${FOCUS_RING}`
+const TOAST_ACTION = `inline-flex h-8 ${TOUCH_FIELD} shrink-0 cursor-pointer items-center rounded-full px-2.5 text-small font-semibold text-bg transition-opacity duration-[var(--chrome-fast)] hover:opacity-80 active:opacity-70 ${FOCUS_RING}`
 
 /** After a page or a frame is deleted, or a version is restored: says so, with undo, for a few seconds. */
 export function UndoToast({ editor, message, onDone }: { editor: Editor; message: string; onDone: () => void }) {

@@ -315,7 +315,7 @@ describe('templates (#54)', { timeout: 60_000 }, () => {
           content: content(theirs.id),
         })
       ).json,
-    ).toEqual({ error: `The design is not valid: the image "${theirs.id}" is not an asset of this brand` })
+    ).toEqual({ error: `The design is not valid: the asset "${theirs.id}" is not an asset of this brand` })
     expect(
       (await call('a', 'POST', `/brands/${brand.id}/templates`, { name: 'Bad', scope: 'brand', content: { meta: {} } }))
         .status,

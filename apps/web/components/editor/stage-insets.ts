@@ -23,7 +23,7 @@ export interface StageChrome {
 export const EDIT_PANEL_WIDTH = 304
 /** How far the edit panel sits in from the stage's end edge, in CSS pixels. */
 export const EDIT_PANEL_INSET = 12
-/** Below this stage width, in CSS pixels, the edit panel is a sheet at the bottom. */
+/** Below this viewport width, in CSS pixels, the edit panel is a sheet at the bottom. */
 export const EDIT_SHEET_WIDTH = 1024
 
 /** Room kept between the chrome and the ads, in CSS pixels. */
@@ -36,9 +36,15 @@ const GAP = 12
  * is kept clear too, whether or not it shows, so selecting never covers a fitted design: the right
  * side, or the left in right-to-left. Narrower, the panel is a sheet, which adds nothing.
  */
-export function measureInsets(stage: Box, chrome: StageChrome, rtl: boolean): ChromeInsets {
+export function measureInsets(
+  stage: Box,
+  chrome: StageChrome,
+  rtl: boolean,
+  viewportWidth = stage.width,
+): ChromeInsets {
   const insets = { top: 0, right: 0, bottom: 0, left: 0 }
-  if (stage.width >= EDIT_SHEET_WIDTH) insets[rtl ? 'left' : 'right'] = EDIT_PANEL_INSET + EDIT_PANEL_WIDTH + GAP
+  // The properties sheet uses a viewport media query. Opening Layers narrows only the stage.
+  if (viewportWidth >= EDIT_SHEET_WIDTH) insets[rtl ? 'left' : 'right'] = EDIT_PANEL_INSET + EDIT_PANEL_WIDTH + GAP
   for (const box of chrome.islands) {
     if (box && box.width > 0 && box.height > 0) insets.top = Math.max(insets.top, box.bottom - stage.top + GAP)
   }

@@ -63,14 +63,14 @@ export function DeleteAccount({
         className="flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem] border border-dashed border-line-strong bg-bg px-5 py-4.5"
       >
         <div className="min-w-0 flex-1 leading-snug">
-          <h2 className="text-[0.9375rem] font-semibold text-text">{s.open}</h2>
-          <p className="mt-0.5 text-[0.8125rem] text-muted">{s.summary}</p>
+          <h3 className="text-ctl font-semibold text-text">{s.open}</h3>
+          <p className="mt-0.5 text-small text-muted">{s.summary}</p>
         </div>
         <button
           ref={opener}
           type="button"
           onClick={() => setOpen(true)}
-          className="studio-btn inline-flex h-9.5 shrink-0 cursor-pointer items-center rounded-full border border-line-strong bg-transparent px-4 text-[0.875rem] font-medium text-text hover:border-text"
+          className="studio-btn inline-flex h-9.5 shrink-0 cursor-pointer items-center rounded-full border border-line-strong bg-transparent px-4 text-body font-medium text-text hover:border-text"
         >
           {s.open}
         </button>
@@ -90,19 +90,19 @@ export function DeleteAccount({
       >
         {open && (
           <div className="flex flex-col gap-3">
-            <h2 id={titleId} className="text-[1.125rem] font-semibold tracking-[-0.015em] text-text">
+            <h2 id={titleId} className="text-lead font-semibold tracking-[-0.015em] text-text">
               {s.open}
             </h2>
             {deletion.handOver.length > 0 ? (
               <>
-                <p className="text-[0.875rem] leading-snug text-text">{s.handOverFirst}</p>
+                <p className="text-body leading-snug text-text">{s.handOverFirst}</p>
                 <ul className="flex flex-col gap-1.5">
                   {deletion.handOver.map((workspace) => (
                     <li key={workspace.id}>
                       <Link
                         href={`${workspacePath(workspace.id, 'settings')}?tab=members`}
                         onClick={close}
-                        className="text-[0.875rem] font-medium text-accent-text [overflow-wrap:anywhere] hover:underline"
+                        className="text-body font-medium text-accent-text [overflow-wrap:anywhere] hover:underline"
                       >
                         {format(s.membersOf, { workspace: workspace.name })}
                       </Link>
@@ -113,7 +113,7 @@ export function DeleteAccount({
                   <button
                     type="button"
                     onClick={close}
-                    className="studio-ghost inline-flex h-9.5 cursor-pointer items-center rounded-full border border-line px-4 text-[0.875rem] font-medium text-text"
+                    className="studio-ghost inline-flex h-9.5 cursor-pointer items-center rounded-full border border-line px-4 text-body font-medium text-text"
                   >
                     {s.cancel}
                   </button>
@@ -130,13 +130,13 @@ export function DeleteAccount({
                   startTransition(async () => setRefusal(await deleteMyAccount(workspaceId, { email: typed, deletes })))
                 }}
               >
-                <p className="text-[0.875rem] leading-snug text-text [overflow-wrap:anywhere]">
+                <p className="text-body leading-snug text-text [overflow-wrap:anywhere]">
                   {deletion.deletes.length === 0
                     ? s.deletesNone
                     : format(deletion.deletes.length === 1 ? s.deletesOne : s.deletesMany, { workspaces: names })}
                 </p>
-                {elsewhere && <p className="text-[0.875rem] leading-snug text-muted">{s.othersStay}</p>}
-                <label htmlFor={field} className="mt-1 text-[0.8125rem] text-muted [overflow-wrap:anywhere]">
+                {elsewhere && <p className="text-body leading-snug text-muted">{s.othersStay}</p>}
+                <label htmlFor={field} className="mt-1 text-small text-muted [overflow-wrap:anywhere]">
                   {format(s.typeEmail, { email })}
                 </label>
                 <input
@@ -149,21 +149,21 @@ export function DeleteAccount({
                   value={typed}
                   onChange={(event) => setTyped(event.target.value)}
                   maxLength={320}
-                  className="h-11 min-w-0 rounded-[0.75rem] border-[1.5px] border-accent bg-bg px-3.5 text-[0.875rem] text-text outline-none"
+                  className="h-11 min-w-0 rounded-[0.75rem] border-[1.5px] border-accent bg-bg px-3.5 text-body text-text outline-none"
                 />
                 {refusal && <Note refused text={refusal} />}
                 <div className="mt-1.5 flex flex-wrap items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={close}
-                    className="studio-ghost inline-flex h-9.5 cursor-pointer items-center rounded-full border border-line px-4 text-[0.875rem] font-medium text-text"
+                    className="studio-ghost inline-flex h-9.5 cursor-pointer items-center rounded-full border border-line px-4 text-body font-medium text-text"
                   >
                     {s.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={!confirmed || busy}
-                    className="studio-btn inline-flex h-9.5 cursor-pointer items-center rounded-full bg-danger-solid px-4 text-[0.875rem] font-semibold text-on-danger hover:bg-danger-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
+                    className="studio-btn inline-flex h-9.5 cursor-pointer items-center rounded-full bg-danger-solid px-4 text-body font-semibold text-on-danger hover:bg-danger-solid-hover disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {busy ? s.deleting : s.confirm}
                   </button>

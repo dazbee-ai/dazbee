@@ -32,6 +32,7 @@ import { droppedIssue } from '../sync/checks.ts'
 import { boxPlan, DrawnBoxes, keepEmptied, writeDrawn } from './box-plan.ts'
 import { idProblem, lockFor, lockProblem, missingLayer, parentProblem } from './checks.ts'
 import { catalogAs, defineCommand, strict } from './define.ts'
+import { shrinkFrameDurationToContent } from './motion-trim.ts'
 import { keepDrawnIn } from './paths.ts'
 import { layerSlots, writeOrder } from './tree.ts'
 
@@ -50,7 +51,7 @@ const LOCK_FLAGS_SAY: Record<(typeof LOCK_FLAGS)[number], string> = {
 /** A text's props that `node.update` refuses, which `text.edit` changes. */
 const TEXT_EDIT_PROPS = ['text', 'runs']
 /** Props `node.update` takes off when set to null, as a patch sent as JSON can't hold a value left out. */
-const TAKEN_OFF_BY_NULL = ['curve', 'bounce', 'extrusion']
+const TAKEN_OFF_BY_NULL = ['curve', 'bounce', 'extrusion', 'motion']
 
 /**
  * A layer to add as the catalog shows it: one of each type, with the props that type takes, every
@@ -251,7 +252,13 @@ export const nodeDelete = defineCommand({
     for (const id of ids) take(id)
     // The store keeps a deleted layer: undo brings it back, and edits another tab makes to it
     // meanwhile land in it instead of being lost.
-    for (const id of doomed) w.remove('layer', id)
+    const affectedFrames = new Set<string>()
+    for (const id of doomed) {
+      const fid = frameIdOf(design, id)
+      if (fid) affectedFrames.add(fid)
+      w.remove('layer', id)
+    }
+    for (const fid of affectedFrames) shrinkFrameDurationToContent(w, design, fid)
   },
 })
 

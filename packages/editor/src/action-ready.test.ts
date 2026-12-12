@@ -222,4 +222,41 @@ describe('actionReady', () => {
     expect(ready(select(), 'shortcuts')).toBe(true)
     expect(ready(select(), 'quickActions')).toBe(true)
   })
+
+  it('aligns actionReady(delete) with motionPathDrag.deleteWaypoint and respects lock.style', async () => {
+    const ed = await testEditor(DESIGN)
+    try {
+      ed.core.session.run('node.setMotion', {
+        ids: ['r1'],
+        motion: {
+          clips: [],
+          path: {
+            points: [
+              { x: 0, y: 0, inX: 0, inY: 0, outX: 40, outY: 0 },
+              { x: 100, y: 0, inX: -40, inY: 0, outX: 40, outY: 0 },
+              { x: 200, y: 0, inX: -40, inY: 0, outX: 0, outY: 0 },
+            ],
+          },
+        },
+      })
+      ed.core.select(['r1'])
+      // Anchor of r1 (x=100, y=100, w=100, h=100) is (150, 150); waypoint 1 is at (250, 150) in sq.
+      const wp = ed.core.stagePoint(250, 150, 'sq')
+      ed.mouse.click(wp.x, wp.y)
+      expect(ed.modules.motionPathDrag.selectedWaypoint()).toBe(1)
+
+      // Even when lock.delete is true, deleting the selected waypoint on a 3-point path is ready.
+      ed.core.session.run('node.lock', { ids: ['r1'], lock: { delete: true } })
+      expect(ed.core.actionReady('delete')).toBe(true)
+      // Deleting it drops to 2 points -> further Delete does nothing so actionReady('delete') is false.
+      ed.core.perform('delete')
+      expect(ed.core.session.design().nodes.r1?.props.motion?.path?.points).toHaveLength(2)
+      expect(ed.core.actionReady('delete')).toBe(false)
+      // Locking style falls through to layer-delete rules (still false while lock.delete is true, true once unlocked).
+      ed.core.session.run('node.lock', { ids: ['r1'], lock: { style: true, delete: false } })
+      expect(ed.core.actionReady('delete')).toBe(true)
+    } finally {
+      ed.end()
+    }
+  })
 })

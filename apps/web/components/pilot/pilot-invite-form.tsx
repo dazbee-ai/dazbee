@@ -35,7 +35,7 @@ export function PilotInviteForm() {
       data-testid="pilot-invite-form"
       className="flex flex-col gap-3.5"
     >
-      <h2 id="pilot-invite-title" className="text-[1.0625rem] font-semibold">
+      <h2 id="pilot-invite-title" className="text-lead font-semibold">
         {w.title}
       </h2>
       <div className="flex flex-wrap items-center gap-2.5">

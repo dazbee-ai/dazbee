@@ -2,7 +2,7 @@
 // make and store as their own objects, never resized on the fly. CanvasKit decodes the original, as
 // it does for every render.
 import { loadCanvasKit } from '@dazbee/renderer/node'
-import { type ImageType, isVectorAsset } from '@dazbee/schema'
+import { type AssetType, isMediaAsset, isVectorAsset, isVideoType } from '@dazbee/schema'
 
 import { svgThumbnail } from './svg-assets.ts'
 
@@ -16,13 +16,30 @@ export const THUMBNAIL_SIZE = 320
 
 /**
  * The image scaled down to fit THUMBNAIL_SIZE (never up). A JPEG stays a JPEG; PNG and WebP, which
- * can be see-through, become PNG; an SVG file is its layers drawn to fit, as a PNG. Throws when
- * CanvasKit can't decode the original, or the SVG can't be read.
+ * can be see-through, become PNG; an SVG file is its layers drawn to fit, as a PNG; video and audio
+ * assets receive a clean placeholder tile when no custom poster image was provided.
  */
-export async function makeThumbnail(bytes: Uint8Array, contentType: ImageType): Promise<Thumbnail> {
+export async function makeThumbnail(bytes: Uint8Array, contentType: AssetType): Promise<Thumbnail> {
   if (isVectorAsset({ contentType }))
     return { bytes: await svgThumbnail(bytes, THUMBNAIL_SIZE), contentType: 'image/png' }
   const ck = await loadCanvasKit()
+  if (isMediaAsset({ contentType })) {
+    const width = THUMBNAIL_SIZE
+    const height = isVideoType(contentType) ? Math.round((THUMBNAIL_SIZE * 9) / 16) : THUMBNAIL_SIZE
+    const surface = ck.MakeSurface(width, height)
+    if (!surface) throw new Error('could not make a surface for the media thumbnail')
+    try {
+      const canvas = surface.getCanvas()
+      canvas.clear(ck.Color4f(0.11, 0.125, 0.145, 1))
+      const snapshot = surface.makeImageSnapshot()
+      const encoded = snapshot.encodeToBytes()
+      snapshot.delete()
+      if (!encoded) throw new Error('could not encode the media thumbnail')
+      return { bytes: encoded, contentType: 'image/png' }
+    } finally {
+      surface.delete()
+    }
+  }
   const image = ck.MakeImageFromEncoded(bytes)
   if (!image) throw new Error("CanvasKit can't decode this image")
   try {

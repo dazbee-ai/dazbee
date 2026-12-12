@@ -270,6 +270,7 @@ describe('linkedMenu', () => {
       pasteStyle: 'nothingCopied',
       style: 'copiesHaveStyle',
       text: 'hidden',
+      motion: 'copiesHaveMotion',
       layer: 'everyFrame',
       lock: 'lock',
       hide: 'hide',
@@ -368,5 +369,20 @@ describe('linkedMenu', () => {
     expect(linkedMenu(session.design(), ['bg'], null).delete).toBe('deleteLocked')
     session.run('node.lock', { ids: ['bg'], lock: { delete: false } })
     expect(linkedMenu(session.design(), ['bg'], null).delete).toBe('ready')
+  })
+
+  it('treats empty { clips: [] } motion the same as undefined motion for Copy Animation readiness', () => {
+    const { session } = harness()
+    const design = session.design()
+    const bg = design.nodes.bg
+    if (bg?.type !== 'graphic') throw new Error('expected graphic bg')
+    const withEmptyMotion = {
+      ...design,
+      nodes: {
+        ...design.nodes,
+        bg: { ...bg, props: { ...bg.props, motion: { clips: [] } } },
+      },
+    }
+    expect(linkedMenu(withEmptyMotion, ['bg'], null).motion).toBe('copiesHaveMotion')
   })
 })

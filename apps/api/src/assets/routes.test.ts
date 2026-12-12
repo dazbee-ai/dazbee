@@ -117,7 +117,7 @@ describe('image uploads', { timeout: 30_000 }, () => {
     if (!ticket.upload) throw new Error('expected an upload URL')
     await fetch(ticket.upload.url, { method: 'PUT', body: text, headers: ticket.upload.headers })
     expect((await call('a', 'POST', `/brands/${brand.id}/assets`, { sha256: sha256(text) })).json).toEqual({
-      error: 'The upload is not a PNG, JPEG or WebP image, or an SVG file we can read',
+      error: 'The upload is not a supported image, SVG, video, or audio file',
     })
 
     // A PNG whose header says 10,000 × 10,001: refused by its size before anything decodes it.
@@ -303,7 +303,7 @@ describe('image uploads', { timeout: 30_000 }, () => {
     if (!ticket.upload) throw new Error('expected an upload URL')
     await fetch(ticket.upload.url, { method: 'PUT', body: page, headers: ticket.upload.headers })
     expect((await call('a', 'POST', `/brands/${brand.id}/assets`, { sha256: sha256(page) })).json).toEqual({
-      error: 'The upload is not a PNG, JPEG or WebP image, or an SVG file we can read',
+      error: 'The upload is not a supported image, SVG, video, or audio file',
     })
   })
 

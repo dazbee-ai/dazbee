@@ -79,7 +79,7 @@ export function ShortcutsDialog({
     >
       <div className="flex max-h-[inherit] flex-col gap-4 p-6">
         <div className="flex shrink-0 items-center justify-between gap-2">
-          <h2 id="shortcuts-title" className="font-display text-[1.125rem] font-bold tracking-tight">
+          <h2 id="shortcuts-title" className="font-display text-lead font-bold tracking-tight">
             {t.title}
           </h2>
           <button

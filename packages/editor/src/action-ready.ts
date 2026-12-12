@@ -12,10 +12,12 @@ import type { Session } from '@dazbee/doc'
 import { type Design, type Layer, styleOf } from '@dazbee/schema'
 
 import { cropItemOf, type EditorActions, TOOL_ACTIONS } from './actions.ts'
+import type { EditorPlayback } from './animation/playback.ts'
 import type { EditorView } from './canvas/view.ts'
 import { type Remembered, styleKept } from './clipboard.ts'
 import type { EditorPngCopy } from './export/png-copy.ts'
 import { actsOnConnector, actsOnItem } from './frame-actions.ts'
+import type { EditorMotionPathDrag } from './gestures/motion-path/motion-path-drag.ts'
 import type { EditorPen } from './gestures/pen/pen.ts'
 import { lineUpOf, SPREAD_MIN } from './layers/arrange.ts'
 import { layoutChangeOf, whyNotLaidOut } from './layers/box-layout.ts'
@@ -51,6 +53,10 @@ export interface ActionReadyDeps {
   place: Pick<EditorPlace, 'canCopy' | 'canPasteLayers'>
   /** What Copy as PNG draws. */
   pngCopy: Pick<EditorPngCopy, 'pngToCopy'>
+  /** Timeline playback state, read by motion-transport shortcuts. */
+  playback: Pick<EditorPlayback, 'mode' | 'time' | 'duration'>
+  /** Motion-path drag state, so `delete` readiness matches waypoint deletion. */
+  motionPathDrag?: Pick<EditorMotionPathDrag, 'shown'> | undefined
   /** Whether the hidden layers shown would turn on or off now (`hiddenToggles`, where they may show). */
   hiddenToggles: () => boolean
 }
@@ -105,6 +111,8 @@ export function editorActionReady({
   textStyles,
   place,
   pngCopy,
+  playback,
+  motionPathDrag,
   hiddenToggles,
 }: ActionReadyDeps): EditorActionReady {
   function actionReady(action: ShortcutAction): boolean {
@@ -163,6 +171,8 @@ export function editorActionReady({
         return menu.style === 'ready'
       case 'textToLinked':
         return menu.text === 'ready'
+      case 'motionToLinked':
+        return menu.motion === 'ready'
       case 'layerToLinked':
         return menu.layer === 'ready'
       case 'deleteLinked':
@@ -193,7 +203,13 @@ export function editorActionReady({
     if (ends && (pen.drawing() || selection.cropping() || editingPath)) return true
     if (editingPath && action === 'delete') return editingPath.selected.length > 0
     if (action === 'deselect' && tools.tool() !== 'select') return true
-    if (VIEW_ROWS.has(action) || action === 'toggleRulers') return true
+    if (VIEW_ROWS.has(action) || action === 'toggleRulers' || action === 'toggleTimeline') return true
+    if (action === 'playPause') return frames().length > 0
+    if (action === 'stepFrameBack') return frames().length > 0 && (playback.time() > 0 || playback.mode() === 'playing')
+    if (action === 'stepFrameForward')
+      return frames().length > 0 && (playback.time() < playback.duration() || playback.mode() !== 'pausedLive')
+    if (action === 'jumpTimelineStart')
+      return frames().length > 0 && (playback.time() > 0 || playback.mode() !== 'edit')
     if (action === 'toggleHiddenShown') return hiddenToggles()
     // Select all selects in some frame of the shown page, whatever is selected; a page with none has nothing.
     if (action === 'selectAll') return frames().length > 0
@@ -224,9 +240,15 @@ export function editorActionReady({
       case 'lock':
       case 'hide':
         return true
-      case 'delete':
+      case 'delete': {
+        const motion = motionPathDrag?.shown()
+        if (motion?.path && motion.selectedWaypoint !== null) {
+          const node = design.nodes[motion.layerId]
+          if (node?.props.motion && !node.lock?.style) return motion.path.points.length > 2
+        }
         // Delete runs in each frame where it takes all the selected layers.
         return boxes.rootsByFrame(design).some(({ ids }) => deletesAll(design, ids))
+      }
       case 'group':
         return actions.wrapState() === 'ready'
       case 'boxSelection':

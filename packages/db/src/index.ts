@@ -7,11 +7,13 @@ import pg from 'pg'
 
 import * as agentTables from './agent-tables.ts'
 import * as aiTables from './ai-tables.ts'
+import * as assetTables from './asset-tables.ts'
 import * as boardTables from './board-tables.ts'
 import * as tables from './tables.ts'
 
 export * from './agent-tables.ts'
 export * from './ai-tables.ts'
+export * from './asset-tables.ts'
 export * from './board-journal.ts'
 export * from './board-tables.ts'
 export * from './ids.ts'
@@ -20,7 +22,7 @@ export * from './tables.ts'
 export * from './versions.ts'
 
 /** Every table, as the query builder knows them. */
-const schema = { ...tables, ...agentTables, ...aiTables, ...boardTables }
+const schema = { ...tables, ...assetTables, ...agentTables, ...aiTables, ...boardTables }
 
 export type Db = NodePgDatabase<typeof schema> & { $client: pg.Pool }
 

@@ -204,7 +204,7 @@ export function RefineCanvas({
                 insetInlineStart: `${badge.x * 100}%`,
                 top: `${badge.y * 100}%`,
               }}
-              className="pointer-events-none absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-accent-solid font-mono text-[0.6875rem] font-bold text-on-accent shadow-sm"
+              className="pointer-events-none absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-white bg-accent-solid font-mono text-micro font-bold text-on-accent shadow-sm"
             >
               {badge.number}
             </span>

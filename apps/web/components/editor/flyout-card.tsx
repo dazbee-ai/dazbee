@@ -69,7 +69,7 @@ export function FlyoutCard({
           exit={{ opacity: 1, transition: { duration: 0 } }}
           transition={chrome}
           data-testid="flyout"
-          className={`${wideOnly ? 'max-lg:hidden' : ''} z-15 flex h-full w-85 shrink-0 flex-col gap-0.5 overflow-hidden border-e border-side-edge bg-side px-2.5 py-3.5 text-text`}
+          className={`${wideOnly ? 'max-lg:hidden' : ''} z-15 flex h-full w-[304px] shrink-0 flex-col gap-0.5 overflow-hidden border-e border-side-edge bg-side px-4 py-3.5 text-text`}
         >
           {topHeader && (
             <>
@@ -79,13 +79,13 @@ export function FlyoutCard({
           )}
           {/* The title at the start and a small grey note at the end: the brand, or the page and frame. */}
           <div className="flex h-9 shrink-0 items-center gap-2 ps-2 pe-1">
-            <h2 className="min-w-0 flex-1 truncate font-display text-[0.9375rem] font-semibold tracking-tight">
+            <h2 className="min-w-0 flex-1 truncate font-display text-body font-semibold tracking-tight">
               {flyoutTitle(flyout)}
             </h2>
             {note && (
               <span
                 data-testid="flyout-note"
-                className="min-w-0 max-w-[55%] truncate font-mono text-[0.65625rem] font-medium text-muted"
+                className="min-w-0 max-w-[55%] truncate font-mono text-caption font-medium text-muted"
               >
                 {note}
               </span>

@@ -4,14 +4,7 @@ import type { ProjectSummary } from '@dazbee/schema'
 
 import { en } from '@/lib/i18n/en.ts'
 
-import {
-  askNewProject,
-  projectMetaLine,
-  projectsEmpty,
-  uploadEach,
-  visibleProjects,
-  withoutNewProject,
-} from './project-flows.ts'
+import { askNewProject, projectMetaLine, projectsEmpty, visibleProjects, withoutNewProject } from './project-flows.ts'
 
 const project = (id: string, name: string, day: number, extra: Partial<ProjectSummary> = {}): ProjectSummary => ({
   id,
@@ -27,8 +20,6 @@ const project = (id: string, name: string, day: number, extra: Partial<ProjectSu
   updatedAt: `2026-12-0${day}T10:00:00.000Z`,
   ...extra,
 })
-
-const file = (name: string) => new File(['x'], name, { type: 'image/png' })
 
 describe('askNewProject & withoutNewProject', () => {
   it('opens the dialog once for editors when ?new=1 arrives, ignores viewers, and strips only new=1 from URLs', () => {
@@ -57,26 +48,9 @@ describe('visibleProjects', () => {
   })
 })
 
-describe('uploadEach, projectMetaLine & projectsEmpty', () => {
-  it('skips failed uploads while respecting remaining slots, formats metadata, and picks the right empty state', async () => {
-    const told: string[] = []
-    const upload = (f: File) =>
-      f.name === 'bad.png' ? Promise.reject(new Error('no')) : Promise.resolve({ id: f.name })
-    expect(
-      await uploadEach([file('a.png'), file('bad.png'), file('c.png')], 10, upload, (id) => told.push(id)),
-    ).toEqual({
-      added: ['a.png', 'c.png'],
-      failed: true,
-    })
-    expect(told).toEqual(['a.png', 'c.png'])
-    expect(await uploadEach([file('a.png'), file('b.png')], 1, (f) => Promise.resolve({ id: f.name }))).toEqual({
-      added: ['a.png'],
-      failed: false,
-    })
-
-    expect(projectMetaLine('en', en, { boardId: 'board_1', attachmentAssetIds: ['a', 'b', 'c'] }, 24)).toBe(
-      '24 designs · 1 board · 3 references',
-    )
+describe('projectMetaLine & projectsEmpty', () => {
+  it('formats metadata and picks the right empty state', () => {
+    expect(projectMetaLine('en', en, { boardId: 'board_1' }, 24)).toBe('24 designs · 1 board')
     expect(projectsEmpty('active', { active: 0, archived: 2 }, false, true)).toBe('allArchived')
     expect(projectsEmpty('active', { active: 0, archived: 0 }, false, true)).toBe('first')
     expect(projectsEmpty('active', { active: 0, archived: 0 }, false, false)).toBe('active')

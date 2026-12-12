@@ -10,12 +10,12 @@ import { cn } from '@/lib/cn.ts'
  * the address take `pillStyles`; a choice that only changes the page is a `Pill`.
  */
 export const pillStyles = cva(
-  'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-body font-medium whitespace-nowrap ' +
+  'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-row px-3.5 text-body font-medium whitespace-nowrap ' +
     `transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] ${FOCUS_RING}`,
   {
     variants: {
       on: {
-        true: 'bg-accent-soft text-accent-text',
+        true: 'studio-current font-semibold',
         false: 'text-muted hovered:bg-hover hovered:text-text',
       },
     },

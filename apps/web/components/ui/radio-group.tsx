@@ -72,9 +72,7 @@ export function Radio({ onKeyDown, ...props }: ComponentProps<typeof RadixRadio.
 }
 
 /**
- * The mocks' segmented control: a RadioGroup of short choices side by side. `ink` (the prompt's
- * Fast and Precise) sits on one soft pill with the choice that is on filled in the text colour;
- * `track` (a setting's choices) is a small sunken well with the choice that is on raised on a chip.
+ * Segmented choices in two sizes, each with a tinted selected state.
  * `labels` gives each option its words, and `optionProps` anything else an option's radio needs.
  */
 export function SegmentedControl<T extends string>({
@@ -92,12 +90,7 @@ export function SegmentedControl<T extends string>({
   return (
     <RadioGroup
       options={options}
-      className={cn(
-        look === 'ink'
-          ? 'inline-flex shrink-0 gap-0.5 rounded-full bg-surface p-0.75'
-          : 'inline-flex shrink-0 gap-0.5 rounded-[0.625rem] bg-surface p-0.75',
-        className,
-      )}
+      className={cn('inline-flex shrink-0 gap-0.5 rounded-row border border-line bg-bg p-0.75', className)}
       {...group}
     >
       {options.map((option) => (
@@ -108,7 +101,7 @@ export function SegmentedControl<T extends string>({
           className={
             look === 'ink'
               ? cn(
-                  'h-9.5 cursor-pointer rounded-full px-3.25 text-body font-medium whitespace-nowrap text-muted',
+                  'h-9.5 cursor-pointer rounded-row px-3.25 text-body font-medium whitespace-nowrap text-muted',
                   'transition-[background-color,color] duration-[var(--chrome-fast)] ease-[var(--ease-out)]',
                   `hovered:text-text aria-checked:bg-accent-soft aria-checked:text-accent-text ${FOCUS_RING}`,
                 )

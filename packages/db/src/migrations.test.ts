@@ -32,6 +32,17 @@ const ROWS = {
     name: 'Spring sale',
     schema_version: 1,
   },
+  assets: {
+    id: 'asset-kept',
+    workspace_id: 'workspace-kept',
+    brand_id: 'brand-kept',
+    sha256: 'a'.repeat(64),
+    content_type: 'image/png',
+    byte_size: 1024,
+    width: 100,
+    height: 100,
+    name: 'Hero.png',
+  },
   design_saves: {
     design_id: 'design-kept',
     sync_id: 'sync-kept',
@@ -125,6 +136,16 @@ describe('the migrations', () => {
            values ('a-bad', 'workspace-kept', 'brand-kept', 'project-kept', 'design-kept', 'abc', 'image/png', 10, 10, 10)`,
         ),
       ).rejects.toThrow(/assets_single_scope/)
+
+      // asset_folders_sibling_name enforces case-insensitive uniqueness per (brand, project, parent).
+      await client.query(
+        `insert into asset_folders (id, workspace_id, brand_id, name) values ('f1', 'workspace-kept', 'brand-kept', 'Photos')`,
+      )
+      await expect(
+        client.query(
+          `insert into asset_folders (id, workspace_id, brand_id, name) values ('f2', 'workspace-kept', 'brand-kept', 'photos')`,
+        ),
+      ).rejects.toThrow(/asset_folders_sibling_name/)
     })
   })
 

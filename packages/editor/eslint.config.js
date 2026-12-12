@@ -36,6 +36,8 @@ const SHELL_FILES = [
   'src/matching/match-pool.ts',
   'src/matching/match-worker.ts',
   'src/matching/matcher-files.ts',
+  'src/media/audio-mixer.ts',
+  'src/media/video-sync.ts',
   'src/open-tab.ts',
   'src/save-state.ts',
   'src/sync-link.ts',

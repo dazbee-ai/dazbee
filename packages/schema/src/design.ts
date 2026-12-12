@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { FrameTimeline, hasLayerMotion } from './animation.ts'
 import { carryOverLayers } from './carry-over.ts'
 import { isRecord } from './json.ts'
 import { canHold, Layer } from './layers.ts'
@@ -47,6 +48,8 @@ export const Frame = z.object({
   sectionId: SectionId.optional(),
   /** Starred as ready to go out; left out while it is not. Export starts with the starred frames ticked. */
   starred: z.literal(true).optional(),
+  /** Timeline duration, fps, loop flag, and audio clips; left out on static frames (ADR-0027). */
+  timeline: FrameTimeline.optional(),
 })
 export type Frame = z.infer<typeof Frame>
 
@@ -56,9 +59,10 @@ export type Frame = z.infer<typeof Frame>
  * than the token's or its own. 22 adds a page's sections and connectors, and a frame's `sectionId`
  * and `starred` (ADR-0024). 23 adds their commands: a copy of a frame or a page made in the design
  * is never starred and takes its section as the commands place it, where a tab built at 22 copies
- * both keys as they are.
+ * both keys as they are. 24 adds layer `motion`, frame `timeline` (including `audio`), and
+ * `VideoPaint` fills (ADR-0006, ADR-0027).
  */
-export const SCHEMA_VERSION = 23
+export const SCHEMA_VERSION = 24
 
 export const DesignMeta = z.object({
   designId: z.string().min(1),
@@ -134,24 +138,49 @@ export function hasGuides(frame: Pick<Frame, 'guides'> | undefined): boolean {
   return (frame?.guides?.length ?? 0) > 0
 }
 
+/** Sorted, deduplicated asset ids grouped by media kind for a design or subset of frames. */
+export interface MediaAssetIds {
+  images: string[]
+  videos: string[]
+  audio: string[]
+}
+
 /**
- * Every asset an image paint of the design names, on frames, layers' fills and strokes, and texts'
- * styles and runs, sorted; only those of the frames named and the layers inside them, when
- * `frameIds` is given. With the brand's variables, a picture bound to the brand's logo is the kit's.
+ * Every asset an image paint of the design names (including video poster thumbnails), on frames,
+ * layers' fills and strokes, and texts' styles and runs, sorted; only those of the frames named
+ * and the layers inside them, when `frameIds` is given. With the brand's variables, a picture
+ * bound to the brand's logo is the kit's.
  */
 export function imageAssetIds(design: Design, frameIds?: Iterable<string>, variables?: Variables): string[] {
+  return mediaAssetIds(design, frameIds, variables).images
+}
+
+/**
+ * Every image (including video poster thumbnails), video, and audio asset id referenced by a
+ * design (or the named frames), sorted and deduplicated by media kind.
+ */
+export function mediaAssetIds(design: Design, frameIds?: Iterable<string>, variables?: Variables): MediaAssetIds {
   const within = frameIds && new Set(frameIds)
-  const ids = new Set<string>()
-  const add = (fills: unknown) => {
+  const images = new Set<string>()
+  const videos = new Set<string>()
+  const audio = new Set<string>()
+  const addPaints = (fills: unknown) => {
     if (!Array.isArray(fills)) return
     for (const fill of fills) {
-      if (fill && typeof fill === 'object' && (fill as { type?: unknown }).type === 'image') {
-        const { assetId } = fill as { assetId?: unknown }
-        if (typeof assetId === 'string') ids.add(assetId)
+      if (!fill || typeof fill !== 'object') continue
+      const paint = fill as { type?: unknown; assetId?: unknown; posterAssetId?: unknown }
+      if (paint.type === 'image' && typeof paint.assetId === 'string') images.add(paint.assetId)
+      if (paint.type === 'video') {
+        if (typeof paint.assetId === 'string') videos.add(paint.assetId)
+        if (typeof paint.posterAssetId === 'string') images.add(paint.posterAssetId)
       }
     }
   }
-  for (const [id, frame] of Object.entries(design.frames)) if (!within || within.has(id)) add(frame.fills)
+  for (const [id, frame] of Object.entries(design.frames)) {
+    if (within && !within.has(id)) continue
+    addPaints(frame.fills)
+    for (const clip of frame.timeline?.audio ?? []) audio.add(clip.assetId)
+  }
   const frameOf = frameFinder(design)
   for (const [id, node] of Object.entries(design.nodes)) {
     if (within && !within.has(frameOf(id) ?? '')) continue
@@ -161,12 +190,36 @@ export function imageAssetIds(design: Design, frameIds?: Iterable<string>, varia
       style?: { image?: unknown }
       runs?: unknown
     }
-    add(fills)
-    if (Array.isArray(strokes)) add(strokes.map((stroke) => (stroke as { paint?: unknown } | null)?.paint))
-    add([style?.image])
-    if (Array.isArray(runs)) add(runs.map((run) => (run as { style?: { image?: unknown } } | null)?.style?.image))
+    addPaints(fills)
+    if (Array.isArray(strokes)) addPaints(strokes.map((stroke) => (stroke as { paint?: unknown } | null)?.paint))
+    addPaints([style?.image])
+    if (Array.isArray(runs)) addPaints(runs.map((run) => (run as { style?: { image?: unknown } } | null)?.style?.image))
   }
-  return [...ids].sort()
+  return { images: [...images].sort(), videos: [...videos].sort(), audio: [...audio].sort() }
+}
+
+/** Every asset id (image, video, or audio) referenced by the design or named frames, sorted. */
+export function designAssetIds(design: Design, frameIds?: Iterable<string>, variables?: Variables): string[] {
+  const media = mediaAssetIds(design, frameIds, variables)
+  return [...new Set([...media.images, ...media.videos, ...media.audio])].sort()
+}
+
+/** Whether a frame contains any layer motion, video fill, or timeline audio clip. */
+export function isFrameAnimated(design: Pick<Design, 'frames' | 'nodes'>, frameId: string): boolean {
+  const frame = Object.hasOwn(design.frames, frameId) ? design.frames[frameId] : undefined
+  if (!frame) return false
+  if ((frame.timeline?.audio?.length ?? 0) > 0) return true
+  if (frame.fills.some((fill) => fill.type === 'video' && fill.visible !== false)) return true
+  let frameOf: ((id: string) => string | undefined) | undefined
+  for (const [id, node] of Object.entries(design.nodes)) {
+    const animated =
+      hasLayerMotion(node.props.motion) ||
+      ('fills' in node.props && node.props.fills.some((fill) => fill.type === 'video' && fill.visible !== false))
+    if (!animated) continue
+    frameOf ??= frameFinder(design as Design)
+    if (frameOf(id) === frameId) return true
+  }
+  return false
 }
 
 /** Finds the frame a node is in by its parents, each worked out once; undefined for one in no frame. */

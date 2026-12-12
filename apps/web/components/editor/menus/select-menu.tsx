@@ -45,10 +45,7 @@ export function SelectTools({
     <div
       role="group"
       aria-label={words.menu}
-      className={cn(
-        'flex items-center rounded-full transition-colors duration-[var(--chrome-fast)]',
-        active && DOCK_ON,
-      )}
+      className={cn('flex items-center rounded-row transition-colors duration-[var(--chrome-fast)]', active && DOCK_ON)}
     >
       <Tooltip label={withShortcut(label, keyOf(current.action))}>
         <button
@@ -57,7 +54,7 @@ export function SelectTools({
           aria-pressed={active}
           data-tool={current.id}
           onClick={() => onPick(current.id)}
-          className={cn(DOCK_BUTTON, 'w-9 ps-0.5', active ? 'text-accent-text' : DOCK_OFF)}
+          className={cn(DOCK_BUTTON, 'w-9 ps-0.5', active ? 'text-inherit' : DOCK_OFF)}
         >
           <current.icon size={20} weight={active ? 'fill' : 'regular'} aria-hidden />
         </button>
@@ -71,9 +68,7 @@ export function SelectTools({
             className={cn(
               DOCK_BUTTON,
               'w-4',
-              active
-                ? 'text-accent-text/80 hover:text-accent-text'
-                : 'text-subtle hover:bg-hover hover:text-text active:bg-pressed',
+              active ? 'text-inherit' : 'text-subtle hover:bg-hover hover:text-text active:bg-pressed',
             )}
           >
             <CaretUpIcon size={10} weight="bold" aria-hidden />

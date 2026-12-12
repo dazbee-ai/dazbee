@@ -9,8 +9,8 @@ import { withFreshIds } from '@dazbee/doc'
 import {
   coverFrame,
   type Design,
+  designAssetIds,
   type DesignSummary,
-  imageAssetIds,
   parseDesign,
   type TemplateScope,
   type TemplateSummary,
@@ -107,9 +107,9 @@ export async function saveTemplate(
   const parsed = parseDesign(input.content)
   if (!parsed.success) throw new InvalidContent(parsed.errors.slice(0, 5).join('; '))
   const design = parsed.design
-  for (const assetId of imageAssetIds(design)) {
+  for (const assetId of designAssetIds(design)) {
     if (!(await findAsset(db, workspaceId, brandId, { id: assetId })))
-      throw new InvalidContent(`the image "${assetId}" is not an asset of this brand`)
+      throw new InvalidContent(`the asset "${assetId}" is not an asset of this brand`)
   }
   const cover = coverFrame(design)?.[1]
   if (!cover) throw new InvalidContent('the design has no frame')
@@ -151,7 +151,7 @@ export async function startFromTemplate(
   const mapped =
     row.fromBrandId === brandId
       ? new Map<string, string>()
-      : await assetsFor(db, workspaceId, row.fromBrandId, brandId, imageAssetIds(fresh))
+      : await assetsFor(db, workspaceId, row.fromBrandId, brandId, designAssetIds(fresh))
   return createDesign(db, workspaceId, brandId, name ?? row.name, withAssets(fresh, mapped))
 }
 
@@ -164,7 +164,7 @@ async function visibleTemplate(db: Db, workspaceId: string, brandId: string, id:
 }
 
 /**
- * The brand's asset for each image the template names, made from the same stored original where
+ * The brand's asset for each asset the template names, made from the same stored original where
  * the brand has none: asset ids by the template's ids.
  */
 async function assetsFor(
@@ -176,32 +176,57 @@ async function assetsFor(
 ): Promise<Map<string, string>> {
   const mapped = new Map<string, string>()
   for (const id of ids) {
-    const source = await findAsset(db, workspaceId, fromBrandId, { id })
-    if (!source) continue
-    const own = await findAsset(db, workspaceId, brandId, { sha256: source.sha256 })
-    if (own) {
-      mapped.set(id, own.id)
-      continue
-    }
-    const copy = newId()
-    await db
-      .insert(assets)
-      .values({
-        id: copy,
-        workspaceId,
-        brandId,
-        sha256: source.sha256,
-        contentType: source.contentType,
-        byteSize: source.byteSize,
-        width: source.width,
-        height: source.height,
-        name: source.name,
-        tags: source.tags,
-      })
-      .onConflictDoNothing()
-    mapped.set(id, (await findAsset(db, workspaceId, brandId, { sha256: source.sha256 }))?.id ?? copy)
+    const copied = await copyAssetToBrand(db, workspaceId, fromBrandId, brandId, id, mapped)
+    if (copied) mapped.set(id, copied)
   }
   return mapped
+}
+
+/** Copies one asset from `fromBrandId` into `brandId` (reusing an existing match by hash), preserving media metadata and safely remapping any poster image. */
+async function copyAssetToBrand(
+  db: Db,
+  workspaceId: string,
+  fromBrandId: string,
+  brandId: string,
+  id: string,
+  mapped: Map<string, string>,
+  depth = 0,
+): Promise<string | null> {
+  const cached = mapped.get(id)
+  if (cached) return cached
+  const source = await findAsset(db, workspaceId, fromBrandId, { id })
+  if (!source) return null
+  const own = await findAsset(db, workspaceId, brandId, { sha256: source.sha256 })
+  if (own) {
+    mapped.set(id, own.id)
+    return own.id
+  }
+  const posterAssetId =
+    source.mediaKind === 'video' && source.posterAssetId && source.posterAssetId !== source.id && depth === 0
+      ? await copyAssetToBrand(db, workspaceId, fromBrandId, brandId, source.posterAssetId, mapped, 1)
+      : null
+  const copy = newId()
+  await db
+    .insert(assets)
+    .values({
+      id: copy,
+      workspaceId,
+      brandId,
+      sha256: source.sha256,
+      contentType: source.contentType,
+      mediaKind: source.mediaKind,
+      durationMs: source.durationMs,
+      posterAssetId,
+      byteSize: source.byteSize,
+      width: source.width,
+      height: source.height,
+      name: source.name,
+      tags: source.tags,
+    })
+    .onConflictDoNothing()
+  const resolved = (await findAsset(db, workspaceId, brandId, { sha256: source.sha256 }))?.id ?? copy
+  mapped.set(id, resolved)
+  return resolved
 }
 
 /** Swaps the asset ids image fills name, wherever they are. */

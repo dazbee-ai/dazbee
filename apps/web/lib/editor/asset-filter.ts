@@ -1,58 +1,60 @@
-// Which of the brand's images the asset library lists: AI vs user uploads, category chips
-// (All, Photos, Cut-outs, Logos), sorting, and balanced two-column masonry splitting.
-import { AI_TAG, type AssetSummary } from '@dazbee/schema'
+// Which of the brand's assets the asset library lists: AI vs user uploads, real media-type chips
+// (All, Images, Vectors, Videos, Audio), sorting, and balanced two-column masonry splitting.
+import { AI_TAG, type AssetSummary, isAudioAsset, isMediaAsset, isVectorAsset, isVideoAsset } from '@dazbee/schema'
 
-export type AssetCategory = 'all' | 'photos' | 'cutouts' | 'logos'
+export type AssetCategory = 'all' | 'images' | 'vectors' | 'videos' | 'audio'
 export type AssetSort = 'newest' | 'name'
 
-const LOGO_TAG = /^(logo|logos|wordmark|brand-mark)$/i
-const LOGO_NAME = /\blogo\b/i
 const CUTOUT_TAG = /^(cut-?out|cut-?outs|transparent|isolated|packshot|sticker)$/i
 const CUTOUT_NAME = /\bcut-?out\b/i
 
-type Filterable = Pick<AssetSummary, 'id' | 'name' | 'tags' | 'contentType'>
+type Filterable = Pick<AssetSummary, 'id' | 'name' | 'tags' | 'contentType'> & {
+  mediaKind?: AssetSummary['mediaKind'] | undefined
+  folderId?: string | null | undefined
+}
 
-/** Whether an image is one the AI made. */
+/** Whether an asset is one the AI made. */
 export function isAiAsset(asset: Pick<AssetSummary, 'tags'>): boolean {
   return asset.tags.includes(AI_TAG)
 }
 
-/** The images the library lists: the AI's under Made with AI (`madeWithAi`), else every other. */
-export function libraryShows<A extends Pick<AssetSummary, 'tags'>>(assets: readonly A[], madeWithAi: boolean): A[] {
-  return assets.filter((asset) => isAiAsset(asset) === madeWithAi)
+/** The assets the library lists: the AI's under Made with AI (`madeWithAi`), else every other (keeping any filed into a folder). */
+export function libraryShows<A extends Pick<AssetSummary, 'tags'> & { folderId?: string | null | undefined }>(
+  assets: readonly A[],
+  madeWithAi: boolean | 'all',
+): A[] {
+  if (madeWithAi === 'all') return [...assets]
+  if (madeWithAi) return assets.filter((asset) => isAiAsset(asset))
+  return assets.filter((asset) => !isAiAsset(asset) || Boolean(asset.folderId))
 }
 
-/** Whether an asset is a brand logo (set as the kit logo, tagged logo, or named logo). */
-export function isLogoAsset(asset: Filterable, logoAssetId?: string | null): boolean {
-  if (logoAssetId && asset.id === logoAssetId) return true
-  return asset.tags.some((t) => LOGO_TAG.test(t)) || LOGO_NAME.test(asset.name)
-}
-
-/** Whether an asset is a cut-out or vector graphic shown on a checkerboard ground. */
+/** Whether an asset is a vector or transparent cut-out drawn on a checkerboard thumbnail ground. */
 export function isCutoutAsset(asset: Filterable): boolean {
-  if (asset.contentType === 'image/svg+xml') return true
+  if (isMediaAsset(asset)) return false
+  if (isVectorAsset(asset)) return true
   return asset.tags.some((t) => CUTOUT_TAG.test(t)) || CUTOUT_NAME.test(asset.name)
 }
 
-/** Filters assets by AI toggle, category chip, and sort order. */
+/** Filters assets by AI mode, media-type chip (All, Images, Vectors, Videos, Audio), and sort order. */
 export function filterAssets<A extends Filterable>(
   assets: readonly A[],
   options: {
     category: AssetCategory
-    madeWithAi?: boolean
+    madeWithAi?: boolean | 'all'
     sort?: AssetSort
-    logoAssetId?: string | null
   },
 ): A[] {
-  const { category, madeWithAi = false, sort = 'newest', logoAssetId = null } = options
+  const { category, madeWithAi = false, sort = 'newest' } = options
   const byAi = libraryShows(assets, madeWithAi)
   const filtered =
     category === 'all'
       ? byAi
       : byAi.filter((asset) => {
-          if (category === 'logos') return isLogoAsset(asset, logoAssetId)
-          if (category === 'cutouts') return isCutoutAsset(asset)
-          return !isLogoAsset(asset, logoAssetId) && !isCutoutAsset(asset)
+          if (category === 'videos') return isVideoAsset(asset)
+          if (category === 'audio') return isAudioAsset(asset)
+          if (isMediaAsset(asset)) return false
+          if (category === 'vectors') return isVectorAsset(asset)
+          return !isVectorAsset(asset)
         })
   if (sort === 'name') {
     return [...filtered].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))

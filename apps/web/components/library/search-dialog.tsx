@@ -1,8 +1,8 @@
 'use client'
 
-// Workspace search dialog, dropped from the sidebar's search button over a faded page: searches
-// designs, projects, and brands by name via `/w/[workspaceId]/search` for the current brand or
-// every brand visible to the member. Arrows move, Enter opens, Esc closes.
+// Brand search dialog, opened from Home's search button or Cmd/Ctrl+K over a faded page: searches
+// the active brand's designs and projects by name via `/w/[workspaceId]/search`. Arrows move,
+// Enter opens, Esc closes.
 import { useRouter } from 'next/navigation'
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -15,28 +15,25 @@ import {
   useState,
 } from 'react'
 
-import { type BrandSummary, SearchResults } from '@dazbee/schema'
+import { SearchResults } from '@dazbee/schema'
 
-import { Avatar } from '@/components/ui/avatar.tsx'
 import { NoMatch } from '@/components/ui/empty-state.tsx'
 import { FolderIcon, ImageSquareIcon, MagnifyingGlassIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
-import { brandBadge } from '@/lib/brand-badge.ts'
 import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
-import { counted, format } from '@/lib/i18n/index.ts'
+import { counted } from '@/lib/i18n/index.ts'
 
 const DEBOUNCE_MS = 140
 
 interface SearchHit {
   key: string
-  group: 'designs' | 'projects' | 'brands'
+  group: 'designs' | 'projects'
   title: string
   meta: string
   href: string
   thumb?: string
-  brandId?: string
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -48,19 +45,16 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 export function SearchDialog({
   workspaceId,
-  activeBrand,
+  brandId,
   open,
   onOpenChange,
   returnFocusTo,
-  anchor = 'centre',
 }: {
   workspaceId: string
-  activeBrand?: BrandSummary | undefined
+  brandId: string
   open: boolean
   onOpenChange: (open: boolean) => void
   returnFocusTo?: RefObject<HTMLElement | null>
-  /** Where it drops: beside the open or folded sidebar it opens from, or centred on a page without one. */
-  anchor?: 'sidebar' | 'rail' | 'centre'
 }) {
   const router = useRouter()
   const t = useMessages()
@@ -69,21 +63,19 @@ export function SearchDialog({
   const id = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
 
   const [query, setQuery] = useState('')
-  const [scope, setScope] = useState<'brand' | 'all'>(activeBrand ? 'brand' : 'all')
   const [results, setResults] = useState<SearchResults | null>(null)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
   const [active, setActive] = useState(0)
 
-  // Reset scope to current brand whenever the dialog opens on a brand page.
   useEffect(() => {
     if (!open) return
-    setScope(activeBrand ? 'brand' : 'all')
     setActive(0)
     requestAnimationFrame(() => inputRef.current?.focus())
-  }, [open, activeBrand])
+  }, [open])
 
   const close = useCallback(() => {
     onOpenChange(false)
@@ -109,7 +101,6 @@ export function SearchDialog({
   }, [open, onOpenChange, close])
 
   const trimmed = query.trim()
-  const scopedBrandId = scope === 'brand' && activeBrand ? activeBrand.id : undefined
 
   // Debounced live fetch with cancellation so stale requests never overwrite newer results.
   useEffect(() => {
@@ -126,8 +117,7 @@ export function SearchDialog({
     setFailed(false)
     const timer = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ q: trimmed })
-        if (scopedBrandId) params.set('brandId', scopedBrandId)
+        const params = new URLSearchParams({ q: trimmed, brandId })
         const response = await fetch(`${workspacePath(workspaceId, 'search')}?${params.toString()}`, {
           signal: controller.signal,
         })
@@ -150,58 +140,61 @@ export function SearchDialog({
       clearTimeout(timer)
       controller.abort()
     }
-  }, [open, trimmed, scopedBrandId, workspaceId])
+  }, [open, trimmed, brandId, workspaceId])
 
   const groups = useMemo(() => {
     if (!results) return []
-    const sep = s.separator
-    const showBrand = scope === 'all' || !activeBrand
-    const designHits: SearchHit[] = results.designs.map((d) => {
-      const place = d.projectName ?? s.draft
-      const meta = showBrand ? `${place}${sep}${d.brandName}` : place
-      return {
-        key: `design-${d.id}`,
-        group: 'designs',
-        title: d.name,
-        meta,
-        href: brandPath(workspaceId, d.brandId, 'designs', d.id),
-        thumb: brandPath(workspaceId, d.brandId, 'designs', d.id, 'thumbnail'),
-      }
-    })
-    const projectHits: SearchHit[] = results.projects.map((p) => {
-      const countText = counted(locale, s.designCount, p.designCount)
-      return {
-        key: `project-${p.id}`,
-        group: 'projects',
-        title: p.name,
-        meta: `${p.brandName}${sep}${countText}`,
-        href: brandPath(workspaceId, p.brandId, 'projects', p.id),
-      }
-    })
-    const brandHits: SearchHit[] = results.brands.map((b) => {
-      const projText = counted(locale, s.projectCount, b.projectCount)
-      const desText = counted(locale, s.designCount, b.designCount)
-      return {
-        key: `brand-${b.id}`,
-        group: 'brands',
-        title: b.name,
-        meta: `${projText}${sep}${desText}`,
-        href: brandPath(workspaceId, b.id),
-        brandId: b.id,
-      }
-    })
+    const designHits: SearchHit[] = results.designs.map((d) => ({
+      key: `design-${d.id}`,
+      group: 'designs',
+      title: d.name,
+      meta: d.projectName ?? s.draft,
+      href: brandPath(workspaceId, d.brandId, 'designs', d.id),
+      thumb: brandPath(workspaceId, d.brandId, 'designs', d.id, 'thumbnail'),
+    }))
+    const projectHits: SearchHit[] = results.projects.map((p) => ({
+      key: `project-${p.id}`,
+      group: 'projects',
+      title: p.name,
+      meta: counted(locale, s.designCount, p.designCount),
+      href: brandPath(workspaceId, p.brandId, 'projects', p.id),
+    }))
     return [
       { id: 'designs' as const, heading: s.designs, hits: designHits },
       { id: 'projects' as const, heading: s.projects, hits: projectHits },
-      { id: 'brands' as const, heading: s.brands, hits: brandHits },
     ].filter((g) => g.hits.length > 0)
-  }, [results, scope, activeBrand, workspaceId, locale, s])
+  }, [results, workspaceId, locale, s])
 
   const flatHits = useMemo(() => groups.flatMap((g) => g.hits), [groups])
 
   useEffect(() => {
     listRef.current?.querySelector(`[data-hit-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
+
+  // Trap Tab focus inside the open modal dialog.
+  useEffect(() => {
+    if (!open) return
+    const onTab = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || !dialogRef.current) return
+      const focusables = [
+        ...dialogRef.current.querySelectorAll<HTMLElement>(
+          'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ]
+      if (focusables.length === 0) return
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last?.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
+      }
+    }
+    window.addEventListener('keydown', onTab)
+    return () => window.removeEventListener('keydown', onTab)
+  }, [open])
 
   if (!open) return null
 
@@ -239,34 +232,24 @@ export function SearchDialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) close()
       }}
-      className="fixed inset-0 z-50 bg-bg/55 transition-opacity duration-[var(--chrome)] ease-[var(--ease-out)]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-bg/55 px-4 pt-[12vh] transition-opacity duration-[var(--chrome)] ease-[var(--ease-out)]"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={s.title}
         data-testid="search-dialog"
-        className={cn(
-          'pop-in absolute top-3 flex max-h-[min(36rem,calc(100dvh-1.5rem))] w-[min(37.5rem,calc(100vw-2rem))] flex-col',
-          anchor === 'sidebar' && 'start-[16.25rem] w-[min(37.5rem,calc(100vw-17.25rem))]',
-          anchor === 'rail' && 'start-[6rem] w-[min(37.5rem,calc(100vw-7rem))]',
-          anchor === 'centre' && 'start-1/2 top-[12vh] -translate-x-1/2 rtl:translate-x-1/2',
-          'overflow-hidden rounded-[1.25rem] border border-line bg-card text-text shadow-panel max-lg:inset-x-4 max-lg:w-auto max-lg:translate-x-0',
-        )}
+        className="pop-in flex max-h-[min(36rem,84dvh)] w-full max-w-[37.5rem] flex-col overflow-hidden rounded-card border border-line-strong bg-card text-text shadow-panel"
       >
-        <div
-          className={cn(
-            'flex h-14 shrink-0 items-center gap-2.5 px-4.5',
-            (trimmed || activeBrand) && 'border-b border-line',
-          )}
-        >
+        <div className={cn('flex h-14 shrink-0 items-center gap-2.5 px-4.5', trimmed && 'border-b border-line')}>
           <MagnifyingGlassIcon size={17} aria-hidden className="shrink-0 text-muted" />
           <input
             ref={inputRef}
             name="workspace-search"
             type="text"
             role="combobox"
-            aria-expanded
+            aria-expanded={Boolean(trimmed)}
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={flatHits[active] ? `${id}-hit-${active}` : undefined}
@@ -277,7 +260,7 @@ export function SearchDialog({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={onKeyDown}
-            className="h-full min-w-0 flex-1 bg-transparent text-[1rem] text-text caret-accent outline-none placeholder:text-muted focus-visible:outline-none!"
+            className="h-full min-w-0 flex-1 bg-transparent text-ctl-lg text-text caret-accent outline-none placeholder:text-muted focus-visible:outline-none!"
           />
           <kbd className="shrink-0 font-mono text-micro text-muted">{s.esc}</kbd>
         </div>
@@ -287,7 +270,7 @@ export function SearchDialog({
           id={listId}
           role="listbox"
           aria-label={s.title}
-          hidden={!trimmed && !activeBrand}
+          hidden={!trimmed}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2"
         >
           {trimmed && loading && flatHits.length === 0 && (
@@ -349,39 +332,13 @@ export function SearchDialog({
               })}
             </div>
           ))}
-
-          {activeBrand && (
-            <div className="flex items-center justify-between px-2.5 pt-2.5 pb-1.5 text-tiny text-muted">
-              <span className="flex items-center gap-1">
-                <span>
-                  {scope === 'brand' && activeBrand ? format(s.inBrand, { brand: activeBrand.name }) : s.inEveryBrand}
-                </span>
-                {activeBrand && (
-                  <>
-                    <span aria-hidden>{s.separator.trim()}</span>
-                    <button
-                      type="button"
-                      data-testid="search-scope-toggle"
-                      onClick={() => setScope((now) => (now === 'brand' ? 'all' : 'brand'))}
-                      className={cn(
-                        'cursor-pointer rounded px-0.5 font-semibold text-text hover:underline',
-                        FOCUS_RING,
-                      )}
-                    >
-                      {scope === 'brand' ? s.everyBrand : format(s.onlyBrand, { brand: activeBrand.name })}
-                    </button>
-                  </>
-                )}
-              </span>
-            </div>
-          )}
         </div>
       </div>
     </div>
   )
 }
 
-/** 40 × 40 leading picture for a search result: design thumbnail, project folder, or brand square. */
+/** 40 × 40 leading picture for a search result: design thumbnail or project folder. */
 function HitPicture({ hit }: { hit: SearchHit }) {
   const [imgFailed, setImgFailed] = useState(false)
   if (hit.group === 'designs') {
@@ -398,20 +355,9 @@ function HitPicture({ hit }: { hit: SearchHit }) {
       </span>
     )
   }
-  if (hit.group === 'projects') {
-    return (
-      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface text-muted">
-        <FolderIcon size={18} aria-hidden />
-      </span>
-    )
-  }
   return (
-    <Avatar
-      name={hit.title}
-      shape="square"
-      size="lg"
-      colours={hit.brandId ? brandBadge(hit.brandId) : undefined}
-      className="size-10 rounded-lg"
-    />
+    <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface text-muted">
+      <FolderIcon size={18} aria-hidden />
+    </span>
   )
 }

@@ -31,6 +31,7 @@ import { agentOAuthRoutes, type OAuthLimitSettings, oauthLimitSettings } from '.
 import { agentAccessRoutes } from './agents/routes.ts'
 import { aiRoutes, myAiJobRoutes } from './ai/routes.ts'
 import { InvalidUpload } from './assets/assets.ts'
+import { FolderRefusal } from './assets/folders.ts'
 import { AddingFromUrlBusy, FROM_URL_PER_HOUR } from './assets/from-url.ts'
 import { assetRoutes, uploadRoutes } from './assets/routes.ts'
 import { SvgBusy } from './assets/svg-assets.ts'
@@ -169,7 +170,8 @@ export function createApp({
   // A refusal a route lets through answers 400 with its message; any other error is ours.
   app.onError((e, c) => {
     if (e instanceof MemberRefusal) return c.json(error(e.message), e.status)
-    if (e instanceof BoardRefusal || e instanceof ProjectRefusal) return c.json(error(e.message), e.status)
+    if (e instanceof BoardRefusal || e instanceof ProjectRefusal || e instanceof FolderRefusal)
+      return c.json(error(e.message), e.status)
     if (e instanceof StockRefused || e instanceof UploadLinkRefused) return c.json(error(e.message), e.status)
     if (e instanceof InviteConflict) return c.json(error(e.message), 409)
     if (e instanceof SvgBusy) return c.json(error(e.message), 503)

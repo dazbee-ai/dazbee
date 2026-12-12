@@ -58,6 +58,8 @@ export {
 } from './agent/batch.ts'
 export { compactTree, DEFAULT_TREE_BYTES, TREE_FIELDS, type TreeLayer, type TreeOptions } from './agent/tree.ts'
 export { STEP_NAMES, type StepName } from './commands/step-names.ts'
+export { choreographFrame, compactMotion, scaleMotion } from './commands/motion-scale.ts'
+export { adjustMotionForTrim } from './commands/motion-trim.ts'
 export { type BoxLayout, changesLayout } from './commands/auto-layout.ts'
 export { wrapRefusal } from './commands/groups.ts'
 export { connectorRefusal } from './commands/connectors.ts'

@@ -8,13 +8,15 @@
 import { MotionConfig, useReducedMotion } from 'motion/react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Editor, ShapeMenuTool } from '@dazbee/editor'
 
 import { useCopyPngKey } from '@/components/editor/menus/copy-png-key.ts'
 import { QuickActions } from '@/components/editor/menus/quick-actions.tsx'
 import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
+import { TimelineDock } from '@/components/editor/timeline/timeline-dock.tsx'
+import { DEFAULT_DRAWER_HEIGHT } from '@/components/editor/timeline/timeline-drawer.tsx'
 import { AiNote } from '@/components/ui/ai-note.tsx'
 import { CaretLeftIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
@@ -25,7 +27,7 @@ import { dirOf } from '@/lib/i18n/index.ts'
 import { AiFrameNotes } from './ai-frame-notes.tsx'
 import { useAssetsKey } from './assets-key.ts'
 import { DesignName } from './design-name.tsx'
-import { type Flyout, setFlyout, setIslandsBottom, useEditState } from './edit-store.ts'
+import { type Flyout, isPanel, setFlyout, setIslandsBottom, useEditState } from './edit-store.ts'
 import { EditorRail } from './editor-rail.tsx'
 import { FlyoutCard } from './flyout-card.tsx'
 import { GlassBar } from './glass-bar.tsx'
@@ -46,7 +48,6 @@ export function EditorShell({
   designName,
   onRename,
   status,
-  history,
   tool: shownTool,
   shape = 'rect',
   selectTool = 'select',
@@ -69,8 +70,6 @@ export function EditorShell({
   onRename?: (name: string) => Promise<void>
   /** The editor's save state, or what it is doing before it opens. */
   status: ValueStore<string>
-  /** Undo, after the dock's tools. */
-  history?: ReactNode
   /** The tool in use, when the editor decides it (a key, or drawing a shape ends); the dock keeps its own otherwise. */
   tool?: Tool
   /** The shape the shape tool draws (#44). */
@@ -109,6 +108,37 @@ export function EditorShell({
   const [ownTool, setTool] = useState<Tool>('select')
   const tool = shownTool ?? ownTool
   const viewOnly = useViewOnly()
+  const [timelineOpen, setTimelineOpen] = useState(false)
+  const [drawerHeight, setDrawerHeight] = useState(DEFAULT_DRAWER_HEIGHT)
+  const [hasSelectionPanel, setHasSelectionPanel] = useState(false)
+  useEffect(() => {
+    if (!editor) {
+      setTimelineOpen(false)
+      setHasSelectionPanel(false)
+      return
+    }
+    const syncPanel = () =>
+      setHasSelectionPanel(
+        editor.selection().length > 0 ||
+          editor.pickedFrame() !== null ||
+          editor.pickedSection() !== null ||
+          editor.pickedConnector() !== null,
+      )
+    setTimelineOpen(editor.playback.timelineOpen())
+    syncPanel()
+    const offPlay = editor.playback.onChange(() => setTimelineOpen(editor.playback.timelineOpen()))
+    const offSel = editor.onSelection(syncPanel)
+    const offFrame = editor.onFramePick(syncPanel)
+    const offSec = editor.onSectionPick(syncPanel)
+    const offConn = editor.onConnectorPick(syncPanel)
+    return () => {
+      offPlay()
+      offSel()
+      offFrame()
+      offSec()
+      offConn()
+    }
+  }, [editor])
   useCopyPngKey(editor)
   useKeepOpeningFrames(editor, fitted, designId)
   const flyoutTitle = (id: Flyout) =>
@@ -116,7 +146,8 @@ export function EditorShell({
   // Until the screen's width is known, the shell draws Layers open (hidden below 1024 px), as a wide screen opens the
   // editor, so the panel is there from the first paint instead of pushing the stage aside a render later.
   const [settled, setSettled] = useState(false)
-  const { flyout: openFlyout } = useEditState()
+  const { flyout: openFlyout, open: openPanel } = useEditState()
+  const clearRightPanel = hasSelectionPanel || isPanel(openPanel)
   const flyout = settled ? openFlyout : 'layers'
   // Opens Layers on wide screens before the first paint, and closes the panel on unmount.
   useLayoutEffect(() => {
@@ -127,23 +158,24 @@ export function EditorShell({
   useAssetsKey()
   const stage = useRef<HTMLElement>(null)
 
-  const startIsland = useRef<HTMLDivElement>(null)
   const endIsland = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLDivElement>(null)
   const reported = useRef('')
   const report = useRef(onInsets)
   report.current = onInsets
-  // The zoom pill and Pages at the stage's bottom corner, so the ads end above them.
+  const remeasure = useRef<() => void>(() => undefined)
+  const onTimelineSettled = useCallback(() => remeasure.current(), [])
+  // Pages and timeline drawer chrome at the stage's bottom, so the ads end above them.
   const cornerPieces = () => [
-    stage.current?.querySelector('[data-zoom]') ?? null,
     stage.current?.querySelector('[data-pages]') ?? null,
+    stage.current?.querySelector('[data-timeline-chrome]') ?? null,
   ]
   useLayoutEffect(() => {
     const measure = () => {
       if (!stage.current) return
       const boxOf = (el: Element | null) => el?.getBoundingClientRect() ?? null
       const area = stage.current.getBoundingClientRect()
-      const islands = [boxOf(startIsland.current), boxOf(endIsland.current)]
+      const islands = [boxOf(endIsland.current)]
       setIslandsBottom(Math.round(Math.max(0, ...islands.map((box) => (box ? box.bottom - area.top : 0)))))
       const insets = measureInsets(
         area,
@@ -152,6 +184,7 @@ export function EditorShell({
           dock: [dock.current, ...cornerPieces()].map(boxOf),
         },
         rtl,
+        window.innerWidth,
       )
       const key = JSON.stringify(insets)
       if (key === reported.current) return
@@ -159,11 +192,20 @@ export function EditorShell({
       report.current?.(insets)
     }
     const watch = new ResizeObserver(measure)
-    for (const el of [stage.current, startIsland.current, endIsland.current, dock.current, ...cornerPieces()])
-      if (el) watch.observe(el)
+    const observeAll = () => {
+      watch.disconnect()
+      for (const el of [stage.current, endIsland.current, dock.current, ...cornerPieces()]) if (el) watch.observe(el)
+    }
+    remeasure.current = () => {
+      observeAll()
+      measure()
+    }
+    observeAll()
     measure()
-    return () => watch.disconnect()
-  }, [rtl])
+    return () => {
+      watch.disconnect()
+    }
+  }, [rtl, timelineOpen, drawerHeight])
 
   const dockedHeader = (
     <div className="flex h-11 items-center gap-1 pe-1">
@@ -182,19 +224,39 @@ export function EditorShell({
     </div>
   )
 
+  const bottomDock = (
+    <TimelineDock
+      editor={editor}
+      timelineOpen={timelineOpen}
+      clearRightPanel={clearRightPanel}
+      height={drawerHeight}
+      onHeightChange={setDrawerHeight}
+      onSettled={onTimelineSettled}
+      dock={(expanded) => (
+        <ToolDock
+          box={dock}
+          editor={editor}
+          tool={tool}
+          shape={shape}
+          selectTool={selectTool}
+          viewOnly={viewOnly}
+          expanded={expanded}
+          onToggleTimeline={editor ? () => editor.playback.toggleTimeline() : undefined}
+          onPick={(id, picked) => {
+            setTool(id)
+            onToolChange?.(id, picked)
+          }}
+        />
+      )}
+    />
+  )
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="h-dvh overflow-hidden bg-bg text-text">
+      <div className="studio-workspace h-dvh overflow-hidden bg-bg text-text">
         <div className="relative flex h-full min-h-0">
           {/* The rail and the left panel beside the stage. */}
-          <EditorRail
-            workspaceId={workspaceId}
-            brandId={brandId}
-            brandName={brandName}
-            flyout={flyout}
-            rtl={rtl}
-            account={account}
-          />
+          <EditorRail workspaceId={workspaceId} brandId={brandId} flyout={flyout} rtl={rtl} account={account} />
 
           <FlyoutCard
             flyout={flyout}
@@ -206,36 +268,26 @@ export function EditorShell({
           />
 
           <main ref={stage} className="group/stage studio-board-bg relative min-w-0 flex-1 overflow-clip">
-            {/* Over the stage's top: Snapshot, Share and Export at the end. */}
-            <header className="pointer-events-none absolute start-4 end-6 top-4 z-30 flex items-center justify-between gap-3">
-              <div ref={startIsland} />
+            {/* Over the stage's top: Zoom and Snapshot/Share/Export at end. */}
+            <header className="studio-editor-actions pointer-events-none absolute start-4 end-4 top-4 z-30 flex items-center justify-end gap-3">
               <div
                 ref={endIsland}
                 data-testid="island-end"
                 className="pointer-events-auto flex shrink-0 items-center gap-1.5"
               >
+                {corner && (
+                  <div
+                    data-testid="island-utility"
+                    className="flex h-10 shrink-0 items-center rounded-row border border-line-strong bg-card shadow-panel"
+                  >
+                    {corner}
+                  </div>
+                )}
                 {actions ?? <OpeningHeaderActions />}
               </div>
             </header>
             {children}
-            <ToolDock
-              box={dock}
-              tool={tool}
-              shape={shape}
-              selectTool={selectTool}
-              viewOnly={viewOnly}
-              onImage={() => setFlyout('assets')}
-              end={
-                <>
-                  {history}
-                  {corner}
-                </>
-              }
-              onPick={(id, picked) => {
-                setTool(id)
-                onToolChange?.(id, picked)
-              }}
-            />
+            {bottomDock}
             {editor && <AiFrameNotes workspaceId={workspaceId} brandId={brandId} editor={editor} />}
             {editor && <GlassBar editor={editor} />}
             <ToastSlot editor={editor}>

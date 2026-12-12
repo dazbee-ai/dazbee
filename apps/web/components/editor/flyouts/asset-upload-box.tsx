@@ -74,6 +74,7 @@ export function AssetFilterPopover({
               : owner?.boardId
                 ? { boardId: owner.boardId }
                 : {}),
+          ...(owner?.folderId ? { folderId: owner.folderId } : {}),
         }),
       })
       const asset = AssetSummary.parse(await readJson(res))
@@ -192,52 +193,52 @@ export function AssetFilterPopover({
 export function AssetUploadBox({
   dropping,
   uploads,
-  onFiles,
   onDismissError,
+  floating = 'panel',
 }: {
   dropping: boolean
   uploads: readonly AssetUploadItem[]
-  onFiles: (files: File[]) => void
   onDismissError: (key: string) => void
+  /** Where the overlays float: viewport-fixed on the full Assets page, or container-scoped in panels/pickers. */
+  floating?: 'page' | 'panel'
 }) {
   const t = useMessages().editor.assetLibrary
   const locale = useLocale()
   const activeUploads = uploads.filter((u) => !u.error)
+  const isPage = floating === 'page'
 
   return (
-    <div className="flex flex-col gap-2">
-      <label
-        className={cn(
-          'flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed px-3 py-4 text-center transition-colors',
-          dropping
-            ? 'border-accent bg-accent-soft text-accent-text'
-            : 'border-line-strong bg-bg text-muted hover:border-text hover:text-text',
-        )}
-      >
-        <UploadSimpleIcon size={18} aria-hidden />
-        <span className="text-small font-medium">{dropping ? t.dropHere : t.dropZoneTitle}</span>
-        <span className="text-micro text-subtle">{t.dropZoneHint}</span>
-        <input
-          name="images-drop"
-          type="file"
-          accept={ACCEPT}
-          multiple
-          className="sr-only"
-          onChange={(e) => {
-            onFiles([...(e.target.files ?? [])])
-            e.target.value = ''
-          }}
-        />
-      </label>
+    <>
+      {dropping && (
+        <div
+          aria-hidden
+          className={cn(
+            'pointer-events-none z-40 grid place-items-center rounded-card border-2 border-dashed border-accent bg-accent-soft/20 backdrop-blur-[2px]',
+            isPage ? 'fixed inset-4' : 'absolute inset-0',
+          )}
+        >
+          <div className="flex flex-col items-center gap-1 rounded-card border border-line-strong bg-card px-5 py-3.5 text-center shadow-panel">
+            <UploadSimpleIcon size={20} className="text-accent-text" aria-hidden />
+            <span className="text-small font-semibold text-text">{t.dropHere}</span>
+            <span className="text-micro text-muted">{t.dropZoneHint}</span>
+          </div>
+        </div>
+      )}
 
       {uploads.length > 0 && (
-        <div className="flex flex-col gap-1.5" data-testid="asset-uploads">
+        <div
+          data-testid="asset-uploads"
+          className={cn(
+            'toast-in z-40 flex flex-col gap-2 rounded-card border border-line-strong bg-card p-3 shadow-panel',
+            isPage ? 'fixed end-6 bottom-6 w-[min(22rem,calc(100vw-3rem))]' : 'absolute inset-x-0 bottom-2',
+          )}
+        >
           {activeUploads.length > 0 && (
             <p className="text-tiny font-medium text-muted">
               {counted(locale, t.uploadingCount, activeUploads.length)}
             </p>
           )}
-          <ul aria-label={t.upload} className="flex flex-col gap-1.5">
+          <ul aria-label={t.upload} className="flex max-h-52 flex-col gap-1.5 overflow-y-auto">
             {uploads.map((u) => {
               const pct = new Intl.NumberFormat(locale, { style: 'percent' }).format(u.progress)
               return (
@@ -286,7 +287,7 @@ export function AssetUploadBox({
           </ul>
         </div>
       )}
-    </div>
+    </>
   )
 }
 
@@ -295,16 +296,18 @@ export function UploadButton({
   label,
   onFiles,
   iconSize = 14,
+  iconOnly = false,
 }: {
   className: string
   label: string
   onFiles: (files: File[]) => void
   iconSize?: number
+  iconOnly?: boolean
 }) {
   return (
-    <label className={className}>
+    <label className={className} title={iconOnly ? label : undefined}>
       <UploadSimpleIcon size={iconSize} aria-hidden />
-      {label}
+      {iconOnly ? <span className="sr-only">{label}</span> : label}
       <input
         name="images"
         type="file"

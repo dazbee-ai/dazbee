@@ -11,6 +11,7 @@ import { byCodeUnits, framesOf, OpenedBoard, orderedBoardPages, ProjectSummary }
 
 import { usePickedFrame, useShownPage } from '@/components/editor/editor-hooks.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
+import { buttonStyles } from '@/components/ui/button.tsx'
 import { CameraIcon, CheckIcon, CircleNotchIcon, FolderIcon } from '@/components/ui/icons.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { boardPath, brandPath, projectPath, projectsPath, readJson } from '@/lib/brand-routes.ts'
@@ -198,7 +199,7 @@ export function SnapshotPopover({
             aria-label={b.snapshotButton}
             data-testid="editor-snapshot-button"
             className={cn(
-              'studio-ghost grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border text-text',
+              'studio-ghost grid size-10 shrink-0 cursor-pointer place-items-center rounded-row border text-text',
               open ? 'border-text bg-hover' : 'border-line bg-bg',
             )}
           >
@@ -212,23 +213,25 @@ export function SnapshotPopover({
           side="bottom"
           align="end"
           sideOffset={8}
+          aria-label={b.snapshotButton}
+          collisionPadding={12}
           data-testid="editor-snapshot-popover"
-          className="pop-in z-50 flex w-[min(340px,calc(100vw-24px))] flex-col gap-1 rounded-[1rem] border border-line-strong bg-bg p-2 text-text outline-none"
+          className="pop-in z-50 flex w-[min(340px,calc(100vw-24px))] flex-col gap-1 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-card border border-line-strong bg-card p-2 shadow-panel text-text outline-none"
         >
           {!projectId ? (
             <div className="flex flex-col gap-2.5 p-1.5">
               <div className="flex flex-col gap-1">
-                <span className="text-[0.84375rem] font-semibold text-text">{b.moveFirstTitle}</span>
-                <span className="text-[0.75rem] leading-[1.4] text-muted">{b.moveFirstBody}</span>
+                <span className="text-ctl-sm font-semibold text-text">{b.moveFirstTitle}</span>
+                <span className="text-caption leading-[1.4] text-muted">{b.moveFirstBody}</span>
               </div>
 
               {loadingProjects ? (
-                <div className="flex items-center gap-2 py-2 text-[0.75rem] text-muted">
+                <div className="flex items-center gap-2 py-2 text-caption text-muted">
                   <CircleNotchIcon size={14} className="animate-spin" aria-hidden />
                   <span>{b.loadingBoard}</span>
                 </div>
               ) : projects.length === 0 ? (
-                <p className="rounded-[0.625rem] bg-surface px-3 py-2 text-[0.75rem] text-muted">{b.noProjects}</p>
+                <p className="rounded-[0.625rem] bg-surface px-3 py-2 text-caption text-muted">{b.noProjects}</p>
               ) : (
                 <div className="flex max-h-44 flex-col gap-1 overflow-y-auto">
                   {projects.map((proj) => {
@@ -241,7 +244,7 @@ export function SnapshotPopover({
                         aria-checked={checked}
                         onClick={() => setChosenProjectId(proj.id)}
                         className={cn(
-                          'studio-ghost flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-start text-[0.8125rem]',
+                          'studio-ghost flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-start text-small',
                           checked && 'bg-surface font-medium',
                         )}
                       >
@@ -254,13 +257,13 @@ export function SnapshotPopover({
                 </div>
               )}
 
-              {error && <p className="text-[0.71875rem] text-danger">{error}</p>}
+              {error && <p className="text-caption text-danger">{error}</p>}
 
               <div className="flex items-center justify-end gap-1.5 border-t border-line pt-2">
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="studio-ghost inline-flex h-8.5 cursor-pointer items-center rounded-full border border-line px-3 text-[0.78125rem] font-medium text-text"
+                  className={buttonStyles({ variant: 'secondary', size: 'md' })}
                 >
                   {b.cancel}
                 </button>
@@ -269,7 +272,7 @@ export function SnapshotPopover({
                   disabled={!chosenProjectId || moving}
                   onClick={() => void handleMoveIntoProject()}
                   data-testid="snapshot-move-project"
-                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-accent-solid px-3.5 text-[0.78125rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:opacity-50"
+                  className={buttonStyles({ variant: 'primary', size: 'md' })}
                 >
                   {moving && <CircleNotchIcon size={13} className="animate-spin" aria-hidden />}
                   <span>{moving ? b.moving : b.moveAndContinue}</span>
@@ -278,10 +281,10 @@ export function SnapshotPopover({
             </div>
           ) : (
             <>
-              <span className="px-2.5 pt-1.5 pb-0.5 text-[0.71875rem] text-muted">{b.snapshotOf}</span>
+              <span className="px-2.5 pt-1.5 pb-0.5 text-caption text-muted">{b.snapshotOf}</span>
 
               {frames.length === 0 ? (
-                <p className="px-2.5 py-2 text-[0.78125rem] text-muted">{b.noFrames}</p>
+                <p className="px-2.5 py-2 text-small text-muted">{b.noFrames}</p>
               ) : (
                 <div className="flex max-h-44 flex-col gap-0.5 overflow-y-auto">
                   {frames.map(([id, frame]) => {
@@ -300,7 +303,7 @@ export function SnapshotPopover({
                         aria-checked={checked}
                         onClick={() => setSelectedFrameId(id)}
                         className={cn(
-                          'studio-ghost flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 py-1.25 text-start text-[0.8125rem]',
+                          'studio-ghost flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 py-1.25 text-start text-small',
                           checked && 'bg-surface',
                         )}
                       >
@@ -313,7 +316,7 @@ export function SnapshotPopover({
                           />
                         </span>
                         <span className="min-w-0 flex-1 truncate font-medium text-text">{frame.name}</span>
-                        <span className="shrink-0 font-mono text-[0.65625rem] text-muted tabular-nums">{dims}</span>
+                        <span className="shrink-0 font-mono text-micro text-muted tabular-nums">{dims}</span>
                       </button>
                     )
                   })}
@@ -322,13 +325,13 @@ export function SnapshotPopover({
 
               <span className="mx-1 my-1 h-px bg-line" />
 
-              <div className="flex items-center justify-between gap-2 px-2.5 py-0.5 text-[0.71875rem]">
+              <div className="flex items-center justify-between gap-2 px-2.5 py-0.5 text-caption">
                 <span className="text-muted">{b.intoBoardOf}</span>
                 <span className="truncate font-semibold text-text">{projectName ?? board?.name ?? ''}</span>
               </div>
 
               {loadingBoard ? (
-                <div className="flex items-center gap-2 px-2.5 py-2 text-[0.75rem] text-muted">
+                <div className="flex items-center gap-2 px-2.5 py-2 text-caption text-muted">
                   <CircleNotchIcon size={14} className="animate-spin" aria-hidden />
                   <span>{b.loadingBoard}</span>
                 </div>
@@ -337,7 +340,7 @@ export function SnapshotPopover({
                   {boardPages.length > 1 && (
                     <label
                       htmlFor="snapshot-board-page"
-                      className="flex items-center justify-between gap-2 px-2.5 py-1 text-[0.75rem]"
+                      className="flex items-center justify-between gap-2 px-2.5 py-1 text-caption"
                     >
                       <span className="text-muted">{b.pageLabel}</span>
                       <select
@@ -348,7 +351,7 @@ export function SnapshotPopover({
                           setSelectedPageId(event.target.value)
                           setSelectedSectionId('__new__')
                         }}
-                        className="h-7 max-w-40 rounded-[0.5rem] border border-line bg-surface px-2 text-[0.75rem] font-medium text-text focus:border-accent focus:outline-none"
+                        className="h-7 max-w-40 rounded-[0.5rem] border border-line bg-surface px-2 text-caption font-medium text-text focus:border-accent focus:outline-none"
                       >
                         {boardPages.map(({ id, page }) => (
                           <option key={id} value={id}>
@@ -366,7 +369,7 @@ export function SnapshotPopover({
                       aria-checked={selectedSectionId === '__new__'}
                       onClick={() => setSelectedSectionId('__new__')}
                       className={cn(
-                        'studio-ghost flex min-h-8.5 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-start text-[0.8125rem] text-text',
+                        'studio-ghost flex min-h-8.5 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-start text-small text-text',
                         selectedSectionId === '__new__' && 'bg-surface/70 font-medium',
                       )}
                     >
@@ -384,7 +387,7 @@ export function SnapshotPopover({
                           aria-checked={checked}
                           onClick={() => setSelectedSectionId(secId)}
                           className={cn(
-                            'studio-ghost flex min-h-8.5 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-start text-[0.8125rem] text-text',
+                            'studio-ghost flex min-h-8.5 w-full cursor-pointer items-center gap-2 rounded-[0.625rem] px-2.5 text-start text-small text-text',
                             checked && 'bg-surface/70 font-medium',
                           )}
                         >
@@ -399,10 +402,10 @@ export function SnapshotPopover({
 
               <span className="mx-1 my-1 h-px bg-line" />
 
-              <p className="px-2.5 pb-1 text-[0.71875rem] leading-[1.4] text-muted">{b.helper}</p>
+              <p className="px-2.5 pb-1 text-caption leading-[1.4] text-muted">{b.helper}</p>
 
               {error && (
-                <p role="alert" className="px-2.5 text-[0.71875rem] text-danger">
+                <p role="alert" className="px-2.5 text-caption text-danger">
                   {error}
                 </p>
               )}
@@ -412,7 +415,7 @@ export function SnapshotPopover({
                   type="button"
                   disabled={sending}
                   onClick={() => setOpen(false)}
-                  className="studio-ghost inline-flex h-8.5 cursor-pointer items-center rounded-full border border-line px-3 text-[0.78125rem] font-medium text-text disabled:opacity-50"
+                  className={buttonStyles({ variant: 'secondary', size: 'md' })}
                 >
                   {b.cancel}
                 </button>
@@ -421,7 +424,7 @@ export function SnapshotPopover({
                   disabled={!board || !selectedFrameId || sending}
                   onClick={() => void handleSendSnapshot()}
                   data-testid="snapshot-send-button"
-                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-accent-solid ps-3 pe-3.5 text-[0.78125rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:opacity-50"
+                  className={buttonStyles({ variant: 'primary', size: 'md' })}
                 >
                   {sending ? (
                     <CircleNotchIcon size={14} className="animate-spin" aria-hidden />

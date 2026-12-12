@@ -1,3 +1,52 @@
+export {
+  cubicBezier,
+  type CurveSample,
+  evalEase,
+  evalSpring,
+  sampleEaseCurve,
+  springFromBounce,
+  type SpringParams,
+} from './animation/eases.ts'
+export {
+  evaluateClipPreview,
+  evaluateFrame,
+  evaluateLayer,
+  isActiveAt,
+  settledTimeOf,
+  type TextSplitCache,
+} from './animation/evaluator.ts'
+export {
+  buildPathLut,
+  type PathLut,
+  type PathPointPose,
+  type PathSample,
+  samplePath,
+  splitCubicSegment,
+} from './animation/motion-path.ts'
+export {
+  type ClipRevealPose,
+  type EvaluationMode,
+  type FramePose,
+  type GlyphPose,
+  identityGlyphPose,
+  identityPose,
+  isIdentityPose,
+  type LayerPose,
+  mergeGlyphPose,
+  requiresContentRedraw,
+  type TextUnitRange,
+} from './animation/pose.ts'
+export {
+  CHOREOGRAPHY_STYLES,
+  type ClipPoseDelta,
+  ENTER_STYLES,
+  enterOriginVector,
+  EXIT_STYLES,
+  exitDestinationVector,
+  LOOP_STYLES,
+  type StyleMeta,
+} from './animation/presets.ts'
+export { splitTextUnits, staggerOffsets, unitIndexForOffset } from './animation/stagger.ts'
 export { imageColorMatrix, LUMA, type ColorMatrix } from './draw/adjust.ts'
 export { drawFrame, drawLayers, drawScene } from './draw/draw.ts'
 export { imageBeyond, type ImageBeyond, imagePlacement, imageRect, radialRadius } from './draw/paint.ts'
@@ -18,6 +67,15 @@ export {
   type Resources,
 } from './resources.ts'
 export { render, sceneMemo, type Scene, type SceneLayer, type SceneMemo } from './scene.ts'
+export {
+  renderEncodedAt,
+  renderFrameAt,
+  renderFrameSequence,
+  renderVectorAt,
+  type SequenceFrame,
+  type SequenceOptions,
+  type SnapshotAtOptions,
+} from './animation-seam.ts'
 export {
   drawDesign,
   type EncodeOptions,

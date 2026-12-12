@@ -1,6 +1,6 @@
 import type { Canvas, CanvasKit, Image, Paint as CkPaint, Path, Shader } from '@dazbee/canvaskit'
 import type { Flips } from '@dazbee/doc'
-import type { ImagePaint, Paint, RadialPaint, Rect } from '@dazbee/schema'
+import type { ImagePaint, Paint, RadialPaint, Rect, VideoPaint } from '@dazbee/schema'
 
 import { color } from '../color.ts'
 import { type ImageSize, imageSizeOf, type Resources } from '../resources.ts'
@@ -22,7 +22,8 @@ export function fillPath(
 ) {
   // A PDF reader can drop a see-through image pattern's alpha, so a vector export draws the image
   // whole inside a layer that holds its opacity instead.
-  const faded = resources.vector && fill.type === 'image' && fill.opacity < 1
+  const isMedia = fill.type === 'image' || fill.type === 'video'
+  const faded = resources.vector && isMedia && fill.opacity < 1
   const paint = paintFor(ck, faded ? { ...fill, opacity: 1 } : fill, box, resources)
   if (!paint) return
   if (faded) {
@@ -34,7 +35,7 @@ export function fillPath(
   // Skia's PDF writer draws an image fill it can't write as a pattern, such as one with a colour
   // matrix, as a picture of the whole clip, up to a million pixels and scaled down past that. Clipped
   // to the path's bounds, the picture covers only the fill, at one pixel to a unit.
-  const clipped = resources.vector && fill.type === 'image'
+  const clipped = resources.vector && isMedia
   if (clipped) {
     canvas.save()
     canvas.clipRect(path.getBounds(), ck.ClipOp.Intersect, false)
@@ -54,7 +55,7 @@ export function paintFor(
   ck: CanvasKit,
   fill: Paint,
   box: Rect & Flips,
-  resources: Pick<Resources, 'images' | 'imageSizes'>,
+  resources: Pick<Resources, 'images' | 'imageSizes' | 'videoFrames'>,
 ): CkPaint | null {
   if (fill.visible === false) return null
   const paint = new ck.Paint()
@@ -115,9 +116,35 @@ export function paintFor(
       }
       break
     }
+    case 'video': {
+      const videoFrame = resources.videoFrames?.get(fill.assetId)
+      const validVideo = videoFrame && videoFrame.width() > 0 && videoFrame.height() > 0 ? videoFrame : undefined
+      const poster = fill.posterAssetId ? resources.images.get(fill.posterAssetId) : undefined
+      const validPoster = poster && poster.width() > 0 && poster.height() > 0 ? poster : undefined
+      const frame = validVideo ?? validPoster
+      if (frame) {
+        const size = validVideo
+          ? { width: frame.width(), height: frame.height() }
+          : imageSizeOf(resources, fill.posterAssetId ?? fill.assetId, frame)
+        shader = imageShader(ck, frame, size, fill, box, flip)
+        paint.setAlphaf(fill.opacity)
+        const matrix = imageColorMatrix(fill.adjust, fill.filter)
+        if (matrix) {
+          const filter = ck.ColorFilter.MakeMatrix(matrix)
+          paint.setColorFilter(filter)
+          filter.delete()
+        }
+      } else {
+        // Fallback neutral slate while video frame or poster decodes so first paint never throws.
+        paint.setColor(color(ck, '#181A1FFF'))
+        paint.setAlphaf(fill.opacity)
+      }
+      break
+    }
   }
   const opacity = fill.opacity ?? 1
-  if (fill.type !== 'image' && opacity < 1) paint.setAlphaf((paint.getColor()[3] ?? 1) * opacity)
+  if (fill.type !== 'image' && fill.type !== 'video' && opacity < 1)
+    paint.setAlphaf((paint.getColor()[3] ?? 1) * opacity)
   if (shader) {
     paint.setShader(shader)
     shader.delete()
@@ -181,7 +208,7 @@ function imageShader(
   ck: CanvasKit,
   image: Image,
   size: ImageSize,
-  fill: ImagePaint,
+  fill: Pick<ImagePaint | VideoPaint, 'fit' | 'crop'> & { tileScale?: number | undefined },
   box: Rect,
   flip: number[] | null,
 ): Shader {

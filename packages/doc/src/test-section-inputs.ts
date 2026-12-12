@@ -2,6 +2,7 @@
 // COMMAND_INPUTS), and the section the other inputs pick.
 import { type Design, framesOf, sectionsOf } from '@dazbee/schema'
 
+import { ANIMATION_INPUTS } from './test-animation-inputs.ts'
 import type { World } from './test-commands.ts'
 
 /** A drawn section, else any section, else an id that names none. */
@@ -42,6 +43,7 @@ export const SECTION_INPUTS: Partial<Record<string, (world: World) => unknown[]>
     { swaps: [{ from: '#FF5A36', to: '#F2C230FF', bind: 'brand:accent' }] },
     { swaps: [{ from: '#FF5A36', to: '#112233' }], frameIds: pageFrames(design).slice(0, 1) },
   ],
+  ...ANIMATION_INPUTS,
 }
 
 /** The frames of one page, by order: the first page with two or more, else the first page. */

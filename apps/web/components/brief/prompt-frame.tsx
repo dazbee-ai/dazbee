@@ -9,39 +9,27 @@ import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 
 import { AiJobRefused, type AiMode, OpenedBoard, type ProjectSummary, type StoredBrandKit } from '@dazbee/schema'
 
+import { SpaceMark } from '@/components/library/canvas-rulers.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { Chip } from '@/components/ui/chip.tsx'
 import { ArrowUpIcon, CircleNotchIcon, InfoIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Popover } from '@/components/ui/popover.tsx'
 import { SegmentedControl } from '@/components/ui/radio-group.tsx'
+import { RoundSizePopover, useRoundSize } from '@/components/ui/round-size-popover.tsx'
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
 import { boardPath, brandPath, projectPath, readJson } from '@/lib/brand-routes.ts'
-import { designName, refusalKey, refusedWords, sizeText, STUDIO_FORMATS, type StudioFormatId } from '@/lib/brief.ts'
+import { designName, refusalKey, refusedWords } from '@/lib/brief.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
-import { format } from '@/lib/i18n/index.ts'
 import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
 
 import { HomeAttachments, useHomeUploads } from './home-attachments.tsx'
 import { HomeFormatStrip } from './home-format-strip.tsx'
 import { HomeKitPopover, useHomeKitState } from './home-kit-popover.tsx'
-import { HomeAttachMenu, type HomeReferenceDesign, HomeSizePopover, HomeTargetMenu } from './home-prompt-pickers.tsx'
-import { SpaceMark } from './home-rulers.tsx'
+import { HomeAttachMenu, type HomeReferenceDesign, HomeTargetMenu } from './home-prompt-pickers.tsx'
 
 export type { HomeReferenceDesign }
-
-/** Where the prompt box's eight handles sit: its corners and the middles of its sides. */
-const HANDLES = [
-  '-top-1.5 -inset-s-1.5',
-  '-top-1.5 start-[calc(50%-0.3125rem)]',
-  '-top-1.5 -inset-e-1.5',
-  'top-[calc(50%-0.3125rem)] -inset-s-1.5',
-  'top-[calc(50%-0.3125rem)] -inset-e-1.5',
-  '-bottom-1.5 -inset-s-1.5',
-  '-bottom-1.5 start-[calc(50%-0.3125rem)]',
-  '-bottom-1.5 -inset-e-1.5 bg-accent-solid',
-] as const
 
 const MODES = ['fast', 'precise'] as const
 
@@ -74,8 +62,7 @@ export function PromptFrame({
   const uploads = useHomeUploads(workspaceId, brandId)
 
   const [words, setWords] = useState('')
-  const [formatId, setFormatId] = useState<StudioFormatId | 'custom'>('social')
-  const [size, setSize] = useState({ width: 1080, height: 1350 })
+  const roundSize = useRoundSize()
   const [mode, setMode] = useState<AiMode>('fast')
   const [modeHelpOpen, setModeHelpOpen] = useState(false)
   const [reference, setReference] = useState<HomeReferenceDesign | null>(null)
@@ -83,13 +70,6 @@ export function PromptFrame({
   const [errorText, setErrorText] = useState<string | null>(null)
 
   const activeProject = projects.find((item) => item.id === selectedProjectId) ?? null
-
-  const selectPreset = (id: StudioFormatId) => {
-    const preset = STUDIO_FORMATS.find((item) => item.id === id)
-    if (!preset) return
-    setFormatId(id)
-    setSize({ width: preset.width, height: preset.height })
-  }
 
   const handleSubmit = async (event?: FormEvent) => {
     event?.preventDefault()
@@ -123,7 +103,7 @@ export function PromptFrame({
           takeIds,
           words: trimmed,
           pictures: uploads.pictureIds,
-          size,
+          size: roundSize.size,
           mode,
           kit: kitState.picks,
           ...(reference ? { reference: { designId: reference.id } } : {}),
@@ -153,51 +133,46 @@ export function PromptFrame({
     <section aria-labelledby="studio-home-title" className="relative z-10 flex flex-col items-center">
       <h1
         id="studio-home-title"
-        className="mx-auto max-w-4xl text-center font-display text-[2.5rem] leading-[2.875rem] font-medium tracking-[-0.035em] text-text [font-stretch:96%]"
+        className="w-full pb-6 text-center font-display text-[clamp(1.25rem,4.95cqw,3.25rem)] font-semibold text-balance [overflow-wrap:anywhere] lg:pb-2"
       >
-        <span>{titleBefore}</span>
-        <span className="inline-block whitespace-nowrap">
-          <span className="relative inline-block text-accent-text">
-            <span>{brandName}</span>
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-[calc(100%+1px)] h-2.25 border-x border-accent opacity-35"
-            >
-              <span className="absolute inset-x-0 top-1 border-t border-accent" />
-              <span className="absolute start-1/2 top-2.5 -translate-x-1/2 rounded-[0.1875rem] bg-accent-solid px-1.5 py-0.25 font-mono text-[0.625rem] leading-[0.875rem] font-normal tracking-normal text-on-accent [font-stretch:100%] rtl:translate-x-1/2">
-                {s.brandTag}
-              </span>
-            </span>
-          </span>
-          <span>{titleAfter}</span>
+        {titleBefore}
+        <span className="relative isolate mx-[0.28em] px-[0.14em] inline-block max-w-[85%]">
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-x-[5%] -top-[12%] -z-10 h-[130%] w-[110%] text-[var(--accent)]"
+            viewBox="0 0 440 90"
+            preserveAspectRatio="none"
+            fill="currentColor"
+          >
+            <path opacity=".16" d="M9 43Q155 24 420 26L413 34L433 35L425 62Q197 59 15 79L22 68L5 69Z" />
+            <path
+              d="M318 7C200 5 4 2 4 48C4 94 431 99 436 46C441 5 353 5 272 10"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeWidth="1.8"
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          <bdi className="text-[var(--studio-highlight)]">{brandName}</bdi>
         </span>
+        {titleAfter}
       </h1>
 
-      <SpaceMark label="50" className="hidden h-12.5 lg:block" />
+      <SpaceMark label="44" className="hidden h-11 lg:block" />
 
-      <div className="relative mt-8 w-full max-w-205 lg:mt-0">
-        <div className="absolute inset-x-0 bottom-full mb-1 flex items-baseline justify-between gap-2 text-micro leading-[0.875rem] opacity-55">
-          <span className="truncate font-semibold text-accent-text">
-            {format(s.promptEyebrow, { target: activeProject ? activeProject.name : s.drafts })}
-          </span>
-          <span className="shrink-0 font-mono text-muted tabular-nums">{sizeText(size.width, size.height)}</span>
-        </div>
-
+      <div className="relative mx-auto w-full max-w-[56rem]">
         <form
           id="studio-prompt-frame"
           onSubmit={(event) => void handleSubmit(event)}
-          className="relative flex min-h-46 flex-col gap-2.5 rounded-[0.125rem] border-[1.5px] border-accent bg-prompt-bg ps-5 pe-3 pt-4.5 pb-3"
+          className="brief-sheet relative flex min-h-52 flex-col gap-4 border bg-prompt-bg px-5 pt-5 pb-4 md:px-6 md:pt-6"
         >
-          {HANDLES.map((place) => (
-            <span
-              key={place}
-              aria-hidden
-              className={cn(
-                'pointer-events-none absolute z-[3] size-2.5 rounded-[0.0625rem] border-[1.5px] border-accent bg-bg',
-                place,
-              )}
-            />
-          ))}
+          <span aria-hidden className="brief-corners">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
 
           <HomeAttachments
             workspaceId={workspaceId}
@@ -229,7 +204,7 @@ export function PromptFrame({
             }}
             placeholder={s.placeholder}
             data-testid="studio-prompt-input"
-            className="flex-1 resize-none bg-transparent text-[1.125rem] leading-normal text-text placeholder:text-muted focus:outline-none"
+            className="min-h-20 flex-1 resize-none bg-transparent text-lead leading-normal text-text placeholder:text-muted focus:outline-none"
           />
 
           <input
@@ -248,7 +223,7 @@ export function PromptFrame({
             aria-hidden
           />
 
-          <div className="flex flex-nowrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
             <HomeAttachMenu
               workspaceId={workspaceId}
               brandId={brandId}
@@ -263,82 +238,75 @@ export function PromptFrame({
               onSelectProject={onSelectProject}
               onRequestNewProject={onRequestNewProject}
             />
-            <HomeSizePopover
-              formatId={formatId}
-              size={size}
-              onSelectPreset={selectPreset}
-              onApplyCustom={(next) => {
-                setFormatId('custom')
-                setSize(next)
-              }}
-            />
+            <RoundSizePopover {...roundSize} />
             <HomeKitPopover workspaceId={workspaceId} brandId={brandId} brandName={brandName} state={kitState} />
 
-            <span className="flex-1" />
+            <div className="ms-auto flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-0.5">
+                <SegmentedControl
+                  look="ink"
+                  label={s.mode.label}
+                  options={MODES}
+                  labels={{ fast: s.mode.fast, precise: s.mode.precise }}
+                  value={mode}
+                  onPick={setMode}
+                  testId="studio-mode"
+                  className="border-0 bg-transparent p-0"
+                />
+                <Popover
+                  open={modeHelpOpen}
+                  onOpenChange={setModeHelpOpen}
+                  label={s.mode.help}
+                  place={{ side: 'bottom', align: 'end', sideOffset: 10 }}
+                  className="grid w-80 grid-cols-[auto_1fr] items-start gap-x-2.5 gap-y-3 p-3.5 text-ctl-sm"
+                  trigger={
+                    <button
+                      type="button"
+                      aria-label={s.mode.help}
+                      className={cn(
+                        'grid size-6 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hovered:text-text',
+                        FOCUS_RING,
+                      )}
+                    >
+                      <InfoIcon className="size-3.75" aria-hidden />
+                    </button>
+                  }
+                >
+                  <ModeLine
+                    chip={
+                      <Chip className="h-5.5 justify-center border border-line-strong px-2.5 font-semibold text-text">
+                        {s.mode.fast}
+                      </Chip>
+                    }
+                    line={s.mode.fastExplain}
+                  />
+                  <ModeLine
+                    chip={
+                      <Chip tone="ink" className="h-5.5 justify-center px-2.5 font-semibold">
+                        {s.mode.precise}
+                      </Chip>
+                    }
+                    line={s.mode.preciseExplain}
+                  />
+                  <p className="col-span-2 border-t border-line pt-2.5 text-label text-muted">{lands}</p>
+                </Popover>
+              </div>
 
-            <div className="flex shrink-0 items-center gap-0.5">
-              <SegmentedControl
-                look="ink"
-                label={s.mode.label}
-                options={MODES}
-                labels={{ fast: s.mode.fast, precise: s.mode.precise }}
-                value={mode}
-                onPick={setMode}
-                testId="studio-mode"
-              />
-              <Popover
-                open={modeHelpOpen}
-                onOpenChange={setModeHelpOpen}
-                label={s.mode.help}
-                place={{ side: 'bottom', align: 'end', sideOffset: 51, alignOffset: -58 }}
-                className="grid w-80 grid-cols-[auto_1fr] items-start gap-x-2.5 gap-y-3 p-3.5 text-ctl-sm"
-                trigger={
-                  <button
-                    type="button"
-                    aria-label={s.mode.help}
-                    className={cn(
-                      'grid size-6 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hovered:text-text',
-                      FOCUS_RING,
-                    )}
-                  >
-                    <InfoIcon className="size-3.75" aria-hidden />
-                  </button>
-                }
+              <button
+                type="submit"
+                disabled={submitting || uploads.uploading}
+                aria-label={submitting ? s.starting : s.submit}
+                title={s.submit}
+                data-testid="studio-prompt-submit"
+                className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-11 rounded-full')}
               >
-                <ModeLine
-                  chip={
-                    <Chip className="h-5.5 justify-center border border-line-strong px-2.5 font-semibold text-text">
-                      {s.mode.fast}
-                    </Chip>
-                  }
-                  line={s.mode.fastExplain}
-                />
-                <ModeLine
-                  chip={
-                    <Chip tone="ink" className="h-5.5 justify-center px-2.5 font-semibold">
-                      {s.mode.precise}
-                    </Chip>
-                  }
-                  line={s.mode.preciseExplain}
-                />
-                <p className="col-span-2 border-t border-line pt-2.5 text-label text-muted">{lands}</p>
-              </Popover>
+                {submitting ? (
+                  <CircleNotchIcon className="size-4.5 animate-spin" aria-hidden />
+                ) : (
+                  <ArrowUpIcon className="size-5" aria-hidden />
+                )}
+              </button>
             </div>
-
-            <button
-              type="submit"
-              disabled={submitting || uploads.uploading}
-              aria-label={submitting ? s.starting : s.submit}
-              title={s.submit}
-              data-testid="studio-prompt-submit"
-              className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-12 border border-text')}
-            >
-              {submitting ? (
-                <CircleNotchIcon className="size-4.5 animate-spin" aria-hidden />
-              ) : (
-                <ArrowUpIcon className="size-5" aria-hidden />
-              )}
-            </button>
           </div>
         </form>
 
@@ -349,7 +317,7 @@ export function PromptFrame({
         )}
       </div>
 
-      <HomeFormatStrip selectedId={formatId} onSelect={selectPreset} />
+      <HomeFormatStrip selectedId={roundSize.formatId} onSelect={roundSize.onSelectPreset} />
     </section>
   )
 }

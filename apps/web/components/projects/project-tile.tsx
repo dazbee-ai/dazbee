@@ -38,16 +38,16 @@ export function ProjectTile({
       href={href}
       prefetch={false}
       data-testid={testId}
-      className="group flex min-w-0 flex-col gap-1.5 rounded-md focus-visible:outline-none"
+      className="group flex min-w-0 flex-col gap-2 rounded-row focus-visible:outline-none"
     >
-      {eyebrow && <span className="truncate px-0.5 text-label text-muted">{eyebrow}</span>}
+      {eyebrow && <span className="truncate px-0.5 font-mono text-caption text-muted">{eyebrow}</span>}
       <span
         className={cn(
-          'relative block rounded-md border border-surface bg-surface text-muted transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:border-accent group-focus-visible:border-accent',
+          'relative block rounded-xl border border-line bg-card text-muted transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] group-hover:border-accent group-focus-visible:border-accent',
           box,
         )}
       >
-        <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-[0.3125rem]">{children}</span>
+        <span className="absolute inset-0 grid place-items-center overflow-hidden rounded-[inherit]">{children}</span>
         {HANDLES.map((place) => (
           <span
             key={place}
@@ -56,8 +56,8 @@ export function ProjectTile({
           />
         ))}
       </span>
-      <span className="flex min-w-0 flex-col px-0.5 leading-[1.3]">
-        <span title={name} className="truncate text-body font-medium text-text">
+      <span className="flex min-w-0 flex-col gap-0.5 px-0.5 leading-[1.3]">
+        <span title={name} className="truncate text-body font-semibold text-text">
           {name}
         </span>
         <span className="truncate text-ctl-sm text-muted">{meta}</span>
@@ -89,7 +89,7 @@ export function DesignPicture({
       alt=""
       loading="lazy"
       onError={() => setMissing(true)}
-      className={cn('block size-full min-h-0 object-cover', className)}
+      className={cn('checker block size-full min-h-0 object-cover', className)}
     />
   )
 }

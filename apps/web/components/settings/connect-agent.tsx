@@ -193,7 +193,7 @@ export function ConnectAgent({
         <div className="min-w-0">
           <h1
             id={`${ids}-title`}
-            className="line-clamp-3 overflow-hidden text-[1.125rem] leading-snug font-semibold text-text [overflow-wrap:anywhere]"
+            className="line-clamp-3 overflow-hidden text-lead leading-snug font-semibold text-text [overflow-wrap:anywhere]"
           >
             {wantsBefore}
             <bdi data-testid="connect-client">{shownName(clientName)}</bdi>
@@ -228,7 +228,7 @@ export function ConnectAgent({
           <div className="flex h-9.5 items-center gap-2 rounded-[0.625rem] border border-line bg-card px-3 text-body text-text">
             <span
               aria-hidden
-              className="grid size-5.5 shrink-0 place-items-center rounded-[0.375rem] bg-text text-[0.6875rem] font-bold text-bg"
+              className="grid size-5.5 shrink-0 place-items-center rounded-[0.375rem] bg-text text-micro font-bold text-bg"
             >
               {initial}
             </span>

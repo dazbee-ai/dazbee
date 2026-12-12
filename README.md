@@ -49,7 +49,7 @@ packages/doc/         the design's store, the commands that change it and the sy
 packages/canvaskit/   our CanvasKit build, loaded by every runtime (ADR-0005)
 packages/renderer/    lays out and draws a design with CanvasKit
 packages/editor/      the client-only editor: canvas, tools, gestures, sync and offline copy
-packages/export/      PNG, JPG, PDF and SVG exports, and their zips (ADR-0005); a frame drawn for an agent, and the warnings it is told
+packages/export/      PNG, JPG, WebP, PDF, SVG, MP4, WebM and GIF exports, and their zips (ADR-0005, ADR-0027); a frame drawn for an agent, and the warnings it is told
 packages/svg/         turns an SVG file into layers
 packages/figma/       turns a Figma file's JSON into pages, frames and layers, with a report of what it left out or drew another way
 packages/matchers/    the matchers' code (ADR-0020): the looks-the-same rule that judges a rebuild of a piece of a picture, the shape matcher, and the text matcher (Light and Hybrid, brand first)

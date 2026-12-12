@@ -18,6 +18,7 @@ import {
   type NonEmpty,
   type Paint,
   type TextImagePaint,
+  type VideoPaint,
 } from '@dazbee/schema'
 
 import { useTextSelection } from '@/components/editor/editor-hooks.ts'
@@ -91,6 +92,17 @@ export const setImage = (target: Target, index: number, change: (now: ImageFill)
     const fills = (now.fills ?? []) as Paint[]
     const at = fills[index]
     if (at?.type !== 'image') return null
+    return { fills: fills.map((f, i) => (i === index ? { ...at, ...change(at) } : f)) }
+  })
+
+/** Changes the topmost visible video fill of every selected layer. */
+export const setVideo = (target: Target, change: (now: VideoPaint) => Partial<VideoPaint>) =>
+  set(target, (now) => {
+    const fills = (now.fills ?? []) as Paint[]
+    const index = fills.findLastIndex((f) => f.type === 'video' && f.visible !== false)
+    if (index < 0) return null
+    const at = fills[index]
+    if (at?.type !== 'video') return null
     return { fills: fills.map((f, i) => (i === index ? { ...at, ...change(at) } : f)) }
   })
 
@@ -186,6 +198,8 @@ export function factsOf(target: Target, design: Design) {
     anyText: target.types.some((type) => type === 'text'),
     // Shapes, combined shapes and boxes, every one of them: the layers with fills and strokes.
     shapesOrBoxes: target.types.every((type) => type === 'graphic' || type === 'box' || type === 'boolean'),
+    // Every selected layer carries a visible VideoPaint fill.
+    videos: videoFillOf(target) !== null,
     // The layers locked against any change, which every setting but their order would be refused for.
     locked: target.ids.filter((id) => Object.values(design.nodes[id]?.lock ?? {}).some(Boolean)),
   }
@@ -254,6 +268,34 @@ export function textStyle(target: Target) {
 /** The topmost image fill, the one showing, when every selected layer has the same fills; null otherwise (`sharedImageFill`). */
 export function imageFillOf(target: Target): { index: number; paint: ImageFill } | null {
   return sharedImageFill(target.props.map((pr) => (pr.fills ?? []) as Paint[]))
+}
+
+/** The topmost visible video fill when every selected layer has a visible VideoPaint fill; null otherwise. */
+export function videoFillOf(target: Target): { index: number; paint: VideoPaint } | null {
+  let first: { index: number; paint: VideoPaint } | null = null
+  for (const pr of target.props) {
+    const fills = (pr.fills ?? []) as Paint[]
+    const idx = fills.findLastIndex((f) => f.type === 'video' && f.visible !== false)
+    if (idx < 0) return null
+    const fill = fills[idx]
+    if (fill?.type !== 'video') return null
+    if (!first) first = { index: idx, paint: fill }
+  }
+  return first
+}
+
+/** The topmost visible video fill of every selected layer, or null if any layer has none. */
+export function videoFillsOf(target: Target): VideoPaint[] | null {
+  const out: VideoPaint[] = []
+  for (const pr of target.props) {
+    const fills = (pr.fills ?? []) as Paint[]
+    const idx = fills.findLastIndex((f) => f.type === 'video' && f.visible !== false)
+    if (idx < 0) return null
+    const fill = fills[idx]
+    if (fill?.type !== 'video') return null
+    out.push(fill)
+  }
+  return out.length > 0 ? out : null
 }
 
 /** A layer's own values, with its box where auto layout places and sizes it, tidied as shown. */

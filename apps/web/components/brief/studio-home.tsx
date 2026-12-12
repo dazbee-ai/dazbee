@@ -1,23 +1,24 @@
 'use client'
 
-// A brand's Home (`mocks/02-home`): the dotted backdrop with its rulers and guides, Create from scratch
-// at the top end, the brief, and Recents once anything is made. A new brand goes straight to the brief.
-import { useState } from 'react'
+import { useRef, useState, useTransition } from 'react'
 
-import type { ProjectSummary, StoredBrandKit } from '@dazbee/schema'
+import type { BrandSummary, ProjectSummary, StoredBrandKit } from '@dazbee/schema'
 
+import { RulerCanvas } from '@/components/library/canvas-rulers.tsx'
+import { SearchDialog } from '@/components/library/search-dialog.tsx'
 import { NewProjectDialog } from '@/components/projects/new-project-dialog.tsx'
-import type { BriefSize } from '@/lib/brief.ts'
+import { buttonStyles } from '@/components/ui/button.tsx'
+import { FrameCornersIcon, MagnifyingGlassIcon } from '@/components/ui/icons.tsx'
+import { Tooltip } from '@/components/ui/tooltip.tsx'
+import { cn } from '@/lib/cn.ts'
+import { useMessages } from '@/lib/i18n/client.tsx'
 
-import { CreateScratchMenu } from './create-scratch-menu.tsx'
 import { type HomeRecentEntry, HomeRecents } from './home-recents.tsx'
-import { HomeRulers } from './home-rulers.tsx'
 import { type HomeReferenceDesign, PromptFrame } from './prompt-frame.tsx'
 
 export function StudioHome({
   workspaceId,
-  brandId,
-  brandName,
+  brand,
   initialProjects,
   kit,
   references,
@@ -25,33 +26,63 @@ export function StudioHome({
   startBlank,
 }: {
   workspaceId: string
-  brandId: string
-  brandName: string
+  brand: BrandSummary
   initialProjects: ProjectSummary[]
   kit: StoredBrandKit | null
   references: HomeReferenceDesign[]
   recents: HomeRecentEntry[]
-  startBlank: (sizeId: BriefSize) => Promise<void>
+  startBlank: () => Promise<void>
 }) {
-  const [host, setHost] = useState<HTMLDivElement | null>(null)
+  const t = useMessages()
   const [projects, setProjects] = useState(initialProjects)
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(initialProjects[0]?.id ?? null)
   const [newProjectOpen, setNewProjectOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [startingBlank, startBlankTransition] = useTransition()
+  const searchButtonRef = useRef<HTMLButtonElement>(null)
 
   return (
-    <div ref={setHost} className="studio-hero-bg relative min-h-dvh w-full overflow-x-clip">
-      <HomeRulers host={host} />
-
-      <div className="relative z-[5] mx-auto flex w-full flex-col px-7 pt-6 pb-12 md:px-10 md:pt-9">
-        <div className="flex justify-end">
-          <CreateScratchMenu workspaceId={workspaceId} brandId={brandId} startBlank={startBlank} />
+    <RulerCanvas
+      targetSelector="#studio-prompt-frame"
+      showSizeBadge
+      extendGuides
+      className="studio-hero-bg min-h-dvh w-full"
+    >
+      <div className="relative z-[5] mx-auto flex w-full max-w-[108rem] flex-col px-7 pt-7 pb-14 md:px-12 md:pt-10 xl:px-14">
+        <div className="flex items-center justify-end gap-3">
+          <Tooltip label={t.library.sidebar.search} side="bottom" align="end">
+            <button
+              ref={searchButtonRef}
+              type="button"
+              aria-label={t.library.sidebar.search}
+              data-testid="home-search-open"
+              onClick={() => setSearchOpen(true)}
+              className={cn(
+                buttonStyles({ variant: 'secondary', size: 'lg' }),
+                'size-11 bg-card/70 p-0 text-muted hovered:text-text',
+              )}
+            >
+              <MagnifyingGlassIcon className="size-4.5" aria-hidden />
+            </button>
+          </Tooltip>
+          <button
+            type="button"
+            data-testid="create-from-scratch"
+            disabled={startingBlank}
+            aria-busy={startingBlank}
+            onClick={() => startBlankTransition(() => startBlank())}
+            className={cn(buttonStyles({ variant: 'accent', size: 'lg' }), 'ps-3.5 text-body')}
+          >
+            <FrameCornersIcon className="size-4" aria-hidden />
+            <span>{t.home.studio.createFromScratch}</span>
+          </button>
         </div>
 
-        <div className="mx-auto mt-2 w-full max-w-278">
+        <div className="mx-auto mt-7 w-full max-w-6xl">
           <PromptFrame
             workspaceId={workspaceId}
-            brandId={brandId}
-            brandName={brandName}
+            brandId={brand.id}
+            brandName={brand.name}
             projects={projects}
             kit={kit}
             references={references}
@@ -61,20 +92,28 @@ export function StudioHome({
           />
         </div>
 
-        {recents.length > 0 && <HomeRecents workspaceId={workspaceId} brandId={brandId} items={recents} />}
+        {recents.length > 0 && <HomeRecents workspaceId={workspaceId} brandId={brand.id} items={recents} />}
       </div>
+
+      <SearchDialog
+        workspaceId={workspaceId}
+        brandId={brand.id}
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        returnFocusTo={searchButtonRef}
+      />
 
       <NewProjectDialog
         open={newProjectOpen}
         onClose={() => setNewProjectOpen(false)}
         workspaceId={workspaceId}
-        brandId={brandId}
+        brandId={brand.id}
         stay
         onCreated={(created) => {
           setProjects((prev) => [created, ...prev])
           setSelectedProjectId(created.id)
         }}
       />
-    </div>
+    </RulerCanvas>
   )
 }

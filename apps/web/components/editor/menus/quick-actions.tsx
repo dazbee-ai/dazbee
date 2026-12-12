@@ -268,7 +268,7 @@ export function QuickActions({ editor }: { editor: Editor | null }) {
               setActive(0)
             }}
             onKeyDown={onKey}
-            className="h-full min-w-0 flex-1 bg-transparent text-[1rem] text-text caret-accent outline-none placeholder:text-muted focus-visible:outline-none! [&::-webkit-search-cancel-button]:hidden"
+            className="h-full min-w-0 flex-1 bg-transparent text-ctl-lg text-text caret-accent outline-none placeholder:text-muted focus-visible:outline-none! [&::-webkit-search-cancel-button]:hidden"
           />
         </div>
         <div

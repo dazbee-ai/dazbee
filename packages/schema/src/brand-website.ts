@@ -1,8 +1,9 @@
 // A brand kit filled from the brand's website: what is asked, and what the API answers.
 import { z } from 'zod'
 
-import { AssetSummary, MAX_URL_LENGTH, StoredBrandKit } from './api.ts'
+import { MAX_URL_LENGTH, StoredBrandKit } from './api.ts'
 import { BRAND_ROLES, LOGO_ROLE } from './brand-roles.ts'
+import { AssetSummary } from './media-types.ts'
 import { Color } from './primitives.ts'
 
 /** How long reading a website's files may take together, before its logo is recorded and its kit saved. */

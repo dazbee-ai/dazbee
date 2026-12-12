@@ -10,6 +10,7 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 
 import {
   accessRequests,
+  assetFolders,
   assets,
   boards,
   brandKits,
@@ -28,6 +29,7 @@ import {
 } from '@dazbee/db'
 import type { AccountDeletion, DeleteAccount, WorkspaceSummary } from '@dazbee/schema'
 
+import { deleteAssetFoldersWhere } from '../assets/folders.ts'
 import { type Deleters, type PendingDeletion, recordDeletions } from './pending-deletions.ts'
 
 /** A refused deletion, answered with its status, message and the workspaces to hand over first. */
@@ -173,6 +175,7 @@ async function deleteWorkspaces(tx: Tx, ids: string[]) {
   // never collides with `assets_brand_scope_sha256`.
   await tx.delete(brandKits).where(inArray(brandKits.workspaceId, ids))
   await tx.delete(assets).where(inArray(assets.workspaceId, ids))
+  await deleteAssetFoldersWhere(tx, inArray(assetFolders.workspaceId, ids))
   await tx.delete(designs).where(inArray(designs.workspaceId, ids))
   await tx.delete(boards).where(inArray(boards.workspaceId, ids))
   await tx.delete(projects).where(inArray(projects.workspaceId, ids))

@@ -1,13 +1,10 @@
 'use client'
 
 // The Add a frame card. Picking the Frame tool opens it in the edit panel, and closing it, or picking
-// another tool, puts the tool down. It shows the sizes as tiles three across, grouped by channel,
-// each with its outlined shape, name and pixels, then W × H and Add for a size of your own, checked
-// against the size limits as it is typed. A tile adds an empty frame to the shown page named after
-// the tile (a TikTok video tile makes "TikTok video", though its size is a Story and Reel's), and
-// Add one named after its size. A picked frame's Add size opens the same card, titled for that
-// frame, where they add a frame of the size holding linked copies of its layers, under its name.
-// Either is one undo step; the new frame is picked and shown, and the card closes.
+// another tool, puts the tool down. Custom W × H sits at the top, followed by compact single-line
+// size preset rows grouped by channel (mini aspect-ratio outline, name, and tabular dimensions).
+// A preset adds an empty frame named after it; Add adds one named after its size. A picked frame's
+// Add size opens the same card, adding a linked copy of its layers under its name.
 import { type CSSProperties, useEffect, useId, useRef, useState } from 'react'
 
 import type { Editor, Tool } from '@dazbee/editor'
@@ -17,7 +14,6 @@ import { editState, setOpen, useEditState } from '@/components/editor/edit-store
 import { usePickedFrame } from '@/components/editor/editor-hooks.ts'
 import { NumberInput, useNumberInput } from '@/components/editor/number-input.tsx'
 import { SizeText } from '@/components/editor/size-text.tsx'
-import { PANEL_HEADING } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { FOCUS_RING, TOUCH_FIELD, TOUCH_GAP } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
@@ -35,17 +31,17 @@ interface PickedFrame extends Size {
   name: string
 }
 
-/** The longest side of a tile's outlined shape, in pixels. */
-const TILE_SHAPE = 26
+/** The longest side of a row's proportional mini frame outline, in pixels. */
+const ROW_SHAPE = 15
 /**
- * A size of your own's field: its letter, then the number; its edge is the accent while it is typed
- * in, and the danger colour on a side past the limits.
+ * A custom size field: its letter, then the number; its edge is the accent while typed in,
+ * and the danger colour on a side past the limits.
  */
-const SIZE_FIELD = `flex h-9.5 ${TOUCH_FIELD} min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-[0.625rem] border border-line bg-bg px-2.5 data-typing:border-accent has-[[aria-invalid=true]]:border-danger`
+const SIZE_FIELD = `flex h-8 ${TOUCH_FIELD} min-w-0 flex-1 cursor-text items-center gap-1.5 overflow-hidden rounded-lg border border-line bg-bg px-2 data-typing:border-accent has-[[aria-invalid=true]]:border-danger`
 
-/** A size's outline, as long as a tile's shape on its long side and never thinner than a hairline box. */
+/** A size's outline, scaled to `ROW_SHAPE` on its long side and never thinner than a hairline box. */
 const shapeStyle = ({ width, height }: Size): CSSProperties => {
-  const k = TILE_SHAPE / Math.max(width, height)
+  const k = ROW_SHAPE / Math.max(width, height)
   return { width: Math.max(4, Math.round(width * k)), height: Math.max(3, Math.round(height * k)) }
 }
 
@@ -85,10 +81,9 @@ export function AddFramePanel({ editor }: { editor: Editor }) {
 }
 
 /**
- * The card: a note, the tiles by channel, then a size of your own, the words and fields 8 px in from
- * the title as the mock sets them. Opened by F on the stage, it leaves the focus there, so the tool
- * keys still work; from the dock's Frame button or a menu, it takes the focus as every edit panel
- * does.
+ * The card: compact custom W × H row at top, followed by single-line preset rows grouped by channel.
+ * Opened by F on the stage, it leaves focus there so tool keys still work; from the dock's Frame
+ * button or a menu, it takes focus as every edit panel does.
  */
 function SizesCard({ editor, picked }: { editor: Editor; picked: PickedFrame | null }) {
   const t = useMessages()
@@ -97,13 +92,13 @@ function SizesCard({ editor, picked }: { editor: Editor; picked: PickedFrame | n
     const at = document.activeElement
     return picked !== null || (at instanceof HTMLElement && at.dataset.opens === 'addFrame')
   })
-  // Add a frame is the only edit panel while it is open: as it opens, after its size of your own has
-  // read the frame they are in, the layers selected are let go, with their switcher tabs and small menu.
+  // Add a frame is the only edit panel while it is open: as it opens, after its custom size reads
+  // the frame they are on, the layers selected are let go, with their switcher tabs and small menu.
   const addingFrame = picked === null
   useEffect(() => {
     if (addingFrame && editor.selection().length > 0) editor.select([])
   }, [editor, addingFrame])
-  /** Adds a frame of the size: under the tile's name when a tile gives one, else its size's. */
+  /** Adds a frame of the size: under the preset's name when a preset gives one, else its size's. */
   const add = (size: Size, name?: string) => {
     const added = picked ? editor.addSize(picked.id, size) : editor.addFrame(size, name)
     if (added !== null) setOpen(null)
@@ -123,36 +118,33 @@ function SizesCard({ editor, picked }: { editor: Editor; picked: PickedFrame | n
       title={picked ? format(a.addSizeTitle, { name: picked.name }) : a.title}
       focus={focus}
     >
-      {!picked && (
-        <p data-testid="add-frame-note" className="text-caption leading-[1.4] text-muted">
-          {a.note}
-        </p>
-      )}
-      {SIZE_CHANNELS.map((channel) => (
-        <section key={channel} aria-label={t.editor.sizes.channel[channel]} className="flex flex-col gap-2">
-          <h3 className={PANEL_HEADING}>{t.editor.sizes.channel[channel]}</h3>
-          <div className="grid grid-cols-3 gap-1.5" data-testid={`sizes-${channel}`}>
-            {SIZE_PRESETS.filter((preset) => preset.channel === channel).map((preset) => (
-              <SizeTile
-                key={preset.id}
-                size={preset}
-                name={t.editor.sizes.preset[preset.id]}
-                existing={existingSizes.has(`${preset.width}x${preset.height}`)}
-                onAdd={add}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
-      <div className="border-t border-line pt-3">
+      <div className="border-b border-line pb-2.5">
         <OwnSize start={picked ?? sizeYouAreOn(editor, design)} onAdd={add} />
+      </div>
+      <div className="flex flex-col gap-2.5">
+        {SIZE_CHANNELS.map((channel) => (
+          <section key={channel} aria-label={t.editor.sizes.channel[channel]} className="flex flex-col gap-0.5">
+            <h3 className="px-1.5 pb-0.5 text-micro font-medium text-subtle">{t.editor.sizes.channel[channel]}</h3>
+            <div className="flex flex-col gap-0.5" data-testid={`sizes-${channel}`}>
+              {SIZE_PRESETS.filter((preset) => preset.channel === channel).map((preset) => (
+                <SizeRow
+                  key={preset.id}
+                  size={preset}
+                  name={t.editor.sizes.preset[preset.id]}
+                  existing={existingSizes.has(`${preset.width}x${preset.height}`)}
+                  onAdd={add}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </PanelFrame>
   )
 }
 
-/** One size to add: its outlined shape, its name and its pixels. Sizes already on the page are faded. */
-function SizeTile({
+/** One compact preset row: proportional mini frame outline, single-line name, and tabular dimensions. */
+function SizeRow({
   size,
   name,
   existing,
@@ -170,27 +162,27 @@ function SizeTile({
       data-existing={existing ? '' : undefined}
       onClick={() => onAdd({ width: size.width, height: size.height }, name)}
       className={cn(
-        'group flex min-h-21 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-line bg-bg px-1.5 py-2 text-center text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover active:bg-pressed',
+        'group flex h-8 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 text-start text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
+        TOUCH_FIELD,
         existing && 'opacity-45 hover:opacity-80',
         FOCUS_RING,
       )}
     >
-      <span aria-hidden className="grid h-7 place-items-center">
+      <span aria-hidden className="grid size-4.5 shrink-0 place-items-center">
         <span
           style={shapeStyle(size)}
-          className="block rounded-[3px] border-[1.5px] border-muted transition-colors duration-[var(--chrome-fast)] group-hover:border-accent group-focus-visible:border-accent"
+          className="block rounded-[2px] border-[1.5px] border-subtle transition-colors duration-[var(--chrome-fast)] group-hover:border-accent group-focus-visible:border-accent"
         />
       </span>
-      <span className="max-w-full text-caption leading-[1.15] font-medium">{name}</span>
-      <SizeText size={size} className="font-mono text-micro leading-none text-muted tabular-nums" />
+      <span className="min-w-0 flex-1 truncate text-caption font-medium">{name}</span>
+      <SizeText size={size} short className="shrink-0 font-mono text-micro text-muted tabular-nums" />
     </button>
   )
 }
 
 /**
  * A size of your own: W × H and Add, starting at `start`. Past the limits, the side at fault has
- * the danger outline and a line under the fields names it and says why as it is typed, scrolled
- * into view, while a side within them stays plain; Add waits. Enter in a field adds as Add does.
+ * the danger outline and a line under the fields names it and says why as it is typed.
  */
 function OwnSize({ start, onAdd }: { start: Size; onAdd: (size: Size) => void }) {
   const t = useMessages()
@@ -202,8 +194,6 @@ function OwnSize({ start, onAdd }: { start: Size; onAdd: (size: Size) => void })
   const issueId = useId()
   const issueLines = useRef<HTMLDivElement>(null)
   const said = issues.map(({ side, issue }) => `${side} ${issue}`).join()
-  // The lines saying why come into view as they show, past the body's padding and its faded edge:
-  // the sheet may end at the fields.
   useEffect(() => {
     if (said) issueLines.current?.scrollIntoView({ block: 'nearest' })
   }, [said])
@@ -223,21 +213,20 @@ function OwnSize({ start, onAdd }: { start: Size; onAdd: (size: Size) => void })
     <form
       aria-label={a.ownSize}
       data-testid="own-size"
-      className="flex flex-col gap-2"
+      className="flex flex-col gap-1.5"
       onSubmit={(e) => {
         e.preventDefault()
         if (typed && typed.issues.length === 0) onAdd({ width: typed.width, height: typed.height })
       }}
     >
-      <h3 className={PANEL_HEADING}>{a.ownSize}</h3>
-      <div className={cn('flex items-center gap-2', TOUCH_GAP)}>
+      <div className={cn('flex items-center gap-1.5', TOUCH_GAP)}>
         {field('width', width, setWidth)}
         {field('height', height, setHeight)}
         <button
           type="submit"
           disabled={!typed || issues.length > 0}
           className={cn(
-            'h-9.5 shrink-0 cursor-pointer rounded-full bg-accent-solid px-4 text-small font-semibold text-on-accent transition-colors duration-[var(--chrome-fast)] hover:bg-accent-solid-hover disabled:cursor-not-allowed disabled:opacity-45',
+            'h-8 shrink-0 cursor-pointer rounded-lg bg-accent-solid px-3 text-caption font-semibold text-on-accent transition-colors duration-[var(--chrome-fast)] hover:bg-accent-solid-hover active:scale-95 disabled:cursor-not-allowed disabled:opacity-45',
             TOUCH_FIELD,
             FOCUS_RING,
           )}

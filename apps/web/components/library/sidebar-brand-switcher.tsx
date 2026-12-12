@@ -65,11 +65,11 @@ export function SidebarBrandSwitcher({
       type="button"
       aria-label={`${name}. ${label}`}
       data-testid={showBrands ? 'brand-switcher' : 'workspace-switcher'}
-      className="studio-ghost mt-1.5 mb-2.5 flex h-13 w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-xl ps-2 pe-2.5 text-start"
+      className="studio-ghost mt-4 mb-5 flex h-14 border border-line bg-raised w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-row ps-2 pe-2.5 text-start"
     >
       <Avatar name={name} shape="square" size="md" colours={colours} />
       <span className="flex min-w-0 flex-1 flex-col leading-[1.25]">
-        <span className="truncate text-[0.9375rem] font-semibold text-text">{name}</span>
+        <span className="truncate text-body font-semibold text-text">{name}</span>
         {!activeBrand && <span className="truncate text-label text-muted">{t.library.sidebar.workspace}</span>}
       </span>
       <CaretDownIcon
@@ -89,9 +89,9 @@ export function SidebarBrandSwitcher({
       label={label}
       testId={showBrands ? 'brand-menu' : 'workspace-menu'}
       place={
-        folded ? { side: 'right', align: 'start', sideOffset: 8 } : { side: 'bottom', align: 'start', sideOffset: 2 }
+        folded ? { side: 'right', align: 'start', sideOffset: 8 } : { side: 'bottom', align: 'start', sideOffset: 6 }
       }
-      className="w-75 p-1.5"
+      className="w-82 p-2"
       trigger={trigger}
     >
       {showWorkspaces && (

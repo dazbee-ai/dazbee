@@ -25,7 +25,7 @@ export function PendingDazbeeInvites({ invites }: { invites: DazbeeInvite[] }) {
   return (
     <div data-testid="pilot-pending" className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="pilot-pending-title" className="text-[1.0625rem] font-semibold">
+        <h2 id="pilot-pending-title" className="text-lead font-semibold">
           {t.pending.title}
         </h2>
         <span className="font-mono text-caption text-muted">{invites.length}</span>
@@ -54,7 +54,7 @@ export function JoinedPeople({ people }: { people: InvitedPerson[] }) {
   return (
     <div data-testid="pilot-joined" className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="pilot-joined-title" className="text-[1.0625rem] font-semibold">
+        <h2 id="pilot-joined-title" className="text-lead font-semibold">
           {t.joined.title}
         </h2>
         <span className="font-mono text-caption text-muted">{people.length}</span>

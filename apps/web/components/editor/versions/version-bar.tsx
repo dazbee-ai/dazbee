@@ -189,7 +189,7 @@ function VersionBar({
     >
       <div className="flex max-w-full items-center gap-2 rounded-full border border-line bg-card py-1.5 ps-4 pe-1.5 text-text">
         <ClockIcon size={15} aria-hidden className="shrink-0 text-muted" />
-        <span className="min-w-0 truncate text-[0.8125rem] font-medium text-text">
+        <span className="min-w-0 truncate text-small font-medium text-text">
           {viewingWords(locale, version, words)}
         </span>
         <span aria-hidden className="w-1 shrink-0" />

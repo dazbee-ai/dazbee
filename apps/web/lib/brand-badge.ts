@@ -13,7 +13,11 @@ export const BRAND_BADGES = [
 
 /** The tile colours for the brand whose id is `id`: picked by the id, so a brand keeps its colours. */
 export function brandBadge(id: string): (typeof BRAND_BADGES)[number] {
+  return BRAND_BADGES[brandBadgeIndex(id)] ?? BRAND_BADGES[0]
+}
+
+export function brandBadgeIndex(id: string) {
   let hash = 0
   for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) >>> 0
-  return BRAND_BADGES[hash % BRAND_BADGES.length] ?? BRAND_BADGES[0]
+  return hash % BRAND_BADGES.length
 }

@@ -35,6 +35,13 @@ function harness(choice: PngChoice | null, copy: PngCopy | 'tooBig' | null) {
         log.push(`run ${design.meta.designId} ${JSON.stringify(request)} ${bytes === BYTES}`)
         return { name: 'Copy.png', type: 'image/png', bytes: new Uint8Array([1, 2, 3]) }
       },
+      supportedVideoFormats: async () => ({
+        mp4: 'avc1.42001f',
+        webm: 'vp09.00.10.08',
+        gif: true,
+        aac: true,
+        opus: true,
+      }),
     },
     pngCopy: {
       chosen: () => {

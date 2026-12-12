@@ -64,7 +64,7 @@ export default async function ConnectAgentPage({ searchParams }: { searchParams:
 function Page({ children }: { children: ReactNode }) {
   return (
     <main className="studio-hero-bg relative grid min-h-dvh place-items-center px-6 py-16 text-text">
-      <div className="absolute start-10 top-9 flex items-center gap-2.5 text-[1.125rem] font-bold tracking-[-0.02em]">
+      <div className="absolute start-10 top-9 flex items-center gap-2.5 text-lead font-bold tracking-[-0.02em]">
         <DazbeeMark size={18} />
         <span>{WORDMARK}</span>
       </div>

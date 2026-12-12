@@ -13,7 +13,9 @@ import { format } from '@/lib/i18n/index.ts'
 
 import type { FrameSectionProps } from './types.ts'
 
-/** The frame's Background section: single clean fill row, or stacked fills list when 2+ fills exist. */
+const WHITE_FILL: Paint = { type: 'solid', color: '#FFFFFFFF' }
+
+/** The frame's Background section: transparent checker state when empty, single clean fill row with clear, or stacked fills list when 2+ fills exist. */
 export function BackgroundSection({ editor, design, frameId, workspaceId, brandId }: FrameSectionProps) {
   const t = useMessages()
   const p = t.editor.props
@@ -25,10 +27,11 @@ export function BackgroundSection({ editor, design, frameId, workspaceId, brandI
     if (now) editor.session.run('frame.update', { frameId, fills: to(now.fills) })
   }
   const bound = fills[boundFillIndex(fills)]
-  const paint = (hex: string) => writeFills((now) => changeFill(now, boundFillIndex(now), paintColour(hex), NEW_FILL))
+  const paint = (hex: string) => writeFills((now) => changeFill(now, boundFillIndex(now), paintColour(hex), WHITE_FILL))
   const pickFill = (to: (now: Paint) => Paint) =>
-    writeFills((now) => changeFill(now, showingFillIndex(now), to, NEW_FILL))
-  const top = fills[showingFillIndex(fills)] ?? NEW_FILL
+    writeFills((now) => changeFill(now, showingFillIndex(now), to, WHITE_FILL))
+  const top = fills.length > 0 ? (fills[showingFillIndex(fills)] ?? NEW_FILL) : null
+  const pickerPaint = top ?? WHITE_FILL
   return (
     <PanelPart
       id="frame-fills"
@@ -36,9 +39,7 @@ export function BackgroundSection({ editor, design, frameId, workspaceId, brandI
       action={
         <AddButton
           label={f.addFill}
-          onClick={() =>
-            writeFills((now) => [...now, now.length === 0 ? { type: 'solid', color: '#FFFFFFFF' } : FILL_ON_TOP])
-          }
+          onClick={() => writeFills((now) => [...now, now.length === 0 ? WHITE_FILL : FILL_ON_TOP])}
         />
       }
     >
@@ -50,9 +51,19 @@ export function BackgroundSection({ editor, design, frameId, workspaceId, brandI
         b={b}
         current={bound?.type === 'solid' ? bound.color : undefined}
         activePaint={top}
+        emptyLabel={f.transparent}
+        onClear={fills.length === 1 ? () => writeFills(() => []) : undefined}
+        clearLabel={f.clearFill}
         paint={paint}
         picker={
-          <PaintEditor paint={top} workspaceId={workspaceId} brandId={brandId} editor={editor} p={p} onSet={pickFill} />
+          <PaintEditor
+            paint={pickerPaint}
+            workspaceId={workspaceId}
+            brandId={brandId}
+            editor={editor}
+            p={p}
+            onSet={pickFill}
+          />
         }
       />
       {fills.length > 1 && (

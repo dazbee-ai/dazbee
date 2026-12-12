@@ -1,7 +1,7 @@
 // What the editor's core is opened with and what it is once open, the members the open editor
 // shares with it, and the events it tells of. The core runs without a browser: every point one of
 // its members takes or gives is a stage point.
-import type { CanvasKit } from '@dazbee/canvaskit'
+import type { CanvasKit, Image } from '@dazbee/canvaskit'
 import type {
   Axis,
   BoxLayout,
@@ -34,6 +34,7 @@ import type {
 } from '@dazbee/schema'
 import type { Skipped } from '@dazbee/svg'
 
+import type { EditorPlayback } from './animation/playback.ts'
 import type { Camera, Insets, Viewport } from './canvas/camera.ts'
 import type { Frame } from './canvas/frames.ts'
 import type { Paint } from './canvas/redraw.ts'
@@ -185,6 +186,8 @@ export interface CoreStart {
   sampler?: FrameSampler
   /** Whether the stage may show the hidden layers (`setHiddenShown`): unless told not to, as a version viewed is. */
   hiddenShowable?: boolean
+  /** Optional live decoded video frames supplier (Phase B video fills). */
+  videoFrames?: () => ReadonlyMap<string, Image> | undefined
 }
 
 /**
@@ -836,6 +839,8 @@ export interface EditorBase {
    * URL, or null.
    */
   layerThumbnail(id: string, size?: number, outlined?: boolean): string | null
+  /** Timeline & animation playback engine (ephemeral tab state: playhead, sequential Play All, hover previews). */
+  playback: EditorPlayback
 }
 
 /**

@@ -103,7 +103,7 @@ export function DesignMasonry({
                     className="absolute inset-0 grid place-items-center"
                     style={{ background: tileOf(design.id) }}
                   >
-                    <span className="font-display text-3xl font-bold text-bg">
+                    <span className="font-display text-title font-bold text-bg">
                       {design.name.trim().charAt(0).toUpperCase()}
                     </span>
                   </span>

@@ -124,7 +124,7 @@ export function ShareMenu({
               type="button"
               data-testid="view-only-pill"
               className={cn(
-                'inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-surface px-4 text-[0.8125rem] font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
+                'inline-flex h-10 cursor-pointer items-center gap-2 rounded-full bg-surface px-4 text-ctl-sm font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
                 FOCUS_RING,
               )}
             >
@@ -135,18 +135,20 @@ export function ShareMenu({
             <Button
               ref={button}
               variant="outline"
+              size="rail"
+              aria-label={t.editor.share.open}
               data-testid="share-open"
-              className={cn('h-10 ps-3.5 pe-4.5 text-[0.8125rem]', open === 'menu' && 'bg-hover')}
+              className={cn(open === 'menu' && 'bg-hover')}
             >
               <ShareFatIcon
                 size={18}
                 aria-hidden
                 className={cn('rtl:-scale-x-100', open === 'menu' && 'text-accent-text')}
               />
-              <span>{t.editor.share.open}</span>
             </Button>
           )
         }
+        {...(viewOnly ? {} : { tooltip: t.editor.share.open })}
         open={open === 'menu'}
         onOpenChange={(to) => {
           // Share closes a form that shows, as it closes its menu.
@@ -189,7 +191,7 @@ export function ShareMenu({
           setAsked(null)
           setOpen((was) => (was === 'export' ? null : 'export'))
         }}
-        className="h-10 ps-3.5 pe-4.5 text-[0.8125rem]"
+        className="h-10 ps-3.5 pe-4 text-ctl-sm"
       >
         <DownloadSimpleIcon size={18} aria-hidden />
         <span>{t.editor.exports.open}</span>

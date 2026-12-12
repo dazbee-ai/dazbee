@@ -61,7 +61,7 @@ import { useEditSheet } from './sheet-heights.ts'
 
 /** The edit panel's card: crisp Studio side surface on desktop, frosted glass sheet on a tablet. */
 const CARD =
-  'pop-in absolute z-20 flex flex-col overflow-hidden border border-side-edge bg-side shadow-panel outline-none max-lg:surface-frost'
+  'pop-in absolute z-20 flex flex-col overflow-hidden border border-side-edge bg-side outline-none max-lg:shadow-panel max-lg:surface-frost'
 /**
  * The panel docked at the stage's end side, as mocks/06-editor draws it: the stage's full height, its edge towards the
  * stage, and Snapshot, Share and Export at its top, in the room it keeps above what it holds (`--panel-top`).
@@ -332,6 +332,7 @@ export function SelectionPanel<Id extends string>({
   layout,
   named,
   header,
+  srTitle,
   tabEnd,
   banner,
   section,
@@ -342,6 +343,8 @@ export function SelectionPanel<Id extends string>({
   named:
     { 'data-selection': string } | { 'data-frame': string } | { 'data-section': string } | { 'data-connector': string }
   header?: ReactNode
+  /** Screen-reader heading when the panel starts straight at tabs or sections without a visible header strip. */
+  srTitle?: string
   /** Trailing controls rendered on the right end of the underline tab bar (e.g. Lock/Unlock). */
   tabEnd?: ReactNode
   /** Optional subtle notice strip rendered below the header and underline tabs (e.g. locked layer). */
@@ -404,10 +407,17 @@ export function SelectionPanel<Id extends string>({
       className={cn(CARD, sheet.className ?? SIDE_CARD)}
     >
       {sheet.on && <SheetHandle full={sheet.full} handle={sheet.handle} />}
-      <div className="shrink-0 border-b border-line">
-        {header}
-        {switcher && <Switcher switcherTabs={switcherTabs} shown={shown} onPick={pickSwitcherTab} end={tabEnd} />}
-      </div>
+      {srTitle && (
+        <h2 id={PANEL_HEADER_ID} className="sr-only">
+          {srTitle}
+        </h2>
+      )}
+      {(header || switcher) && (
+        <div className="shrink-0 border-b border-line">
+          {header}
+          {switcher && <Switcher switcherTabs={switcherTabs} shown={shown} onPick={pickSwitcherTab} end={tabEnd} />}
+        </div>
+      )}
       {banner}
       <div
         ref={bodyRef}

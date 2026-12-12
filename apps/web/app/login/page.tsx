@@ -26,7 +26,7 @@ export async function generateMetadata() {
 
 /** A line under Sign in: the news, or why sign-in did not work, in a grey bordered line. */
 const NOTICE =
-  'flex max-w-90 items-center gap-2 rounded-xl border border-line-strong px-3.5 py-2.5 text-[0.8125rem] text-text'
+  'flex max-w-90 items-center gap-2 rounded-xl border border-line-strong px-3.5 py-2.5 text-small text-text'
 
 // Sign-in has the form on the start half and the city with the ad on its screens on the end half. Below 48rem the
 // form shows alone.
@@ -64,19 +64,16 @@ export default async function LoginPage({
         <form action={start} className="flex w-full max-w-115 flex-col gap-5.5">
           <div className="flex items-center gap-2.5">
             <DazbeeMark className="h-6.75 w-6.5" />
-            <span className="text-[1.375rem] font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
+            <span className="font-display text-heading font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
           </div>
-          <h1
-            className="text-[3rem] leading-[1.05] font-medium tracking-[-0.035em] text-balance"
-            style={{ fontStretch: '96%' }}
-          >
+          <h1 className="font-display text-display leading-[1.08] font-semibold tracking-[-0.035em] text-balance">
             {t.signIn.headline}
             <br />
             {aiBefore}
             <span className="text-accent-text">{t.signIn.headlineAi}</span>
             {aiAfter}
           </h1>
-          <p className="text-[1rem] leading-normal text-muted">{t.signIn.lead}</p>
+          <p className="text-lead leading-normal text-muted">{t.signIn.lead}</p>
           {typeof query.invitation_token === 'string' && (
             <input type="hidden" name="invitation_token" value={query.invitation_token} />
           )}

@@ -20,7 +20,10 @@ export const TEXT_SIZES = [
   'ctl-xs',
 ] as const
 
-const merge = extendTailwindMerge({ extend: { theme: { text: [...TEXT_SIZES] } } })
+/** The named radii from tokens.css (`rounded-row`, `rounded-card`), so merging lets later radii override them. */
+const RADII = ['row', 'card'] as const
+
+const merge = extendTailwindMerge({ extend: { theme: { text: [...TEXT_SIZES], radius: [...RADII] } } })
 
 /** Joins class names, letting later Tailwind classes win over earlier ones. */
 export const cn = (...classes: ClassValue[]) => merge(clsx(classes))

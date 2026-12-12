@@ -9,7 +9,7 @@ import { openTestStore } from '../test-store.ts'
 const story = { id: 'p2-story', name: 'Story and Reel', width: 1080, height: 1920 }
 
 describe('page.add', () => {
-  it('adds a page after the last one, holding one empty white frame of the size given, in one undo step', () => {
+  it('adds a page after the last one, holding one empty transparent frame of the size given, in one undo step', () => {
     const store = openTestStore()
     const tab = openTestSession(store)
 
@@ -25,7 +25,7 @@ describe('page.add', () => {
       height: 1920,
       x: 0,
       y: 0,
-      fills: [{ type: 'solid', color: '#FFFFFFFF' }],
+      fills: [],
       order: 'a0',
     })
     expect(childrenOf(design, 'p2-story')).toEqual([])
@@ -72,7 +72,14 @@ describe('page.add', () => {
 })
 
 describe('page.addMany', () => {
-  const cover = { name: 'Cover', width: 400, height: 300, x: -50, y: 20, fills: [] }
+  const cover = {
+    name: 'Cover',
+    width: 400,
+    height: 300,
+    x: -50,
+    y: 20,
+    fills: [{ type: 'solid' as const, color: '#FFFFFFFF' }],
+  }
   const back = { name: 'Back', width: 1080, height: 1080, x: 500, y: 20 }
   const frames = [cover, back]
 
@@ -96,8 +103,8 @@ describe('page.addMany', () => {
     )
     expect(framesOf(design, added[0]?.id ?? '').map(([, f]) => [f.name, f.x, f.y, f.width, f.height, f.fills])).toEqual(
       [
-        ['Cover', -50, 20, 400, 300, []],
-        ['Back', 500, 20, 1080, 1080, [{ type: 'solid', color: '#FFFFFFFF' }]],
+        ['Cover', -50, 20, 400, 300, [{ type: 'solid', color: '#FFFFFFFF' }]],
+        ['Back', 500, 20, 1080, 1080, []],
       ],
     )
     tab.undo()

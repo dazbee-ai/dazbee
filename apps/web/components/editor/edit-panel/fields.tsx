@@ -148,7 +148,7 @@ export function CollapsibleGroup({
         <span className="truncate">{label}</span>
         <span className="flex shrink-0 items-center gap-1.5">
           {!open && activeCount > 0 && (
-            <span className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-accent-soft px-1 font-mono text-[0.625rem] font-medium text-accent-text tabular-nums">
+            <span className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-accent-soft px-1 font-mono text-micro font-medium text-accent-text tabular-nums">
               {activeCount}
             </span>
           )}

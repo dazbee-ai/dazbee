@@ -80,14 +80,13 @@ export function OpeningHeaderActions() {
   const t = useMessages()
   return (
     <div aria-hidden data-testid="opening-actions" className="pointer-events-none flex items-center gap-1.5 opacity-50">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-bg text-text">
+      <span className="grid size-10 shrink-0 place-items-center rounded-row border border-line-strong bg-card text-text">
         <CameraIcon size={17} />
       </span>
-      <Button variant="outline" tabIndex={-1} className="h-10 ps-3.5 pe-4.5 text-[0.8125rem]">
+      <Button variant="outline" size="rail" tabIndex={-1}>
         <ShareFatIcon size={18} className="rtl:-scale-x-100" />
-        <span>{t.editor.share.open}</span>
       </Button>
-      <Button variant="primary" tabIndex={-1} className="h-10 ps-3.5 pe-4.5 text-[0.8125rem]">
+      <Button variant="primary" tabIndex={-1} className="h-10 ps-3.5 pe-4 text-ctl-sm">
         <DownloadSimpleIcon size={18} />
         <span>{t.editor.exports.open}</span>
       </Button>

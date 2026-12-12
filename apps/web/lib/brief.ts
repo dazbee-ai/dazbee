@@ -1,21 +1,8 @@
-// The brand home's brief: the sizes it offers, the brief its form sends, the name of the design it opens, what it
-// says of a round that didn't start, and the blank design a size starts.
-import {
-  type AiJobRefusal,
-  blankDesign,
-  type DesignInput,
-  isAiSize,
-  SIZE_LIMITS,
-  SIZE_PRESETS,
-  type SizePreset,
-} from '@dazbee/schema'
+// The brand home's brief: the sizes it offers, the brief its form sends, the name of the design it
+// opens, and what it says of a round that didn't start.
+import { type AiJobRefusal, isAiSize, SIZE_LIMITS } from '@dazbee/schema'
 
 import type { Messages } from '@/lib/i18n/index.ts'
-
-/** The sizes offered on the brief, the everyday ones; the editor adds any other. */
-export const BRIEF_SIZES = ['feed-square', 'feed-portrait', 'story', 'link-image'] as const
-
-export type BriefSize = (typeof BRIEF_SIZES)[number]
 
 /**
  * The 8 sizes a Home round can make (all within the AI's 1:3 to 3:1), each with the size of its slot
@@ -68,20 +55,6 @@ export function refusalKey(refusal: AiJobRefusal | null): string {
 
 /** The longest name a brief gives its design, its first line cut short with "…". */
 const NAME_LENGTH = 60
-
-/**
- * A blank design in the sizes a brief picked: one page holding an empty, white frame per size, in
- * the presets' order, each placed by the frame rule so they stand in a row. With no size it knows,
- * one frame of the first brief size.
- */
-export function briefDesign(name: string, sizeIds: string[], sizeName: (id: SizePreset['id']) => string): DesignInput {
-  const picked = SIZE_PRESETS.filter((p) => sizeIds.includes(p.id))
-  const presets = picked.length > 0 ? picked : SIZE_PRESETS.filter((p) => p.id === BRIEF_SIZES[0])
-  return blankDesign(
-    { designId: 'replaced-by-the-api', name },
-    presets.map((preset) => ({ name: sizeName(preset.id), width: preset.width, height: preset.height })),
-  )
-}
 
 /** The name of a brief's design: its first line, cut to 60 characters with "…"; empty for no words. */
 export function designName(words: string): string {

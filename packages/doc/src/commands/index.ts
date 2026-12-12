@@ -1,4 +1,12 @@
 // Every command, by the name a session runs it with.
+import {
+  nodeCopyMotionToLinked,
+  nodeDeleteClip,
+  nodeReorderClips,
+  nodeSetMotion,
+  nodeSetTrim,
+  nodeUpsertClip,
+} from './animation.ts'
 import { designPlace, nodeDuplicate, nodeMove, nodeReorder } from './arrange.ts'
 import { nodeAutoLayout } from './auto-layout.ts'
 import { designSwapColours } from './colours.ts'
@@ -31,6 +39,13 @@ import {
 } from './sections.ts'
 import { nodeStyle } from './style.ts'
 import { textEdit, textFit, textReplace } from './text.ts'
+import {
+  frameApplyChoreography,
+  frameCopyTimelineToLinked,
+  frameDeleteAudioClip,
+  frameSetTimeline,
+  frameUpsertAudioClip,
+} from './timeline.ts'
 
 export const COMMANDS = {
   'node.create': nodeCreate,
@@ -86,5 +101,16 @@ export const COMMANDS = {
   'frame.setSection': frameSetSection,
   'connector.add': connectorAdd,
   'connector.delete': connectorDelete,
+  'frame.setTimeline': frameSetTimeline,
+  'node.setMotion': nodeSetMotion,
+  'node.upsertClip': nodeUpsertClip,
+  'node.deleteClip': nodeDeleteClip,
+  'node.reorderClips': nodeReorderClips,
+  'node.setTrim': nodeSetTrim,
+  'node.copyMotionToLinked': nodeCopyMotionToLinked,
+  'frame.copyTimelineToLinked': frameCopyTimelineToLinked,
+  'frame.applyChoreography': frameApplyChoreography,
+  'frame.upsertAudioClip': frameUpsertAudioClip,
+  'frame.deleteAudioClip': frameDeleteAudioClip,
 } as const
 export type CommandName = keyof typeof COMMANDS

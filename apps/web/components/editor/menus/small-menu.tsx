@@ -13,6 +13,8 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 
 import { type Editor, type ShortcutAction, viewAction } from '@dazbee/editor'
+import { isActiveAt } from '@dazbee/renderer'
+import { frameIdOf, resolveFrameTimeline } from '@dazbee/schema'
 
 import { arrowAlong, useRovingTab } from '@/components/editor/arrow-keys.ts'
 import { CHROME, flyoutReach, menuStartInset, shownBox } from '@/components/editor/chrome.ts'
@@ -20,6 +22,7 @@ import { useTarget } from '@/components/editor/edit-panel/target.ts'
 import { editState, isPanel, setOpen, useEditState } from '@/components/editor/edit-store.ts'
 import { useSelection } from '@/components/editor/editor-hooks.ts'
 import { BAR_BUTTON, BAR_TOGGLE } from '@/components/editor/styles.ts'
+import { usePlayback } from '@/components/editor/timeline/use-playback.ts'
 import { useViewOnly } from '@/components/editor/view-only.tsx'
 import { useWheelThrough } from '@/components/editor/wheel-through.ts'
 import {
@@ -93,10 +96,11 @@ function obstacles(stage: HTMLElement): Box[] {
 function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean): Place | null {
   const [place, setPlace] = useState<Place | null>(null)
   const { open, islandsBottom, fullSheet } = useEditState()
+  const playback = usePlayback(editor)
   const sheetTop = useSheetTop()
   const popup = open !== null && open !== 'more' && !isPanel(open)
   useEffect(() => {
-    if (!menu) {
+    if (!menu || playback.isLive) {
       setPlace(null)
       return
     }
@@ -104,8 +108,21 @@ function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean)
     const update = () => {
       const rect = editor.selectionRect()
       const stage = menu.offsetParent as HTMLElement | null
+      // Hide when the selected layers are all outside their active timeline span at current t.
+      const selIds = editor.selection()
+      const design = editor.design()
+      const t = editor.playback.time()
+      const allOffSpan =
+        selIds.length > 0 &&
+        selIds.every((id) => {
+          const node = design.nodes[id]
+          const fid = frameIdOf(design, id)
+          if (!node || !fid) return false
+          const dur = resolveFrameTimeline(design.frames[fid]?.timeline).duration
+          return !isActiveAt(node.props.motion, t, dur)
+        })
       // The edit panel's full sheet covers the selection, so the menu keeps away with it.
-      if (!rect || editor.busy() || !stage || popup || rightClick || fullSheet) return setPlace(null)
+      if (!rect || editor.busy() || !stage || popup || rightClick || fullSheet || allOffSpan) return setPlace(null)
       const room = { width: stage.clientWidth, height: stage.clientHeight }
       if (rect.x + rect.width < 0 || rect.x > room.width || rect.y + rect.height < 0 || rect.y > room.height)
         return setPlace(null)
@@ -145,7 +162,7 @@ function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean)
       window.removeEventListener('pointerup', later)
       window.removeEventListener('keyup', later)
     }
-  }, [editor, menu, popup, rightClick, islandsBottom, sheetTop, open, fullSheet])
+  }, [editor, menu, popup, rightClick, islandsBottom, sheetTop, open, fullSheet, playback.isLive])
   return place
 }
 

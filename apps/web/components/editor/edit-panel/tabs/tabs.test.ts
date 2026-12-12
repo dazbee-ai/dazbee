@@ -31,6 +31,7 @@ const FACTS: Facts = {
   texts: true,
   anyText: true,
   shapesOrBoxes: false,
+  videos: false,
   locked: [],
 }
 const text = (over: Partial<Selected> = {}): Selected => ({
@@ -93,7 +94,9 @@ const KEY_MAP: Record<Control, string> = {
   effects: 'design › effects',
   background: 'design › background',
   'frame-position': 'design › frame-position',
-  'frame-more': 'header',
+  'frame-motion': 'design › frame-motion',
+  video: 'design › video',
+  animate: 'animate › animate',
 }
 
 function homesOf<Id extends string>(layout: PanelLayout<Id>) {
@@ -138,6 +141,12 @@ describe('panelOf', () => {
     expect(sectionIdsOf(shapes('star', {}, true), 'design')).toContain('combine-shapes')
     expect(sectionIdsOf(shapes(null, { booleans: true }), 'design')).toContain('combine')
     expect(sectionIdsOf(of('shape', { ownShape: 'rect', eachCorner: true, masks: true }), 'design')[0]).toBe('mask')
+    expect(sectionIdsOf(of('shape', { ownShape: 'rect', eachCorner: true, videos: true }), 'design')).toEqual([
+      'video',
+      'appearance',
+      'outline',
+      'effects',
+    ])
   })
 
   it('shows lock state in header and strips all action-only controls in view-only mode', () => {
@@ -178,7 +187,7 @@ describe('panelOf', () => {
     ]
     for (const selected of cases) {
       const layout = panelOf(selected)
-      expect(layout.switcherTabs.map((t) => t.id)).toEqual(['design', 'layout'])
+      expect(layout.switcherTabs.map((t) => t.id)).toEqual(['design', 'layout', 'animate'])
       expect(showsSwitcher(layout)).toBe(true)
       for (const [control, places] of homesOf(layout)) expect(places).toEqual([KEY_MAP[control]])
     }
@@ -188,7 +197,7 @@ describe('panelOf', () => {
 describe('framePanelOf, headedSections & colourPickedIn', () => {
   it('gives frames a compact switcher-free panel, heads all sections except quick-align, and routes Shift+I only to editable coloured selections', () => {
     const layout = framePanelOf({ viewOnly: false })
-    expect(layout.header).toEqual(['frame-more'])
+    expect(layout.header).toEqual([])
     expect(showsSwitcher(layout)).toBe(false)
     expect(layout.switcherTabs).toEqual([
       {
@@ -196,6 +205,7 @@ describe('framePanelOf, headedSections & colourPickedIn', () => {
         sections: [
           { id: 'frame-position', controls: ['frame-position'] },
           { id: 'background', controls: ['background'] },
+          { id: 'frame-motion', controls: ['frame-motion'] },
         ],
       },
     ])

@@ -2,10 +2,19 @@
 // (ADR-0014): Copy to other frames ▸ Style, Text and Layer, and lock, hide and delete in all frames.
 // Each finds the copies by link id on the selection's page and is one undo step. What each would do
 // for a selection, or why it has nothing to do, is `linkedMenu`, which the menus grey their items by.
-import { copiesOf, descendants, framesWithout, linkedFrames, type Session } from '@dazbee/doc'
+import {
+  compactMotion,
+  copiesOf,
+  descendants,
+  framesWithout,
+  linkedFrames,
+  scaleMotion,
+  type Session,
+} from '@dazbee/doc'
 import {
   type Design,
   frameIdOf,
+  hasLayerMotion,
   type Layer,
   type LayerStyle,
   type LayerType,
@@ -32,6 +41,7 @@ export const LINKED_ACTIONS = [
   'pasteStyle',
   'styleToLinked',
   'textToLinked',
+  'motionToLinked',
   'layerToLinked',
   'lockLinked',
   'hideLinked',
@@ -74,6 +84,8 @@ export interface LinkedMenu {
   style: 'ready' | 'noCopies' | 'copiesHaveStyle' | 'copiesLocked'
   /** Copy to other frames ▸ Text, for text layers only. */
   text: 'ready' | 'hidden' | 'noCopies' | 'copiesHaveText' | 'copiesLocked'
+  /** Copy to other frames ▸ Animation: copies active span, motion clips, and scaled motion path. */
+  motion: 'ready' | 'noCopies' | 'copiesHaveMotion' | 'copiesLocked'
   /** Copy to other frames ▸ Layer: no frame is linked, or every linked frame has a copy. */
   layer: 'ready' | 'noFrames' | 'everyFrame'
   /** Lock in all frames, or Unlock once the layers and every copy are locked. */
@@ -163,6 +175,9 @@ export function editorLinkedCopies({
         break
       case 'textToLinked':
         done = state.text === 'ready' && textToLinked(ids)
+        break
+      case 'motionToLinked':
+        done = state.motion === 'ready' && motionToLinked(ids)
         break
       case 'layerToLinked':
         done = state.layer === 'ready' && layerToLinked(ids)
@@ -254,6 +269,10 @@ export function editorLinkedCopies({
       })
   }
 
+  function motionToLinked(ids: string[]) {
+    return runQuietly(() => session.run('node.copyMotionToLinked', { ids }))
+  }
+
   function layerToLinked(ids: string[]) {
     return runQuietly(() =>
       session.gesture(() => {
@@ -297,6 +316,7 @@ export function linkedMenu(design: Design, ids: readonly string[], copied: Layer
     pasteStyle: copied ? pasteReadiness(design, live, copied) : 'nothingCopied',
     style: copiesReadiness(styleWork(design, copiesFor(design, live), styleFrom(design))),
     text: live.every((id) => design.nodes[id]?.type === 'text') ? textReadiness(design, live) : 'hidden',
+    motion: motionReadiness(design, live),
     layer: frames === 0 ? 'noFrames' : live.some((id) => framesWithout(design, id).length > 0) ? 'ready' : 'everyFrame',
     lock: targets.every((id) => LOCK_FLAGS.every((flag) => design.nodes[id]?.lock?.[flag])) ? 'unlock' : 'lock',
     hide: targets.every((id) => design.nodes[id]?.props.visible === false) ? 'show' : 'hide',
@@ -409,6 +429,36 @@ function copiesReadiness(work: [string[], string[]] | null): LinkedMenu['style']
   const [free, locked] = work
   if (free.length > 0) return 'ready'
   return locked.length > 0 ? 'copiesLocked' : 'copiesHaveStyle'
+}
+
+/** Copy to other frames ▸ Animation: ready when some unlocked copy differs from the scaled source motion. */
+function motionReadiness(design: Design, ids: readonly string[]): LinkedMenu['motion'] {
+  let copies = 0
+  let locked = 0
+  for (const id of ids) {
+    const source = design.nodes[id]
+    if (!source) continue
+    const sourceFrame = design.frames[frameIdOf(design, id) ?? '']
+    for (const copy of copiesOf(design, id)) {
+      const node = design.nodes[copy]
+      if (!node) continue
+      copies++
+      const targetFrame = design.frames[frameIdOf(design, copy) ?? '']
+      const raw =
+        source.props.motion && sourceFrame && targetFrame
+          ? scaleMotion(source.props.motion, sourceFrame, targetFrame)
+          : source.props.motion
+      const compacted = raw ? compactMotion(raw) : undefined
+      const scaled = compacted && hasLayerMotion(compacted) ? compacted : undefined
+      const currentCompacted = node.props.motion ? compactMotion(node.props.motion) : undefined
+      const current = currentCompacted && hasLayerMotion(currentCompacted) ? currentCompacted : undefined
+      if (JSON.stringify(scaled ?? null) === JSON.stringify(current ?? null)) continue
+      if (!node.lock?.style) return 'ready'
+      locked++
+    }
+  }
+  if (copies === 0) return 'noCopies'
+  return locked > 0 ? 'copiesLocked' : 'copiesHaveMotion'
 }
 
 /** Copy to other frames ▸ Text for text layers: ready, or why not. */

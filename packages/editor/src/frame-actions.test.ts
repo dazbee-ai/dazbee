@@ -90,7 +90,7 @@ function harness(design: DesignInput = DESIGN) {
 
 describe('editorFrameActions', () => {
   describe('addFrame', () => {
-    it('adds an empty white frame of a size to the shown page, named from its size, past its rightmost frame, picks it and shows it, the select tool back, as one undo step', () => {
+    it('adds an empty transparent frame of a size to the shown page, named from its size, past its rightmost frame, picks it and shows it, the select tool back, as one undo step', () => {
       const { frameActions, session, selection, log } = harness()
       selection.select(['a'], 'sq')
       const layers = Object.keys(session.design().nodes).length
@@ -103,7 +103,7 @@ describe('editorFrameActions', () => {
         height: 250,
         x: 2680,
         y: 0,
-        fills: [{ type: 'solid', color: '#FFFFFFFF' }],
+        fills: [],
       })
       expect(Object.keys(session.design().nodes)).toHaveLength(layers)
       expect(selection.pickedFrame()).toBe(id)

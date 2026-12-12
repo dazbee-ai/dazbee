@@ -62,6 +62,10 @@ export function useShownFrame({
     if (to !== null) setChosen((now) => (now.id === to ? now : shownAt(frameIds, to)))
   }, [selectionKey, picked, picks, pageId])
 
-  const step = (by: 1 | -1) => setChosen(shownAt(frameIds, stepFrame(frameIds, shown.id, by)))
+  const step = (by: 1 | -1) => {
+    const next = stepFrame(frameIds, shown.id, by)
+    setChosen(shownAt(frameIds, next))
+    if (next) editor.playback.setActiveFrame(next)
+  }
   return { frameId: shown.id, step }
 }

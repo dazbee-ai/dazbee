@@ -12,6 +12,7 @@ import type { Rect } from '@dazbee/schema'
 
 import { byFrame } from '../across-frames.ts'
 import type { LiftedFrame } from '../ai/piece-rebuild.ts'
+import type { EditorPlayback } from '../animation/playback.ts'
 import type { EditorColourPick } from '../gestures/colour-pick.ts'
 import { loupeParts } from '../gestures/colour-pick-parts.ts'
 import type { EditorCropping } from '../gestures/crop/cropping.ts'
@@ -21,6 +22,7 @@ import { drawingParts } from '../gestures/drawing/drawing-parts.ts'
 import type { EditorGuideDrag } from '../gestures/guides/guide-drag.ts'
 import { guideParts } from '../gestures/guides/guide-parts.ts'
 import { drawnHandles, grabbedHandles, screenCorners } from '../gestures/hit-zones.ts'
+import type { EditorMotionPathDrag } from '../gestures/motion-path/motion-path-drag.ts'
 import type { EditorPen } from '../gestures/pen/pen.ts'
 import { pathParts } from '../gestures/pen/pen-parts.ts'
 import type { EditorPointer } from '../gestures/pointer.ts'
@@ -44,6 +46,7 @@ import { type Constrained, constraintParts } from './constraint-parts.ts'
 import { frameLabel } from './frame-labels.ts'
 import { type Frame, labelBox } from './frames.ts'
 import { measureParts } from './measure-parts.ts'
+import { motionPathParts } from './motion-path-parts.ts'
 import { presenceParts } from './presence-parts.ts'
 import { px, rulerParts } from './rulers.ts'
 import { safeZoneParts } from './safe-zone-parts.ts'
@@ -92,6 +95,8 @@ export interface OverlayDeps {
   pointer: Pick<EditorPointer, 'gesture' | 'measured' | 'pointerAt'>
   colourPick: Pick<EditorColourPick, 'shown'>
   guideDrag: Pick<EditorGuideDrag, 'shown' | 'rulerFrame'>
+  motionPathDrag?: Pick<EditorMotionPathDrag, 'shown'>
+  playback?: Pick<EditorPlayback, 'isLive' | 'isPlaying' | 'hoverPreview' | 'poseFor'>
   presence: Pick<EditorPresence, 'shown'>
   /** The AI frames that wait for their picture now, which show a sheen; none in a tab with no AI routes. */
   aiWaiting: () => readonly string[]
@@ -145,12 +150,25 @@ export function editorOverlay({
   pointer,
   colourPick,
   guideDrag,
+  motionPathDrag,
+  playback,
   presence,
   aiWaiting,
   aiEditable,
   aiLifting,
 }: OverlayDeps): EditorOverlay {
   const { frameOf } = view
+  const hideSelectionChrome = () => Boolean(playback?.isLive() || playback?.hoverPreview())
+  const isSelectedOffSpan = () => {
+    const cur = playback && selection.current()
+    return Boolean(
+      cur?.length &&
+      cur.every(({ frameId, id }) => {
+        const f = frameOf(frameId)
+        return f && playback?.poseFor(f.id, scenes.shownScene(f))?.get(id)?.visible === false
+      }),
+    )
+  }
 
   /** A design-pixel box in a frame, as CSS on the overlay. */
   function placeBox(el: HTMLElement, frame: Frame, box: Rect) {
@@ -173,6 +191,7 @@ export function editorOverlay({
   }
 
   function selectionRect(): Rect | null {
+    if (hideSelectionChrome() || isSelectedOffSpan()) return null
     const outer = boxes.selectionBox()
     if (!outer) return null
     const { frame, drawn } = outer
@@ -191,7 +210,7 @@ export function editorOverlay({
     }
   }
 
-  function labelRect(frameId: string) {
+  const labelRect = (frameId: string) => {
     const frame = frameOf(frameId)
     return frame ? labelBox(frame, view.camera()) : null
   }
@@ -468,12 +487,7 @@ export function editorOverlay({
       stage: view.viewport(),
     })
     for (const frame of view.inView()) {
-      const label = frameLabel(frame, {
-        selection,
-        typing,
-        camera: view.camera(),
-        editable: aiEditable(),
-      })
+      const label = frameLabel(frame, { selection, typing, camera: view.camera(), editable: aiEditable() })
       if (label) parts.push(label)
     }
     const safeZones = view.safeZones()
@@ -481,7 +495,8 @@ export function editorOverlay({
     const lifted = aiLifting()
     parts.push(...sheenParts(view.inView(), placeBox, new Set(aiWaiting()), new Set(lifted.map((l) => l.frameId))))
     parts.push(...liftParts(view.inView(), placeBox, lifted, performance.now()))
-    const picked = view.inView().find((frame) => frame.id === selection.pickedFrame())
+    const hideChrome = hideSelectionChrome()
+    const picked = hideChrome ? undefined : view.inView().find((frame) => frame.id === selection.pickedFrame())
     if (picked) {
       const box = { x: 0, y: 0, width: picked.width, height: picked.height, rotation: 0 }
       const el = outline('frame-picked', picked, box)
@@ -504,13 +519,13 @@ export function editorOverlay({
     }
     const guideGesture = gesture?.kind === 'guide' ? gesture : null
     parts.push(...guideParts(guideDrag.shown(guideGesture), view.camera()))
-    parts.push(...hiddenParts())
-    const entered = selection.entered()
+    if (!hideChrome) parts.push(...hiddenParts())
+    const entered = hideChrome ? null : selection.entered()
     const enteredFrame = entered && frameOf(firstFrameOf(selection.current()))
     const enteredBox = enteredFrame && entered && boxes.drawnBoxOf(enteredFrame, entered, view.design())
     if (enteredFrame && enteredBox) parts.push(outline('entered', enteredFrame, enteredBox))
     // The layer under the pointer, else the one lit from outside the stage.
-    const hovered = selection.hovered() ?? selection.litLayer()
+    const hovered = hideChrome ? null : (selection.hovered() ?? selection.litLayer())
     // While Alt measures, the measured box is outlined in its place.
     const measured = measureParts(pointer.measured(), view.camera(), outline)
     const hover =
@@ -536,15 +551,17 @@ export function editorOverlay({
       view.viewport().width,
     )
     parts.push(...others.outlines)
-    const selected = selection.pathEditing() || selection.cropping() ? null : selectionParts()
+    const offSpan = isSelectedOffSpan()
+    const selected = hideChrome || offSpan || selection.pathEditing() || selection.cropping() ? null : selectionParts()
     parts.push(
-      ...linkedParts(),
+      ...(hideChrome || offSpan ? [] : linkedParts()),
       ...measured.lines,
       ...(selected?.parts ?? []),
       ...(selected ? constraintLines() : []),
       ...measured.pills,
       ...(selected?.radius.pills ?? []),
       ...pathParts(pen.shown(), view.camera()),
+      ...motionPathParts(hideChrome || offSpan ? null : (motionPathDrag?.shown() ?? null), view.camera()),
       ...cropParts(cropping.shown(), outline),
       ...flowParts(autoLayoutDrag.shown(gesture?.kind === 'reorder' ? gesture : null), outline),
       ...flowParts(
@@ -559,18 +576,10 @@ export function editorOverlay({
     if (view.rulers()) {
       const origin = guideDrag.rulerFrame(guideGesture)
       const outer = boxes.selectionBox()
-      if (origin)
-        parts.push(
-          ...rulerParts(
-            view.camera(),
-            view.viewport(),
-            origin,
-            outer && outer.frame.id === origin.id ? boundsOf([outer.drawn]) : null,
-          ),
-        )
+      const selBounds = outer && outer.frame.id === origin?.id ? boundsOf([outer.drawn]) : null
+      if (origin) parts.push(...rulerParts(view.camera(), view.viewport(), origin, selBounds))
     }
-    parts.push(...textParts(typing.shown(), placeBox))
-    parts.push(...others.cursors)
+    parts.push(...textParts(typing.shown(), placeBox), ...others.cursors)
     parts.push(...loupeParts(colourPick.shown(), view.camera().zoom, clearOfChrome()))
     overlay.replaceChildren(...parts)
     if (selected?.size) placeSizeLabel(selected.size.el, selected.size.span)
@@ -580,9 +589,5 @@ export function editorOverlay({
     if (at) selected?.radius.place(at, sizeBox, clearOfChrome())
   }
 
-  return {
-    draw: drawOverlay,
-    selectionRect,
-    labelRect,
-  }
+  return { draw: drawOverlay, selectionRect, labelRect }
 }

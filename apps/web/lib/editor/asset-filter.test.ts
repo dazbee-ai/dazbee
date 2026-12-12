@@ -1,28 +1,43 @@
 import { describe, expect, it } from 'vitest'
 
-import { filterAssets, isCutoutAsset, isLogoAsset, libraryShows, splitColumns } from './asset-filter.ts'
+import { filterAssets, isCutoutAsset, libraryShows, splitColumns } from './asset-filter.ts'
 
 describe('asset-filter', () => {
-  it('splits user vs AI assets, classifies logos/cutouts, filters/sorts categories, and balances masonry columns', () => {
+  it('splits user vs AI assets, filters/sorts true media-type categories, and balances masonry columns', () => {
     const photo = { id: 'p1', name: 'Pour over', tags: ['coffee'], contentType: 'image/jpeg' as const }
     const cutout = { id: 'c1', name: 'Bean cutout', tags: ['cutout'], contentType: 'image/png' as const }
     const vector = { id: 'v1', name: 'Icon mark', tags: [], contentType: 'image/svg+xml' as const }
-    const logo = { id: 'l1', name: 'Primary mark', tags: [], contentType: 'image/png' as const }
+    const video = {
+      id: 'vid1',
+      name: 'Intro clip',
+      tags: [],
+      contentType: 'video/mp4' as const,
+      mediaKind: 'video' as const,
+    }
+    const audio = {
+      id: 'aud1',
+      name: 'Jingle',
+      tags: [],
+      contentType: 'audio/mpeg' as const,
+      mediaKind: 'audio' as const,
+    }
     const ai = { id: 'a1', name: 'Generated', tags: ['ai'], contentType: 'image/png' as const }
-    const all = [photo, cutout, vector, logo, ai]
+    const filedAi = { id: 'a2', name: 'Saved take', tags: ['ai'], contentType: 'image/png' as const, folderId: 'f1' }
+    const all = [photo, cutout, vector, video, audio, ai, filedAi]
 
-    expect(libraryShows([logo, ai], false)).toEqual([logo])
-    expect(libraryShows([logo, ai], true)).toEqual([ai])
-    expect([isLogoAsset(logo, 'l1'), isLogoAsset(photo, 'l1')]).toEqual([true, false])
+    expect(libraryShows([photo, ai, filedAi], false)).toEqual([photo, filedAi])
+    expect(libraryShows([photo, ai, filedAi], true)).toEqual([ai, filedAi])
+    expect(libraryShows([photo, ai], 'all')).toEqual([photo, ai])
     expect([isCutoutAsset(cutout), isCutoutAsset(vector), isCutoutAsset(photo)]).toEqual([true, true, false])
 
-    const ids = (opts: Parameters<typeof filterAssets>[1]) =>
-      filterAssets(all, { logoAssetId: 'l1', ...opts }).map((a) => a.id)
-    expect(ids({ category: 'all' })).toEqual(['p1', 'c1', 'v1', 'l1'])
-    expect(ids({ category: 'photos' })).toEqual(['p1'])
-    expect(ids({ category: 'cutouts' })).toEqual(['c1', 'v1'])
-    expect(ids({ category: 'logos' })).toEqual(['l1'])
-    expect(ids({ category: 'all', sort: 'name' })).toEqual(['c1', 'v1', 'p1', 'l1'])
+    const ids = (opts: Parameters<typeof filterAssets>[1]) => filterAssets(all, opts).map((a) => a.id)
+    expect(ids({ category: 'all' })).toEqual(['p1', 'c1', 'v1', 'vid1', 'aud1', 'a2'])
+    expect(ids({ category: 'images' })).toEqual(['p1', 'c1', 'a2'])
+    expect(ids({ category: 'vectors' })).toEqual(['v1'])
+    expect(ids({ category: 'videos' })).toEqual(['vid1'])
+    expect(ids({ category: 'audio' })).toEqual(['aud1'])
+    expect(ids({ category: 'all', madeWithAi: true })).toEqual(['a1', 'a2'])
+    expect(ids({ category: 'all', sort: 'name' })).toEqual(['c1', 'v1', 'vid1', 'aud1', 'p1', 'a2'])
 
     const [left, right] = splitColumns(
       [

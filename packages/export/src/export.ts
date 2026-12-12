@@ -2,7 +2,17 @@
 // (ADR-0005), at the request's scale, and PDF and SVG on Skia's PDF and SVG canvases, by the render
 // seam, so the browser's export worker and Node make the same bytes from the same design.
 import type { CanvasKit } from '@dazbee/canvaskit'
-import { renderEncoded, renderPixels, renderVector, type ResourceBytes, type ResourceCache } from '@dazbee/renderer'
+import {
+  type EvaluationMode,
+  renderEncoded,
+  renderEncodedAt,
+  renderFrameAt,
+  renderPixels,
+  renderVector,
+  renderVectorAt,
+  type ResourceBytes,
+  type ResourceCache,
+} from '@dazbee/renderer'
 import {
   type Design,
   EXPORT_NAME_TOKENS,
@@ -11,6 +21,7 @@ import {
   ExportRequest,
   type ExportType,
   type Frame,
+  isAnimatedExport,
   isRasterExport,
   numberedFrameNames,
   type NumberedName,
@@ -34,6 +45,9 @@ const MIME: Record<ExportType | 'zip', string> = {
   webp: 'image/webp',
   pdf: 'application/pdf',
   svg: 'image/svg+xml',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  gif: 'image/gif',
   zip: 'application/zip',
 }
 
@@ -62,7 +76,10 @@ export function exportDesign(
   const request = ExportRequest.parse(input)
   const missing = request.frameIds.find((frameId) => !Object.hasOwn(design.frames, frameId))
   if (missing !== undefined) throw new Error(`no frame "${missing}"`)
-  const { type, scale, quality } = request
+  const { type, scale, quality, at, atMode } = request
+  if (isAnimatedExport(type)) {
+    throw new Error(`use exportAnimatedDesign() for animated format "${type}"`)
+  }
   const raster = isRasterExport(type)
   if (raster) {
     const tooBig = request.frameIds.filter((frameId) => !exportFits(design.frames[frameId] as Frame, scale))
@@ -75,18 +92,20 @@ export function exportDesign(
   const taken = new Set<string>()
   // Each page's frames' numbered names, worked out once per page.
   const numbered = new Map<string, Map<string, NumberedName>>()
+  const snapshot = at !== undefined ? { timeSec: at, mode: (atMode ?? 'live') as EvaluationMode } : undefined
   const files = request.frameIds.map((frameId, i) => {
     const frame = design.frames[frameId] as Frame
     const page = design.pages[frame.pageId] as Page
     let names = numbered.get(frame.pageId)
     if (!names) numbered.set(frame.pageId, (names = numberedFrameNames(design, frame.pageId)))
+    const staticType = type as 'png' | 'jpg' | 'webp' | 'pdf' | 'svg'
     const image = {
-      png: () => exportPng(ck, design, frameId, bytes, cache, scale),
-      jpg: () => exportJpg(ck, design, frameId, bytes, quality, cache, scale),
-      webp: () => exportWebp(ck, design, frameId, bytes, quality, cache, scale),
-      pdf: () => exportPdf(ck, design, frameId, bytes, cache),
-      svg: () => exportSvg(ck, design, frameId, bytes, cache),
-    }[type]()
+      png: () => exportPng(ck, design, frameId, bytes, cache, scale, snapshot),
+      jpg: () => exportJpg(ck, design, frameId, bytes, quality, cache, scale, snapshot),
+      webp: () => exportWebp(ck, design, frameId, bytes, quality, cache, scale, snapshot),
+      pdf: () => exportPdf(ck, design, frameId, bytes, cache, snapshot),
+      svg: () => exportSvg(ck, design, frameId, bytes, cache, snapshot),
+    }[staticType]()
     const base = fileName(request.name, {
       design: design.meta.name,
       page: page.name,
@@ -107,6 +126,12 @@ export function exportDesign(
   }
 }
 
+/** Optional timestamp and evaluation mode for static snapshot exports from animated frames. */
+export interface SnapshotTime {
+  timeSec: number
+  mode?: EvaluationMode
+}
+
 /** One frame as a PNG, `scale` times its size, transparency kept. */
 export function exportPng(
   ck: CanvasKit,
@@ -115,7 +140,18 @@ export function exportPng(
   bytes: ResourceBytes,
   cache?: ResourceCache,
   scale = 1,
+  snapshot?: SnapshotTime,
 ): Uint8Array {
+  if (snapshot) {
+    return renderEncodedAt(
+      ck,
+      design,
+      frameId,
+      bytes,
+      { format: 'png', scale, timeSec: snapshot.timeSec, mode: snapshot.mode ?? 'live' },
+      cache,
+    )
+  }
   return renderEncoded(ck, design, frameId, bytes, { format: 'png', scale }, cache)
 }
 
@@ -131,7 +167,18 @@ export function exportWebp(
   quality: number,
   cache?: ResourceCache,
   scale = 1,
+  snapshot?: SnapshotTime,
 ): Uint8Array {
+  if (snapshot) {
+    return renderEncodedAt(
+      ck,
+      design,
+      frameId,
+      bytes,
+      { format: 'webp', quality, scale, timeSec: snapshot.timeSec, mode: snapshot.mode ?? 'live' },
+      cache,
+    )
+  }
   return renderEncoded(ck, design, frameId, bytes, { format: 'webp', quality, scale }, cache)
 }
 
@@ -147,8 +194,11 @@ export function exportJpg(
   quality: number,
   cache?: ResourceCache,
   scale = 1,
+  snapshot?: SnapshotTime,
 ): Uint8Array {
-  const { width, height, pixels } = renderPixels(ck, design, frameId, bytes, cache, scale)
+  const { width, height, pixels } = snapshot
+    ? renderFrameAt(ck, design, frameId, snapshot.timeSec, snapshot.mode ?? 'live', bytes, cache, scale)
+    : renderPixels(ck, design, frameId, bytes, cache, scale)
   const opaque = new Uint8Array(pixels.length)
   for (let i = 0; i < pixels.length; i += 4) {
     const a = pixels[i + 3] ?? 255
@@ -187,7 +237,20 @@ export function exportPdf(
   frameId: string,
   bytes: ResourceBytes,
   cache?: ResourceCache,
+  snapshot?: SnapshotTime,
 ): Uint8Array {
+  if (snapshot) {
+    return renderVectorAt(
+      ck,
+      design,
+      frameId,
+      bytes,
+      'pdf',
+      { timeSec: snapshot.timeSec, mode: snapshot.mode ?? 'live' },
+      cache,
+      { title: design.meta.name },
+    )
+  }
   return renderVector(ck, design, frameId, bytes, 'pdf', cache, { title: design.meta.name })
 }
 
@@ -198,7 +261,19 @@ export function exportSvg(
   frameId: string,
   bytes: ResourceBytes,
   cache?: ResourceCache,
+  snapshot?: SnapshotTime,
 ): Uint8Array {
+  if (snapshot) {
+    return renderVectorAt(
+      ck,
+      design,
+      frameId,
+      bytes,
+      'svg',
+      { timeSec: snapshot.timeSec, mode: snapshot.mode ?? 'live' },
+      cache,
+    )
+  }
   return renderVector(ck, design, frameId, bytes, 'svg', cache)
 }
 

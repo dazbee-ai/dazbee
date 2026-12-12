@@ -221,7 +221,7 @@ describe('blankDesign', () => {
       },
       nodes: {},
     })
-    expect(NEW_FRAME_FILLS).toEqual([{ type: 'solid', color: '#FFFFFFFF' }])
+    expect(NEW_FRAME_FILLS).toEqual([])
     expect(parseDesign(design).success).toBe(true)
   })
 })

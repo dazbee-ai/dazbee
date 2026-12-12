@@ -58,8 +58,12 @@ export async function addAssetFromUrl(
   brandId: string,
   input: AddAssetFromUrl,
 ): Promise<AssetSummary> {
-  const owner: AssetOwner = { projectId: input.projectId, designId: input.designId, boardId: input.boardId }
-  await assertAssetOwner(db, workspaceId, brandId, owner)
+  const owner = await assertAssetOwner(db, workspaceId, brandId, {
+    projectId: input.projectId,
+    designId: input.designId,
+    boardId: input.boardId,
+    folderId: input.folderId,
+  })
   return addingFromOutside(async () => {
     const file = await safeFetch(input.url, { maxBytes: MAX_UPLOAD_BYTES, timeoutMs: FROM_URL_TIMEOUT_MS }, outside)
     return recordFetched(db, storage, workspaceId, brandId, file, {

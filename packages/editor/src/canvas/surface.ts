@@ -5,6 +5,7 @@ import type { Canvas, CanvasKit, Color, GrDirectContext, Surface, Vertices } fro
 import type { Point, Rect } from '@dazbee/schema'
 
 import type { Camera } from './camera.ts'
+import { checkerPainter } from './checkerboard.ts'
 import { type ConnectorMesh, connectorMeshes } from './connector-mesh.ts'
 import type { ConnectorCurve } from './connectors.ts'
 import type { FramePicture } from './frames.ts'
@@ -78,9 +79,17 @@ const OUTLINE_COLOUR = '#c4b9cd'
 /** The stage's accent, which a lit outline is drawn in, as CSS names it, and the colour while CSS gives none. */
 const ACCENT = '--stage-accent'
 const ACCENT_FALLBACK = '#2f5be0'
-/** Each frame's edge: a 1 px line round it in the theme's hairline colour, as CSS names it, so a white frame shows on a white stage. */
-const FRAME_EDGE = '--line'
-const FRAME_EDGE_FALLBACK = '#e4e7e5'
+/** Each frame's edge: a 1 px line round it in the theme's border colour so transparent and light frames read crisply. */
+const FRAME_EDGE = '--line-strong'
+const FRAME_EDGE_LIGHT = '#c3c8c5'
+const FRAME_EDGE_DARK = '#3a403c'
+/** Theme-aware transparency checkerboard backing colours, matching `tokens.css`. */
+const CHECKER_A = '--checker-a'
+const CHECKER_B = '--checker-b'
+const CHECKER_A_LIGHT = '#eef1ef'
+const CHECKER_B_LIGHT = '#ffffff'
+const CHECKER_A_DARK = '#1c201e'
+const CHECKER_B_DARK = '#242826'
 /**
  * A connector at rest: a quiet 1.25 px line in the theme's soft grey, as CSS names it (the colour
  * while CSS gives none), and its arrowhead, with no dot. Picked: a 2 px line in the accent with a
@@ -102,8 +111,7 @@ export function editorSurface({ ck, canvas, view, draw }: SurfaceDeps): EditorSu
   /** The animation frame the next redraw waits for, or 0 with none asked for. */
   let pending = 0
 
-  const backing = new ck.Paint()
-  backing.setColor(ck.WHITE)
+  const checker = checkerPainter(ck)
   /** The frames' edge, filled round each frame before it is drawn over it. */
   const edge = new ck.Paint()
   const faint = new ck.Paint()
@@ -126,6 +134,15 @@ export function editorSurface({ ck, canvas, view, draw }: SurfaceDeps): EditorSu
   let built: BuiltConnectors | null = null
   const resized = new ResizeObserver(() => resize())
   resized.observe(canvas)
+  const root = canvas.ownerDocument?.documentElement
+  let themeWatch: MutationObserver | null = null
+  if (root && typeof MutationObserver !== 'undefined') {
+    themeWatch = new MutationObserver(() => {
+      colours.clear()
+      view.redraw()
+    })
+    themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+  }
 
   // Pointer: screen points are CSS pixels from the canvas's corner.
   function onStage(client: Point): Point {
@@ -161,18 +178,24 @@ export function editorSurface({ ck, canvas, view, draw }: SurfaceDeps): EditorSu
     }
     // The connectors go on next, so the frames drawn after cover them.
     paintConnectors(c, connectors)
-    // Each frame's edge, a pixel past it all round, which the frame drawn after covers but for the edge.
-    if (pictures.length > 0) edge.setColor(themeColour(FRAME_EDGE, FRAME_EDGE_FALLBACK))
-    for (const { frame } of pictures) {
-      const x = frame.x * camera.zoom + camera.x
-      const y = frame.y * camera.zoom + camera.y
-      c.drawRect(ck.XYWHRect(x - 1, y - 1, frame.width * camera.zoom + 2, frame.height * camera.zoom + 2), edge)
+    // Each frame's 1 px hairline edge and zoom-invariant transparency checkerboard backing, in stage CSS pixels.
+    if (pictures.length > 0) {
+      const dark = canvas.ownerDocument?.documentElement.dataset.theme !== 'light'
+      edge.setColor(themeColour(FRAME_EDGE, dark ? FRAME_EDGE_DARK : FRAME_EDGE_LIGHT))
+      const checkerA = themeColour(CHECKER_A, dark ? CHECKER_A_DARK : CHECKER_A_LIGHT)
+      const checkerB = themeColour(CHECKER_B, dark ? CHECKER_B_DARK : CHECKER_B_LIGHT)
+      for (const { frame } of pictures) {
+        const x = frame.x * camera.zoom + camera.x
+        const y = frame.y * camera.zoom + camera.y
+        const w = frame.width * camera.zoom
+        const h = frame.height * camera.zoom
+        c.drawRect(ck.XYWHRect(x - 1, y - 1, w + 2, h + 2), edge)
+        checker.draw(c, x, y, w, h, checkerA, checkerB)
+      }
     }
     c.translate(camera.x, camera.y)
     c.scale(camera.zoom, camera.zoom)
     for (const { frame, picture } of pictures) {
-      const box = ck.XYWHRect(frame.x, frame.y, frame.width, frame.height)
-      c.drawRect(box, backing)
       c.save()
       c.translate(frame.x, frame.y)
       c.drawPicture(picture)
@@ -323,13 +346,14 @@ export function editorSurface({ ck, canvas, view, draw }: SurfaceDeps): EditorSu
     stopRedraws()
     cancelAnimationFrame(pending)
     surface?.delete()
+    themeWatch?.disconnect()
     resized.disconnect()
     cornerColours.delete()
     edge.delete()
     filled.delete()
     outline.delete()
     faint.delete()
-    backing.delete()
+    checker.delete()
     gl.delete()
   }
 

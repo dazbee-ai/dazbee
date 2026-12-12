@@ -3,6 +3,7 @@
 import {
   type Constraints,
   LayerLimits,
+  type LayerMotion,
   type LetterSpacing,
   type Rect,
   smallestLetters,
@@ -12,6 +13,7 @@ import {
 import { LEFT_TOP } from '../constraints.ts'
 import { round } from '../geometry.ts'
 import { scaled, scaledTile, scaledTiles } from '../text-scale.ts'
+import { scaleMotion } from './motion-scale.ts'
 
 export interface Size {
   width: number
@@ -117,8 +119,13 @@ export function fitted<P extends Readonly<Record<string, unknown>>>(
   const centre = { x: c.x * sx + (d.x - c.x) * s, y: c.y * sy + (d.y - c.y) * s }
   const width = box.width * s
   const height = box.height * s
+  const motion =
+    'motion' in props && props.motion !== undefined
+      ? { motion: scaleMotion(props.motion as LayerMotion, fit.from, fit.to) }
+      : {}
   return {
     ...scaledSizes(props, s),
+    ...motion,
     x: round(centre.x - width / 2),
     y: round(centre.y - height / 2),
     width: round(width),

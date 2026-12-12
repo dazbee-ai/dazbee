@@ -9,15 +9,15 @@ import { cn } from '@/lib/cn.ts'
  * a textarea of several lines.
  */
 export const fieldStyles = cva(
-  'w-full min-w-0 border border-line text-text outline-none placeholder:text-muted ' +
+  'w-full min-w-0 border border-field-line text-text outline-none placeholder:text-muted ' +
     'transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] ' +
     'focus-visible:border-accent aria-invalid:border-danger disabled:opacity-50',
   {
     variants: {
       size: {
-        lg: 'h-11 rounded-xl bg-prompt-bg px-3.5 text-[0.9375rem]',
-        sm: 'h-8 rounded-[10px] bg-bg px-2.5 font-mono text-ctl-xs',
-        area: 'resize-none rounded-xl bg-prompt-bg px-3.5 py-3 text-body leading-normal',
+        lg: 'h-11 rounded-row bg-prompt-bg px-3.5 text-ctl',
+        sm: 'h-8 rounded-row bg-bg px-2.5 font-mono text-ctl-xs',
+        area: 'resize-none rounded-row bg-prompt-bg px-3.5 py-3 text-body leading-normal',
       },
     },
     defaultVariants: { size: 'lg' },

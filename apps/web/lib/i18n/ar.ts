@@ -345,6 +345,7 @@ export const ar: Messages = {
     tabs: {
       label: 'أقسام الإعدادات',
       you: 'أنت',
+      preferences: 'التفضيلات',
       workspace: 'مساحة العمل',
       members: 'الأعضاء',
       usage: 'الاستخدام والفوترة',

@@ -1,11 +1,8 @@
-// Settings' You tab: identity card, Look and language card, Your workspaces card with Leave,
-// dashed Delete account card opening its confirmation modal, and third-party notices link.
+// Settings' You section: identity card, Your workspaces card with Leave, and dashed Delete account card.
 import Link from 'next/link'
 
 import type { AccountDeletion, Me } from '@dazbee/schema'
 
-import { LocaleSwitch } from '@/components/library/locale-switch.tsx'
-import { ThemeSwitch } from '@/components/library/theme-switch.tsx'
 import { workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { format, type Messages } from '@/lib/i18n/index.ts'
@@ -47,22 +44,6 @@ export function YouPanel({
         <div className="min-w-0 flex-1 leading-snug">
           <p className="truncate text-ctl font-medium text-text">{displayName}</p>
           {name && <p className="truncate text-small text-muted">{email}</p>}
-        </div>
-      </section>
-
-      <section aria-labelledby="look-language-title" className="rounded-[1.25rem] border border-line bg-card p-5">
-        <h2 id="look-language-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
-          {s.lookAndLanguage}
-        </h2>
-        <div className="mt-1 flex flex-col divide-y divide-line">
-          <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-            <span className="text-body text-text">{t.language.label}</span>
-            <LocaleSwitch />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5">
-            <span className="text-body text-text">{t.theme.label}</span>
-            <ThemeSwitch />
-          </div>
         </div>
       </section>
 
@@ -127,10 +108,6 @@ export function YouPanel({
         deletion={deletion}
         elsewhere={workspaces.some((workspace) => !deletion.deletes.some((deleted) => deleted.id === workspace.id))}
       />
-
-      <Link href="/notices" className="self-start px-1 text-ctl-sm text-muted hover:text-text hover:underline">
-        {s.notices}
-      </Link>
     </div>
   )
 }

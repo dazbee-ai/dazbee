@@ -1,5 +1,6 @@
-// Studio Settings: 5-tab layout (You, Workspace, Members, Usage and billing, Notifications) backed
-// by real workspace, member, agent, allowance, and preference routes.
+// Studio Settings: single scrollable page with a sticky section nav on the left (You, Preferences,
+// Workspace, Members, Usage and billing, Notifications) backed by real workspace, member, agent,
+// allowance, and preference routes.
 import { headers } from 'next/headers'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
@@ -12,13 +13,14 @@ import { AloneInviteCard, InviteForm } from '@/components/settings/invite-form.t
 import { MembersPanel } from '@/components/settings/members-panel.tsx'
 import { NotificationsPanel } from '@/components/settings/notifications-panel.tsx'
 import { PendingInvites } from '@/components/settings/pending-invites.tsx'
+import { PreferencesPanel } from '@/components/settings/preferences-panel.tsx'
 import { RenameWorkspace } from '@/components/settings/rename-workspace.tsx'
+import { SettingsNav } from '@/components/settings/settings-nav.tsx'
 import { UsagePanel } from '@/components/settings/usage-panel.tsx'
 import { YouPanel } from '@/components/settings/you-panel.tsx'
 import { ArrowLeftIcon } from '@/components/ui/icons.tsx'
-import { PAGE_TITLE } from '@/components/ui/looks.ts'
+import { PAGE_TITLE, SECTION_TITLE } from '@/components/ui/looks.ts'
 import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
-import { cn } from '@/lib/cn.ts'
 import { brandWords } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
 import { initialsOf } from '@/lib/initials.ts'
@@ -32,8 +34,8 @@ import { canInvite, canRenameWorkspace } from '@/lib/settings-rights.ts'
 
 export const dynamic = 'force-dynamic'
 
-const TABS = ['you', 'workspace', 'members', 'usage', 'notifications'] as const
-type SettingsTab = (typeof TABS)[number]
+const SECTIONS = ['you', 'preferences', 'workspace', 'members', 'usage', 'notifications'] as const
+type SettingsSection = (typeof SECTIONS)[number]
 
 const EMPTY_USAGE: WorkspaceUsage = { percentUsed: 0, resetsAt: null }
 
@@ -45,7 +47,8 @@ export default async function SettingsPage({
   searchParams: Promise<{ saved?: string; brand?: string; tab?: string; from?: string }>
 }) {
   const [{ workspaceId }, { saved, brand, tab, from }] = await Promise.all([params, searchParams])
-  const activeTab: SettingsTab = TABS.find((t) => t === tab) ?? (saved === 'name' ? 'workspace' : 'you')
+  const initialSection: SettingsSection | undefined =
+    SECTIONS.find((section) => section === tab) ?? (saved === 'name' ? 'workspace' : undefined)
   const accessRead = getAccess(workspaceId)
   const [
     locale,
@@ -68,28 +71,16 @@ export default async function SettingsPage({
     listBrands(workspaceId),
     getMe(),
     accessRead,
-    activeTab === 'members' || activeTab === 'usage' ? listMembers(workspaceId) : Promise.resolve([]),
-    activeTab === 'members'
-      ? accessRead.then(({ role }) => (canInvite(role) ? listInvites(workspaceId) : null))
-      : Promise.resolve(null),
-    activeTab === 'you' ? getAccountDeletion() : Promise.resolve(null),
-    activeTab === 'workspace' ? listAgentAccesses(workspaceId) : Promise.resolve([]),
-    activeTab === 'usage' ? getWorkspaceUsage(workspaceId).catch(() => EMPTY_USAGE) : Promise.resolve(EMPTY_USAGE),
-    activeTab === 'notifications'
-      ? getNotificationPreferences().catch(() => DEFAULT_NOTIFICATION_PREFERENCES)
-      : Promise.resolve(DEFAULT_NOTIFICATION_PREFERENCES),
-    activeTab === 'workspace' ? headers() : Promise.resolve(null),
+    listMembers(workspaceId),
+    accessRead.then(({ role }) => (canInvite(role) ? listInvites(workspaceId) : null)),
+    getAccountDeletion(),
+    listAgentAccesses(workspaceId),
+    getWorkspaceUsage(workspaceId).catch(() => EMPTY_USAGE),
+    getNotificationPreferences().catch(() => DEFAULT_NOTIFICATION_PREFERENCES),
+    headers(),
   ])
   const here = workspacePath(workspaceId, 'settings')
   const safeFrom = from && from.startsWith('/w/') && !from.startsWith('//') && !from.startsWith(here) ? from : undefined
-
-  const tabHref = (next: SettingsTab) => {
-    const query = new URLSearchParams()
-    query.set('tab', next)
-    if (brand) query.set('brand', brand)
-    if (safeFrom) query.set('from', safeFrom)
-    return `${here}?${query.toString()}`
-  }
 
   async function rename(form: FormData) {
     'use server'
@@ -104,6 +95,7 @@ export default async function SettingsPage({
   const isAlone = members.length === 1 && invites !== null && invites.length === 0
   const soleMember = isAlone ? members[0] : undefined
   const soleName = soleMember ? soleMember.name || soleMember.email : me.name || me.email
+  const navItems = SECTIONS.map((id) => ({ id, label: t.settings.tabs[id] }))
 
   return (
     <LibraryFrame words={brandWords(t)} workspaceId={workspaceId} brandId={sidebarBrand}>
@@ -122,32 +114,13 @@ export default async function SettingsPage({
           </div>
 
           <div className="grid gap-8 md:grid-cols-[200px_minmax(0,1fr)] md:items-start">
-            <nav
-              aria-label={t.settings.tabs.label}
-              className="flex gap-1 overflow-x-auto md:flex-col md:gap-0.5 md:overflow-visible"
-            >
-              {TABS.map((id) => {
-                const current = activeTab === id
-                return (
-                  <Link
-                    key={id}
-                    href={tabHref(id)}
-                    scroll={false}
-                    aria-current={current ? 'page' : undefined}
-                    data-testid={`settings-tab-${id}`}
-                    className={cn(
-                      'flex h-10 shrink-0 items-center rounded-[0.75rem] px-3 text-body whitespace-nowrap transition-colors',
-                      current ? 'bg-accent-soft font-semibold text-accent-text' : 'studio-ghost font-medium text-muted',
-                    )}
-                  >
-                    {t.settings.tabs[id]}
-                  </Link>
-                )
-              })}
-            </nav>
+            <SettingsNav label={t.settings.tabs.label} items={navItems} initialSection={initialSection} />
 
-            <div className="flex min-w-0 max-w-[58rem] flex-col gap-4">
-              {activeTab === 'you' && deletion && (
+            <div className="flex min-w-0 max-w-[58rem] flex-col gap-10 pb-16">
+              <section id="settings-you" aria-labelledby="settings-heading-you" className="flex scroll-mt-10 flex-col gap-4">
+                <h2 id="settings-heading-you" className={SECTION_TITLE}>
+                  {t.settings.tabs.you}
+                </h2>
                 <YouPanel
                   t={t}
                   name={me.name}
@@ -156,20 +129,35 @@ export default async function SettingsPage({
                   currentId={workspaceId}
                   deletion={deletion}
                 />
-              )}
+              </section>
 
-              {activeTab === 'workspace' && (
+              <section
+                id="settings-preferences"
+                aria-labelledby="settings-heading-preferences"
+                className="flex scroll-mt-10 flex-col gap-4 border-t border-line pt-8"
+              >
+                <h2 id="settings-heading-preferences" className={SECTION_TITLE}>
+                  {t.settings.tabs.preferences}
+                </h2>
+                <PreferencesPanel t={t} />
+              </section>
+
+              <section
+                id="settings-workspace"
+                aria-labelledby="settings-heading-workspace"
+                className="flex scroll-mt-10 flex-col gap-4 border-t border-line pt-8"
+              >
+                <h2 id="settings-heading-workspace" className={SECTION_TITLE}>
+                  {t.settings.tabs.workspace}
+                </h2>
                 <div data-testid="workspace-panel" className="flex flex-col gap-4">
                   <section
                     aria-labelledby="workspace-name-title"
                     className="rounded-[1.25rem] border border-line bg-card p-5"
                   >
-                    <h2
-                      id="workspace-name-title"
-                      className="text-lead font-semibold tracking-[-0.015em] text-text"
-                    >
+                    <h3 id="workspace-name-title" className="text-lead font-semibold tracking-[-0.015em] text-text">
                       {t.settings.workspaceName}
-                    </h2>
+                    </h3>
                     {canRenameWorkspace(role) ? (
                       <RenameWorkspace name={workspace.name} saved={saved === 'name'} action={rename} />
                     ) : (
@@ -182,12 +170,19 @@ export default async function SettingsPage({
                     workspaceId={workspaceId}
                     accesses={accesses}
                     brands={brands}
-                    address={mcpAddress(requestHeaders ?? new Headers())}
+                    address={mcpAddress(requestHeaders)}
                   />
                 </div>
-              )}
+              </section>
 
-              {activeTab === 'members' && (
+              <section
+                id="settings-members"
+                aria-labelledby="settings-heading-members"
+                className="flex scroll-mt-10 flex-col gap-4 border-t border-line pt-8"
+              >
+                <h2 id="settings-heading-members" className={SECTION_TITLE}>
+                  {t.settings.tabs.members}
+                </h2>
                 <div data-testid="members-section" className="flex flex-col gap-4">
                   {isAlone && soleMember ? (
                     <>
@@ -203,9 +198,7 @@ export default async function SettingsPage({
                           <p className="truncate text-body font-medium text-text">
                             {soleName} <span className="font-normal text-muted">{t.settings.youSuffix}</span>
                           </p>
-                          {soleMember.name && (
-                            <p className="truncate text-small text-muted">{soleMember.email}</p>
-                          )}
+                          {soleMember.name && <p className="truncate text-small text-muted">{soleMember.email}</p>}
                         </div>
                         <span className="inline-flex h-8.5 shrink-0 items-center rounded-full border border-line px-3.5 text-small font-medium text-text">
                           {t.settings.roles[soleMember.role]}
@@ -238,9 +231,16 @@ export default async function SettingsPage({
                     </>
                   )}
                 </div>
-              )}
+              </section>
 
-              {activeTab === 'usage' && (
+              <section
+                id="settings-usage"
+                aria-labelledby="settings-heading-usage"
+                className="flex scroll-mt-10 flex-col gap-4 border-t border-line pt-8"
+              >
+                <h2 id="settings-heading-usage" className={SECTION_TITLE}>
+                  {t.settings.tabs.usage}
+                </h2>
                 <UsagePanel
                   t={t}
                   locale={locale}
@@ -250,9 +250,22 @@ export default async function SettingsPage({
                   memberCount={members.length}
                   brandCount={brands.length}
                 />
-              )}
+              </section>
 
-              {activeTab === 'notifications' && <NotificationsPanel initial={notifPrefs} />}
+              <section
+                id="settings-notifications"
+                aria-labelledby="settings-heading-notifications"
+                className="flex scroll-mt-10 flex-col gap-4 border-t border-line pt-8"
+              >
+                <h2 id="settings-heading-notifications" className={SECTION_TITLE}>
+                  {t.settings.tabs.notifications}
+                </h2>
+                <NotificationsPanel initial={notifPrefs} />
+              </section>
+
+              <Link href="/notices" className="self-start px-1 text-ctl-sm text-muted hover:text-text hover:underline">
+                {t.settings.notices}
+              </Link>
             </div>
           </div>
         </div>

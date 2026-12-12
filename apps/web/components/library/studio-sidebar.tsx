@@ -25,7 +25,6 @@ import { isNavCurrent, type NavTarget } from '@/lib/sidebar-nav.ts'
 
 import { AccountMenu } from './account-menu.tsx'
 import { SidebarBrandSwitcher } from './sidebar-brand-switcher.tsx'
-import { ThemeToggleButton } from './theme-switch.tsx'
 import { UsageMeter } from './usage-meter.tsx'
 
 export interface StudioSidebarProps {
@@ -220,7 +219,6 @@ export function StudioSidebar({
           ))}
           <div className="flex-1" />
           <UsageMeter percentUsed={percentUsed} href={usageHref} compact />
-          <ThemeToggleButton className="size-11 rounded-row" />
           <AccountMenu
             {...account}
             place={{ side: 'right', align: 'end', sideOffset: 8 }}
@@ -304,7 +302,6 @@ export function StudioSidebar({
                 </button>
               }
             />
-            <ThemeToggleButton className="size-11 rounded-row" />
           </div>
         </div>
       )}

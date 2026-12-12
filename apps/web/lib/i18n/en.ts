@@ -375,6 +375,7 @@ export const en = {
     tabs: {
       label: 'Settings sections',
       you: 'You',
+      preferences: 'Preferences',
       workspace: 'Workspace',
       members: 'Members',
       usage: 'Usage and billing',

@@ -119,9 +119,6 @@ export const ar: Messages = {
     sort: { label: 'ترتيب', latest: 'الأحدث أولًا', name: 'الاسم' },
     brandCount: { one: 'علامة واحدة', two: 'علامتان', few: '{n} علامات', many: '{n} علامة', other: '{n} علامة' },
     brandStats: '{designs} · {projects}',
-    brandNothingMade: 'لم يُصنع شيء بعد',
-    makeFirstAd: 'اصنع الإعلان الأول',
-    newBrandLine: 'من موقع أو اسم',
     designsEmpty: {
       title: 'لم يُصنع شيء بعد',
       line: 'تظهر التصاميم هنا حين تصنع واحدًا، أو حين تُجعل لقطة على لوحة قابلة للتعديل.',
@@ -243,8 +240,6 @@ export const ar: Messages = {
     workspaces: 'مساحات عملك',
     studio: {
       titleTemplate: 'ماذا نصنع لـ {brand}؟',
-      brandTag: 'العلامة',
-      promptEyebrow: '# {target} / الطلب',
       placeholder: 'صف ما تريد إنشاءه',
       createFromScratch: 'ابدأ من الصفر',
       saveTo: 'احفظ في',
@@ -269,8 +264,7 @@ export const ar: Messages = {
         print: 'مطبوعة',
         custom: 'مخصّص',
       },
-      sizeLabel: '{name} {dims}',
-      hugSize: '{w} × {h}، يحتضن المحتوى',
+      sizeLabel: '{name} \u2066{dims}\u2069',
       printMeta: 'A4',
       mode: {
         label: 'وضع التوليد',
@@ -2251,9 +2245,9 @@ export const ar: Messages = {
     frames: {
       name: 'إطار',
       emptyPage: {
-        title: 'هذه الصفحة فارغة',
-        line: 'اختر أداة الإطار لإضافة إطار، أو اسحب بها على اللوحة لأي مقاس.',
-        add: 'إضافة إطار',
+        title: 'اختر مقاس الإطار',
+        line: 'يمكنك أيضًا رسم إطار باستخدام أداة الإطار.',
+        add: 'مقاسات أخرى',
       },
       noFrames: 'لا توجد إطارات في هذه الصفحة بعد',
       more: 'إجراءات الإطار',
@@ -2844,7 +2838,7 @@ export const ar: Messages = {
       newDesign: 'تصميم جديد',
       creatingDesign: 'جارٍ الإنشاء…',
       designMeta: 'تصميم، {when}',
-      designSize: '{shape} {w}×{h}',
+      designSize: '{shape} \u2066{w}×{h}\u2069',
       kinds: { social: 'تواصل', story: 'قصة', ad: 'إعلان', banner: 'لافتة' },
       noDesigns: 'لا تصاميم بعد',
       noDesignsLine: 'اجعل إحدى المحاولات قابلة للتعديل من اللوحة، أو ابدأ تصميمًا من الصفر.',
@@ -3043,8 +3037,8 @@ export const ar: Messages = {
       nothingToPaste: 'انسخ شيئًا من لوحة أولًا',
     },
     empty: {
-      title: 'هذه الصفحة فارغة',
-      line: 'أفلت صورًا أو أضف ملاحظة لاصقة أو ابدأ جولة جديدة.',
+      title: 'ابدأ لوحتك',
+      line: 'أفلت الصور هنا أو صِف فكرتك أدناه.',
       reviewerLine: 'لم يُوضع شيء في هذه الصفحة بعد.',
     },
     notFound: {

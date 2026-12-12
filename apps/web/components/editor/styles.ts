@@ -8,7 +8,7 @@ import { DISABLED, FOCUS_RING, LIT_ROW, TOUCH_FIELD, TOUCH_GAP } from '@/compone
  * A small pill button, as the mock's chips under a list, lit by the tints under the pointer and while
  * pressed; 44 px tall on a touch screen.
  */
-export const CHIP = `inline-flex h-7 ${TOUCH_FIELD} cursor-pointer items-center gap-1 rounded-full border border-line px-3 text-tiny font-semibold text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong ${LIT_ROW} ${DISABLED}`
+export const CHIP = `inline-flex h-7 ${TOUCH_FIELD} cursor-pointer items-center gap-1 rounded-row border border-line px-3 text-tiny font-semibold text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong ${LIT_ROW} ${DISABLED}`
 
 /** A small square icon button in a card's row. */
 export const ICON_BUTTON = `grid size-7 shrink-0 cursor-pointer place-items-center rounded-row text-subtle transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed disabled:pointer-events-none disabled:opacity-30`
@@ -25,9 +25,9 @@ export const ASSET_TILE =
   'grid aspect-square place-items-center overflow-hidden rounded-[0.625rem] border border-line bg-bg/40 transition-colors duration-[var(--chrome-fast)]'
 
 /** A tool dock button's shape; its width is the caller's. */
-export const DOCK_BUTTON = `grid h-10 cursor-pointer place-items-center rounded-full transition-colors duration-[var(--chrome-fast)] ${FOCUS_RING}`
+export const DOCK_BUTTON = `grid h-10 cursor-pointer place-items-center rounded-row transition-colors duration-[var(--chrome-fast)] ${FOCUS_RING}`
 /** The dock's colours for the tool in use, and for the others. */
-export const DOCK_ON = 'bg-accent-soft text-accent-text'
+export const DOCK_ON = 'studio-current'
 export const DOCK_OFF = 'text-muted hover:bg-hover hover:text-text active:bg-pressed active:text-text'
 /** One tool's round dock button, lit while the tool is in use. */
 export const dockTool = (on: boolean) => `${DOCK_BUTTON} w-10 ${on ? DOCK_ON : DOCK_OFF}`

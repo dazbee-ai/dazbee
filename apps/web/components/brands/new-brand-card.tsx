@@ -1,15 +1,12 @@
 'use client'
 
-// New brand on the Brands page, as the Brands mock draws it: a button at the top and the last card,
-// a dashed one that opens into a website-or-name field (#203). The button opens the card, so both
-// start the same form; creating the brand opens its home.
+// New brand opens a single inline form above the gallery.
 import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 
 import { Button, buttonStyles } from '@/components/ui/button.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import { PlusIcon } from '@/components/ui/icons.tsx'
-import { cn } from '@/lib/cn.ts'
 
 import { BrandNaming, type NamingWords } from './brand-naming.tsx'
 
@@ -25,7 +22,13 @@ export function NewBrandProvider({ children }: { children: ReactNode }) {
 export function NewBrandButton({ label }: { label: string }) {
   const opened = useContext(Opened)
   return (
-    <Button variant="primary" size="lg" className="ps-3.5" onClick={() => opened?.setOpen(true)}>
+    <Button
+      variant="primary"
+      size="lg"
+      aria-expanded={opened?.open}
+      className="ps-3.5"
+      onClick={() => opened?.setOpen(!opened.open)}
+    >
       <PlusIcon size={18} aria-hidden />
       {label}
     </Button>
@@ -38,8 +41,6 @@ export function NewBrandCard({
 }: {
   action: (form: FormData) => Promise<void>
   words: NamingWords & {
-    add: string
-    line: string
     start: string
     placeholder: string
     create: string
@@ -57,27 +58,14 @@ export function NewBrandCard({
     card.current?.scrollIntoView({ block: 'nearest' })
     field.current?.focus()
   }, [open])
-  const box = 'flex min-h-52.5 rounded-md border border-dashed border-line-strong'
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={cn(
-          box,
-          'w-full cursor-pointer flex-col items-center justify-center gap-2.5 transition-[border-color] duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:border-text',
-        )}
-      >
-        <span className="grid size-12 place-items-center rounded-full border border-text text-text">
-          <PlusIcon size={18} aria-hidden />
-        </span>
-        <span className="font-semibold text-text">{words.add}</span>
-        <span className="text-ctl-sm text-muted">{words.line}</span>
-      </button>
-    )
-  }
+  if (!open) return null
   return (
-    <form ref={card} action={action} className={cn(box, 'flex-col justify-end gap-3 bg-card p-5')}>
+    <form
+      ref={card}
+      action={action}
+      id="brand-create"
+      className="mt-6 flex max-w-xl flex-col gap-4 border border-line-strong bg-card p-6 shadow-panel"
+    >
       <label htmlFor="new-brand-name" className="text-label font-semibold">
         {words.start}
       </label>

@@ -80,7 +80,7 @@ export function OpeningHeaderActions() {
   const t = useMessages()
   return (
     <div aria-hidden data-testid="opening-actions" className="pointer-events-none flex items-center gap-1.5 opacity-50">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full border border-line bg-bg text-text">
+      <span className="grid size-10 shrink-0 place-items-center rounded-card border border-line-strong bg-card text-text">
         <CameraIcon size={17} />
       </span>
       <Button variant="outline" size="rail" tabIndex={-1}>

@@ -65,7 +65,7 @@ export function UsageMeter({
     <Link
       href={href}
       data-testid="usage-meter"
-      className="mx-1 mb-2.5 flex shrink-0 flex-col gap-2.5 rounded-xl bg-cur p-3 text-text transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover"
+      className="mx-1 mb-2.5 flex shrink-0 flex-col gap-2.5 rounded-row border-t border-line p-3 text-text transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:bg-hover"
     >
       <span className="flex items-center justify-between text-ctl-sm leading-none">
         <span className="font-medium">{t.library.sidebar.usage}</span>
@@ -91,13 +91,6 @@ export function UsageMeter({
             className="absolute top-1 size-2.25 rounded-[2px] border-[1.5px] border-accent bg-bg transition-[inset-inline-start] duration-[var(--chrome)] ease-[var(--ease-out)]"
             style={{ insetInlineStart: `calc(${n}% - ${(n / 100) * 9}px)` }}
           />
-        </span>
-        <span
-          aria-hidden
-          className="flex items-center justify-between font-mono text-[0.625rem] leading-none text-muted tabular-nums"
-        >
-          <span>{t.library.sidebar.minPercent}</span>
-          <span>{t.library.sidebar.maxPercent}</span>
         </span>
       </span>
     </Link>

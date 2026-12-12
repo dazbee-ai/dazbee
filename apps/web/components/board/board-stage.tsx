@@ -19,7 +19,6 @@ import { type Access, type BoardContent, type BoardPageId, defaultBoardPageId, t
 
 import { AiNote } from '@/components/ui/ai-note.tsx'
 import { Button } from '@/components/ui/button.tsx'
-import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { CameraIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { takeArrivalPercent } from '@/lib/board/board-ai-poll.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
@@ -28,6 +27,7 @@ import { format } from '@/lib/i18n/index.ts'
 
 import { AddPicturePanel } from './add-picture-panel.tsx'
 import { BoardContextMenu } from './board-context-menu.tsx'
+import { BoardEmptyPage } from './board-empty-page.tsx'
 import { BoardOverlays } from './board-overlays.tsx'
 import { BoardPagesPill } from './board-pages-panel.tsx'
 import { pictureFiles } from './board-paste.ts'
@@ -252,7 +252,7 @@ export function BoardStage({
   }
 
   return (
-    <div className="relative flex h-dvh w-full overflow-hidden bg-bg text-text">
+    <div className="studio-workspace relative flex h-dvh w-full overflow-hidden bg-bg text-text">
       {rail}
 
       <div
@@ -352,14 +352,12 @@ export function BoardStage({
           onConnectorSettings={actions.connectorSettings}
         />
 
-        {pageEmpty && !linkState.endReason && (
-          <div
-            role="status"
-            data-testid="board-empty-page"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center p-6 pb-28"
-          >
-            <EmptyState art="board" title={b.empty.title} line={canEdit ? b.empty.line : b.empty.reviewerLine} />
-          </div>
+        {pageEmpty && engineSnap.tool === 'select' && !addPictureOpen && !linkState.endReason && (
+          <BoardEmptyPage
+            canEdit={canEdit}
+            onPicture={() => setAddPictureOpen(true)}
+            onNote={() => engineRef.current?.setTool('note')}
+          />
         )}
 
         {dragOver && (

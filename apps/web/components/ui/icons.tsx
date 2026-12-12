@@ -63,12 +63,10 @@ import {
   InfoCircleSolid,
   Intersect,
   Italic,
-  KeyCommand,
   Keyframe,
   Link as LinkGlyph,
   List,
   Lock,
-  LockSlash,
   LogOut,
   MagicWand,
   Mail,
@@ -80,7 +78,6 @@ import {
   Minus,
   MoreHoriz,
   MultiplePages,
-  MultiplePagesEmpty,
   MusicDoubleNote,
   NavArrowDown,
   NavArrowDownSolid,
@@ -111,7 +108,6 @@ import {
   SelectWindow,
   Settings,
   ShareIos,
-  Shuffle,
   SidebarCollapse,
   SkipNext,
   SkipPrev,
@@ -124,14 +120,12 @@ import {
   StarSolid,
   Strikethrough,
   SunLight,
-  TableRows,
   Text,
   Trash,
   TrashSolid,
   Underline,
   Undo,
   Union,
-  UnionHorizAlt,
   Upload,
   User,
   ViewGrid,
@@ -155,7 +149,7 @@ export type Icon = ComponentType<IconProps>
 
 type IconoirIcon = typeof Home
 
-const STROKE: Record<IconWeight, number> = { thin: 1.1, light: 1.3, regular: 1.6, bold: 2.2, fill: 2, duotone: 1.6 }
+const STROKE: Record<IconWeight, number> = { thin: 1.1, light: 1.3, regular: 1.85, bold: 2.2, fill: 2, duotone: 1.6 }
 
 function make(regular: IconoirIcon, solid?: IconoirIcon): Icon {
   const Made = forwardRef<SVGSVGElement, IconProps>(function Made(
@@ -301,13 +295,22 @@ export const ClockIcon = make(Clock, ClockSolid)
 export const CloudArrowUpIcon = make(CloudUpload)
 export const CloudCheckIcon = make(CloudCheck)
 export const CloudSlashIcon = make(CloudXmark)
-export const CloudWarningIcon = make(CloudXmark)
-export const ColumnsIcon = make(TableRows)
+export const CloudWarningIcon = makeSvg(
+  <path d="M7.5 18H6a4.5 4.5 0 0 1-.4-9A6.6 6.6 0 0 1 18.5 10a4 4 0 1 1-.5 8h-1.5M12 11v4m0 3v.3" />,
+)
+export const ColumnsIcon = makeSvg(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M9 4v16M15 4v16" />
+  </>,
+)
 export const CopyIcon = make(Copy)
 export const ClipboardIcon = make(PasteClipboard)
 export const CornersOutIcon = make(ScaleFrameEnlarge)
 export const CursorIcon = make(CursorPointer)
-export const DotsSixVerticalIcon = make(Menu)
+export const DotsSixVerticalIcon = makeSvg(
+  <path d="M8 5h.1M16 5h.1M8 12h.1M16 12h.1M8 19h.1M16 19h.1" strokeWidth="3.75" />,
+)
 export const DotsThreeIcon = make(MoreHoriz)
 export const DownloadSimpleIcon = make(Download)
 export const ExcludeSquareIcon = make(Exclude)
@@ -343,15 +346,25 @@ export const ImageSquareIcon = make(MediaImage)
 export const ImagesIcon = make(MediaImageList)
 export const InfoIcon = make(InfoCircle, InfoCircleSolid)
 export const IntersectSquareIcon = make(Intersect)
-export const KeyboardIcon = make(KeyCommand)
+export const KeyboardIcon = makeSvg(
+  <>
+    <rect x="2" y="5" width="20" height="14" rx="2" />
+    <path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15.5h8" />
+  </>,
+)
 export const LayoutIcon = make(ViewStructureUp)
-export const LineSegmentIcon = make(Minus)
+export const LineSegmentIcon = makeSvg(<path d="M5 19 19 5M4 19h2M18 5h2" />)
 export const LinkIcon = make(LinkGlyph)
 export const OpenLinkIcon = make(OpenNewWindow)
 export const ListBulletsIcon = make(List)
 export const ListNumbersIcon = make(NumberedListLeft)
 export const LockSimpleIcon = make(Lock)
-export const LockSimpleOpenIcon = make(LockSlash)
+export const LockSimpleOpenIcon = makeSvg(
+  <>
+    <rect x="4" y="10" width="16" height="11" rx="2" />
+    <path d="M8 10V7a4 4 0 0 1 8 0m-4 8v2" />
+  </>,
+)
 export const MagicWandIcon = make(MagicWand)
 export const MailIcon = make(Mail)
 export const MagnifyingGlassIcon = make(Search)
@@ -364,22 +377,46 @@ export const PenNibIcon = make(DesignNib, DesignNibSolid)
 export const PencilSimpleIcon = make(EditPencil)
 export const PentagonIcon = make(Pentagon)
 export const PlusIcon = make(Plus)
-export const RectangleIcon = make(Square)
-export const RowsIcon = make(TableRows)
-export const SelectionAllIcon = make(SelectWindow)
+export const RectangleIcon = makeSvg(<rect x="2.5" y="5.5" width="19" height="13" rx="1.5" />)
+export const RowsIcon = makeSvg(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M3 9.3h18M3 14.7h18" />
+  </>,
+)
+export const SelectionAllIcon = makeSvg(
+  <>
+    <path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5" />
+    <rect x="8" y="8" width="8" height="8" rx="1" />
+  </>,
+)
 export const SelectionIcon = make(Frame)
-export const ShapesIcon = make(Square)
+export const ShapesIcon = makeSvg(
+  <>
+    <rect x="3" y="3" width="11" height="11" rx="1" />
+    <circle cx="15.5" cy="15.5" r="6" fill="var(--card)" />
+  </>,
+)
 export const ShareFatIcon = make(ShareIos)
-export const ShuffleIcon = make(Shuffle)
+export const ShuffleIcon = makeSvg(
+  <path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3.5m4-5Q16 6 18 6h3m-3-3 3 3-3 3" />,
+)
 export const SidebarCollapseIcon = make(SidebarCollapse)
 export const SignOutIcon = make(LogOut)
 export const SortListIcon = make(Sort)
 export const SquareIcon = make(Square)
 export const SquaresFourIcon = make(ViewGrid)
-export const StackIcon = make(MultiplePagesEmpty)
+export const StackIcon = makeSvg(<path d="m2 7 10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5" />)
 export const StarIcon = make(Star, StarSolid)
-export const SubtractSquareIcon = make(UnionHorizAlt)
-export const TextAaIcon = make(Text)
+export const SubtractSquareIcon = makeSvg(
+  <>
+    <path d="M3 3h12v5H8v7H3Z" fill="currentColor" />
+    <path d="M9 10v11h12V10Z" strokeDasharray="2 3" />
+  </>,
+)
+export const TextAaIcon = makeSvg(
+  <path d="m2 18 5-13 5 13M4 14h6m5-4c2-2 6-1 6 2v6m0-5h-3a2.6 2.6 0 1 0 0 5q2 0 3-2" />,
+)
 export const TextAlignCenterIcon = make(AlignCenter)
 export const TextAlignJustifyIcon = make(AlignJustify)
 export const TextAlignLeftIcon = make(AlignLeft)

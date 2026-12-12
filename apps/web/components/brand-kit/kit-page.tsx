@@ -50,8 +50,9 @@ export function KitPage({
       {kitIsEmpty(kit) && (
         <EmptyState
           row
-          className="rounded-3xl border border-line bg-card"
+          className="flex-row-reverse justify-between border-y border-line py-6 [&_h2]:text-heading-lg"
           art="kit"
+          artClassName="h-44 w-72"
           title={format(t.empty.title, { brand: brandName })}
           line={t.empty.line}
           action={

@@ -104,7 +104,7 @@ export function BoardPagesPill({
         <section
           aria-label={g.title}
           data-testid="board-pages-panel"
-          className="pop-in pointer-events-auto flex max-h-[min(32rem,calc(100dvh-7rem))] w-[19.5rem] flex-col overflow-hidden rounded-[1.125rem] border border-line-strong bg-bg/96 backdrop-blur-md"
+          className="pop-in pointer-events-auto flex max-h-[min(32rem,calc(100dvh-7rem))] w-[19.5rem] flex-col overflow-hidden rounded-card border border-line-strong bg-bg/96 backdrop-blur-md"
         >
           <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
             <div className="flex items-center gap-2">
@@ -262,7 +262,7 @@ export function BoardPagesPill({
                           <span
                             key={person.tabId}
                             title={person.name}
-                            className="grid size-5 place-items-center rounded-full border border-bg font-mono text-[0.5625rem] font-semibold text-white"
+                            className="grid size-5 place-items-center rounded-row border border-bg font-mono text-[0.5625rem] font-semibold text-white"
                             style={{ backgroundColor: collaboratorColour(person.colour) }}
                           >
                             {initialsOf(person.name)}
@@ -374,7 +374,7 @@ export function BoardPagesPill({
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
           className={cn(
-            'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3.25 text-[0.78125rem] font-semibold tabular-nums',
+            'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-row border px-3.25 text-[0.78125rem] font-semibold tabular-nums',
             open ? 'border-transparent bg-accent-soft text-accent-text' : 'border-line bg-bg text-text',
           )}
         >
@@ -391,7 +391,7 @@ export function BoardPagesPill({
             <button
               type="button"
               data-testid="board-zoom-pill"
-              className="studio-ghost inline-flex h-9 cursor-pointer items-center justify-center gap-1.25 rounded-full border border-line bg-bg ps-3 pe-2.5 font-mono text-[0.71875rem] text-text tabular-nums"
+              className="studio-ghost inline-flex h-9 cursor-pointer items-center justify-center gap-1.25 rounded-row border border-line bg-bg ps-3 pe-2.5 font-mono text-[0.71875rem] text-text tabular-nums"
             >
               <ZoomPercent cameraStore={cameraStore} />
               <CaretDownIcon size={12} aria-hidden className="text-muted" />

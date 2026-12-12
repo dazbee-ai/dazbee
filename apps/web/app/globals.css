@@ -11,6 +11,7 @@
 @import './styles/stage-overlay.css';
 @import './styles/masonry.css';
 @import './styles/mascot.css';
+@import './styles/studio.css';
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 /*
@@ -401,26 +402,6 @@ body {
   background-color: var(--canvas);
   background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
   background-size: 20px 20px;
-}
-
-/* The Studio workspace backdrop: crisp 24px dot field over a subtle cobalt-tinted horizon wash. */
-.studio-hero-bg {
-  background-color: var(--bg);
-  background-image:
-    radial-gradient(circle, var(--canvas-dot) 1px, transparent 1.3px),
-    linear-gradient(180deg, var(--hero-top), var(--hero-bottom));
-  background-size:
-    24px 24px,
-    100% 433px;
-  background-repeat: repeat, no-repeat;
-  background-position:
-    12px 12px,
-    0 0;
-}
-
-/* Nested studio-hero-bg inside an outer studio-hero-bg stays transparent so the horizon wash never restarts. */
-.studio-hero-bg .studio-hero-bg {
-  background: transparent;
 }
 
 /* Studio Board dot grid (no top horizon wash). */

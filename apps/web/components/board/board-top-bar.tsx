@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
 import { type Access, type BoardContent, type BoardPageId, orderedBoardPages, PEOPLE_COLOURS } from '@dazbee/schema'
 
+import { buttonStyles } from '@/components/ui/button.tsx'
 import { CaretLeftIcon, CheckIcon, FolderIcon, ShareFatIcon } from '@/components/ui/icons.tsx'
 import type { BoardLinkStatus } from '@/lib/board/board-link.ts'
 import { projectPath, projectsPath } from '@/lib/brand-routes.ts'
@@ -100,12 +101,12 @@ export function BoardTopBar({
           href={backHref}
           aria-label={projectId ? b.backToProject : b.backToProjects}
           data-testid="board-back-link"
-          className="studio-ghost grid size-9 shrink-0 place-items-center rounded-full border border-line bg-bg text-text"
+          className="studio-ghost grid size-9 shrink-0 place-items-center rounded-row border border-line-strong bg-card shadow-panel text-text"
         >
           <CaretLeftIcon size={16} aria-hidden className="rtl:-scale-x-100" />
         </Link>
 
-        <div className="flex h-9 min-w-0 items-center gap-1.75 rounded-full border border-line bg-bg ps-3 pe-3.5 text-[0.78125rem]">
+        <div className="flex h-9 min-w-0 items-center gap-1.75 rounded-row border border-line-strong bg-card shadow-panel ps-3 pe-3.5 text-[0.78125rem]">
           <FolderIcon size={14} aria-hidden className="shrink-0 text-text" />
           {projectName ? (
             <>
@@ -167,7 +168,7 @@ export function BoardTopBar({
         <button
           type="button"
           onClick={() => void handleShare()}
-          className="studio-btn inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-accent-soft ps-3 pe-3.5 text-[0.8125rem] font-semibold whitespace-nowrap text-accent-text"
+          className={buttonStyles({ variant: 'primary', size: 'md' })}
         >
           {copied ? <CheckIcon size={15} aria-hidden /> : <ShareFatIcon size={15} aria-hidden />}
           <span>{copied ? b.copied : b.share}</span>

@@ -14,12 +14,11 @@ import { chipStyles } from '@/components/ui/chip.tsx'
 import { CaretDownIcon, PaletteIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, MENU_DIVIDER, MENU_ITEM } from '@/components/ui/looks.ts'
 import { Popover } from '@/components/ui/popover.tsx'
+import { PICKER, PICKER_PLACE } from '@/components/ui/round-size-popover.tsx'
 import { Tick } from '@/components/ui/tick.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
-
-import { PICKER, PICKER_PLACE } from './home-prompt-pickers.tsx'
 
 /** A row of the kit picker: 32 px, a tick, then what it picks. */
 const KIT_ROW = cn(MENU_ITEM, 'h-8 justify-start')
@@ -122,7 +121,7 @@ export function HomeKitPopover({
           aria-label={t.home.studio.kitLabel}
           className={cn(PICKER, 'gap-1.5 border-line-strong px-2.5', !(useKit && !kitEmpty) && 'text-muted')}
         >
-          {dot && useKit ? (
+          {dot && useKit && !kitEmpty ? (
             <span
               aria-hidden
               className="size-3.5 shrink-0 rounded-full ring-1 ring-line-strong"
@@ -131,7 +130,7 @@ export function HomeKitPopover({
           ) : (
             <PaletteIcon className="size-3.5 shrink-0 text-muted" aria-hidden />
           )}
-          <span className="hidden lg:inline">{t.home.studio.kitLabel}</span>
+          <span className="hidden @min-[52rem]:inline">{t.home.studio.kitLabel}</span>
           <CaretDownIcon className="size-3.5 shrink-0 text-muted" aria-hidden />
         </button>
       }

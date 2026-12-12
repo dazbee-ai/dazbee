@@ -14,6 +14,7 @@ import { EmptyArt } from '@/components/ui/empty-art.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import { MagnifyingGlassIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
+import { useLibraryTime } from '@/components/ui/library-clock.tsx'
 import { PAGE_TITLE } from '@/components/ui/looks.ts'
 import { Pill } from '@/components/ui/pill.tsx'
 import { projectPath, projectsPath } from '@/lib/brand-routes.ts'
@@ -119,7 +120,7 @@ export function ProjectsGrid({
                   placeholder={p.searchPlaceholder}
                   aria-label={p.searchAria}
                   autoFocus
-                  className="w-56 rounded-full ps-10 pe-10 text-ctl-sm"
+                  className="w-56 rounded-row ps-10 pe-10 text-ctl-sm"
                 />
                 <Button
                   variant="ghost"
@@ -215,7 +216,7 @@ export function ProjectsGrid({
           className="mt-6"
         />
       ) : (
-        <ul data-testid="projects-grid" className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3">
+        <ul data-testid="projects-grid" className="mt-6 grid project-grid gap-5">
           {visible.map((project) => (
             <li key={project.id}>
               <ProjectCard
@@ -254,12 +255,13 @@ function ProjectCard({
 }) {
   const t = useMessages()
   const locale = useLocale()
+  const now = useLibraryTime()
   const p = t.projects
   const count = counted(locale, t.library.designCount, project.designCount)
   const meta =
     project.designCount === 0
-      ? format(p.cardMade, { designs: count, when: formatRelativeTime(locale, project.createdAt) })
-      : format(p.cardMeta, { designs: count, when: formatRelativeTime(locale, project.updatedAt) })
+      ? format(p.cardMade, { designs: count, when: formatRelativeTime(locale, project.createdAt, now) })
+      : format(p.cardMeta, { designs: count, when: formatRelativeTime(locale, project.updatedAt, now) })
   const empty = designs.length === 0
   return (
     <ProjectTile
@@ -267,16 +269,10 @@ function ProjectCard({
       name={project.name}
       meta={meta}
       testId={`project-card-${project.id}`}
-      box={cn('h-67.5', empty && 'border-dashed border-line-strong bg-bg')}
+      box={cn('aspect-[1.65]', empty && 'border-line-strong bg-card')}
     >
       {empty ? (
-        <span className="flex flex-col items-center gap-2.5 px-6 text-center">
-          <EmptyArt kind="designs" className="h-25 w-45" />
-          <span className="flex flex-col items-center gap-0.5">
-            <span className="text-body font-semibold text-text">{p.noDesignsCard.title}</span>
-            <span className="text-ctl-sm text-muted">{p.noDesignsCard.line}</span>
-          </span>
-        </span>
+        <EmptyArt kind="folder" className="h-32 w-52 max-w-full" />
       ) : (
         <CollageGrid>
           {designs.map((design) => (

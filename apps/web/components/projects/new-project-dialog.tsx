@@ -118,7 +118,7 @@ export function NewProjectDialog({
         aria-labelledby={titleId}
         data-state={state}
         data-testid="new-project-dialog"
-        className="modal-in w-full max-w-145 rounded-[1.25rem] border border-line-strong bg-bg px-6 pt-5.5 pb-5 text-text"
+        className="modal-in w-full max-w-145 rounded-card border border-line-strong bg-card p-7 shadow-panel text-text"
       >
         <form onSubmit={handleSubmit} className="flex flex-col gap-4.5" noValidate>
           <div className="flex items-center justify-between gap-4">

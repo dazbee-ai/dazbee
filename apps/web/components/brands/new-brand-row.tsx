@@ -1,6 +1,6 @@
 'use client'
 
-// The last part of the brand switcher: New brand, a website-or-name field with Create inside it,
+// The last part of the brand switcher: New brand, a website-or-name field with Create below it,
 // as the mock draws it, and under it the name Dazbee will use with Change (#203); creating the brand
 // opens its home. It is there on every page with the sidebar, so a workspace that opens straight on
 // its one brand can still add another.
@@ -26,7 +26,7 @@ export function NewBrandRow({
       <label htmlFor={id} className="mb-1.5 text-label text-muted">
         {words.add}
       </label>
-      <div className="flex h-9.5 items-center rounded-full border-[1.5px] border-line-strong bg-card ps-3 pe-1 transition-colors duration-[var(--chrome-fast)] focus-within:border-accent hover:border-text">
+      <div className="flex flex-col gap-2">
         <input
           id={id}
           name="start"
@@ -37,11 +37,11 @@ export function NewBrandRow({
           placeholder={words.placeholder}
           value={start}
           onChange={(e) => setStart(e.target.value)}
-          className="h-full min-w-0 flex-1 bg-transparent text-body text-text outline-none placeholder:text-muted"
+          className="h-10 w-full rounded-row border border-line-strong bg-bg px-2.5 text-ctl-sm text-text outline-none placeholder:text-muted focus:border-accent"
         />
-        <Create label={words.create} />
       </div>
       <BrandNaming start={start} words={words} className="mt-1.5" />
+      {start.trim().length > 0 && <Create label={words.create} />}
     </form>
   )
 }
@@ -52,7 +52,7 @@ function Create({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className={cn(buttonStyles({ variant: 'primary', size: 'sm' }), 'h-7.5 px-3 text-label')}
+      className={cn(buttonStyles({ variant: 'primary', size: 'sm' }), 'mt-2 h-9 text-ctl-sm')}
     >
       {label}
     </button>

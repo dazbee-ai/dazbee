@@ -63,10 +63,10 @@ interface NavItem extends NavTarget {
 }
 
 /** A quiet button of the sidebar's top row: 40 × 44, muted, lit on hover. */
-const TOP_BUTTON = 'studio-ghost grid h-11 w-10 shrink-0 cursor-pointer place-items-center rounded-xl text-muted'
+const TOP_BUTTON = 'studio-ghost grid h-11 w-10 shrink-0 cursor-pointer place-items-center rounded-row text-muted'
 /** A labelled tile of the rail: 68 × 60, its icon over its name. */
 const RAIL_TILE =
-  'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[0.875rem] text-[0.6875rem] font-medium'
+  'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-row text-[0.75rem] font-medium'
 
 /** The narrowest screen the sidebar opens on by itself, where the person hasn't picked. */
 const NARROW = '(max-width: 1023px)'
@@ -130,7 +130,9 @@ export function StudioSidebar({
 }: StudioSidebarProps) {
   const t = useMessages()
   const pathname = usePathname()
-  const [folded, setFolded] = useFold(initialFolded, remember)
+  const [prefersFolded, setFolded] = useFold(initialFolded, remember)
+  const foldable = SIDEBAR_CAN_UNFOLD && Boolean(activeBrand)
+  const folded = !foldable || prefersFolded
 
   const brandId = activeBrand?.id
   const settingsBase = workspacePath(workspace.id, 'settings')
@@ -184,134 +186,134 @@ export function StudioSidebar({
       data-testid="studio-sidebar"
       data-folded={folded || undefined}
       className={cn(
-        'sticky top-0 z-30 flex h-dvh shrink-0 flex-col overflow-hidden border-e border-side-edge bg-side text-text transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]',
-        folded ? 'w-21' : 'w-62',
+        'studio-nav sticky top-0 z-30 flex h-dvh shrink-0 flex-col overflow-x-hidden overflow-y-auto border-e border-side-edge bg-side text-text transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]',
+        folded ? 'w-23' : 'w-65',
       )}
     >
-        {folded ? (
-          <div className="flex h-full flex-col items-center gap-1 py-3.5">
-            {SIDEBAR_CAN_UNFOLD ? (
+      {folded ? (
+        <div className="flex h-full flex-col items-center gap-1.5 py-4">
+          {foldable ? (
+            <button
+              type="button"
+              aria-label={t.library.sidebar.unfold}
+              title={t.library.sidebar.unfold}
+              onClick={() => setFolded(false)}
+              data-testid="sidebar-unfold"
+              className="studio-ghost grid h-11 w-13 shrink-0 cursor-pointer place-items-center rounded-row"
+            >
+              <DazbeeMark ringed className="h-5.75 w-5.5" />
+            </button>
+          ) : (
+            <Link
+              href={homeHref}
+              aria-label={t.app.name}
+              title={t.app.name}
+              className="studio-ghost grid h-11 w-13 shrink-0 place-items-center rounded-row"
+            >
+              <DazbeeMark ringed className="h-5.75 w-5.5" />
+            </Link>
+          )}
+          <SidebarBrandSwitcher
+            workspace={workspace}
+            workspaces={workspaces}
+            brands={brands}
+            activeBrand={activeBrand}
+            canAddBrand={canAddBrand}
+            words={words}
+            folded
+          />
+          {navItems.map((item) => (
+            <RailLink key={item.key} item={item} current={isActive(item)} />
+          ))}
+          <div className="flex-1" />
+          <UsageMeter percentUsed={percentUsed} href={usageHref} compact />
+          <ThemeToggleButton className="size-11 rounded-row" />
+          <AccountMenu
+            {...account}
+            place={{ side: 'right', align: 'end', sideOffset: 8 }}
+            trigger={
               <button
                 type="button"
-                aria-label={t.library.sidebar.unfold}
-                title={t.library.sidebar.unfold}
-                onClick={() => setFolded(false)}
-                data-testid="sidebar-unfold"
-                className="studio-ghost grid h-11 w-13 shrink-0 cursor-pointer place-items-center rounded-xl"
+                aria-label={t.account.open}
+                data-testid="account-open"
+                className="mt-1.5 cursor-pointer rounded-full transition-transform duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:scale-105 motion-reduce:transform-none"
               >
-                <DazbeeMark ringed className="h-5.75 w-5.5" />
+                <Avatar name={userName} size="lg" />
               </button>
-            ) : (
-              <Link
-                href={homeHref}
-                aria-label={t.app.name}
-                title={t.app.name}
-                className="studio-ghost grid h-11 w-13 shrink-0 place-items-center rounded-xl"
-              >
-                <DazbeeMark ringed className="h-5.75 w-5.5" />
-              </Link>
-            )}
-            <SidebarBrandSwitcher
-              workspace={workspace}
-              workspaces={workspaces}
-              brands={brands}
-              activeBrand={activeBrand}
-              canAddBrand={canAddBrand}
-              words={words}
-              folded
+            }
+          />
+        </div>
+      ) : (
+        <div className="flex h-full min-h-0 flex-col gap-1.5 px-3 py-4">
+          <div className="flex h-11 shrink-0 items-center gap-2.5 ps-2.5">
+            <Link href={homeHref} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg">
+              <DazbeeMark className="size-6" />
+              <span className="truncate text-heading-lg font-bold tracking-[-0.055em] lowercase">{t.app.name}</span>
+            </Link>
+            <button
+              type="button"
+              aria-label={t.library.sidebar.fold}
+              title={t.library.sidebar.fold}
+              onClick={() => setFolded(true)}
+              data-testid="sidebar-fold"
+              className={TOP_BUTTON}
+            >
+              <SidebarCollapseIcon aria-hidden className="size-4.5 rtl:-scale-x-100" />
+            </button>
+          </div>
+
+          <SidebarBrandSwitcher
+            workspace={workspace}
+            workspaces={workspaces}
+            brands={brands}
+            activeBrand={activeBrand}
+            canAddBrand={canAddBrand}
+            words={words}
+            folded={false}
+          />
+
+          {navItems.map((item) => (
+            <NavLink key={item.key} item={item} current={isActive(item)} />
+          ))}
+
+          {activeBrand && projects.length > 0 && (
+            <ProjectList
+              workspaceId={workspace.id}
+              brand={activeBrand}
+              projects={projects}
+              activeProjectId={activeProjectId}
+              pathname={pathname}
             />
-            {navItems.map((item) => (
-              <RailLink key={item.key} item={item} current={isActive(item)} />
-            ))}
-            <div className="flex-1" />
-            <UsageMeter percentUsed={percentUsed} href={usageHref} compact />
-            <ThemeToggleButton className="size-11 rounded-xl" />
+          )}
+
+          <div className="flex-1" />
+
+          <UsageMeter percentUsed={percentUsed} href={usageHref} />
+
+          <div className="flex shrink-0 items-center gap-1">
             <AccountMenu
               {...account}
-              place={{ side: 'right', align: 'end', sideOffset: 8 }}
+              place={{ side: 'top', align: 'start', sideOffset: 6 }}
               trigger={
                 <button
                   type="button"
                   aria-label={t.account.open}
                   data-testid="account-open"
-                  className="mt-1.5 cursor-pointer rounded-full transition-transform duration-[var(--chrome-fast)] ease-[var(--ease-out)] hover:scale-105 motion-reduce:transform-none"
+                  className="studio-ghost flex h-13 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-row px-2 text-start"
                 >
-                  <Avatar name={userName} size="lg" />
+                  <Avatar name={userName} size="md" />
+                  <span className="flex min-w-0 flex-col text-ctl-sm leading-[1.25]">
+                    <span className="truncate font-semibold text-text">{userName}</span>
+                    <span className="truncate text-muted">{t.library.sidebar.roles[role]}</span>
+                  </span>
                 </button>
               }
             />
+            <ThemeToggleButton className="size-11 rounded-row" />
           </div>
-        ) : (
-          <div className="flex h-full min-h-0 flex-col gap-0.5 px-3 py-3.5">
-            <div className="flex h-11 shrink-0 items-center gap-2.5 ps-2.5">
-              <Link href={homeHref} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg">
-                <DazbeeMark className="h-4.75 w-4.5" />
-                <span className="truncate text-lead font-semibold tracking-[-0.02em] lowercase">{t.app.name}</span>
-              </Link>
-              <button
-                type="button"
-                aria-label={t.library.sidebar.fold}
-                title={t.library.sidebar.fold}
-                onClick={() => setFolded(true)}
-                data-testid="sidebar-fold"
-                className={TOP_BUTTON}
-              >
-                <SidebarCollapseIcon aria-hidden className="size-4.5 rtl:-scale-x-100" />
-              </button>
-            </div>
-
-            <SidebarBrandSwitcher
-              workspace={workspace}
-              workspaces={workspaces}
-              brands={brands}
-              activeBrand={activeBrand}
-              canAddBrand={canAddBrand}
-              words={words}
-              folded={false}
-            />
-
-            {navItems.map((item) => (
-              <NavLink key={item.key} item={item} current={isActive(item)} />
-            ))}
-
-            {activeBrand && projects.length > 0 && (
-              <ProjectList
-                workspaceId={workspace.id}
-                brand={activeBrand}
-                projects={projects}
-                activeProjectId={activeProjectId}
-                pathname={pathname}
-              />
-            )}
-
-            <div className="flex-1" />
-
-            <UsageMeter percentUsed={percentUsed} href={usageHref} />
-
-            <div className="flex shrink-0 items-center gap-1">
-              <AccountMenu
-                {...account}
-                place={{ side: 'top', align: 'start', sideOffset: 6 }}
-                trigger={
-                  <button
-                    type="button"
-                    aria-label={t.account.open}
-                    data-testid="account-open"
-                    className="studio-ghost flex h-13 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2 text-start"
-                  >
-                    <Avatar name={userName} size="md" />
-                    <span className="flex min-w-0 flex-col text-ctl-sm leading-[1.25]">
-                      <span className="truncate font-semibold text-text">{userName}</span>
-                      <span className="truncate text-muted">{t.library.sidebar.roles[role]}</span>
-                    </span>
-                  </button>
-                }
-              />
-              <ThemeToggleButton className="size-11 rounded-xl" />
-            </div>
-          </div>
-        )}
-      </nav>
+        </div>
+      )}
+    </nav>
   )
 }
 
@@ -323,11 +325,11 @@ function NavLink({ item, current }: { item: NavItem; current: boolean }) {
       href={href}
       aria-current={current ? 'page' : undefined}
       className={cn(
-        'flex h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-body',
-        current ? 'bg-accent-soft font-semibold text-accent-text' : 'studio-ghost font-medium text-muted',
+        'flex h-12 shrink-0 items-center gap-3 rounded-row px-3 text-body',
+        current ? 'studio-current font-semibold' : 'studio-ghost font-medium text-muted',
       )}
     >
-      <ItemIcon aria-hidden className="size-4.5 shrink-0" />
+      <ItemIcon aria-hidden className="size-5 shrink-0" />
       <span className="truncate">{label}</span>
     </Link>
   )
@@ -340,7 +342,7 @@ function RailLink({ item, current }: { item: NavItem; current: boolean }) {
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
-      className={cn(RAIL_TILE, current ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted')}
+      className={cn(RAIL_TILE, current ? 'studio-current' : 'studio-ghost text-muted')}
     >
       <ItemIcon aria-hidden className="size-5" />
       <span className="max-w-full truncate px-1">{label}</span>
@@ -368,8 +370,8 @@ function ProjectList({
   const t = useMessages()
   const s = t.library.sidebar
   return (
-    <div className="mt-5.5 flex min-h-0 flex-col gap-0.5">
-      <span className="mx-3 mb-1.5 truncate text-ctl-sm text-muted">
+    <div className="mt-4 flex min-h-0 flex-col gap-1 border-t border-line pt-5">
+      <span className="mx-3 mb-1.5 truncate font-mono text-[0.75rem] uppercase tracking-widest text-muted">
         {format(s.brandProjects, { brand: brand.name })}
       </span>
       <div className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1">
@@ -382,15 +384,17 @@ function ProjectList({
               href={href}
               aria-current={current ? 'page' : undefined}
               className={cn(
-                'flex h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-body',
-                current ? 'bg-accent-soft font-semibold text-accent-text' : 'studio-ghost font-normal text-text',
+                'flex h-10 shrink-0 items-center gap-3 rounded-row px-3 text-body',
+                current ? 'bg-cur font-semibold text-text' : 'studio-ghost font-normal text-text',
               )}
             >
               <span aria-hidden className="grid w-4.5 shrink-0 place-items-center">
                 <span
                   className={cn(
                     'size-2 rounded-[0.125rem] border-[1.5px]',
-                    current ? 'border-accent bg-accent' : 'border-text bg-transparent',
+                    current
+                      ? 'border-[var(--studio-highlight)] bg-[var(--studio-highlight)]'
+                      : 'border-text bg-transparent',
                   )}
                 />
               </span>

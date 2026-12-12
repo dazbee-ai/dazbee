@@ -56,17 +56,14 @@ export function EditorRail({
     <nav
       aria-label={t.editor.tools}
       data-testid="editor-rail"
-      className="z-20 flex h-full w-21 shrink-0 flex-col items-center gap-1 border-e border-side-edge bg-side py-3.5 text-text"
+      className="studio-nav z-20 flex h-full w-21 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-e border-side-edge bg-side py-3.5 text-text"
     >
       <Tooltip label={t.library.home} side={tipSide}>
         <Link
           href={homeHref}
           aria-label={t.library.home}
           data-testid="rail-home"
-          className={cn(
-            'studio-ghost grid size-11 shrink-0 place-items-center rounded-xl text-muted',
-            FOCUS_RING,
-          )}
+          className={cn('studio-ghost grid size-11 shrink-0 place-items-center rounded-xl text-muted', FOCUS_RING)}
         >
           <HouseIcon size={20} aria-hidden />
         </Link>
@@ -88,13 +85,13 @@ export function EditorRail({
               data-testid={`rail-${id}`}
               onClick={() => toggleFlyout(id)}
               className={cn(
-                'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[0.875rem]',
-                active ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted',
+                'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-row',
+                active ? 'studio-current' : 'studio-ghost text-muted',
                 FOCUS_RING,
               )}
             >
               <Glyph size={20} aria-hidden />
-              <span className="max-w-16 truncate text-[0.6875rem] leading-none font-medium">{label}</span>
+              <span className="max-w-16 truncate text-[0.75rem] leading-none font-medium">{label}</span>
             </button>
           </Tooltip>
         )

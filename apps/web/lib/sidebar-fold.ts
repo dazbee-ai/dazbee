@@ -9,7 +9,7 @@ export const SIDEBAR_FOLD_KEY = 'dazbee.sidebarFolded'
  * Whether the person may open the sidebar out of the rail. Off, every page shows the rail, the mark leads home,
  * and a pick kept by an earlier visit is ignored; on, the mark opens the sidebar and the pick is kept.
  */
-export const SIDEBAR_CAN_UNFOLD = false
+export const SIDEBAR_CAN_UNFOLD = true
 
 /** How long the cookie keeps the pick: a year. */
 const KEEP_SECONDS = 60 * 60 * 24 * 365

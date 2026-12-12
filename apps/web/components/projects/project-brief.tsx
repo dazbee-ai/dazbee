@@ -48,10 +48,10 @@ export function ProjectBrief({
   return (
     <section
       aria-labelledby="project-brief-heading"
-      className="flex flex-col gap-2.5 rounded-[1.25rem] border border-line-strong bg-bg px-5 py-4.5"
+      className="flex flex-col gap-2.5 min-w-0 rounded-card border border-line bg-card p-6 [overflow-wrap:anywhere]"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 id="project-brief-heading" className="flex items-center gap-2 text-body font-semibold text-text">
+        <h2 id="project-brief-heading" className="flex items-center gap-2 text-lead font-semibold text-text">
           <TextLinesIcon aria-hidden className="size-4" />
           {h.brief}
         </h2>

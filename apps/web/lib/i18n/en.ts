@@ -125,9 +125,6 @@ export const en = {
     /** Under a brand's card: its designs and projects. */
     brandStats: '{designs} · {projects}',
     /** A brand card with nothing made yet. */
-    brandNothingMade: 'Nothing made yet',
-    makeFirstAd: 'Make the first ad',
-    newBrandLine: 'From a website or a name',
     /** The Designs page with no designs at all, and with a filter that holds none. */
     designsEmpty: {
       title: 'Nothing made yet',
@@ -263,8 +260,6 @@ export const en = {
     workspaces: 'Your workspaces',
     studio: {
       titleTemplate: 'What are we making for {brand}?',
-      brandTag: 'brand',
-      promptEyebrow: '# {target} / Prompt',
       placeholder: 'Describe what you want to make',
       createFromScratch: 'Create from scratch',
       saveTo: 'Save to',
@@ -290,8 +285,6 @@ export const en = {
         custom: 'Custom',
       },
       sizeLabel: '{name} {dims}',
-      /** Under the prompt box, as a design tool labels a picked frame: its size in mock px, hugging what it holds. */
-      hugSize: '{w} × {h}, hug',
       printMeta: 'A4',
       mode: {
         label: 'Generation mode',
@@ -1864,7 +1857,10 @@ export const en = {
       uploading: 'Uploading {name}',
       uploadFailed: '{name} didn’t upload: {reason}',
       empty: { title: 'No media yet', line: 'Drop or upload images, videos, or audio.' },
-      emptyVectors: { title: 'No vectors yet', line: 'Upload SVG files to keep crisp logos, icons, and illustrations.' },
+      emptyVectors: {
+        title: 'No vectors yet',
+        line: 'Upload SVG files to keep crisp logos, icons, and illustrations.',
+      },
       emptyVideos: { title: 'No videos yet', line: 'Upload MP4, WebM, or MOV videos to place on your frames.' },
       emptyAudio: { title: 'No audio yet', line: 'Upload MP3, WAV, AAC, M4A, or OGG audio for your timeline.' },
       place: 'Place {name} on the design',
@@ -2379,9 +2375,9 @@ export const en = {
       name: 'Frame',
       /** The stage over a page with no frames, in a tab that may edit. */
       emptyPage: {
-        title: 'This page is empty',
-        line: 'Pick the Frame tool to add a frame, or drag on the canvas with it for any size.',
-        add: 'Add a frame',
+        title: 'Choose a frame size',
+        line: 'You can also draw a frame with the Frame tool.',
+        add: 'More sizes',
       },
       /** A page with no frames, in a tab that may only view, and in Layers. */
       noFrames: 'This page has no frames yet',
@@ -3228,8 +3224,8 @@ export const en = {
       nothingToPaste: 'Copy something on a board first',
     },
     empty: {
-      title: 'This page is empty',
-      line: 'Drop pictures, add a sticky note, or start a new round.',
+      title: 'Start your board',
+      line: 'Drop images here or describe your idea below.',
       reviewerLine: 'Nothing has been placed on this page yet.',
     },
     notFound: {

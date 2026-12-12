@@ -11,6 +11,7 @@ import { byCodeUnits, framesOf, OpenedBoard, orderedBoardPages, ProjectSummary }
 
 import { usePickedFrame, useShownPage } from '@/components/editor/editor-hooks.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
+import { buttonStyles } from '@/components/ui/button.tsx'
 import { CameraIcon, CheckIcon, CircleNotchIcon, FolderIcon } from '@/components/ui/icons.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { boardPath, brandPath, projectPath, projectsPath, readJson } from '@/lib/brand-routes.ts'
@@ -198,7 +199,7 @@ export function SnapshotPopover({
             aria-label={b.snapshotButton}
             data-testid="editor-snapshot-button"
             className={cn(
-              'studio-ghost grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border text-text',
+              'studio-ghost grid size-10 shrink-0 cursor-pointer place-items-center rounded-row border text-text',
               open ? 'border-text bg-hover' : 'border-line bg-bg',
             )}
           >
@@ -212,8 +213,10 @@ export function SnapshotPopover({
           side="bottom"
           align="end"
           sideOffset={8}
+          aria-label={b.snapshotButton}
+          collisionPadding={12}
           data-testid="editor-snapshot-popover"
-          className="pop-in z-50 flex w-[min(340px,calc(100vw-24px))] flex-col gap-1 rounded-[1rem] border border-line-strong bg-bg p-2 text-text outline-none"
+          className="pop-in z-50 flex w-[min(340px,calc(100vw-24px))] flex-col gap-1 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto rounded-card border border-line-strong bg-card p-2 shadow-panel text-text outline-none"
         >
           {!projectId ? (
             <div className="flex flex-col gap-2.5 p-1.5">
@@ -260,7 +263,7 @@ export function SnapshotPopover({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="studio-ghost inline-flex h-8.5 cursor-pointer items-center rounded-full border border-line px-3 text-[0.78125rem] font-medium text-text"
+                  className={buttonStyles({ variant: 'secondary', size: 'md' })}
                 >
                   {b.cancel}
                 </button>
@@ -269,7 +272,7 @@ export function SnapshotPopover({
                   disabled={!chosenProjectId || moving}
                   onClick={() => void handleMoveIntoProject()}
                   data-testid="snapshot-move-project"
-                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-accent-solid px-3.5 text-[0.78125rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:opacity-50"
+                  className={buttonStyles({ variant: 'primary', size: 'md' })}
                 >
                   {moving && <CircleNotchIcon size={13} className="animate-spin" aria-hidden />}
                   <span>{moving ? b.moving : b.moveAndContinue}</span>
@@ -412,7 +415,7 @@ export function SnapshotPopover({
                   type="button"
                   disabled={sending}
                   onClick={() => setOpen(false)}
-                  className="studio-ghost inline-flex h-8.5 cursor-pointer items-center rounded-full border border-line px-3 text-[0.78125rem] font-medium text-text disabled:opacity-50"
+                  className={buttonStyles({ variant: 'secondary', size: 'md' })}
                 >
                   {b.cancel}
                 </button>
@@ -421,7 +424,7 @@ export function SnapshotPopover({
                   disabled={!board || !selectedFrameId || sending}
                   onClick={() => void handleSendSnapshot()}
                   data-testid="snapshot-send-button"
-                  className="studio-btn inline-flex h-8.5 cursor-pointer items-center gap-1.5 rounded-full bg-accent-solid ps-3 pe-3.5 text-[0.78125rem] font-semibold text-on-accent hovered:bg-accent-solid-hover disabled:opacity-50"
+                  className={buttonStyles({ variant: 'primary', size: 'md' })}
                 >
                   {sending ? (
                     <CircleNotchIcon size={14} className="animate-spin" aria-hidden />

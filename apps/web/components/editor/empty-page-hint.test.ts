@@ -33,18 +33,21 @@ const hintHtml = (editor: Editor, viewOnly = false) =>
   )
 
 /** The first element of `tree` whose type is `type`, looking through children and an empty state's action. */
-function findElement(tree: ReactNode, type: string): ReactElement<Record<string, unknown>> | null {
+function findElement(tree: ReactNode, type: string, preset?: string): ReactElement<Record<string, unknown>> | null {
   if (!tree || typeof tree !== 'object') return null
   if (Array.isArray(tree)) {
     for (const child of tree) {
-      const found = findElement(child as ReactNode, type)
+      const found = findElement(child as ReactNode, type, preset)
       if (found) return found
     }
     return null
   }
   const element = tree as ReactElement<Record<string, unknown>>
-  if (element.type === type) return element
-  return findElement(element.props.children as ReactNode, type) ?? findElement(element.props.action as ReactNode, type)
+  if (element.type === type && element.props['data-frame-preset'] === preset) return element
+  return (
+    findElement(element.props.children as ReactNode, type, preset) ??
+    findElement(element.props.action as ReactNode, type, preset)
+  )
 }
 
 describe('EmptyPageHint', () => {
@@ -52,18 +55,17 @@ describe('EmptyPageHint', () => {
     expect(hintHtml(editorWith(2).editor)).toBe('')
   })
 
-  it('shows the picture cards drawing, how to add a frame, and the Add a frame button', () => {
+  it('offers preset frames and the full size picker', () => {
     const html = hintHtml(editorWith(0).editor)
-    expect(html).toContain('data-art="cards"')
-    expect(html).toContain('This page is empty</h2>')
-    expect(html).toContain('Pick the Frame tool to add a frame, or drag on the canvas with it for any size.</p>')
-    expect(html).toMatch(/<button[^>]*>Add a frame<\/button>/)
+    expect(html).toContain('Choose a frame size</h2>')
+    expect(html.match(/data-frame-preset=/g)).toHaveLength(4)
+    expect(html).toContain('More sizes</button>')
   })
 
-  it('lets every press but the button through to the canvas', () => {
+  it('lets every press but those on the five buttons through to the canvas', () => {
     const html = hintHtml(editorWith(0).editor)
     expect(html).toMatch(/^<div[^>]*class="[^"]*pointer-events-none/)
-    expect(html.match(/pointer-events-auto/g)).toHaveLength(1)
+    expect(html.match(/pointer-events-auto/g)).toHaveLength(5)
     expect(html).toMatch(/<button[^>]*class="[^"]*pointer-events-auto/)
   })
 
@@ -77,17 +79,36 @@ describe('EmptyPageHint', () => {
 })
 
 describe('EmptyPage', () => {
-  it('picks the Frame tool when Add a frame is pressed, as the dock does', () => {
+  it('picks the Frame tool when More sizes is pressed, as the dock does', () => {
     const { editor, picked } = editorWith(0)
-    const button = findElement(EmptyPage({ words: en.editor.frames, editor }), 'button')
+    const button = findElement(
+      EmptyPage({ formats: en.home.studio.formats, words: en.editor.frames, editor }),
+      'button',
+    )
     expect(button?.props['data-opens']).toBe('addFrame')
     const click = button?.props.onClick as () => void
     click()
     expect(picked).toEqual(['frame'])
   })
 
+  it('adds one named frame at the chosen dimensions', () => {
+    const added: unknown[] = []
+    const editor = {
+      setTool: () => undefined,
+      addFrame: (size: unknown, name?: string) => {
+        added.push({ size, name })
+        return 'frame'
+      },
+    }
+    const tree = EmptyPage({ formats: en.home.studio.formats, words: en.editor.frames, editor })
+    const button = findElement(tree, 'button', 'story')
+    const click = button?.props.onClick as () => void
+    click()
+    expect(added).toEqual([{ size: { width: 1080, height: 1920 }, name: 'Story' }])
+  })
+
   it('holds no button when it is given no editor to add a frame in', () => {
-    const tree = EmptyPage({ words: en.editor.frames, editor: null })
+    const tree = EmptyPage({ formats: en.home.studio.formats, words: en.editor.frames, editor: null })
     expect(findElement(tree, 'button')).toBeNull()
   })
 })

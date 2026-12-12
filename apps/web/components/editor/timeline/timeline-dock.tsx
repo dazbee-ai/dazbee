@@ -131,7 +131,11 @@ export function TimelineDock({
   const translateY = phase === 'pre-open' || phase === 'closing' ? collapsedOffset : 0
   const animateTransform = (phase === 'open' || phase === 'closing') && !resizing && !reduced
   const drawerOpacityTransition =
-    phase === 'pre-open' || reduced ? 'none' : expanded ? 'opacity 150ms ease-out' : 'opacity 140ms ease-out 50ms'
+    phase === 'closed' || phase === 'pre-open' || reduced
+      ? 'none'
+      : expanded
+        ? 'opacity 150ms ease-out'
+        : 'opacity 140ms ease-out 50ms'
 
   return (
     <div

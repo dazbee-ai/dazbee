@@ -214,8 +214,8 @@ export function SearchDialog({
         aria-label={s.title}
         data-testid="search-dialog"
         className={cn(
-          'pop-in absolute start-1/2 top-[12vh] flex max-h-[min(36rem,calc(100dvh-1.5rem))] w-[min(37.5rem,calc(100vw-2rem))] -translate-x-1/2 flex-col rtl:translate-x-1/2',
-          'overflow-hidden rounded-[1.25rem] border border-line bg-card text-text shadow-panel max-lg:inset-x-4 max-lg:w-auto max-lg:translate-x-0',
+          'pop-in absolute start-1/2 top-[12vh] flex max-h-[min(36rem,84dvh)] w-[min(37.5rem,calc(100vw-2rem))] -translate-x-1/2 flex-col rtl:translate-x-1/2',
+          'overflow-hidden rounded-card border border-line-strong bg-card text-text shadow-panel max-lg:inset-x-4 max-lg:w-auto max-lg:translate-x-0',
         )}
       >
         <div className={cn('flex h-14 shrink-0 items-center gap-2.5 px-4.5', trimmed && 'border-b border-line')}>

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button.tsx'
 import { Field } from '@/components/ui/field.tsx'
 import {
   ArchiveIcon,
+  ArrowLeftIcon,
   CheckIcon,
   DotsThreeIcon,
   ImagesIcon,
@@ -123,14 +124,14 @@ export function ProjectView({
       <nav aria-label={h.breadcrumb} className="flex h-5 items-center gap-1.5 text-ctl-sm text-muted">
         <Link
           href={projectsPath(workspaceId, brandId)}
-          className={cn('rounded-sm transition-colors duration-[var(--chrome-fast)] hovered:text-text', FOCUS_RING)}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-sm transition-colors duration-[var(--chrome-fast)] hovered:text-text',
+            FOCUS_RING,
+          )}
         >
+          <ArrowLeftIcon aria-hidden className="size-4 rtl:-scale-x-100" />
           {h.breadcrumb}
         </Link>
-        <span aria-hidden>/</span>
-        <span aria-current="page" className="truncate font-medium text-text">
-          {project.name}
-        </span>
       </nav>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -200,7 +201,9 @@ export function ProjectView({
             </MenuItem>
             <MenuItem
               label={h.assets}
-              onSelect={() => router.push(`${brandPath(workspaceId, brandId, 'assets')}?project=${encodeURIComponent(project.id)}`)}
+              onSelect={() =>
+                router.push(`${brandPath(workspaceId, brandId, 'assets')}?project=${encodeURIComponent(project.id)}`)
+              }
             >
               <span className="flex items-center gap-2">
                 <ImagesIcon aria-hidden className="size-3.5" />
@@ -234,7 +237,7 @@ export function ProjectView({
         </p>
       )}
 
-      <div className="mt-6.5 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+      <div className="mt-6.5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <ProjectBoardHero
           workspaceId={workspaceId}
           brandId={brandId}

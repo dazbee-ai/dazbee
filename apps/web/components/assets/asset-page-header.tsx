@@ -1,7 +1,7 @@
 'use client'
 
 // Page-mode header bar for AssetBrowser: aligns the Assets heading (h1 on Brand Assets, h2 on a
-// Project page) with expandable search, filter/sort popover, and the primary blue pill Upload CTA
+// Project page) with expandable search, filter/sort popover, and the Upload action
 // so Brand Assets and Project Assets match the Projects and Designs headers.
 import { type ReactNode, useState } from 'react'
 
@@ -98,7 +98,10 @@ export function AssetPageHeader({
           {showControls &&
             (searchOpen || query.length > 0 ? (
               <div className="relative flex items-center">
-                <MagnifyingGlassIcon aria-hidden className="pointer-events-none absolute inset-s-3.5 size-4 text-muted" />
+                <MagnifyingGlassIcon
+                  aria-hidden
+                  className="pointer-events-none absolute inset-s-3.5 size-4 text-muted"
+                />
                 <Field
                   name="asset-search"
                   type="search"
@@ -110,7 +113,7 @@ export function AssetPageHeader({
                   placeholder={t.searchAssets}
                   aria-label={t.search}
                   autoFocus
-                  className="w-56 rounded-full ps-10 pe-10 text-ctl-sm [&::-webkit-search-cancel-button]:hidden"
+                  className="w-56 rounded-row ps-10 pe-10 text-ctl-sm [&::-webkit-search-cancel-button]:hidden"
                 />
                 <Button
                   variant="ghost"

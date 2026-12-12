@@ -75,14 +75,15 @@ export function ProjectBoardHero({
 
   if (!view)
     return (
-      <div className="studio-board-bg grid min-h-87.5 place-items-center rounded-[1.25rem] border-[1.5px] border-accent">
+      <div className="studio-board-bg grid min-h-65 place-items-center rounded-card border border-line-strong">
         <EmptyState
           row
           art="board"
           title={h.firstIdeas.title}
           line={h.firstIdeas.line}
           action={openButton || undefined}
-          className="py-10"
+          artClassName="w-60 h-41"
+          className="gap-6 py-8"
         />
       </div>
     )
@@ -90,7 +91,7 @@ export function ProjectBoardHero({
   return (
     <section
       aria-label={h.boardView}
-      className="studio-board-bg relative h-105 overflow-hidden rounded-[0.875rem] border-[1.5px] border-accent"
+      className="studio-board-bg relative h-105 overflow-hidden rounded-card border border-line-strong"
     >
       <MiniView workspaceId={workspaceId} brandId={brandId} view={view} />
       {openButton && <div className="absolute inset-e-4 bottom-4">{openButton}</div>}

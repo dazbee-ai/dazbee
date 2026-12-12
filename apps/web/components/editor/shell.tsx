@@ -189,6 +189,7 @@ export function EditorShell({
           dock: [dock.current, ...cornerPieces()].map(boxOf),
         },
         rtl,
+        window.innerWidth,
       )
       const key = JSON.stringify(insets)
       if (key === reported.current) return
@@ -260,16 +261,10 @@ export function EditorShell({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="h-dvh overflow-hidden bg-bg text-text">
+      <div className="studio-workspace h-dvh overflow-hidden bg-bg text-text">
         <div className="relative flex h-full min-h-0">
           {/* The rail and the left panel beside the stage. */}
-          <EditorRail
-            workspaceId={workspaceId}
-            brandId={brandId}
-            flyout={flyout}
-            rtl={rtl}
-            account={account}
-          />
+          <EditorRail workspaceId={workspaceId} brandId={brandId} flyout={flyout} rtl={rtl} account={account} />
 
           <FlyoutCard
             flyout={flyout}
@@ -291,7 +286,7 @@ export function EditorShell({
                 {(history || corner) && (
                   <div
                     data-testid="island-utility"
-                    className="flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-line bg-bg px-1 shadow-panel"
+                    className="flex h-10 shrink-0 items-center gap-0.5 rounded-card border border-line-strong bg-card px-1 shadow-panel"
                   >
                     {history}
                     {history && corner && <span aria-hidden className={cn(BAR_DIVIDER, 'mx-0.5 h-4.5')} />}

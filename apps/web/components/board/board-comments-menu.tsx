@@ -123,7 +123,7 @@ export function BoardCommentsMenu({
         aria-haspopup="dialog"
         onClick={() => setMenuOpen((prev) => !prev)}
         className={cn(
-          'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[0.78125rem] font-medium whitespace-nowrap transition-colors',
+          'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-row border px-3 text-[0.78125rem] font-medium whitespace-nowrap transition-colors',
           menuOpen
             ? 'border-transparent bg-accent-soft text-accent-text'
             : 'border-line bg-bg text-text hover:bg-hover',
@@ -148,7 +148,7 @@ export function BoardCommentsMenu({
           aria-label={c.title}
           data-testid="board-comments-panel"
           onPointerDown={(event) => event.stopPropagation()}
-          className="pop-in absolute inset-e-0 top-full z-30 mt-2 flex w-80 flex-col overflow-hidden rounded-[1.125rem] border border-line-strong bg-bg/96 backdrop-blur-md"
+          className="pop-in absolute inset-e-0 top-full z-30 mt-2 flex w-80 flex-col overflow-hidden rounded-card border border-line-strong bg-bg/96 backdrop-blur-md"
         >
           <div className="p-2 pb-1.5">
             <div

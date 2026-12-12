@@ -70,7 +70,7 @@ export function KitEditor({
 
   // Wide: the Brand kit mock's cards, each headed by its name in the body face rather than small capitals.
   const section = wide
-    ? 'flex min-w-0 flex-col gap-3.5 rounded-[1.25rem] border border-line-strong bg-bg px-5 py-4.5 [&>h3]:text-ctl-lg [&>h3]:font-semibold [&>h3]:tracking-normal [&>h3]:text-text [&>h3]:normal-case'
+    ? 'flex min-w-0 flex-col gap-3.5 rounded-card border border-line bg-card p-6 [&>h3]:text-ctl-lg [&>h3]:font-semibold [&>h3]:tracking-normal [&>h3]:text-text [&>h3]:normal-case'
     : 'flex flex-col gap-2.5 border-t border-line px-4.5 py-4'
   const pickLogo = (asset: AssetSummary) => {
     rememberAssets([asset])

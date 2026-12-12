@@ -23,8 +23,8 @@ export function FirstProject() {
         {f.steps.map((step, index) => {
           const Icon = STEP_ICONS[index] ?? TextLinesIcon
           return (
-            <li key={step.title} className="flex items-start gap-3.5 rounded-[1.125rem] bg-surface p-4.5">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card text-accent-text">
+            <li key={step.title} className="flex items-start gap-3.5 border-t border-line-strong py-5">
+              <span className="grid size-10 shrink-0 place-items-center rounded-row bg-surface text-accent-text">
                 <Icon aria-hidden className="size-4.5" />
               </span>
               <span className="flex min-w-0 flex-col">

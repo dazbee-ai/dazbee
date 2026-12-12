@@ -1,7 +1,4 @@
-// The Brands page (ADR-0011, ADR-0013), as the Brands mock draws it: a card per brand with its latest
-// design, its square and how many designs and projects it has, and New brand as a button and the last
-// card for a member who may add one. A member limited to some brands sees only theirs, and with none,
-// a line saying to ask the Owner for one.
+// Workspace brands with their latest design or a monogram cover.
 import { redirect } from 'next/navigation'
 
 import { addBrand } from '@/app/actions.ts'
@@ -16,7 +13,7 @@ import { designPictureSrc } from '@/lib/design-picture.ts'
 import { needsWelcome, openingBrand } from '@/lib/home.ts'
 import { brandWords, counted, designCount, format } from '@/lib/i18n/index.ts'
 import { getLocale, getMessages } from '@/lib/i18n/server.ts'
-import { designCover, getAccess, listBrands, listDesigns, listProjects } from '@/lib/server/api.ts'
+import { designCover, getAccess, getWorkspace, listBrands, listDesigns, listProjects } from '@/lib/server/api.ts'
 import { canAddBrand } from '@/lib/settings-rights.ts'
 
 export const dynamic = 'force-dynamic'
@@ -29,11 +26,12 @@ export default async function HomePage({
   searchParams: Promise<{ sort?: string }>
 }) {
   const [{ workspaceId }, { sort }] = await Promise.all([params, searchParams])
-  const [t, locale, brands, { role, limited }] = await Promise.all([
+  const [t, locale, brands, { role, limited }, workspace] = await Promise.all([
     getMessages(),
     getLocale(),
     listBrands(workspaceId),
     getAccess(workspaceId),
+    getWorkspace(workspaceId),
   ])
   const words = brandWords(t)
   if (needsWelcome(brands, limited)) redirect(workspacePath(workspaceId, 'welcome'))
@@ -88,9 +86,13 @@ export default async function HomePage({
   const adds = canAddBrand(role, limited)
   const here = workspacePath(workspaceId)
   return (
-    <LibraryShell rulersTarget="#brands-grid">
+    <LibraryShell>
       <NewBrandProvider>
-        <PageHead title={words.title}>
+        <div className="mt-[6vh] mb-3 flex items-center gap-2.5 font-mono text-label uppercase tracking-[0.12em] text-muted">
+          <span className="size-2 bg-[var(--studio-highlight)]" />
+          {workspace.name}
+        </div>
+        <PageHead title={words.title} meta={String(cards.length)}>
           <SortMenu
             label={l.sort.label}
             picked={byName ? 'name' : 'latest'}
@@ -101,39 +103,30 @@ export default async function HomePage({
           />
           {adds && <NewBrandButton label={words.add} />}
         </PageHead>
+        {adds && (
+          <NewBrandCard
+            action={addBrand.bind(null, workspaceId)}
+            words={{
+              start: l.start,
+              placeholder: l.startPlaceholder,
+              callIt: l.callIt,
+              change: l.change,
+              name: words.name,
+              create: l.create,
+              cancel: l.cancel,
+            }}
+          />
+        )}
         <ul
           id="brands-grid"
           aria-label={words.title}
-          className="mt-6.5 grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-3"
+          className="brand-gallery mt-9 grid gap-6 border-t border-line pt-8"
         >
           {shown.map((entry, i) => (
             <li key={entry.card.id} className="rise min-w-0" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>
-              <BrandCard
-                workspaceId={workspaceId}
-                brand={entry.card}
-                stats={statsOf(entry)}
-                words={{ nothingMade: l.brandNothingMade, makeFirstAd: l.makeFirstAd }}
-              />
+              <BrandCard workspaceId={workspaceId} brand={entry.card} stats={statsOf(entry)} />
             </li>
           ))}
-          {adds && (
-            <li className="rise min-w-0" style={{ animationDelay: `${Math.min(cards.length, 12) * 40}ms` }}>
-              <NewBrandCard
-                action={addBrand.bind(null, workspaceId)}
-                words={{
-                  add: words.add,
-                  line: l.newBrandLine,
-                  start: l.start,
-                  placeholder: l.startPlaceholder,
-                  callIt: l.callIt,
-                  change: l.change,
-                  name: words.name,
-                  create: l.create,
-                  cancel: l.cancel,
-                }}
-              />
-            </li>
-          )}
         </ul>
       </NewBrandProvider>
     </LibraryShell>

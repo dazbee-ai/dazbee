@@ -90,14 +90,14 @@ export function ToolDock({
       aria-label={t.editor.tools}
       data-dock
       style={{
-        borderRadius: expanded ? '24px 24px 0px 0px' : '24px',
+        borderRadius: expanded ? 'var(--radius-card) var(--radius-card) 0 0' : 'var(--radius-card)',
         transition: expanded
           ? 'border-radius 170ms cubic-bezier(0.32, 0.72, 0, 1)'
           : 'border-radius 180ms cubic-bezier(0.32, 0.72, 0, 1) 60ms',
       }}
-      className="pointer-events-auto relative z-20 flex w-max items-center gap-0.5 border border-side-edge bg-side p-1"
+      className="pointer-events-auto relative z-20 flex w-max items-center gap-1 border border-line-strong bg-card p-1.5"
     >
-      {/* Floating pill shadow, fading via compositor opacity as the pill merges into the drawer */}
+      {/* Floating dock shadow, fading via compositor opacity as the pill merges into the drawer */}
       <span
         aria-hidden
         style={{

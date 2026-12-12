@@ -277,7 +277,7 @@ export function EditorShell({
 
           <main ref={stage} className="group/stage studio-board-bg relative min-w-0 flex-1 overflow-clip">
             {/* Over the stage's top: Undo/Redo + Zoom capsule and Snapshot/Share/Export at end. */}
-            <header className="pointer-events-none absolute start-4 end-4 top-4 z-30 flex items-center justify-end gap-3">
+            <header className="studio-editor-actions pointer-events-none absolute start-4 end-4 top-4 z-30 flex items-center justify-end gap-3">
               <div
                 ref={endIsland}
                 data-testid="island-end"

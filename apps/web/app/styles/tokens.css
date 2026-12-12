@@ -434,8 +434,8 @@
   --color-span-bg-hover: var(--span-bg-hover);
   --color-span-line: var(--span-line);
   --color-span-handle: var(--span-handle);
-  --font-sans: var(--font-instrument-sans), var(--font-noto-arabic), system-ui, sans-serif;
-  --font-display: var(--font-instrument-sans), var(--font-noto-arabic), system-ui, sans-serif;
+  --font-sans: var(--studio-sans, var(--font-instrument-sans)), var(--font-noto-arabic), system-ui, sans-serif;
+  --font-display: var(--studio-display, var(--font-instrument-sans)), var(--font-noto-arabic), system-ui, sans-serif;
   --font-mono: var(--font-dm-mono), ui-monospace, monospace;
   --radius-row: var(--radius);
   --radius-card: var(--radius-card);

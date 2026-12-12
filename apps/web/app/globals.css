@@ -5,6 +5,8 @@
  * first, ahead of the rules in this file.
  */
 @import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/nunito';
 /* Below the utilities, so a scrolling area keeps the position and overflow its classes give it. */
 @import 'overlayscrollbars/overlayscrollbars.css' layer(components);
 @import './styles/tokens.css';

@@ -14,15 +14,8 @@ import type { BrandSummary, MemberRole, ProjectSummary, WorkspaceSummary } from 
 
 import { Avatar } from '@/components/ui/avatar.tsx'
 import { DazbeeMark } from '@/components/ui/dazbee-mark.tsx'
-import {
-  FolderIcon,
-  HouseIcon,
-  type Icon,
-  ImagesIcon,
-  PaletteIcon,
-  SidebarCollapseIcon,
-  SquaresFourIcon,
-} from '@/components/ui/icons.tsx'
+import { FolderIcon, SidebarCollapseIcon } from '@/components/ui/icons.tsx'
+import { NavigationIcon, type NavigationMark } from '@/components/ui/navigation-icon.tsx'
 import { brandPath, workspacePath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -59,14 +52,14 @@ export interface StudioSidebarProps {
 interface NavItem extends NavTarget {
   key: string
   label: string
-  icon: Icon
+  icon: NavigationMark
 }
 
 /** A quiet button of the sidebar's top row: 40 × 44, muted, lit on hover. */
 const TOP_BUTTON = 'studio-ghost grid h-11 w-10 shrink-0 cursor-pointer place-items-center rounded-row text-muted'
 /** A labelled tile of the rail: 68 × 60, its icon over its name. */
 const RAIL_TILE =
-  'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-row text-[0.75rem] font-medium'
+  'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-row text-[0.8rem] font-medium'
 
 /** The narrowest screen the sidebar opens on by itself, where the person hasn't picked. */
 const NARROW = '(max-width: 1023px)'
@@ -145,7 +138,7 @@ export function StudioSidebar({
     // Workspace-level screens (Brands, Welcome, workspace Settings) show only the rail's top
     // mark/switcher and bottom usage/theme/account controls; brand pages show full nav.
     if (!brandId) return []
-    const page = (key: string, label: string, icon: Icon, path?: string): NavItem => ({
+    const page = (key: string, label: string, icon: NavigationMark, path?: string): NavItem => ({
       key,
       href: path ? brandPath(workspace.id, brandId, path) : brandPath(workspace.id, brandId),
       label,
@@ -156,16 +149,16 @@ export function StudioSidebar({
     const designsBase = brandPath(workspace.id, brandId, 'designs')
     return [
       {
-        ...page('home', t.library.home, HouseIcon),
+        ...page('home', t.library.home, 'home'),
         also: activeProjectId ? [designsBase] : [designsBase, boardsBase],
       },
       {
-        ...page('projects', t.library.projects, FolderIcon, 'projects'),
+        ...page('projects', t.library.projects, 'projects', 'projects'),
         ...(activeProjectId ? { also: [boardsBase] } : {}),
       },
-      page('templates', t.library.templates, SquaresFourIcon, 'templates'),
-      page('assets', t.library.assets, ImagesIcon, 'assets'),
-      page('kit', t.home.brandKit, PaletteIcon, 'kit'),
+      page('templates', t.library.templates, 'templates', 'templates'),
+      page('assets', t.library.assets, 'assets', 'assets'),
+      page('kit', t.home.brandKit, 'brand', 'kit'),
     ]
   }, [brandId, activeProjectId, workspace.id, t])
 
@@ -187,7 +180,7 @@ export function StudioSidebar({
       data-folded={folded || undefined}
       className={cn(
         'studio-nav sticky top-0 z-30 flex h-dvh shrink-0 flex-col overflow-x-hidden overflow-y-auto border-e border-side-edge bg-side text-text transition-[width] duration-[var(--chrome)] ease-[var(--ease-out)]',
-        folded ? 'w-23' : 'w-65',
+        folded ? 'w-23' : 'w-70',
       )}
     >
       {folded ? (
@@ -244,11 +237,13 @@ export function StudioSidebar({
           />
         </div>
       ) : (
-        <div className="flex h-full min-h-0 flex-col gap-1.5 px-3 py-4">
+        <div className="flex h-full min-h-0 flex-col gap-1 px-4 py-4">
           <div className="flex h-11 shrink-0 items-center gap-2.5 ps-2.5">
             <Link href={homeHref} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg">
               <DazbeeMark className="size-6" />
-              <span className="truncate text-heading-lg font-bold tracking-[-0.055em] lowercase">{t.app.name}</span>
+              <span className="truncate font-display text-[1.8rem] font-extrabold tracking-[-0.045em] lowercase">
+                {t.app.name}
+              </span>
             </Link>
             <button
               type="button"
@@ -258,7 +253,7 @@ export function StudioSidebar({
               data-testid="sidebar-fold"
               className={TOP_BUTTON}
             >
-              <SidebarCollapseIcon aria-hidden className="size-4.5 rtl:-scale-x-100" />
+              <SidebarCollapseIcon aria-hidden className="size-5 rtl:-scale-x-100" />
             </button>
           </div>
 
@@ -290,7 +285,7 @@ export function StudioSidebar({
 
           <UsageMeter percentUsed={percentUsed} href={usageHref} />
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1 border-t border-line pt-3">
             <AccountMenu
               {...account}
               place={{ side: 'top', align: 'start', sideOffset: 6 }}
@@ -319,17 +314,17 @@ export function StudioSidebar({
 
 /** A page of the full sidebar: 44 px, its icon and name, the current one on the light fill in bold. */
 function NavLink({ item, current }: { item: NavItem; current: boolean }) {
-  const { href, label, icon: ItemIcon } = item
+  const { href, label, icon } = item
   return (
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
       className={cn(
         'flex h-12 shrink-0 items-center gap-3 rounded-row px-3 text-body',
-        current ? 'studio-current font-semibold' : 'studio-ghost font-medium text-muted',
+        current ? 'studio-current font-semibold' : 'studio-ghost font-medium text-text/80',
       )}
     >
-      <ItemIcon aria-hidden className="size-5 shrink-0" />
+      <NavigationIcon name={icon} />
       <span className="truncate">{label}</span>
     </Link>
   )
@@ -337,14 +332,14 @@ function NavLink({ item, current }: { item: NavItem; current: boolean }) {
 
 /** A page of the rail: a 68 × 60 tile, its icon over its name. */
 function RailLink({ item, current }: { item: NavItem; current: boolean }) {
-  const { href, label, icon: ItemIcon } = item
+  const { href, label, icon } = item
   return (
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
       className={cn(RAIL_TILE, current ? 'studio-current' : 'studio-ghost text-muted')}
     >
-      <ItemIcon aria-hidden className="size-5" />
+      <NavigationIcon name={icon} />
       <span className="max-w-full truncate px-1">{label}</span>
     </Link>
   )
@@ -370,8 +365,8 @@ function ProjectList({
   const t = useMessages()
   const s = t.library.sidebar
   return (
-    <div className="mt-4 flex min-h-0 flex-col gap-1 border-t border-line pt-5">
-      <span className="mx-3 mb-1.5 truncate font-mono text-[0.75rem] uppercase tracking-widest text-muted">
+    <div className="mt-4 flex min-h-20 flex-col gap-1 border-t border-line pt-5">
+      <span className="mx-3 mb-1.5 shrink-0 truncate text-ctl-sm font-semibold text-muted">
         {format(s.brandProjects, { brand: brand.name })}
       </span>
       <div className="-mx-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto px-1">
@@ -385,19 +380,10 @@ function ProjectList({
               aria-current={current ? 'page' : undefined}
               className={cn(
                 'flex h-10 shrink-0 items-center gap-3 rounded-row px-3 text-body',
-                current ? 'bg-cur font-semibold text-text' : 'studio-ghost font-normal text-text',
+                current ? 'bg-accent-soft font-semibold text-accent-text' : 'studio-ghost font-normal text-text/80',
               )}
             >
-              <span aria-hidden className="grid w-4.5 shrink-0 place-items-center">
-                <span
-                  className={cn(
-                    'size-2 rounded-[0.125rem] border-[1.5px]',
-                    current
-                      ? 'border-[var(--studio-highlight)] bg-[var(--studio-highlight)]'
-                      : 'border-text bg-transparent',
-                  )}
-                />
-              </span>
+              <FolderIcon aria-hidden className="size-5 shrink-0 text-muted" />
               <span title={project.name} className="min-w-0 flex-1 truncate">
                 {project.name}
               </span>

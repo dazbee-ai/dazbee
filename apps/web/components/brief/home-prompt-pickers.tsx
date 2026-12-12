@@ -62,7 +62,7 @@ export function HomeAttachMenu({
       label={s.attach}
       testId="home-attach-menu"
       place={PICKER_PLACE}
-      className="w-64 gap-0.5 p-1.5"
+      className="w-76 gap-0.5 p-1.5"
       trigger={
         <button
           type="button"
@@ -206,9 +206,9 @@ export function HomeTargetMenu({
 /** A row's words over a quieter line saying what it does. */
 function TwoLines({ title, line }: { title: string; line: string }) {
   return (
-    <span className="flex min-w-0 flex-1 flex-col leading-[1.25]">
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-snug">
       <span className="truncate">{title}</span>
-      <span className="truncate text-label text-muted">{line}</span>
+      <span className="whitespace-normal text-label text-muted">{line}</span>
     </span>
   )
 }

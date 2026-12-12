@@ -113,7 +113,7 @@ export function HomeKitPopover({
       label={t.home.brandKit}
       testId="home-kit-popover"
       place={PICKER_PLACE}
-      className="flex w-72 flex-col p-2.5"
+      className="flex w-84 flex-col p-2.5"
       trigger={
         <button
           type="button"
@@ -147,7 +147,9 @@ export function HomeKitPopover({
           <div className="flex items-center justify-between gap-2 px-1 pt-0.5 pb-1">
             <span className="flex min-w-0 items-baseline gap-1.5">
               <span className="shrink-0 font-semibold">{t.home.brandKit}</span>
-              <span className="truncate text-label text-muted">{brandName}</span>
+              <span className="truncate text-label text-muted" title={brandName}>
+                {brandName}
+              </span>
             </span>
             <button
               type="button"

@@ -133,7 +133,7 @@ export function PromptFrame({
       <div className="flex w-full items-center justify-between gap-6 pb-7 lg:pb-10">
         <h1
           id="studio-home-title"
-          className="min-w-0 flex-1 font-display text-[clamp(2.5rem,4vw,4.25rem)] leading-[1.05] font-semibold tracking-[-0.05em] text-balance [overflow-wrap:anywhere]"
+          className="min-w-0 flex-1 font-display text-[clamp(2.5rem,4vw,4.25rem)] leading-[1.05] font-semibold text-balance [overflow-wrap:anywhere]"
         >
           {titleBefore}
           <bdi className="text-[var(--studio-highlight)]">{brandName}</bdi>

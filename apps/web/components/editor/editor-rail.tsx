@@ -6,16 +6,8 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
-import {
-  ClockIcon,
-  FilesIcon,
-  HouseIcon,
-  type Icon,
-  ImagesIcon,
-  PaletteIcon,
-  StackIcon,
-} from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { NavigationIcon } from '@/components/ui/navigation-icon.tsx'
 import { Tooltip, withShortcut } from '@/components/ui/tooltip.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -25,12 +17,12 @@ import { keyOf } from '@/lib/shortcut-keys.ts'
 import { type Flyout, toggleFlyout } from './edit-store.ts'
 
 /** Each panel's button: its icon, and the action whose key opens it too, which its tooltip shows. */
-const PANELS: { id: Flyout; icon: Icon; shortcut?: 'assets' }[] = [
-  { id: 'layers', icon: StackIcon },
-  { id: 'assets', icon: ImagesIcon, shortcut: 'assets' },
-  { id: 'brand', icon: PaletteIcon },
-  { id: 'pages', icon: FilesIcon },
-  { id: 'versions', icon: ClockIcon },
+const PANELS: { id: Flyout; shortcut?: 'assets' }[] = [
+  { id: 'layers' },
+  { id: 'assets', shortcut: 'assets' },
+  { id: 'brand' },
+  { id: 'pages' },
+  { id: 'versions' },
 ]
 
 export function EditorRail({
@@ -56,22 +48,22 @@ export function EditorRail({
     <nav
       aria-label={t.editor.tools}
       data-testid="editor-rail"
-      className="studio-nav z-20 flex h-full w-21 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-e border-side-edge bg-side py-3.5 text-text"
+      className="studio-nav z-20 flex h-full w-23 shrink-0 flex-col items-center gap-1.5 overflow-y-auto border-e border-side-edge bg-side py-3.5 text-text"
     >
       <Tooltip label={t.library.home} side={tipSide}>
         <Link
           href={homeHref}
           aria-label={t.library.home}
           data-testid="rail-home"
-          className={cn('studio-ghost grid size-11 shrink-0 place-items-center rounded-xl text-muted', FOCUS_RING)}
+          className={cn('studio-ghost grid size-11 shrink-0 place-items-center rounded-row text-muted', FOCUS_RING)}
         >
-          <HouseIcon size={20} aria-hidden />
+          <NavigationIcon name="home" />
         </Link>
       </Tooltip>
 
       <span aria-hidden className="mt-1 mb-1.5 h-px w-9 shrink-0 bg-line" />
 
-      {PANELS.map(({ id, icon: Glyph, shortcut }) => {
+      {PANELS.map(({ id, shortcut }) => {
         const active = flyout === id
         const label = labelOf(id)
         return (
@@ -90,8 +82,8 @@ export function EditorRail({
                 FOCUS_RING,
               )}
             >
-              <Glyph size={20} aria-hidden />
-              <span className="max-w-16 truncate text-[0.75rem] leading-none font-medium">{label}</span>
+              <NavigationIcon name={id} />
+              <span className="max-w-16 truncate text-[0.8rem] leading-none font-medium">{label}</span>
             </button>
           </Tooltip>
         )

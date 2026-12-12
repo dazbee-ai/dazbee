@@ -145,9 +145,10 @@ export function editorPlayback({ view, motion, signal, now }: PlaybackDeps): Edi
     const frame = design.frames[frameId]
     if (!frame) return undefined
 
-    const active = resolveActiveFrame()
-    const evalTime = frameId === active ? Math.max(0, Math.min(duration(frameId), time)) : 0
-    const evalMode = frameId === active && mode !== 'edit' ? 'live' : 'edit'
+    const needsActive = mode !== 'edit' || time > 0
+    const isActive = needsActive && frameId === resolveActiveFrame()
+    const evalTime = isActive ? Math.max(0, Math.min(duration(frameId), time)) : 0
+    const evalMode = isActive && mode !== 'edit' ? 'live' : 'edit'
     const base = evaluateFrame(scene, frame.timeline, evalTime, evalMode, splitCache)
 
     if (hoverPreview && hoverPreview.frameId === frameId) {

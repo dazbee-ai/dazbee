@@ -210,12 +210,14 @@ export function isFrameAnimated(design: Pick<Design, 'frames' | 'nodes'>, frameI
   if (!frame) return false
   if ((frame.timeline?.audio?.length ?? 0) > 0) return true
   if (frame.fills.some((fill) => fill.type === 'video' && fill.visible !== false)) return true
-  const frameOf = frameFinder(design as Design)
+  let frameOf: ((id: string) => string | undefined) | undefined
   for (const [id, node] of Object.entries(design.nodes)) {
-    if (frameOf(id) !== frameId) continue
-    if (hasLayerMotion(node.props.motion)) return true
-    if ('fills' in node.props && node.props.fills.some((fill) => fill.type === 'video' && fill.visible !== false))
-      return true
+    const animated =
+      hasLayerMotion(node.props.motion) ||
+      ('fills' in node.props && node.props.fills.some((fill) => fill.type === 'video' && fill.visible !== false))
+    if (!animated) continue
+    frameOf ??= frameFinder(design as Design)
+    if (frameOf(id) === frameId) return true
   }
   return false
 }

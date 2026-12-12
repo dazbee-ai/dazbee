@@ -148,23 +148,28 @@ export function TimelineDock({
         ...(clearRightPanel ? { ['--dock-end-inset' as string]: `${EDIT_PANEL_WIDTH}px` } : {}),
       }}
       className={cn(
-        'pointer-events-none absolute start-0 z-[18] flex flex-col items-center',
+        '@container/timeline pointer-events-none absolute start-0 z-[18] flex flex-col items-center',
         clearRightPanel ? 'end-0 lg:end-(--dock-end-inset)' : 'end-0',
       )}
     >
-      <div className={cn('pointer-events-none relative z-20 flex w-full items-end gap-6', drawerMounted && '-mb-px')}>
+      <div
+        className={cn(
+          'pointer-events-none relative z-20 flex w-full items-end',
+          drawerMounted && '-mb-px @min-[49rem]/timeline:gap-10',
+        )}
+      >
         <div
           style={{ opacity: expanded ? 1 : 0, transition: drawerOpacityTransition }}
-          className="flex min-w-0 flex-1 items-end justify-start"
+          className="flex min-w-0 flex-1 items-end justify-start @max-[49rem]/timeline:absolute @max-[49rem]/timeline:bottom-full @max-[49rem]/timeline:start-0"
         >
           {drawerMounted && editor && <ReturnToEditChip editor={editor} expanded={expanded} />}
         </div>
 
-        <div className="shrink-0">{dock(expanded)}</div>
+        <div className="shrink-0 @max-[49rem]/timeline:mx-auto">{dock(expanded)}</div>
 
         <div
           style={{ opacity: expanded ? 1 : 0, transition: drawerOpacityTransition }}
-          className="flex min-w-0 flex-1 items-end justify-end"
+          className="flex min-w-max flex-1 items-end justify-end @max-[49rem]/timeline:absolute @max-[49rem]/timeline:bottom-full @max-[49rem]/timeline:end-1 @max-[49rem]/timeline:mb-2"
         >
           {drawerMounted && editor && (
             <TimelineControlsTab
@@ -192,7 +197,7 @@ export function TimelineDock({
             willChange: 'opacity',
           }}
           className={cn(
-            'relative flex w-full flex-col border-t border-side-edge bg-side shadow-panel',
+            'relative flex w-full flex-col border-t border-side-edge bg-side',
             expanded ? 'pointer-events-auto' : 'pointer-events-none',
           )}
         >

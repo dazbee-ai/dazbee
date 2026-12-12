@@ -39,6 +39,7 @@
   --studio-grid: #ffffff0f;
   --studio-highlight: var(--accent-text);
   --studio-shadow: #000;
+  --studio-overlay-shadow: 0 3px 0 var(--studio-shadow), 0 12px 30px #0002;
   --shadow: 0 2px 0 var(--studio-shadow), 0 8px 24px #0002;
 }
 :root[data-theme='light']:has(.studio-workspace) {
@@ -68,7 +69,9 @@
   --studio-action: #d2daff;
   --studio-action-text: #1c2866;
   --studio-action-edge: #98a7ea;
-  --studio-shadow: #d6d6d2;
+  --studio-shadow: transparent;
+  --shadow: 0 0 transparent;
+  --studio-overlay-shadow: none;
 }
 @media (min-width: 1600px) and (min-height: 900px) {
   :root:has(.studio-workspace) {
@@ -78,6 +81,13 @@
   .studio-editor-actions {
     --spacing: 3.3px;
   }
+}
+:root[data-theme='light']:has(.studio-workspace) .studio-primary {
+  box-shadow: none;
+  translate: none;
+}
+:root[data-theme='light'] .brand-poster:is(:hover, :focus-visible) {
+  box-shadow: none;
 }
 .studio-workspace :is(h1, h2).font-display {
   font-weight: 760;
@@ -129,9 +139,7 @@
     border-radius: var(--radius-card);
     border-color: var(--line-strong);
     background-color: var(--card);
-    box-shadow:
-      0 3px 0 var(--studio-shadow),
-      0 12px 30px #0002;
+    box-shadow: var(--studio-overlay-shadow);
     overscroll-behavior: contain;
   }
   [data-radix-popper-content-wrapper] > .pop-in {

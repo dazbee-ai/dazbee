@@ -93,7 +93,7 @@ export function TimelineControlsTab({
       data-timeline-chrome={expanded ? '' : undefined}
       data-testid="timeline-controls-tab"
       className={cn(
-        'relative flex h-9 shrink-0 items-center gap-0.5 rounded-ss-[18px] border-t border-s border-side-edge bg-side px-2',
+        'relative flex h-9 shrink-0 items-center gap-0.5 rounded-ss-[18px] @max-[49rem]/timeline:rounded-card @max-[49rem]/timeline:border border-t border-s border-side-edge bg-side px-2',
         expanded ? 'pointer-events-auto' : 'pointer-events-none',
       )}
     >
@@ -101,14 +101,14 @@ export function TimelineControlsTab({
       <span
         aria-hidden
         style={{ bottom: -1, height: 2 }}
-        className="pointer-events-none absolute inset-x-0 z-10 bg-side"
+        className="pointer-events-none absolute inset-x-0 z-10 bg-side @max-[49rem]/timeline:hidden"
       />
 
       {/* Start-side concave quarter-circle shoulder fillet matching ToolDock */}
       <div
         aria-hidden
         style={{ width: 20, height: 19, bottom: -1, insetInlineStart: -19 }}
-        className="pointer-events-none absolute z-10"
+        className="pointer-events-none absolute z-10 @max-[49rem]/timeline:hidden"
       >
         <svg width="20" height="19" viewBox="0 0 20 19" fill="none" className="block rtl:-scale-x-100">
           <path d="M 20,0 L 20,19 L 0,19 C 10.5,19 18.5,10.5 18.5,0 Z" fill="var(--side)" />

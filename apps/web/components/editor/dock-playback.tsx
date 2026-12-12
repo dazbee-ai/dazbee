@@ -84,7 +84,7 @@ export function DockPlayback({ editor }: { editor: Editor }) {
           aria-pressed={playback.isPlaying}
           onClick={() => editor.playback.togglePlay()}
           className={cn(
-            'relative mx-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-accent-solid text-on-accent transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-accent-solid-hover active:scale-95',
+            'relative mx-1 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-[var(--studio-action)] text-[var(--studio-action-text)] transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-accent-soft hover:text-accent-text active:scale-95',
             FOCUS_RING,
           )}
         >

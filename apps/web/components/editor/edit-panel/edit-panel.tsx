@@ -61,7 +61,7 @@ import { useEditSheet } from './sheet-heights.ts'
 
 /** The edit panel's card: crisp Studio side surface on desktop, frosted glass sheet on a tablet. */
 const CARD =
-  'pop-in absolute z-20 flex flex-col overflow-hidden border border-side-edge bg-side shadow-panel outline-none max-lg:surface-frost'
+  'pop-in absolute z-20 flex flex-col overflow-hidden border border-side-edge bg-side outline-none max-lg:shadow-panel max-lg:surface-frost'
 /**
  * The panel docked at the stage's end side, as mocks/06-editor draws it: the stage's full height, its edge towards the
  * stage, and Snapshot, Share and Export at its top, in the room it keeps above what it holds (`--panel-top`).

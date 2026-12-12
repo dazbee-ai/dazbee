@@ -27,7 +27,7 @@ export const ASSET_TILE =
 /** A tool dock button's shape; its width is the caller's. */
 export const DOCK_BUTTON = `grid h-10 cursor-pointer place-items-center rounded-row transition-colors duration-[var(--chrome-fast)] ${FOCUS_RING}`
 /** The dock's colours for the tool in use, and for the others. */
-export const DOCK_ON = 'studio-current'
+export const DOCK_ON = 'bg-accent-soft text-accent-text'
 export const DOCK_OFF = 'text-muted hover:bg-hover hover:text-text active:bg-pressed active:text-text'
 /** One tool's round dock button, lit while the tool is in use. */
 export const dockTool = (on: boolean) => `${DOCK_BUTTON} w-10 ${on ? DOCK_ON : DOCK_OFF}`

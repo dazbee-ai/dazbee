@@ -95,7 +95,7 @@ export function ToolDock({
           ? 'border-radius 170ms cubic-bezier(0.32, 0.72, 0, 1)'
           : 'border-radius 180ms cubic-bezier(0.32, 0.72, 0, 1) 60ms',
       }}
-      className="pointer-events-auto relative z-20 flex w-max items-center gap-1 border border-line-strong bg-card p-1.5"
+      className="pointer-events-auto relative z-20 flex w-max items-center gap-1 border border-side-edge bg-side p-1.5"
     >
       {/* Floating dock shadow, fading via compositor opacity as the pill merges into the drawer */}
       <span

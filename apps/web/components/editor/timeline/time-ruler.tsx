@@ -184,52 +184,52 @@ export function TimeRuler({
           )}
           style={{ width: totalWidth }}
         >
-        {/* Hatched out-of-range zone past frame duration extending cleanly to right edge */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 end-0 border-s border-dashed border-line-strong"
-          style={{
-            left: endX,
-            backgroundImage:
-              'repeating-linear-gradient(-45deg, transparent, transparent 5px, var(--line) 5px, var(--line) 6px)',
-            opacity: 0.45,
-          }}
-        />
-
-        {ticks.map((tick) => (
+          {/* Hatched out-of-range zone past frame duration extending cleanly to right edge */}
           <div
-            key={tick.sec}
-            className={cn('pointer-events-none absolute bottom-0', tick.beyond && 'opacity-45')}
-            style={{ left: tick.x }}
-          >
-            <span className={tick.major ? 'block h-2.5 w-px bg-line-strong' : 'block h-1.5 w-px bg-line'} />
-            {tick.major && (
-              <span className="absolute start-1 bottom-2.5 font-mono text-[0.625rem] text-muted tabular-nums">
-                {tick.label}
-              </span>
-            )}
-          </div>
-        ))}
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 end-0 border-s border-dashed border-line-strong"
+            style={{
+              left: endX,
+              backgroundImage:
+                'repeating-linear-gradient(-45deg, transparent, transparent 5px, var(--line) 5px, var(--line) 6px)',
+              opacity: 0.45,
+            }}
+          />
 
-        {/* 60fps ref-driven playhead timecode badge + downward pointer caret aligned to exact x */}
-        <div
-          ref={flagRef}
-          aria-hidden
-          className="pointer-events-none absolute start-0 top-0.5 z-25 will-change-transform"
-          style={{ transform: `translate3d(${TIMELINE_PAD_START + editor.playback.time() * pxPerSec}px, 0, 0)` }}
-        >
-          <div className="flex -translate-x-1/2 flex-col items-center">
-            <span
-              ref={flagTextRef}
-              className="inline-flex h-[1.125rem] items-center rounded-[5px] bg-accent-solid px-1.5 font-mono text-[0.625rem] leading-none font-semibold text-on-accent shadow-xs tabular-nums"
+          {ticks.map((tick) => (
+            <div
+              key={tick.sec}
+              className={cn('pointer-events-none absolute bottom-0', tick.beyond && 'opacity-45')}
+              style={{ left: tick.x }}
             >
-              {formatShortSeconds(editor.playback.time())}
-            </span>
-            <svg width={8} height={5} viewBox="0 0 8 5" fill="none" className="-mt-px text-accent-solid">
-              <path d="M0 0h8L4 5 0 0Z" fill="currentColor" />
-            </svg>
+              <span className={tick.major ? 'block h-2.5 w-px bg-line-strong' : 'block h-1.5 w-px bg-line'} />
+              {tick.major && (
+                <span className="absolute start-1 bottom-2.5 font-mono text-[0.72rem] text-muted tabular-nums">
+                  {tick.label}
+                </span>
+              )}
+            </div>
+          ))}
+
+          {/* 60fps ref-driven playhead timecode badge + downward pointer caret aligned to exact x */}
+          <div
+            ref={flagRef}
+            aria-hidden
+            className="pointer-events-none absolute start-0 top-0.5 z-25 will-change-transform"
+            style={{ transform: `translate3d(${TIMELINE_PAD_START + editor.playback.time() * pxPerSec}px, 0, 0)` }}
+          >
+            <div className="flex -translate-x-1/2 flex-col items-center">
+              <span
+                ref={flagTextRef}
+                className="inline-flex h-[1.125rem] items-center rounded-[5px] bg-[var(--studio-action)] px-1.5 font-mono text-[0.72rem] leading-none font-semibold text-[var(--studio-action-text)] tabular-nums"
+              >
+                {formatShortSeconds(editor.playback.time())}
+              </span>
+              <svg width={8} height={5} viewBox="0 0 8 5" fill="none" className="-mt-px text-accent-solid">
+                <path d="M0 0h8L4 5 0 0Z" fill="currentColor" />
+              </svg>
+            </div>
           </div>
-        </div>
         </div>
       </div>
     </div>

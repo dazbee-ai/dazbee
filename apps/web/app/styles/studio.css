@@ -166,14 +166,6 @@
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
-.nav-mark {
-  --plane: color-mix(in srgb, var(--accent) 24%, var(--side));
-  stroke-width: 1.7;
-}
-.studio-current .nav-mark {
-  --plane: color-mix(in srgb, var(--accent) 46%, var(--side));
-  stroke-width: 1.95;
-}
 .studio-nav a[aria-current] {
   font-weight: 650;
 }

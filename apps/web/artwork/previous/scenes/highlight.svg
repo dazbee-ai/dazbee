@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true"
+            class="pointer-events-none absolute -inset-x-[5%] -top-[12%] -z-10 h-[130%] w-[110%] text-[var(--accent)]"
+            viewBox="0 0 440 90"
+            preserveAspectRatio="none"
+            fill="currentColor"
+          ><style>.fill-text{fill:#16151b}.fill-accent{fill:#3355ff}.stroke-text{stroke:#16151b}svg{color:#16151b;--text:#16151b;--side:#fff;--accent-text:#3355ff;--on-accent:white;--line-strong:#999;--bg:#fff;--hero-top: #e2e8ff;--city-far: #e3e9ff;--city-mid: #d9e1ff;--city-near: #ccd6ff;--city-orb: #c6d1ff;--city-floor: #d9e1ff;--city-block: #f2f4f3;--city-base: #e9ecea;--city-window: #e1e5e3;--city-lit: transparent;--city-pole: #c3c8c5;--city-road: #ecefed;--city-lane: #ffffff;--city-screen: #1b1e1c;--accent: #3355ff;--accent-solid: #3355ff;}</style>
+            <path opacity=".16" d="M9 43Q155 24 420 26L413 34L433 35L425 62Q197 59 15 79L22 68L5 69Z" />
+            <path
+              d="M318 7C200 5 4 2 4 48C4 94 431 99 436 46C441 5 353 5 272 10"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-width="1.8"
+              vector-effect="non-scaling-stroke"
+            />
+          </svg>

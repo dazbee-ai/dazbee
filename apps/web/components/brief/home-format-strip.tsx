@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 import { SpaceMark } from '@/components/library/canvas-rulers.tsx'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
-import { StudioArt } from '@/components/ui/studio-art.tsx'
+import { FormatArt } from '@/components/ui/studio-art.tsx'
 import { sizeText, STUDIO_FORMATS, type StudioFormatId } from '@/lib/brief.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
@@ -83,7 +83,7 @@ export function HomeFormatStrip({
             data-testid={`studio-format-${id}`}
             className="format-stamp flex cursor-pointer flex-col items-center gap-1 py-3.5 text-text"
           >
-            <StudioArt kind={id} className="mb-1 size-14" />
+            <FormatArt id={id} />
             <span className="text-small font-semibold">{s.formats[id]}</span>
             <span dir="ltr" className="font-mono text-micro text-muted">
               {id === 'print' ? s.printMeta : sizeText(width, height)}

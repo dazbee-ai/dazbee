@@ -136,7 +136,7 @@ export function PromptFrame({
         className="w-full pb-6 text-center font-display text-[clamp(1.25rem,4.95cqw,3.25rem)] font-semibold text-balance [overflow-wrap:anywhere] lg:pb-2"
       >
         {titleBefore}
-        <span className="relative isolate mx-[0.28em] px-[0.14em] inline-block max-w-[85%]">
+        <span className="relative isolate ms-[0.18em] me-[0.18em] inline-block max-w-[85%] px-[0.16em]">
           <svg
             aria-hidden="true"
             className="pointer-events-none absolute -inset-x-[5%] -top-[12%] -z-10 h-[130%] w-[110%] text-[var(--accent)]"

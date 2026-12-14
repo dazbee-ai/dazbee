@@ -8,8 +8,15 @@ import { type ReactNode, useState } from 'react'
 
 import { RulerCanvas } from '@/components/library/canvas-rulers.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
-import { ArrowUpIcon, FrameCornersIcon, MessageIcon } from '@/components/ui/icons.tsx'
-import { StudioArt } from '@/components/ui/studio-art.tsx'
+import {
+  ArrowUpIcon,
+  ChatBubbleIcon,
+  FrameCornersIcon,
+  MessageIcon,
+  PaletteIcon,
+  PenNibIcon,
+  TextTIcon,
+} from '@/components/ui/icons.tsx'
 import { readBrandStart } from '@/lib/brand-start.ts'
 import { cn } from '@/lib/cn.ts'
 
@@ -53,28 +60,28 @@ export function BrandStartForm({
       label: words.slots.logo,
       note: words.slots.fromSite,
       fromSite: true,
-      specimen: <StudioArt kind="logo" className="size-14" />,
+      specimen: <PenNibIcon aria-hidden size={28} />,
     },
     {
       key: 'colours',
       label: words.slots.colours,
       note: words.slots.fromSite,
       fromSite: true,
-      specimen: <StudioArt kind="swatches" className="size-14" />,
+      specimen: <PaletteIcon aria-hidden size={28} />,
     },
     {
       key: 'fonts',
       label: words.slots.fonts,
       note: words.slots.fromSite,
       fromSite: true,
-      specimen: <StudioArt kind="type" className="size-14" />,
+      specimen: <TextTIcon aria-hidden size={28} />,
     },
     {
       key: 'voice',
       label: words.slots.voice,
       note: words.slots.youAdd,
       fromSite: false,
-      specimen: <StudioArt kind="comment" className="size-14" />,
+      specimen: <ChatBubbleIcon aria-hidden size={28} />,
     },
   ]
 

@@ -42,6 +42,13 @@ describe('generateMetadata', () => {
 })
 
 describe('LoginPage', () => {
+  it('uses theme colours for the skyline and the same campaign artwork on all three screens', async () => {
+    const html = await render({})
+    expect(html).toContain('fill="var(--accent-solid)"')
+    expect(html).toContain('stroke="var(--city-ink)"')
+    expect(html.match(/src="\/sign-in\/cold-brew\.svg"/g)).toHaveLength(3)
+  })
+
   it('tells a person early access refused whom to write to, in each language', async () => {
     vi.stubEnv('SUPPORT_EMAIL', 'hello@example.com')
 

@@ -5,7 +5,7 @@ import type { Editor } from '@dazbee/editor'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { EmptyState } from '@/components/ui/empty-state.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
-import { StudioArt } from '@/components/ui/studio-art.tsx'
+import { FormatArt } from '@/components/ui/studio-art.tsx'
 import { sizeText, STUDIO_FORMATS } from '@/lib/brief.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -55,7 +55,7 @@ export function EmptyPage({
                   FOCUS_RING,
                 )}
               >
-                <StudioArt kind={id} className="mb-1 size-14" />
+                <FormatArt id={id} />
                 <span className="text-body font-semibold">{formats[id]}</span>
                 <span className="font-mono text-caption text-muted" dir="ltr">
                   {sizeText(width, height)}

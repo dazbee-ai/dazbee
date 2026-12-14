@@ -16,6 +16,9 @@ it('keeps every toolbar glyph scalable and decorative inside a labelled control'
 
 it('distinguishes closely related actions even in icon-only menus', () => {
   for (const [a, b] of [
+    [icons.ArrowLineLeftIcon, icons.ArrowLineRightIcon],
+    [icons.ArrowLineUpIcon, icons.ArrowLineDownIcon],
+    [icons.FlipHorizontalIcon, icons.FlipVerticalIcon],
     [icons.RowsIcon, icons.ColumnsIcon],
     [icons.SquareIcon, icons.RectangleIcon],
     [icons.StackIcon, icons.FilesIcon],

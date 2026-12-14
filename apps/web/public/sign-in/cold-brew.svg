@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240" width="300" height="240" fill="none" stroke="#11225b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <clipPath id="label"><rect x="-41" y="-72" width="82" height="144" rx="6"/></clipPath>
+  </defs>
+  <path fill="#e4ebff" stroke="none" d="M0 0H300V240H0Z"/>
+  <circle cx="154" cy="113" r="84" fill="#afc2ff" stroke="none"/>
+  <ellipse cx="155" cy="210" rx="68" ry="7" fill="#809bff" stroke="none"/>
+  <g stroke="#3355ff" stroke-width="2.3">
+    <path d="M79 43Q79 59 94 59Q79 59 79 75Q79 59 64 59Q79 59 79 43ZM221 141Q221 151 231 151Q221 151 221 161Q221 151 211 151Q221 151 221 141Z" fill="white"/>
+    <path d="M206 46l9-13m-2 21 16-7m-11 17 11 1M82 143l-12-4m14 13-13 4"/>
+  </g>
+  <g transform="translate(151 116) rotate(10)">
+    <path d="M-34-86H34V-81L41-71V70L34 81V85Q0 91-34 85V81L-41 70V-71L-34-81Z" fill="#fff"/>
+    <path fill="#3355ff" stroke="none" d="M-40-69Q0-65 40-69V69Q0 74-40 69Z"/>
+    <path d="M-34-81Q0-78 34-81M-41-70Q0-65 41-70M-41 70Q0 75 41 70M-34 81Q0 86 34 81"/>
+    <rect x="-36" y="-87" width="72" height="6" rx="3" fill="#e4ebff"/>
+    <g stroke="white" stroke-width="1.35" clip-path="url(#label)">
+      <path d="M-12-47H12M-7-47a7 7 0 0 1 14 0M0-57v-4m7 7 3-3m-17 3-3-3M-38 44Q-24 24-7 40T24 41T50 33M-42 51Q-24 31-7 47T24 48T50 40M-43 58Q-24 38-7 54T24 55T50 47M-42 65Q-24 45-7 61T24 62T50 54"/>
+    </g>
+    <g stroke="none" fill="white" text-anchor="middle">
+      <text y="-31" font-family="Arial,sans-serif" font-weight="bold" font-size="7.5" letter-spacing="1.5">HARBOUR</text>
+      <g font-family="Georgia,serif" font-weight="bold" font-style="italic" font-size="29" letter-spacing="-1.5">
+        <text y="-5">Cold</text><text y="18">Brew</text>
+      </g>
+      <text y="30" font-family="Arial,sans-serif" font-size="5.5" letter-spacing="1">COFFEE</text>
+    </g>
+  </g>
+  <g fill="#fff">
+    <path d="M68 194l5-17 15-4 12 10-5 17-16 4Z M74 178l11 9 14-4m-14 4-5 16"/>
+    <path d="M182 205l-4-18 11-10 18 4 4 17-11 11Z M179 187l17 3 11-9m-11 9 4 19"/>
+  </g>
+  <path d="M75 191l2-7m11 12 3-8m-1-9 4 3m91 17-2-8m19 3 1 6" stroke="#92abff"/>
+</svg>

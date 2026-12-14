@@ -467,7 +467,9 @@ export function ResizePanel({
       {/* Footer */}
       <div className="flex shrink-0 flex-col gap-2.5 border-t border-line px-3.5 py-3">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-caption font-semibold text-text tabular-nums">{format(rz.pickedCount, { n: count })}</span>
+          <span className="text-caption font-semibold text-text tabular-nums">
+            {format(rz.pickedCount, { n: count })}
+          </span>
           <span className="truncate font-mono text-micro text-muted">{rz.landsSection}</span>
         </div>
 

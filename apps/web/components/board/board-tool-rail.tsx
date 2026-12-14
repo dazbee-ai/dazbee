@@ -94,7 +94,9 @@ export function BoardToolRail({
                   onClick={() => onPick(id)}
                   className={cn(
                     'grid size-8 cursor-pointer place-items-center rounded-[0.4375rem] transition-colors duration-[var(--chrome-fast)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-                    active ? 'bg-accent-soft text-accent-text' : 'text-muted hover:bg-hover hover:text-text active:bg-pressed',
+                    active
+                      ? 'bg-accent-soft text-accent-text'
+                      : 'text-muted hover:bg-hover hover:text-text active:bg-pressed',
                   )}
                 >
                   <Glyph size={16} aria-hidden />

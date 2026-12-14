@@ -112,7 +112,11 @@ export function PlaceCard({
 
   return (
     <>
-      <section aria-labelledby="position-part-title" className="flex flex-col gap-3 border-b border-line ps-4 pe-3.5 pt-3 pb-4" data-testid="layout-card">
+      <section
+        aria-labelledby="position-part-title"
+        className="flex flex-col gap-3 border-b border-line ps-4 pe-3.5 pt-3 pb-4"
+        data-testid="layout-card"
+      >
         <div className="flex flex-col gap-1.5">
           <span className={FIELD_LABEL}>{placing.position}</span>
           <div className="grid grid-cols-2 items-center gap-2">

@@ -79,9 +79,7 @@ export function FlyoutCard({
           )}
           {/* The title at the start and a small grey note at the end: the brand, or the page and frame. */}
           <div className="flex h-9 shrink-0 items-center gap-2 ps-2 pe-1">
-            <h2 className="min-w-0 flex-1 truncate text-small font-semibold tracking-tight">
-              {flyoutTitle(flyout)}
-            </h2>
+            <h2 className="min-w-0 flex-1 truncate text-small font-semibold tracking-tight">{flyoutTitle(flyout)}</h2>
             {note && (
               <span
                 data-testid="flyout-note"

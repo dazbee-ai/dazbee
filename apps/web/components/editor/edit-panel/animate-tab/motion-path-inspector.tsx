@@ -152,7 +152,9 @@ export function MotionPathInspector({
               showFill={false}
               editor={editor}
               onSet={(duration) => onChange({ ...path, duration: tidy(clamp(duration, 0.05, MAX_TIMELINE_DURATION)) })}
-              onEach={(fn) => onChange({ ...path, duration: tidy(clamp(fn(path.duration), 0.05, MAX_TIMELINE_DURATION)) })}
+              onEach={(fn) =>
+                onChange({ ...path, duration: tidy(clamp(fn(path.duration), 0.05, MAX_TIMELINE_DURATION)) })
+              }
             />
           </div>
         </div>

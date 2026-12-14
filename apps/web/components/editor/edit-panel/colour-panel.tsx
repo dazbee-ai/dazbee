@@ -303,7 +303,9 @@ export function ColourChoices({
                   testId="colour-opacity"
                   onSet={(v) =>
                     onPaintSet((now) =>
-                      now.type === 'solid' ? { ...now, color: alphaChange(v)(now.color) } : { ...now, opacity: tidy(v) },
+                      now.type === 'solid'
+                        ? { ...now, color: alphaChange(v)(now.color) }
+                        : { ...now, opacity: tidy(v) },
                     )
                   }
                   onEach={(change) =>

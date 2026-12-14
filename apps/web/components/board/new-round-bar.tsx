@@ -7,8 +7,8 @@ import { type FormEvent, useRef, useState } from 'react'
 
 import { AiJobRefused, type AiMode, type AssetSummary, type BoardPageId, MAX_REFERENCES } from '@dazbee/schema'
 
-import { buttonStyles } from '@/components/ui/button.tsx'
 import { ArrowUpIcon, AttachmentIcon, CircleNotchIcon, XIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { SegmentedControl } from '@/components/ui/radio-group.tsx'
 import { RoundSizePopover, useRoundSize } from '@/components/ui/round-size-popover.tsx'
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
@@ -119,7 +119,7 @@ export function NewRoundBar({
 
       <form
         onSubmit={(event) => void handleSubmit(event)}
-        className="flex flex-col brief-sheet relative gap-2 rounded-card border bg-prompt-bg px-3.5 pt-3 pb-3"
+        className="relative flex flex-col gap-2 rounded-[0.75rem] border border-line bg-side px-3.5 py-2.5 shadow-panel transition-colors duration-[var(--chrome-fast)] focus-within:border-accent"
       >
         {uploads.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
@@ -157,7 +157,7 @@ export function NewRoundBar({
             if (error) setError(null)
           }}
           placeholder={a.newRoundPlaceholder}
-          className="h-6 w-full bg-transparent text-body leading-[1.45] text-text placeholder:text-muted focus:outline-none"
+          className="h-6 w-full bg-transparent text-small leading-[1.45] text-text placeholder:text-muted focus:outline-none"
         />
 
         <input
@@ -179,16 +179,21 @@ export function NewRoundBar({
               disabled={uploading}
               aria-label={s.attach}
               onClick={() => fileRef.current?.click()}
-              className="studio-btn grid size-9 shrink-0 cursor-pointer place-items-center rounded-row border border-line-strong bg-bg text-text disabled:opacity-50"
+              className={cn(
+                'grid size-7 shrink-0 cursor-pointer place-items-center rounded-md bg-surface text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed disabled:opacity-50',
+                FOCUS_RING,
+              )}
             >
               {uploading ? (
-                <CircleNotchIcon size={16} className="animate-spin" aria-hidden />
+                <CircleNotchIcon size={14} className="animate-spin" aria-hidden />
               ) : (
-                <AttachmentIcon size={16} aria-hidden />
+                <AttachmentIcon size={14} aria-hidden />
               )}
             </button>
 
-            <RoundSizePopover compact {...roundSize} />
+            <div className="[&_[data-testid=board-size-picker]]:h-7 [&_[data-testid=board-size-picker]]:gap-1.5 [&_[data-testid=board-size-picker]]:rounded-md [&_[data-testid=board-size-picker]]:bg-surface [&_[data-testid=board-size-picker]]:px-2 [&_[data-testid=board-size-picker]]:text-caption [&_[data-testid=board-size-picker]]:text-text [&_[data-testid=board-size-picker]]:hover:bg-hover">
+              <RoundSizePopover compact {...roundSize} />
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -199,6 +204,7 @@ export function NewRoundBar({
               onPick={setMode}
               labels={{ fast: s.mode.fast, precise: s.mode.precise }}
               look="track"
+              className="h-7 items-center rounded-md border-transparent bg-surface p-0.5 [&_[role=radio]]:h-6 [&_[role=radio]]:rounded-[0.3125rem] [&_[role=radio]]:px-2 [&_[role=radio]]:text-caption"
             />
 
             <button
@@ -206,12 +212,15 @@ export function NewRoundBar({
               disabled={submitting || uploading || !words.trim()}
               aria-label={a.startRound}
               data-testid="board-new-round-submit"
-              className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-9.5 rounded-full')}
+              className={cn(
+                'grid size-7 shrink-0 cursor-pointer place-items-center rounded-md bg-accent-solid text-on-accent transition-colors duration-[var(--chrome-fast)] hover:bg-accent-solid-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45',
+                FOCUS_RING,
+              )}
             >
               {submitting ? (
-                <CircleNotchIcon size={16} className="animate-spin" aria-hidden />
+                <CircleNotchIcon size={14} className="animate-spin" aria-hidden />
               ) : (
-                <ArrowUpIcon size={17} weight="bold" aria-hidden />
+                <ArrowUpIcon size={14} weight="bold" aria-hidden />
               )}
             </button>
           </div>

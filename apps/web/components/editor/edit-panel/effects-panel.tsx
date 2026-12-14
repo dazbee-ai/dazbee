@@ -14,7 +14,7 @@ import { usePopoverFocus } from '@/components/editor/popover-focus.tsx'
 import { KNOBS } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { CaretDownIcon, CaretRightIcon, PlusIcon, TrashIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
+import { FOCUS_RING, POPOVER, TOUCH_FIELD } from '@/components/ui/looks.ts'
 import { Select } from '@/components/ui/select.tsx'
 import { cn } from '@/lib/cn.ts'
 import { hexOf } from '@/lib/colour.ts'
@@ -49,6 +49,12 @@ const LIFT_EFFECT: DropShadow = { type: 'dropShadow', x: 0, y: 4, blur: 32, spre
 
 const isLift = (effects: readonly Effect[]) =>
   effects.some((e) => e.type === 'dropShadow' && e.x === 0 && e.y === 4 && e.blur === 32)
+
+/** Whether the selected layers currently have any active effect or text extrusion. */
+export function hasEffects(target: Target): boolean {
+  if (kindOf(target) === 'text' && sharedExtrusion(target.props) !== null) return true
+  return target.props.some((pr) => ((pr.effects ?? []) as Effect[]).length > 0)
+}
 
 /** Adds a default drop shadow to the selection. */
 export function addDefaultEffect(target: Target) {
@@ -109,7 +115,7 @@ export function InlineEffects({ target, brandId, workspaceId }: PanelProps) {
   const hasAny = list === 'mixed' || list.length > 0 || extrusion !== null
 
   return (
-    <div className="flex flex-col gap-2.5" data-testid="effects-panel">
+    <div className="flex flex-col gap-2" data-testid="effects-panel">
       <div className="grid grid-cols-4 gap-1.5" data-testid="effect-tiles">
         {quickChips.map((chip) => (
           <button
@@ -119,11 +125,12 @@ export function InlineEffects({ target, brandId, workspaceId }: PanelProps) {
             data-effect-preset={chip.id}
             onClick={() => toggleQuick(chip.id)}
             className={cn(
-              'grid h-8.5 cursor-pointer place-items-center rounded-lg border px-1.5 text-caption font-medium transition-colors duration-[var(--chrome-fast)]',
+              'grid h-8 cursor-pointer place-items-center rounded-md border px-1.5 text-caption font-medium transition-colors duration-[var(--chrome-fast)]',
+              TOUCH_FIELD,
               FOCUS_RING,
               chip.on
                 ? 'border-transparent bg-accent-soft text-accent-text'
-                : 'border-line bg-bg text-muted hover:border-line-strong hover:text-text',
+                : 'border-transparent bg-field text-muted hover:border-line-strong hover:text-text',
             )}
           >
             <span className="truncate">{chip.label}</span>
@@ -132,16 +139,21 @@ export function InlineEffects({ target, brandId, workspaceId }: PanelProps) {
       </div>
 
       {hasAny && (
-        <div className="flex flex-col gap-2" data-testid="effects-card">
+        <div className="flex flex-col gap-1.5" data-testid="effects-card">
           {extrusion && (
-            <div className="overflow-hidden rounded-lg border border-line bg-bg">
-              <div className="flex h-9 items-center gap-2 px-2.5">
+            <div
+              className={cn(
+                'overflow-hidden rounded-md border bg-field transition-colors duration-[var(--chrome-fast)]',
+                expanded === 'extrusion' ? 'border-line' : 'border-transparent hover:border-line-strong',
+              )}
+            >
+              <div className={cn('flex h-8 items-center gap-1.5 px-2', TOUCH_FIELD)}>
                 <button
                   type="button"
                   aria-expanded={expanded === 'extrusion'}
                   onClick={() => setExpanded((cur) => (cur === 'extrusion' ? null : 'extrusion'))}
                   className={cn(
-                    'flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-start text-caption font-medium text-text',
+                    'flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm text-start text-caption font-medium text-text',
                     FOCUS_RING,
                   )}
                 >
@@ -160,7 +172,7 @@ export function InlineEffects({ target, brandId, workspaceId }: PanelProps) {
                   aria-label={format(p.remove, { name: p.tiles.extrusion, n: 1 })}
                   onClick={() => toggleQuick('extrusion')}
                   className={cn(
-                    'grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted hover:bg-hover hover:text-text',
+                    'grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-subtle transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text',
                     FOCUS_RING,
                   )}
                 >
@@ -168,7 +180,7 @@ export function InlineEffects({ target, brandId, workspaceId }: PanelProps) {
                 </button>
               </div>
               {expanded === 'extrusion' && (
-                <div className="border-t border-line bg-surface/40 p-3">
+                <div className="border-t border-line pt-2.5 pb-1">
                   <ExtrusionFields
                     extrusion={extrusion}
                     target={target}
@@ -182,7 +194,7 @@ export function InlineEffects({ target, brandId, workspaceId }: PanelProps) {
           )}
 
           {list === 'mixed' ? (
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-bg px-2.5 py-2 text-caption text-muted">
+            <div className="flex items-center justify-between gap-2 rounded-md border border-transparent bg-field px-2.5 py-1.5 text-caption text-muted">
               <span>{p.mixedList}</span>
               <button
                 type="button"
@@ -230,7 +242,7 @@ export function InlineEffects({ target, brandId, workspaceId }: PanelProps) {
                   write((now) => [...(list === 'mixed' ? [] : now), fresh])
                   setExpanded(`effect-${nextIndex}`)
                 }}
-                className="h-7 w-full border-0 bg-transparent px-1 text-caption font-medium text-muted shadow-none hover:text-text"
+                className="h-8 w-full border-0 bg-transparent px-1 text-caption font-medium text-muted shadow-none hover:text-text"
               />
             </div>
           </div>
@@ -281,14 +293,20 @@ function EffectCard({
   const colorOpacity = 'color' in effect ? `${Math.round(alphaOf(effect.color) * 100)}%` : ''
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-bg" data-item={`effects-${i}`}>
-      <div className="flex h-9 items-center gap-2 px-2.5">
+    <div
+      className={cn(
+        'overflow-hidden rounded-md border bg-field transition-colors duration-[var(--chrome-fast)]',
+        expanded ? 'border-line' : 'border-transparent hover:border-line-strong',
+      )}
+      data-item={`effects-${i}`}
+    >
+      <div className={cn('flex h-8 items-center gap-1.5 px-2', TOUCH_FIELD)}>
         <button
           type="button"
           aria-expanded={expanded}
           onClick={onToggle}
           className={cn(
-            'flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-start text-caption font-medium text-text',
+            'flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm text-start text-caption font-medium text-text',
             FOCUS_RING,
           )}
         >
@@ -306,7 +324,7 @@ function EffectCard({
           title={format(p.remove, { name: effectName.toLowerCase(), n: i + 1 })}
           onClick={() => write((now) => now.filter((_, j) => j !== i))}
           className={cn(
-            'grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-muted hover:bg-hover hover:text-text',
+            'grid size-6 shrink-0 cursor-pointer place-items-center rounded-md text-subtle transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text',
             FOCUS_RING,
           )}
         >
@@ -315,7 +333,7 @@ function EffectCard({
       </div>
 
       {expanded && (
-        <div className="flex flex-col gap-2.5 border-t border-line bg-surface/40 p-3">
+        <div className="flex flex-col gap-2.5 border-t border-line pt-2.5 pb-1">
           <div className={KNOBS}>
             {EFFECT_FIELDS[effect.type].map((field) => {
               const value = (effect as unknown as Record<string, number>)[field] ?? 0
@@ -337,7 +355,6 @@ function EffectCard({
                   max={far}
                   line={false}
                   showFill={false}
-                  className="h-9 bg-bg"
                   editor={target.editor}
                   onSet={(v) => change((now) => ({ ...now, [field]: v }) as Effect)}
                   onEach={(next) =>
@@ -368,21 +385,25 @@ function EffectCard({
                   type="button"
                   aria-label={format(p.effectNamed, { effect: effectName, n: i + 1 })}
                   className={cn(
-                    'flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border bg-bg px-2.5 text-small font-medium text-text hover:border-line-strong',
+                    'flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md border bg-field px-2 text-caption font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong',
+                    TOUCH_FIELD,
                     FOCUS_RING,
-                    pickerOpen ? 'border-accent' : 'border-line',
+                    pickerOpen ? 'border-accent' : 'border-transparent',
                   )}
                 >
                   <PaintSwatch
                     paint={{ type: 'solid', color: effect.color }}
                     workspaceId={workspaceId}
                     brandId={brandId}
-                    className="size-4 shrink-0 rounded"
+                    className="size-4 shrink-0 rounded-[3px]"
                   />
                   <span className="min-w-0 flex-1 truncate text-start font-mono">
                     {hexOf(effect.color).replace(/^#/, '').toUpperCase()}
                   </span>
-                  <span className="shrink-0 font-mono text-micro text-muted tabular-nums">{colorOpacity}</span>
+                  <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
+                  <span className="w-[3rem] shrink-0 text-end font-mono text-caption text-muted tabular-nums">
+                    {colorOpacity}
+                  </span>
                 </button>
               </Popover.Trigger>
               <Popover.Portal>

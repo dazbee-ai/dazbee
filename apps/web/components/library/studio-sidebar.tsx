@@ -58,7 +58,7 @@ interface NavItem extends NavTarget {
 const TOP_BUTTON = 'studio-ghost grid h-11 w-10 shrink-0 cursor-pointer place-items-center rounded-row text-muted'
 /** A labelled tile of the rail: 68 × 60, its icon over its name. */
 const RAIL_TILE =
-  'flex h-15 w-17 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-row text-label font-medium'
+  'flex h-15 w-18 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-row text-tiny font-medium'
 
 /** The narrowest screen the sidebar opens on by itself, where the person hasn't picked. */
 const NARROW = '(max-width: 1023px)'
@@ -309,7 +309,7 @@ export function StudioSidebar({
   )
 }
 
-/** A page of the full sidebar: 44 px, its icon and name, the current one on the light fill in bold. */
+/** A page of the full sidebar: crisp FigCraft-proportioned row, icon and name. */
 function NavLink({ item, current }: { item: NavItem; current: boolean }) {
   const { href, label, icon } = item
   return (
@@ -317,7 +317,7 @@ function NavLink({ item, current }: { item: NavItem; current: boolean }) {
       href={href}
       aria-current={current ? 'page' : undefined}
       className={cn(
-        'flex h-12 shrink-0 items-center gap-3 rounded-row px-3 text-body',
+        'flex h-10 shrink-0 items-center gap-3 rounded-row px-3 text-small',
         current ? 'studio-current font-semibold' : 'studio-ghost font-medium text-text/80',
       )}
     >
@@ -337,7 +337,7 @@ function RailLink({ item, current }: { item: NavItem; current: boolean }) {
       className={cn(RAIL_TILE, current ? 'studio-current' : 'studio-ghost text-muted')}
     >
       <NavigationIcon name={icon} />
-      <span className="max-w-full truncate px-1">{label}</span>
+      <span className="max-w-full truncate px-0.5">{label}</span>
     </Link>
   )
 }
@@ -376,7 +376,7 @@ function ProjectList({
               href={href}
               aria-current={current ? 'page' : undefined}
               className={cn(
-                'flex h-10 shrink-0 items-center gap-3 rounded-row px-3 text-body',
+                'flex h-9 shrink-0 items-center gap-3 rounded-row px-3 text-small',
                 current ? 'bg-accent-soft font-semibold text-accent-text' : 'studio-ghost font-normal text-text/80',
               )}
             >

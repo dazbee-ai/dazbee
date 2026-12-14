@@ -19,7 +19,7 @@ import {
   type Target,
   textStyle,
 } from '@/components/editor/edit-panel/target.ts'
-import { KNOBS } from '@/components/editor/styles.ts'
+import { FIELD_LABEL, KNOBS } from '@/components/editor/styles.ts'
 import { shownSpacing, spacingIn, type SpacingUnit, typedUnit } from '@/lib/editor/letter-spacing.ts'
 import { LIMITS } from '@/lib/editor/limits.ts'
 import { tidy } from '@/lib/editor/size.ts'
@@ -38,7 +38,7 @@ const fitPatch = (now: Props, fit: Fit): Patch => ({
   style: { ...(now.style as Style), fontSize: fit.max },
 })
 
-/** Primary spacing row: inline-labelled Line height and Letter spacing side-by-side (h-9). */
+/** Primary spacing row: inline-labelled Line height and Letter spacing side-by-side (h-7 on surface). */
 export function PrimarySpacingRow({ target }: { target: Target }) {
   const p = useMessages().editor.props
   const { style, setStyle, changeStyle } = textStyle(target)
@@ -55,7 +55,6 @@ export function PrimarySpacingRow({ target }: { target: Target }) {
         showFill={false}
         placeholder={p.lineHeightAuto}
         editor={target.editor}
-        className="h-9 bg-bg"
         onSet={(v) => setStyle('lineHeight', v)}
         onEach={(change) => changeStyle('lineHeight', change, 0.5, 1.2, LIMITS.lineHeight)}
         onClear={() => setStyle('lineHeight', undefined)}
@@ -74,7 +73,7 @@ export function SpacingAdvancedRows({ target }: { target: Target }) {
   const curved = anyCurved(target.props)
 
   return (
-    <div className="flex flex-col gap-2.5" data-testid="spacing-card">
+    <div className="flex flex-col gap-3" data-testid="spacing-card">
       <div className={KNOBS}>
         <NumberField
           label={p.paragraphSpacingShort}
@@ -85,7 +84,6 @@ export function SpacingAdvancedRows({ target }: { target: Target }) {
           line={false}
           showFill={false}
           editor={target.editor}
-          className="h-9 bg-bg"
           onSet={(v) => set(target, () => ({ paragraphSpacing: v }))}
           onEach={(change) =>
             set(target, (now) => ({
@@ -104,7 +102,6 @@ export function SpacingAdvancedRows({ target }: { target: Target }) {
           showFill={false}
           placeholder={p.none}
           editor={target.editor}
-          className="h-9 bg-bg"
           onSet={(v) => set(target, () => ({ maxLines: Math.round(v) >= 1 ? Math.round(v) : undefined }))}
           onClear={() => set(target, () => ({ maxLines: undefined }))}
           onEach={(change) =>
@@ -117,22 +114,20 @@ export function SpacingAdvancedRows({ target }: { target: Target }) {
       </div>
 
       <NotForCurved curved={curved}>
-        <div className="flex items-center gap-2" data-testid="text-box-card">
-          <span className="w-10 shrink-0 text-micro text-muted">{p.boxMode}</span>
-          <div className="min-w-0 flex-1 [&_[role=radio]]:h-7 [&_[role=radio]]:text-micro">
-            <Segments
-              name={p.boxMode}
-              value={mode}
-              options={BOX_MODES}
-              labels={p.boxModes}
-              onSet={(to) => target.editor.setSizing(target.ids, boxModeSizing(to))}
-            />
-          </div>
+        <div className="flex flex-col gap-1.5" data-testid="text-box-card">
+          <span className={FIELD_LABEL}>{p.boxMode}</span>
+          <Segments
+            name={p.boxMode}
+            value={mode}
+            options={BOX_MODES}
+            labels={p.boxModes}
+            onSet={(to) => target.editor.setSizing(target.ids, boxModeSizing(to))}
+          />
         </div>
       </NotForCurved>
 
       <NotForCurved curved={curved}>
-        <div className="flex flex-col gap-2" data-testid="text-fit-card">
+        <div className="flex flex-col gap-1.5" data-testid="text-fit-card">
           <SwitchRow
             name={p.shrinkToFit}
             on={shrink === 'mixed' ? 'mixed' : shrink !== undefined}
@@ -156,7 +151,6 @@ export function SpacingAdvancedRows({ target }: { target: Target }) {
                   line={false}
                   showFill={false}
                   editor={target.editor}
-                  className="h-9 bg-bg"
                   onSet={(v) =>
                     set(target, (now) => {
                       const was = now.shrinkToFit as Fit | undefined
@@ -217,7 +211,6 @@ function LetterSpacingField({ target, p }: { target: Target; p: P }) {
       line={false}
       showFill={false}
       editor={target.editor}
-      className="h-9 bg-bg"
       onSet={(v) => each(() => v)}
       onEach={(change) => each(change)}
       onTyped={(text, edit) => {

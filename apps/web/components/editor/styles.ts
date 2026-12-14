@@ -10,8 +10,8 @@ import { DISABLED, FOCUS_RING, LIT_ROW, TOUCH_FIELD, TOUCH_GAP } from '@/compone
  */
 export const CHIP = `inline-flex h-7 ${TOUCH_FIELD} cursor-pointer items-center gap-1 rounded-row border border-line px-3 text-tiny font-semibold text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong ${LIT_ROW} ${DISABLED}`
 
-/** A small square icon button in a card's row. */
-export const ICON_BUTTON = `grid size-7 shrink-0 cursor-pointer place-items-center rounded-row text-subtle transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed disabled:pointer-events-none disabled:opacity-30`
+/** A small square icon button in an inspector row (exact FigCraft 24–26 px rhythm at 0.76–0.85 density). */
+export const ICON_BUTTON = `grid size-7 shrink-0 cursor-pointer place-items-center rounded-[0.375rem] text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed disabled:pointer-events-none disabled:opacity-30`
 
 /** A chip on the accent's tint, for a choice that is set: the header card's sizes. Its words are in the text colour. */
 export const CHIP_ACCENT = `${CHIP} border-transparent bg-accent-soft text-accent-text hover:border-transparent`
@@ -81,8 +81,8 @@ export const SWATCHES = [
  */
 export const PICKED_RING = 'shadow-[0_0_0_2px_var(--surface),0_0_0_4px_var(--accent)]'
 
-/** The look of a value typed into a field: a number, a hex, a dash pattern. */
-export const VALUE_TEXT = 'font-mono text-label tabular-nums text-text'
+/** The look of a value typed into a field: FigCraft tabular sans matching labels in size & face. */
+export const VALUE_TEXT = 'font-sans text-caption tabular-nums text-text'
 /**
  * The digits of a number input and its unit: a value's look on a line of whole pixels, so the
  * digits stay put when the input takes the focus.
@@ -99,8 +99,8 @@ export const NUMBER_SELECTED = 'selection:bg-accent-selected selection:text-text
  * its digits 4.5:1 on it.
  */
 export const NUMBER_SELECTED_STRONG = 'selection:bg-accent-selected-strong selection:text-text-selected-strong'
-/** A field to type a value into, as tall as a knob: its border shows the focus, with no ring besides. */
-export const FIELD = `h-8 ${TOUCH_FIELD} min-w-0 w-full rounded-row border border-field-line bg-field px-1.5 ${VALUE_TEXT} outline-none focus-visible:outline-none! placeholder:text-subtle focus:border-accent`
+/** A field to type a value into, borderless at rest on field surface, edged on hover/focus. */
+export const FIELD = `h-8 ${TOUCH_FIELD} min-w-0 w-full rounded-[0.375rem] border border-transparent bg-field px-2.5 ${VALUE_TEXT} outline-none transition-colors duration-[var(--chrome-fast)] hover:border-line-strong focus-visible:outline-none! placeholder:text-subtle focus:border-accent`
 /** Where a dragged row would land in a list: a line across it, placed by the row above or below. */
 export const DROP_LINE = 'pointer-events-none absolute inset-x-0 h-0.5 rounded-full bg-accent'
 
@@ -111,52 +111,52 @@ export const LAYER_PICTURE = 'border border-line bg-surface'
 export const RENAME_IN_ROW =
   'h-7 min-w-0 flex-1 rounded-[0.375rem] border border-accent bg-field px-1.5 text-small outline-none'
 
-/** A small name over or beside a card's field. */
-export const FIELD_LABEL = 'text-tiny font-medium text-muted'
+/** A small sub-label over an inspector field row (Alignment, Position, Rotation, Dimensions, Opacity). */
+export const FIELD_LABEL = 'text-micro font-medium text-muted'
 
-/** A dropdown field's box, as tall as a knob. */
-export const SELECT = 'h-9 w-full rounded-lg bg-field px-2.5 text-label'
+/** A dropdown field's box, borderless at rest on field surface, edged on hover/focus. */
+export const SELECT =
+  'h-8 w-full rounded-[0.375rem] border border-transparent bg-field px-2.5 text-caption transition-colors duration-[var(--chrome-fast)] hover:border-line-strong focus:border-accent'
 /**
- * A number you drag sideways, as in the mock: its label at the start, its value in mono at the end,
- * and a soft fill behind them showing where the value sits in its range: from `--fill-from`, `--fill` wide,
- * with a line at the value (`--fill-at`) on a field that has a range (`data-ranged`). While it is
- * typed in (`data-typing`) its edge is the accent, under the pointer too; while it is dragged
- * (`data-scrubbing`) the fill keeps up with the pointer. On a touch screen it is 44 px tall.
+ * A number you drag sideways, FigCraft-style: exact 24–27 px height at 0.76–0.85 density,
+ * borderless at rest on field surface, edged on hover and accent-edged while typed in (`data-typing`).
  */
-export const KNOB = `relative flex h-9 min-w-0 cursor-ew-resize touch-pan-y select-none items-center gap-2 overflow-hidden rounded-lg border border-line bg-bg px-2.5 text-label font-normal text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent ${TOUCH_FIELD} data-scrubbing:before:transition-none before:pointer-events-none before:absolute before:inset-y-0 before:start-[var(--fill-from,0%)] before:w-[var(--fill,0%)] before:bg-accent-soft before:transition-[width] before:duration-75 data-ranged:after:pointer-events-none data-ranged:after:absolute data-ranged:after:inset-y-1.5 data-ranged:after:start-[clamp(3px,var(--fill-at),calc(100%-3px))] data-ranged:after:w-0.5 data-ranged:after:-translate-x-1/2 data-ranged:after:rounded-full data-ranged:after:bg-accent data-ranged:after:shadow-[0_0_8px_rgb(51_85_255/0.45)] rtl:data-ranged:after:translate-x-1/2`
-/** Knobs two to a row, 8 px apart; a lone last one takes the whole row. */
+export const KNOB = `relative flex h-8 min-w-0 cursor-ew-resize touch-pan-y select-none items-center gap-2 overflow-hidden rounded-[0.375rem] border border-transparent bg-field px-2.5 text-caption font-normal text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent ${TOUCH_FIELD} data-scrubbing:before:transition-none before:pointer-events-none before:absolute before:inset-y-0 before:start-[var(--fill-from,0%)] before:w-[var(--fill,0%)] before:bg-accent-soft before:transition-[width] before:duration-75 data-ranged:after:pointer-events-none data-ranged:after:absolute data-ranged:after:inset-y-1.5 data-ranged:after:start-[clamp(3px,var(--fill-at),calc(100%-3px))] data-ranged:after:w-0.5 data-ranged:after:-translate-x-1/2 data-ranged:after:rounded-full data-ranged:after:bg-accent data-ranged:after:shadow-[0_0_8px_rgb(51_85_255/0.45)] rtl:data-ranged:after:translate-x-1/2`
+/** Knobs two to a row, airy 8 px gutter; a lone last one takes the whole row. */
 export const KNOBS = `grid grid-cols-2 gap-2 ${TOUCH_GAP} [&>:last-child:nth-child(odd)]:col-span-2`
+/** FigCraft's rigid 3-column inspector row: two equal field columns + 26 px trailing action column. */
+export const INSPECTOR_GRID = `grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_1.75rem] items-center gap-2 ${TOUCH_GAP}`
 
 /** A switch drawn in a menu row or a card's row that is role="switch": checked, its knob slides to the end. */
 export const SWITCH =
   'relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors duration-[var(--chrome-fast)] group-aria-checked:bg-accent-solid after:absolute after:start-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:transition-transform after:duration-[var(--chrome-fast)] group-aria-checked:after:translate-x-4 rtl:group-aria-checked:after:-translate-x-4'
 
 /**
- * A choice as a small chip: an icon and a short name on the well, tinted when active.
+ * A choice as a small chip: an icon and a short name on surface, tinted when active.
  */
-export const ICON_CHIP = `flex h-8 min-w-0 cursor-pointer items-center gap-1 rounded-lg bg-well px-2 text-label font-normal whitespace-nowrap text-muted transition-colors duration-[var(--chrome-fast)] [--icon-ground:var(--color-well)] hover:text-text aria-pressed:bg-accent-soft aria-pressed:text-accent-text aria-checked:bg-accent-soft aria-checked:text-accent-text ${FOCUS_RING}`
+export const ICON_CHIP = `flex h-8 min-w-0 cursor-pointer items-center gap-1.5 rounded-[0.375rem] bg-field px-2.5 text-caption font-normal whitespace-nowrap text-muted transition-colors duration-[var(--chrome-fast)] [--icon-ground:var(--color-field)] hover:bg-hover hover:text-text aria-pressed:bg-accent-soft aria-pressed:text-accent-text aria-checked:bg-accent-soft aria-checked:text-accent-text ${FOCUS_RING}`
 
 export const TILE = `group flex min-w-0 cursor-pointer flex-col items-center gap-1 text-caption font-normal text-muted aria-pressed:text-text aria-checked:text-text ${FOCUS_RING}`
 const TILE_FACE_BASE =
-  'grid w-full place-items-center overflow-hidden rounded-lg border border-line bg-bg/60 transition-colors duration-[var(--chrome-fast)] group-hover:border-line-strong group-aria-pressed:border-transparent group-aria-pressed:bg-accent-soft group-aria-checked:border-transparent group-aria-checked:bg-accent-soft'
+  'grid w-full place-items-center overflow-hidden rounded-md border border-transparent bg-field transition-colors duration-[var(--chrome-fast)] group-hover:bg-hover group-aria-pressed:border-accent group-aria-pressed:bg-accent-soft group-aria-checked:border-accent group-aria-checked:bg-accent-soft'
 /** The picture of a TILE, wider than tall. */
 export const TILE_FACE_WIDE = `${TILE_FACE_BASE} aspect-[3/2]`
 /** A row that turns something on or off, with role="switch": its words, then the switch; 44 px tall on a touch screen. */
-export const SWITCH_ROW = `group flex h-9 ${TOUCH_FIELD} w-full cursor-pointer items-center justify-between gap-3 rounded-lg text-small font-normal text-text ${FOCUS_RING}`
+export const SWITCH_ROW = `group flex h-8 ${TOUCH_FIELD} w-full cursor-pointer items-center justify-between gap-2 rounded-[0.375rem] text-caption font-medium text-muted transition-colors hover:text-text ${FOCUS_RING}`
 
-/** A top-level inspector section with generous breathing room and crisp full-bleed hairline separation. */
-export const INSPECTOR_SECTION = 'flex flex-col gap-3 border-b border-line px-4 py-3.5 last:border-b-0'
+/** A top-level inspector section with FigCraft's spacious padding (14–16 px) and airy row rhythm. */
+export const INSPECTOR_SECTION = 'flex flex-col gap-3 border-b border-line ps-4 pe-3.5 py-4 last:border-b-0'
 /** One part of an edit panel or pop-up: a card's controls under a small heading, a hairline above all but the first. */
 export const PANEL_PART = 'flex flex-col gap-2.5 border-t border-line pt-3 first:border-t-0 first:pt-0'
 /** A small heading over a group of choices: a part's under a section's title, Add a frame's channels, the font chooser's groups. */
-export const PANEL_HEADING = 'text-tiny font-medium text-muted'
+export const PANEL_HEADING = 'text-micro font-medium text-muted'
 /** A top-level inspector section title: crisp, calm, clearly legible. */
 export const SECTION_TITLE = 'text-caption font-semibold text-text'
 /**
- * A boxed button of an edit panel that acts at once: its icon, then its words, or its icon alone,
+ * A borderless-at-rest action button of an edit panel: its icon, then its words, or its icon alone,
  * 44 px tall on a touch screen.
  */
-export const PANEL_BUTTON = `flex h-9 ${TOUCH_FIELD} min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-line bg-bg px-3 text-small font-normal whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover active:bg-pressed disabled:cursor-not-allowed disabled:opacity-45 [&>span]:truncate ${FOCUS_RING}`
+export const PANEL_BUTTON = `flex h-8 ${TOUCH_FIELD} min-w-0 cursor-pointer items-center gap-2 rounded-[0.375rem] border border-transparent bg-field px-2.5 text-caption font-medium whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover active:bg-pressed disabled:cursor-not-allowed disabled:opacity-45 [&>span]:truncate ${FOCUS_RING}`
 /** An edit panel's button among many that act at once, as Position's moves: unfilled, lit by the tints. */
 export const PANEL_ACTION = `flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-small font-normal whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed disabled:cursor-not-allowed disabled:opacity-45 [&>span]:truncate ${FOCUS_RING}`
 /** A switch shaped as a knob, its name at the start: Lock ratio among the size fields; as tall as a knob. */

@@ -17,6 +17,7 @@ import type { FrameSectionProps } from '@/components/editor/edit-panel/frame/typ
 import { ImageSection } from '@/components/editor/edit-panel/image-tab/image-tab.tsx'
 import { ConnectorPanel } from '@/components/editor/edit-panel/section/connector-panel.tsx'
 import { SectionPanel } from '@/components/editor/edit-panel/section/section-panel.tsx'
+import { PanelHeader } from '@/components/editor/edit-panel/tabs/panel-header.tsx'
 import { STYLE_SECTION_PARTS } from '@/components/editor/edit-panel/tabs/style-sections.tsx'
 import {
   framePanelOf,
@@ -39,7 +40,7 @@ import { FontChooser } from '@/components/editor/fonts/font-chooser.tsx'
 import { ICON_BUTTON } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { useViewOnly, ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
-import { LockSimpleIcon } from '@/components/ui/icons.tsx'
+import { HashIcon, LockSimpleIcon } from '@/components/ui/icons.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
@@ -114,8 +115,8 @@ export function EditPanel({ editor, workspaceId, brandId }: { editor: Editor; wo
 }
 
 /**
- * The edit panel for the picked frame, while nothing takes its place: Dimensions & Position,
- * Background, and Animation in one compact view with an sr-only heading for accessibility.
+ * The edit panel for the picked frame: Dimensions & Position, Background, and Animation in one
+ * compact view under a crisp FigCraft frame header.
  */
 function FramePanel({ editor, frameId, workspaceId, brandId }: Omit<FrameSectionProps, 'design'>) {
   const { open } = useEditState()
@@ -124,12 +125,21 @@ function FramePanel({ editor, frameId, workspaceId, brandId }: Omit<FrameSection
   const frame = design.frames[frameId]
   if (!frame || !selectionPanelShows(open, true)) return null
   const layout = framePanelOf({ viewOnly })
+  const frameDims = `${Math.round(frame.width)} × ${Math.round(frame.height)}`
   return (
     <SelectionPanel
       editor={editor}
       layout={layout}
       named={{ 'data-frame': frameId }}
-      srTitle={frame.name}
+      header={
+        <PanelHeader
+          editor={editor}
+          name={frame.name}
+          icon={<HashIcon size={13} aria-hidden className="text-accent-text" />}
+          subtitle={<span className="shrink-0 font-mono text-micro text-subtle tabular-nums">{frameDims}</span>}
+          controls={layout.header}
+        />
+      }
       section={(section) => {
         const Content = FRAME_SECTIONS[section.id]
         return (
@@ -172,9 +182,8 @@ function FontPanel({ target, workspaceId, brandId }: PanelProps) {
 }
 
 /**
- * The edit panel for selected layers: starts straight at the Design | Layout underline tabs (no
- * redundant layer-name header row since the layer is already selected on canvas), with an sr-only
- * heading for accessibility and Lock/Unlock tucked on the trailing edge of the tab bar when locked.
+ * The edit panel for selected layers: Design | Animate pill tabs straight into unified hairline
+ * sections, with lock/unlock surfaced inline on the tab bar only when the selection is locked.
  */
 function LayersPanel({
   layout,
@@ -186,7 +195,9 @@ function LayersPanel({
 }) {
   const { target } = props
   const t = useMessages()
-  const lockAction = layout.header.includes('unlock') ? (
+  const showUnlock = layout.header.includes('unlock')
+  const showLocked = layout.header.includes('locked')
+  const tabEnd = showUnlock ? (
     <Tooltip label={t.editor.editPanel.unlock}>
       <button
         type="button"
@@ -198,7 +209,7 @@ function LayersPanel({
         <LockSimpleIcon size={14} weight="fill" aria-hidden />
       </button>
     </Tooltip>
-  ) : layout.header.includes('locked') ? (
+  ) : showLocked ? (
     <span
       role="img"
       aria-label={t.editor.editPanel.locked}
@@ -215,10 +226,10 @@ function LayersPanel({
       layout={layout}
       named={{ 'data-selection': target.ids.join(' ') }}
       srTitle={layersName(target, t.editor.props)}
-      tabEnd={lockAction}
+      tabEnd={tabEnd}
       banner={
         locked.length > 0 ? (
-          <p className="border-b border-line bg-surface px-4 py-2 text-caption text-muted">{t.editor.bar.lockedRow}</p>
+          <p className="border-b border-line bg-field px-4 py-2 text-caption text-muted">{t.editor.bar.lockedRow}</p>
         ) : undefined
       }
       section={(section, headed) => {

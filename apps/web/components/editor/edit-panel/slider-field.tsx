@@ -90,7 +90,7 @@ export function SliderField({
   }
 
   return (
-    <div className="flex items-center gap-3" data-testid={testId}>
+    <div className="flex items-center gap-2" data-testid={testId}>
       {label && <span className="w-[4.25rem] shrink-0 truncate text-caption text-muted">{label}</span>}
       <div
         ref={track}
@@ -149,7 +149,6 @@ export function SliderField({
             line={false}
             showFill={false}
             editor={editor}
-            className="h-9 bg-bg"
             onSet={onSet}
             onEach={onEach}
           />

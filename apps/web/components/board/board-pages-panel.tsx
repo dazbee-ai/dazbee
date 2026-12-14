@@ -104,18 +104,18 @@ export function BoardPagesPill({
         <section
           aria-label={g.title}
           data-testid="board-pages-panel"
-          className="pop-in pointer-events-auto flex max-h-[min(32rem,calc(100dvh-7rem))] w-[19.5rem] flex-col overflow-hidden rounded-card border border-line-strong bg-bg/96 backdrop-blur-md"
+          className="pop-in pointer-events-auto flex max-h-[min(32rem,calc(100dvh-7rem))] w-[19.5rem] flex-col overflow-hidden rounded-[0.75rem] border border-line bg-side shadow-panel"
         >
           <div className="flex items-center justify-between border-b border-line px-3.5 py-2.5">
             <div className="flex items-center gap-2">
-              <FilesIcon size={15} aria-hidden className="text-muted" />
-              <h2 className="text-small font-semibold text-text">{g.title}</h2>
+              <FilesIcon size={14} aria-hidden className="text-muted" />
+              <h2 className="text-caption font-semibold text-text">{g.title}</h2>
             </div>
             <button
               type="button"
               aria-label={t.board.items.close}
               onClick={() => setOpen(false)}
-              className="grid size-7 cursor-pointer place-items-center rounded-full text-muted hover:bg-hover hover:text-text"
+              className="grid size-6.5 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed"
             >
               <XIcon size={14} />
             </button>
@@ -163,7 +163,7 @@ export function BoardPagesPill({
                       setLandingBefore(undefined)
                     }}
                     className={cn(
-                      'group relative flex items-center gap-2.5 rounded-[0.75rem] px-2 py-2 transition-colors',
+                      'group relative flex items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors',
                       active ? 'bg-accent-soft' : 'hover:bg-hover',
                       canEdit && !editing && 'cursor-grab active:cursor-grabbing',
                       draggingId === id && 'opacity-40',
@@ -221,7 +221,7 @@ export function BoardPagesPill({
                             const trimmed = next?.trim()
                             if (trimmed && trimmed !== page.name) onRenamePage(id, trimmed)
                           }}
-                          className="h-6 w-full rounded-[0.3125rem] border border-accent bg-bg px-1.5 text-small font-medium text-text focus:outline-none"
+                          className="h-6 w-full rounded-md border border-accent bg-surface px-1.5 text-small font-medium text-text focus:outline-none"
                         />
                         <span className="block truncate font-mono text-micro text-muted tabular-nums">
                           {format(g.counts, {
@@ -262,7 +262,7 @@ export function BoardPagesPill({
                           <span
                             key={person.tabId}
                             title={person.name}
-                            className="grid size-5 place-items-center rounded-row border border-bg font-mono text-micro font-semibold text-white"
+                            className="grid size-5 place-items-center rounded-row border border-side font-mono text-micro font-semibold text-white"
                             style={{ backgroundColor: collaboratorColour(person.colour) }}
                           >
                             {initialsOf(person.name)}
@@ -284,7 +284,7 @@ export function BoardPagesPill({
                             aria-label={format(g.moreFor, { name: page.name })}
                             data-testid={`board-page-menu-${id}`}
                             className={cn(
-                              'grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-opacity hover:bg-hover hover:text-text',
+                              'grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted transition-opacity hover:bg-hover hover:text-text',
                               menuPageId === id
                                 ? 'opacity-100'
                                 : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
@@ -355,7 +355,7 @@ export function BoardPagesPill({
                 type="button"
                 data-testid="board-add-page"
                 onClick={onAddPage}
-                className="flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[0.625rem] border border-dashed border-line-strong text-small font-medium text-text transition-colors hover:border-accent hover:bg-hover"
+                className="flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-line-strong text-caption font-medium text-muted transition-colors duration-[var(--chrome-fast)] hover:border-accent hover:bg-hover hover:text-text"
               >
                 <PlusIcon size={14} aria-hidden />
                 <span>{g.add}</span>
@@ -365,8 +365,8 @@ export function BoardPagesPill({
         </section>
       )}
 
-      {/* Bottom-end floating `Pages n/total` + Zoom pills */}
-      <div className="pointer-events-auto flex items-center gap-1.5">
+      {/* Bottom-end unified floating `Pages n/total` + Zoom pill */}
+      <div className="pointer-events-auto flex h-8 items-center overflow-hidden rounded-lg border border-line bg-side shadow-panel">
         <button
           type="button"
           data-testid="board-pages-pill"
@@ -374,13 +374,15 @@ export function BoardPagesPill({
           aria-expanded={open}
           onClick={() => setOpen((prev) => !prev)}
           className={cn(
-            'studio-ghost inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-row border px-3.25 text-small font-semibold tabular-nums',
-            open ? 'border-transparent bg-accent-soft text-accent-text' : 'border-line bg-bg text-text',
+            'inline-flex h-full cursor-pointer items-center gap-1.5 px-2.5 text-caption font-semibold tabular-nums transition-colors duration-[var(--chrome-fast)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent',
+            open ? 'bg-accent-soft text-accent-text' : 'text-text hover:bg-hover active:bg-pressed',
           )}
         >
-          <FilesIcon size={14} aria-hidden />
+          <FilesIcon size={14} aria-hidden className={open ? 'text-accent-text' : 'text-muted'} />
           <span>{format(g.button, counts)}</span>
         </button>
+
+        <span aria-hidden className="h-full w-px shrink-0 bg-line" />
 
         <Menu
           open={zoomMenuOpen}
@@ -391,7 +393,7 @@ export function BoardPagesPill({
             <button
               type="button"
               data-testid="board-zoom-pill"
-              className="studio-ghost inline-flex h-9 cursor-pointer items-center justify-center gap-1.25 rounded-row border border-line bg-bg ps-3 pe-2.5 font-mono text-caption text-text tabular-nums"
+              className="inline-flex h-full cursor-pointer items-center justify-center gap-1 ps-2.5 pe-2 font-mono text-caption text-text tabular-nums transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
             >
               <ZoomPercent cameraStore={cameraStore} />
               <CaretDownIcon size={12} aria-hidden className="text-muted" />

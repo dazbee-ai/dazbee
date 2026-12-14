@@ -1,6 +1,6 @@
 'use client'
 
-// The inspector's underline tab bar: crisp full-bleed tabs (Design | Layout) with a clean bottom
+// The inspector's underline tab bar: crisp full-bleed tabs (Design | Animate) with a clean bottom
 // accent indicator and zero pill chrome. Arrow keys, Home and End move across the tabs in reading
 // direction.
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react'
@@ -51,14 +51,14 @@ export function Switcher({
     if (reached && reached !== shown) onPick(reached)
   }
   return (
-    <div className="flex min-h-11 shrink-0 items-center justify-between gap-2 px-4">
+    <div className="flex h-11 shrink-0 items-center justify-between gap-2 ps-4 pe-3.5">
       <div
         ref={list}
         role="tablist"
         aria-label={t.editor.editPanel.switcher}
         data-switcher
         onKeyDown={onKeyDown}
-        className="flex min-w-0 items-center gap-5"
+        className="flex min-w-0 items-center gap-1"
       >
         {switcherTabs.map((id) => (
           <button
@@ -72,8 +72,7 @@ export function Switcher({
             data-switcher-tab={id}
             onClick={() => onPick(id)}
             className={cn(
-              'relative flex h-11 cursor-pointer items-center px-0.5 text-caption font-medium text-muted transition-colors duration-[var(--chrome-fast)] hover:text-text aria-selected:text-text',
-              'after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:rounded-full after:bg-transparent aria-selected:after:bg-accent',
+              'flex h-7.5 cursor-pointer items-center rounded-[0.375rem] px-3 text-caption font-medium text-muted transition-colors duration-[var(--chrome-fast)] hover:text-text aria-selected:bg-field aria-selected:font-semibold aria-selected:text-text',
               FOCUS_RING,
             )}
           >

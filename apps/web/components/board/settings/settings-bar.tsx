@@ -10,6 +10,7 @@ import { BOARD_COLOURS, type BoardColour, type Rect } from '@dazbee/schema'
 
 import type { BoardCameraStore } from '@/components/board/use-board-camera.ts'
 import { CaretDownIcon } from '@/components/ui/icons.tsx'
+import { cn } from '@/lib/cn.ts'
 
 import { settingsBarPlace } from './settings-bar-place.ts'
 
@@ -72,7 +73,7 @@ export function SettingsBar({
       data-testid={testId}
       onPointerDown={(event) => event.stopPropagation()}
       style={{ visibility: 'hidden' }}
-      className="pointer-events-auto absolute inset-s-0 top-0 z-20 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-0.5 rounded-full border border-line-strong bg-bg p-1"
+      className="pointer-events-auto absolute inset-s-0 top-0 z-20 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-0.5 rounded-[0.625rem] border border-line bg-side p-1 shadow-panel"
     >
       {children}
     </div>
@@ -81,7 +82,7 @@ export function SettingsBar({
 
 /** A thin upright line between groups of a settings bar. */
 export function BarDivider() {
-  return <span aria-hidden className="mx-0.75 h-4.5 w-px bg-line" />
+  return <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
 }
 
 /** A settings bar's text button, with an icon before its words. */
@@ -91,7 +92,7 @@ export function dropTrigger(label: string, testId: string) {
     <button
       type="button"
       data-testid={testId}
-      className="studio-ghost inline-flex h-8 cursor-pointer items-center gap-1 rounded-full ps-2.5 pe-2 text-small font-semibold whitespace-nowrap text-text"
+      className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md ps-2 pe-1.5 text-caption font-semibold whitespace-nowrap text-text transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed"
     >
       <span>{label}</span>
       <CaretDownIcon size={12} aria-hidden className="text-muted" />
@@ -125,9 +126,11 @@ export function BarButton({
       title={iconOnly ? label : undefined}
       data-testid={testId}
       onClick={onClick}
-      className={`studio-ghost inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full text-small font-medium whitespace-nowrap disabled:cursor-default disabled:opacity-40 ${
-        iconOnly ? 'w-8 justify-center' : 'ps-2.5 pe-3'
-      } text-text ${pressed ? 'bg-hover' : ''}`}
+      className={cn(
+        'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md text-caption font-medium whitespace-nowrap transition-colors duration-[var(--chrome-fast)] disabled:cursor-default disabled:opacity-40',
+        iconOnly ? 'w-7 justify-center' : 'px-2.5',
+        pressed ? 'bg-accent-soft text-accent-text' : 'text-text hover:bg-hover hover:text-text active:bg-pressed',
+      )}
     >
       {icon}
       {!iconOnly && <span>{label}</span>}

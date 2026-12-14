@@ -32,7 +32,7 @@
   --text: #faf9f6;
   --text-muted: #a5a5ad;
   --text-subtle: #9999a2;
-  --field: var(--surface);
+  --field: #212126;
   --field-line: var(--line-strong);
   --radius: 8px;
   --radius-card: 12px;
@@ -73,6 +73,7 @@
   --text: #101012;
   --text-muted: #5f5f67;
   --text-subtle: #606069;
+  --field: var(--surface);
   --studio-edge: #646468;
   --studio-grid: #0d0d1416;
   --accent-text: #2949de;

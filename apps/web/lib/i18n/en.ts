@@ -975,7 +975,6 @@ export const en = {
       switcher: 'Settings for the selection',
       switcherTabs: {
         design: 'Design',
-        layout: 'Layout',
         animate: 'Animate',
       },
       /** The titles of the inspector sections. */

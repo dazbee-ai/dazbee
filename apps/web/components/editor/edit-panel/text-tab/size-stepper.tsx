@@ -10,7 +10,7 @@ import { fontSizeChange, parseTyped, type Typed } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
 /**
- * Comfortable font size stepper (h-9): sits cleanly beside the B I U S style well on one row.
+ * Compact FigCraft font size stepper (h-8): borderless on surface, sitting beside Weight on one 2-col row.
  */
 export function SizeStepper({ target }: { target: Target }) {
   const t = useMessages()
@@ -31,18 +31,18 @@ export function SizeStepper({ target }: { target: Target }) {
       aria-label={t.editor.props.fontSize}
       data-testid="bar-size"
       data-typing={entry.typing ? '' : undefined}
-      className="flex h-9 w-[7rem] shrink-0 items-center rounded-lg border border-line bg-bg transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent"
+      className="flex h-8 min-w-0 w-full items-center rounded-md border border-transparent bg-field transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent"
     >
       <StepButton
         label={t.editor.bar.smaller}
         onClick={() => write({ shift: -1 })}
-        className="grid h-full w-7 shrink-0 cursor-pointer place-items-center rounded-s-lg text-muted hover:bg-hover hover:text-text"
+        className="grid h-full w-6.5 shrink-0 cursor-pointer place-items-center rounded-s-md text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text"
       >
         <MinusIcon size={12} aria-hidden />
       </StepButton>
       <div
         {...entry.knob}
-        className="flex h-full min-w-8 flex-1 cursor-text items-center justify-center overflow-hidden px-0.5"
+        className="flex h-full min-w-7 flex-1 cursor-text items-center justify-center overflow-hidden px-0.5"
       >
         <NumberInput
           entry={entry}
@@ -68,7 +68,7 @@ export function SizeStepper({ target }: { target: Target }) {
       <StepButton
         label={t.editor.bar.bigger}
         onClick={() => write({ shift: 1 })}
-        className="grid h-full w-7 shrink-0 cursor-pointer place-items-center rounded-e-lg text-muted hover:bg-hover hover:text-text"
+        className="grid h-full w-6.5 shrink-0 cursor-pointer place-items-center rounded-e-md text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text"
       >
         <PlusIcon size={12} aria-hidden />
       </StepButton>

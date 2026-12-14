@@ -9,7 +9,7 @@ import { Segments } from '@/components/editor/edit-panel/fields.tsx'
 import { NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
 import { set, type Target, textStyle } from '@/components/editor/edit-panel/target.ts'
-import { PANEL_BUTTON } from '@/components/editor/styles.ts'
+import { FIELD_LABEL, PANEL_BUTTON } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { ShuffleIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
@@ -36,6 +36,8 @@ import {
   turnEachPatch,
 } from './curves.ts'
 
+const ANGLE = '∠'
+
 const CURVE_PATHS: Record<CurveChoice, string> = {
   none: 'M4 12h16',
   arcUp: 'M3 17c3-8 15-8 18 0',
@@ -48,14 +50,14 @@ export function CurveRows({ target }: { target: Target }) {
   const p = useMessages().editor.props
   const { choice, amount } = sharedCurve(target.props)
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2">
       <RadioGroup
         label={p.curve}
         testId="text-curve"
         options={CURVE_CHOICES}
         value={choice}
         onPick={(to) => set(target, (now) => pickCurve(now, to))}
-        className="grid grid-cols-5 gap-1.5"
+        className="grid h-8 grid-cols-5 gap-0.5 rounded-md bg-field p-0.5"
       >
         {CURVE_CHOICES.map((shape) => {
           const active = choice === shape
@@ -67,11 +69,11 @@ export function CurveRows({ target }: { target: Target }) {
               title={p.curveShapes[shape]}
               data-value={shape}
               className={cn(
-                'grid h-11 cursor-pointer place-items-center rounded-lg border transition-colors duration-[var(--chrome-fast)]',
+                'grid h-full cursor-pointer place-items-center rounded-[0.3125rem] transition-colors duration-[var(--chrome-fast)]',
                 FOCUS_RING,
                 active
-                  ? 'border-transparent bg-accent-soft text-accent-text'
-                  : 'border-line bg-bg text-muted hover:border-line-strong hover:text-text',
+                  ? 'bg-raised text-text shadow-[0_1px_2px_rgb(0_0_0/0.14)]'
+                  : 'text-muted hover:bg-hover hover:text-text',
               )}
             >
               <CurvePicture choice={shape} />
@@ -102,20 +104,18 @@ export function BounceRows({ target }: { target: Target }) {
   const { choice, amount } = sharedBounce(target.props)
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex items-center gap-2">
-        <span id={labelId} className="w-[4.25rem] shrink-0 text-caption text-muted">
+      <div className="flex flex-col gap-1.5">
+        <span id={labelId} className={FIELD_LABEL}>
           {p.bounce}
         </span>
-        <div className="min-w-0 flex-1">
-          <Segments
-            labelledBy={labelId}
-            testId="text-bounce"
-            value={choice}
-            options={BOUNCE_CHOICES}
-            labels={p.bounceStyles}
-            onSet={(to) => set(target, (now) => pickBounce(now, to))}
-          />
-        </div>
+        <Segments
+          labelledBy={labelId}
+          testId="text-bounce"
+          value={choice}
+          options={BOUNCE_CHOICES}
+          labels={p.bounceStyles}
+          onSet={(to) => set(target, (now) => pickBounce(now, to))}
+        />
       </div>
       {amount !== null && (
         <div className="flex items-center gap-2">
@@ -137,7 +137,7 @@ export function BounceRows({ target }: { target: Target }) {
               type="button"
               data-testid="bounce-shuffle"
               onClick={() => set(target, shufflePatch)}
-              className={cn(PANEL_BUTTON, 'h-8 shrink-0 px-2.5')}
+              className={cn(PANEL_BUTTON, 'shrink-0 px-2.5')}
             >
               <ShuffleIcon size={14} aria-hidden className="shrink-0 rtl:-scale-x-100" />
               <span>{p.shuffle}</span>
@@ -155,11 +155,11 @@ export function LetterTurnField({ target }: { target: Target }) {
   const { setStyle, changeStyle } = textStyle(target)
   const value = sharedTurn(target.props, range)
   return (
-    <div className="flex items-center gap-2">
-      <span className="w-[4.25rem] shrink-0 text-caption text-muted">{p.letterTurn}</span>
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-col gap-1.5">
+      <span className={FIELD_LABEL}>{p.letterTurn}</span>
+      <div className="grid grid-cols-2 items-center gap-2">
         <NumberField
-          label=""
+          label={ANGLE}
           name={p.letterTurnName}
           testId="letter-turn"
           unit="°"
@@ -168,7 +168,6 @@ export function LetterTurnField({ target }: { target: Target }) {
           max={TURN_MOST}
           line={false}
           showFill={false}
-          className="h-9 bg-bg"
           editor={target.editor}
           onSet={(v) => (range ? setStyle('turn', tidy(v)) : set(target, (now) => turnAllPatch(now, v)))}
           onEach={(change) =>

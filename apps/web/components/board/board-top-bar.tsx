@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { RemoteBoardPresence } from '@dazbee/doc/board-sync'
 import { type Access, type BoardContent, type BoardPageId, orderedBoardPages, PEOPLE_COLOURS } from '@dazbee/schema'
 
-import { buttonStyles } from '@/components/ui/button.tsx'
 import { CaretLeftIcon, CheckIcon, FolderIcon, ShareFatIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING } from '@/components/ui/looks.ts'
 import type { BoardLinkStatus } from '@/lib/board/board-link.ts'
 import { projectPath, projectsPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
@@ -95,19 +95,24 @@ export function BoardTopBar({
 
   return (
     <header className="pointer-events-none absolute inset-x-5 top-4 z-20 flex items-center justify-between gap-3 md:inset-s-7 md:inset-e-5 md:top-5">
-      {/* Start: Back + Breadcrumb pill */}
-      <div className="pointer-events-auto flex min-w-0 items-center gap-1.5">
+      {/* Start: Unified Back + Breadcrumb + Sync pill */}
+      <div className="pointer-events-auto flex h-9 min-w-0 items-center gap-2 rounded-[0.625rem] border border-line bg-side ps-1.5 pe-3 text-small shadow-panel">
         <Link
           href={backHref}
           aria-label={projectId ? b.backToProject : b.backToProjects}
           data-testid="board-back-link"
-          className="studio-ghost grid size-9 shrink-0 place-items-center rounded-row border border-line-strong bg-card shadow-panel text-text"
+          className={cn(
+            'grid size-6.5 shrink-0 place-items-center rounded-md text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed',
+            FOCUS_RING,
+          )}
         >
-          <CaretLeftIcon size={16} aria-hidden className="rtl:-scale-x-100" />
+          <CaretLeftIcon size={14} aria-hidden className="rtl:-scale-x-100" />
         </Link>
 
-        <div className="flex h-9 min-w-0 items-center gap-1.75 rounded-row border border-line-strong bg-card shadow-panel ps-3 pe-3.5 text-small">
-          <FolderIcon size={14} aria-hidden className="shrink-0 text-text" />
+        <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
+
+        <div className="flex min-w-0 items-center gap-1.5">
+          <FolderIcon size={14} aria-hidden className="shrink-0 text-muted" />
           {projectName ? (
             <>
               <Link
@@ -127,7 +132,7 @@ export function BoardTopBar({
           <span
             data-testid="board-sync-status"
             className={cn(
-              'ms-1.25 shrink-0 font-mono text-micro',
+              'ms-1 shrink-0 font-mono text-micro',
               status === 'reconnecting' ? 'text-danger' : 'text-muted',
             )}
           >
@@ -136,41 +141,50 @@ export function BoardTopBar({
         </div>
       </div>
 
-      {/* End: Collaborators + Comments + Share */}
-      <div className="pointer-events-auto flex items-center gap-1.5">
+      {/* End: Unified Collaborators + Comments + Share bar */}
+      <div className="pointer-events-auto flex h-9 items-center gap-1.5 rounded-[0.625rem] border border-line bg-side px-1.5 shadow-panel">
         {presences.length > 0 && (
-          <div className="flex items-center -space-x-1.25 pe-1" data-testid="board-collaborators">
-            {presences.slice(0, 5).map((person) => {
-              const pageName = person.presence.pageId ? pagesById.get(person.presence.pageId) : undefined
-              const tip = pageName ? `${person.name} (${pageName})` : person.name
-              return (
-                <span
-                  key={person.tabId}
-                  title={tip}
-                  className="grid size-7 place-items-center rounded-full border border-text text-micro font-semibold text-white ring-2 ring-bg"
-                  style={{ backgroundColor: collaboratorColour(person.colour) }}
-                >
-                  {initialsOf(person.name)}
-                </span>
-              )
-            })}
-          </div>
+          <>
+            <div className="flex items-center -space-x-1.25 ps-1" data-testid="board-collaborators">
+              {presences.slice(0, 5).map((person) => {
+                const pageName = person.presence.pageId ? pagesById.get(person.presence.pageId) : undefined
+                const tip = pageName ? `${person.name} (${pageName})` : person.name
+                return (
+                  <span
+                    key={person.tabId}
+                    title={tip}
+                    className="grid size-6 place-items-center rounded-full text-micro font-semibold text-white ring-2 ring-side"
+                    style={{ backgroundColor: collaboratorColour(person.colour) }}
+                  >
+                    {initialsOf(person.name)}
+                  </span>
+                )
+              })}
+            </div>
+            <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
+          </>
         )}
 
-        <BoardCommentsMenu
-          content={content}
-          openCommentId={openCommentId}
-          canEdit={canEdit}
-          onSelectComment={onSelectComment}
-          onToggleResolve={onToggleResolveComment}
-        />
+        <div className="[&_[data-testid=board-comments-pill]]:h-6.5 [&_[data-testid=board-comments-pill]]:rounded-md [&_[data-testid=board-comments-pill]]:border-transparent [&_[data-testid=board-comments-pill]]:px-2.5 [&_[data-testid=board-comments-pill]]:text-caption [&_[data-testid=board-comments-pill][aria-expanded=false]]:bg-surface [&_[data-testid=board-comments-pill][aria-expanded=false]]:hover:bg-hover">
+          <BoardCommentsMenu
+            content={content}
+            openCommentId={openCommentId}
+            canEdit={canEdit}
+            onSelectComment={onSelectComment}
+            onToggleResolve={onToggleResolveComment}
+          />
+        </div>
 
         <button
           type="button"
           onClick={() => void handleShare()}
-          className={buttonStyles({ variant: 'primary', size: 'md' })}
+          className={cn(
+            'inline-flex h-6.5 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-caption font-medium whitespace-nowrap transition-colors duration-[var(--chrome-fast)] active:bg-pressed',
+            copied ? 'bg-accent-soft text-accent-text' : 'bg-surface text-text hover:bg-hover',
+            FOCUS_RING,
+          )}
         >
-          {copied ? <CheckIcon size={15} aria-hidden /> : <ShareFatIcon size={15} aria-hidden />}
+          {copied ? <CheckIcon size={14} aria-hidden /> : <ShareFatIcon size={14} aria-hidden />}
           <span>{copied ? b.copied : b.share}</span>
         </button>
       </div>

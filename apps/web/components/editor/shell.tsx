@@ -8,7 +8,7 @@
 import { MotionConfig, useReducedMotion } from 'motion/react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import type { Editor, ShapeMenuTool } from '@dazbee/editor'
 
@@ -31,7 +31,7 @@ import { type Flyout, isPanel, setFlyout, setIslandsBottom, useEditState } from 
 import { EditorRail } from './editor-rail.tsx'
 import { FlyoutCard } from './flyout-card.tsx'
 import { GlassBar } from './glass-bar.tsx'
-import { OpeningHeaderActions } from './header-actions.tsx'
+import { HeaderStartSlotContext, OpeningHeaderActions } from './header-actions.tsx'
 import { useKeepOpeningFrames } from './opening-state.tsx'
 import { SaveStatus } from './save-status.tsx'
 import { type ChromeInsets, measureInsets } from './stage-insets.ts'
@@ -158,6 +158,13 @@ export function EditorShell({
   useAssetsKey()
   const stage = useRef<HTMLElement>(null)
 
+  const startIsland = useRef<HTMLDivElement>(null)
+  const [startSlot, setStartSlot] = useState<HTMLDivElement | null>(null)
+  const setStartRef = useCallback((el: HTMLDivElement | null) => {
+    startIsland.current = el
+    setStartSlot(el)
+  }, [])
+  const startSlotValue = useMemo(() => ({ mounted: true, node: startSlot }), [startSlot])
   const endIsland = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLDivElement>(null)
   const reported = useRef('')
@@ -175,8 +182,9 @@ export function EditorShell({
       if (!stage.current) return
       const boxOf = (el: Element | null) => el?.getBoundingClientRect() ?? null
       const area = stage.current.getBoundingClientRect()
-      const islands = [boxOf(endIsland.current)]
-      setIslandsBottom(Math.round(Math.max(0, ...islands.map((box) => (box ? box.bottom - area.top : 0)))))
+      const endBox = boxOf(endIsland.current)
+      const islands = [boxOf(startIsland.current), endBox]
+      setIslandsBottom(Math.round(Math.max(0, endBox ? endBox.bottom - area.top : 0)))
       const insets = measureInsets(
         area,
         {
@@ -194,7 +202,8 @@ export function EditorShell({
     const watch = new ResizeObserver(measure)
     const observeAll = () => {
       watch.disconnect()
-      for (const el of [stage.current, endIsland.current, dock.current, ...cornerPieces()]) if (el) watch.observe(el)
+      for (const el of [stage.current, startIsland.current, endIsland.current, dock.current, ...cornerPieces()])
+        if (el) watch.observe(el)
     }
     remeasure.current = () => {
       observeAll()
@@ -268,24 +277,31 @@ export function EditorShell({
           />
 
           <main ref={stage} className="group/stage studio-board-bg relative min-w-0 flex-1 overflow-clip">
-            {/* Over the stage's top: Zoom and Snapshot/Share/Export at end. */}
-            <header className="studio-editor-actions pointer-events-none absolute start-4 end-4 top-4 z-30 flex items-center justify-end gap-3">
-              <div
-                ref={endIsland}
-                data-testid="island-end"
-                className="pointer-events-auto flex shrink-0 items-center gap-1.5"
-              >
-                {corner && (
-                  <div
-                    data-testid="island-utility"
-                    className="flex h-10 shrink-0 items-center rounded-row border border-line-strong bg-card shadow-panel"
-                  >
-                    {corner}
-                  </div>
-                )}
-                {actions ?? <OpeningHeaderActions />}
-              </div>
-            </header>
+            {/* Over the stage's top: optional board link at start, Zoom and Snapshot/Share/Export at end inside the right panel header. */}
+            <HeaderStartSlotContext.Provider value={startSlotValue}>
+              <header className="studio-editor-actions pointer-events-none absolute start-3.5 end-3 top-3 z-30 flex items-center justify-between gap-3">
+                <div
+                  ref={setStartRef}
+                  data-testid="island-start"
+                  className="pointer-events-auto flex min-w-0 items-center gap-1.5 empty:pointer-events-none"
+                />
+                <div
+                  ref={endIsland}
+                  data-testid="island-end"
+                  className="pointer-events-auto flex shrink-0 items-center justify-end gap-1.5"
+                >
+                  {corner && (
+                    <div
+                      data-testid="island-utility"
+                      className="flex h-10 shrink-0 items-center rounded-row border border-line-strong bg-card shadow-panel"
+                    >
+                      {corner}
+                    </div>
+                  )}
+                  {actions ?? <OpeningHeaderActions />}
+                </div>
+              </header>
+            </HeaderStartSlotContext.Provider>
             {children}
             {bottomDock}
             {editor && <AiFrameNotes workspaceId={workspaceId} brandId={brandId} editor={editor} />}

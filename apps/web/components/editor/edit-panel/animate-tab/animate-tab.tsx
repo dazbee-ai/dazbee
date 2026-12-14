@@ -218,15 +218,18 @@ export function AnimateSection({ target, design }: SectionProps) {
   const showCopyLinked = !viewOnly && linked !== null && linked.frames > 0
   const copyLinkedReady = linked?.motion === 'ready'
   const copyLinkedWhy = linked && linked.motion !== 'ready' ? t.editor.bar.linked.why[linked.motion] : null
-  const hasAnyMotion = clips.length > 0 || path !== undefined
+  const appliedCount = clips.length + (path ? 1 : 0)
+  const hasAnyMotion = appliedCount > 0
 
   return (
     <ViewOnlyFieldset off={locked}>
-      <div className="flex flex-col gap-3.5 px-4 pt-3 pb-4" data-testid="animate-tab">
+      <div className="flex flex-col" data-testid="animate-tab">
         {ids.length > 1 && (
-          <p className="rounded-lg bg-surface px-2.5 py-1.5 text-micro font-medium text-muted">
-            {format(a.multiLayerNote, { n: ids.length })}
-          </p>
+          <div className="border-b border-line px-3 py-2">
+            <p className="rounded-md bg-field px-2.5 py-1.5 text-micro font-medium text-muted">
+              {format(a.multiLayerNote, { n: ids.length })}
+            </p>
+          </div>
         )}
 
         {activeClip ? (
@@ -268,192 +271,209 @@ export function AnimateSection({ target, design }: SectionProps) {
         ) : (
           <>
             {hasAnyMotion && (
-              <div className="flex flex-col gap-1.5" role="list" aria-label={a.applied}>
-                {clips.map((clip, index) => {
-                  const tone = CLIP_TONE[clip.kind]
-                  const muted = clip.disabled === true
-                  const range = format(a.timeRange, {
-                    start: clip.start.toFixed(1),
-                    end: Math.min(timeline.duration, clip.start + clip.duration).toFixed(1),
-                  })
-                  return (
-                    <div
-                      key={clip.id}
-                      role="listitem"
-                      className={cn(
-                        'group/row flex h-9 items-center gap-1.5 rounded-lg border border-line bg-bg ps-1.5 pe-1 transition-colors duration-150 hover:border-line-strong',
-                        muted && 'opacity-55',
-                      )}
-                    >
-                      <button
-                        type="button"
-                        data-applied-clip={clip.id}
-                        onClick={() => openClip(clip.id)}
+              <div className="flex flex-col gap-3 border-b border-line ps-4 pe-3.5 py-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-caption font-semibold text-text">{a.applied}</span>
+                  <span className="font-mono text-micro text-muted tabular-nums">
+                    {appliedCount === 1 ? '1 clip' : `${appliedCount} clips`}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1.5" role="list" aria-label={a.applied}>
+                  {clips.map((clip, index) => {
+                    const tone = CLIP_TONE[clip.kind]
+                    const muted = clip.disabled === true
+                    const range = format(a.timeRange, {
+                      start: clip.start.toFixed(1),
+                      end: Math.min(timeline.duration, clip.start + clip.duration).toFixed(1),
+                    })
+                    return (
+                      <div
+                        key={clip.id}
+                        role="listitem"
                         className={cn(
-                          'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 text-start',
-                          FOCUS_RING,
+                          'group/row flex h-9 items-center gap-2 rounded-md border border-transparent bg-field ps-2 pe-1.5 transition-colors duration-150 hover:border-line-strong hover:bg-hover',
+                          muted && 'opacity-55',
                         )}
                       >
-                        <span className={cn('grid size-6 shrink-0 place-items-center rounded-md border', tone.chip)}>
-                          <ClipKindGlyph kind={clip.kind} />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-caption font-medium text-text">
-                          {clipLabel(clip, a)}
-                        </span>
-                        <span className="shrink-0 font-mono text-micro text-muted tabular-nums">{range}</span>
-                      </button>
-
-                      {!disabled && muted && (
-                        <span
-                          aria-hidden
-                          className="grid size-6 shrink-0 place-items-center text-muted group-focus-within/row:hidden group-hover/row:hidden"
-                        >
-                          <EyeSlashIcon size={12} />
-                        </span>
-                      )}
-
-                      {!disabled && (
-                        <div className="flex max-w-0 shrink-0 items-center gap-0.5 overflow-hidden opacity-0 transition-opacity group-focus-within/row:max-w-28 group-focus-within/row:opacity-100 group-hover/row:max-w-28 group-hover/row:opacity-100 [@media(hover:none)]:max-w-none [@media(hover:none)]:opacity-100">
-                          {clips.length > 1 && ids.length === 1 && (
-                            <>
-                              <Tooltip label={a.moveUp}>
-                                <button
-                                  type="button"
-                                  aria-label={a.moveUp}
-                                  disabled={index === 0}
-                                  onClick={() => reorderClip(index, -1)}
-                                  className={cn(
-                                    'grid size-5 cursor-pointer place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-text disabled:pointer-events-none disabled:opacity-30',
-                                    FOCUS_RING,
-                                  )}
-                                >
-                                  <CaretUpIcon size={11} aria-hidden />
-                                </button>
-                              </Tooltip>
-                              <Tooltip label={a.moveDown}>
-                                <button
-                                  type="button"
-                                  aria-label={a.moveDown}
-                                  disabled={index === clips.length - 1}
-                                  onClick={() => reorderClip(index, 1)}
-                                  className={cn(
-                                    'grid size-5 cursor-pointer place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-text disabled:pointer-events-none disabled:opacity-30',
-                                    FOCUS_RING,
-                                  )}
-                                >
-                                  <CaretDownIcon size={11} aria-hidden />
-                                </button>
-                              </Tooltip>
-                            </>
-                          )}
-
-                          <Tooltip label={muted ? a.unmuteClip : a.muteClip}>
-                            <button
-                              type="button"
-                              aria-label={muted ? a.unmuteClip : a.muteClip}
-                              aria-pressed={muted}
-                              onClick={() =>
-                                upsertClip(muted ? { ...clip, disabled: undefined } : { ...clip, disabled: true })
-                              }
-                              className={cn(
-                                'grid size-6 cursor-pointer place-items-center rounded-md text-muted transition-[color,background-color,transform] duration-150 hover:bg-hover hover:text-text active:scale-95',
-                                FOCUS_RING,
-                              )}
-                            >
-                              {muted ? <EyeSlashIcon size={12} aria-hidden /> : <EyeIcon size={12} aria-hidden />}
-                            </button>
-                          </Tooltip>
-
-                          <Tooltip label={a.deleteClip}>
-                            <button
-                              type="button"
-                              aria-label={a.deleteClip}
-                              onClick={() => deleteClip(clip.id)}
-                              className={cn(
-                                'grid size-6 cursor-pointer place-items-center rounded-md text-muted transition-[color,background-color,transform] duration-150 hover:bg-hover hover:text-danger active:scale-95',
-                                FOCUS_RING,
-                              )}
-                            >
-                              <TrashIcon size={12} aria-hidden />
-                            </button>
-                          </Tooltip>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-
-                {path && (
-                  <div
-                    role="listitem"
-                    className="group/row flex h-9 items-center gap-1.5 rounded-lg border border-line bg-bg ps-1.5 pe-1 transition-colors duration-150 hover:border-line-strong"
-                  >
-                    <button
-                      type="button"
-                      data-applied-path
-                      onClick={openPath}
-                      className={cn(
-                        'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md py-1 text-start',
-                        FOCUS_RING,
-                      )}
-                    >
-                      <span
-                        className={cn('grid size-6 shrink-0 place-items-center rounded-md border', CLIP_TONE.path.chip)}
-                      >
-                        <ClipKindGlyph kind="path" />
-                      </span>
-                      <span className="min-w-0 flex-1 truncate text-caption font-medium text-text">{a.path.title}</span>
-                      <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
-                        {format(a.timeRange, {
-                          start: path.start.toFixed(1),
-                          end: Math.min(timeline.duration, path.start + path.duration).toFixed(1),
-                        })}
-                      </span>
-                    </button>
-                    {!disabled && (
-                      <Tooltip label={a.path.remove}>
                         <button
                           type="button"
-                          aria-label={a.path.remove}
-                          onClick={() =>
-                            updateMotion((cur) => {
-                              const next = { ...cur }
-                              delete next.path
-                              return next
-                            })
-                          }
+                          data-applied-clip={clip.id}
+                          onClick={() => openClip(clip.id)}
                           className={cn(
-                            'grid max-w-0 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md text-muted opacity-0 transition-[color,background-color,transform,opacity] duration-150 group-focus-within/row:size-6 group-focus-within/row:max-w-6 group-focus-within/row:opacity-100 group-hover/row:size-6 group-hover/row:max-w-6 group-hover/row:opacity-100 hover:bg-hover hover:text-danger active:scale-95 [@media(hover:none)]:size-6 [@media(hover:none)]:max-w-6 [@media(hover:none)]:opacity-100',
+                            'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm py-0.5 text-start',
                             FOCUS_RING,
                           )}
                         >
-                          <TrashIcon size={12} aria-hidden />
+                          <span
+                            className={cn('grid size-5.5 shrink-0 place-items-center rounded-sm border', tone.chip)}
+                          >
+                            <ClipKindGlyph kind={clip.kind} />
+                          </span>
+                          <span className="min-w-0 flex-1 truncate text-caption font-medium text-text">
+                            {clipLabel(clip, a)}
+                          </span>
+                          <span className="shrink-0 font-mono text-micro text-muted tabular-nums">{range}</span>
                         </button>
-                      </Tooltip>
-                    )}
-                  </div>
-                )}
+
+                        {!disabled && muted && (
+                          <span
+                            aria-hidden
+                            className="grid size-6 shrink-0 place-items-center text-muted group-focus-within/row:hidden group-hover/row:hidden"
+                          >
+                            <EyeSlashIcon size={12} />
+                          </span>
+                        )}
+
+                        {!disabled && (
+                          <div className="flex max-w-0 shrink-0 items-center gap-0.5 overflow-hidden opacity-0 transition-opacity group-focus-within/row:max-w-28 group-focus-within/row:opacity-100 group-hover/row:max-w-28 group-hover/row:opacity-100 [@media(hover:none)]:max-w-none [@media(hover:none)]:opacity-100">
+                            {clips.length > 1 && ids.length === 1 && (
+                              <>
+                                <Tooltip label={a.moveUp}>
+                                  <button
+                                    type="button"
+                                    aria-label={a.moveUp}
+                                    disabled={index === 0}
+                                    onClick={() => reorderClip(index, -1)}
+                                    className={cn(
+                                      'grid size-5 cursor-pointer place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-text disabled:pointer-events-none disabled:opacity-30',
+                                      FOCUS_RING,
+                                    )}
+                                  >
+                                    <CaretUpIcon size={11} aria-hidden />
+                                  </button>
+                                </Tooltip>
+                                <Tooltip label={a.moveDown}>
+                                  <button
+                                    type="button"
+                                    aria-label={a.moveDown}
+                                    disabled={index === clips.length - 1}
+                                    onClick={() => reorderClip(index, 1)}
+                                    className={cn(
+                                      'grid size-5 cursor-pointer place-items-center rounded text-muted transition-colors hover:bg-hover hover:text-text disabled:pointer-events-none disabled:opacity-30',
+                                      FOCUS_RING,
+                                    )}
+                                  >
+                                    <CaretDownIcon size={11} aria-hidden />
+                                  </button>
+                                </Tooltip>
+                              </>
+                            )}
+
+                            <Tooltip label={muted ? a.unmuteClip : a.muteClip}>
+                              <button
+                                type="button"
+                                aria-label={muted ? a.unmuteClip : a.muteClip}
+                                aria-pressed={muted}
+                                onClick={() =>
+                                  upsertClip(muted ? { ...clip, disabled: undefined } : { ...clip, disabled: true })
+                                }
+                                className={cn(
+                                  'grid size-6 cursor-pointer place-items-center rounded-md text-muted transition-[color,background-color,transform] duration-150 hover:bg-hover hover:text-text active:scale-95',
+                                  FOCUS_RING,
+                                )}
+                              >
+                                {muted ? <EyeSlashIcon size={12} aria-hidden /> : <EyeIcon size={12} aria-hidden />}
+                              </button>
+                            </Tooltip>
+
+                            <Tooltip label={a.deleteClip}>
+                              <button
+                                type="button"
+                                aria-label={a.deleteClip}
+                                onClick={() => deleteClip(clip.id)}
+                                className={cn(
+                                  'grid size-6 cursor-pointer place-items-center rounded-md text-muted transition-[color,background-color,transform] duration-150 hover:bg-hover hover:text-danger active:scale-95',
+                                  FOCUS_RING,
+                                )}
+                              >
+                                <TrashIcon size={12} aria-hidden />
+                              </button>
+                            </Tooltip>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+
+                  {path && (
+                    <div
+                      role="listitem"
+                      className="group/row flex h-9 items-center gap-2 rounded-md border border-transparent bg-field ps-2 pe-1.5 transition-colors duration-150 hover:border-line-strong hover:bg-hover"
+                    >
+                      <button
+                        type="button"
+                        data-applied-path
+                        onClick={openPath}
+                        className={cn(
+                          'flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm py-0.5 text-start',
+                          FOCUS_RING,
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'grid size-5.5 shrink-0 place-items-center rounded-sm border',
+                            CLIP_TONE.path.chip,
+                          )}
+                        >
+                          <ClipKindGlyph kind="path" />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-caption font-medium text-text">
+                          {a.path.title}
+                        </span>
+                        <span className="shrink-0 font-mono text-micro text-muted tabular-nums">
+                          {format(a.timeRange, {
+                            start: path.start.toFixed(1),
+                            end: Math.min(timeline.duration, path.start + path.duration).toFixed(1),
+                          })}
+                        </span>
+                      </button>
+                      {!disabled && (
+                        <Tooltip label={a.path.remove}>
+                          <button
+                            type="button"
+                            aria-label={a.path.remove}
+                            onClick={() =>
+                              updateMotion((cur) => {
+                                const next = { ...cur }
+                                delete next.path
+                                return next
+                              })
+                            }
+                            className={cn(
+                              'grid max-w-0 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md text-muted opacity-0 transition-[color,background-color,transform,opacity] duration-150 group-focus-within/row:size-6 group-focus-within/row:max-w-6 group-focus-within/row:opacity-100 group-hover/row:size-6 group-hover/row:max-w-6 group-hover/row:opacity-100 hover:bg-hover hover:text-danger active:scale-95 [@media(hover:none)]:size-6 [@media(hover:none)]:max-w-6 [@media(hover:none)]:opacity-100',
+                              FOCUS_RING,
+                            )}
+                          >
+                            <TrashIcon size={12} aria-hidden />
+                          </button>
+                        </Tooltip>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
-            <ClipPicker
-              category={category}
-              onCategoryChange={setCategory}
-              isText={isText}
-              viewOnly={disabled}
-              motion={motion}
-              frameDuration={timeline.duration}
-              onAddStyle={addOrSwapStyle}
-              onAddTransform={addTransform}
-              onAddPath={addPath}
-              onHoverPreview={(clip) => editor.playback.startHoverPreview(frameId, primaryId, clip)}
-              onHoverEnd={() => editor.playback.stopHoverPreview()}
-            />
+            <div className="ps-4 pe-3.5 py-4">
+              <ClipPicker
+                category={category}
+                onCategoryChange={setCategory}
+                isText={isText}
+                viewOnly={disabled}
+                motion={motion}
+                frameDuration={timeline.duration}
+                onAddStyle={addOrSwapStyle}
+                onAddTransform={addTransform}
+                onAddPath={addPath}
+                onHoverPreview={(clip) => editor.playback.startHoverPreview(frameId, primaryId, clip)}
+                onHoverEnd={() => editor.playback.stopHoverPreview()}
+              />
+            </div>
           </>
         )}
 
         {showCopyLinked && (
-          <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <div className="flex flex-col gap-2 border-t border-line ps-4 pe-3.5 py-4">
             <Tooltip label={copyLinkedWhy ?? a.copyToLinked}>
               <button
                 type="button"
@@ -461,7 +481,7 @@ export function AnimateSection({ target, design }: SectionProps) {
                 data-testid="animate-copy-linked"
                 onClick={() => editor.perform('motionToLinked')}
                 className={cn(
-                  'flex h-8.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-bg text-caption font-medium text-text transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:bg-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45',
+                  'flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent bg-field text-caption font-medium text-text transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:bg-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45',
                   FOCUS_RING,
                 )}
               >

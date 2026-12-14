@@ -20,13 +20,14 @@ import {
   ArrowLineUpIcon,
   SelectionIcon,
 } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { FOCUS_RING, TOUCH_FIELD } from '@/components/ui/looks.ts'
+import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
 import { Select } from '@/components/ui/select.tsx'
 import { cn } from '@/lib/cn.ts'
 import { tidy } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-import { PanelPart, Segments, SwitchRow } from './fields.tsx'
+import { PanelPart, SwitchRow } from './fields.tsx'
 import { NumberField } from './number-field.tsx'
 import { OneOrFour } from './one-or-four.tsx'
 import { factsOf, type P, set, shared, type Target } from './target.ts'
@@ -67,6 +68,49 @@ const byLayout = <V,>(value: (look: LayoutLook) => V, words: Words) =>
     V
   >
 
+/** Borderless FigCraft segmented track on `bg-field` with raised active pill. */
+function FlatSegments<T extends string>({
+  name,
+  labelledBy,
+  value,
+  options,
+  labels,
+  onSet,
+}: {
+  name?: string
+  labelledBy?: string
+  value: T | 'mixed'
+  options: readonly T[]
+  labels: Record<T, string>
+  onSet: (to: T) => void
+}) {
+  return (
+    <RadioGroup
+      label={name}
+      labelledBy={labelledBy}
+      options={options}
+      value={value}
+      onPick={onSet}
+      className="grid auto-cols-fr grid-flow-col gap-0.5 rounded-md bg-field p-0.5"
+    >
+      {options.map((option) => (
+        <Radio
+          key={option}
+          value={option}
+          data-value={option}
+          className={cn(
+            'h-6.5 min-w-0 cursor-pointer truncate rounded-[0.3125rem] px-1.5 text-caption font-medium text-muted transition-colors duration-[var(--chrome-fast)] hover:text-text aria-checked:bg-raised aria-checked:text-text aria-checked:shadow-[0_1px_2px_rgb(0_0_0/0.14)]',
+            TOUCH_FIELD,
+            FOCUS_RING,
+          )}
+        >
+          {labels[option]}
+        </Radio>
+      ))}
+    </RadioGroup>
+  )
+}
+
 /** The layout section for a box (or a photo inside a box); corners live in Appearance for one consistent home. */
 export function LayoutSection({ target, design }: SectionProps) {
   const t = useMessages()
@@ -78,8 +122,8 @@ export function LayoutSection({ target, design }: SectionProps) {
   return (
     <PanelPart id="box-panel" title={p.layout}>
       <ViewOnlyFieldset off={locked}>
-        <div className={cn('flex flex-col gap-2.5', locked && 'opacity-40')}>
-          <Segments
+        <div className={cn('flex flex-col gap-2', locked && 'opacity-40')}>
+          <FlatSegments
             name={p.layout}
             value={layout}
             options={LAYOUTS}
@@ -111,11 +155,11 @@ function ColumnsPart({ target, p, layouts }: { target: Target; p: P; layouts: (A
   const columns = shared(layouts.map((l) => String(gridColumns(l ?? {}))))
   const options = columns === 'mixed' || COLUMNS.some((c) => c === columns) ? COLUMNS : [...COLUMNS, columns]
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       <span id="box-columns-label" className={FIELD_LABEL}>
         {p.columns}
       </span>
-      <Segments
+      <FlatSegments
         labelledBy="box-columns-label"
         value={columns}
         options={options}
@@ -135,64 +179,64 @@ function FlowPart({ target, p, layouts }: { target: Target; p: P; layouts: (Auto
   const direction = value('direction')
   const sides = layouts.flatMap((l) => (l ? [l.padding] : []))
   return (
-    <div className="flex items-start gap-3">
-      <div className="w-24 shrink-0">
+    <div className="flex items-start gap-2">
+      <div className="w-[5.25rem] shrink-0">
         <LineUpPad target={target} p={p} direction={direction} layouts={layouts} />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <BetweenField target={target} p={p} direction={direction} layouts={layouts} />
         {layouts.every((l) => l && (l.direction === 'grid' || l.wrap === true)) && (
           <BetweenLinesField target={target} p={p} direction={direction} layouts={layouts} />
         )}
-        <OneOrFour
-          id="around-fields"
-          label={p.around}
-          eachName={p.eachSide}
-          icon={<SelectionIcon size={14} aria-hidden />}
-          differ={sides.some((s) => new Set(Object.values(s)).size > 1)}
-          one={
-            <NumberField
-              label={p.around}
-              name={p.around}
-              value={shared(sides.flatMap((s) => [s.top, s.right, s.bottom, s.left]))}
-              min={0}
-              line={false}
-              showFill={false}
-              className="h-9 bg-bg"
-              editor={target.editor}
-              onSet={(v) => setLayoutOf(target, () => ({ padding: { top: v, right: v, bottom: v, left: v } }))}
-              onEach={(change) =>
-                setLayoutOf(target, (l) => ({
-                  padding: {
-                    top: tidy(Math.max(0, change(l.padding.top))),
-                    right: tidy(Math.max(0, change(l.padding.right))),
-                    bottom: tidy(Math.max(0, change(l.padding.bottom))),
-                    left: tidy(Math.max(0, change(l.padding.left))),
-                  },
-                }))
-              }
-            />
-          }
-          four={SIDES.map(({ side, icon }) => (
-            <NumberField
-              key={side}
-              label={icon}
-              name={p.padding[side]}
-              value={shared(sides.map((s) => s[side]))}
-              min={0}
-              line={false}
-              showFill={false}
-              className="h-9 bg-bg"
-              editor={target.editor}
-              onSet={(v) => setLayoutOf(target, (l) => ({ padding: { ...l.padding, [side]: v } }))}
-              onEach={(change) =>
-                setLayoutOf(target, (l) => ({
-                  padding: { ...l.padding, [side]: tidy(Math.max(0, change(l.padding[side]))) },
-                }))
-              }
-            />
-          ))}
-        />
+        <div className="min-w-0 [&_button[aria-pressed]]:size-7 [&_button[aria-pressed]]:rounded-md [&_button[aria-pressed]]:border-transparent [&_button[aria-pressed]]:bg-field [&_button[aria-pressed]]:hover:border-line-strong [&_button[aria-pressed]]:aria-pressed:bg-accent-soft [&_button[aria-pressed]]:aria-pressed:text-accent-text">
+          <OneOrFour
+            id="around-fields"
+            label={p.around}
+            eachName={p.eachSide}
+            icon={<SelectionIcon size={14} aria-hidden />}
+            differ={sides.some((s) => new Set(Object.values(s)).size > 1)}
+            one={
+              <NumberField
+                label={p.around}
+                name={p.around}
+                value={shared(sides.flatMap((s) => [s.top, s.right, s.bottom, s.left]))}
+                min={0}
+                line={false}
+                showFill={false}
+                editor={target.editor}
+                onSet={(v) => setLayoutOf(target, () => ({ padding: { top: v, right: v, bottom: v, left: v } }))}
+                onEach={(change) =>
+                  setLayoutOf(target, (l) => ({
+                    padding: {
+                      top: tidy(Math.max(0, change(l.padding.top))),
+                      right: tidy(Math.max(0, change(l.padding.right))),
+                      bottom: tidy(Math.max(0, change(l.padding.bottom))),
+                      left: tidy(Math.max(0, change(l.padding.left))),
+                    },
+                  }))
+                }
+              />
+            }
+            four={SIDES.map(({ side, icon }) => (
+              <NumberField
+                key={side}
+                label={icon}
+                name={p.padding[side]}
+                value={shared(sides.map((s) => s[side]))}
+                min={0}
+                line={false}
+                showFill={false}
+                editor={target.editor}
+                onSet={(v) => setLayoutOf(target, (l) => ({ padding: { ...l.padding, [side]: v } }))}
+                onEach={(change) =>
+                  setLayoutOf(target, (l) => ({
+                    padding: { ...l.padding, [side]: tidy(Math.max(0, change(l.padding[side]))) },
+                  }))
+                }
+              />
+            ))}
+          />
+        </div>
       </div>
     </div>
   )
@@ -216,7 +260,7 @@ function LineUpPad({
       role="group"
       aria-label={p.lineUp}
       dir="ltr"
-      className="grid w-full grid-cols-3 gap-0.75 rounded-[0.625rem] border border-line bg-bg p-1.5"
+      className="grid w-full grid-cols-3 gap-0.5 rounded-md bg-field p-1"
     >
       {PLACES.map((y) =>
         PLACES.map((x) => {
@@ -237,9 +281,9 @@ function LineUpPad({
                 })
               }
               className={cn(
-                'grid aspect-[1.6] w-full cursor-pointer place-items-center rounded-md transition-colors duration-[var(--chrome-fast)]',
+                'grid aspect-[1.45] w-full cursor-pointer place-items-center rounded-[0.3125rem] transition-colors duration-[var(--chrome-fast)]',
                 FOCUS_RING,
-                pressed ? 'bg-accent-soft' : 'bg-surface hover:bg-hover',
+                pressed ? 'bg-accent-soft' : 'bg-transparent hover:bg-hover',
               )}
             >
               <span aria-hidden className={cn('size-1.25 rounded-full', pressed ? 'bg-accent' : 'bg-line-strong')} />
@@ -383,7 +427,6 @@ function RoomField({
       min={0}
       line={false}
       showFill={false}
-      className="h-9 bg-bg"
       editor={target.editor}
       menu={menu}
       onSet={onSet}

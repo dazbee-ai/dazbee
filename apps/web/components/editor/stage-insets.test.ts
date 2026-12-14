@@ -21,20 +21,20 @@ const DOCK = box(440, 832, 560, 52)
 describe('measureInsets', () => {
   it('keeps the edit panel and the gap clear on the end side, the dock at the bottom, and nothing on the start side', () => {
     const insets = measureInsets(DESKTOP, { islands: ISLANDS, dock: [DOCK] }, false)
-    // 12 px from the edge, 304 px wide, and 12 px of gap; the dock's 68 px and the gap.
-    expect(insets).toEqual({ top: 88, right: 328, bottom: 80, left: 0 })
+    // 12 px from the edge, 264 px wide, and 12 px of gap; the dock's 68 px and the gap.
+    expect(insets).toEqual({ top: 88, right: 288, bottom: 80, left: 0 })
   })
 
   it('keeps the panel clear on the left in right-to-left, and nothing on the right', () => {
     const insets = measureInsets(DESKTOP, { islands: ISLANDS, dock: [DOCK] }, true)
-    expect(insets).toEqual({ top: 88, right: 0, bottom: 80, left: 328 })
+    expect(insets).toEqual({ top: 88, right: 0, bottom: 80, left: 288 })
   })
 
   it('reserves the side panel on a laptop even when Layers narrows the stage', () => {
     const stage = box(360, 0, 900, 752)
     const chrome = { islands: [], dock: [] }
-    expect(measureInsets(stage, chrome, false, 1260).right).toBe(328)
-    expect(measureInsets(stage, chrome, true, 1260).left).toBe(328)
+    expect(measureInsets(stage, chrome, false, 1260).right).toBe(288)
+    expect(measureInsets(stage, chrome, true, 1260).left).toBe(288)
   })
 
   it('keeps the top clear of the islands, and of none while they are hidden', () => {
@@ -52,6 +52,6 @@ describe('measureInsets', () => {
     // Nothing on the start side; the zoom pill and Pages, the highest of the bottom pieces, and the gap at the bottom.
     expect(measureInsets(tablet, chrome, false)).toEqual({ top: 76, right: 0, bottom: 128, left: 0 })
     expect(measureInsets(box(0, 0, 1023, 1024), chrome, true).left).toBe(0)
-    expect(measureInsets(box(0, 0, 1024, 1024), chrome, true).left).toBe(328)
+    expect(measureInsets(box(0, 0, 1024, 1024), chrome, true).left).toBe(288)
   })
 })

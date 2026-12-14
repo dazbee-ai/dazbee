@@ -26,12 +26,21 @@ export function BackgroundSection({ editor, design, frameId, workspaceId, brandI
     const now = editor.design().frames[frameId]
     if (now) editor.session.run('frame.update', { frameId, fills: to(now.fills) })
   }
-  const bound = fills[boundFillIndex(fills)]
+  const editableIndex = (now: Paint[]) => (showingFillIndex(now) >= 0 ? showingFillIndex(now) : now.length - 1)
+  const bound = fills[boundFillIndex(fills)] ?? fills[editableIndex(fills)]
   const paint = (hex: string) => writeFills((now) => changeFill(now, boundFillIndex(now), paintColour(hex), WHITE_FILL))
   const pickFill = (to: (now: Paint) => Paint) =>
-    writeFills((now) => changeFill(now, showingFillIndex(now), to, WHITE_FILL))
-  const top = fills.length > 0 ? (fills[showingFillIndex(fills)] ?? NEW_FILL) : null
+    writeFills((now) => changeFill(now, editableIndex(now), to, WHITE_FILL))
+  const top = fills.length > 0 ? (fills[editableIndex(fills)] ?? NEW_FILL) : null
   const pickerPaint = top ?? WHITE_FILL
+  const hidden = top?.visible === false
+  const toggleVisible = () =>
+    pickFill((now) => {
+      if (now.visible !== false) return { ...now, visible: false }
+      const shownPaint: Paint = { ...now }
+      delete shownPaint.visible
+      return shownPaint
+    })
   return (
     <PanelPart
       id="frame-fills"
@@ -52,9 +61,13 @@ export function BackgroundSection({ editor, design, frameId, workspaceId, brandI
         current={bound?.type === 'solid' ? bound.color : undefined}
         activePaint={top}
         emptyLabel={f.transparent}
+        hidden={hidden}
+        onToggleVisible={fills.length === 1 ? toggleVisible : undefined}
+        visibleLabel={format(hidden ? p.showPaint : p.hidePaint, { name: f.fill })}
         onClear={fills.length === 1 ? () => writeFills(() => []) : undefined}
         clearLabel={f.clearFill}
         paint={paint}
+        onPaintSet={fills.length > 0 ? pickFill : undefined}
         picker={
           <PaintEditor
             paint={pickerPaint}

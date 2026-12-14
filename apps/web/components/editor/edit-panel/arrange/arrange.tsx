@@ -81,40 +81,41 @@ export function QuickAlignSection({ target, design, controls }: SectionProps) {
     <section
       aria-label={t.editor.arrange.align}
       data-testid="line-up-part"
-      className="flex flex-col gap-2.5 border-b border-line px-4 py-3"
+      className="flex flex-col gap-3 border-b-0 ps-4 pe-3.5 pt-4 pb-0"
     >
-      <div
-        dir="ltr"
-        role="group"
-        aria-label={t.editor.arrange.align}
-        className="flex items-center gap-0.5 rounded-lg bg-surface p-1"
-      >
-        {horizontal.map(({ action, icon }) => (
-          <PanelAction
-            key={action}
-            target={target}
-            action={action}
-            name={t.editor.shortActions[action]}
-            icon={icon}
-            why={alignWhy}
-            bar
-          />
-        ))}
-        <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-line" />
-        {vertical.map(({ action, icon }) => (
-          <PanelAction
-            key={action}
-            target={target}
-            action={action}
-            name={t.editor.shortActions[action]}
-            icon={icon}
-            why={alignWhy}
-            bar
-          />
-        ))}
+      <PanelTitle id="position-part-title">{t.editor.bar.placing.position}</PanelTitle>
+      <div className="flex flex-col gap-1.5">
+        <span className={FIELD_LABEL}>{t.editor.arrange.align}</span>
+        <div dir="ltr" role="group" aria-label={t.editor.arrange.align} className="grid grid-cols-2 items-center gap-2">
+          <div className="flex h-8 items-center rounded-[0.375rem] bg-field p-0.5 [&_button]:h-7">
+            {horizontal.map(({ action, icon }) => (
+              <PanelAction
+                key={action}
+                target={target}
+                action={action}
+                name={t.editor.shortActions[action]}
+                icon={icon}
+                why={alignWhy}
+                bar
+              />
+            ))}
+          </div>
+          <div className="flex h-8 items-center rounded-[0.375rem] bg-field p-0.5 [&_button]:h-7">
+            {vertical.map(({ action, icon }) => (
+              <PanelAction
+                key={action}
+                target={target}
+                action={action}
+                name={t.editor.shortActions[action]}
+                icon={icon}
+                why={alignWhy}
+                bar
+              />
+            ))}
+          </div>
+        </div>
         {canSpread && (
-          <>
-            <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-line" />
+          <div className="flex h-8 items-center rounded-[0.375rem] bg-field p-0.5 [&_button]:h-7">
             {DISTRIBUTE.map(({ action, icon }) => (
               <PanelAction
                 key={action}
@@ -126,7 +127,7 @@ export function QuickAlignSection({ target, design, controls }: SectionProps) {
                 bar
               />
             ))}
-          </>
+          </div>
         )}
       </div>
       {showWrap && <WrapButtons target={target} design={design} locked={lock !== null} />}
@@ -140,7 +141,10 @@ function WrapButtons({ target, locked }: { target: Target; design: SectionProps[
   const wrapState = useSelectionState(target.editor, target.ids, 'wrapState')
   const why = locked ? t.editor.bar.lockedRow : wrapWhy(wrapState, t.editor)
   return (
-    <div className="grid grid-cols-2 gap-2" data-testid="wrap-in-part">
+    <div
+      className="grid grid-cols-2 gap-1.5 [&_button]:h-7 [&_button]:rounded-[0.375rem] [&_button]:border-transparent [&_button]:bg-field [&_button]:hover:border-line-strong"
+      data-testid="wrap-in-part"
+    >
       {WRAPS.map(({ action, Icon }) => (
         <PanelAction
           key={action}
@@ -192,11 +196,11 @@ export function OrderSection({ target, design }: SectionProps) {
   return (
     <section
       aria-labelledby="order-part-title"
-      className="flex items-center justify-between gap-2 border-b border-line px-4 py-3 last:border-b-0"
+      className="flex items-center justify-between gap-2 border-b border-line ps-4 pe-3.5 py-3.5 last:border-b-0"
       data-testid="order-part"
     >
       <PanelTitle id="order-part-title">{b.order}</PanelTitle>
-      <div className="grid w-40 grid-cols-4 gap-0.5 rounded-lg bg-surface p-0.5">
+      <div className="flex h-8 shrink-0 items-center gap-0.5 rounded-[0.375rem] bg-field p-0.5 [&_button]:size-7 [&_button]:flex-none">
         {MOVES.map(({ action, icon, front }) => (
           <PanelAction
             key={action}
@@ -235,7 +239,7 @@ function ConstraintsPart({
   return (
     <section aria-labelledby="constraints-part-title" className={INSPECTOR_SECTION} data-testid="constraints-part">
       <PanelTitle id="constraints-part-title">{c.constraints}</PanelTitle>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 items-center gap-2">
         <div className="flex min-w-0 flex-col gap-1.5">
           <span className={FIELD_LABEL}>{c.across}</span>
           <Choice

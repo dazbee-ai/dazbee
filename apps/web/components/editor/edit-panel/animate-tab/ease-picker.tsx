@@ -21,6 +21,7 @@ import { CollapsibleGroup } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp } from '@/components/editor/edit-panel/number-field.tsx'
 import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
 import { usePopoverFocus } from '@/components/editor/popover-focus.tsx'
+import { FIELD_LABEL } from '@/components/editor/styles.ts'
 import { useViewOnly, ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { CaretDownIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
@@ -91,8 +92,8 @@ export function EasePicker({
   const previewD = useMemo(() => curvePath(value, 34, 20, 3), [value])
 
   return (
-    <div className="flex items-center gap-3">
-      <span className="w-[4.25rem] shrink-0 truncate text-caption text-muted">{t.ease}</span>
+    <div className="flex flex-col gap-1.5">
+      <span className={FIELD_LABEL}>{t.ease}</span>
       <Popover.Root onOpenChange={(open) => open && beside.measure(focus.button.current)}>
         <Popover.Trigger asChild>
           <button
@@ -100,7 +101,7 @@ export function EasePicker({
             type="button"
             data-testid="animate-ease-trigger"
             className={cn(
-              'flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border border-line bg-bg px-2.5 text-label font-medium text-text transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong active:scale-[0.98]',
+              'flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md border border-transparent bg-field px-2 text-caption font-medium text-text transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:bg-hover active:scale-[0.98]',
               FOCUS_RING,
             )}
           >
@@ -120,11 +121,11 @@ export function EasePicker({
             collisionPadding={12}
             aria-label={t.ease}
             {...focus.content}
-            className={cn(POPOVER, 'w-80 rounded-2xl border-line-strong bg-bg p-3 shadow-panel')}
+            className={cn(POPOVER, 'w-80 rounded-2xl border-line-strong bg-card p-2.5 shadow-panel')}
           >
             {focus.back}
             <ViewOnlyFieldset>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5">
                 <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={t.ease}>
                   {EASE_PRESETS.map((preset) => {
                     const selected = activeKey === preset.key
@@ -137,10 +138,10 @@ export function EasePicker({
                         data-ease={preset.key}
                         onClick={() => onChange(preset.spec)}
                         className={cn(
-                          'flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-tiny font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]',
+                          'flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-tiny font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]',
                           selected
                             ? 'border-accent bg-accent-soft text-accent-text'
-                            : 'border-line bg-surface text-muted hover:border-line-strong hover:text-text',
+                            : 'border-transparent bg-field text-muted hover:border-line-strong hover:bg-hover hover:text-text',
                           FOCUS_RING,
                         )}
                       >
@@ -216,7 +217,7 @@ function SpringControls({
         onEach={(fn) => setBounce(clamp(fn(bounce), 0, 0.8))}
       />
       <CollapsibleGroup label={t.eases.advancedPhysics}>
-        <div className="flex flex-col gap-2 rounded-lg bg-surface p-2">
+        <div className="flex flex-col gap-2.5">
           <SliderField
             label={t.eases.stiffness}
             name="spring-stiffness"
@@ -320,13 +321,13 @@ function BezierCurveEditor({
   const coords = `cubic-bezier(${x1.toFixed(2)}, ${y1.toFixed(2)}, ${x2.toFixed(2)}, ${y2.toFixed(2)})`
 
   return (
-    <div className="flex flex-col items-center gap-2 border-t border-line pt-3">
+    <div className="flex flex-col items-center gap-2 border-t border-line pt-2.5">
       <svg
         ref={svgRef}
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        className="w-full max-w-[196px] touch-none rounded-xl border border-line bg-surface"
+        className="w-full max-w-[196px] touch-none rounded-lg border border-transparent bg-field transition-colors hover:border-line-strong"
         onPointerMove={(e) => !viewOnly && dragging && updatePoint(dragging, e.clientX, e.clientY)}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}

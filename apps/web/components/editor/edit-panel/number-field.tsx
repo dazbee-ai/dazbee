@@ -212,7 +212,7 @@ export function NumberField({
       {...entry.knob}
       className={cn(KNOB, className)}
     >
-      <span className="relative min-w-0 flex-1 truncate">{label}</span>
+      {label ? <span className="relative min-w-0 shrink truncate text-subtle">{label}</span> : null}
       <NumberInput
         entry={entry}
         text={text}
@@ -245,10 +245,11 @@ export function NumberField({
       {unit && (shown !== '' || !!draft) && (
         // Against the digits: back over the gap, and over the input's room for the caret where that
         // is on its side, after digits that read left to right.
-        <span aria-hidden className={cn(NUMBER_TEXT, 'relative -ms-[calc(0.5rem+2px)] shrink-0 rtl:-ms-2')}>
+        <span aria-hidden className={cn(NUMBER_TEXT, 'relative -ms-[calc(0.375rem+2px)] shrink-0 rtl:-ms-1.5')}>
           {unit}
         </span>
       )}
+      <span aria-hidden className="min-w-0 flex-1" />
       {menu && <FieldMenu>{menu}</FieldMenu>}
     </div>
   )
@@ -293,8 +294,9 @@ function GreyedNumber({
         onPointerLeave={tip.leave}
         className={cn(KNOB, 'cursor-not-allowed opacity-40 hover:border-line', FOCUS_RING, className)}
       >
-        <span className="relative min-w-0 flex-1 truncate">{label}</span>
+        {label ? <span className="relative min-w-0 shrink truncate text-subtle">{label}</span> : null}
         <span className={NUMBER_TEXT}>{shown}</span>
+        <span aria-hidden className="min-w-0 flex-1" />
         {menu && <FieldMenu>{menu}</FieldMenu>}
       </div>
     </Tooltip>

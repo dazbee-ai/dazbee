@@ -3,6 +3,9 @@
 // Top-end actions in the Editor header: optional "Back to board" pill (when promoted from a Board),
 // Snapshot-to-Board camera popover (for editors), and the preserved Share/Export/Template menu; while the design
 // opens, the three greyed out at half strength, as the loading mock draws them.
+import { createContext, useContext } from 'react'
+import { createPortal } from 'react-dom'
+
 import type { Editor } from '@dazbee/editor'
 
 import { ShareMenu } from '@/components/editor/menus/share-menu.tsx'
@@ -12,6 +15,14 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 
 import { FromBoardBanner } from './from-board-banner.tsx'
 import { SnapshotPopover } from './snapshot-popover.tsx'
+
+export interface HeaderStartSlot {
+  mounted: boolean
+  node: HTMLDivElement | null
+}
+
+/** Provides the stage's top-start slot so FromBoardBanner stays clear of the 304px right EditPanel header. */
+export const HeaderStartSlotContext = createContext<HeaderStartSlot>({ mounted: false, node: null })
 
 export function EditorHeaderActions({
   editor,
@@ -44,12 +55,16 @@ export function EditorHeaderActions({
   viewingVersion: boolean
   onSnapshotSent: (boardId: string) => void
 }) {
+  const startSlot = useContext(HeaderStartSlotContext)
   if (viewingVersion) return null
+  const backToBoard =
+    sourceBoardId && !viewOnly ? (
+      <FromBoardBanner workspaceId={workspaceId} brandId={brandId} boardId={sourceBoardId} compact />
+    ) : null
   return (
     <>
-      {sourceBoardId && !viewOnly && (
-        <FromBoardBanner workspaceId={workspaceId} brandId={brandId} boardId={sourceBoardId} compact />
-      )}
+      {backToBoard &&
+        (startSlot.mounted ? (startSlot.node ? createPortal(backToBoard, startSlot.node) : null) : backToBoard)}
       {!viewOnly && (
         <SnapshotPopover
           editor={editor}

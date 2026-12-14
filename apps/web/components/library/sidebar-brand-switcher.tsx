@@ -69,8 +69,8 @@ export function SidebarBrandSwitcher({
     >
       <Avatar name={name} shape="square" size="md" colours={colours} />
       <span className="flex min-w-0 flex-1 flex-col leading-[1.25]">
-        <span className="truncate text-body font-semibold text-text">{name}</span>
-        {!activeBrand && <span className="truncate text-label text-muted">{t.library.sidebar.workspace}</span>}
+        <span className="truncate text-small font-semibold text-text">{name}</span>
+        {!activeBrand && <span className="truncate text-micro text-muted">{t.library.sidebar.workspace}</span>}
       </span>
       <CaretDownIcon
         aria-hidden

@@ -87,11 +87,11 @@ export function TypeFeaturesRow({ target }: { target: Target }) {
     (raiseValue !== 0 && raiseValue !== undefined ? 1 : 0)
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <div
         role="group"
         aria-label={t.editor.editPanel.sections.features}
-        className="grid h-9 flex-1 grid-cols-3 gap-0.5 rounded-lg border border-line bg-bg p-0.5"
+        className="grid h-8 flex-1 grid-cols-3 gap-0.5 rounded-md bg-field p-0.5"
       >
         {QUICK_FEATURES.map(({ tag, mark }) => {
           const feature = allFeatures.find((f) => f.tag === tag)
@@ -105,7 +105,7 @@ export function TypeFeaturesRow({ target }: { target: Target }) {
                 aria-pressed={pressed}
                 onClick={() => setFeature(target, tag, pressed !== true)}
                 className={cn(
-                  'grid h-full cursor-pointer place-items-center rounded-md text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text aria-pressed:bg-accent-soft aria-pressed:text-accent-text',
+                  'grid h-full cursor-pointer place-items-center rounded-[0.3125rem] text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text aria-pressed:bg-raised aria-pressed:text-text aria-pressed:shadow-[0_1px_2px_rgb(0_0_0/0.14)]',
                   FOCUS_RING,
                 )}
               >
@@ -129,9 +129,9 @@ export function TypeFeaturesRow({ target }: { target: Target }) {
             type="button"
             data-testid="opentype-open"
             className={cn(
-              'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border bg-bg px-2.5 text-caption font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover',
+              'flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border bg-field px-2.5 text-caption font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover',
               FOCUS_RING,
-              open ? 'border-accent' : 'border-line',
+              open ? 'border-accent' : 'border-transparent',
             )}
           >
             <span>{t.editor.editPanel.openType}</span>

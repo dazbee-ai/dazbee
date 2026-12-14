@@ -82,7 +82,7 @@ export function VideoSection({ target, design, workspaceId, brandId }: SectionPr
     <PanelPart id="video-section" title={v.title}>
       <div className="flex flex-col gap-3" data-testid="video-section">
         <div className="flex items-center gap-3">
-          <div className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-surface text-accent">
+          <div className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-field text-accent">
             {posterUrl ? (
               <img src={posterUrl} alt="" className="size-full object-cover" />
             ) : (

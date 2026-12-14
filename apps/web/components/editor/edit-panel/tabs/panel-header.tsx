@@ -20,7 +20,6 @@ export const PANEL_HEADER_ID = 'edit-panel-title'
 export function PanelHeader({
   editor,
   name,
-  icon,
   subtitle,
   controls,
   locked = [],
@@ -29,7 +28,7 @@ export function PanelHeader({
   editor: Editor
   /** What is selected: the layer's name, how many layers, or the picked frame's name. */
   name: string
-  /** Crisp layer-kind badge icon before the name. */
+  /** Optional layer-kind icon kept for caller compatibility. */
   icon?: ReactNode
   /** Optional secondary mono readout beside the name, such as a picked frame's dimensions. */
   subtitle?: ReactNode
@@ -42,17 +41,12 @@ export function PanelHeader({
   const t = useMessages()
   const showLocked = controls.includes('locked')
   return (
-    <div className="flex min-h-12 shrink-0 items-center gap-2.5 px-4 py-2.5">
-      {icon && (
-        <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-md bg-surface text-muted">
-          {icon}
-        </span>
-      )}
-      <div className="flex min-w-0 flex-1 items-baseline gap-2">
+    <div className="flex h-11 shrink-0 items-center gap-2 ps-4 pe-3.5">
+      <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
         <h2
           id={PANEL_HEADER_ID}
           title={name}
-          className="min-w-0 truncate text-small leading-[1.3] font-semibold text-text"
+          className="min-w-0 truncate text-caption leading-none font-semibold text-text"
         >
           {name}
         </h2>

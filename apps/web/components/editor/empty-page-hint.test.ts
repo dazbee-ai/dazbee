@@ -55,10 +55,13 @@ describe('EmptyPageHint', () => {
     expect(hintHtml(editorWith(2).editor)).toBe('')
   })
 
-  it('offers preset frames and the full size picker', () => {
+  it('illustrates each preset with its matching artwork and offers the full size picker', () => {
     const html = hintHtml(editorWith(0).editor)
     expect(html).toContain('Choose a frame size</h2>')
     expect(html.match(/data-frame-preset=/g)).toHaveLength(4)
+    for (const id of ['social', 'ad', 'video', 'story']) {
+      expect(html).toMatch(new RegExp(`data-frame-preset="${id}"[^>]*><svg[^>]*data-art="${id}"`))
+    }
     expect(html).toContain('More sizes</button>')
   })
 

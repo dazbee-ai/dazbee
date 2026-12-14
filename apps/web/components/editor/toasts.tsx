@@ -215,7 +215,7 @@ export function NoticeToast({
   return (
     <div role="status" data-testid="notice-toast" className={cn(TOAST, !action && 'pe-4', pose && 'ps-1.5')}>
       {pose ? (
-        <Mascot pose={pose} size={48} />
+        <Mascot pose={pose} />
       ) : action ? (
         <CheckIcon size={15} aria-hidden className="shrink-0 text-bg/85" />
       ) : (

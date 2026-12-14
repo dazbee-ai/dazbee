@@ -10,7 +10,7 @@ import { type BrandSummary, INVITE_ROLES, type InviteRole } from '@dazbee/schema
 import { invite, type InviteAnswer } from '@/app/w/[workspaceId]/(account)/settings/actions.ts'
 import { CheckIcon, MailIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
-import { StudioArt, studioInk } from '@/components/ui/studio-art.tsx'
+import { StudioArt } from '@/components/ui/studio-art.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -206,19 +206,18 @@ export function AloneInviteCard({ workspaceId, viewerInitials }: { workspaceId: 
 }
 
 function AloneIllustration({ initials }: { initials: string }) {
-  const { paper, peach, lilac, mint, blue } = studioInk
   return (
     <StudioArt kind="people" scene className="h-auto w-52 shrink-0">
       <g transform="rotate(-6 40 40)">
-        <path d="M7 24L39 6L73 24V61H7Z" fill={lilac} />
-        <rect x="16" y="12" width="47" height="44" fill={paper} />
-        <circle cx="39" cy="30" r="13" fill={blue} />
-        <text x="39" y="34" fontWeight="800" fontSize="11" stroke="none" fill="var(--on-accent)" textAnchor="middle">
+        <path d="M7 24L39 6L73 24V61H7Z" fill="#ffb83e" />
+        <rect x="16" y="12" width="47" height="44" fill="var(--bg)" />
+        <circle cx="39" cy="30" r="13" fill="var(--text)" />
+        <text x="39" y="34" fontWeight="800" fontSize="11" stroke="none" fill="var(--bg)" textAnchor="middle">
           {initials}
         </text>
-        <path d="M7 24L40 47L73 24V63H7Z" fill={peach} />
-        <path d="M7 63L35 43Q40 39 45 43L73 63Z" fill={mint} />
-        <circle cx="63" cy="59" r="12" fill={paper} />
+        <path d="M7 24L40 47L73 24V63H7Z" fill="#ffb83e" />
+        <path d="M7 63L35 43Q40 39 45 43L73 63Z" fill="var(--bg)" />
+        <circle cx="63" cy="59" r="12" fill="var(--bg)" />
         <path d="M63 52V66M56 59H70" strokeWidth="3" />
       </g>
     </StudioArt>

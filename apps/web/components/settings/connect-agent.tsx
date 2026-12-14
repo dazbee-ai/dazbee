@@ -21,7 +21,7 @@ import { type BrandSummary, type MemberRole, roleWrites } from '@dazbee/schema'
 
 import { allow, type ConnectAnswer, deny } from '@/app/agents/connect/actions.ts'
 import { buttonStyles } from '@/components/ui/button.tsx'
-import { WarningCircleIcon } from '@/components/ui/icons.tsx'
+import { CpuIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
 import { offersChoice, Select } from '@/components/ui/select.tsx'
@@ -188,7 +188,7 @@ export function ConnectAgent({
       <input type="hidden" name="access" value={writes ? access : 'view'} />
       <header className="flex items-center gap-3">
         <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-text">
-          <AgentGlyph />
+          <CpuIcon aria-hidden size={22} />
         </span>
         <div className="min-w-0">
           <h1
@@ -318,24 +318,5 @@ function Part({ label, labelId, children }: { label: string; labelId: string; ch
       </h2>
       {children}
     </section>
-  )
-}
-
-/** Minimal agent glyph matching the Connect an agent Studio card. */
-function AgentGlyph() {
-  return (
-    <svg
-      width="22"
-      height="22"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M9 3h6 M12 3v3 M5 8h14v11H5z M9 13h.01 M15 13h.01 M9 16.5h6" />
-    </svg>
   )
 }

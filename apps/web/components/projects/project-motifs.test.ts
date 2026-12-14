@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
+import { coverPaths } from '@/lib/cover-art.ts'
+import { projectIllustrations } from '@/lib/project-illustrations.ts'
+
 import { motifs, projectMotifs } from './project-motifs.ts'
 
 describe('project illustrations', () => {
@@ -18,6 +21,18 @@ describe('project illustrations', () => {
     const result = projectMotifs(projects)
     expect(new Set(result.values())).toEqual(new Set(motifs))
     expect(new Set(result.values()).size).toBe(projects.length)
+  })
+  it('gives every subject a distinct scene even without its colours or main drawing', () => {
+    const scenes = motifs.map((motif) => {
+      const { spot, contour } = projectIllustrations[motif]
+      const paths = coverPaths(motif)
+      expect(
+        paths.some(({ d }) => d === contour),
+        motif,
+      ).toBe(true)
+      return paths.filter(({ d }) => d !== spot && d !== contour).map(({ d, transform }) => [d, transform])
+    })
+    expect(new Set(scenes.map((scene) => JSON.stringify(scene))).size).toBe(motifs.length)
   })
   it('keeps existing covers through sorting and adding a newer project', () => {
     const more = [{ id: 'new', createdAt: new Date(5000).toISOString() }, ...projects.toReversed()]

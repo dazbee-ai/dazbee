@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dazbee · Artwork comparison</title>
+    <style>
+      @font-face {
+        font-family: Figtree;
+        src: url(data:font/woff2;base64,FONT_DATA);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #201f1b;
+        background: #fffefa;
+        font:
+          15px Figtree,
+          Arial,
+          sans-serif;
+        --line: #e5e3db;
+        --muted: #736f65;
+        --orange: #ff6829;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      button,
+      input,
+      a,
+      select {
+        color: inherit;
+        font: inherit;
+      }
+      button,
+      a {
+        cursor: pointer;
+        background: none;
+        border: none;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        white-space: nowrap;
+        padding: 0;
+        font-weight: 550;
+      }
+      button:hover,
+      a:hover {
+        color: #ae430e;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid #ca511d;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        cursor: default;
+        color: #aaa;
+      }
+      svg {
+        width: 19px;
+        height: 19px;
+        stroke: currentColor;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 1.7;
+        flex-shrink: 0;
+      }
+      header {
+        height: 76px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 4.3vw;
+        border-bottom: 1px solid var(--line);
+        gap: 22px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-weight: 770;
+        letter-spacing: -1.25px;
+        font-size: 25px;
+      }
+      .brand img {
+        width: 27px;
+        height: 30px;
+      }
+      .brand small {
+        font-weight: 500;
+        font-size: 15px;
+        letter-spacing: -0.3px;
+        color: var(--muted);
+        padding-left: 21px;
+        border-left: 1px solid #d8d5ce;
+        margin-left: 13px;
+      }
+      .tools,
+      .toggle,
+      .flex,
+      nav,
+      .arrows {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .tools {
+        gap: 22px;
+      }
+      .tools a {
+        font-size: 14px;
+      }
+      .tools a svg {
+        width: 16px;
+      }
+      .search {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        border: 1px solid #dcdad1;
+        background: #fff;
+        border-radius: 9px;
+        padding: 10px 14px;
+        color: var(--muted);
+      }
+      input {
+        width: 185px;
+        background: transparent;
+        border: none;
+        color: #1a1916;
+        font-size: 14px;
+        min-width: 0;
+      }
+      input:focus-visible {
+        outline: none;
+      }
+      .search:focus-within {
+        border-color: #70695d;
+      }
+      main {
+        width: 91.4%;
+        max-width: 1460px;
+        margin: 0 auto 55px;
+      }
+      nav {
+        gap: clamp(14px, 1.5vw, 30px);
+        border-bottom: 1px solid var(--line);
+        overflow: auto;
+        scrollbar-width: none;
+      }
+      nav button {
+        position: relative;
+        padding: 22px 0;
+        color: #716f69;
+        font-size: 15px;
+      }
+      nav button[aria-pressed='true'] {
+        color: #151512;
+        font-weight: 700;
+      }
+      nav button[aria-pressed='true']:after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        height: 3px;
+        background: var(--orange);
+        width: 100%;
+        border-radius: 4px;
+      }
+      nav small {
+        font-size: 12px;
+        font-weight: 500;
+        color: #79756e;
+      }
+      .top,
+      .lower,
+      .caption {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+      }
+      .top {
+        padding: clamp(23px, 3.9vh, 52px) 0 23px;
+      }
+      .top .flex {
+        gap: 16px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(30px, 3.1vw, 48px);
+        letter-spacing: -0.052em;
+        font-weight: 640;
+        line-height: 1.1;
+      }
+      h2 {
+        font-size: 21px;
+        letter-spacing: -0.6px;
+        font-weight: 640;
+      }
+      .tag {
+        padding: 6px 10px;
+        border-radius: 6px;
+        color: #68635b;
+        font-size: 13px;
+        background: #f2f0e9;
+        font-weight: 550;
+      }
+      .toggle {
+        padding: 4px;
+        gap: 1px;
+        border-radius: 11px;
+        background: #efeee8;
+      }
+      .toggle button {
+        padding: 9px 15px;
+        font-size: 14px;
+        border-radius: 8px;
+        color: #68645d;
+      }
+      .toggle button[aria-pressed='true'] {
+        background: white;
+        box-shadow: 0 1px 4px #1917101a;
+        color: #24221c;
+        font-weight: 640;
+      }
+      .toggle svg {
+        width: 17px;
+        height: 17px;
+      }
+      #panes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 22px;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      .canvas {
+        width: 100%;
+        aspect-ratio: 5/3;
+        max-height: 53vh;
+        background: #f6f4ee;
+        position: relative;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        border-radius: 16px;
+        isolation: isolate;
+      }
+      .canvas img,
+      .thumb img,
+      .tile img,
+      dialog img {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        object-fit: contain;
+        margin: auto;
+      }
+      .canvas img {
+        max-width: 88%;
+        max-height: 85%;
+        transition: transform 0.25s;
+      }
+      .canvas.cover {
+        max-height: none;
+      }
+      .cover img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: cover;
+      }
+      .canvas:not(.cover):hover img {
+        transform: scale(1.035);
+      }
+      .expand {
+        position: absolute;
+        right: 14px;
+        top: 14px;
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: #ffffffdf;
+        color: #211f1b;
+        box-shadow: 0 1px 5px #25231d12;
+      }
+      .caption {
+        padding: 14px 3px 0;
+        font-size: 16px;
+        font-weight: 630;
+        letter-spacing: -0.25px;
+      }
+      .caption span {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .caption span:before {
+        content: '';
+        background: #aaa89e;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+      }
+      figure + figure .caption span:before {
+        background: var(--orange);
+      }
+      .caption a {
+        font-size: 13px;
+        color: #5b584f;
+        gap: 7px;
+        font-weight: 550;
+      }
+      .caption a:hover {
+        color: #ad450f;
+      }
+      .caption svg {
+        width: 16px;
+      }
+      .lower {
+        margin-top: clamp(22px, 4.4vh, 58px);
+        border-top: 1px solid var(--line);
+        padding-top: 24px;
+        margin-bottom: 17px;
+      }
+      .arrows button,
+      .close {
+        width: 35px;
+        height: 35px;
+        border-radius: 50%;
+        border: 1px solid #d9d7d0;
+        background: white;
+      }
+      .arrows button:hover,
+      .close:hover {
+        border-color: #514f45;
+      }
+      #count {
+        font-size: 14px;
+        color: #726e65;
+        font-variant-numeric: tabular-nums;
+        margin-right: 6px;
+      }
+      #strip {
+        display: flex;
+        gap: 14px;
+        overflow: auto;
+        scrollbar-width: thin;
+        padding: 5px 4px 12px;
+        margin: 0 -4px;
+        scrollbar-color: #dedbd2 transparent;
+      }
+      .thumb,
+      .tile {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 14px;
+        min-width: 0;
+      }
+      .thumb {
+        flex: 0 0 calc((100% - 98px) / 8);
+        min-width: 110px;
+      }
+      .tile div,
+      .thumb div {
+        width: 100%;
+        aspect-ratio: 5/3;
+        position: relative;
+        background: #f4f2eb;
+        border-radius: 9px;
+        overflow: hidden;
+      }
+      .thumb[aria-current='true'] div {
+        outline: 2px solid #25231c;
+        outline-offset: 2px;
+      }
+      .thumb:not([aria-current='true']) {
+        color: #66635a;
+      }
+      .thumb:hover {
+        color: #191812;
+      }
+      .thumb img,
+      .tile img {
+        max-width: 92%;
+        max-height: 83%;
+      }
+      .thumb .cover img,
+      .tile .cover img {
+        max-width: 100%;
+        max-height: 100%;
+      }
+      .thumb span,
+      .tile span {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .source {
+        margin-top: 23px;
+        font-size: 13px;
+        color: #817e74;
+        overflow-wrap: anywhere;
+      }
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 225px), 1fr));
+        gap: 28px 19px;
+      }
+      .tile:hover div {
+        outline: 1px solid #716e63;
+        outline-offset: 3px;
+      }
+      .tile small {
+        color: #807b72;
+        font-size: 12px;
+      }
+      dialog {
+        border: none;
+        max-width: 94vw;
+        background: #fffefa;
+        color: inherit;
+        padding: 18px;
+        border-radius: 18px;
+      }
+      dialog::backdrop {
+        background: #15140fc4;
+      }
+      dialog .canvas {
+        width: 85vw;
+        height: 73vh;
+        max-height: none;
+      }
+      dialog .caption {
+        margin: 0 0 15px;
+        padding: 0;
+      }
+      dialog .canvas img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+      #empty {
+        text-align: center;
+        padding: 15vh 0;
+      }
+      #empty button {
+        margin-top: 22px;
+        padding: 12px 20px;
+        border-radius: 24px;
+        color: white;
+        background: #25241e;
+      }
+      @media (min-width: 1600px) {
+        .canvas.cover {
+          max-height: 465px;
+        }
+        .canvas.cover img {
+          object-fit: contain;
+        }
+      }
+      @media (min-width: 1041px) and (max-width: 1290px) {
+        nav {
+          gap: 10px;
+          justify-content: space-between;
+        }
+        nav button {
+          font-size: 14px;
+          gap: 4px;
+        }
+      }
+      @media (max-width: 1040px) {
+        nav {
+          gap: 22px;
+        }
+        .thumb {
+          flex-basis: 17%;
+        }
+        .tools a {
+          display: none;
+        }
+        #panes {
+          gap: 14px;
+        }
+      }
+      @media (max-width: 720px) {
+        header {
+          height: 65px;
+          gap: 12px;
+        }
+        .brand {
+          font-size: 22px;
+        }
+        .brand small {
+          display: none;
+        }
+        .search {
+          width: 43vw;
+          padding: 8px 10px;
+        }
+        input {
+          width: 100%;
+        }
+        nav button {
+          padding: 16px 0;
+          font-size: 14px;
+        }
+        .tag {
+          display: none;
+        }
+        .top {
+          padding: 20px 0 16px;
+        }
+        .toggle button {
+          padding: 8px 10px;
+        }
+        .toggle button span {
+          display: none;
+        }
+        h1 {
+          font-size: 28px;
+        }
+        #panes {
+          grid-template-columns: 1fr;
+          gap: 19px;
+        }
+        .canvas {
+          border-radius: 11px;
+        }
+        .canvas:not(.cover) {
+          max-height: 31vh;
+        }
+        .caption {
+          padding: 8px 0 0;
+          font-size: 14px;
+        }
+        .thumb {
+          flex-basis: 30%;
+          min-width: 98px;
+        }
+        #grid {
+          grid-template-columns: 1fr 1fr;
+          gap: 20px 12px;
+        }
+        .lower {
+          margin: 22px 0 12px;
+          padding-top: 16px;
+        }
+        h2 {
+          font-size: 18px;
+        }
+        .arrows {
+          gap: 7px;
+        }
+        .expand {
+          top: 9px;
+          right: 9px;
+          width: 28px;
+          height: 28px;
+        }
+        .expand svg {
+          width: 15px;
+        }
+        .source {
+          font-size: 12px;
+        }
+        dialog {
+          padding: 10px;
+        }
+        dialog .canvas {
+          max-height: 74vh !important;
+        }
+        .tile small {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="STUDIO_MARK" id="logo" alt="" />Dazbee<small>Artwork comparison</small></div>
+      <div class="tools">
+        <a href="https://tubikstudio.com/blog/line-art-illustrations/" target="_blank" rel="noopener"
+          >Style reference <i data-icon="external"></i
+        ></a>
+        <label class="search"
+          ><i data-icon="search"></i
+          ><input id="query" type="search" placeholder="Search assets" aria-label="Search all assets"
+        /></label>
+      </div>
+    </header>
+    <main>
+      <nav aria-label="Asset categories"></nav>
+      <section class="top">
+        <div class="flex">
+          <h1 aria-live="polite"></h1>
+          <span class="tag"></span>
+        </div>
+        <div class="toggle">
+          <button id="compare" aria-label="Compare versions"><i data-icon="compare"></i><span>Compare</span></button
+          ><button id="browse" aria-label="Browse grid"><i data-icon="grid"></i><span>Grid</span></button>
+        </div>
+      </section>
+      <section id="detail">
+        <div id="panes"></div>
+        <div class="lower">
+          <h2>All assets</h2>
+          <div class="arrows">
+            <span id="count"></span><button id="back" aria-label="Previous asset"><i data-icon="left"></i></button
+            ><button id="next" aria-label="Next asset"><i data-icon="right"></i></button>
+          </div>
+        </div>
+        <div id="strip"></div>
+        <p class="source"></p>
+      </section>
+      <section id="grid"></section>
+      <section id="empty" hidden>
+        <h2>No assets found</h2>
+        <button>Clear search</button>
+      </section>
+    </main>
+    <dialog aria-label="Enlarged artwork">
+      <div class="caption">
+        <strong></strong><button class="close" aria-label="Close"><i data-icon="close"></i></button>
+      </div>
+      <div class="canvas"><img alt="" /></div>
+    </dialog>
+    <script type="application/json" id="artwork">
+      ARTWORK_DATA
+    </script>
+    <script>
+      const items = JSON.parse(document.getElementById('artwork').textContent)
+      const $ = (s) => document.querySelector(s)
+      const paths = {
+        search: 'M17 17L21 21M19 11A8 8 0 1 1 3 11A8 8 0 1 1 19 11',
+        external: 'M5 19L19 5M6 5H19V18',
+        compare: 'M3 4H21V20H3ZM12 4V20',
+        grid: 'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',
+        expand: 'M14 4H20V10M20 4L14 10M10 20H4V14M4 20L10 14',
+        download: 'M12 3V15M7 10L12 15L17 10M4 15V20H20V15',
+        left: 'M14 6L8 12L14 18',
+        right: 'M10 6L16 12L10 18',
+        close: 'M5 5L19 19M5 19L19 5',
+      }
+      const icon = (n) => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + paths[n] + '"/></svg>'
+      document.querySelectorAll('i[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon)))
+      const groups = ['All assets', 'Covers', 'Daz', 'Stamps', 'Empty states', 'Scenes', 'Brand']
+      const priority = [
+        'fox',
+        'whale',
+        'cat',
+        'bee',
+        'rabbit',
+        'sail',
+        'cherries',
+        'bloom',
+        'moka',
+        'air',
+        'fish',
+        'butterfly',
+        'snail',
+        'penguin',
+        'hello',
+        'search',
+        'party',
+      ]
+      const rank = (x) => (priority.includes(x.name) ? priority.indexOf(x.name) : 100)
+      items.sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group) || rank(a) - rank(b))
+      const title = (x) => x.name.charAt(0).toUpperCase() + x.name.slice(1)
+      const label = (x) => (x.group === 'Covers' ? 'Project cover' : x.group === 'Daz' ? 'Daz mascot' : x.group)
+      const type = (x) => (x.group === 'Covers' ? 'cover' : '')
+      const ext = (src) => src.split('/')[1].split(/[+;]/)[0].replace('x-icon', 'ico')
+      let group = groups[0],
+        shown = items,
+        at = 0,
+        grid = false
+      const dialog = $('dialog')
+      for (const name of groups) {
+        const button = document.createElement('button')
+        button.textContent = name === 'Daz' ? 'Mascot' : name
+        button.dataset.group = name
+        button.innerHTML +=
+          ' <small>' + (name === groups[0] ? items.length : items.filter((x) => x.group === name).length) + '</small>'
+        button.onclick = () => {
+          $('#query').value = ''
+          group = name
+          filter()
+          button.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        }
+        $('nav').append(button)
+      }
+      function filter() {
+        const q = $('#query').value.toLowerCase().trim()
+        shown = items.filter(
+          (x) =>
+            (group === groups[0] || x.group === group) &&
+            [x.name, x.group, label(x), x.source].join(' ').toLowerCase().includes(q),
+        )
+        at = 0
+        draw()
+      }
+      function draw() {
+        for (const b of $('nav').children) b.setAttribute('aria-pressed', b.dataset.group === group)
+        $('#compare').setAttribute('aria-pressed', !grid)
+        $('#browse').setAttribute('aria-pressed', grid)
+        $('#empty').hidden = !!shown.length
+        $('#detail').hidden = grid || !shown.length
+        $('#grid').hidden = !grid || !shown.length
+        $('.tag').hidden = !shown.length
+        const target = grid ? $('#grid') : $('#strip')
+        $('#grid').replaceChildren()
+        $('#strip').replaceChildren()
+        if (!shown.length) {
+          $('h1').textContent = 'Search results'
+          return
+        }
+        const heading = $('#query').value ? 'Search results' : group === 'Daz' ? 'Daz mascot' : group
+        $('h2').textContent = heading
+        if (grid) {
+          $('h1').textContent = heading
+          $('.tag').textContent = shown.length
+        }
+        const list = document.createDocumentFragment()
+        shown.forEach((x, i) => {
+          const b = document.createElement('button')
+          b.className = grid ? 'tile' : 'thumb'
+          b.innerHTML =
+            '<div class="' +
+            type(x) +
+            '"><img loading="lazy" alt=""></div><span></span>' +
+            (grid ? '<small>' + label(x) + '</small>' : '')
+          b.querySelector('img').src = x.src
+          b.querySelector('span').textContent = title(x)
+          b.onclick = () => {
+            at = i
+            if (grid) {
+              grid = false
+              draw()
+              window.scrollTo(0, 0)
+            } else show()
+          }
+          list.append(b)
+        })
+        target.append(list)
+        if (!grid) show()
+      }
+      function show() {
+        const x = shown[at]
+        $('h1').textContent = title(x)
+        $('.tag').textContent = label(x)
+        $('.source').textContent = x.source
+        $('#panes').replaceChildren()
+        for (const [name, src] of [
+          ['Previous', x.before],
+          ['Current', x.src],
+        ]) {
+          const el = document.createElement('figure')
+          el.innerHTML =
+            '<button class="canvas ' +
+            type(x) +
+            '"><img><span class="expand">' +
+            icon('expand') +
+            '</span></button><figcaption class="caption"><span>' +
+            name +
+            '</span><a>' +
+            icon('download') +
+            'Download ' +
+            ext(src).toUpperCase() +
+            '</a></figcaption>'
+          const img = el.querySelector('img'),
+            link = el.querySelector('a')
+          img.src = src
+          img.alt = name + ' · ' + title(x)
+          link.href = src
+          link.download = ('dazbee-' + x.group + '-' + x.name + '-' + name + '.' + ext(src))
+            .toLowerCase()
+            .replace(/[^a-z0-9.-]+/g, '-')
+          link.setAttribute('aria-label', 'Download ' + img.alt)
+          el.querySelector('button').onclick = () => {
+            $('dialog img').src = src
+            $('dialog strong').textContent = img.alt
+            dialog.showModal()
+          }
+          $('#panes').append(el)
+        }
+        $('#count').textContent = at + 1 + ' / ' + shown.length
+        const strip = $('#strip')
+        strip.querySelector('[aria-current]')?.removeAttribute('aria-current')
+        const b = strip.children[at]
+        b.setAttribute('aria-current', 'true')
+        const diff = b.getBoundingClientRect().left - strip.getBoundingClientRect().left
+        if (diff < 2 || diff + b.offsetWidth > strip.clientWidth - 2)
+          strip.scrollLeft += diff - strip.clientWidth / 2 + b.offsetWidth / 2
+      }
+      function move(dir) {
+        if (shown.length && !grid && !dialog.open) {
+          at = (at + dir + shown.length) % shown.length
+          show()
+        }
+      }
+      $('#query').oninput = () => {
+        group = groups[0]
+        filter()
+      }
+      $('#empty button').onclick = () => {
+        $('#query').value = ''
+        filter()
+      }
+      $('#next').onclick = () => move(1)
+      $('#back').onclick = () => move(-1)
+      $('#compare').onclick = () => {
+        if (grid) {
+          grid = false
+          draw()
+        }
+      }
+      $('#browse').onclick = () => {
+        if (!grid) {
+          grid = true
+          draw()
+        }
+      }
+      $('.close').onclick = () => dialog.close()
+      dialog.onclick = (e) => {
+        if (e.target === dialog) dialog.close()
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.altKey || e.ctrlKey || e.metaKey) return
+        if (e.key === 'ArrowRight') move(1)
+        if (e.key === 'ArrowLeft') move(-1)
+        if (e.key === '/') {
+          e.preventDefault()
+          $('#query').focus()
+        }
+      })
+      draw()
+    </script>
+  </body>
+</html>

@@ -15,6 +15,11 @@
   animation: mascot-bob 2.4s ease-in-out infinite;
 }
 
+/* Separate the fine black antennae and feet from dark surfaces. */
+:root:not([data-theme='light']) .mascot-bob {
+  filter: drop-shadow(0 0 1px #fff2d9) drop-shadow(0 0 0.5px #fff2d9);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mascot-bob {
     animation: none;

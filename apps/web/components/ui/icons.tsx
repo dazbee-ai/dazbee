@@ -5,9 +5,11 @@
 // has one.
 import {
   AlignCenter,
+  AlignHorizontalCenters,
   AlignJustify,
   AlignLeft,
   AlignRight,
+  AlignVerticalCenters,
   Archive,
   ArrowDown,
   ArrowLeft,
@@ -28,13 +30,21 @@ import {
   Clock,
   ClockSolid,
   CloudCheck,
+  CloudDesync,
   CloudUpload,
   CloudXmark,
   ColorPicker,
+  CompAlignBottom,
+  CompAlignLeft,
+  CompAlignRight,
+  CompAlignTop,
+  Component,
   Copy,
+  Cpu,
   CursorPointer,
   DesignNib,
   DesignNibSolid,
+  DotsGrid3x3,
   Download,
   Drag,
   DragHandGesture,
@@ -50,9 +60,11 @@ import {
   FillColor,
   FillColorSolid,
   Flash,
+  Flip,
   Folder,
   FolderPlus,
   Frame,
+  FrameSelect,
   FrameTool,
   FrameToolSolid,
   Globe,
@@ -63,10 +75,14 @@ import {
   InfoCircleSolid,
   Intersect,
   Italic,
+  KeyCommand,
   Keyframe,
+  Keyframes,
+  Laptop,
   Link as LinkGlyph,
   List,
   Lock,
+  LockSlash,
   LogOut,
   MagicWand,
   Mail,
@@ -76,8 +92,10 @@ import {
   Menu,
   Message,
   Minus,
+  MinusSquareDashed,
   MoreHoriz,
   MultiplePages,
+  MultiWindow,
   MusicDoubleNote,
   NavArrowDown,
   NavArrowDownSolid,
@@ -108,6 +126,7 @@ import {
   SelectWindow,
   Settings,
   ShareIos,
+  Shuffle,
   SidebarCollapse,
   SkipNext,
   SkipPrev,
@@ -120,7 +139,9 @@ import {
   StarSolid,
   Strikethrough,
   SunLight,
+  TableRows,
   Text,
+  TextSize,
   Trash,
   TrashSolid,
   Underline,
@@ -128,6 +149,7 @@ import {
   Union,
   Upload,
   User,
+  ViewColumns3,
   ViewGrid,
   ViewStructureUp,
   WarningCircle,
@@ -137,7 +159,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'iconoir-react'
-import { type ComponentType, forwardRef, type ReactNode, type SVGProps } from 'react'
+import { type ComponentType, type CSSProperties, forwardRef, type SVGProps } from 'react'
 
 export type IconWeight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone'
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'ref'> {
@@ -151,7 +173,7 @@ type IconoirIcon = typeof Home
 
 const STROKE: Record<IconWeight, number> = { thin: 1.1, light: 1.3, regular: 1.85, bold: 2.2, fill: 2, duotone: 1.6 }
 
-function make(regular: IconoirIcon, solid?: IconoirIcon): Icon {
+function make(regular: IconoirIcon, solid?: IconoirIcon, baseStyle?: CSSProperties): Icon {
   const Made = forwardRef<SVGSVGElement, IconProps>(function Made(
     { size = '1em', weight = 'regular', mirrored, style, ...rest },
     ref,
@@ -163,7 +185,7 @@ function make(regular: IconoirIcon, solid?: IconoirIcon): Icon {
         width={size}
         height={size}
         strokeWidth={STROKE[weight]}
-        style={mirrored ? { ...style, transform: 'scaleX(-1)' } : style}
+        style={{ ...baseStyle, ...style, ...(mirrored && { transform: 'scaleX(-1)' }) }}
         {...rest}
       />
     )
@@ -171,107 +193,21 @@ function make(regular: IconoirIcon, solid?: IconoirIcon): Icon {
   return Made as Icon
 }
 
-function makeSvg(content: ReactNode): Icon {
-  const Made = forwardRef<SVGSVGElement, IconProps>(function Made(
-    { size = '1em', weight = 'regular', mirrored, style, ...rest },
-    ref,
-  ) {
-    return (
-      <svg
-        ref={ref}
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={STROKE[weight]}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        style={mirrored ? { ...style, transform: 'scaleX(-1)' } : style}
-        {...rest}
-      >
-        {content}
-      </svg>
-    )
-  })
-  return Made as Icon
-}
-
-export const AlignLeftIcon = makeSvg(
-  <>
-    <path d="M4 4v16" />
-    <rect x="7.5" y="6" width="12.5" height="4.5" rx="1.25" />
-    <rect x="7.5" y="13.5" width="8.5" height="4.5" rx="1.25" />
-  </>,
-)
-export const AlignCenterHorizontalIcon = makeSvg(
-  <>
-    <path d="M12 3v18" />
-    <rect x="5" y="6" width="14" height="4.5" rx="1.25" />
-    <rect x="7.5" y="13.5" width="9" height="4.5" rx="1.25" />
-  </>,
-)
-export const AlignRightIcon = makeSvg(
-  <>
-    <path d="M20 4v16" />
-    <rect x="4" y="6" width="12.5" height="4.5" rx="1.25" />
-    <rect x="8" y="13.5" width="8.5" height="4.5" rx="1.25" />
-  </>,
-)
-export const AlignTopIcon = makeSvg(
-  <>
-    <path d="M4 4h16" />
-    <rect x="6" y="7.5" width="4.5" height="12.5" rx="1.25" />
-    <rect x="13.5" y="7.5" width="4.5" height="8.5" rx="1.25" />
-  </>,
-)
-export const AlignCenterVerticalIcon = makeSvg(
-  <>
-    <path d="M3 12h18" />
-    <rect x="6" y="5" width="4.5" height="14" rx="1.25" />
-    <rect x="13.5" y="7.5" width="4.5" height="9" rx="1.25" />
-  </>,
-)
-export const AlignBottomIcon = makeSvg(
-  <>
-    <path d="M4 20h16" />
-    <rect x="6" y="4" width="4.5" height="12.5" rx="1.25" />
-    <rect x="13.5" y="8" width="4.5" height="8.5" rx="1.25" />
-  </>,
-)
+export const AlignLeftIcon = make(CompAlignLeft)
+export const AlignCenterHorizontalIcon = make(AlignHorizontalCenters)
+export const AlignRightIcon = make(CompAlignRight)
+export const AlignTopIcon = make(CompAlignTop)
+export const AlignCenterVerticalIcon = make(AlignVerticalCenters)
+export const AlignBottomIcon = make(CompAlignBottom)
 export const ArchiveIcon = make(Archive)
 export const ArrowArcLeftIcon = make(Undo)
 export const ArrowArcRightIcon = make(Redo)
 export const ArrowDownIcon = make(ArrowDown)
 export const ArrowLeftIcon = make(ArrowLeft)
-export const ArrowLineDownIcon = makeSvg(
-  <>
-    <path d="M5 19h14" />
-    <path d="M12 5v10" />
-    <path d="M8 11l4 4 4-4" />
-  </>,
-)
-export const ArrowLineLeftIcon = makeSvg(
-  <>
-    <path d="M5 5v14" />
-    <path d="M19 12H9" />
-    <path d="M13 8l-4 4 4 4" />
-  </>,
-)
-export const ArrowLineRightIcon = makeSvg(
-  <>
-    <path d="M19 5v14" />
-    <path d="M5 12h10" />
-    <path d="M11 8l4 4-4 4" />
-  </>,
-)
-export const ArrowLineUpIcon = makeSvg(
-  <>
-    <path d="M5 5h14" />
-    <path d="M12 19V9" />
-    <path d="M8 13l4-4 4 4" />
-  </>,
-)
+export const ArrowLineDownIcon = make(Download)
+export const ArrowLineLeftIcon = make(Download, undefined, { rotate: '90deg' })
+export const ArrowLineRightIcon = make(Download, undefined, { rotate: '-90deg' })
+export const ArrowLineUpIcon = make(Download, undefined, { rotate: '180deg' })
 export const ArrowRightIcon = make(ArrowRight)
 export const ArrowUpIcon = make(ArrowUp)
 export const ArrowUpRightIcon = make(ArrowUpRight)
@@ -295,22 +231,14 @@ export const ClockIcon = make(Clock, ClockSolid)
 export const CloudArrowUpIcon = make(CloudUpload)
 export const CloudCheckIcon = make(CloudCheck)
 export const CloudSlashIcon = make(CloudXmark)
-export const CloudWarningIcon = makeSvg(
-  <path d="M7.5 18H6a4.5 4.5 0 0 1-.4-9A6.6 6.6 0 0 1 18.5 10a4 4 0 1 1-.5 8h-1.5M12 11v4m0 3v.3" />,
-)
-export const ColumnsIcon = makeSvg(
-  <>
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d="M9 4v16M15 4v16" />
-  </>,
-)
+export const CloudWarningIcon = make(CloudDesync)
+export const ColumnsIcon = make(ViewColumns3)
 export const CopyIcon = make(Copy)
 export const ClipboardIcon = make(PasteClipboard)
 export const CornersOutIcon = make(ScaleFrameEnlarge)
+export const CpuIcon = make(Cpu)
 export const CursorIcon = make(CursorPointer)
-export const DotsSixVerticalIcon = makeSvg(
-  <path d="M8 5h.1M16 5h.1M8 12h.1M16 12h.1M8 19h.1M16 19h.1" strokeWidth="3.75" />,
-)
+export const DotsSixVerticalIcon = make(DotsGrid3x3)
 export const DotsThreeIcon = make(MoreHoriz)
 export const DownloadSimpleIcon = make(Download)
 export const ExcludeSquareIcon = make(Exclude)
@@ -319,20 +247,8 @@ export const EyeSlashIcon = make(EyeClosed)
 export const EyedropperIcon = make(ColorPicker)
 export const FilesIcon = make(MultiplePages)
 export const FlashIcon = make(Flash)
-export const FlipHorizontalIcon = makeSvg(
-  <>
-    <path d="M12 4v16" strokeDasharray="2 2.5" />
-    <path d="M9 7L4 17h5V7Z" fill="currentColor" fillOpacity="0.18" />
-    <path d="M15 7l5 10h-5V7Z" />
-  </>,
-)
-export const FlipVerticalIcon = makeSvg(
-  <>
-    <path d="M4 12h16" strokeDasharray="2 2.5" />
-    <path d="M7 9L17 4v5H7Z" fill="currentColor" fillOpacity="0.18" />
-    <path d="M7 15l10 5v-5H7Z" />
-  </>,
-)
+export const FlipHorizontalIcon = make(Flip)
+export const FlipVerticalIcon = make(Flip, undefined, { rotate: '90deg' })
 export const FolderIcon = make(Folder)
 export const FolderPlusIcon = make(FolderPlus)
 export const FrameCornersIcon = make(FrameTool, FrameToolSolid)
@@ -346,25 +262,16 @@ export const ImageSquareIcon = make(MediaImage)
 export const ImagesIcon = make(MediaImageList)
 export const InfoIcon = make(InfoCircle, InfoCircleSolid)
 export const IntersectSquareIcon = make(Intersect)
-export const KeyboardIcon = makeSvg(
-  <>
-    <rect x="2" y="5" width="20" height="14" rx="2" />
-    <path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15.5h8" />
-  </>,
-)
+export const KeyboardIcon = make(KeyCommand)
+export const LaptopIcon = make(Laptop)
 export const LayoutIcon = make(ViewStructureUp)
-export const LineSegmentIcon = makeSvg(<path d="M5 19 19 5M4 19h2M18 5h2" />)
+export const LineSegmentIcon = make(Minus, undefined, { rotate: '-45deg', scale: '1.5 1' })
 export const LinkIcon = make(LinkGlyph)
 export const OpenLinkIcon = make(OpenNewWindow)
 export const ListBulletsIcon = make(List)
 export const ListNumbersIcon = make(NumberedListLeft)
 export const LockSimpleIcon = make(Lock)
-export const LockSimpleOpenIcon = makeSvg(
-  <>
-    <rect x="4" y="10" width="16" height="11" rx="2" />
-    <path d="M8 10V7a4 4 0 0 1 8 0m-4 8v2" />
-  </>,
-)
+export const LockSimpleOpenIcon = make(LockSlash)
 export const MagicWandIcon = make(MagicWand)
 export const MailIcon = make(Mail)
 export const MagnifyingGlassIcon = make(Search)
@@ -377,46 +284,22 @@ export const PenNibIcon = make(DesignNib, DesignNibSolid)
 export const PencilSimpleIcon = make(EditPencil)
 export const PentagonIcon = make(Pentagon)
 export const PlusIcon = make(Plus)
-export const RectangleIcon = makeSvg(<rect x="2.5" y="5.5" width="19" height="13" rx="1.5" />)
-export const RowsIcon = makeSvg(
-  <>
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d="M3 9.3h18M3 14.7h18" />
-  </>,
-)
-export const SelectionAllIcon = makeSvg(
-  <>
-    <path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5" />
-    <rect x="8" y="8" width="8" height="8" rx="1" />
-  </>,
-)
+export const RectangleIcon = make(Square, undefined, { scale: '1 0.7' })
+export const RowsIcon = make(TableRows)
+export const SelectionAllIcon = make(FrameSelect)
 export const SelectionIcon = make(Frame)
-export const ShapesIcon = makeSvg(
-  <>
-    <rect x="3" y="3" width="11" height="11" rx="1" />
-    <circle cx="15.5" cy="15.5" r="6" fill="var(--card)" />
-  </>,
-)
+export const ShapesIcon = make(Component)
 export const ShareFatIcon = make(ShareIos)
-export const ShuffleIcon = makeSvg(
-  <path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3.5m4-5Q16 6 18 6h3m-3-3 3 3-3 3" />,
-)
+export const ShuffleIcon = make(Shuffle)
 export const SidebarCollapseIcon = make(SidebarCollapse)
 export const SignOutIcon = make(LogOut)
 export const SortListIcon = make(Sort)
 export const SquareIcon = make(Square)
 export const SquaresFourIcon = make(ViewGrid)
-export const StackIcon = makeSvg(<path d="m2 7 10-5 10 5-10 5Zm0 5 10 5 10-5M2 17l10 5 10-5" />)
+export const StackIcon = make(MultiWindow)
 export const StarIcon = make(Star, StarSolid)
-export const SubtractSquareIcon = makeSvg(
-  <>
-    <path d="M3 3h12v5H8v7H3Z" fill="currentColor" />
-    <path d="M9 10v11h12V10Z" strokeDasharray="2 3" />
-  </>,
-)
-export const TextAaIcon = makeSvg(
-  <path d="m2 18 5-13 5 13M4 14h6m5-4c2-2 6-1 6 2v6m0-5h-3a2.6 2.6 0 1 0 0 5q2 0 3-2" />,
-)
+export const SubtractSquareIcon = make(MinusSquareDashed)
+export const TextAaIcon = make(TextSize)
 export const TextAlignCenterIcon = make(AlignCenter)
 export const TextAlignJustifyIcon = make(AlignJustify)
 export const TextAlignLeftIcon = make(AlignLeft)
@@ -446,14 +329,7 @@ export const StepForwardIcon = make(FastArrowRight)
 export const RepeatIcon = make(Repeat)
 export const SparksIcon = make(Sparks)
 export const KeyframeIcon = make(Keyframe)
-export const TimelineIcon = makeSvg(
-  <>
-    <path d="M3.5 5.5h17" />
-    <path d="M11 3.5v4" />
-    <rect x="3.5" y="9.5" width="11.5" height="3.5" rx="1.25" />
-    <rect x="9" y="15.5" width="11.5" height="3.5" rx="1.25" />
-  </>,
-)
+export const TimelineIcon = make(Keyframes)
 export const EaseCurveIcon = make(EaseCurveControlPoints)
 export const MediaVideoIcon = make(MediaVideo)
 export const MusicNoteIcon = make(MusicDoubleNote)

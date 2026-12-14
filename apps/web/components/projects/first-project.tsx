@@ -3,10 +3,10 @@
 // The Projects page while a brand has no projects: a centred folder illustration over the title and
 // short explanation, followed by the three steps a project goes through.
 import { EmptyState } from '@/components/ui/empty-state.tsx'
-import { StudioArt } from '@/components/ui/studio-art.tsx'
+import { FilesIcon, LayoutIcon, PencilSimpleIcon, PenNibIcon } from '@/components/ui/icons.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-const steps = ['pencil', 'window', 'nib'] as const
+const stepIcons = [PencilSimpleIcon, LayoutIcon, PenNibIcon]
 
 export function FirstProject() {
   const f = useMessages().projects.first
@@ -21,11 +21,11 @@ export function FirstProject() {
       />
       <ol className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {f.steps.map((step, index) => {
-          const kind = steps[index] ?? 'layers'
+          const StepIcon = stepIcons[index] ?? FilesIcon
           return (
             <li key={step.title} className="flex items-start gap-3.5 border-t border-line-strong py-5">
               <span className="grid size-10 shrink-0 place-items-center rounded-row bg-surface text-accent-text">
-                <StudioArt kind={kind} className="size-9" />
+                <StepIcon aria-hidden size={21} />
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="font-mono text-micro text-accent-text">{String(index + 1).padStart(2, '0')}</span>

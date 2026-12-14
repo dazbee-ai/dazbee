@@ -5,10 +5,16 @@ import { type DragEvent, useCallback, useState } from 'react'
 
 import type { AssetFolderSummary } from '@dazbee/schema'
 
-import { DotsThreeIcon, FolderIcon, PencilSimpleIcon, TrashIcon } from '@/components/ui/icons.tsx'
+import {
+  DotsThreeIcon,
+  FilesIcon,
+  FolderIcon,
+  PencilSimpleIcon,
+  SparksIcon,
+  TrashIcon,
+} from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Menu, MenuDivider, MenuItem } from '@/components/ui/menu.tsx'
-import { StudioArt } from '@/components/ui/studio-art.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
@@ -92,6 +98,14 @@ export function FolderCardsGrid({
   )
 }
 
+const folderIcons = {
+  ai: SparksIcon,
+  drafts: PencilSimpleIcon,
+  project: FilesIcon,
+  'projects-root': FolderIcon,
+  user: FolderIcon,
+}
+
 function FolderCard({
   item,
   viewOnly,
@@ -115,7 +129,7 @@ function FolderCard({
   const [menuOpen, setMenuOpen] = useState(false)
   const [dragOver, setDragOver] = useState(false)
 
-  const art = { ai: 'bloom', drafts: 'pictures', project: 'parcel', 'projects-root': 'layers', user: 'folder' } as const
+  const Glyph = compact ? FolderIcon : folderIcons[item.kind]
 
   const canDrop = !viewOnly && Boolean(item.dropTarget)
   const handleDragOver = (e: DragEvent) => {
@@ -183,10 +197,7 @@ function FolderCard({
           FOCUS_RING,
         )}
       >
-        <StudioArt
-          kind={compact ? 'folder' : art[item.kind]}
-          className={cn('shrink-0', compact ? 'size-9' : 'size-11')}
-        />
+        <Glyph aria-hidden size={compact ? 20 : 26} className="shrink-0" />
         <span className="flex w-full min-w-0 flex-col leading-tight">
           <span className="flex items-center gap-1.5">
             <span

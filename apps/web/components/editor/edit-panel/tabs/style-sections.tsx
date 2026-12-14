@@ -8,15 +8,15 @@ import { BlendMode, ContainerBlendMode, type Paint } from '@dazbee/schema'
 
 import { ColourPanel, FILL_ON_TOP, NEW_FILL } from '@/components/editor/edit-panel/colour-panel.tsx'
 import { CornerFields } from '@/components/editor/edit-panel/corner-fields.tsx'
-import { addDefaultEffect, InlineEffects } from '@/components/editor/edit-panel/effects-panel.tsx'
+import { addDefaultEffect, hasEffects, InlineEffects } from '@/components/editor/edit-panel/effects-panel.tsx'
 import { PanelPart, Segments } from '@/components/editor/edit-panel/fields.tsx'
-import { clamp } from '@/components/editor/edit-panel/number-field.tsx'
+import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import { addOutline, hasOutline, InlineOutline } from '@/components/editor/edit-panel/outline-panel.tsx'
 import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
 import { factsOf, kindOf, num, type P, set, shared, type Target } from '@/components/editor/edit-panel/target.ts'
-import { ICON_BUTTON } from '@/components/editor/styles.ts'
+import { FIELD_LABEL, ICON_BUTTON } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
-import { PlusIcon } from '@/components/ui/icons.tsx'
+import { CircleIcon, PlusIcon } from '@/components/ui/icons.tsx'
 import { Select } from '@/components/ui/select.tsx'
 import { cn } from '@/lib/cn.ts'
 import { tidy } from '@/lib/editor/size.ts'
@@ -38,10 +38,19 @@ function StyleSection({
   id,
   title,
   action,
+  muted,
+  onHeaderClick,
   design,
   target,
   children,
-}: SectionProps & { id: StyleSectionId; title?: string; action?: ReactNode; children?: ReactNode }) {
+}: SectionProps & {
+  id: StyleSectionId
+  title?: string
+  action?: ReactNode
+  muted?: boolean
+  onHeaderClick?: (() => void) | undefined
+  children?: ReactNode
+}) {
   const t = useMessages()
   const locked = factsOf(target, design).locked.length > 0
   return (
@@ -49,10 +58,12 @@ function StyleSection({
       id={`${id}-section`}
       title={title ?? t.editor.editPanel.sections[id]}
       action={locked ? undefined : action}
+      muted={muted ?? false}
+      onHeaderClick={locked ? undefined : onHeaderClick}
     >
       {children && (
         <ViewOnlyFieldset off={locked}>
-          <div className={cn('flex min-w-0 flex-col gap-2.5', locked && 'opacity-40')}>{children}</div>
+          <div className={cn('flex min-w-0 flex-col gap-2', locked && 'opacity-40')}>{children}</div>
         </ViewOnlyFieldset>
       )}
     </PanelPart>
@@ -71,6 +82,7 @@ function MaskSection(props: SectionProps) {
 function ColourSection(props: SectionProps) {
   const t = useMessages().editor
   const isText = kindOf(props.target) === 'text'
+  const hasFills = isText || props.target.props.some((pr) => ((pr.fills ?? []) as Paint[]).length > 0)
   const addFill = () =>
     set(props.target, (now) => {
       const fills = (now.fills ?? []) as Paint[]
@@ -80,6 +92,8 @@ function ColourSection(props: SectionProps) {
     <StyleSection
       id="colour"
       title={isText ? t.editPanel.sections.colour : t.props.fill}
+      muted={!hasFills}
+      onHeaderClick={!hasFills ? addFill : undefined}
       action={
         !isText && (
           <button
@@ -95,14 +109,15 @@ function ColourSection(props: SectionProps) {
       }
       {...props}
     >
-      <ColourPanel {...props} />
+      {hasFills ? <ColourPanel {...props} /> : undefined}
     </StyleSection>
   )
 }
 
 /**
- * Unified Appearance section: always-accessible Blend mode selector in the header, Opacity slider,
- * and Corners right below when the selection supports per-corner radii.
+ * Unified Appearance section: always-accessible Blend mode selector in the header, compact
+ * 2-column Opacity + Corner radius when corners are collapsed, or full Opacity slider when
+ * corners are absent or expanded to 4 individual corners.
  */
 function AppearanceSection(props: SectionProps) {
   const t = useMessages().editor
@@ -111,7 +126,26 @@ function AppearanceSection(props: SectionProps) {
   const containers = target.types.every((type) => type === 'group' || type === 'box')
   const modes = containers ? ContainerBlendMode.options : BlendMode.options
   const blend = shared(target.props.map((pr) => pr.blendMode as string))
+  const opacity = shared(target.props.map((pr) => num(pr, 'opacity') ?? 1))
+  const setOpacity = (v: number) => set(target, () => ({ opacity: tidy(v) }))
+  const eachOpacity = (change: (now: number) => number) =>
+    set(target, (now) => ({ opacity: tidy(clamp(change(num(now, 'opacity') ?? 1), 0, 1)) }))
   const showCorners = controls.includes('corners')
+
+  const opacitySlider = (
+    <SliderField
+      label={p.opacity}
+      name={p.opacity}
+      value={opacity}
+      scale={100}
+      min={0}
+      max={1}
+      unit="%"
+      editor={target.editor}
+      onSet={setOpacity}
+      onEach={eachOpacity}
+    />
+  )
 
   return (
     <StyleSection
@@ -124,25 +158,57 @@ function AppearanceSection(props: SectionProps) {
           placeholder={p.mixed}
           options={modes.map((m) => ({ value: m, label: p.blends[m] ?? m }))}
           onChange={(mode) => set(target, () => ({ blendMode: mode }))}
-          className="h-7 max-w-[7.5rem] rounded-md border border-line bg-bg px-2 text-micro font-medium text-text shadow-none hover:border-line-strong"
+          className="h-6 max-w-[6.5rem] rounded-[0.375rem] border border-transparent bg-transparent px-1.5 text-micro font-medium text-muted shadow-none hover:bg-field hover:text-text"
         />
       }
       {...props}
     >
-      <div className="flex flex-col gap-2.5" data-testid="transparency-fields">
-        <SliderField
-          label={p.opacity}
-          name={p.opacity}
-          value={shared(target.props.map((pr) => num(pr, 'opacity') ?? 1))}
-          scale={100}
-          min={0}
-          max={1}
-          unit="%"
-          editor={target.editor}
-          onSet={(v) => set(target, () => ({ opacity: tidy(v) }))}
-          onEach={(change) => set(target, (now) => ({ opacity: tidy(clamp(change(num(now, 'opacity') ?? 1), 0, 1)) }))}
-        />
-        {showCorners && <CornerFields target={target} p={p} label={t.editPanel.radius} />}
+      <div className="flex flex-col gap-1.5" data-testid="transparency-fields">
+        {showCorners ? (
+          <CornerFields
+            target={target}
+            p={p}
+            label={t.editPanel.radius}
+            leadingLabel={p.opacity}
+            leading={
+              <NumberField
+                label={<CircleIcon size={12} aria-hidden />}
+                name={p.opacity}
+                value={opacity}
+                scale={100}
+                min={0}
+                max={1}
+                unit="%"
+                line={false}
+                showFill={false}
+                editor={target.editor}
+                onSet={setOpacity}
+                onEach={eachOpacity}
+              />
+            }
+            leadingExpanded={opacitySlider}
+          />
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{p.opacity}</span>
+            <div className="grid grid-cols-2 items-center gap-2">
+              <NumberField
+                label={<CircleIcon size={12} aria-hidden />}
+                name={p.opacity}
+                value={opacity}
+                scale={100}
+                min={0}
+                max={1}
+                unit="%"
+                line={false}
+                showFill={false}
+                editor={target.editor}
+                onSet={setOpacity}
+                onEach={eachOpacity}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </StyleSection>
   )
@@ -153,9 +219,12 @@ function StrokeSection(props: SectionProps) {
   const isText = kindOf(props.target) === 'text'
   const active = hasOutline(props.target)
   const canAdd = !isText || !active
+  const add = () => addOutline(props.target)
   return (
     <StyleSection
       id="outline"
+      muted={!active}
+      onHeaderClick={!active ? add : undefined}
       action={
         canAdd && (
           <button
@@ -163,7 +232,7 @@ function StrokeSection(props: SectionProps) {
             data-testid="outline-open"
             aria-label={format(p.add, { name: p.stroke })}
             title={format(p.add, { name: p.stroke })}
-            onClick={() => addOutline(props.target)}
+            onClick={add}
             className={ICON_BUTTON}
           >
             <PlusIcon size={14} aria-hidden />
@@ -179,16 +248,20 @@ function StrokeSection(props: SectionProps) {
 
 function EffectsSection(props: SectionProps) {
   const p = useMessages().editor.props
+  const active = hasEffects(props.target)
+  const add = () => addDefaultEffect(props.target)
   return (
     <StyleSection
       id="effects"
+      muted={!active}
+      onHeaderClick={!active ? add : undefined}
       action={
         <button
           type="button"
           data-testid="effects-open"
           aria-label={format(p.add, { name: p.effects })}
           title={format(p.add, { name: p.effects })}
-          onClick={() => addDefaultEffect(props.target)}
+          onClick={add}
           className={ICON_BUTTON}
         >
           <PlusIcon size={14} aria-hidden />
@@ -196,7 +269,7 @@ function EffectsSection(props: SectionProps) {
       }
       {...props}
     >
-      <InlineEffects {...props} />
+      {active ? <InlineEffects {...props} /> : undefined}
     </StyleSection>
   )
 }

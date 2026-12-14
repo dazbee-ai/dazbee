@@ -8,7 +8,7 @@ import { ENTER_STYLES, EXIT_STYLES, LOOP_STYLES } from '@dazbee/renderer'
 import type { EnterStyleId, ExitStyleId, LayerMotion, LoopStyleId, MotionClip, MotionPath } from '@dazbee/schema'
 
 import { CheckIcon, PlusIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING, SEGMENT, SEGMENTS } from '@/components/ui/looks.ts'
+import { FOCUS_RING, TOUCH_FIELD, TOUCH_GAP } from '@/components/ui/looks.ts'
 import { Radio, RadioGroup } from '@/components/ui/radio-group.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -234,7 +234,7 @@ export function ClipPicker({
   const featuredSet = new Set<EnterStyleId>(featuredEnter)
 
   return (
-    <div className="flex flex-col gap-3" onPointerLeave={clearPreview}>
+    <div className="flex flex-col gap-4" onPointerLeave={clearPreview}>
       <RadioGroup
         label={t.addMotion}
         options={CATEGORIES}
@@ -243,14 +243,18 @@ export function ClipPicker({
           clearPreview()
           onCategoryChange(next)
         }}
-        className={cn(SEGMENTS, 'grid-cols-4 rounded-xl p-[3px]')}
+        className={cn('grid h-8 grid-cols-4 gap-0.5 rounded-md bg-field p-0.5', TOUCH_GAP)}
       >
         {CATEGORIES.map((id) => (
           <Radio
             key={id}
             value={id}
             data-animate-category={id}
-            className={cn(SEGMENT, 'h-7 rounded-[7px] px-1 text-micro')}
+            className={cn(
+              'h-full min-w-0 cursor-pointer truncate rounded-[0.3125rem] px-1 text-caption font-medium text-muted transition-colors duration-[var(--chrome-fast)] hover:text-text aria-checked:bg-raised aria-checked:font-semibold aria-checked:text-text aria-checked:shadow-[0_1px_2px_rgb(0_0_0/0.14)]',
+              TOUCH_FIELD,
+              FOCUS_RING,
+            )}
           >
             {t.categories[id]}
           </Radio>
@@ -258,8 +262,8 @@ export function ClipPicker({
       </RadioGroup>
 
       {category === 'enter' && (
-        <div className="flex flex-col gap-2.5" data-testid="animate-enter-grid">
-          <div className="grid grid-cols-3 gap-1.5">
+        <div className="flex flex-col gap-5" data-testid="animate-enter-grid">
+          <div className="grid grid-cols-2 gap-2">
             {featuredEnter.map((id) => (
               <PresetTile
                 key={id}
@@ -276,7 +280,7 @@ export function ClipPicker({
             ))}
           </div>
 
-          <div className="flex flex-col gap-3 pt-0.5">
+          <div className="flex flex-col gap-5">
             {EXTRA_ENTER_GROUPS.filter((g) => g.key !== 'text' || isText).map((group) => {
               const visible = group.ids.filter((id) => {
                 if (featuredSet.has(id)) return false
@@ -285,9 +289,9 @@ export function ClipPicker({
               })
               if (visible.length === 0) return null
               return (
-                <div key={group.key} className="flex flex-col gap-1.5">
-                  <span className="text-micro font-medium text-muted">{t.groups[group.key]}</span>
-                  <div className="grid grid-cols-3 gap-1.5">
+                <div key={group.key} className="flex flex-col gap-2">
+                  <span className="text-caption font-medium text-muted">{t.groups[group.key]}</span>
+                  <div className="grid grid-cols-2 gap-2">
                     {visible.map((id) => (
                       <PresetTile
                         key={id}
@@ -311,7 +315,7 @@ export function ClipPicker({
       )}
 
       {category === 'out' && (
-        <div className="grid grid-cols-3 gap-1.5" data-testid="animate-exit-grid">
+        <div className="grid grid-cols-2 gap-2" data-testid="animate-exit-grid">
           {EXIT_STYLES.map((meta) => (
             <PresetTile
               key={meta.id}
@@ -330,7 +334,7 @@ export function ClipPicker({
       )}
 
       {category === 'loop' && (
-        <div className="grid grid-cols-3 gap-1.5" data-testid="animate-loop-grid">
+        <div className="grid grid-cols-2 gap-2" data-testid="animate-loop-grid">
           {LOOP_STYLES.map((meta) => (
             <PresetTile
               key={meta.id}
@@ -349,10 +353,10 @@ export function ClipPicker({
       )}
 
       {category === 'move' && (
-        <div className="flex flex-col gap-3.5">
-          <div className="flex flex-col gap-2 rounded-xl border border-line bg-bg p-3">
-            <span className="text-micro font-medium text-muted">{t.transform}</span>
-            <p className="text-micro leading-relaxed text-muted">{t.transformHint}</p>
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2.5 border-b border-line pb-4">
+            <span className="text-caption font-medium text-muted">{t.transform}</span>
+            <p className="text-caption leading-relaxed text-muted">{t.transformHint}</p>
             <button
               type="button"
               data-testid="animate-add-transform"
@@ -361,7 +365,7 @@ export function ClipPicker({
                 onAddTransform()
               }}
               className={cn(
-                'flex h-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-surface text-caption font-medium text-text transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:bg-hover active:scale-[0.97]',
+                'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent bg-field text-caption font-medium text-text transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:bg-hover active:scale-[0.97]',
                 FOCUS_RING,
               )}
             >
@@ -370,9 +374,9 @@ export function ClipPicker({
             </button>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <span className="text-micro font-medium text-muted">{t.path.title}</span>
-            <div className="grid grid-cols-2 gap-1.5" data-testid="animate-path-grid">
+          <div className="flex flex-col gap-2.5">
+            <span className="text-caption font-medium text-muted">{t.path.title}</span>
+            <div className="grid grid-cols-2 gap-2" data-testid="animate-path-grid">
               {PATH_PRESETS.map((preset) => (
                 <PresetTile
                   key={preset}
@@ -388,7 +392,7 @@ export function ClipPicker({
                 />
               ))}
             </div>
-            <p className="text-micro leading-relaxed text-muted">{t.path.hint}</p>
+            <p className="text-caption leading-relaxed text-muted">{t.path.hint}</p>
           </div>
         </div>
       )}
@@ -421,10 +425,10 @@ function PresetTile({
       onPointerEnter={onHover}
       onPointerLeave={onHoverEnd}
       className={cn(
-        'preset-tile group/tile relative flex h-[4.25rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-1.5 transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]',
+        'preset-tile group/tile relative flex h-16 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border px-2 transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]',
         active
           ? 'border-accent bg-accent-soft text-accent-text'
-          : 'border-line bg-bg text-muted hover:border-line-strong hover:bg-hover hover:text-text',
+          : 'border-transparent bg-field text-muted hover:border-line-strong hover:bg-hover hover:text-text',
         FOCUS_RING,
       )}
     >
@@ -433,11 +437,11 @@ function PresetTile({
           aria-hidden
           className="absolute end-1.5 top-1.5 grid size-4 place-items-center rounded-full bg-accent-solid text-on-accent"
         >
-          <CheckIcon size={10} weight="bold" />
+          <CheckIcon size={9} weight="bold" />
         </span>
       )}
       <PresetGlyph styleId={styleId} active={active} />
-      <span className="max-w-full truncate text-micro font-medium">{label}</span>
+      <span className="max-w-full truncate text-caption font-medium">{label}</span>
     </button>
   )
 }

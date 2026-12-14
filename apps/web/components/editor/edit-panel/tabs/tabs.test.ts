@@ -1,4 +1,4 @@
-// The 2-tab edit panel (Design | Layout) for layer selections and compact view for frames:
+// The unified 2-tab edit panel (Design | Animate) for layer selections and compact view for frames:
 // single predictable control homes, view-only stripping, and Shift+I colour picker routing.
 import { describe, expect, it } from 'vitest'
 
@@ -62,14 +62,14 @@ const sectionOf = (selected: Selected, id: SwitcherTabId, sectionId: string) =>
 const KEY_MAP: Record<Control, string> = {
   locked: 'header',
   unlock: 'header',
-  'line-up-frame': 'layout › quick-align',
-  'line-up': 'layout › quick-align',
-  group: 'layout › quick-align',
-  boxSelection: 'layout › quick-align',
-  position: 'layout › position',
-  flip: 'layout › position',
-  box: 'layout › layout',
-  order: 'layout › order',
+  'line-up-frame': 'design › quick-align',
+  'line-up': 'design › quick-align',
+  group: 'design › quick-align',
+  boxSelection: 'design › quick-align',
+  position: 'design › position',
+  flip: 'design › position',
+  box: 'design › layout',
+  order: 'design › order',
   font: 'design › typography',
   size: 'design › typography',
   'text-style': 'design › typography',
@@ -110,11 +110,19 @@ function homesOf<Id extends string>(layout: PanelLayout<Id>) {
 }
 
 describe('panelOf', () => {
-  it('routes kind-specific sections onto Design and Layout, keeping Corners in Appearance and Auto Layout on single boxes/in-box photos', () => {
-    expect(sectionIdsOf(text(), 'design')).toEqual(['typography', 'colour', 'appearance', 'outline', 'effects'])
-    expect(sectionIdsOf(text(), 'layout')).toEqual(['quick-align', 'position', 'order'])
-    expect(sectionOf(text(), 'layout', 'quick-align')?.controls).toEqual(['line-up-frame'])
-    expect(sectionOf(text({ several: true }), 'layout', 'quick-align')?.controls).toEqual([
+  it('unifies geometry, layout, kind controls, and styling on Design in FigCraft order', () => {
+    expect(sectionIdsOf(text(), 'design')).toEqual([
+      'quick-align',
+      'position',
+      'typography',
+      'appearance',
+      'colour',
+      'outline',
+      'effects',
+      'order',
+    ])
+    expect(sectionOf(text(), 'design', 'quick-align')?.controls).toEqual(['line-up-frame'])
+    expect(sectionOf(text({ several: true }), 'design', 'quick-align')?.controls).toEqual([
       'line-up',
       'group',
       'boxSelection',
@@ -122,30 +130,79 @@ describe('panelOf', () => {
     expect(sectionOf(headlineAndBadge(), 'design', 'typography')?.controls).toEqual(['font'])
     expect(sectionOf(noText(), 'design', 'typography')).toBeUndefined()
 
-    expect(sectionIdsOf(photos(), 'design')).toEqual(['image', 'appearance', 'outline', 'effects'])
+    expect(sectionIdsOf(photos(), 'design')).toEqual([
+      'quick-align',
+      'position',
+      'image',
+      'appearance',
+      'outline',
+      'effects',
+      'order',
+    ])
     expect(sectionOf(photos(), 'design', 'image')?.controls).toEqual(['replace', 'crop', 'fit', 'edit'])
     expect(sectionOf(photos(true), 'design', 'image')?.controls).toEqual(['replace', 'fit', 'edit'])
     expect(sectionOf(photos(), 'design', 'appearance')?.controls).toEqual(['appearance', 'corners'])
-    expect(sectionIdsOf(photos(false, { boxes: true }), 'layout')).toEqual([
+    expect(sectionIdsOf(photos(false, { boxes: true }), 'design')).toEqual([
       'quick-align',
       'position',
       'layout',
+      'image',
+      'appearance',
+      'outline',
+      'effects',
       'order',
     ])
 
-    expect(sectionIdsOf(boxes(), 'layout')).toEqual(['quick-align', 'position', 'layout', 'order'])
-    expect(sectionIdsOf(boxes(true), 'layout')).toEqual(['quick-align', 'position', 'order'])
-    expect(sectionIdsOf(shapes('star'), 'design')).toEqual(['shape', 'colour', 'appearance', 'outline', 'effects'])
-    expect(sectionIdsOf(shapes('line'), 'design')).toEqual(['shape', 'appearance', 'outline', 'effects'])
+    expect(sectionIdsOf(boxes(), 'design')).toEqual([
+      'quick-align',
+      'position',
+      'layout',
+      'appearance',
+      'colour',
+      'outline',
+      'effects',
+      'order',
+    ])
+    expect(sectionIdsOf(boxes(true), 'design')).toEqual([
+      'quick-align',
+      'position',
+      'appearance',
+      'colour',
+      'outline',
+      'effects',
+      'order',
+    ])
+    expect(sectionIdsOf(shapes('star'), 'design')).toEqual([
+      'quick-align',
+      'position',
+      'shape',
+      'appearance',
+      'colour',
+      'outline',
+      'effects',
+      'order',
+    ])
+    expect(sectionIdsOf(shapes('line'), 'design')).toEqual([
+      'quick-align',
+      'position',
+      'shape',
+      'appearance',
+      'outline',
+      'effects',
+      'order',
+    ])
     expect(sectionOf(shapes('rect'), 'design', 'appearance')?.controls).toEqual(['appearance', 'corners'])
     expect(sectionIdsOf(shapes('star', {}, true), 'design')).toContain('combine-shapes')
     expect(sectionIdsOf(shapes(null, { booleans: true }), 'design')).toContain('combine')
-    expect(sectionIdsOf(of('shape', { ownShape: 'rect', eachCorner: true, masks: true }), 'design')[0]).toBe('mask')
+    expect(sectionIdsOf(of('shape', { ownShape: 'rect', eachCorner: true, masks: true }), 'design')).toContain('mask')
     expect(sectionIdsOf(of('shape', { ownShape: 'rect', eachCorner: true, videos: true }), 'design')).toEqual([
+      'quick-align',
+      'position',
       'video',
       'appearance',
       'outline',
       'effects',
+      'order',
     ])
   })
 
@@ -162,12 +219,12 @@ describe('panelOf', () => {
       photos(false, {}, { viewOnly: true }),
     ]) {
       for (const control of homesOf(panelOf(selected)).keys()) expect(ONLY_ACTS.has(control)).toBe(false)
-      expect(sectionOf(selected, 'layout', 'quick-align')).toBeUndefined()
-      expect(sectionOf(selected, 'layout', 'order')).toBeUndefined()
+      expect(sectionOf(selected, 'design', 'quick-align')).toBeUndefined()
+      expect(sectionOf(selected, 'design', 'order')).toBeUndefined()
     }
   })
 
-  it('gives every layer selection the 2-tab switcher and puts every control in its single predictable home', () => {
+  it('gives every layer selection the 2-tab Design | Animate switcher and puts every control in its single predictable home', () => {
     const cases = [
       text(),
       locked(),
@@ -187,7 +244,7 @@ describe('panelOf', () => {
     ]
     for (const selected of cases) {
       const layout = panelOf(selected)
-      expect(layout.switcherTabs.map((t) => t.id)).toEqual(['design', 'layout', 'animate'])
+      expect(layout.switcherTabs.map((t) => t.id)).toEqual(['design', 'animate'])
       expect(showsSwitcher(layout)).toBe(true)
       for (const [control, places] of homesOf(layout)) expect(places).toEqual([KEY_MAP[control]])
     }
@@ -211,9 +268,12 @@ describe('framePanelOf, headedSections & colourPickedIn', () => {
     ])
     expect(framePanelOf({ viewOnly: true })).toEqual(layout)
 
-    expect(headedSections(tabOf(text(), 'design') as SwitcherTab).has('typography')).toBe(true)
-    const layoutHeaded = headedSections(tabOf(text(), 'layout') as SwitcherTab)
-    expect([layoutHeaded.has('quick-align'), layoutHeaded.has('position')]).toEqual([false, true])
+    const designHeaded = headedSections(tabOf(text(), 'design') as SwitcherTab)
+    expect([designHeaded.has('quick-align'), designHeaded.has('position'), designHeaded.has('typography')]).toEqual([
+      false,
+      true,
+      true,
+    ])
 
     for (const s of [of('text'), of('shape', { ownShape: 'rect' }), of('box'), of('mixed', { shapesOrBoxes: true })])
       expect(colourPickedIn(s)).toBe('design')

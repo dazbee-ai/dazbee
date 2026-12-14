@@ -1,8 +1,37 @@
-// The UI's typefaces, served from our own files: Inter (variable weight) for UI body, Nunito
-// (variable weight) for display headings, DM Mono for numbers and technical labels, and Noto Naskh
-// Arabic for Arabic. The latin faces take no metric fallback: next/font draws one in Arial, which
-// would take Arabic from Noto.
+// The UI's typefaces, served from our own files: Figtree (variable weight) for UI and headings,
+// Inter (variable weight) as fallback for scripts Figtree lacks (Cyrillic, Greek, Vietnamese),
+// JetBrains Mono (variable weight) for code and technical badges, and Noto Naskh Arabic for Arabic.
+// The latin faces take no metric fallback: next/font draws one in Arial, which would take Arabic
+// from Noto.
 import localFont from 'next/font/local'
+
+const figtree = localFont({
+  src: [
+    {
+      path: '../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2',
+      weight: '300 900',
+      style: 'normal',
+    },
+    {
+      path: '../node_modules/@fontsource-variable/figtree/files/figtree-latin-ext-wght-normal.woff2',
+      weight: '300 900',
+      style: 'normal',
+    },
+    {
+      path: '../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-italic.woff2',
+      weight: '300 900',
+      style: 'italic',
+    },
+    {
+      path: '../node_modules/@fontsource-variable/figtree/files/figtree-latin-ext-wght-italic.woff2',
+      weight: '300 900',
+      style: 'italic',
+    },
+  ],
+  variable: '--font-figtree',
+  display: 'swap',
+  adjustFontFallback: false,
+})
 
 const inter = localFont({
   src: [
@@ -20,30 +49,18 @@ const inter = localFont({
   adjustFontFallback: false,
 })
 
-const nunito = localFont({
+const jetbrainsMono = localFont({
   src: [
     {
-      path: '../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2',
-      weight: '200 1000',
+      path: '../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',
+      weight: '100 800',
     },
     {
-      path: '../node_modules/@fontsource-variable/nunito/files/nunito-latin-ext-wght-normal.woff2',
-      weight: '200 1000',
+      path: '../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2',
+      weight: '100 800',
     },
   ],
-  variable: '--font-nunito',
-  display: 'swap',
-  adjustFontFallback: false,
-})
-
-const dmMono = localFont({
-  src: [
-    { path: '../node_modules/@fontsource/dm-mono/files/dm-mono-latin-400-normal.woff2', weight: '400' },
-    { path: '../node_modules/@fontsource/dm-mono/files/dm-mono-latin-ext-400-normal.woff2', weight: '400' },
-    { path: '../node_modules/@fontsource/dm-mono/files/dm-mono-latin-500-normal.woff2', weight: '500' },
-    { path: '../node_modules/@fontsource/dm-mono/files/dm-mono-latin-ext-500-normal.woff2', weight: '500' },
-  ],
-  variable: '--font-dm-mono',
+  variable: '--font-jetbrains-mono',
   display: 'swap',
   adjustFontFallback: false,
 })
@@ -57,4 +74,4 @@ const notoArabic = localFont({
   display: 'swap',
 })
 
-export const fontVariables = [inter, nunito, dmMono, notoArabic].map((f) => f.variable).join(' ')
+export const fontVariables = [figtree, inter, jetbrainsMono, notoArabic].map((f) => f.variable).join(' ')

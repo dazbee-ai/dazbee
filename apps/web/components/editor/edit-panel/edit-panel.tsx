@@ -131,9 +131,10 @@ export function closePanel(id: PanelId, back: boolean, opener: Element | null = 
   openerOf(id, null)?.focus()
 }
 
-/** How far down the stage the edit panel starts: EDIT_PANEL_INSET under the top islands, as from the end edge. */
+/** How far down the stage the edit panel starts: a crisp 8 px gap under the compact top action bar. */
 function usePanelTop() {
-  return useEditState().islandsBottom + EDIT_PANEL_INSET
+  const bottom = useEditState().islandsBottom
+  return bottom > 0 ? bottom + 8 : 0
 }
 
 /** The edit panel's body, which scrolls, and how far it is scrolled. */
@@ -413,9 +414,13 @@ export function SelectionPanel<Id extends string>({
         </h2>
       )}
       {(header || switcher) && (
-        <div className="shrink-0 border-b border-line">
-          {header}
-          {switcher && <Switcher switcherTabs={switcherTabs} shown={shown} onPick={pickSwitcherTab} end={tabEnd} />}
+        <div className={cn('shrink-0', !sheet.on && 'border-t border-line')}>
+          {switcher && (
+            <div className="border-b border-line">
+              <Switcher switcherTabs={switcherTabs} shown={shown} onPick={pickSwitcherTab} end={tabEnd} />
+            </div>
+          )}
+          {header && <div className="border-b border-line">{header}</div>}
         </div>
       )}
       {banner}
@@ -425,7 +430,7 @@ export function SelectionPanel<Id extends string>({
         tabIndex={-1}
         {...(switcher ? { role: 'tabpanel', 'aria-labelledby': switcherTabId(shown) } : {})}
         onScroll={scroll.measure}
-        className={cn(INSPECTOR_BODY, 'outline-none', scroll.more && FADED_END)}
+        className={cn(INSPECTOR_BODY, 'outline-none')}
       >
         <InInspector.Provider value>
           <ViewOnlyFieldset>{sections.map((one) => section(one, headed.has(one.id)))}</ViewOnlyFieldset>

@@ -12,9 +12,10 @@ import { useBesidePanel } from '@/components/editor/beside-panel.ts'
 import { PaintEditor, PaintRow, PaintSwatch } from '@/components/editor/paint/paint-stack.tsx'
 import { usePopoverFocus } from '@/components/editor/popover-focus.tsx'
 import { ListBody } from '@/components/editor/reorder-list.tsx'
+import { ICON_BUTTON } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { TrashIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
+import { FOCUS_RING, POPOVER, TOUCH_FIELD } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { hexOf } from '@/lib/colour.ts'
 import { tidy } from '@/lib/editor/size.ts'
@@ -102,8 +103,8 @@ function InlineTextOutline({ target, workspaceId, brandId }: PanelProps) {
   const width = shared(outlines.map((o) => o?.width ?? 0))
 
   return (
-    <div className="flex flex-col gap-2.5" data-testid="outline-panel">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-2" data-testid="outline-panel">
+      <div className="flex items-center gap-1.5">
         <Popover.Root
           open={open}
           onOpenChange={(next) => {
@@ -118,16 +119,17 @@ function InlineTextOutline({ target, workspaceId, brandId }: PanelProps) {
               aria-label={format(p.strokeColour, { n: 1 })}
               data-testid="outline-colour"
               className={cn(
-                'flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border bg-bg px-2.5 text-small font-medium text-text hover:border-line-strong',
+                'flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md border bg-field px-2 text-caption font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong',
+                TOUCH_FIELD,
                 FOCUS_RING,
-                open ? 'border-accent' : 'border-line',
+                open ? 'border-accent' : 'border-transparent',
               )}
             >
               <PaintSwatch
                 paint={activePaint}
                 workspaceId={workspaceId}
                 brandId={brandId}
-                className="size-4.5 shrink-0 rounded"
+                className="size-4 shrink-0 rounded-[3px]"
               />
               <span className="min-w-0 flex-1 truncate text-start font-mono">{hex}</span>
             </button>
@@ -163,7 +165,7 @@ function InlineTextOutline({ target, workspaceId, brandId }: PanelProps) {
           </Popover.Portal>
         </Popover.Root>
 
-        <div className="w-[4.75rem] shrink-0">
+        <div className="w-[4.5rem] shrink-0">
           <NumberField
             label="W"
             name={b.widthName}
@@ -173,7 +175,6 @@ function InlineTextOutline({ target, workspaceId, brandId }: PanelProps) {
             step={0.5}
             line={false}
             showFill={false}
-            className="h-9 bg-bg"
             editor={target.editor}
             onSet={(v) => writeOutline((now) => ({ ...(now ?? NEW_TEXT_OUTLINE), width: tidy(clamp(v, 0.5, 24)) }))}
             onEach={(change) =>
@@ -191,10 +192,7 @@ function InlineTextOutline({ target, workspaceId, brandId }: PanelProps) {
           title={format(p.remove, { name: p.stroke, n: 1 })}
           data-testid="outline-remove"
           onClick={() => writeOutline(() => undefined)}
-          className={cn(
-            'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-text',
-            FOCUS_RING,
-          )}
+          className={cn(ICON_BUTTON, '[@media(hover:none)]:size-[44px]', FOCUS_RING)}
         >
           <TrashIcon size={14} aria-hidden />
         </button>
@@ -270,8 +268,8 @@ function InlineShapeOutline({ target, workspaceId, brandId }: PanelProps) {
       : p.paintShort[first.paint.type]
 
   return (
-    <div className="flex flex-col gap-2.5" data-testid="outline-panel">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-2" data-testid="outline-panel">
+      <div className="flex items-center gap-1.5">
         <Popover.Root
           open={open}
           onOpenChange={(next) => {
@@ -286,16 +284,17 @@ function InlineShapeOutline({ target, workspaceId, brandId }: PanelProps) {
               aria-label={format(p.strokeColour, { n: 1 })}
               data-testid="outline-colour"
               className={cn(
-                'flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border bg-bg px-2.5 text-small font-medium text-text hover:border-line-strong',
+                'flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md border bg-field px-2 text-caption font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong',
+                TOUCH_FIELD,
                 FOCUS_RING,
-                open ? 'border-accent' : 'border-line',
+                open ? 'border-accent' : 'border-transparent',
               )}
             >
               <PaintSwatch
                 paint={first.paint}
                 workspaceId={workspaceId}
                 brandId={brandId}
-                className="size-4.5 shrink-0 rounded"
+                className="size-4 shrink-0 rounded-[3px]"
               />
               <span className={cn('min-w-0 flex-1 truncate text-start', first.paint.type === 'solid' && 'font-mono')}>
                 {paintLabel}
@@ -327,7 +326,7 @@ function InlineShapeOutline({ target, workspaceId, brandId }: PanelProps) {
           </Popover.Portal>
         </Popover.Root>
 
-        <div className="w-[4.75rem] shrink-0">
+        <div className="w-[4.5rem] shrink-0">
           <NumberField
             label="W"
             name={b.widthName}
@@ -337,7 +336,6 @@ function InlineShapeOutline({ target, workspaceId, brandId }: PanelProps) {
             step={0.5}
             line={false}
             showFill={false}
-            className="h-9 bg-bg"
             editor={target.editor}
             onSet={(v) => setWidths(() => v)}
             onEach={(change) => setWidths(change)}
@@ -350,16 +348,13 @@ function InlineShapeOutline({ target, workspaceId, brandId }: PanelProps) {
           title={format(p.remove, { name: p.stroke, n: 1 })}
           data-testid="outline-remove"
           onClick={() => set(target, () => ({ strokes: [] }))}
-          className={cn(
-            'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-hover hover:text-text',
-            FOCUS_RING,
-          )}
+          className={cn(ICON_BUTTON, '[@media(hover:none)]:size-[44px]', FOCUS_RING)}
         >
           <TrashIcon size={14} aria-hidden />
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-1.5">
         <Segments
           name={b.title}
           value={look}
@@ -381,7 +376,7 @@ function InlineShapeOutline({ target, workspaceId, brandId }: PanelProps) {
       </div>
 
       {lists[0] && lists[0].length > 1 && (
-        <div className="border-t border-line pt-2.5">
+        <div className="border-t border-line pt-2">
           <ListBody<Stroke>
             title={b.outlines}
             p={p}

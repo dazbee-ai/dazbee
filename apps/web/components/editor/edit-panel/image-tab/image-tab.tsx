@@ -1,22 +1,25 @@
 'use client'
 
-// The unified Image section for one or several photos: compact thumbnail + name/dimensions +
-// Replace button, Fit segmented control (with Crop and Tile scale), and a collapsible
-// "Filters & Adjust" drawer (with active-count badge when a filter or adjustment is applied), plus
-// extra fills when present.
+// The unified Image section for one or several photos: compact media preview row on bg-field
+// (thumbnail + name/dimensions + Replace), borderless Fit segmented bar, compact 2-col Crop /
+// Adjust action buttons with collapsible Filters & Adjust panel, plus extra fills when present.
+import { useState } from 'react'
+
 import { withImage } from '@dazbee/editor'
 import { type Paint } from '@dazbee/schema'
 
 import { FillsCard } from '@/components/editor/edit-panel/colour-panel.tsx'
-import { CollapsibleGroup, PanelPart } from '@/components/editor/edit-panel/fields.tsx'
+import { PanelPart } from '@/components/editor/edit-panel/fields.tsx'
 import type { SectionProps } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import { factsOf, imageFillOf, num, set, setImage, type Target } from '@/components/editor/edit-panel/target.ts'
 import { ImagePickerButton } from '@/components/editor/image-picker.tsx'
 import { ImageAdjustments } from '@/components/editor/paint/image-adjustments.tsx'
 import { assetThumbnail } from '@/components/editor/paint/paint-stack.tsx'
 import { SizeText } from '@/components/editor/size-text.tsx'
+import { PANEL_BUTTON } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { GreyedButton } from '@/components/ui/greyed.tsx'
+import { FrameCornersIcon, MagicWandIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -24,7 +27,7 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { FitTiles } from './fit-tiles.tsx'
 
 const REPLACE_BUTTON = cn(
-  'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-line bg-bg px-3 text-caption font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover active:bg-pressed',
+  'inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent bg-raised px-2 text-tiny font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:bg-hover active:scale-[0.97] active:bg-pressed',
   FOCUS_RING,
 )
 
@@ -60,6 +63,9 @@ export function ImageSection({ target, design, workspaceId, brandId, controls }:
   const height = Math.round(num(target.props[0], 'height') ?? 0)
   const fills = (target.props[0]?.fills ?? []) as Paint[]
   const adjustCount = photo ? activeAdjustCount(photo.paint) : 0
+  const [adjustOpen, setAdjustOpen] = useState(adjustCount > 0)
+  const canCrop = controls.includes('crop') && target.ids.length === 1
+  const canEdit = controls.includes('edit')
 
   const replace = why ? (
     <GreyedButton why={why} data-testid="image-replace" className={cn(REPLACE_BUTTON, 'opacity-40')}>
@@ -80,54 +86,90 @@ export function ImageSection({ target, design, workspaceId, brandId, controls }:
 
   return (
     <PanelPart id="image-section" title={p.image}>
-      <div className="flex flex-col gap-3" data-testid="photo-section">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-2" data-testid="photo-section">
+        <div className="flex items-center gap-2 rounded-md bg-field p-1.5">
           {thumb && (
             <img
               src={thumb}
               alt=""
               draggable={false}
-              className="size-12 shrink-0 rounded-lg border border-line bg-surface object-cover"
+              className="size-9 shrink-0 rounded border border-line/60 bg-bg object-cover"
             />
           )}
           <div className="min-w-0 flex-1">
-            <div className="truncate text-small font-medium text-text">{name}</div>
+            <div className="truncate text-caption font-medium text-text">{name}</div>
             {width > 0 && height > 0 && (
-              <SizeText size={{ width, height }} className="font-mono text-caption text-muted tabular-nums" />
+              <SizeText size={{ width, height }} className="font-mono text-micro text-muted tabular-nums" />
             )}
           </div>
           {controls.includes('replace') && replace}
         </div>
         {photo && (
           <ViewOnlyFieldset off={locked}>
-            <div className={cn('flex flex-col gap-3', locked && 'opacity-40')}>
+            <div className={cn('flex flex-col gap-2', locked && 'opacity-40')}>
               {controls.includes('fit') && (
                 <FitTiles
                   target={target}
                   workspaceId={workspaceId}
                   brandId={brandId}
                   photo={photo}
-                  onCrop={
-                    controls.includes('crop') && target.ids.length === 1 ? () => startCropping(target) : undefined
-                  }
+                  onCrop={canCrop ? () => startCropping(target) : undefined}
                 />
               )}
-              {controls.includes('edit') && (
-                <CollapsibleGroup
-                  testId="image-adjustments"
-                  defaultOpen
-                  label={t.editor.editPanel.filtersAdjust}
-                  activeCount={adjustCount}
-                >
-                  <ImageAdjustments
-                    picture={assetThumbnail(workspaceId, brandId, photo.paint.assetId)}
-                    editor={target.editor}
-                    p={p}
-                    paint={photo.paint}
-                    showOpacity={false}
-                    onChange={(to) => setImage(target, photo.index, to)}
-                  />
-                </CollapsibleGroup>
+              {(canCrop || canEdit) && (
+                <div className="flex flex-col gap-2" data-testid={canEdit ? 'image-adjustments' : undefined}>
+                  <div className={cn('grid gap-1.5', canCrop && canEdit ? 'grid-cols-2' : 'grid-cols-1')}>
+                    {canCrop && (
+                      <button
+                        type="button"
+                        data-testid="image-edit-crop"
+                        onClick={() => startCropping(target)}
+                        className={cn(PANEL_BUTTON, 'justify-center active:scale-[0.97]')}
+                      >
+                        <FrameCornersIcon size={13} aria-hidden className="shrink-0 text-muted" />
+                        <span>{t.editor.bar.crop}</span>
+                      </button>
+                    )}
+                    {canEdit && (
+                      <button
+                        type="button"
+                        aria-expanded={adjustOpen}
+                        aria-pressed={adjustOpen}
+                        data-testid="image-adjust-toggle"
+                        onClick={() => setAdjustOpen((was) => !was)}
+                        className={cn(
+                          PANEL_BUTTON,
+                          'justify-center active:scale-[0.97]',
+                          adjustOpen && 'bg-accent-soft text-accent-text hover:bg-accent-soft',
+                        )}
+                      >
+                        <MagicWandIcon
+                          size={13}
+                          aria-hidden
+                          className={cn('shrink-0', adjustOpen ? 'text-accent-text' : 'text-muted')}
+                        />
+                        <span>{p.adjustTitle}</span>
+                        {!adjustOpen && adjustCount > 0 && (
+                          <span className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-accent-soft px-1 font-mono text-micro font-medium text-accent-text tabular-nums">
+                            {adjustCount}
+                          </span>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                  {canEdit && adjustOpen && (
+                    <div className="flex flex-col gap-2.5 rounded-lg bg-field p-2.5">
+                      <ImageAdjustments
+                        picture={assetThumbnail(workspaceId, brandId, photo.paint.assetId)}
+                        editor={target.editor}
+                        p={p}
+                        paint={photo.paint}
+                        showOpacity={false}
+                        onChange={(to) => setImage(target, photo.index, to)}
+                      />
+                    </div>
+                  )}
+                </div>
               )}
               {fills.length > 1 && (
                 <FillsCard target={target} workspaceId={workspaceId} brandId={brandId} p={p} b={t.editor.bar} />

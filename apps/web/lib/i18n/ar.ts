@@ -883,7 +883,6 @@ export const ar: Messages = {
       switcher: 'إعدادات التحديد',
       switcherTabs: {
         design: 'تصميم',
-        layout: 'تخطيط',
         animate: 'حركة',
       },
       sections: {

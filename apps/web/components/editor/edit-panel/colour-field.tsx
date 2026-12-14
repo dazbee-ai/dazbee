@@ -7,8 +7,8 @@ import type { Editor } from '@dazbee/editor'
 import { alphaOf } from '@dazbee/schema'
 
 import { rememberColour } from '@/components/editor/paint/recent-swatches.tsx'
-import { FACE_SIZE, FIELD, SQUARE_SWATCH_TARGET } from '@/components/editor/styles.ts'
-import { TOUCH_GAP } from '@/components/ui/looks.ts'
+import { FACE_SIZE } from '@/components/editor/styles.ts'
+import { TOUCH_FIELD, TOUCH_GAP } from '@/components/ui/looks.ts'
 import { cn } from '@/lib/cn.ts'
 import { alphaChange, hexChange, hexOf, typedHexChange } from '@/lib/colour.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -64,28 +64,62 @@ export function ColorField({
   // it is not read from the field.
   const moved = useRef<string | null>(null)
   return (
-    // Its hex and opacity are fields, 44 px tall and 8 px apart on a touch screen.
+    // Single-pill composite row: [swatch + hex | opacity], with eyedropper outside.
     <div className={cn('flex min-w-0 flex-1 items-center gap-1', TOUCH_GAP)}>
-      {swatch && (
-        // The label is the box's target: on a touch screen a press round the box opens the picker too.
-        <label className={SQUARE_SWATCH_TARGET}>
-          <input
-            name="colour"
-            type="color"
-            aria-label={format(p.colourOf, { name })}
-            value={hex || '#000000'}
-            onChange={(event) => {
-              moved.current = event.target.value.toUpperCase()
-              onSet(hexChange(moved.current))
-            }}
-            onBlur={() => {
-              if (moved.current) rememberColour(brandId, moved.current)
-              moved.current = null
-            }}
-            className={cn(FACE_SIZE, 'size-7 cursor-pointer rounded-row border border-field-line bg-field p-0.5')}
-          />
-        </label>
-      )}
+      <div
+        className={cn(
+          'flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[0.375rem] border border-transparent bg-field px-2.5 transition-colors duration-[var(--chrome-fast)] hover:border-line-strong focus-within:border-accent',
+          TOUCH_FIELD,
+        )}
+      >
+        {swatch && (
+          <label className="grid shrink-0 cursor-pointer place-items-center">
+            <input
+              name="colour"
+              type="color"
+              aria-label={format(p.colourOf, { name })}
+              value={hex || '#000000'}
+              onChange={(event) => {
+                moved.current = event.target.value.toUpperCase()
+                onSet(hexChange(moved.current))
+              }}
+              onBlur={() => {
+                if (moved.current) rememberColour(brandId, moved.current)
+                moved.current = null
+              }}
+              className={cn(FACE_SIZE, 'size-4 cursor-pointer rounded-[3px] border border-line bg-transparent p-0')}
+            />
+          </label>
+        )}
+        {/* A hex reads left to right in every language, with its # first. */}
+        <input
+          name="colour-hex"
+          dir="ltr"
+          aria-label={format(p.hexOf, { name })}
+          value={draft ?? hex}
+          placeholder={value === 'mixed' ? p.mixed : ''}
+          spellCheck={false}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={(event) => typedNow.current !== null && commitHex(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commitHex(event.currentTarget.value)
+            event.stopPropagation()
+          }}
+          className="min-w-0 flex-1 bg-transparent font-sans text-caption tabular-nums text-text uppercase outline-none placeholder:text-subtle"
+        />
+        <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
+        <OpacityField
+          name={format(p.alpha, { name })}
+          value={opacity}
+          editor={editor}
+          testId="colour-opacity"
+          bare
+          onSet={(to) => opacity !== undefined && onSet(alphaChange(to))}
+          onEach={(change) =>
+            opacity !== undefined && onSet((now) => alphaChange(clamp(change(percents(now || '#000000')), 0, 1))(now))
+          }
+        />
+      </div>
       {/* A colour picked writes as its hex typed would, keeping the opacity. */}
       {swatch && editor && (
         <EyedropperButton
@@ -97,46 +131,21 @@ export function ColorField({
           }}
         />
       )}
-      {/* A hex reads left to right in every language, with its # first. */}
-      <input
-        name="colour-hex"
-        dir="ltr"
-        aria-label={format(p.hexOf, { name })}
-        value={draft ?? hex}
-        placeholder={value === 'mixed' ? p.mixed : ''}
-        spellCheck={false}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={(event) => typedNow.current !== null && commitHex(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') commitHex(event.currentTarget.value)
-          event.stopPropagation()
-        }}
-        className={cn(FIELD, 'uppercase')}
-      />
-      <OpacityField
-        name={format(p.alpha, { name })}
-        value={opacity}
-        editor={editor}
-        testId="colour-opacity"
-        onSet={(to) => opacity !== undefined && onSet(alphaChange(to))}
-        onEach={(change) =>
-          opacity !== undefined && onSet((now) => alphaChange(clamp(change(percents(now || '#000000')), 0, 1))(now))
-        }
-      />
     </div>
   )
 }
 
 /**
  * An opacity as a percentage, its digits then %: a colour's beside its hex, and a paint's in its
- * row of the fill list. `value` runs from 0 to 1. Its fill shows the value with no line at its end,
- * which in a field this narrow would cross the digits.
+ * row of the fill list. `value` runs from 0 to 1. With `bare`, renders flush inside a composite
+ * paint pill without its own box border or background.
  */
 export function OpacityField({
   name,
   value,
   editor,
   testId,
+  bare = false,
   onSet,
   onEach,
 }: {
@@ -144,12 +153,12 @@ export function OpacityField({
   value: number | 'mixed' | undefined
   editor?: Editor | undefined
   testId?: string
+  bare?: boolean
   onSet: (value: number) => void
   onEach: (change: (now: number) => number) => void
 }) {
-  // On a touch screen a little narrower, so a row's 44 px swatch target leaves its hex whole.
   return (
-    <div className="w-[4.5rem] shrink-0 [@media(hover:none)]:w-[4rem]">
+    <div className={bare ? 'w-[3.25rem] shrink-0' : 'w-[4rem] shrink-0 [@media(hover:none)]:w-[3.75rem]'}>
       <NumberField
         label=""
         name={name}
@@ -159,8 +168,15 @@ export function OpacityField({
         max={1}
         unit="%"
         line={false}
+        showFill={false}
         editor={editor}
         {...(testId ? { testId } : {})}
+        {...(bare
+          ? {
+              className:
+                'h-full rounded-none border-0 bg-transparent px-0 hover:border-transparent data-typing:border-transparent',
+            }
+          : {})}
         onSet={onSet}
         onEach={onEach}
       />

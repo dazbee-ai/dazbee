@@ -86,9 +86,9 @@ function SectionButtons({
 
   return (
     <div className={INSPECTOR_SECTION} data-testid="section-actions">
-      <div className="flex h-9 items-center justify-between gap-2 rounded-lg border border-line bg-bg px-3 text-small">
+      <div className="flex h-8 items-center justify-between gap-2 rounded-md bg-field px-2.5 text-caption">
         <span className="min-w-0 flex-1 truncate font-medium text-text">{title}</span>
-        <span className="shrink-0 font-mono text-caption text-muted tabular-nums">{framesLabel}</span>
+        <span className="shrink-0 font-mono text-micro text-muted tabular-nums">{framesLabel}</span>
       </div>
       {!viewOnly && (
         <div className="flex flex-col gap-0.5">
@@ -104,12 +104,12 @@ function SectionButtons({
                   data-action={action}
                   onClick={(e) => runSectionAction(editor, sectionId, action, e.currentTarget)}
                   className={cn(
-                    'flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-[0.5625rem] px-2.5 text-start text-small transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
+                    'flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-caption transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
                     FOCUS_RING,
                     danger ? 'text-danger' : 'text-text',
                   )}
                 >
-                  <Icon size={15} aria-hidden className={cn('shrink-0', !danger && 'text-muted')} />
+                  <Icon size={14} aria-hidden className={cn('shrink-0', !danger && 'text-muted')} />
                   <span className="min-w-0 flex-1 truncate">{s[action]}</span>
                   {key && <span className="shrink-0 font-mono text-micro text-muted">{key}</span>}
                 </button>

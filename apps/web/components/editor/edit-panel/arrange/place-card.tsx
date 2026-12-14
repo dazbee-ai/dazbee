@@ -18,7 +18,7 @@ import {
   type Target,
 } from '@/components/editor/edit-panel/target.ts'
 import { anyCurved } from '@/components/editor/edit-panel/text-tab/curves.ts'
-import { INSPECTOR_SECTION, KNOBS } from '@/components/editor/styles.ts'
+import { FIELD_LABEL, INSPECTOR_GRID, INSPECTOR_SECTION } from '@/components/editor/styles.ts'
 import { GreyedButton } from '@/components/ui/greyed.tsx'
 import { FlipHorizontalIcon, FlipVerticalIcon, type Icon, LinkIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
@@ -32,6 +32,9 @@ import { hasLimits, LIMIT_KEYS, limitChoices, type LimitEnd, limitPatch, limitsA
 import { PanelAction } from './panel-action.tsx'
 import { sizingChoices, SizingMenu } from './sizing-menu.tsx'
 
+/** Angle prefix glyph matching FigCraft's compact Rotation field. */
+const ANGLE = '∠'
+
 /** The two flips beside Rotate, each by its icon. */
 const FLIPS = [
   { action: 'flipHorizontal', icon: FlipHorizontalIcon },
@@ -41,9 +44,9 @@ const FLIPS = [
 /** A layer's props with its width and height as numbers, as a size typed into Arrange reads them. */
 const sizedAs = (now: Props) => ({ ...now, width: num(now, 'width'), height: num(now, 'height') })
 
-/** Compact inline Lock aspect ratio icon button beside W & H. */
+/** Compact FigCraft 26 px Lock aspect ratio icon button in Col 3 beside W & H. */
 const LOCK_BUTTON = cn(
-  'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-line bg-bg text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:text-text aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:text-accent-text',
+  'grid size-7 shrink-0 cursor-pointer place-items-center rounded-[0.375rem] text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:scale-[0.97] aria-pressed:bg-accent-soft aria-pressed:text-accent-text',
   FOCUS_RING,
 )
 
@@ -59,7 +62,6 @@ export function RotationField({ target, p, label, why }: { target: Target; p: P;
       max={Number.POSITIVE_INFINITY}
       line={false}
       showFill={false}
-      className="h-9 bg-bg"
       editor={target.editor}
       why={why}
       onSet={(v) => set(target, () => ({ rotation: tidy(((v % 360) + 360) % 360) }))}
@@ -107,43 +109,65 @@ export function PlaceCard({
     { key: 'y', label: p.y, name: p.yName },
   ] as const
   const allText = target.types.every((type) => type === 'text')
-  const boxMode = allText ? shared(target.props.map((pr) => (pr.boxMode as string | undefined) ?? 'autoHeight')) : null
-  const sizingBadge =
-    boxMode === 'autoWidth'
-      ? placing.sizingHugText
-      : boxMode === 'autoHeight'
-        ? placing.sizingHugHeight
-        : boxMode === 'fixed'
-          ? placing.sizingFixed
-          : null
 
   return (
-    <section aria-labelledby="position-part-title" className={INSPECTOR_SECTION} data-testid="layout-card">
-      <div className="flex items-center justify-between gap-2">
-        <PanelTitle id="position-part-title">{placing.position}</PanelTitle>
-        {sizingBadge && <span className="truncate text-micro text-muted">{sizingBadge}</span>}
-      </div>
-      <div className="flex flex-col gap-2">
-        <div className={KNOBS}>
-          {spots.map((f) => (
-            <NumberField
-              key={f.key}
-              label={f.label}
-              name={f.name}
-              value={shared(target.props.map((pr) => num(pr, f.key)))}
-              line={false}
-              showFill={false}
-              className="h-9 bg-bg"
-              editor={target.editor}
-              why={placedWhy}
-              onSet={(v) => set(target, () => ({ [f.key]: v }))}
-              onEach={(change) => set(target, (now) => ({ [f.key]: tidy(change(num(now, f.key))) }))}
-            />
-          ))}
+    <>
+      <section aria-labelledby="position-part-title" className="flex flex-col gap-3 border-b border-line ps-4 pe-3.5 pt-3 pb-4" data-testid="layout-card">
+        <div className="flex flex-col gap-1.5">
+          <span className={FIELD_LABEL}>{placing.position}</span>
+          <div className="grid grid-cols-2 items-center gap-2">
+            {spots.map((f) => (
+              <NumberField
+                key={f.key}
+                label={f.label}
+                name={f.name}
+                value={shared(target.props.map((pr) => num(pr, f.key)))}
+                line={false}
+                showFill={false}
+                editor={target.editor}
+                why={placedWhy}
+                onSet={(v) => set(target, () => ({ [f.key]: v }))}
+                onEach={(change) => set(target, (now) => ({ [f.key]: tidy(change(num(now, f.key))) }))}
+              />
+            ))}
+          </div>
         </div>
-        {sized && (
-          <div className="flex items-center gap-2">
-            <div className={cn(KNOBS, 'min-w-0 flex-1')}>
+        {(sized || flips) && (
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{placing.rotate}</span>
+            <div className="grid grid-cols-2 items-center gap-2">
+              {sized ? <RotationField target={target} p={p} label={ANGLE} why={why} /> : <span aria-hidden />}
+              {flips ? (
+                <div
+                  className="flex h-8 items-center rounded-[0.375rem] bg-field p-0.5 [&_button]:h-7"
+                  data-testid="flip-buttons"
+                >
+                  {FLIPS.map(({ action, icon }) => (
+                    <PanelAction
+                      key={action}
+                      target={target}
+                      action={action}
+                      name={t.editor.actions[action]}
+                      icon={icon}
+                      why={flipWhy}
+                      bar
+                    />
+                  ))}
+                </div>
+              ) : (
+                <span aria-hidden />
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {sized && (
+        <section aria-labelledby="dimensions-part-title" className={INSPECTOR_SECTION}>
+          <PanelTitle id="dimensions-part-title">{p.layout}</PanelTitle>
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t.editor.bar.frameSize}</span>
+            <div className={allText ? 'grid grid-cols-2 items-center gap-2' : INSPECTOR_GRID}>
               {sides.map((f) => {
                 const choices = sizingChoices(target, design, f.key)
                 const limits = limited ? limitChoices(target.props, f.key) : []
@@ -156,7 +180,6 @@ export function PlaceCard({
                     min={0}
                     line={false}
                     showFill={false}
-                    className="h-9 bg-bg"
                     editor={target.editor}
                     why={why}
                     menu={
@@ -178,73 +201,45 @@ export function PlaceCard({
                   />
                 )
               })}
-            </div>
-            {!allText &&
-              (flipWhy ? (
-                <GreyedButton
-                  why={flipWhy}
-                  aria-label={placing.lockRatio}
-                  aria-pressed={ratioOn}
-                  data-testid="lock-ratio"
-                  className={cn(LOCK_BUTTON, 'opacity-40')}
-                >
-                  <LinkIcon size={14} aria-hidden />
-                </GreyedButton>
-              ) : (
-                <Tooltip label={placing.lockRatio}>
-                  <button
-                    type="button"
+              {!allText &&
+                (flipWhy ? (
+                  <GreyedButton
+                    why={flipWhy}
                     aria-label={placing.lockRatio}
                     aria-pressed={ratioOn}
                     data-testid="lock-ratio"
-                    onClick={() => set(target, () => ({ lockRatio: ratioOn === true ? undefined : true }))}
-                    className={LOCK_BUTTON}
+                    className={cn(LOCK_BUTTON, 'opacity-40')}
                   >
-                    <LinkIcon size={14} aria-hidden />
-                  </button>
-                </Tooltip>
-              ))}
-          </div>
-        )}
-        {limitedSides.length > 0 && (
-          <div className={KNOBS}>
-            {limitedSides.flatMap(({ key }) =>
-              (['min', 'max'] as const).map((end) => (
-                <LimitField key={`${key}-${end}`} target={target} p={p} axis={key} end={end} why={limitWhy} />
-              )),
-            )}
-          </div>
-        )}
-        {(sized || flips) && (
-          <div className="flex items-center gap-2">
-            {sized && (
-              <div className="min-w-0 flex-1">
-                <RotationField target={target} p={p} label={placing.rotate} why={why} />
-              </div>
-            )}
-            {flips && (
-              <div
-                className="flex h-9 shrink-0 items-center gap-0.5 rounded-lg bg-surface p-0.5"
-                data-testid="flip-buttons"
-              >
-                {FLIPS.map(({ action, icon }) => (
-                  <div key={action} className="w-9">
-                    <PanelAction
-                      target={target}
-                      action={action}
-                      name={t.editor.actions[action]}
-                      icon={icon}
-                      why={flipWhy}
-                      bar
-                    />
-                  </div>
+                    <LinkIcon size={13} aria-hidden />
+                  </GreyedButton>
+                ) : (
+                  <Tooltip label={placing.lockRatio}>
+                    <button
+                      type="button"
+                      aria-label={placing.lockRatio}
+                      aria-pressed={ratioOn}
+                      data-testid="lock-ratio"
+                      onClick={() => set(target, () => ({ lockRatio: ratioOn === true ? undefined : true }))}
+                      className={LOCK_BUTTON}
+                    >
+                      <LinkIcon size={13} aria-hidden />
+                    </button>
+                  </Tooltip>
                 ))}
-              </div>
-            )}
+            </div>
           </div>
-        )}
-      </div>
-    </section>
+          {limitedSides.length > 0 && (
+            <div className="grid grid-cols-2 items-center gap-2">
+              {limitedSides.flatMap(({ key }) =>
+                (['min', 'max'] as const).map((end) => (
+                  <LimitField key={`${key}-${end}`} target={target} p={p} axis={key} end={end} why={limitWhy} />
+                )),
+              )}
+            </div>
+          )}
+        </section>
+      )}
+    </>
   )
 }
 
@@ -275,7 +270,6 @@ function LimitField({
       min={0}
       line={false}
       showFill={false}
-      className="h-9 bg-bg"
       editor={target.editor}
       why={why}
       onSet={(v) => set(target, (now) => limitPatch(now, axis, end, v))}

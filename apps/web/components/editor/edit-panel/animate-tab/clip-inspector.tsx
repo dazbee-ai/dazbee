@@ -19,7 +19,7 @@ import {
 import { Choice, CollapsibleGroup, Segments, SwitchRow } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
-import { ICON_BUTTON } from '@/components/editor/styles.ts'
+import { FIELD_LABEL, ICON_BUTTON, INSPECTOR_SECTION } from '@/components/editor/styles.ts'
 import { CaretLeftIcon, EyeIcon, EyeSlashIcon, PlayIcon, TrashIcon } from '@/components/ui/icons.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
@@ -136,15 +136,15 @@ export function ClipInspector({
   const exitOptions = EXIT_STYLES.map((s) => s.id)
 
   return (
-    <div className="flex flex-col gap-3.5" data-testid="animate-clip-inspector">
-      {/* Single clean breadcrumb header */}
-      <div className="flex items-center gap-1.5 border-b border-line pb-2.5">
+    <div className="flex flex-col" data-testid="animate-clip-inspector">
+      {/* Full-bleed breadcrumb header matching inspector top rhythm */}
+      <div className="flex h-11 items-center gap-1.5 border-b border-line ps-3 pe-3.5">
         <Tooltip label={t.backToList}>
           <button
             type="button"
             aria-label={t.backToList}
             onClick={onBack}
-            className={cn(ICON_BUTTON, '-ms-1 active:scale-95')}
+            className={cn(ICON_BUTTON, 'active:scale-95')}
           >
             <CaretLeftIcon size={14} aria-hidden className="rtl:-scale-x-100" />
           </button>
@@ -192,11 +192,11 @@ export function ClipInspector({
         </Tooltip>
       </div>
 
-      {/* Style swap selector for preset clips (keeps timing & ease intact) */}
-      {clip.kind !== 'transform' && (
-        <div className="flex items-center gap-3">
-          <span className="w-[4.25rem] shrink-0 truncate text-caption text-muted">{t.style}</span>
-          <div className="min-w-0 flex-1">
+      {/* Style & direction (or transform properties) */}
+      <div className={INSPECTOR_SECTION}>
+        {clip.kind !== 'transform' && (
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t.style}</span>
             {clip.kind === 'enter' && (
               <Choice
                 name={t.style}
@@ -228,130 +228,136 @@ export function ClipInspector({
               />
             )}
           </div>
-        </div>
-      )}
+        )}
 
-      {clip.kind !== 'transform' && meta?.supportsDirection && (
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-caption font-medium text-muted">{t.direction}</span>
-            <span className="truncate text-micro text-subtle">{t.directions[direction]}</span>
+        {clip.kind !== 'transform' && meta?.supportsDirection && (
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className={FIELD_LABEL}>{t.direction}</span>
+              <span className="truncate text-caption font-medium text-text">{t.directions[direction]}</span>
+            </div>
+            <DirectionCompass value={direction} onChange={(nextDir) => onChange({ ...clip, direction: nextDir })} />
           </div>
-          <DirectionCompass value={direction} onChange={(nextDir) => onChange({ ...clip, direction: nextDir })} />
-        </div>
-      )}
+        )}
 
-      {clip.kind === 'transform' && (
-        <div className="flex flex-col gap-2.5">
-          <div className="grid grid-cols-2 gap-2">
-            <NumberField
-              label={t.moveX}
-              name="transform-dx"
-              value={clip.dx}
-              step={1}
-              showFill={false}
-              editor={editor}
-              onSet={(dx) => onChange({ ...clip, dx: tidy(dx) })}
-              onEach={(fn) => onChange({ ...clip, dx: tidy(fn(clip.dx)) })}
-            />
-            <NumberField
-              label={t.moveY}
-              name="transform-dy"
-              value={clip.dy}
-              step={1}
-              showFill={false}
-              editor={editor}
-              onSet={(dy) => onChange({ ...clip, dy: tidy(dy) })}
-              onEach={(fn) => onChange({ ...clip, dy: tidy(fn(clip.dy)) })}
-            />
-            <NumberField
-              label={t.scale}
-              name="transform-scale"
-              value={clip.scaleX}
+        {clip.kind === 'transform' && (
+          <div className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-2">
+              <NumberField
+                label={t.moveX}
+                name="transform-dx"
+                value={clip.dx}
+                step={1}
+                showFill={false}
+                editor={editor}
+                onSet={(dx) => onChange({ ...clip, dx: tidy(dx) })}
+                onEach={(fn) => onChange({ ...clip, dx: tidy(fn(clip.dx)) })}
+              />
+              <NumberField
+                label={t.moveY}
+                name="transform-dy"
+                value={clip.dy}
+                step={1}
+                showFill={false}
+                editor={editor}
+                onSet={(dy) => onChange({ ...clip, dy: tidy(dy) })}
+                onEach={(fn) => onChange({ ...clip, dy: tidy(fn(clip.dy)) })}
+              />
+              <NumberField
+                label={t.scale}
+                name="transform-scale"
+                value={clip.scaleX}
+                min={0}
+                max={5}
+                step={5}
+                scale={100}
+                unit="%"
+                showFill={false}
+                editor={editor}
+                onSet={(s) => onChange({ ...clip, scaleX: tidy(s), scaleY: tidy(s) })}
+                onEach={(fn) => {
+                  const s = tidy(clamp(fn(clip.scaleX), 0, 5))
+                  onChange({ ...clip, scaleX: s, scaleY: s })
+                }}
+              />
+              <NumberField
+                label={t.rotate}
+                name="transform-rotate"
+                value={clip.rotation}
+                step={1}
+                unit="°"
+                showFill={false}
+                editor={editor}
+                onSet={(rotation) => onChange({ ...clip, rotation: tidy(rotation) })}
+                onEach={(fn) => onChange({ ...clip, rotation: tidy(fn(clip.rotation)) })}
+              />
+            </div>
+            <SliderField
+              label={t.opacity}
+              name="transform-opacity"
+              value={clip.opacity}
               min={0}
-              max={5}
-              step={5}
+              max={1}
+              step={1}
               scale={100}
               unit="%"
-              showFill={false}
               editor={editor}
-              onSet={(s) => onChange({ ...clip, scaleX: tidy(s), scaleY: tidy(s) })}
-              onEach={(fn) => {
-                const s = tidy(clamp(fn(clip.scaleX), 0, 5))
-                onChange({ ...clip, scaleX: s, scaleY: s })
-              }}
+              onSet={(opacity) => onChange({ ...clip, opacity: tidy(opacity) })}
+              onEach={(fn) => onChange({ ...clip, opacity: tidy(clamp(fn(clip.opacity), 0, 1)) })}
             />
-            <NumberField
-              label={t.rotate}
-              name="transform-rotate"
-              value={clip.rotation}
+            <SliderField
+              label={t.blur}
+              name="transform-blur"
+              value={clip.blur}
+              min={0}
+              max={60}
               step={1}
-              unit="°"
-              showFill={false}
+              unit="px"
               editor={editor}
-              onSet={(rotation) => onChange({ ...clip, rotation: tidy(rotation) })}
-              onEach={(fn) => onChange({ ...clip, rotation: tidy(fn(clip.rotation)) })}
+              onSet={(blur) => onChange({ ...clip, blur: tidy(blur) })}
+              onEach={(fn) => onChange({ ...clip, blur: tidy(clamp(fn(clip.blur), 0, 60)) })}
             />
           </div>
-          <SliderField
-            label={t.opacity}
-            name="transform-opacity"
-            value={clip.opacity}
-            min={0}
-            max={1}
-            step={1}
-            scale={100}
-            unit="%"
-            editor={editor}
-            onSet={(opacity) => onChange({ ...clip, opacity: tidy(opacity) })}
-            onEach={(fn) => onChange({ ...clip, opacity: tidy(clamp(fn(clip.opacity), 0, 1)) })}
-          />
-          <SliderField
-            label={t.blur}
-            name="transform-blur"
-            value={clip.blur}
-            min={0}
-            max={60}
-            step={1}
-            unit="px"
-            editor={editor}
-            onSet={(blur) => onChange({ ...clip, blur: tidy(blur) })}
-            onEach={(fn) => onChange({ ...clip, blur: tidy(clamp(fn(clip.blur), 0, 60)) })}
-          />
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Essential timing & easing */}
-      <div className="flex flex-col gap-2.5 border-t border-line pt-3">
+      <div className={INSPECTOR_SECTION}>
         <div className="grid grid-cols-2 gap-2">
-          <NumberField
-            label={t.start}
-            name="clip-start"
-            value={clip.start}
-            min={0}
-            max={MAX_TIMELINE_DURATION}
-            step={0.05}
-            unit={t.seconds}
-            showFill={false}
-            editor={editor}
-            onSet={(start) => onChange({ ...clip, start: tidy(clamp(start, 0, MAX_TIMELINE_DURATION)) })}
-            onEach={(fn) => onChange({ ...clip, start: tidy(clamp(fn(clip.start), 0, MAX_TIMELINE_DURATION)) })}
-          />
-          <NumberField
-            label={t.length}
-            name="clip-duration"
-            value={clip.duration}
-            min={0.05}
-            max={MAX_TIMELINE_DURATION}
-            step={0.05}
-            unit={t.seconds}
-            showFill={false}
-            editor={editor}
-            onSet={(duration) => onChange({ ...clip, duration: tidy(clamp(duration, 0.05, MAX_TIMELINE_DURATION)) })}
-            onEach={(fn) =>
-              onChange({ ...clip, duration: tidy(clamp(fn(clip.duration), 0.05, MAX_TIMELINE_DURATION)) })
-            }
-          />
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t.start}</span>
+            <NumberField
+              label=""
+              name="clip-start"
+              value={clip.start}
+              min={0}
+              max={MAX_TIMELINE_DURATION}
+              step={0.05}
+              unit={t.seconds}
+              showFill={false}
+              editor={editor}
+              onSet={(start) => onChange({ ...clip, start: tidy(clamp(start, 0, MAX_TIMELINE_DURATION)) })}
+              onEach={(fn) => onChange({ ...clip, start: tidy(clamp(fn(clip.start), 0, MAX_TIMELINE_DURATION)) })}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t.length}</span>
+            <NumberField
+              label=""
+              name="clip-duration"
+              value={clip.duration}
+              min={0.05}
+              max={MAX_TIMELINE_DURATION}
+              step={0.05}
+              unit={t.seconds}
+              showFill={false}
+              editor={editor}
+              onSet={(duration) => onChange({ ...clip, duration: tidy(clamp(duration, 0.05, MAX_TIMELINE_DURATION)) })}
+              onEach={(fn) =>
+                onChange({ ...clip, duration: tidy(clamp(fn(clip.duration), 0.05, MAX_TIMELINE_DURATION)) })
+              }
+            />
+          </div>
         </div>
         <EasePicker
           value={clip.ease}
@@ -362,21 +368,23 @@ export function ClipInspector({
       </div>
 
       {isText && clip.kind !== 'transform' && meta?.supportsTextSplit && (
-        <div className="flex flex-col gap-2.5 border-t border-line pt-3">
-          <span className="text-caption font-medium text-muted">{t.text}</span>
-          <Segments
-            name={t.text}
-            value={clip.split ?? 'none'}
-            options={TEXT_SPLITS}
-            labels={t.textSplits}
-            onSet={(split) =>
-              onChange({
-                ...clip,
-                split: split === 'none' ? undefined : split,
-                stagger: split === 'none' ? undefined : (clip.stagger ?? { each: 0.04, from: 'start', seed: 1 }),
-              })
-            }
-          />
+        <div className={INSPECTOR_SECTION}>
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t.text}</span>
+            <Segments
+              name={t.text}
+              value={clip.split ?? 'none'}
+              options={TEXT_SPLITS}
+              labels={t.textSplits}
+              onSet={(split) =>
+                onChange({
+                  ...clip,
+                  split: split === 'none' ? undefined : split,
+                  stagger: split === 'none' ? undefined : (clip.stagger ?? { each: 0.04, from: 'start', seed: 1 }),
+                })
+              }
+            />
+          </div>
           {clip.split && clip.split !== 'none' && (
             <div className="grid grid-cols-2 gap-2">
               <NumberField
@@ -423,11 +431,11 @@ export function ClipInspector({
       )}
 
       {/* Progressive disclosure for secondary knobs: Distance, Intensity, Keep end state, Anchor point */}
-      <div className="border-t border-line pt-2">
+      <div className={INSPECTOR_SECTION}>
         <CollapsibleGroup label={t.fineTune} activeCount={fineTuneCount}>
           <div className="flex flex-col gap-3">
             {clip.kind !== 'transform' && meta?.supportsDistance && (
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-1">
                 <SliderField
                   label={t.distance}
                   name="clip-distance"
@@ -468,7 +476,7 @@ export function ClipInspector({
               />
             )}
             <div className="flex flex-col gap-1.5">
-              <span className="text-caption font-medium text-muted">{t.anchor}</span>
+              <span className={FIELD_LABEL}>{t.anchor}</span>
               <AnchorGrid origin={origin} onChange={onOriginChange} />
             </div>
           </div>

@@ -1,16 +1,17 @@
 'use client'
 
-// The Typography hero section at the top of the Design tab: Font family, Size + B/I/U/S,
-// Alignment + Vertical align, Line + Track, and List + Case immediately accessible with generous
-// breathing room; Curve, Bounce, Box mode, Direction, and compact OpenType controls cleanly tucked
-// inside one collapsible drawer.
+// The Typography hero section: Font family selector row, 2-col Weight + Size, 2-col Line-height +
+// Letter-spacing, compact Align + B/I/U/S toggle bar on bg-field, Vertical align + List + Case,
+// and Curve/Bounce/Box/Direction/OpenType tucked cleanly inside one collapsible drawer.
+import { useFontCatalog, weightName, weightsOf } from '@/components/brand-kit/font-catalog.ts'
 import { CollapsibleGroup, PanelPart } from '@/components/editor/edit-panel/fields.tsx'
 import type { SectionProps } from '@/components/editor/edit-panel/tabs/tabs.ts'
-import { factsOf, shared, type Style, type Target } from '@/components/editor/edit-panel/target.ts'
+import { factsOf, shared, type Style, type Target, textStyle } from '@/components/editor/edit-panel/target.ts'
 import { FONT_CHOOSER, setOpen } from '@/components/editor/edit-store.ts'
-import { PANEL_BUTTON } from '@/components/editor/styles.ts'
+import { FIELD_LABEL, PANEL_BUTTON, SELECT } from '@/components/editor/styles.ts'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { CaretRightIcon } from '@/components/ui/icons.tsx'
+import { Select } from '@/components/ui/select.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -18,10 +19,12 @@ import { format } from '@/lib/i18n/index.ts'
 import { BounceRows, CurveRows, LetterTurnField } from './curve-bounce.tsx'
 import { anyCurved } from './curves.ts'
 import { TypeFeaturesRow } from './features.tsx'
-import { DirectionRow, ListAndCaseRow, TextAlignRow } from './paragraph.tsx'
+import { DirectionRow, HorizontalAlignBar, ListBar, TextCaseRow, VerticalAlignBar } from './paragraph.tsx'
 import { SizeStepper } from './size-stepper.tsx'
 import { PrimarySpacingRow, SpacingAdvancedRows } from './spacing.tsx'
 import { TextStyles } from './text-styles.tsx'
+
+const STANDARD_WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900] as const
 
 /** The text styles of the selection's texts: the selected run's while one is being edited. */
 const stylesOfTexts = (target: Target) =>
@@ -48,45 +51,57 @@ function advancedTextCount(target: Target): number {
  * The Typography section: font-only for mixed selections containing text, or full everyday
  * typography + clean progressive disclosure for text selections.
  */
-export function TypographySection({ controls, target, design }: SectionProps) {
+export function TypographySection({ controls, target, design, workspaceId, brandId }: SectionProps) {
   const t = useMessages()
   const locked = factsOf(target, design).locked.length > 0
   const fontOnly = controls.length === 1 && controls[0] === 'font'
   const title = fontOnly ? t.editor.editPanel.sections.font : t.editor.editPanel.sections.typography
   const advancedCount = fontOnly ? 0 : advancedTextCount(target)
+  const hasAlign = controls.includes('align')
+  const hasTextStyle = controls.includes('text-style')
+  const hasList = controls.includes('list')
 
   return (
     <PanelPart id="typography-section" title={title}>
       <ViewOnlyFieldset off={locked}>
-        <div className={cn('flex flex-col gap-2.5', locked && 'opacity-40')}>
+        <div className={cn('flex flex-col gap-2', locked && 'opacity-40')}>
           <FontField target={target} />
           {!fontOnly && (
             <>
-              {(controls.includes('size') || controls.includes('text-style')) && (
-                <div className="flex items-center gap-2">
-                  {controls.includes('size') && <SizeStepper target={target} />}
-                  {controls.includes('text-style') && <TextStyles target={target} />}
+              {controls.includes('size') && (
+                <div className="grid grid-cols-2 gap-2">
+                  <WeightField target={target} workspaceId={workspaceId} brandId={brandId} />
+                  <SizeStepper target={target} />
                 </div>
               )}
-              {controls.includes('align') && <TextAlignRow target={target} />}
               {controls.includes('spacing') && <PrimarySpacingRow target={target} />}
-              {(controls.includes('list') || controls.includes('case')) && <ListAndCaseRow target={target} />}
+              {(hasAlign || hasTextStyle) && (
+                <div className={cn('grid gap-2', hasAlign && hasTextStyle ? 'grid-cols-2' : 'grid-cols-1')}>
+                  {hasAlign && <HorizontalAlignBar target={target} />}
+                  {hasTextStyle && <TextStyles target={target} />}
+                </div>
+              )}
+              {(hasAlign || hasList) && (
+                <div className={cn('grid gap-2', hasAlign && hasList ? 'grid-cols-2' : 'grid-cols-1')}>
+                  {hasAlign && <VerticalAlignBar target={target} />}
+                  {hasList && <ListBar target={target} />}
+                </div>
+              )}
+              {controls.includes('case') && <TextCaseRow target={target} />}
               <CollapsibleGroup testId="more-text" label={t.editor.editPanel.textOptions} activeCount={advancedCount}>
                 <div className="flex flex-col gap-3">
                   {controls.includes('spacing') && <SpacingAdvancedRows target={target} />}
                   <DirectionRow target={target} />
                   {controls.includes('curve') && (
                     <div className="flex flex-col gap-2.5 border-t border-line pt-3">
-                      <span className="text-micro font-medium text-muted">
-                        {t.editor.editPanel.sections.curveBounce}
-                      </span>
+                      <span className={FIELD_LABEL}>{t.editor.editPanel.sections.curveBounce}</span>
                       <CurveRows target={target} />
                       <BounceRows target={target} />
                       <LetterTurnField target={target} />
                     </div>
                   )}
                   {controls.includes('features') && (
-                    <div className="flex flex-col gap-2 border-t border-line pt-3">
+                    <div className="flex flex-col gap-2.5 border-t border-line pt-3">
                       <TypeFeaturesRow target={target} />
                     </div>
                   )}
@@ -97,6 +112,41 @@ export function TypographySection({ controls, target, design }: SectionProps) {
         </div>
       </ViewOnlyFieldset>
     </PanelPart>
+  )
+}
+
+/** Font weight selector paired beside Size on the 2-column Typography row. */
+function WeightField({ target, workspaceId, brandId }: { target: Target; workspaceId: string; brandId: string }) {
+  const t = useMessages()
+  const { catalog } = useFontCatalog(workspaceId, brandId)
+  const { style, setStyle } = textStyle(target)
+  const family = shared(stylesOfTexts(target).map((s) => s.fontFamily))
+  const weight = style('fontWeight') as number | 'mixed' | undefined
+  const known = typeof family === 'string' && family !== 'mixed' ? catalog.find((f) => f.family === family) : undefined
+  const familyWeights = weightsOf(known)
+  const baseWeights = familyWeights.length > 0 ? familyWeights : STANDARD_WEIGHTS
+  const weightChoices =
+    typeof weight === 'number' ? [...new Set([...baseWeights, weight])].sort((a, b) => a - b) : [...baseWeights]
+  const labelName = typeof family === 'string' && family !== 'mixed' ? family : t.editor.editPanel.sections.font
+
+  return (
+    <Select
+      name="font-weight"
+      label={format(t.editor.brandKit.textStyleWeight, { name: labelName })}
+      testId="font-weight"
+      value={typeof weight === 'number' ? String(weight) : ''}
+      placeholder={t.editor.props.mixed}
+      options={weightChoices.map((w) => ({
+        value: String(w),
+        label: weightName(t.editor.fonts.weights, w),
+      }))}
+      onChange={(next) => {
+        const w = Number(next)
+        if (typeof family === 'string' && family !== 'mixed') void target.editor.setFont(family, w)
+        else setStyle('fontWeight', w)
+      }}
+      className={SELECT}
+    />
   )
 }
 

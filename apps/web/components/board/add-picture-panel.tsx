@@ -42,7 +42,7 @@ export function AddPicturePanel({
       onKeyDown={(event) => {
         if (event.key === 'Escape') onClose()
       }}
-      className="pop-in pointer-events-auto absolute inset-s-16 top-16 bottom-4 z-30 flex w-84 max-w-[calc(100%-5rem)] flex-col overflow-hidden rounded-2xl border border-line-strong bg-bg px-3.5 pt-2.5 pb-2 text-text md:inset-s-20"
+      className="pop-in pointer-events-auto absolute inset-s-16 top-16 bottom-4 z-30 flex w-84 max-w-[calc(100%-5rem)] flex-col overflow-hidden rounded-[0.75rem] border border-line! bg-side! px-3.5 pt-2.5 pb-2 text-text shadow-panel! md:inset-s-20"
     >
       <AssetBrowser
         mode="panel"

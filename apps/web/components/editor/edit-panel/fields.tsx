@@ -86,6 +86,8 @@ export function PanelPart({
   title,
   note,
   action,
+  muted,
+  onHeaderClick,
   className,
   children,
 }: {
@@ -93,6 +95,10 @@ export function PanelPart({
   title: string
   note?: string | null | undefined
   action?: ReactNode
+  /** Dims the section heading when the section is empty and collapsed (FigCraft empty-section style). */
+  muted?: boolean
+  /** Optional click handler on the heading itself when collapsed/empty so clicking the title adds an item. */
+  onHeaderClick?: (() => void) | undefined
   /** Laid over the part's own look. */
   className?: string
   children?: ReactNode
@@ -100,17 +106,37 @@ export function PanelPart({
   const nested = useContext(UnderTitle)
   const inInspector = useContext(InInspector)
   const shell = inInspector && !nested ? INSPECTOR_SECTION : PANEL_PART
+  const collapsed = muted && !children
   return (
-    <section aria-labelledby={`${id}-title`} className={cn(shell, className)} data-testid={id}>
+    <section
+      aria-labelledby={`${id}-title`}
+      className={cn(shell, collapsed && inInspector && !nested && 'py-3', className)}
+      data-testid={id}
+    >
       {/* As tall as its heading, or as its action where that is taller. */}
       <div className="flex min-h-6 items-center gap-2">
-        <PanelTitle id={`${id}-title`} className="min-w-0 flex-1 truncate">
-          {title}
-        </PanelTitle>
+        {onHeaderClick ? (
+          <button
+            type="button"
+            onClick={onHeaderClick}
+            className={cn(
+              'min-w-0 flex-1 cursor-pointer truncate rounded-sm text-start transition-colors hover:text-text',
+              FOCUS_RING,
+            )}
+          >
+            <PanelTitle id={`${id}-title`} className={cn('truncate', muted && 'font-medium text-muted')}>
+              {title}
+            </PanelTitle>
+          </button>
+        ) : (
+          <PanelTitle id={`${id}-title`} className={cn('min-w-0 flex-1 truncate', muted && 'font-medium text-muted')}>
+            {title}
+          </PanelTitle>
+        )}
         {note && <span className="min-w-0 max-w-[60%] truncate text-caption font-medium text-muted">{note}</span>}
         {action}
       </div>
-      <UnderTitle.Provider value>{children}</UnderTitle.Provider>
+      {children && <UnderTitle.Provider value>{children}</UnderTitle.Provider>}
     </section>
   )
 }
@@ -163,7 +189,7 @@ export function CollapsibleGroup({
         </span>
       </button>
       {open && (
-        <div className="flex flex-col gap-3 rounded-xl bg-surface p-3">
+        <div className="flex flex-col gap-3 pt-1">
           <UnderTitle.Provider value>{children}</UnderTitle.Provider>
         </div>
       )}
@@ -255,7 +281,14 @@ export function Segments<T extends string>({
   offChoices?: readonly T[] | undefined
   onSet: (to: T) => void
 }) {
-  const look = cn(SEGMENT, icons && 'flex h-auto flex-col items-center gap-1 py-2')
+  const inInspector = useContext(InInspector)
+  const look = inInspector
+    ? cn(
+        'h-full min-w-0 cursor-pointer truncate rounded-[0.3125rem] px-2 text-caption font-medium text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text aria-checked:bg-raised aria-checked:text-text aria-checked:shadow-[0_1px_2px_rgb(0_0_0/0.14)]',
+        FOCUS_RING,
+        icons && 'flex h-auto flex-col items-center gap-1 py-2',
+      )
+    : cn(SEGMENT, icons && 'flex h-auto flex-col items-center gap-1 py-2')
   const face = (option: T) =>
     icons ? (
       <>
@@ -273,7 +306,11 @@ export function Segments<T extends string>({
       options={options}
       value={value}
       onPick={onSet}
-      className={SEGMENTS}
+      className={
+        inInspector
+          ? cn('grid min-w-0 auto-cols-fr grid-flow-col gap-0.5 rounded-md bg-field p-0.5', !icons && 'h-8')
+          : SEGMENTS
+      }
     >
       {options.map((option) => (
         <Radio

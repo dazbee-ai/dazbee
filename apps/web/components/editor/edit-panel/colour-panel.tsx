@@ -25,16 +25,20 @@ import { isGradient, PaintEditor, PaintRow, PaintSwatch } from '@/components/edi
 import { rememberColour } from '@/components/editor/paint/recent-swatches.tsx'
 import { usePopoverFocus } from '@/components/editor/popover-focus.tsx'
 import { ListBody } from '@/components/editor/reorder-list.tsx'
+import { ICON_BUTTON } from '@/components/editor/styles.ts'
 import { useViewOnly, ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
-import { XIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING, POPOVER } from '@/components/ui/looks.ts'
+import { EyeIcon, EyeSlashIcon, MinusIcon } from '@/components/ui/icons.tsx'
+import { FOCUS_RING, POPOVER, TOUCH_FIELD, TOUCH_GAP } from '@/components/ui/looks.ts'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
-import { hexOf } from '@/lib/colour.ts'
+import { alphaChange, hexOf, parseHex, typedHexChange } from '@/lib/colour.ts'
+import { tidy } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Messages } from '@/lib/i18n/index.ts'
 
+import { OpacityField } from './colour-field.tsx'
 import { EyedropperButton } from './eyedropper.tsx'
+import { clamp, useDraft } from './number-field.tsx'
 import { kindOf, type P, type PanelProps, set, shared, type Target } from './target.ts'
 import { colourTexts, firstTextPaint, pickTextPaint, shownTextPaint } from './text-paint.ts'
 
@@ -42,6 +46,11 @@ export const NEW_FILL: Paint = { type: 'solid', color: '#D9D9D9FF' }
 
 /** A fill + adds over others: a see-through wash, so what was there still shows through it. */
 export const FILL_ON_TOP: Paint = { type: 'solid', color: '#00000033' }
+
+const editableFillIndex = (fills: readonly Paint[]) => {
+  const shown = showingFillIndex(fills)
+  return shown >= 0 ? shown : fills.length - 1
+}
 
 /** The Colour / Fill section: text's colour for text, else the active fill of shapes and boxes. */
 export function ColourPanel({ target, workspaceId, brandId }: PanelProps) {
@@ -69,7 +78,7 @@ export function FillsCard({
   b: Messages['editor']['bar']
 }) {
   return (
-    <div className="flex flex-col gap-2 border-t border-line pt-2.5" data-testid="fill-card">
+    <div className="flex flex-col gap-1.5 border-t border-line pt-2" data-testid="fill-card">
       <ListBody<Paint>
         title={b.colourPanel.fills}
         p={p}
@@ -97,9 +106,9 @@ export function FillsCard({
 }
 
 /**
- * The paint summary field row opening the floating colour picker beside the edit panel (which
- * already provides Brand Kit swatches, Design colours, and Recent colours), paired with the
- * eyedropper button. Shared by the picked frame's Background section.
+ * FigCraft single-pill composite paint row (`[swatch + hex | opacity]`) opening the floating
+ * Solid / Gradient / Image picker beside the edit panel, with quiet trailing visibility, remove,
+ * and eyedropper icon buttons outside the pill. Shared by the picked frame's Background section.
  */
 export function ColourChoices({
   editor,
@@ -110,9 +119,13 @@ export function ColourChoices({
   current,
   activePaint,
   emptyLabel,
+  hidden = false,
+  onToggleVisible,
+  visibleLabel,
   onClear,
   clearLabel,
   paint,
+  onPaintSet,
   picker,
 }: {
   editor: Editor
@@ -123,13 +136,18 @@ export function ColourChoices({
   current: string | 'mixed' | undefined
   activePaint?: Paint | null | undefined
   emptyLabel?: string
+  hidden?: boolean
+  onToggleVisible?: (() => void) | undefined
+  visibleLabel?: string
   onClear?: (() => void) | undefined
   clearLabel?: string
   paint: (hex: string) => void
+  onPaintSet?: ((to: (now: Paint) => Paint) => void) | undefined
   onBrand?: (token: string, hex: string) => void
   picker: ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const [draft, setDraft, typedNow] = useDraft()
   const beside = useBesidePanel()
   const focus = usePopoverFocus()
   const viewOnly = useViewOnly()
@@ -143,6 +161,7 @@ export function ColourChoices({
     : (activePaint ??
       (current && current !== 'mixed' ? { type: 'solid', color: current } : { type: 'solid', color: '#1B1E1CFF' }))
   const solidHex = shownPaint?.type === 'solid' ? hexOf(shownPaint.color).toUpperCase() : null
+  const plainHex = solidHex?.replace(/^#/, '') ?? ''
   const matchedKit = solidHex ? kitColors.find((c) => hexOf(c.value).toUpperCase() === solidHex) : undefined
 
   const label =
@@ -153,7 +172,7 @@ export function ColourChoices({
         : shownPaint.type === 'solid'
           ? matchedKit
             ? kitEntryName(roles, 'color', matchedKit)
-            : (solidHex?.replace(/^#/, '') ?? '')
+            : plainHex
           : isGradient(shownPaint)
             ? format(b.colourPanel.stopsSummary, {
                 kind: p.paintShort[shownPaint.type],
@@ -161,15 +180,49 @@ export function ColourChoices({
               })
             : p.paintShort[shownPaint.type]
 
-  const opacityPct =
+  const opacityValue =
     current === 'mixed' || shownPaint === null
-      ? ''
-      : `${Math.round((shownPaint.type === 'solid' ? alphaOf(shownPaint.color) : (shownPaint.opacity ?? 1)) * 100)}%`
+      ? undefined
+      : Math.round((shownPaint.type === 'solid' ? alphaOf(shownPaint.color) : (shownPaint.opacity ?? 1)) * 100) / 100
+  const opacityPct = opacityValue === undefined ? '' : `${Math.round(opacityValue * 100)}%`
 
+  const canTypeHex = shownPaint?.type === 'solid' && current !== 'mixed' && !matchedKit && !isEmpty && !viewOnly
   const monoLabel = shownPaint?.type === 'solid' && !matchedKit && current !== 'mixed'
 
+  const commitHex = (text: string) => {
+    const typed = typedNow.current !== null
+    setDraft(null)
+    const change = typedHexChange(text)
+    if (!change) return
+    if (typed) rememberColour(brandId, text)
+    if (onPaintSet) {
+      onPaintSet((now) => (now.type === 'solid' ? { ...now, color: change(now.color) } : now))
+      return
+    }
+    const parsed = parseHex(text)
+    if (parsed) paint(hexOf(parsed))
+  }
+
+  const swatchEl =
+    current === 'mixed' ? (
+      <span
+        aria-hidden
+        className="size-4 shrink-0 rounded-[3px] border border-line"
+        style={{ background: 'conic-gradient(var(--bg) 0 50%, var(--surface) 0)' }}
+      />
+    ) : shownPaint === null ? (
+      <span aria-hidden className="checker size-4 shrink-0 rounded-[3px] shadow-[inset_0_0_0_1px_var(--line)]" />
+    ) : (
+      <PaintSwatch
+        paint={shownPaint}
+        workspaceId={workspaceId}
+        brandId={brandId}
+        className="size-4 shrink-0 rounded-[3px]"
+      />
+    )
+
   return (
-    <div className="flex items-center gap-2">
+    <div className={cn('flex min-w-0 items-center gap-1', TOUCH_GAP)}>
       <Popover.Root
         open={open}
         onOpenChange={(next) => {
@@ -177,46 +230,100 @@ export function ColourChoices({
           setOpen(next)
         }}
       >
-        <Popover.Trigger asChild>
-          <button
-            ref={focus.button}
-            type="button"
-            aria-label={b.colourPanel.pick}
-            data-testid="colour-pick"
-            className={cn(
-              'flex h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-lg border bg-bg px-3 text-small font-medium text-text transition-colors duration-[var(--chrome-fast)] hover:border-line-strong',
-              FOCUS_RING,
-              open ? 'border-accent' : 'border-line',
-            )}
-          >
-            {current === 'mixed' ? (
-              <span
-                aria-hidden
-                className="size-4.5 shrink-0 rounded border border-line"
-                style={{ background: 'conic-gradient(var(--bg) 0 50%, var(--surface) 0)' }}
+        <div
+          className={cn(
+            'flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[0.375rem] border bg-field px-2.5 transition-colors duration-[var(--chrome-fast)] hover:border-line-strong focus-within:border-accent',
+            TOUCH_FIELD,
+            open ? 'border-accent' : 'border-transparent',
+            hidden && 'opacity-50',
+          )}
+        >
+          {canTypeHex ? (
+            <>
+              <Popover.Trigger asChild>
+                <button
+                  ref={focus.button}
+                  type="button"
+                  aria-label={b.colourPanel.pick}
+                  data-testid="colour-pick"
+                  className={cn('grid shrink-0 cursor-pointer place-items-center rounded-[3px]', FOCUS_RING)}
+                >
+                  {swatchEl}
+                </button>
+              </Popover.Trigger>
+              <input
+                name="colour-hex"
+                dir="ltr"
+                aria-label={format(p.hexOf, { name: p.fill })}
+                value={draft ?? plainHex}
+                spellCheck={false}
+                onChange={(event) => setDraft(event.target.value)}
+                onBlur={(event) => typedNow.current !== null && commitHex(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') commitHex(event.currentTarget.value)
+                  event.stopPropagation()
+                }}
+                className="min-w-0 flex-1 bg-transparent font-sans text-caption tabular-nums text-text uppercase outline-none placeholder:text-subtle"
               />
-            ) : shownPaint === null ? (
-              <span aria-hidden className="checker size-4.5 shrink-0 rounded shadow-[inset_0_0_0_1px_var(--line)]" />
-            ) : (
-              <PaintSwatch
-                paint={shownPaint}
-                workspaceId={workspaceId}
-                brandId={brandId}
-                className="size-4.5 shrink-0 rounded"
-              />
-            )}
-            <span
-              className={cn(
-                'min-w-0 flex-1 truncate text-start',
-                (current === 'mixed' || isEmpty) && 'text-muted',
-                monoLabel && 'font-mono',
+            </>
+          ) : (
+            <Popover.Trigger asChild>
+              <button
+                ref={focus.button}
+                type="button"
+                aria-label={b.colourPanel.pick}
+                data-testid="colour-pick"
+                className={cn(
+                  'flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm text-start text-caption font-medium text-text',
+                  FOCUS_RING,
+                )}
+              >
+                {swatchEl}
+                <span
+                  className={cn(
+                    'min-w-0 flex-1 truncate text-start',
+                    (current === 'mixed' || isEmpty) && 'text-muted',
+                    monoLabel && 'font-mono',
+                  )}
+                >
+                  {label}
+                </span>
+              </button>
+            </Popover.Trigger>
+          )}
+          {opacityValue !== undefined && (
+            <>
+              <span aria-hidden className="h-4 w-px shrink-0 bg-line" />
+              {onPaintSet && !viewOnly ? (
+                <OpacityField
+                  bare
+                  name={format(p.alpha, { name: p.fill })}
+                  value={opacityValue}
+                  editor={editor}
+                  testId="colour-opacity"
+                  onSet={(v) =>
+                    onPaintSet((now) =>
+                      now.type === 'solid' ? { ...now, color: alphaChange(v)(now.color) } : { ...now, opacity: tidy(v) },
+                    )
+                  }
+                  onEach={(change) =>
+                    onPaintSet((now) => {
+                      if (now.type === 'solid') {
+                        const cur = Math.round(alphaOf(now.color) * 100) / 100
+                        return { ...now, color: alphaChange(clamp(change(cur), 0, 1))(now.color) }
+                      }
+                      return { ...now, opacity: tidy(clamp(change(now.opacity ?? 1), 0, 1)) }
+                    })
+                  }
+                />
+              ) : (
+                <span className="w-[3rem] shrink-0 text-end font-mono text-caption text-muted tabular-nums">
+                  {opacityPct}
+                </span>
               )}
-            >
-              {label}
-            </span>
-            {opacityPct && <span className="shrink-0 font-mono text-micro text-muted tabular-nums">{opacityPct}</span>}
-          </button>
-        </Popover.Trigger>
+            </>
+          )}
+        </div>
         <Popover.Portal>
           <Popover.Content
             side={beside.side}
@@ -233,23 +340,33 @@ export function ColourChoices({
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-      {onClear && !viewOnly && (
-        <Tooltip label={clearLabel ?? ''}>
-          <button
-            type="button"
-            data-testid="colour-clear"
-            aria-label={clearLabel}
-            onClick={onClear}
-            className={cn(
-              'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-line bg-bg text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong hover:text-text',
-              FOCUS_RING,
-            )}
-          >
-            <XIcon size={14} aria-hidden />
-          </button>
-        </Tooltip>
-      )}
-      <div className="shrink-0">
+      <div className="flex shrink-0 items-center gap-0.5">
+        {onToggleVisible && !viewOnly && (
+          <Tooltip label={visibleLabel ?? ''}>
+            <button
+              type="button"
+              data-testid="paint-visible"
+              aria-label={visibleLabel}
+              onClick={onToggleVisible}
+              className={cn(ICON_BUTTON, '[@media(hover:none)]:size-[44px]', FOCUS_RING)}
+            >
+              {hidden ? <EyeSlashIcon size={14} aria-hidden /> : <EyeIcon size={14} aria-hidden />}
+            </button>
+          </Tooltip>
+        )}
+        {onClear && !viewOnly && (
+          <Tooltip label={clearLabel ?? ''}>
+            <button
+              type="button"
+              data-testid="colour-clear"
+              aria-label={clearLabel}
+              onClick={onClear}
+              className={cn(ICON_BUTTON, '[@media(hover:none)]:size-[44px]', FOCUS_RING)}
+            >
+              <MinusIcon size={14} aria-hidden />
+            </button>
+          </Tooltip>
+        )}
         <EyedropperButton
           editor={editor}
           onPick={(hex) => {
@@ -280,6 +397,9 @@ function TextColourPanel({
   const color = shown === 'mixed' ? shown : shown.type === 'solid' ? shown.color : undefined
   const activePaint = shown === 'mixed' ? firstTextPaint(target) : shown
   const paint = (hex: string) => colourTexts(target, hex)
+  const pick = (to: (now: Paint) => Paint) => {
+    pickTextPaint(target, to)
+  }
   const onBrand = (token: string, hex: string) =>
     target.range ? paint(hex) : target.editor.bindSelection('color', brandRef(token))
   return (
@@ -292,6 +412,7 @@ function TextColourPanel({
       current={color}
       activePaint={activePaint}
       paint={paint}
+      onPaintSet={pick}
       onBrand={onBrand}
       picker={
         <PaintEditor
@@ -302,7 +423,7 @@ function TextColourPanel({
           p={p}
           forText
           onBrand={onBrand}
-          onSet={(to) => pickTextPaint(target, to)}
+          onSet={pick}
         />
       }
     />
@@ -325,7 +446,7 @@ function FillColourPanel({
   const shown = shared(
     target.props.map((pr) => {
       const fills = (pr.fills ?? []) as Paint[]
-      const fill = fills[boundFillIndex(fills)]
+      const fill = fills[boundFillIndex(fills)] ?? fills[editableFillIndex(fills)]
       return fill?.type === 'solid' ? fill.color : undefined
     }),
   )
@@ -337,13 +458,22 @@ function FillColourPanel({
   const pickFill = (to: (now: Paint) => Paint) =>
     set(target, (now) => {
       const fills = (now.fills ?? []) as Paint[]
-      return { fills: changeFill(fills, showingFillIndex(fills), to, NEW_FILL) }
+      return { fills: changeFill(fills, editableFillIndex(fills), to, NEW_FILL) }
     })
   const firstFills = (target.props[0].fills ?? []) as Paint[]
-  const first = firstFills[showingFillIndex(firstFills)] ?? NEW_FILL
+  const first = firstFills[editableFillIndex(firstFills)] ?? NEW_FILL
+  const hidden = first.visible === false
+  const single = firstFills.length === 1
+  const toggleVisible = () =>
+    pickFill((now) => {
+      if (now.visible !== false) return { ...now, visible: false }
+      const shownPaint: Paint = { ...now }
+      delete shownPaint.visible
+      return shownPaint
+    })
   const onBrand = (token: string) => target.editor.bindSelection('color', brandRef(token))
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5">
       <ColourChoices
         editor={target.editor}
         workspaceId={workspaceId}
@@ -352,7 +482,13 @@ function FillColourPanel({
         b={b}
         current={shown}
         activePaint={first}
+        hidden={hidden}
+        onToggleVisible={single ? toggleVisible : undefined}
+        visibleLabel={format(hidden ? p.showPaint : p.hidePaint, { name: p.fill })}
+        onClear={single ? () => set(target, () => ({ fills: [] })) : undefined}
+        clearLabel={format(p.remove, { name: p.fill, n: 1 })}
         paint={paint}
+        onPaintSet={pickFill}
         onBrand={onBrand}
         picker={
           <PaintEditor

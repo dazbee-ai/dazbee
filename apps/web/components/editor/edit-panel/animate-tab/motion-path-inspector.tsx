@@ -12,7 +12,7 @@ import {
 
 import { SwitchRow } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
-import { ICON_BUTTON } from '@/components/editor/styles.ts'
+import { FIELD_LABEL, ICON_BUTTON, INSPECTOR_SECTION } from '@/components/editor/styles.ts'
 import { CaretLeftIcon, TrashIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
@@ -85,14 +85,14 @@ export function MotionPathInspector({
   const t = useMessages().editor.animate
   const tone = CLIP_TONE.path
   return (
-    <div className="flex flex-col gap-3.5" data-testid="animate-path-inspector">
-      <div className="flex items-center gap-1.5 border-b border-line pb-2.5">
+    <div className="flex flex-col" data-testid="animate-path-inspector">
+      <div className="flex h-11 items-center gap-1.5 border-b border-line ps-3 pe-3.5">
         <Tooltip label={t.backToList}>
           <button
             type="button"
             aria-label={t.backToList}
             onClick={onBack}
-            className={cn(ICON_BUTTON, '-ms-1 active:scale-95')}
+            className={cn(ICON_BUTTON, 'active:scale-95')}
           >
             <CaretLeftIcon size={14} aria-hidden className="rtl:-scale-x-100" />
           </button>
@@ -119,45 +119,53 @@ export function MotionPathInspector({
         </Tooltip>
       </div>
 
-      <p className="text-micro leading-relaxed text-muted">{t.path.hint}</p>
+      <div className={INSPECTOR_SECTION}>
+        <p className="text-caption leading-relaxed text-muted">{t.path.hint}</p>
 
-      <div className="grid grid-cols-2 gap-2">
-        <NumberField
-          label={t.start}
-          name="path-start"
-          value={path.start}
-          min={0}
-          max={MAX_TIMELINE_DURATION}
-          step={0.05}
-          unit={t.seconds}
-          showFill={false}
+        <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t.start}</span>
+            <NumberField
+              label=""
+              name="path-start"
+              value={path.start}
+              min={0}
+              max={MAX_TIMELINE_DURATION}
+              step={0.05}
+              unit={t.seconds}
+              showFill={false}
+              editor={editor}
+              onSet={(start) => onChange({ ...path, start: tidy(clamp(start, 0, MAX_TIMELINE_DURATION)) })}
+              onEach={(fn) => onChange({ ...path, start: tidy(clamp(fn(path.start), 0, MAX_TIMELINE_DURATION)) })}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <span className={FIELD_LABEL}>{t.length}</span>
+            <NumberField
+              label=""
+              name="path-duration"
+              value={path.duration}
+              min={0.05}
+              max={MAX_TIMELINE_DURATION}
+              step={0.05}
+              unit={t.seconds}
+              showFill={false}
+              editor={editor}
+              onSet={(duration) => onChange({ ...path, duration: tidy(clamp(duration, 0.05, MAX_TIMELINE_DURATION)) })}
+              onEach={(fn) => onChange({ ...path, duration: tidy(clamp(fn(path.duration), 0.05, MAX_TIMELINE_DURATION)) })}
+            />
+          </div>
+        </div>
+
+        <EasePicker
+          value={path.ease}
+          duration={path.duration}
           editor={editor}
-          onSet={(start) => onChange({ ...path, start: tidy(clamp(start, 0, MAX_TIMELINE_DURATION)) })}
-          onEach={(fn) => onChange({ ...path, start: tidy(clamp(fn(path.start), 0, MAX_TIMELINE_DURATION)) })}
-        />
-        <NumberField
-          label={t.length}
-          name="path-duration"
-          value={path.duration}
-          min={0.05}
-          max={MAX_TIMELINE_DURATION}
-          step={0.05}
-          unit={t.seconds}
-          showFill={false}
-          editor={editor}
-          onSet={(duration) => onChange({ ...path, duration: tidy(clamp(duration, 0.05, MAX_TIMELINE_DURATION)) })}
-          onEach={(fn) => onChange({ ...path, duration: tidy(clamp(fn(path.duration), 0.05, MAX_TIMELINE_DURATION)) })}
+          onChange={(ease) => onChange({ ...path, ease })}
         />
       </div>
 
-      <EasePicker
-        value={path.ease}
-        duration={path.duration}
-        editor={editor}
-        onChange={(ease) => onChange({ ...path, ease })}
-      />
-
-      <div className="flex flex-col gap-1 border-t border-line pt-2.5">
+      <div className={INSPECTOR_SECTION}>
         <SwitchRow
           name={t.path.autoRotate}
           on={path.autoRotate}
@@ -175,7 +183,7 @@ export function DirectionCompass({ value, onChange }: { value: Direction; onChan
     <div
       role="radiogroup"
       aria-label={t.direction}
-      className="grid w-[7.25rem] shrink-0 grid-cols-3 gap-1 rounded-xl border border-line bg-bg p-1"
+      className="grid w-[7.25rem] shrink-0 grid-cols-3 gap-1 rounded-lg border border-transparent bg-field p-1 transition-colors hover:border-line-strong"
     >
       {COMPASS_CELLS.map((dir, idx) =>
         dir === null ? (
@@ -192,7 +200,7 @@ export function DirectionCompass({ value, onChange }: { value: Direction; onChan
             title={t.directions[dir]}
             onClick={() => onChange(dir)}
             className={cn(
-              'grid size-8 cursor-pointer place-items-center rounded-lg transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-95',
+              'grid size-8 cursor-pointer place-items-center rounded-md transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-95',
               value === dir ? 'bg-accent-solid text-on-accent' : 'text-muted hover:bg-hover hover:text-text',
               FOCUS_RING,
             )}
@@ -253,7 +261,7 @@ export function AnchorGrid({
       <div
         role="group"
         aria-label={t.anchor}
-        className="grid w-[5.75rem] shrink-0 grid-cols-3 gap-1 rounded-xl border border-line bg-bg p-1"
+        className="grid w-[5.75rem] shrink-0 grid-cols-3 gap-1 rounded-lg border border-transparent bg-field p-1 transition-colors hover:border-line-strong"
       >
         {ANCHOR_POINTS.map(({ x, y, key }) => {
           const active = Math.abs(ox - x) < 0.05 && Math.abs(oy - y) < 0.05

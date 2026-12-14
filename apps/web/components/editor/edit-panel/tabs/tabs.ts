@@ -1,11 +1,11 @@
-// What the edit panel shows for the selected layers or the picked frame: the controls in its
-// header, then two fixed underline tabs for layers — Design (visual styling) and Layout (alignment,
-// position/size, auto layout, constraints, and stack order) — and a single compact view for frames.
+// What the edit panel shows for the selected layers or the picked frame: two fixed underline tabs
+// for layers — Design (unified FigCraft-style geometry, layout, kind controls, and visual styling)
+// and Animate (motion clips & presets) — and a single compact view for frames.
 // Which controls only act is said once, here: a tab that may only view leaves them out.
 import type { Facts, Kind, PanelProps } from '@/components/editor/edit-panel/target.ts'
 
-/** The three fixed inspector tabs: visual styling (Design), geometry/arrangement (Layout), and motion (Animate). */
-export type SwitcherTabId = 'design' | 'layout' | 'animate'
+/** The two fixed inspector tabs: unified Design (geometry + layout + styling) and motion (Animate). */
+export type SwitcherTabId = 'design' | 'animate'
 /** A visual style section on the Design tab, by its id. */
 export type StyleSectionId = 'mask' | 'colour' | 'appearance' | 'outline' | 'effects'
 /** A control of the edit panel, by its key. */
@@ -108,23 +108,23 @@ const UNHEADED: ReadonlySet<string> = new Set<LayerSectionId>(['quick-align', 'a
 const oneControl = (id: Section['id'], control: Control): Section => ({ id, controls: [control] })
 
 /**
- * The edit panel for the selected layers: two predictable fixed tabs — Design (kind-specific hero
- * controls like Typography/Image/Shape, then Fill/Colour, Appearance, inline Outline, inline
- * Effects) and Layout (Align, Position/Size/Rotate, Auto Layout for boxes, Constraints, and Order).
+ * The edit panel for the selected layers: two fixed tabs — unified Design (Align, Position/Size,
+ * Auto Layout for boxes, kind hero Typography/Image/Shape/Video, Appearance, Mask, Fill, Outline,
+ * Effects, and stack Order in FigCraft's top-to-bottom rhythm) and Animate.
  */
 export function panelOf(selected: Selected): PanelLayout {
   const lock: Control = selected.viewOnly ? 'locked' : 'unlock'
   const header: Control[] = selected.facts.locked.length > 0 ? [lock] : []
-  const designSections: Section[] = [...designKindSectionsOf(selected), ...styleSectionsOf(selected)]
-  const layoutSections: Section[] = [
+  const designSections: Section[] = [
     quickAlignOf(selected),
     { id: 'position', controls: ['position', 'flip'] },
     ...layoutKindSectionsOf(selected),
+    ...designKindSectionsOf(selected),
+    ...styleSectionsOf(selected),
     oneControl('order', 'order'),
   ]
   const switcherTabs: SwitcherTab[] = [
     { id: 'design', sections: designSections },
-    { id: 'layout', sections: layoutSections },
     { id: 'animate', sections: [oneControl('animate', 'animate')] },
   ]
   return selected.viewOnly ? viewOnly(header, switcherTabs) : { header, switcherTabs }
@@ -215,19 +215,19 @@ function layoutKindSectionsOf({ kind, facts, several }: Selected): Section[] {
 }
 
 /**
- * Style & visual sections on the Design tab: Mask (if all are masks), Fill/Colour (text, non-line
- * shapes, boxes), Appearance (Opacity + Blend mode + Corners when every selected layer supports
- * per-corner radii), inline Outline, and inline Effects.
+ * Style & visual sections on the Design tab in FigCraft order: Appearance (Opacity + Blend mode +
+ * Corners), Mask (if all are masks), Fill/Colour (text, non-line shapes, boxes), inline Outline,
+ * and inline Effects.
  */
 function styleSectionsOf({ kind, facts }: Selected): Section[] {
   const shapesOrBoxes = kind === 'shape' || kind === 'box' || (kind === 'mixed' && facts.shapesOrBoxes)
   const sections: Section[] = []
-  if (facts.masks) sections.push(oneControl('mask', 'mask'))
-  if (kind === 'text' || (shapesOrBoxes && !facts.lines && !facts.videos)) sections.push(oneControl('colour', 'colour'))
   sections.push({
     id: 'appearance',
     controls: facts.eachCorner ? ['appearance', 'corners'] : ['appearance'],
   })
+  if (facts.masks) sections.push(oneControl('mask', 'mask'))
+  if (kind === 'text' || (shapesOrBoxes && !facts.lines && !facts.videos)) sections.push(oneControl('colour', 'colour'))
   if (kind === 'text' || kind === 'photo' || shapesOrBoxes) sections.push(oneControl('outline', 'outline'))
   sections.push(oneControl('effects', 'effects'))
   return sections

@@ -25,7 +25,7 @@ const ICONS = {
   strikethrough: TextStrikethroughIcon,
 }
 
-/** The four toggles in one flat tonal segmented well, matching h-9 control rhythm. */
+/** The four toggles in one compact borderless surface well, matching h-8 FigCraft rhythm. */
 export function TextStyles({ target }: { target: Target }) {
   useFontArrivals(target.editor)
   const state = target.editor.textStyles()
@@ -40,7 +40,7 @@ export function TextStyles({ target }: { target: Target }) {
     <div
       role="group"
       aria-label={t.editor.bar.textStyle}
-      className="grid h-9 min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-lg bg-surface p-0.5"
+      className="grid h-8 min-w-0 grid-cols-4 gap-0.5 rounded-md bg-field p-0.5"
     >
       {toggles.map(({ id, on: pressed, disabled, onToggle }) => {
         const Icon = ICONS[id]
@@ -55,11 +55,11 @@ export function TextStyles({ target }: { target: Target }) {
             onClick={onToggle}
             data-testid={`text-${id}`}
             className={cn(
-              'grid h-full min-w-0 cursor-pointer place-items-center rounded-md text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:bg-pressed aria-pressed:bg-accent-soft aria-pressed:text-accent-text hover:aria-pressed:bg-accent-soft disabled:cursor-default disabled:opacity-35',
+              'grid h-full min-w-0 cursor-pointer place-items-center rounded-[0.3125rem] text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text active:scale-[0.97] active:bg-pressed aria-pressed:bg-accent-soft aria-pressed:text-accent-text hover:aria-pressed:bg-accent-soft disabled:cursor-default disabled:opacity-35',
               FOCUS_RING,
             )}
           >
-            <Icon size={15} weight="bold" aria-hidden />
+            <Icon size={14} weight="bold" aria-hidden />
           </button>
         )
       })}

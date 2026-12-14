@@ -52,10 +52,10 @@ export function FrameMotionSection({ editor, design, frameId }: FrameSectionProp
 
   return (
     <PanelPart id="frame-motion" title={f.title}>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         <div className="flex flex-col gap-2">
           <span className="text-caption font-medium text-muted">{f.choreograph}</span>
-          <div className="grid grid-cols-3 gap-1.5" data-testid="frame-choreography-grid">
+          <div className="grid grid-cols-2 gap-2" data-testid="frame-choreography-grid">
             {CHOREOGRAPHY_STYLES.map((meta) => {
               const active = shownApplied === meta.id
               return (
@@ -67,15 +67,15 @@ export function FrameMotionSection({ editor, design, frameId }: FrameSectionProp
                   aria-pressed={active}
                   onClick={() => applyChoreography(meta.id)}
                   className={cn(
-                    'preset-tile group/card flex h-[4.25rem] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border px-1.5 transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45',
+                    'preset-tile group/card flex h-16 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border px-2 transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45',
                     active
                       ? 'border-accent bg-accent-soft text-accent-text'
-                      : 'border-line bg-bg text-muted hover:border-line-strong hover:bg-hover hover:text-text',
+                      : 'border-transparent bg-field text-muted hover:border-line-strong hover:bg-hover hover:text-text',
                     FOCUS_RING,
                   )}
                 >
                   <ChoreographyGlyph styleId={meta.id} active={active} />
-                  <span className="max-w-full truncate text-micro font-medium">{f.styles[meta.id]}</span>
+                  <span className="max-w-full truncate text-caption font-medium">{f.styles[meta.id]}</span>
                 </button>
               )
             })}
@@ -90,7 +90,7 @@ export function FrameMotionSection({ editor, design, frameId }: FrameSectionProp
                 data-testid="frame-copy-motion-linked"
                 onClick={() => editor.session.run('frame.copyTimelineToLinked', { frameId })}
                 className={cn(
-                  'flex h-8.5 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-line bg-bg text-caption font-medium text-text transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:bg-hover active:scale-[0.98]',
+                  'flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-transparent bg-field text-caption font-medium text-text transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:bg-hover active:scale-[0.98]',
                   FOCUS_RING,
                 )}
               >
@@ -104,7 +104,7 @@ export function FrameMotionSection({ editor, design, frameId }: FrameSectionProp
                 data-testid="frame-clear-motion"
                 onClick={clearFrameAnimation}
                 className={cn(
-                  'flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg text-caption font-medium text-muted transition-[color,background-color,transform] duration-150 hover:bg-hover hover:text-danger active:scale-[0.98]',
+                  'flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-caption font-medium text-muted transition-[color,background-color,transform] duration-150 hover:bg-hover hover:text-danger active:scale-[0.98]',
                   FOCUS_RING,
                 )}
               >

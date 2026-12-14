@@ -63,9 +63,9 @@ function ConnectorCard({
   const deleteKey = keyOf('delete')
   return (
     <div className={INSPECTOR_SECTION} data-testid="connector-actions">
-      <div className="flex h-9 items-center gap-2 rounded-lg border border-line bg-bg px-3 text-small text-text">
+      <div className="flex h-8 items-center gap-2 rounded-md bg-field px-2.5 text-caption text-text">
         <span className="min-w-0 flex-1 truncate font-medium">{from}</span>
-        <CaretRightIcon size={14} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />
+        <CaretRightIcon size={13} aria-hidden className="shrink-0 text-muted rtl:-scale-x-100" />
         <span className="min-w-0 flex-1 truncate text-end font-medium">{to}</span>
       </div>
       {!viewOnly && (
@@ -74,11 +74,11 @@ function ConnectorCard({
           data-action="delete"
           onClick={() => editor.session.run('connector.delete', { connectorId })}
           className={cn(
-            'flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-[0.5625rem] px-2.5 text-start text-small text-danger transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
+            'flex h-8 w-full cursor-pointer items-center gap-2 rounded-md px-2 text-start text-caption text-danger transition-colors duration-[var(--chrome-fast)] hover:bg-hover active:bg-pressed',
             FOCUS_RING,
           )}
         >
-          <TrashIcon size={15} aria-hidden className="shrink-0" />
+          <TrashIcon size={14} aria-hidden className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">{c.delete}</span>
           {deleteKey && <span className="shrink-0 font-mono text-micro text-muted">{deleteKey}</span>}
         </button>

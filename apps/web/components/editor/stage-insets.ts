@@ -19,8 +19,8 @@ export interface StageChrome {
   dock: (Box | null)[]
 }
 
-/** The edit panel's width, in CSS pixels. It can't be resized. */
-export const EDIT_PANEL_WIDTH = 304
+/** The edit panel's width, in CSS pixels (spacious FigCraft 264 px). It can't be resized. */
+export const EDIT_PANEL_WIDTH = 264
 /** How far the edit panel sits in from the stage's end edge, in CSS pixels. */
 export const EDIT_PANEL_INSET = 12
 /** Below this viewport width, in CSS pixels, the edit panel is a sheet at the bottom. */

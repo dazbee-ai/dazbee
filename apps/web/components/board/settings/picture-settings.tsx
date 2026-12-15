@@ -16,7 +16,6 @@ import {
   CheckIcon,
   ClockIcon,
   CopyIcon,
-  CornersOutIcon,
   DotsThreeIcon,
   DownloadSimpleIcon,
   EyedropperIcon,
@@ -56,7 +55,6 @@ export function PictureSettings({
   busy,
   onMoreLikeThis,
   onOpenRefine,
-  onOpenResize,
   onMakeEditable,
   onSelectVersion,
   onToggleStar,
@@ -74,7 +72,6 @@ export function PictureSettings({
   busy?: boolean
   onMoreLikeThis: (takeId: string) => void
   onOpenRefine: (takeId: string) => void
-  onOpenResize: (takeId: string) => void
   onMakeEditable: (takeIds: string[]) => void
   onSelectVersion: (takeId: string, assetId: string) => void
   onToggleStar: (takeId: string) => void
@@ -254,13 +251,6 @@ export function PictureSettings({
             disabled={busy}
             testId="take-action-refine"
             onClick={() => onOpenRefine(takeId)}
-          />
-          <BarButton
-            icon={<CornersOutIcon size={14} aria-hidden />}
-            label={a.resize}
-            disabled={busy}
-            testId="take-action-resize"
-            onClick={() => onOpenResize(takeId)}
           />
           <BarDivider />
           {pull}

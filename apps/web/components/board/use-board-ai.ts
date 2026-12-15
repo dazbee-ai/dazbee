@@ -5,7 +5,7 @@
 import { type RefObject, useEffect, useRef, useState } from 'react'
 
 import type { BoardEngine } from '@dazbee/editor/board'
-import { AiJobRefused, BoardAi, type BoardContent, type BoardPageId } from '@dazbee/schema'
+import { AiJobRefused, AiJobStarted, BoardAi, type BoardContent, type BoardPageId } from '@dazbee/schema'
 
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
 import { activeBoardJobs, type BoardAiPoller, startBoardAiPoller } from '@/lib/board/board-ai-poll.ts'
@@ -84,9 +84,11 @@ export function useBoardAi({
     linkRef.current?.forceReconnect()
   }
 
-  const handleMoreLikeThis = async (takeId: string) => {
+  const handleMoreLikeThis = async (
+    takeId: string,
+  ): Promise<{ jobId: string; sectionId: string; takeIds: string[]; takeName: string } | null> => {
     const take = linkRef.current?.state().content.pictures[takeId]
-    if (!take?.assetId || aiBusy) return
+    if (!take?.assetId || aiBusy) return null
     setAiBusy(true)
     setAiError(null)
     try {
@@ -111,12 +113,15 @@ export function useBoardAi({
         const body: unknown = await res.json().catch(() => null)
         const refusal = AiJobRefused.safeParse(body).data?.refusal ?? null
         setAiError(refusedWords(refusalKey(refusal), t) ?? a.startedError)
-        return
+        return null
       }
+      const started = AiJobStarted.safeParse(await res.json().catch(() => null))
       aiJobStarted()
       kick(sectionId)
+      return started.success ? { jobId: started.data.job, sectionId, takeIds, takeName: take.name } : null
     } catch {
       setAiError(a.startedError)
+      return null
     } finally {
       setAiBusy(false)
     }

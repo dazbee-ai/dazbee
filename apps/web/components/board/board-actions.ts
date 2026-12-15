@@ -167,6 +167,34 @@ export function createBoardActions({
   return {
     edit: (changes: BoardChange[]) => linkRef.current?.edit(changes),
 
+    /** Drops a formatted sticky note (e.g. an Idea angle via "Put on board") at `at` in world units. */
+    addStickyNoteAt: (text: string, at: Point): string | null => {
+      const content = linkRef.current?.state().content
+      if (!content) return null
+      const id = crypto.randomUUID()
+      const width = 280
+      const baseNote: BoardNote = {
+        x: Math.round(at.x - width / 2),
+        y: Math.round(at.y - 100),
+        width,
+        height: 200,
+        order: nextStackOrder(content),
+        text: text.slice(0, 4000),
+        author: userName,
+        colour: 'yellow',
+        pageId: pageIdRef.current,
+      }
+      const fitted = engineRef.current?.noteFit(baseNote) ?? null
+      const record: BoardNote = fitted ? { ...baseNote, height: Math.max(160, Math.round(fitted)) } : baseNote
+      const sent = linkRef.current?.edit([
+        ...materializePagesChanges(content),
+        { op: 'create', part: 'note', id, record },
+      ])
+      if (sent === null || sent === undefined) return null
+      engineRef.current?.setSelected([id])
+      return id
+    },
+
     renameSection: (sectionId: string, title: string) =>
       linkRef.current?.edit([
         { op: 'set', value: { part: 'section', id: sectionId, key: 'title' }, to: sectionTitle(title) },

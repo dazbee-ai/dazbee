@@ -93,7 +93,6 @@ export function BoardOverlays({
   aiBusy,
   onMoreLikeThis,
   onOpenRefine,
-  onOpenResize,
   onMakeEditable,
   onSelectVersion,
   dragging,
@@ -134,7 +133,6 @@ export function BoardOverlays({
   aiBusy: boolean
   onMoreLikeThis: (takeId: string) => void
   onOpenRefine: (takeId: string) => void
-  onOpenResize: (takeId: string) => void
   onMakeEditable: (takeIds: string[]) => void
   onSelectVersion: (takeId: string, assetId: string) => void
   /** Whether picked items are being dragged, which hides the bar until they land. */
@@ -257,7 +255,6 @@ export function BoardOverlays({
               busy={aiBusy}
               onMoreLikeThis={onMoreLikeThis}
               onOpenRefine={onOpenRefine}
-              onOpenResize={onOpenResize}
               onMakeEditable={onMakeEditable}
               onSelectVersion={onSelectVersion}
               onToggleStar={onToggleStar}

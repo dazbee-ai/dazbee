@@ -1,6 +1,7 @@
 // A brand kit filled from the brand's website: the site read, its logo added to the brand's asset library
 // through the checks a picture from a link gets, and the kit's empty roles filled, or with `replace` every role the
 // site gives, saved over the kit as it was read.
+import { FetchRefused, fillBrandKit, getBrandKit, listFonts, type SafeFetchSettings } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import {
   type AssetSummary,
@@ -20,9 +21,6 @@ import type { Storage } from '@dazbee/storage'
 import { InvalidUpload } from '../assets/assets.ts'
 import { addingFromOutside, AddingFromUrlBusy, recordFetched } from '../assets/from-url.ts'
 import { SvgBusy } from '../assets/svg-assets.ts'
-import { FetchRefused, type SafeFetchSettings } from '../fetch/safe-fetch.ts'
-import { listFonts } from '../fonts/fonts.ts'
-import { fillBrandKit, getBrandKit } from './brand-kits.ts'
 import type { LogoSource } from './site-page.ts'
 import { fetchLogo, readWebsite, type Website } from './website.ts'
 

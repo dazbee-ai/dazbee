@@ -4,6 +4,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { PgBoss } from 'pg-boss'
 
 import { pictureAssets, ROUND_CALL, saveJob } from '@dazbee/ai'
+import { getBrandKit } from '@dazbee/ai'
 import { aiBoardRefines, aiBoardTakes, aiBriefs, aiJobs, assets, type Db, newId, type Tx } from '@dazbee/db'
 import { boardOrderBetween } from '@dazbee/doc/board-sync'
 import {
@@ -32,7 +33,6 @@ import {
 import type { Storage } from '@dazbee/storage'
 
 import { findBoard, writeBoard } from '../boards/boards.ts'
-import { getBrandKit } from '../brand-kits/brand-kits.ts'
 import { boardAiTake, readyTakeForFlow, refuseTakenTakes } from './board-ai.ts'
 import { drawReference, kitParts, pictureKeys } from './flow.ts'
 import { type Started, type Starter, StartRefused } from './start-job.ts'

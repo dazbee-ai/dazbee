@@ -1,6 +1,7 @@
 // A link card's reading of a web page: its share title and site name, and its share picture saved as a brand asset
 // the brand library leaves out, all fetched through the safe fetch. A page that can't be read still makes a card,
 // named by its host.
+import { FetchRefused, safeFetch, type SafeFetchSettings } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import {
   LINK_PICTURE_TAG,
@@ -16,7 +17,6 @@ import { InvalidUpload } from '../assets/assets.ts'
 import { addingFromOutside, AddingFromUrlBusy, recordFetched } from '../assets/from-url.ts'
 import { SvgBusy } from '../assets/svg-assets.ts'
 import { readSitePage } from '../brand-kits/site-page.ts'
-import { FetchRefused, safeFetch, type SafeFetchSettings } from '../fetch/safe-fetch.ts'
 
 /** The largest page read for a card. */
 const MAX_PAGE_BYTES = 2 * 1024 * 1024

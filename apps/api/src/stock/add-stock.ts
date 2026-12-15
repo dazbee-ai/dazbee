@@ -1,13 +1,13 @@
 // Saving a stock photo into a brand's asset library: its largest picture Dazbee may download, fetched through the
 // safe fetch and recorded as a picture from a link is, named from its tags and tagged `stock`, `pixabay` and its
 // photographer.
+import { FetchRefused, type SafeFetchSettings } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import { AddAssetFromUrl, type AssetSummary, type StockPhotoId } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 
 import { assertAssetOwner, type AssetOwner } from '../assets/assets.ts'
 import { addAssetFromUrl } from '../assets/from-url.ts'
-import { FetchRefused, type SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { type StockDownload, type StockLibrary, StockRefused } from './pixabay.ts'
 
 /** The tags every saved stock photo has, before its photographer's name. */

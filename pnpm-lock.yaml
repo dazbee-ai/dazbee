@@ -544,12 +544,18 @@ importers:
       '@dazbee/db':
         specifier: workspace:*
         version: link:../db
+      '@dazbee/fonts':
+        specifier: workspace:*
+        version: link:../fonts
       '@dazbee/renderer':
         specifier: workspace:*
         version: link:../renderer
       '@dazbee/schema':
         specifier: workspace:*
         version: link:../schema
+      '@dazbee/svg':
+        specifier: workspace:*
+        version: link:../svg
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)

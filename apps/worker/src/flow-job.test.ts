@@ -28,8 +28,9 @@ import {
 /** A plan of four ads. */
 const PLAN: RoundPlanAnswer = {
   brand: 'Calm. Facts: "Harbour Coffee"',
-  ads: (['photographic', 'graphical', 'composite', 'free'] as const).map((kind, i) => ({
+  ads: (['hero product shot', 'offer card', 'editorial lifestyle', 'review card'] as const).map((kind, i) => ({
     kind,
+    shows_product: i !== 3,
     idea: 'An idea.',
     arrangement: 'The cup at the left.',
     picture: 'The cup.',
@@ -55,7 +56,7 @@ async function brandOf() {
   return { ...who, brand, product }
 }
 
-/** A Fast round of `who`'s, square, with its product picture. */
+/** A round of `who`'s, square, with its product picture. */
 function roundOf(who: Awaited<ReturnType<typeof brandOf>>): RoundInput {
   const frame = () => ({ frameId: newId(), pictureLayerId: newId() })
   return {
@@ -67,19 +68,18 @@ function roundOf(who: Awaited<ReturnType<typeof brandOf>>): RoundInput {
     words: 'Harbour Coffee, fresh every morning',
     pictures: [who.product],
     size: { width: 1080, height: 1080 },
-    mode: 'fast',
     brand: { name: 'Harbour Coffee', colors: [], fonts: [], voice: '' },
   }
 }
 
-/** A test seller that plans, then makes each picture, priced in tokens for the models a Fast round runs. */
+/** A test seller that plans, then makes each picture, priced in tokens for the models a round runs. */
 async function roundSeller() {
   const seller = newSeller('flow')
   const picture = { bytes: PNG, type: 'image/png', width: 1, height: 1 }
   const plan = { answer: { kind: 'text' as const, text: JSON.stringify(PLAN), json: PLAN } }
   const draft = { answer: { kind: 'pictures' as const, pictures: [picture] } }
   const adapter = testSeller(seller, [plan, draft, draft, draft, draft])
-  for (const model of ['gpt-6-luna', 'gpt-image-2.5-sunburst']) {
+  for (const model of ['gpt-6.1-terra', 'gpt-image-2.5-sunburst']) {
     await db.insert(aiPrices).values(
       (['input-token', 'output-token'] as const).map((unit) => ({
         seller,

@@ -10,8 +10,7 @@ import { type MadePicture, readImageHeader } from '@dazbee/schema'
 import { readJob } from '../jobs.ts'
 import { DRAFT_PROMPT, PICTURES_SENTENCE } from '../prompts/ads/draft.ts'
 import { REFERENCE_AD, REFERENCE_KIND, REFERENCE_READER } from '../prompts/ads/reference.ts'
-import { LIKED_DRAFT } from '../prompts/ads/round-director.ts'
-import { ROUND_DIRECTOR_LIGHT } from '../prompts/ads/round-director-light.ts'
+import { LIKED_DRAFT, ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
 import type { SellerRequest } from '../sellers/seller.ts'
 import { db, memoryFiles, newSeller } from '../test-ai.ts'
 import {
@@ -51,24 +50,23 @@ describe('a round', () => {
 
     expect(ended).toMatchObject({ state: 'done', error: null })
     const [plan, ...drafts] = seller.requests
-    expect(plan?.input).toMatchObject({ kind: 'text', instructions: ROUND_DIRECTOR_LIGHT, pictures: round.pictures })
+    expect(plan?.input).toMatchObject({ kind: 'text', instructions: ROUND_DIRECTOR, pictures: round.pictures })
     expect(plan?.input.kind === 'text' && plan.input.prompt).toContain('Harbour Coffee, fresh every morning')
     expect(drafts.map(promptOf).sort()).toEqual([1, 2, 3, 4].map(draftPrompt))
     for (const draft of drafts) {
       expect(draft.input).toMatchObject({ kind: 'picture', pictures: round.pictures, width: 1024, height: 1024 })
     }
-    // The hold is the round plan's light preset and four drafts at their presets' first guesses, times 1.25:
-    // no seller of ours has made a call of them here.
+    // The hold is the brand-first round plan and four drafts at their presets' first guesses, times 1.25.
     const ledger = await ledgerOf(job)
-    expect(ledger[0]).toEqual({ kind: 'hold', amount: -15_925_000n, call: null })
+    expect(ledger[0]).toEqual({ kind: 'hold', amount: -17_175_000n, call: null })
     const calls = await db.select().from(aiCalls).where(eq(aiCalls.jobId, job)).orderBy(asc(aiCalls.callIndex))
     expect(calls.map((call) => [call.feature, call.function, call.preset])).toEqual([
-      ['round', 'round-plan', 'light-luna'],
+      ['round', 'round-plan', 'brand-terra'],
       ...Array(4).fill(['round', 'draft', 'gpt-image-medium']),
     ])
     expect((await db.select().from(aiJobs).where(eq(aiJobs.id, job)))[0]).toMatchObject({
       mode: null,
-      presets: { 'round-plan': 'light-luna', draft: 'gpt-image-medium' },
+      presets: { 'round-plan': 'brand-terra', draft: 'gpt-image-medium' },
     })
     expect(await chargedCalls(job)).toEqual([0, 1, 2, 3, 4])
     expect(await planOf(round.briefId)).toEqual(PLAN)
@@ -146,9 +144,9 @@ describe('a round', () => {
     expect((await runFlow(job, flowDeps(seller))).state).toBe('done')
 
     const [row] = await db.select().from(aiJobs).where(eq(aiJobs.id, job))
-    expect(row?.presets).toMatchObject({ 'round-plan': 'light-luna', draft: 'gpt-image-medium' })
+    expect(row?.presets).toMatchObject({ 'round-plan': 'brand-terra', draft: 'gpt-image-medium' })
     const [plan] = await db.select().from(aiCalls).where(eq(aiCalls.jobId, job)).orderBy(asc(aiCalls.callIndex))
-    expect(plan?.preset).toBe('light-luna')
+    expect(plan?.preset).toBe('brand-terra')
   })
 
   it('fails a job whose saved preset the code doesn’t have before any call, with its whole hold given back', async () => {

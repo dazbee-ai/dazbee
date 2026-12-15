@@ -100,12 +100,12 @@ describe('recordingSeller', () => {
     const real = await db.select().from(aiCalls).where(eq(aiCalls.jobId, recorded))
     for (const row of real) expect(row.chargeCost).toBeGreaterThan(0n)
 
-    const [plan, ...more] = await recordedIn(dir, 'round-plan/light-luna')
+    const [plan, ...more] = await recordedIn(dir, 'round-plan/brand-terra')
     expect(more).toEqual([])
     expect(plan?.files).toEqual(['call.json'])
     expect(plan?.call).toMatchObject({
       function: 'round-plan',
-      preset: 'light-luna',
+      preset: 'brand-terra',
       callIndex: 0,
       job: recorded,
       seller: seller.seller,

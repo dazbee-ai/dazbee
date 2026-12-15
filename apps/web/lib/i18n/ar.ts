@@ -208,6 +208,9 @@ export const ar: Messages = {
         showAll: 'اعرض الكل',
         showFewer: 'اعرض أقل',
         open: 'افتح الإعلان',
+        rebuild: 'أعد بناء الهوية',
+        rebuilding: 'جارٍ إعادة البناء…',
+        rebuildHint: 'اقرأ مظهر إعلاناتك من جديد من الإعلانات المتبقية هنا',
       },
       accounts: {
         label: 'الحسابات',
@@ -2712,6 +2715,7 @@ export const ar: Messages = {
       calls: 'فحوص الفواتير والتجارب',
       'deploy-warm-up': 'تهيئة بعد النشر',
       'brand-scan': 'فحص العلامة التجارية',
+      'kit-rebuild': 'إعادة بناء الهوية',
     },
     functions: {
       'reference-read': 'قراءة المرجع',
@@ -2732,6 +2736,7 @@ export const ar: Messages = {
       'ad-read': 'قراءة الإعلان',
       shop: 'المتجر',
       'post-pick': 'اختيار المنشورات',
+      'brand-style': 'أسلوب العلامة',
     },
     units: {
       'input-token': 'رموز الإدخال',

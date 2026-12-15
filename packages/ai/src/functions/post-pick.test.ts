@@ -31,15 +31,15 @@ describe('the post pick', () => {
     const posts = postsOf(['a', 'b', 'c'])
     const json = {
       posts: [
-        { number: 3, sells: true, shows: 'product' },
-        { number: 1, sells: false, shows: 'text' },
-        { number: 9, sells: true, shows: 'product' },
+        { number: 3, sells: true, shows: 'product', kind: 'own_ad' },
+        { number: 1, sells: false, shows: 'text', kind: 'screenshot' },
+        { number: 9, sells: true, shows: 'product', kind: 'own_ad' },
       ],
     }
     expect(looksOf({ kind: 'text', text: '', json }, posts)).toEqual(
       new Map([
-        ['c', { sells: true, shows: 'product' }],
-        ['a', { sells: false, shows: 'text' }],
+        ['c', { sells: true, shows: 'product', kind: 'own_ad' }],
+        ['a', { sells: false, shows: 'text', kind: 'screenshot' }],
       ]),
     )
     expect(looksOf({ kind: 'text', text: '', json: { nope: true } }, posts)).toEqual(new Map())

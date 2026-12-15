@@ -36,7 +36,7 @@ import type { Storage } from '@dazbee/storage'
 import { findBoard, writeBoard } from '../boards/boards.ts'
 import { boardAiTake, readyTakeForFlow, refuseTakenTakes } from './board-ai.ts'
 import { formatSizesConnectorLabel, seedWaitingTakes } from './board-flow-seed.ts'
-import { drawReference, kitParts, pictureKeys } from './flow.ts'
+import { drawReference, kitParts, logoPictureKey, pictureKeys } from './flow.ts'
 import { resolvePickedProduct } from './picked-product.ts'
 import { type Started, type Starter, StartRefused } from './start-job.ts'
 
@@ -376,9 +376,8 @@ async function boardRoundInput(
     fonts: fonts.map((f) => `${f.name}: ${f.family}`),
     voice,
   }
-  const [rawLogoKey] = logo ? await pictureKeys(db, workspace, brand.id, [logo], false) : []
-  // Skip a brand kit logo whose object is absent in storage so a missing logo never fails an entire round.
-  const logoKey = rawLogoKey && (await storage.exists(rawLogoKey).catch(() => false)) ? rawLogoKey : undefined
+  // A logo that can't be read or is missing from storage is left out, so it never fails a whole round.
+  const logoKey = logo ? await logoPictureKey(db, storage, workspace, brand.id, logo) : undefined
   const [kitRow] = await db
     .select({ profile: brandKits.profile })
     .from(brandKits)

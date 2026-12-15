@@ -40,6 +40,15 @@ export const getBrandScan = (workspaceId: string, brandId: string, options?: Cal
 export const startBrandScan = (workspaceId: string, brandId: string) =>
   call(BrandScanStatus, `${brandRoot(workspaceId, brandId)}/scan`, { method: 'POST' }, { signIn: false })
 
+/** Starts a kit rebuild: the brand style read again from the past ads left in; its AI job. */
+export const startKitRebuild = (workspaceId: string, brandId: string) =>
+  call(
+    z.object({ job: z.string() }),
+    `${brandRoot(workspaceId, brandId)}/kit/rebuild`,
+    { method: 'POST' },
+    { signIn: false },
+  )
+
 /** Removes a past ad from every later profile, or puts it back. */
 export const setPastAdRemoved = (workspaceId: string, brandId: string, pastAdId: string, removed: boolean) =>
   call(

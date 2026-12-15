@@ -21,13 +21,14 @@
   "requestId": null,
   "output": {
     "kind": "text",
-    "text": "{\"posts\":[{\"number\":1,\"sells\":false,\"shows\":\"other\"}]}",
+    "text": "{\"posts\":[{\"number\":1,\"sells\":false,\"shows\":\"other\",\"kind\":\"photo\"}]}",
     "json": {
       "posts": [
         {
           "number": 1,
           "sells": false,
-          "shows": "other"
+          "shows": "other",
+          "kind": "photo"
         }
       ]
     }

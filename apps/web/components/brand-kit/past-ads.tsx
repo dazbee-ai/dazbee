@@ -27,12 +27,15 @@ export function PastAds({
   brandId,
   ads,
   remove,
+  rebuild,
 }: {
   workspaceId: string
   brandId: string
   ads: PastAdView[]
   /** Removes a past ad or puts it back; left out for a member who may only view them. */
   remove?: ((id: string, removed: boolean) => Promise<string | null>) | undefined
+  /** Rebuilds the kit's style from the past ads left in; left out for a member who may only view them. */
+  rebuild?: { start: () => Promise<string | null>; going: boolean } | undefined
 }) {
   const t = useMessages().library.kitPage.pastAds
   const locale = useLocale()
@@ -61,11 +64,25 @@ export function PastAds({
           {t.title}
         </h3>
         <span className="text-small text-muted tabular-nums">{count}</span>
-        {shownAds.length > FIRST_ROW && (
-          <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setAll(!all)}>
-            {all ? t.showFewer : t.showAll}
-          </Button>
-        )}
+        <div className="ms-auto flex items-center gap-2">
+          {shownAds.length > FIRST_ROW && (
+            <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
+              {all ? t.showFewer : t.showAll}
+            </Button>
+          )}
+          {rebuild && (
+            <Tooltip label={t.rebuildHint}>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={rebuild.going}
+                onClick={() => void rebuild.start().then((reason) => setError(reason))}
+              >
+                {rebuild.going ? t.rebuilding : t.rebuild}
+              </Button>
+            </Tooltip>
+          )}
+        </div>
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {visible.map(({ ad, removed: out }, i) => {

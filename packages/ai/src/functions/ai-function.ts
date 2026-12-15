@@ -6,6 +6,7 @@ import { AI_FUNCTIONS, type AiFunction } from '@dazbee/schema'
 import { adLibrary } from './ad-library.ts'
 import { adRead } from './ad-read.ts'
 import { brandProfile } from './brand-profile.ts'
+import { brandStyle } from './brand-style.ts'
 import { chatRouter } from './chat-router.ts'
 import { draft } from './draft.ts'
 import { ideas } from './ideas.ts'
@@ -43,6 +44,7 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'ad-read': adRead,
   shop,
   'post-pick': postPick,
+  'brand-style': brandStyle,
   'chat-router': chatRouter,
   ideas,
 } satisfies Record<AiFunction, AiFunctionDef>

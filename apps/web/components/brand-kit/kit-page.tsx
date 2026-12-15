@@ -56,7 +56,13 @@ export function KitPage({
         unmatchedFonts={scan.view.unmatchedFonts}
       />
       <BrandProfileCard profile={scan.view.profile} edit={scan.edit} scanning={scanning} />
-      <PastAds workspaceId={workspaceId} brandId={brandId} ads={scan.view.pastAds} remove={scan.removePastAd} />
+      <PastAds
+        workspaceId={workspaceId}
+        brandId={brandId}
+        ads={scan.view.pastAds}
+        remove={scan.removePastAd}
+        rebuild={{ start: scan.rebuildKit, going: scan.rebuilding }}
+      />
     </div>
   )
 }

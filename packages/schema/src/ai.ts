@@ -26,6 +26,7 @@ export const AI_FUNCTIONS = [
   'ad-read',
   'shop',
   'post-pick',
+  'brand-style',
   'chat-router',
   'ideas',
 ] as const
@@ -426,6 +427,7 @@ export const AI_FEATURES = [
   'resize',
   'layering',
   'brand-scan',
+  'kit-rebuild',
 ] as const
 
 export const AiFeature = z.enum(AI_FEATURES)

@@ -22,6 +22,7 @@ import {
   roundOf,
   runFlow,
   saveFlow,
+  storePastAd,
 } from './test-features.ts'
 
 /** A job of one feature to run, with the pictures it reads when its calls read any by their bytes. */
@@ -118,6 +119,11 @@ const SAMPLES: Record<AiFeature, (who: FlowWorkspace) => Promise<Sample>> = {
       input: { brandId: who.brand, name: 'Harbour Coffee', website: 'https://harbour.example' },
     },
   }),
+  'kit-rebuild': async (who) => {
+    const files = memoryFiles()
+    await storePastAd(who, files)
+    return { files, flow: { kind: 'kit-rebuild', input: { brandId: who.brand } } }
+  },
 }
 
 describe('FEATURES', () => {

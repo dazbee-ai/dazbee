@@ -3,7 +3,7 @@
 // product in the picture, as the post pick tells from each one's picture and caption) kept as past ads and each read;
 // a rescan of the same Instagram account reads only its posts since the last scan that picked, keeping the posts that
 // scan kept, and the posts no longer kept are dropped; then its brand
-// profile written from the site, those reads and the accounts. Once its calls end, the site's branding fills the kit's
+// profile written from the site, those reads and the accounts, and its brand style read from the kept ads' pictures. Once its calls end, the site's branding fills the kit's
 // empty logo, colours and fonts, and the profile's voice the kit's empty voice, in one save, and the accounts found are
 // written beside the kit. The scan stands on its site and its profile: without either it fails, and what the site gave
 // is still filled in. A stage of ads that fails is left out. Beside the ads, its shop is read into the Products feed;
@@ -24,11 +24,14 @@ import {
   PAST_AD_SOURCES,
   type PastAdSource,
   POST_PICK_CALL_INDEXES,
+  STYLE_MAX_ADS,
+  styleAnswerOf,
 } from '@dazbee/schema'
 
 import { keptMetaAds, metaAdsOf, pageAdsCall, pageResultsOf, pageSearchCall } from '../functions/ad-library.ts'
 import { adReadCall, READS_A_CALL } from '../functions/ad-read.ts'
 import { profileCall } from '../functions/brand-profile.ts'
+import { type StyleAd, styleCall } from '../functions/brand-style.ts'
 import { keptLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
 import { looksOf, postPickCall, POSTS_A_PICK } from '../functions/post-pick.ts'
 import {
@@ -178,6 +181,21 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
         },
         held: () => HELD_TEXT,
       },
+      {
+        index: BRAND_SCAN_CALL.style,
+        fn: 'brand-style',
+        build({ loaded, answers, prompt }) {
+          const ads = styleAdsOf(loaded)
+          if (ads.length === 0) return null
+          const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
+          return styleCall(
+            ads,
+            { colors: Object.values(site?.colors ?? {}), fonts: (site?.fonts ?? []).map((font) => font.family) },
+            prompt,
+          )
+        },
+        held: () => HELD_TEXT,
+      },
     ],
   ],
   async load(on, input) {
@@ -244,8 +262,12 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     const answer = profileOf(answers.get(BRAND_SCAN_CALL.profile))
     if (!site && !answer) return
     const found = site ? accountsOf(input, site, loaded, answers).found : null
+    const styleAnswer = styleAnswerOf(textJson(answers.get(BRAND_SCAN_CALL.style)))
+    const style = styleAnswer
+      ? { answer: styleAnswer, pastAds: styleAdsOf(loaded).map((ad) => ad.pastAdId), readAt: new Date().toISOString() }
+      : null
     try {
-      await fillKitFromScan(on, { id: input.brandId, name: input.name }, { site, answer, found })
+      await fillKitFromScan(on, { id: input.brandId, name: input.name }, { site, answer, found, style })
     } catch (error) {
       // The calls made stay made: the write into the kit is left out, and the scan still ends as its calls did.
       console.error(JSON.stringify({ msg: 'brand scan write left out', brand: input.brandId, error: String(error) }))
@@ -415,6 +437,24 @@ function scrapedAds(
 function readsOf(loaded: ScanState): Record<PastAdSource, AdRead[]> {
   const of = (source: PastAdSource) => loaded.kept[source].flatMap((ad) => (ad.read ? [ad.read] : []))
   return { meta: of('meta'), instagram: of('instagram'), linkedin: of('linkedin') }
+}
+
+/**
+ * The past ads the style call reads, in the order it numbers them: the kept ads of each place, Instagram first, each
+ * with its picture and read, at most STYLE_MAX_ADS.
+ */
+function styleAdsOf(loaded: ScanState): (StyleAd & { pastAdId: string })[] {
+  return (['instagram', 'meta', 'linkedin'] as const)
+    .flatMap((source) => loaded.kept[source])
+    .flatMap((ad) =>
+      ad.pictureKey && ad.read ? [{ pastAdId: ad.pastAdId, pictureKey: ad.pictureKey, read: ad.read }] : [],
+    )
+    .slice(0, STYLE_MAX_ADS)
+}
+
+/** A text call's answer, when the output is one. */
+function textJson(output: CallOutput | undefined): unknown {
+  return output?.kind === 'text' ? output.json : undefined
 }
 
 /** The profile call's answer, when it is one. */

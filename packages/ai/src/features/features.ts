@@ -4,6 +4,7 @@
 import type { AiFeature } from '@dazbee/schema'
 
 import { brandScan } from './brand-scan.ts'
+import { kitRebuild } from './kit-rebuild.ts'
 import { layering } from './layering.ts'
 import { refine } from './refine.ts'
 import { resize } from './resize.ts'
@@ -23,4 +24,5 @@ export const FEATURES: Record<AiFeature, AnyFeature> = {
   resize,
   layering,
   'brand-scan': brandScan,
+  'kit-rebuild': kitRebuild,
 }

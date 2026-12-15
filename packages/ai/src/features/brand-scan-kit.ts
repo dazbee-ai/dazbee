@@ -11,6 +11,7 @@ import {
   type BrandProfileAnswer,
   type BrandRole,
   brandRolesOf,
+  type BrandStyle,
   type Color,
   type FontFamily,
   type FoundAccounts,
@@ -70,7 +71,13 @@ export async function fillKitFromScan(
     site,
     answer,
     found = null,
-  }: { site: SiteRead | null; answer: BrandProfileAnswer | null; found?: FoundAccounts | null },
+    style = null,
+  }: {
+    site: SiteRead | null
+    answer: BrandProfileAnswer | null
+    found?: FoundAccounts | null
+    style?: BrandStyle | null
+  },
 ): Promise<void> {
   if (found) await writeFoundAccounts(on, brand.id, found)
   const before = await getBrandKit(on.db, on.workspace, brand.id)
@@ -88,8 +95,14 @@ export async function fillKitFromScan(
   }))
   await writeBesideKit(on, brand.id, {
     ...(answer ? { answer } : {}),
+    ...(style ? { style } : {}),
     ...(fonts ? { unmatchedFonts: fonts.unmatched } : {}),
   })
+}
+
+/** Writes a rebuilt style into the profile the brand's kit row holds; left out when it holds none. */
+export async function writeStyle(on: FeatureRun, brand: string, style: BrandStyle): Promise<void> {
+  await writeBesideKit(on, brand, { style })
 }
 
 /** The profile the brand's kit row holds, if any. */
@@ -256,13 +269,14 @@ function parseColor(text: string | undefined): Color | null {
 }
 
 /**
- * Writes the profile the answer makes and the unmatched fonts on the brand's kit row, made when missing, as never
- * saved. The row is held while the profile is read and written, so an edit the person stores meanwhile is kept.
+ * Writes the profile the answer makes, with the style read, and the unmatched fonts on the brand's kit row, made when
+ * missing, as never saved; a style alone is written into the profile the row holds, and left out when it holds none.
+ * The row is held while the profile is read and written, so an edit the person stores meanwhile is kept.
  */
 async function writeBesideKit(
   on: FeatureRun,
   brand: string,
-  change: { answer?: BrandProfileAnswer; unmatchedFonts?: string[] },
+  change: { answer?: BrandProfileAnswer; style?: BrandStyle; unmatchedFonts?: string[] },
 ): Promise<void> {
   if (Object.keys(change).length === 0) return
   const mine = and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, on.workspace))
@@ -272,14 +286,17 @@ async function writeBesideKit(
       .values({ brandId: brand, workspaceId: on.workspace, updatedAt: NEVER_SAVED })
       .onConflictDoNothing()
     const [row] = await tx.select({ profile: brandKits.profile }).from(brandKits).where(mine).for('update')
-    const profile = change.answer ? scannedProfile(change.answer, row?.profile ?? null, new Date()) : undefined
-    await tx
-      .update(brandKits)
-      .set({
-        ...(profile ? { profile } : {}),
-        ...(change.unmatchedFonts ? { unmatchedFonts: change.unmatchedFonts } : {}),
-      })
-      .where(mine)
+    const before = row?.profile ?? null
+    const profile = change.answer
+      ? scannedProfile(change.answer, before, new Date(), change.style ?? null)
+      : change.style && before
+        ? { ...before, style: change.style }
+        : undefined
+    const set = {
+      ...(profile ? { profile } : {}),
+      ...(change.unmatchedFonts ? { unmatchedFonts: change.unmatchedFonts } : {}),
+    }
+    if (Object.keys(set).length > 0) await tx.update(brandKits).set(set).where(mine)
   })
 }
 

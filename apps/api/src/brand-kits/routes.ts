@@ -26,7 +26,7 @@ import {
   type ProfileEditRefusal,
   setPastAdRemoved,
 } from './brand-profile.ts'
-import { scanStatus, startBrandScan, websiteLink } from './brand-scan.ts'
+import { scanStatus, startBrandScan, startKitRebuild, websiteLink } from './brand-scan.ts'
 
 /** What each refusal to start a scan answers. */
 const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 503]> = {
@@ -37,6 +37,12 @@ const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 50
   'not-allowed': ['Only an Owner, Admin or Editor can use AI', 403],
   'used-up': ['This month’s AI is used up', 409],
   stopped: ['AI is paused for today. Try again tomorrow', 503],
+}
+
+/** What a refusal to start a kit rebuild answers when the brand has nothing to rebuild from. */
+const REBUILD_REFUSED: Record<'no-profile' | 'no-past-ads', [string, 404 | 409]> = {
+  'no-profile': ['This brand has no profile yet; scan its website first', 404],
+  'no-past-ads': ['Keep at least one past ad to rebuild the kit from', 409],
 }
 
 /** What each refusal of a profile edit answers. */
@@ -145,6 +151,17 @@ export function brandKitRoutes({
       { ...error(message), refusal: started.refusal, nextAt: started.nextAt } satisfies BrandScanRefused,
       status,
     )
+  })
+
+  // A kit rebuild: the brand style read again from the past ads left in; 201 with its job, or why it wasn't started.
+  app.post('/brands/:brandId/kit/rebuild', requireWriter, async (c) => {
+    const starter = { workspace: c.var.membership.workspaceId, brand: c.var.brand, member: c.var.session.userId }
+    const started = await startKitRebuild({ db, ...scans }, starter)
+    if (started.ok) return c.json({ job: started.job }, 201)
+    const { refusal } = started
+    const [message, status] =
+      refusal === 'no-profile' || refusal === 'no-past-ads' ? REBUILD_REFUSED[refusal] : SCAN_REFUSED[refusal]
+    return c.json({ ...error(message), refusal, nextAt: started.nextAt }, status)
   })
 
   return app

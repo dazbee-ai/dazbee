@@ -35,14 +35,15 @@ export type Lead = { kind: 'reference'; key: string; adKind: string | null } | {
  * logo.
  */
 export function planCall(input: RoundInput, lead: Lead | null, director: string): CallInput {
-  const own = briefPictures(input)
+  const own = briefPictures({ ...input, productPhotoKey: input.product?.photoKey }, true)
   const pictures = [...(lead ? [lead.key] : []), ...own].slice(0, MAX_REFERENCES)
   const parts = [
     `The canvas: ${shapeOf(input.size)}, ${input.size.width} × ${input.size.height} px.`,
     brandText(input.brand, input.profile ?? null),
+    input.product ? productNote(input.product) : '',
     input.projectBrief ? `Project brief:\n${input.projectBrief}` : '',
     input.idea ? `Creative angle for all four ads:\n${input.idea}` : '',
-    picturesNote(lead, input.pictures.length, Boolean(input.logoKey)),
+    picturesNote(lead, Boolean(input.product?.photoKey), input.pictures.length, Boolean(input.logoKey)),
     lead ? leadWords(lead) : '',
     `What the advertiser asks for:\n${input.words}`,
   ]
@@ -55,11 +56,18 @@ export function planCall(input: RoundInput, lead: Lead | null, director: string)
   }
 }
 
+/** Picked product facts as the planner reads them. */
+function productNote(product: NonNullable<RoundInput['product']>): string {
+  const lines = product.facts.length > 0 ? product.facts.map((line) => `- ${line}`) : [`- Product: ${product.name}`]
+  return `Picked product from the brand's feed:\n${lines.join('\n')}`
+}
+
 /** What each attached picture is, in order; nothing when there are none. */
-function picturesNote(lead: Lead | null, own: number, logo: boolean): string {
+function picturesNote(lead: Lead | null, hasProductPhoto: boolean, own: number, logo: boolean): string {
   const which = [
     lead?.kind === 'reference' && 'the reference ad',
     lead?.kind === 'liked' && 'the draft the advertiser liked',
+    hasProductPhoto && "the picked product's real photo",
     own === 1 && "the advertiser's own picture",
     own > 1 && `${own} of the advertiser's own pictures`,
     logo && "the brand's logo",

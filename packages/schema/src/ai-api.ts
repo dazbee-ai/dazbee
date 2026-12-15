@@ -237,6 +237,10 @@ export const BoardSizeTarget = z
   })
 export type BoardSizeTarget = z.infer<typeof BoardSizeTarget>
 
+/** A product row picked from one of the brand's feeds (validated against workspace + brand on the API). */
+export const PickedFeedProduct = z.object({ feedId: Id, rowId: Id })
+export type PickedFeedProduct = z.infer<typeof PickedFeedProduct>
+
 /** Shared brief fields for a Board round or more-like-this request. */
 const BoardBriefFields = {
   pageId: Id.optional(),
@@ -247,6 +251,10 @@ const BoardBriefFields = {
   size: AiSize,
   mode: z.string().nullish().optional(),
   kit: KitPicks.nullable().optional(),
+  /** Optional feed product row picked by the user; its photo goes only to drafts with `shows_product: true`. */
+  product: PickedFeedProduct.optional(),
+  /** Optional creative angle (from Ideas) carried across all four drafts. */
+  idea: z.string().trim().min(1).max(2000).optional(),
 }
 
 /**

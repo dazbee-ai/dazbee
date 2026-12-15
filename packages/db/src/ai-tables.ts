@@ -324,6 +324,8 @@ export const aiBriefs = pgTable(
       .default(sql`'{}'::text[]`),
     referenceKey: text('reference_key'),
     logoKey: text('logo_key'),
+    /** Real product photo key when a feed product was picked; sent only to `shows_product: true` drafts. */
+    productPhotoKey: text('product_photo_key'),
     likedKey: text('liked_key'),
     width: integer().notNull(),
     height: integer().notNull(),

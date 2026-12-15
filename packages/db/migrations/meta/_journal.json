@@ -71,6 +71,13 @@
       "when": 1797317990271,
       "tag": "0009_drop_brief_mode_not_null",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797319832901,
+      "tag": "0010_brief_product_photo",
+      "breakpoints": true
     }
   ]
 }

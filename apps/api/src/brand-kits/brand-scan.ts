@@ -6,7 +6,7 @@ import { and, desc, eq, isNotNull, isNull, notInArray, sql } from 'drizzle-orm'
 import type { PgBoss } from 'pg-boss'
 
 import { saveJob, SITE_UNREADABLE } from '@dazbee/ai'
-import { aiCalls, aiJobs, brandKits, brands, type Db, type Tx, pastAds } from '@dazbee/db'
+import { aiCalls, aiJobs, brandKits, brands, type Db, pastAds,type Tx } from '@dazbee/db'
 import {
   BRAND_SCAN_CALL,
   BRAND_SCAN_STAGE_CALLS,
@@ -39,6 +39,9 @@ export interface ScanStarter {
 /** A started scan's status, or why it wasn't started and when the next may start. */
 export type ScanStart =
   { ok: true; status: BrandScanStatus } | { ok: false; refusal: BrandScanRefusal; nextAt: string | null }
+
+/** Why a kit rebuild wasn't started: as a scan, or the brand has no profile, or no past ad to read. */
+export type RebuildRefusal = BrandScanRefusal | 'no-profile' | 'no-past-ads'
 
 /** How many scans a day a brand may have, and a workspace. */
 export const SCANS_A_DAY = { brand: 1, workspace: 3 } as const
@@ -107,9 +110,6 @@ export const REBUILDS_A_DAY = { brand: 3, workspace: 10 } as const
 
 /** A started kit rebuild's job, or why it wasn't started and when the next may start. */
 export type RebuildStart = { ok: true; job: string } | { ok: false; refusal: RebuildRefusal; nextAt: string | null }
-
-/** Why a kit rebuild wasn't started: as a scan, or the brand has no profile, or no past ad to read. */
-export type RebuildRefusal = BrandScanRefusal | 'no-profile' | 'no-past-ads'
 
 /**
  * Starts a kit rebuild: the brand style read again from the brand's past ads as they stand. Refused while scanning is

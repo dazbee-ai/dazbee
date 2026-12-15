@@ -117,6 +117,10 @@ export function BoardStage({
       ? toWorld(shown.camera, { x: shown.viewport.width / 2, y: shown.viewport.height / 2 })
       : { x: 160, y: 160 }
   }
+  const focusUserSection = (sectionId: string) => {
+    ai.dismissOffscreenSection(sectionId)
+    engineRef.current?.focusSection(sectionId, { reason: 'user' })
+  }
 
   const brandProducts = useBrandProducts({ workspaceId, brandId })
 
@@ -389,10 +393,7 @@ export function BoardStage({
           cameraStore={ctrl.cameraStore}
           viewport={engineRef.current?.snapshot().viewport ?? { width: 1200, height: 800 }}
           sectionIds={ai.offscreenSectionIds}
-          onFocusSection={(sectionId) => {
-            ai.dismissOffscreenSection(sectionId)
-            engineRef.current?.focusSection(sectionId, { reason: 'user' })
-          }}
+          onFocusSection={focusUserSection}
           onDismiss={ai.dismissOffscreenSection}
         />
 
@@ -535,10 +536,7 @@ export function BoardStage({
           onTryAgain={stageChat.handleTryAgain}
           onStopJob={(jobId) => void ai.handleStopJob(jobId)}
           onClearRefine={stageChat.closeRefine}
-          onFocusSection={(sectionId) => {
-            ai.dismissOffscreenSection(sectionId)
-            engineRef.current?.focusSection(sectionId, { reason: 'user' })
-          }}
+          onFocusSection={focusUserSection}
           onHoverSection={(sectionId) => engineRef.current?.setHighlightedSection(sectionId)}
         />
       )}

@@ -83,8 +83,8 @@ export type AdKindNote = z.infer<typeof AdKindNote>
 /** A profile field: the text the latest scan found, and the person's edit, which every read prefers, if any. */
 const ProfileField = <T extends z.ZodType>(value: T) => z.object({ scanned: value, edited: value.optional() })
 
-/** Each profile field's contract. */
-const PROFILE_VALUES = {
+/** Each profile field's contract: what its scanned text and its edit may hold. */
+export const PROFILE_VALUES = {
   oneLine: ProfileText(PROFILE_TEXT_LIMITS.oneLine),
   audience: ProfileText(PROFILE_TEXT_LIMITS.audience),
   pains: ProfileList(PROFILE_LIST_LIMITS.pains),
@@ -121,8 +121,21 @@ export const BrandProfile = z.object({
 })
 export type BrandProfile = z.infer<typeof BrandProfile>
 
-/** The name of a profile field. */
-export type ProfileFieldName = Exclude<keyof BrandProfile, 'scannedAt'>
+/** The profile's fields, in the order the profile call answers them. */
+export const PROFILE_FIELDS = Object.keys(PROFILE_VALUES) as (keyof typeof PROFILE_VALUES)[]
+
+/** The name of a profile field, as a route names the field it edits. */
+export const ProfileFieldName = z.enum(
+  PROFILE_FIELDS as [keyof typeof PROFILE_VALUES, ...(keyof typeof PROFILE_VALUES)[]],
+)
+export type ProfileFieldName = z.infer<typeof ProfileFieldName>
+
+/** A profile field's value as a person's edit sends it; checked against the field's own contract when stored. */
+export const EditProfileField = z.object({ value: z.unknown() })
+export type EditProfileField = z.infer<typeof EditProfileField>
+
+/** The value of a profile field: the person's edit when there is one, else the scanned text. */
+export type ProfileValue<F extends ProfileFieldName> = BrandProfile[F]['scanned']
 
 /**
  * The stages of a brand scan, in order: the site read, its ads, posts and LinkedIn ads found, the past ads read, then
@@ -218,6 +231,44 @@ export const BrandScanRefused = z.object({
   nextAt: z.iso.datetime().nullable(),
 })
 export type BrandScanRefused = z.infer<typeof BrandScanRefused>
+
+/**
+ * The brand's website and what its scans learned, as the kit page reads it beside the kit: the brand profile, null
+ * before a scan wrote one, and the site's fonts Dazbee's font catalog doesn't have, for the person to upload.
+ */
+export const BrandProfileView = z.object({
+  website: z.string().nullable(),
+  profile: BrandProfile.nullable(),
+  unmatchedFonts: z.array(z.string()),
+})
+export type BrandProfileView = z.infer<typeof BrandProfileView>
+
+/** Sets the brand's website, such as example.com, without scanning it. */
+export const SetBrandWebsite = z.object({ website: z.string().trim().min(1).max(MAX_URL_LENGTH) })
+export type SetBrandWebsite = z.infer<typeof SetBrandWebsite>
+
+/** The brand's website as it is saved. */
+export const BrandWebsite = z.object({ website: z.string() })
+export type BrandWebsite = z.infer<typeof BrandWebsite>
+
+/** A profile field's value: the person's edit when there is one, else the latest scanned text. */
+export function profileValue<F extends ProfileFieldName>(profile: BrandProfile, field: F): ProfileValue<F> {
+  const { scanned, edited } = profile[field]
+  return (edited ?? scanned) as ProfileValue<F>
+}
+
+/**
+ * The profile with the person's `value` as the field's edit, or with its edit dropped when `value` is undefined or the
+ * same as the scanned text; `value` is checked against the field's contract first, and a value it refuses gives null.
+ */
+export function profileWithEdit(profile: BrandProfile, field: ProfileFieldName, value: unknown): BrandProfile | null {
+  const { scanned } = profile[field]
+  if (value === undefined) return { ...profile, [field]: { scanned } }
+  const parsed = PROFILE_VALUES[field].safeParse(value)
+  if (!parsed.success) return null
+  const same = JSON.stringify(parsed.data) === JSON.stringify(scanned)
+  return { ...profile, [field]: same ? { scanned } : { scanned, edited: parsed.data } }
+}
 
 /** The profile a scan's answer makes of the profile `before`: every field's scanned text new, each edit kept. */
 export function scannedProfile(answer: BrandProfileAnswer, before: BrandProfile | null, at: Date): BrandProfile {

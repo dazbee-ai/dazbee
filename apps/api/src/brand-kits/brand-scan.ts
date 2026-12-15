@@ -179,7 +179,7 @@ export async function scanStatus(db: Db | Tx, workspace: string, brand: string, 
  * A website's address as a link to scan: https added when it names no scheme; null for one that is no web address or
  * is longer than a link may be.
  */
-function websiteLink(text: string): string | null {
+export function websiteLink(text: string): string | null {
   const trimmed = text.trim()
   const link = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
   try {

@@ -3,10 +3,18 @@
 // has that; else the closest Google family: of the same category (from the stack's generic family, else the name's
 // words), drawing the weights the site uses, sharing a word of its name that describes a design (Grotesk, Slab,
 // Display), and more used. A site's font files are never fetched.
-import type { FontFamily, WebsiteFont } from '@dazbee/schema'
+import type { FontFamily } from '@dazbee/schema'
 
-/** A site's font as the catalog has it: the family the site names first, the catalog's family, and how it matched. */
-export type FontMatch = Omit<WebsiteFont, 'role'>
+/**
+ * A site's font as the catalog has it: the family the site names first (or a system font's name), the catalog's
+ * family, and how it matched: `same` when the catalog has the site's own family, `fallback` when it has the next
+ * family the site's CSS names after it, `closest` when it is the closest the catalog has.
+ */
+export interface FontMatch {
+  site: string
+  family: string
+  match: 'same' | 'fallback' | 'closest'
+}
 
 /** A catalog family as matching reads it. */
 interface Candidate {

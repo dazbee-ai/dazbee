@@ -87,7 +87,7 @@ export async function fillKitFromScan(
     kit: filledKit(kit, { logo, colors: site ? siteColors(site) : {}, fonts: fonts?.matched ?? {}, voice }),
   }))
   await writeBesideKit(on, brand.id, {
-    ...(profile ? { profile } : {}),
+    ...(answer ? { answer } : {}),
     ...(fonts ? { unmatchedFonts: fonts.unmatched } : {}),
   })
 }
@@ -255,17 +255,32 @@ function parseColor(text: string | undefined): Color | null {
   return `#${two(r ?? 0)}${two(g ?? 0)}${two(b ?? 0)}ff`.toUpperCase()
 }
 
-/** Writes the profile and the unmatched fonts on the brand's kit row, made when missing, as never saved. */
+/**
+ * Writes the profile the answer makes and the unmatched fonts on the brand's kit row, made when missing, as never
+ * saved. The row is held while the profile is read and written, so an edit the person stores meanwhile is kept.
+ */
 async function writeBesideKit(
   on: FeatureRun,
   brand: string,
-  change: { profile?: BrandProfile; unmatchedFonts?: string[] },
+  change: { answer?: BrandProfileAnswer; unmatchedFonts?: string[] },
 ): Promise<void> {
   if (Object.keys(change).length === 0) return
-  await on.db
-    .insert(brandKits)
-    .values({ brandId: brand, workspaceId: on.workspace, updatedAt: NEVER_SAVED, ...change })
-    .onConflictDoUpdate({ target: brandKits.brandId, set: change })
+  const mine = and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, on.workspace))
+  await on.db.transaction(async (tx) => {
+    await tx
+      .insert(brandKits)
+      .values({ brandId: brand, workspaceId: on.workspace, updatedAt: NEVER_SAVED })
+      .onConflictDoNothing()
+    const [row] = await tx.select({ profile: brandKits.profile }).from(brandKits).where(mine).for('update')
+    const profile = change.answer ? scannedProfile(change.answer, row?.profile ?? null, new Date()) : undefined
+    await tx
+      .update(brandKits)
+      .set({
+        ...(profile ? { profile } : {}),
+        ...(change.unmatchedFonts ? { unmatchedFonts: change.unmatchedFonts } : {}),
+      })
+      .where(mine)
+  })
 }
 
 /** Writes the accounts the scan found on the brand's kit row, made when missing, keeping the person's corrections. */

@@ -39,6 +39,12 @@ const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 50
   stopped: ['AI is paused for today. Try again tomorrow', 503],
 }
 
+/** What a refusal to start a kit rebuild answers when the brand has nothing to rebuild from. */
+const REBUILD_REFUSED: Record<'no-profile' | 'no-past-ads', [string, 404 | 409]> = {
+  'no-profile': ['This brand has no profile yet; scan its website first', 404],
+  'no-past-ads': ['Keep at least one past ad to rebuild the kit from', 409],
+}
+
 /** What each refusal of a profile edit answers. */
 const EDIT_REFUSED: Record<ProfileEditRefusal, [string, 400 | 404]> = {
   'no-profile': ['This brand has no profile yet; scan its website first', 404],
@@ -152,14 +158,10 @@ export function brandKitRoutes({
     const starter = { workspace: c.var.membership.workspaceId, brand: c.var.brand, member: c.var.session.userId }
     const started = await startKitRebuild({ db, ...scans }, starter)
     if (started.ok) return c.json({ job: started.job }, 201)
+    const { refusal } = started
     const [message, status] =
-      started.refusal === 'brand-limit' || started.refusal === 'workspace-limit'
-        ? (['This kit was rebuilt as often as it may today; rebuild it again tomorrow', 429] as const)
-        : SCAN_REFUSED[started.refusal]
-    return c.json(
-      { ...error(message), refusal: started.refusal, nextAt: started.nextAt } satisfies BrandScanRefused,
-      status,
-    )
+      refusal === 'no-profile' || refusal === 'no-past-ads' ? REBUILD_REFUSED[refusal] : SCAN_REFUSED[refusal]
+    return c.json({ ...error(message), refusal, nextAt: started.nextAt }, status)
   })
 
   return app

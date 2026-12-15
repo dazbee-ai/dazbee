@@ -82,6 +82,14 @@ export function useBrandScan(
   const [refused, setRefused] = useState<ScanRefusal | null>(null)
   const [starting, setStarting] = useState(false)
   const [rebuilding, setRebuilding] = useState(false)
+  // Whether the page is still open, so a rebuild's wait stops when it closes.
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
   // The status last shown, to tell when a stage has finished since.
   const shown = useRef(first.status)
 
@@ -247,7 +255,7 @@ export function useBrandScan(
     }
     setRebuilding(true)
     const until = Date.now() + REBUILD_WAIT_MS
-    while (Date.now() < until) {
+    while (open.current && Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, REBUILD_POLL_MS))
       const response = await fetch(path('profile')).catch(() => null)
       const read = BrandProfileView.safeParse(response?.ok ? await response.json().catch(() => null) : null)
@@ -256,7 +264,7 @@ export function useBrandScan(
         break
       }
     }
-    setRebuilding(false)
+    if (open.current) setRebuilding(false)
     return null
   }, [path, view.profile?.style?.readAt])
 

@@ -266,7 +266,7 @@ describe('the brand scan’s ads', () => {
 function scraped(requests: Awaited<ReturnType<typeof scan>>['requests']) {
   return requests
     .flatMap((request) =>
-      request.input.kind === 'scrape' && request.call.function !== 'site-scrape'
+      request.input.kind === 'scrape' && !['site-scrape', 'shop'].includes(request.call.function)
         ? [[request.call.function, request.input.endpoint, request.input.target]]
         : [],
     )

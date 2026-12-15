@@ -115,6 +115,8 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
   for (const stage of feature.stages(feature.shape(input))) {
     const made = await settled(
       stage.map(async (call) => {
+        // A job saved before the feature gained a call it may go without makes its other calls.
+        if (!call.standsOn && attempt.presets[call.fn] === undefined) return null
         const { named, preset } = presetFor(call.fn)
         const built = call.build({
           input,

@@ -2805,6 +2805,7 @@ export const en = {
       posts: 'Posts',
       'linkedin-ads': 'LinkedIn ads',
       'ad-read': 'Ad read',
+      shop: 'Shop',
     },
     units: {
       'input-token': 'Input tokens',

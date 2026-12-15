@@ -1,11 +1,13 @@
 // The scrapers' adapters, Firecrawl and ScrapeCreators, on recorded and made-up answers: what each sends, the
 // usage it reports in seller credits, its price from the migration's price list, and what its errors mean. No call
 // leaves the machine.
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { CallInput } from '@dazbee/schema'
 
+import { shop, shopItemsOf } from '../functions/shop.ts'
 import { siteReadOf } from '../functions/site-scrape.ts'
+import { PUBLIC_ADDRESS, type TestSites, testSites } from '../outside/test-sites.ts'
 import { priceUsage } from '../price-list.ts'
 import { db } from '../test-ai.ts'
 import { firecrawlSeller } from './firecrawl.ts'
@@ -14,6 +16,38 @@ import { sellerFailure, type SellerRequest } from './seller.ts'
 import { expectDeclared, fakeFetch, fixture } from './test-fetch.ts'
 
 const SITE: CallInput = { kind: 'scrape', target: 'https://www.rocketlane.com' }
+
+/** A shop read of a site that links two shop pages, and the settings of the preset that reads it. */
+const SHOP: CallInput = {
+  kind: 'scrape',
+  target: 'http://shop.example/',
+  pages: ['https://shop.example/collections/all', 'https://shop.example/shop'],
+}
+const SHOP_SETTINGS = shop.presets['shopify-firecrawl-v2']?.settings ?? {}
+
+/** A Shopify product list of one product, as a shop serves it, with parts a shop read leaves out. */
+const PRODUCTS = {
+  products: [
+    {
+      id: 7,
+      title: 'Cold Brew',
+      handle: 'cold-brew',
+      body_html: '<p>Smooth.</p>',
+      vendor: 'Brand',
+      tags: ['coffee'],
+      images: [{ id: 1, src: 'https://cdn.example/7.jpg', variant_ids: [], width: 1080 }],
+      variants: [{ id: 70, title: '5 Packs', price: '749.00', available: true, sku: 'CB-5', featured_image: null }],
+    },
+  ],
+}
+
+let sites: TestSites
+
+beforeAll(async () => {
+  sites = await testSites()
+  sites.resolveTo('shop.example', [PUBLIC_ADDRESS])
+})
+afterAll(() => sites.close())
 
 function requestOf(input: CallInput, options: Record<string, unknown>): SellerRequest {
   return {
@@ -61,6 +95,72 @@ describe('firecrawlSeller', () => {
         .catch((error: unknown) => sellerFailure(error)),
     )
     expect(await Promise.all(answers)).toEqual(['next-seller', 'retry', 'fail'])
+  })
+})
+
+describe('firecrawlSeller reading a shop', () => {
+  it('reads a Shopify shop’s product list and currency through the safe fetch, at no credit', async () => {
+    sites.serve('shop.example', '/products.json?limit=50', (_request, response) =>
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(PRODUCTS)),
+    )
+    sites.serve('shop.example', '/meta.json', (_request, response) =>
+      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ currency: 'INR' })),
+    )
+    const { fetch, sent } = fakeFetch([])
+    const seller = firecrawlSeller('test-key', { fetch, outside: sites.settings })
+    const answer = await seller.call(requestOf(SHOP, SHOP_SETTINGS))
+    expect(sent).toEqual([])
+    expect(answer.usage).toEqual({ 'seller-credit': 0 })
+    if (answer.output.kind !== 'text') throw new Error('the shop read answered no text output')
+    expect(answer.output.json).toEqual({
+      source: 'shopify',
+      url: 'https://shop.example',
+      currency: 'INR',
+      products: [
+        {
+          id: 7,
+          title: 'Cold Brew',
+          handle: 'cold-brew',
+          body_html: '<p>Smooth.</p>',
+          images: [{ src: 'https://cdn.example/7.jpg', variant_ids: [] }],
+          variants: [{ id: 70, title: '5 Packs', price: '749.00', available: true, featured_image: null }],
+        },
+      ],
+    })
+    expect(shopItemsOf(answer.output).map((item) => [item.option, item.price])).toEqual([['5 Packs', '₹749']])
+    expect(await priceUsage(db, 'firecrawl', 'firecrawl-scrape-v2', answer.usage)).toMatchObject({ realCost: 0n })
+  })
+
+  it('reads the shop pages through Firecrawl when the site has no Shopify list, until one lists products', async () => {
+    sites.serve('shop.example', '/products.json?limit=50', (_request, response) => response.writeHead(404).end())
+    const page = (products: unknown[]) => ({
+      body: JSON.stringify({ success: true, data: { json: { products }, metadata: { creditsUsed: 5 } } }),
+    })
+    const { fetch, sent } = fakeFetch([['/v2/scrape', page([]), page([{ product: 'Peanut Butter', price: 399 }])]])
+    const answer = await firecrawlSeller('test-key', { fetch, outside: sites.settings }).call(
+      requestOf({ ...SHOP, pages: [...(SHOP.pages ?? []), 'https://shop.example/store'] }, SHOP_SETTINGS),
+    )
+    const options = Object.fromEntries(Object.entries(SHOP_SETTINGS).filter(([name]) => name !== 'shopify'))
+    expect(sent.map((s) => JSON.parse(String(s.body)) as unknown)).toEqual([
+      { ...options, url: 'https://shop.example/collections/all' },
+      { ...options, url: 'https://shop.example/shop' },
+    ])
+    expect(answer.usage).toEqual({ 'seller-credit': 10 })
+    if (answer.output.kind !== 'text') throw new Error('the shop read answered no text output')
+    expect(answer.output.json).toMatchObject({ source: 'pages', pages: [{ json: { products: [] } }, {}] })
+    expect(shopItemsOf(answer.output).map((item) => item.product)).toEqual(['Peanut Butter'])
+  })
+
+  it('answers that it found no shop, at no credit, for a site with no Shopify list and no shop pages', async () => {
+    const { fetch, sent } = fakeFetch([])
+    const answer = await firecrawlSeller('test-key', { fetch, outside: sites.settings }).call(
+      requestOf({ kind: 'scrape', target: 'https://nowhere.example/', pages: [] }, SHOP_SETTINGS),
+    )
+    expect([sent, answer.usage, answer.output]).toEqual([
+      [],
+      { 'seller-credit': 0 },
+      { kind: 'text', text: '', json: { source: 'none' } },
+    ])
   })
 })
 

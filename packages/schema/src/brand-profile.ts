@@ -135,7 +135,8 @@ export type BrandScanStage = z.infer<typeof BrandScanStage>
 
 /**
  * The place of each call of a brand scan in its job: the site, the profile, the Facebook page search, the LinkedIn
- * ads, the page's ads, the Instagram posts, then the ad reads of each place's past ads, from the first place given.
+ * ads, the page's ads, the Instagram posts, then the ad reads of each place's past ads, from the first place given,
+ * and last the shop read, which no stage waits on and so is in no stage.
  */
 export const BRAND_SCAN_CALL = {
   site: 0,
@@ -147,6 +148,7 @@ export const BRAND_SCAN_CALL = {
   metaReads: 6,
   linkedinReads: 8,
   postReads: 10,
+  shop: 13,
 } as const
 
 /**

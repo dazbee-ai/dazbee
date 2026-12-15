@@ -806,7 +806,7 @@ What a person asks the AI for in one go: a round, more like this, try again, a r
 _Avoid_: Job kind, action, feature alone (that is what a plan unlocks)
 
 **AI function**:
-One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split, the reading, the site scrape, the ad library, the posts, the LinkedIn ads, the ad read and the brand profile are the AI functions.
+One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split, the reading, the site scrape, the ad library, the posts, the LinkedIn ads, the ad read, the brand profile and the shop read are the AI functions.
 _Avoid_: Task, skill, endpoint, action
 
 **Brand scan**:

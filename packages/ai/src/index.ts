@@ -20,6 +20,7 @@ export { actionHold, estimateAction, featureSeconds } from './features/estimate.
 export { SITE_UNREADABLE } from './features/brand-scan.ts'
 export { FEATURES } from './features/features.ts'
 export { featureCalls, flowCalls, type HeldCall, holdOf } from './features/holds.ts'
+export { markProductsFeedDeleted, writeProductsFeed } from './features/products-feed.ts'
 export { ROUND_CALL } from './features/round.ts'
 export { FLOW_CALLS_AT_ONCE, type FlowAttempt, type FlowDeps, runFlowJob } from './features/runner.ts'
 export {
@@ -33,6 +34,7 @@ export {
   promptOf,
 } from './functions/ai-function.ts'
 export { RESIZE_PROMPT } from './functions/resize.ts'
+export type { ShopItem } from './functions/shop.ts'
 export type { AiFunctionDef, Preset } from './functions/types.ts'
 export { type PresetMeasured, presetMeasured, type PresetNumbers, presetNumbers } from './measured.ts'
 export { MODE_PRESETS, modeChanges } from './modes.ts'

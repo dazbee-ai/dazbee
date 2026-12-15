@@ -104,6 +104,36 @@ describe('scanAccounts', () => {
     })
     expect(noInstagram).toMatchObject({ instagram: null, pageId: '100773121957190' })
   })
+
+  it('matches a corrected page only by its link, never by a namesake', () => {
+    const accounts = scanAccounts({
+      links: [],
+      names: ['Sleepy Owl'],
+      pages: SLEEPY_OWL_PAGES,
+      corrected: { facebook: { link: 'https://www.facebook.com/sleepyowlindia' } },
+    })
+    expect(accounts).toMatchObject({ pageId: null, searchPage: true })
+  })
+
+  it('reads a page whose link gives its number without searching', () => {
+    for (const link of [
+      'https://www.facebook.com/profile.php?id=61550000000000',
+      'https://facebook.com/61550000000000',
+    ]) {
+      const accounts = scanAccounts({ links: [link], names: ['Sleepy Owl'], pages: SLEEPY_OWL_PAGES, corrected: {} })
+      expect(accounts).toMatchObject({ pageId: '61550000000000', searchPage: false })
+    }
+  })
+
+  it('reads a LinkedIn link with a broken escape as it is written', () => {
+    const accounts = scanAccounts({
+      links: ['https://www.linkedin.com/company/brand-%E0%A4'],
+      names: [],
+      pages: null,
+      corrected: {},
+    })
+    expect(accounts.linkedin).toEqual({ name: 'brand %E0%A4' })
+  })
 })
 
 describe('siteAccounts', () => {
@@ -148,5 +178,8 @@ describe('matchPage', () => {
       '1444121005849860',
     )
     expect(matchPage(SLEEPY_OWL_PAGES, { instagram: 'nobody', facebook: 'nowhere', names: ['Owl'] })).toBeNull()
+    // Names with nothing but punctuation match no page whose name is the same.
+    const blank = [{ pageId: '1', name: '…', igUsername: '_', alias: '-', likes: 5 }]
+    expect(matchPage(blank, { instagram: '.', facebook: '!', names: ['—'] })).toBeNull()
   })
 })

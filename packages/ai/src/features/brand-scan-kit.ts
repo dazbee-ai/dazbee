@@ -59,8 +59,9 @@ const LOGO_TIMEOUT_MS = 20_000
  * Writes what a scan found into the brand's kit in one save: from the site, its logo when the kit has none and each
  * colour and font role it hasn't set, a font only when Dazbee's catalog has the site's own family or one its stack
  * names; from the profile, the voice when the kit has none. The profile, keeping each field the person edited, the
- * site's fonts for empty roles that the catalog doesn't have, and the accounts found, keeping the person's
- * corrections, are written beside the kit. A logo that can't be added is left out.
+ * site's fonts for empty roles that the catalog doesn't have, are written beside the kit. The accounts found, keeping
+ * the person's corrections, are written first, so a kit save that fails still leaves them. A logo that can't be added
+ * is left out.
  */
 export async function fillKitFromScan(
   on: FeatureRun,
@@ -71,6 +72,7 @@ export async function fillKitFromScan(
     found = null,
   }: { site: SiteRead | null; answer: BrandProfileAnswer | null; found?: FoundAccounts | null },
 ): Promise<void> {
+  if (found) await writeFoundAccounts(on, brand.id, found)
   const before = await getBrandKit(on.db, on.workspace, brand.id)
   const profile = answer ? scannedProfile(answer, await storedProfile(on, brand.id), new Date()) : null
   const voice = profile ? (profile.voice.edited ?? profile.voice.scanned) : ''
@@ -88,7 +90,6 @@ export async function fillKitFromScan(
     ...(profile ? { profile } : {}),
     ...(fonts ? { unmatchedFonts: fonts.unmatched } : {}),
   })
-  if (found) await writeFoundAccounts(on, brand.id, found)
 }
 
 /** The profile the brand's kit row holds, if any. */

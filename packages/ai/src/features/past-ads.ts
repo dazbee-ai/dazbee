@@ -1,9 +1,10 @@
 // A brand scan's past ads: each ad or post it keeps, its picture fetched with the safe fetch and added to the brand's
 // asset library tagged past-ad, and its row in the past ads; an ad already stored with its read is neither fetched
-// nor read again, and a removed one is never added back. Each ad read is written on its past ad.
-import { and, eq } from 'drizzle-orm'
+// nor read again, and one the person removed, or whose picture they deleted from the library, is never added back.
+// Each ad read is written on its past ad.
+import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
 
-import { newId, pastAds } from '@dazbee/db'
+import { assets, newId, pastAds } from '@dazbee/db'
 import { type AdRead, AdReadAnswer, adReadOf, type CallOutput, MAX_UPLOAD_BYTES, PAST_AD_TAG } from '@dazbee/schema'
 
 import type { ScrapedAd } from '../functions/types.ts'
@@ -12,9 +13,13 @@ import { FetchRefused, safeFetch } from '../outside/safe-fetch.ts'
 import { pictureAssets, PictureRefused } from './assets.ts'
 import type { FeatureRun } from './types.ts'
 
-/** A past ad as the brand had it before the scan: its id, its read, and whether the person removed it. */
+/**
+ * A past ad as the brand had it before the scan: its id, its picture's asset, its read, and whether the person removed
+ * it or deleted its picture.
+ */
 export interface StoredPastAd {
   id: string
+  assetId: string
   read: AdRead | null
   removed: boolean
 }
@@ -42,14 +47,22 @@ export async function storedPastAds(on: FeatureRun, brand: string): Promise<Map<
   const rows = await on.db
     .select({
       id: pastAds.id,
+      assetId: pastAds.assetId,
       source: pastAds.source,
       sourceId: pastAds.sourceId,
       read: pastAds.read,
       removedAt: pastAds.removedAt,
+      deletedAt: assets.deletedAt,
     })
     .from(pastAds)
+    .innerJoin(assets, eq(assets.id, pastAds.assetId))
     .where(and(eq(pastAds.brandId, brand), eq(pastAds.workspaceId, on.workspace)))
-  return new Map(rows.map((row) => [pastAdKey(row), { id: row.id, read: row.read, removed: row.removedAt !== null }]))
+  return new Map(
+    rows.map((row) => [
+      pastAdKey(row),
+      { id: row.id, assetId: row.assetId, read: row.read, removed: row.removedAt !== null || row.deletedAt !== null },
+    ]),
+  )
 }
 
 /**
@@ -68,7 +81,7 @@ export async function keepPastAds(
     if (before?.removed) return null
     if (before?.read) return { ...ad, pastAdId: before.id, read: before.read, pictureKey: null }
     try {
-      return await addPastAd(on, brand, ad)
+      return await addPastAd(on, brand, ad, before ?? null)
     } catch (error) {
       const expected = error instanceof FetchRefused || error instanceof PictureRefused
       const log = expected ? console.warn : console.error
@@ -99,15 +112,23 @@ export async function writeReads(on: FeatureRun, ads: readonly KeptPastAd[], out
   }
 }
 
-/** Fetches `ad`'s picture, adds it to the brand's library and writes its past ad; the past ad kept. */
-async function addPastAd(on: FeatureRun, brand: { id: string; name: string }, ad: ScrapedAd): Promise<KeptPastAd> {
+/**
+ * Fetches `ad`'s picture, adds it to the brand's library and writes its past ad; the past ad kept. A past ad stored
+ * before with another picture leaves that picture's asset deleted, unless another past ad shows it too.
+ */
+async function addPastAd(
+  on: FeatureRun,
+  brand: { id: string; name: string },
+  ad: ScrapedAd,
+  before: StoredPastAd | null,
+): Promise<KeptPastAd> {
   const file = await safeFetch(ad.picture, { maxBytes: MAX_UPLOAD_BYTES, timeoutMs: PICTURE_TIMEOUT_MS }, on.outside)
   const type = outsidePictureType(file, (message) => new PictureRefused(message))
   const pictureKey = await on.files.save(file.bytes, type)
   const name = `${brand.name} ${ad.source === 'instagram' ? 'post' : 'ad'}`
-  const assets = pictureAssets({ workspace: on.workspace, brand: brand.id, name })
+  const library = pictureAssets({ workspace: on.workspace, brand: brand.id, name })
   const pastAdId = await on.db.transaction(async (tx) => {
-    const assetId = await assets.record(tx, { key: pictureKey, bytes: file.bytes }, PAST_AD_TAG)
+    const assetId = await library.record(tx, { key: pictureKey, bytes: file.bytes }, PAST_AD_TAG)
     const [row] = await tx
       .insert(pastAds)
       .values({
@@ -126,6 +147,23 @@ async function addPastAd(on: FeatureRun, brand: { id: string; name: string }, ad
       })
       .returning({ id: pastAds.id })
     if (!row) throw new Error(`the past ad ${pastAdKey(ad)} was not written`)
+    if (before && before.assetId !== assetId) {
+      const shown = tx
+        .select({ id: pastAds.id })
+        .from(pastAds)
+        .where(and(eq(pastAds.assetId, before.assetId), ne(pastAds.id, row.id)))
+      await tx
+        .update(assets)
+        .set({ deletedAt: new Date() })
+        .where(
+          and(
+            eq(assets.id, before.assetId),
+            isNull(assets.deletedAt),
+            sql`${assets.tags} = array[${PAST_AD_TAG}]::text[]`,
+            notExists(shown),
+          ),
+        )
+    }
     return row.id
   })
   return { ...ad, pastAdId, read: null, pictureKey }

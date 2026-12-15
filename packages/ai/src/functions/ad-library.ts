@@ -18,8 +18,33 @@ export interface PageResult {
   likes: number
 }
 
+/** An ad of the page as a scan reads it, with the library's collation id that its copies share. */
+export type MetaAd = ScrapedAd & { collation: string | null; video: boolean }
+
 /** The most ads of a page a scan keeps. */
 export const MAX_META_ADS = 10
+
+export const adLibrary: AiFunctionDef = {
+  kind: 'scrape',
+  presets: {
+    // One credit a request: US$0.0022 with 18% GST at ₹96.31.
+    scrapecreators: {
+      model: 'scrapecreators-api',
+      settings: {
+        endpoints: {
+          search: { path: '/v1/facebook/adLibrary/search/companies', param: 'query' },
+          ads: {
+            path: '/v1/facebook/adLibrary/company/ads',
+            param: 'pageId',
+            query: { status: 'ACTIVE', media_type: 'IMAGE_AND_MEME', country: 'ALL' },
+          },
+        },
+      },
+      guess: { cost: 213_654n, seconds: 15 },
+    },
+  },
+  fixedCharge: () => 0n,
+}
 
 /** The most characters of an ad's own text the ad read is told. */
 const WORDS = 300
@@ -81,31 +106,6 @@ const AdsAnswer = z.object({
     .nullish()
     .catch(null),
 })
-
-/** An ad of the page as a scan reads it, with the library's collation id that its copies share. */
-export type MetaAd = ScrapedAd & { collation: string | null; video: boolean }
-
-export const adLibrary: AiFunctionDef = {
-  kind: 'scrape',
-  presets: {
-    // One credit a request: US$0.0022 with 18% GST at ₹96.31.
-    scrapecreators: {
-      model: 'scrapecreators-api',
-      settings: {
-        endpoints: {
-          search: { path: '/v1/facebook/adLibrary/search/companies', param: 'query' },
-          ads: {
-            path: '/v1/facebook/adLibrary/company/ads',
-            param: 'pageId',
-            query: { status: 'ACTIVE', media_type: 'IMAGE_AND_MEME', country: 'ALL' },
-          },
-        },
-      },
-      guess: { cost: 213_654n, seconds: 15 },
-    },
-  },
-  fixedCharge: () => 0n,
-}
 
 /** The ad library's search for the pages named `name`. */
 export function pageSearchCall(name: string): CallInput {

@@ -13,6 +13,24 @@ export type LinkedinCompany = { id: string } | { name: string }
 /** The most LinkedIn ads a scan keeps. */
 export const MAX_LINKEDIN_ADS = 10
 
+export const linkedinAds: AiFunctionDef = {
+  kind: 'scrape',
+  presets: {
+    // One credit a request: US$0.0022 with 18% GST at ₹96.31.
+    scrapecreators: {
+      model: 'scrapecreators-api',
+      settings: {
+        endpoints: {
+          byId: { path: '/v1/linkedin/ads/search', param: 'companyId' },
+          byName: { path: '/v1/linkedin/ads/search', param: 'company' },
+        },
+      },
+      guess: { cost: 213_654n, seconds: 15 },
+    },
+  },
+  fixedCharge: () => 0n,
+}
+
 /** The most characters of an ad's own text the ad read is told. */
 const WORDS = 300
 
@@ -41,24 +59,6 @@ const AdsAnswer = z.object({
     .nullish()
     .catch(null),
 })
-
-export const linkedinAds: AiFunctionDef = {
-  kind: 'scrape',
-  presets: {
-    // One credit a request: US$0.0022 with 18% GST at ₹96.31.
-    scrapecreators: {
-      model: 'scrapecreators-api',
-      settings: {
-        endpoints: {
-          byId: { path: '/v1/linkedin/ads/search', param: 'companyId' },
-          byName: { path: '/v1/linkedin/ads/search', param: 'company' },
-        },
-      },
-      guess: { cost: 213_654n, seconds: 15 },
-    },
-  },
-  fixedCharge: () => 0n,
-}
 
 /** The read of the LinkedIn ads of `company`. */
 export function linkedinAdsCall(company: LinkedinCompany): CallInput {

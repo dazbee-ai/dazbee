@@ -42,12 +42,16 @@ export function scanAccounts({ links, names, pages, corrected }: AccountClues): 
   const instagram = corrected.instagram === undefined ? site.instagram : corrected.instagram
   const facebook = corrected.facebook === undefined ? site.facebook : corrected.facebook
   const linkedin = corrected.linkedin === undefined ? site.linkedin : corrected.linkedin
-  // A page the person named by its own id needs no search, and one corrected to none is never searched for.
-  const known = facebook?.id ?? null
+  // A page known by its own number needs no search, and one corrected to none is never searched for. A page the
+  // person corrected is matched only by their link, never by the brand's name.
+  const known = facebook ? pageIdOf(facebook) : null
   const searchPage = corrected.facebook !== null && !known
-  const page = searchPage
-    ? matchPage(pages ?? [], { instagram: instagramHandle(instagram), facebook: facebookAlias(facebook), names })
-    : null
+  const clues = {
+    instagram: instagramHandle(instagram),
+    facebook: facebookAlias(facebook),
+    names: corrected.facebook ? [] : names,
+  }
+  const page = searchPage ? matchPage(pages ?? [], clues) : null
   const pageInstagram = page?.igUsername ? instagramAccount(page.igUsername) : null
   return {
     instagram: instagramHandle(instagram ?? (corrected.instagram === undefined ? pageInstagram : null)),
@@ -95,9 +99,8 @@ export function matchPage(
 ): PageResult | null {
   const brandNames = new Set(names.map(plainName).filter(Boolean))
   const rules: ((page: PageResult) => boolean)[] = [
-    (page) => Boolean(instagram) && plainName(page.igUsername ?? '') === plainName(instagram ?? ''),
-    (page) =>
-      Boolean(facebook) && [page.alias ?? '', page.name].some((name) => plainName(name) === plainName(facebook ?? '')),
+    (page) => same(page.igUsername ?? '', instagram ?? ''),
+    (page) => [page.alias ?? '', page.name].some((name) => same(name, facebook ?? '')),
     (page) => brandNames.has(plainName(page.name)),
   ]
   for (const rule of rules) {
@@ -119,11 +122,26 @@ export function instagramHandle(account: BrandAccount | null): string | null {
   return handle && /^[\w.]+$/.test(handle) && !INSTAGRAM_PATHS.has(handle) ? handle : null
 }
 
+/** Whether two names are the same, compared as plain names, neither empty. */
+function same(a: string, b: string): boolean {
+  const plain = plainName(a)
+  return plain !== '' && plain === plainName(b)
+}
+
 /** The page alias a Facebook account's link names; null for a link that names it by number, or none. */
 function facebookAlias(account: BrandAccount | null): string | null {
   const url = account && urlOf(account.link)
   const [alias] = url ? url.pathname.split('/').filter(Boolean) : []
-  return alias && alias !== 'profile.php' && !FACEBOOK_PATHS.has(alias) ? alias : null
+  return alias && alias !== 'profile.php' && !/^\d+$/.test(alias) && !FACEBOOK_PATHS.has(alias) ? alias : null
+}
+
+/** The page's own number a Facebook account gives, or its link gives (profile.php?id=, or a path of digits). */
+function pageIdOf(account: BrandAccount): string | null {
+  if (account.id) return account.id
+  const url = urlOf(account.link)
+  const [first = ''] = url ? url.pathname.split('/').filter(Boolean) : []
+  if (first === 'profile.php') return url?.searchParams.get('id') || null
+  return /^\d+$/.test(first) ? first : null
 }
 
 /** The LinkedIn company an account's link names: by its number when the link gives one, else by name. */
@@ -131,7 +149,14 @@ function linkedinCompany(account: BrandAccount | null): LinkedinCompany | null {
   const url = account && urlOf(account.link)
   const [, slug] = url ? url.pathname.split('/').filter(Boolean) : []
   if (!slug) return null
-  return /^\d+$/.test(slug) ? { id: slug } : { name: decodeURIComponent(slug).replace(/-/g, ' ') }
+  if (/^\d+$/.test(slug)) return { id: slug }
+  let name = slug
+  try {
+    name = decodeURIComponent(slug)
+  } catch {
+    // A link whose escapes are broken is read as it is written.
+  }
+  return { name: name.replace(/-/g, ' ') }
 }
 
 /** The link of the Facebook page `page`, by its own id. */

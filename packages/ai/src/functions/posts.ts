@@ -9,6 +9,19 @@ import type { AiFunctionDef, ScrapedAd } from './types.ts'
 /** How many of the brand's latest posts a scan keeps. */
 export const MAX_POSTS = 12
 
+export const posts: AiFunctionDef = {
+  kind: 'scrape',
+  presets: {
+    // One credit a request: US$0.0022 with 18% GST at ₹96.31.
+    scrapecreators: {
+      model: 'scrapecreators-api',
+      settings: { path: '/v2/instagram/user/posts', param: 'handle' },
+      guess: { cost: 213_654n, seconds: 10 },
+    },
+  },
+  fixedCharge: () => 0n,
+}
+
 /** The most characters of a post's caption the ad read is told. */
 const WORDS = 200
 
@@ -49,19 +62,6 @@ const PostsAnswer = z.object({
     .nullish()
     .catch(null),
 })
-
-export const posts: AiFunctionDef = {
-  kind: 'scrape',
-  presets: {
-    // One credit a request: US$0.0022 with 18% GST at ₹96.31.
-    scrapecreators: {
-      model: 'scrapecreators-api',
-      settings: { path: '/v2/instagram/user/posts', param: 'handle' },
-      guess: { cost: 213_654n, seconds: 10 },
-    },
-  },
-  fixedCharge: () => 0n,
-}
 
 /** The read of the Instagram account `handle`'s latest posts. */
 export function postsCall(handle: string): CallInput {

@@ -16,6 +16,18 @@ import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest,
 import { addPrices, db, memoryFiles, newSeller, pngOf } from '../test-ai.ts'
 import { type FlowWorkspace, runFlow, saveFlow } from './test-features.ts'
 
+/** The two recorded brands' keys. */
+export type Brand = 'sleepyowl' | 'rocketlane'
+
+/** A recorded Firecrawl page, as a test changes it. */
+export type Page = { branding: Record<string, unknown>; metadata: Record<string, unknown> } & Record<string, unknown>
+
+/**
+ * Each AI function's output, by its name, or by its name and the call's place (`ad-library#4`), which wins, for a
+ * seller to answer with in place of the recorded one.
+ */
+export type Answers = Partial<Record<string, SellerOutput | 'fail'>>
+
 /** The two recorded brands: their names, websites and where their logos are served. */
 export const BRANDS = {
   sleepyowl: {
@@ -31,16 +43,14 @@ export const BRANDS = {
     website: 'https://www.rocketlane.com',
     logo: { host: 'cdn.prod.website-files.com', path: '/6360d3edc696260ba2aecbc7/637615eae7b1c63dd172c518_logo.svg' },
   },
-} as const
-
-export type Brand = keyof typeof BRANDS
-
-/** The recorded scan's calls, by brand and AI function. */
-const RECORDED = new URL('./fixtures/brand-scan/', import.meta.url)
+} as const satisfies Record<Brand, unknown>
 
 /** A logo as a site serves it: an SVG file. */
 export const LOGO_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect width="120" height="40"/></svg>'
+
+/** The recorded scan's calls, by brand and AI function. */
+const RECORDED = new URL('./fixtures/brand-scan/', import.meta.url)
 
 /** A price for each unit the recorded calls report: US$1 a million each. */
 const PRICES = (
@@ -52,15 +62,6 @@ const PRICES = (
     'output-token',
   ] satisfies UsageUnit[]
 ).map((unit) => ({ unit, pricePerMillion: 1_000_000n }))
-
-/** A recorded Firecrawl page, as a test changes it. */
-export type Page = { branding: Record<string, unknown>; metadata: Record<string, unknown> } & Record<string, unknown>
-
-/**
- * Each AI function's output, by its name, or by its name and the call's place (`ad-library#4`), which wins, for a
- * seller to answer with in place of the recorded one.
- */
-export type Answers = Partial<Record<string, SellerOutput | 'fail'>>
 
 /** The keys a scraper's answer names a picture's link by. */
 const PICTURE_KEYS = new Set(['image', 'original_image_url', 'resized_image_url', 'display_uri', 'url'])
@@ -127,35 +128,6 @@ export function siteWith(brand: Brand, change: (page: Page) => Page): Answers {
   return { 'site-scrape': { ...site, json: change(site.json as Page) } }
 }
 
-/**
- * A seller that answers each call as the recorded scan of `brand` did at its place, or as `answers` says, as a seller
- * making it would: priced, never marked replayed. A call the recording doesn't hold fails.
- */
-async function recordedSeller(
-  brand: Brand,
-  answers: Answers,
-  onCall: (request: SellerRequest) => Promise<void>,
-): Promise<SellerAdapter> {
-  const seller = newSeller(brand)
-  const adapter: SellerAdapter = {
-    seller,
-    async call(request: SellerRequest) {
-      const { function: fn, index } = request.call
-      await onCall(request)
-      const recorded = recordedCalls(brand, fn).find((call) => call.callIndex === index)
-      const answer = answers[`${fn}#${index}`] ?? answers[fn] ?? recorded?.output
-      if (answer === 'fail') throw new SellerError('refused', { status: 400 })
-      if (!answer || answer.kind !== 'text')
-        throw new SellerError(`no recording of ${fn} at ${index}`, { status: 404, code: 'not_recorded' })
-      return { output: answer, usage: recorded?.usage ?? { 'seller-credit': 1 } }
-    },
-  }
-  useSeller(adapter)
-  for (const model of ['firecrawl-scrape-v2', 'scrapecreators-api', 'gpt-6-luna', 'gpt-6.1-terra'])
-    await addPrices(seller, model, PRICES)
-  return adapter
-}
-
 /** The recorded calls of `fn` in the scan of `brand`, in their order. */
 export function recordedCalls(brand: Brand, fn: string): RecordedCall[] {
   const dir = new URL(`${fn}/`, RECORDED)
@@ -201,6 +173,35 @@ export async function besideKit(who: FlowWorkspace) {
     .from(brandKits)
     .where(and(eq(brandKits.brandId, who.brand), eq(brandKits.workspaceId, who.workspace)))
   return { profile: row?.profile ?? null, unmatchedFonts: row?.unmatchedFonts ?? [], accounts: row?.accounts ?? null }
+}
+
+/**
+ * A seller that answers each call as the recorded scan of `brand` did at its place, or as `answers` says, as a seller
+ * making it would: priced, never marked replayed. A call the recording doesn't hold fails.
+ */
+async function recordedSeller(
+  brand: Brand,
+  answers: Answers,
+  onCall: (request: SellerRequest) => Promise<void>,
+): Promise<SellerAdapter> {
+  const seller = newSeller(brand)
+  const adapter: SellerAdapter = {
+    seller,
+    async call(request: SellerRequest) {
+      const { function: fn, index } = request.call
+      await onCall(request)
+      const recorded = recordedCalls(brand, fn).find((call) => call.callIndex === index)
+      const answer = answers[`${fn}#${index}`] ?? answers[fn] ?? recorded?.output
+      if (answer === 'fail') throw new SellerError('refused', { status: 400 })
+      if (!answer || answer.kind !== 'text')
+        throw new SellerError(`no recording of ${fn} at ${index}`, { status: 404, code: 'not_recorded' })
+      return { output: answer, usage: recorded?.usage ?? { 'seller-credit': 1 } }
+    },
+  }
+  useSeller(adapter)
+  for (const model of ['firecrawl-scrape-v2', 'scrapecreators-api', 'gpt-6-luna', 'gpt-6.1-terra'])
+    await addPrices(seller, model, PRICES)
+  return adapter
 }
 
 /** Every link to a picture in a scraper's answer, as the ad libraries and Instagram name them. */

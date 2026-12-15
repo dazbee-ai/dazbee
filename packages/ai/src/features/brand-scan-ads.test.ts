@@ -5,7 +5,7 @@
 import { and, asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { assets, brandKits, pastAds } from '@dazbee/db'
+import { assets, brandKits, newId, pastAds } from '@dazbee/db'
 import { type BrandAccounts, NO_ACCOUNTS, PAST_AD_TAG } from '@dazbee/schema'
 
 import { db } from '../test-ai.ts'
@@ -29,8 +29,8 @@ describe('the brand scan’s ads', () => {
     const { ended, requests } = await scan(who, 'sleepyowl')
     expect(ended.state).toBe('done')
     expect(scraped(requests)).toEqual([
-      ['ad-library', 'search', 'Sleepy Owl'],
       ['ad-library', 'ads', SLEEPY_OWL_PAGE],
+      ['ad-library', 'search', 'Sleepy Owl'],
       ['posts', undefined, 'sleepyowlcoffee'],
     ])
 
@@ -89,9 +89,9 @@ describe('the brand scan’s ads', () => {
     const { ended, requests } = await scan(who, 'rocketlane')
     expect(ended.state).toBe('done')
     expect(scraped(requests)).toEqual([
+      ['ad-library', 'ads', '100773121957190'],
       ['ad-library', 'search', 'Rocketlane'],
       ['linkedin-ads', 'byName', 'rocketlane'],
-      ['ad-library', 'ads', '100773121957190'],
       ['posts', undefined, 'rocketlanehq'],
     ])
     expect(await pastAdsOf(who, 'meta')).toEqual([])
@@ -150,6 +150,42 @@ describe('the brand scan’s ads', () => {
     expect(prompt).not.toContain('Removed by the person')
   })
 
+  it('never adds back an ad whose picture the person deleted from the library', async () => {
+    const who = await flowWorkspace()
+    await scan(who, 'sleepyowl')
+    const [deleted] = await pastAdsOf(who, 'meta')
+    if (!deleted) throw new Error('no past ad')
+    await db.update(assets).set({ deletedAt: new Date() }).where(eq(assets.id, deleted.assetId))
+
+    const again = await scan(who, 'sleepyowl')
+    expect(again.ended.state).toBe('done')
+    const reads = again.requests.filter((request) => request.call.function === 'ad-read')
+    expect(reads.map((request) => (request.input.kind === 'text' ? request.input.pictures.length : 0))).toEqual([1])
+    expect(await pastAdsOf(who, 'meta')).toHaveLength(11)
+    const [asset] = await db.select().from(assets).where(eq(assets.id, deleted.assetId))
+    expect(asset?.deletedAt).not.toBeNull()
+  })
+
+  it('reads an ad left unread again, deleting the picture it showed before when the picture changed', async () => {
+    const who = await flowWorkspace()
+    await scan(who, 'sleepyowl')
+    const [unread] = await pastAdsOf(who, 'meta')
+    if (!unread) throw new Error('no past ad')
+    const [picture] = await db.select().from(assets).where(eq(assets.id, unread.assetId))
+    if (!picture) throw new Error('no picture')
+    const before = newId()
+    await db.insert(assets).values({ ...picture, id: before, sha256: 'a picture the ad showed before' })
+    await db.update(pastAds).set({ assetId: before, read: null }).where(eq(pastAds.id, unread.id))
+
+    const again = await scan(who, 'sleepyowl')
+    expect(again.ended.state).toBe('done')
+    const [after] = (await pastAdsOf(who, 'meta')).filter((ad) => ad.id === unread.id)
+    expect(after).toMatchObject({ assetId: picture.id })
+    expect(after?.read).not.toBeNull()
+    const [old] = await db.select().from(assets).where(eq(assets.id, before))
+    expect(old?.deletedAt).not.toBeNull()
+  })
+
   it('writes the profile from the site alone when ScrapeCreators fails', async () => {
     const who = await flowWorkspace()
     const { ended, requests } = await scan(who, 'sleepyowl', { 'ad-library': 'fail', posts: 'fail' })
@@ -181,13 +217,18 @@ describe('the brand scan’s ads', () => {
   })
 })
 
-/** The scraping requests a scan's seller was sent, as their function, endpoint and target, in the order sent. */
+/**
+ * The scraping requests a scan's seller was sent, as their function, endpoint and target, sorted: the calls of a stage
+ * are made at once, in no set order.
+ */
 function scraped(requests: Awaited<ReturnType<typeof scan>>['requests']) {
-  return requests.flatMap((request) =>
-    request.input.kind === 'scrape' && request.call.function !== 'site-scrape'
-      ? [[request.call.function, request.input.endpoint, request.input.target]]
-      : [],
-  )
+  return requests
+    .flatMap((request) =>
+      request.input.kind === 'scrape' && request.call.function !== 'site-scrape'
+        ? [[request.call.function, request.input.endpoint, request.input.target]]
+        : [],
+    )
+    .sort((a, b) => a.join(' ').localeCompare(b.join(' ')))
 }
 
 /** The words the profile call of a scan was given. */

@@ -5,7 +5,7 @@ import { drawScene } from './draw/draw.ts'
 import { drawVectorFrame, type VectorTarget } from './draw/vector.ts'
 import { type ResourceBytes, type ResourceCache, resourceCache, type Resources } from './resources.ts'
 import { render, type Scene } from './scene.ts'
-import { paragraphCache, textMeasure } from './text/cache.ts'
+import { type ParagraphCache, paragraphCache, textMeasure } from './text/cache.ts'
 
 /** What a PDF says about itself. */
 export interface VectorOptions {
@@ -276,13 +276,16 @@ function withParsedScene<T>(
   draw: (scene: Scene, resources: Resources) => T,
 ): T {
   const owned = cache ?? resourceCache(ck)
-  const paragraphs = paragraphCache()
+  // The cache's own paragraphs when it brings them, else ones kept for this draw alone.
+  let ownParagraphs: ParagraphCache | undefined
   try {
-    const resources: Resources = { ...owned.resources(bytes), paragraphs }
+    const given = owned.resources(bytes)
+    const paragraphs = given.paragraphs ?? (ownParagraphs = paragraphCache())
+    const resources: Resources = { ...given, paragraphs }
     const scene = render(design, frameId, undefined, textMeasure(ck, resources), bytes.variables)
     return draw(scene, resources)
   } finally {
-    paragraphs.delete()
+    ownParagraphs?.delete()
     if (!cache) owned.delete()
   }
 }

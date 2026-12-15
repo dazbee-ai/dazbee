@@ -97,7 +97,6 @@ function drawState(kit: DrawKit, id: string, take: PictureAi, rect: Rect, input:
   const middle = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
   const muted = hexColour(colours.muted)
   if (take.state === 'failed') {
-    drawWarning(kit, middle.x, middle.y - 26)
     const words = text.layout({
       text: input.words.failed,
       size: STATE_TEXT,
@@ -106,7 +105,10 @@ function drawState(kit: DrawKit, id: string, take: PictureAi, rect: Rect, input:
       lines: 2,
       align: 'center',
     })
-    if (words) text.draw(c, words, rect.x + 12, middle.y - 12)
+    const textHeight = words?.height ?? STATE_TEXT * 1.3
+    const textTop = middle.y + 6 - textHeight
+    drawWarning(kit, middle.x, textTop - 20)
+    if (words) text.draw(c, words, rect.x + 12, textTop)
     return
   }
   const arrival = input.arrivals.get(id)

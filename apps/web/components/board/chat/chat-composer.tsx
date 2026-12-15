@@ -1,8 +1,9 @@
 'use client'
 
 // Board chat composer (pen.dev C1–C4, #491, #492): auto-selection context chips, Refine painted-area
-// chip, product chip with real thumbnail, searchable Products feed picker, `@` board item picker,
-// picture upload button, single size picker, and cobalt send button.
+// chip, product chip with its photo and name, searchable Products feed picker, `@` board item picker
+// (with the feed's products after the board's items), picture upload button, single size picker, and
+// cobalt send button.
 import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
@@ -14,20 +15,22 @@ import {
 } from '@dazbee/schema'
 
 import { ArrowUpIcon, AttachmentIcon, CircleNotchIcon, HashIcon, RowsIcon } from '@/components/ui/icons.tsx'
+import { ProductPickerPopover } from '@/components/ui/product-picker.tsx'
 import { RoundSizePopover, useRoundSize } from '@/components/ui/round-size-popover.tsx'
+import {
+  type BrandFeedProduct,
+  matchProducts,
+  pickedProductOf,
+  productChipOf,
+  productKey,
+} from '@/lib/brand-products.ts'
 import { brandPath, readJson } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { IMAGE_ACCEPT, sendAsset } from '@/lib/upload-asset.ts'
 
-import {
-  ChatComposerChips,
-  ChatMentionPickerPopover,
-  ChatProductPickerPopover,
-  chipKey,
-} from './chat-composer-popovers.tsx'
-import type { BrandFeedProduct } from './use-brand-products.ts'
+import { ChatComposerChips, ChatMentionPickerPopover, chipKey } from './chat-composer-popovers.tsx'
 
 export interface RefineChipInfo {
   takeId: string
@@ -52,6 +55,18 @@ export interface ChatComposerSubmit {
   product?: PickedFeedProduct | undefined
 }
 
+/** A feed product as an `@` option, after the board's own items. */
+function productMentionOption(product: BrandFeedProduct): MentionOption {
+  return {
+    key: `product:${productKey(product)}`,
+    group: 'products',
+    label: product.option ? `${product.name} (${product.option})` : product.name,
+    subtitle: product.price || product.feedName,
+    ...(product.photoAssetId ? { thumbnailAssetId: product.photoAssetId } : {}),
+    item: productChipOf(product),
+  }
+}
+
 export function ChatComposer({
   workspaceId,
   brandId,
@@ -63,7 +78,6 @@ export function ChatComposer({
   placeholder,
   autoFocus = false,
   products = [],
-  extraMentionOptions = [],
   openProductPickerSignal = 0,
   onClearRefine,
   onSubmit,
@@ -78,7 +92,6 @@ export function ChatComposer({
   placeholder?: string | undefined
   autoFocus?: boolean | undefined
   products?: readonly BrandFeedProduct[] | undefined
-  extraMentionOptions?: readonly MentionOption[] | undefined
   openProductPickerSignal?: number | undefined
   onClearRefine?: (() => void) | undefined
   onSubmit: (payload: ChatComposerSubmit) => Promise<boolean>
@@ -199,9 +212,9 @@ export function ChatComposer({
       })
     }
     // Board items appear first when clicking `#`; feed products follow and remain searchable via `@query`.
-    out.push(...extraMentionOptions)
+    out.push(...products.map(productMentionOption))
     return out
-  }, [content, brandAssets, extraMentionOptions])
+  }, [content, brandAssets, products])
 
   const filteredMentions = useMemo(() => {
     if (mentionQuery === null) return []
@@ -212,11 +225,7 @@ export function ChatComposer({
       .slice(0, 14)
   }, [mentionQuery, mentionOptions])
 
-  const filteredProducts = useMemo(() => {
-    const q = productQuery.trim().toLowerCase()
-    if (!q) return products.slice(0, 20)
-    return products.filter((p) => p.name.toLowerCase().includes(q) || p.option.toLowerCase().includes(q)).slice(0, 20)
-  }, [products, productQuery])
+  const filteredProducts = useMemo(() => matchProducts(products, productQuery), [products, productQuery])
 
   const updateText = (next: string) => {
     setText(next)
@@ -247,14 +256,7 @@ export function ChatComposer({
   }
 
   const pickProduct = (product: BrandFeedProduct) => {
-    attachChip({
-      kind: 'product',
-      feedId: product.feedId,
-      rowId: product.rowId,
-      label: product.name,
-      ...(product.option ? { option: product.option } : {}),
-      ...(product.photoAssetId ? { photoAssetId: product.photoAssetId } : {}),
-    })
+    attachChip(productChipOf(product))
     setProductPickerOpen(false)
     textareaRef.current?.focus()
   }
@@ -284,7 +286,7 @@ export function ChatComposer({
       size: roundSize.size,
       context: allContext,
       pictures,
-      ...(productChip ? { product: { feedId: productChip.feedId, rowId: productChip.rowId } } : {}),
+      ...(productChip ? { product: pickedProductOf(productChip) } : {}),
     })
     if (ok !== false) {
       setText('')
@@ -329,6 +331,7 @@ export function ChatComposer({
     }
   }
 
+  const pickedProduct = manualChips.find((item) => item.kind === 'product') ?? null
   const hasChips = Boolean(refineChip || selectionChip || manualChips.length > 0)
   const resolvedPlaceholder = refineChip
     ? format(c.refinePlaceholder, { name: refineChip.takeName })
@@ -337,11 +340,13 @@ export function ChatComposer({
   return (
     <div className="relative">
       {productPickerOpen && products.length > 0 && (
-        <ChatProductPickerPopover
+        <ProductPickerPopover
           workspaceId={workspaceId}
           brandId={brandId}
           products={filteredProducts}
           query={productQuery}
+          pickedKey={pickedProduct ? productKey(pickedProduct) : null}
+          className="absolute inset-x-0 bottom-full mb-1.5"
           onQueryChange={setProductQuery}
           onPick={pickProduct}
         />
@@ -428,6 +433,7 @@ export function ChatComposer({
                 className={cn(
                   'studio-ghost grid size-8 cursor-pointer place-items-center rounded-full text-muted hover:text-text',
                   productPickerOpen && 'bg-surface text-text',
+                  pickedProduct && 'text-accent-text',
                 )}
               >
                 <RowsIcon size={14} aria-hidden />

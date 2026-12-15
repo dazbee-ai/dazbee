@@ -41,6 +41,17 @@ export const CHAT_LOG_ACTIONS = [
 export const ChatLogAction = z.enum(CHAT_LOG_ACTIONS)
 export type ChatLogAction = z.infer<typeof ChatLogAction>
 
+/** A picked feed product as a chat chip: the feed row, and its name, option and photo to show. */
+export const ChatProductChip = z.object({
+  kind: z.literal('product'),
+  feedId: Id,
+  rowId: Id,
+  label: z.string().trim().min(1).max(200),
+  option: z.string().max(120).optional(),
+  photoAssetId: AssetId.optional(),
+})
+export type ChatProductChip = z.infer<typeof ChatProductChip>
+
 /** Context attached to a chat message (selection, @ mentions, painted refine marks, picked product, uploads). */
 export const ChatContextItem = z.discriminatedUnion('kind', [
   z.object({
@@ -74,14 +85,7 @@ export const ChatContextItem = z.discriminatedUnion('kind', [
     marksAssetId: AssetId,
     label: z.string().trim().min(1).max(160),
   }),
-  z.object({
-    kind: z.literal('product'),
-    feedId: Id,
-    rowId: Id,
-    label: z.string().trim().min(1).max(200),
-    option: z.string().max(120).optional(),
-    photoAssetId: AssetId.optional(),
-  }),
+  ChatProductChip,
 ])
 export type ChatContextItem = z.infer<typeof ChatContextItem>
 
@@ -276,5 +280,7 @@ export const SeedBoardChatFromHome = z.object({
   sectionId: Id,
   takeIds: z.array(Id).min(1).max(12),
   pictureAssetIds: z.array(AssetId).max(MAX_REFERENCES).optional(),
+  /** The feed product the round was started with, shown on the brief's message in the chat. */
+  product: ChatProductChip.optional(),
 })
 export type SeedBoardChatFromHome = z.infer<typeof SeedBoardChatFromHome>

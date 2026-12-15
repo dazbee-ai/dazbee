@@ -1,21 +1,41 @@
 'use client'
 
 // The Home brief (`mocks/02-home`): the heading naming the brand, and the prompt box drawn as a picked
-// frame, holding the words, what is attached, and the toolbar: attach, the project the takes land in,
-// the round's size, the Brand kit, and send.
-// Sending opens the project's board (or makes a draft board), starts the round on it and lands there.
+// frame, holding the words, what is attached, and the toolbar: attach, the feed product, the project
+// the takes land in, the round's size, the Brand kit, whether to plan or generate, and send.
+// Sending opens the project's board (or makes a draft board) and lands there: Generate starts the
+// round on it, and Plan asks the board chat for ideas to make four from, as the chat's ideas button does.
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useRef, useState } from 'react'
 
-import { AiJobRefused, AiJobStarted, OpenedBoard, type ProjectSummary, type StoredBrandKit } from '@dazbee/schema'
+import {
+  AiJobRefused,
+  AiJobStarted,
+  BoardChatSummary,
+  OpenedBoard,
+  type ProjectSummary,
+  type StoredBrandKit,
+} from '@dazbee/schema'
 
 import { SpaceMark } from '@/components/library/canvas-rulers.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
 import { ArrowUpIcon, CircleNotchIcon } from '@/components/ui/icons.tsx'
+import { SegmentedControl } from '@/components/ui/radio-group.tsx'
 import { RoundSizePopover, useRoundSize } from '@/components/ui/round-size-popover.tsx'
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
+import { type BrandFeedProduct, useBrandProducts } from '@/lib/brand-products.ts'
 import { boardPath, brandPath, projectPath, readJson } from '@/lib/brand-routes.ts'
-import { designName, refusalKey, refusedWords } from '@/lib/brief.ts'
+import {
+  designName,
+  HOME_STARTS,
+  type HomeBrief,
+  homeChatSeed,
+  homeIdeasMessage,
+  homeRoundJob,
+  type HomeStart,
+  refusalKey,
+  refusedWords,
+} from '@/lib/brief.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
@@ -23,6 +43,7 @@ import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
 import { HomeAttachments, useHomeUploads } from './home-attachments.tsx'
 import { HomeFormatStrip } from './home-format-strip.tsx'
 import { HomeKitPopover, useHomeKitState } from './home-kit-popover.tsx'
+import { HomeProductPicker } from './home-product-picker.tsx'
 import { HomeAttachMenu, type HomeReferenceDesign, HomeTargetMenu } from './home-prompt-pickers.tsx'
 
 export type { HomeReferenceDesign }
@@ -54,10 +75,13 @@ export function PromptFrame({
   const kitState = useHomeKitState(workspaceId, brandId, kit)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const uploads = useHomeUploads(workspaceId, brandId)
+  const { products } = useBrandProducts({ workspaceId, brandId })
 
   const [words, setWords] = useState('')
   const roundSize = useRoundSize()
   const [reference, setReference] = useState<HomeReferenceDesign | null>(null)
+  const [product, setProduct] = useState<BrandFeedProduct | null>(null)
+  const [start, setStart] = useState<HomeStart>('generate')
   const [submitting, setSubmitting] = useState(false)
   const [errorText, setErrorText] = useState<string | null>(null)
 
@@ -82,6 +106,37 @@ export function PromptFrame({
             body: JSON.stringify({ name: designName(trimmed) || t.library.untitled, projectId: null }),
           })
       const board = OpenedBoard.parse(await readJson(boardRes))
+      const brief: HomeBrief = {
+        words: trimmed,
+        pictures: uploads.pictureIds,
+        size: roundSize.size,
+        kit: kitState.picks,
+        reference: reference ? { designId: reference.id } : null,
+        product,
+      }
+
+      if (start === 'plan') {
+        const chatRes = await fetch(boardPath(workspaceId, brandId, board.id, 'chats'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{}',
+        })
+        const chat = BoardChatSummary.parse(await readJson(chatRes))
+        const ideasRes = await fetch(boardPath(workspaceId, brandId, board.id, 'chats', chat.id, 'messages'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(homeIdeasMessage(brief)),
+        })
+        if (!ideasRes.ok) {
+          const body: unknown = await ideasRes.json().catch(() => null)
+          const refusal = AiJobRefused.safeParse(body).data?.refusal ?? null
+          setErrorText(refusedWords(refusalKey(refusal), t))
+          setSubmitting(false)
+          return
+        }
+        router.push(boardPath(workspaceId, brandId, board.id))
+        return
+      }
 
       const sectionId = crypto.randomUUID()
       const takeIds = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
@@ -89,16 +144,7 @@ export function PromptFrame({
       const jobRes = await fetch(boardPath(workspaceId, brandId, board.id, 'ai', 'jobs'), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          kind: 'round',
-          sectionId,
-          takeIds,
-          words: trimmed,
-          pictures: uploads.pictureIds,
-          size: roundSize.size,
-          kit: kitState.picks,
-          ...(reference ? { reference: { designId: reference.id } } : {}),
-        }),
+        body: JSON.stringify(homeRoundJob(brief, sectionId, takeIds)),
       })
 
       if (!jobRes.ok) {
@@ -114,13 +160,7 @@ export function PromptFrame({
         await fetch(boardPath(workspaceId, brandId, board.id, 'chats', 'seed-home'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            words: trimmed,
-            jobId: started.data.job,
-            sectionId,
-            takeIds,
-            pictureAssetIds: uploads.pictureIds,
-          }),
+          body: JSON.stringify(homeChatSeed(brief, started.data.job, sectionId, takeIds)),
         }).catch(() => null)
       }
 
@@ -132,6 +172,7 @@ export function PromptFrame({
     }
   }
 
+  const submitLabel = start === 'plan' ? s.submitPlan : s.submit
   const [titleBefore, titleAfter = ''] = s.titleTemplate.split('{brand}')
 
   return (
@@ -182,6 +223,8 @@ export function PromptFrame({
           <HomeAttachments
             workspaceId={workspaceId}
             brandId={brandId}
+            product={product}
+            onRemoveProduct={() => setProduct(null)}
             reference={reference}
             onRemoveReference={() => setReference(null)}
             uploads={uploads.uploads}
@@ -236,6 +279,13 @@ export function PromptFrame({
               onUploadClick={() => fileInputRef.current?.click()}
               onPickReference={setReference}
             />
+            <HomeProductPicker
+              workspaceId={workspaceId}
+              brandId={brandId}
+              products={products}
+              picked={product}
+              onPick={setProduct}
+            />
             <HomeTargetMenu
               brandName={brandName}
               projects={projects}
@@ -247,11 +297,24 @@ export function PromptFrame({
             <HomeKitPopover workspaceId={workspaceId} brandId={brandId} brandName={brandName} state={kitState} />
 
             <div className="ms-auto flex shrink-0 items-center gap-2">
+              <SegmentedControl
+                look="track"
+                label={s.start.label}
+                options={HOME_STARTS}
+                value={start}
+                onPick={setStart}
+                testId="studio-prompt-start"
+                labels={{ plan: s.start.plan, generate: s.start.generate }}
+                optionProps={(option) => ({
+                  title: option === 'plan' ? s.start.planHint : s.start.generateHint,
+                  'data-testid': `studio-prompt-start-${option}`,
+                })}
+              />
               <button
                 type="submit"
                 disabled={submitting || uploads.uploading}
-                aria-label={submitting ? s.starting : s.submit}
-                title={s.submit}
+                aria-label={submitting ? (start === 'plan' ? s.planning : s.starting) : submitLabel}
+                title={submitLabel}
                 data-testid="studio-prompt-submit"
                 className={cn(buttonStyles({ variant: 'accent', size: 'icon' }), 'size-11 rounded-full')}
               >

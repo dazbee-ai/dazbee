@@ -1,14 +1,16 @@
 'use client'
 
-// What is attached to the Home brief: pictures uploaded into the brand's assets as they are picked,
-// each a thumbnail that spins while it uploads, and the reference ad as a chip with its picture; each
-// with a × that takes it off.
+// What is attached to the Home brief: the picked feed product as a chip with its photo and name,
+// pictures uploaded into the brand's assets as they are picked, each a thumbnail that spins while it
+// uploads, and the reference ad as a chip with its picture; each with a × that takes it off.
 import { useState } from 'react'
 
 import { type AssetSummary, MAX_REFERENCES } from '@dazbee/schema'
 
 import { CircleNotchIcon, XIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { ProductChip } from '@/components/ui/product-picker.tsx'
+import { type BrandFeedProduct, productChipOf } from '@/lib/brand-products.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { designPictureSrc } from '@/lib/design-picture.ts'
@@ -58,6 +60,8 @@ export function useHomeUploads(workspaceId: string, brandId: string) {
 export function HomeAttachments({
   workspaceId,
   brandId,
+  product,
+  onRemoveProduct,
   reference,
   onRemoveReference,
   uploads,
@@ -65,15 +69,28 @@ export function HomeAttachments({
 }: {
   workspaceId: string
   brandId: string
+  product: BrandFeedProduct | null
+  onRemoveProduct: () => void
   reference: HomeReferenceDesign | null
   onRemoveReference: () => void
   uploads: readonly HomeUpload[]
   onRemoveUpload: (key: string) => void
 }) {
   const t = useMessages()
-  if (!reference && uploads.length === 0) return null
+  if (!product && !reference && uploads.length === 0) return null
   return (
-    <ul aria-label={t.home.attachments} className="flex flex-wrap gap-2" data-testid="home-attachments">
+    <ul aria-label={t.home.attachments} className="flex flex-wrap items-center gap-2" data-testid="home-attachments">
+      {product && (
+        <li className="flex max-w-full">
+          <ProductChip
+            workspaceId={workspaceId}
+            brandId={brandId}
+            chip={productChipOf(product)}
+            testId="home-product-chip"
+            onRemove={onRemoveProduct}
+          />
+        </li>
+      )}
       {reference && (
         <li className="relative flex items-center gap-2 rounded-[0.625rem] border border-line-strong bg-surface py-1 ps-1.5 pe-7">
           <span className="size-8 overflow-hidden rounded-[0.375rem] bg-bg">

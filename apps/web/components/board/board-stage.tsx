@@ -19,9 +19,9 @@ import { type Access, type BoardContent, type BoardPageId, defaultBoardPageId, t
 
 import { BoardChatCollapsedPill, BoardChatPanel } from '@/components/board/chat/board-chat-panel.tsx'
 import { useBoardStageChat } from '@/components/board/chat/use-board-stage-chat.ts'
-import { useBrandProducts } from '@/components/board/chat/use-brand-products.ts'
 import { AiNote } from '@/components/ui/ai-note.tsx'
 import { takeArrivalPercent } from '@/lib/board/board-ai-poll.ts'
+import { useBrandProducts } from '@/lib/brand-products.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -518,7 +518,6 @@ export function BoardStage({
           retryingTakeId={ai.retryingTakeId}
           refineChip={stageChat.refineChip}
           products={brandProducts.products}
-          extraMentionOptions={brandProducts.mentionOptions}
           highlightedSectionId={boardHoveredSectionId}
           onCollapse={() => stageChat.setChatOpen(false)}
           onNewChat={() => void stageChat.chat.createNewChat()}

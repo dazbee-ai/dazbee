@@ -29,14 +29,14 @@ import {
   SparksIcon,
 } from '@/components/ui/icons.tsx'
 import { overlayScroll, useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
+import type { BrandFeedProduct } from '@/lib/brand-products.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
-import { ChatComposer, type ChatComposerSubmit, type MentionOption, type RefineChipInfo } from './chat-composer.tsx'
+import { ChatComposer, type ChatComposerSubmit, type RefineChipInfo } from './chat-composer.tsx'
 import { ChatIdeaCards } from './chat-idea-cards.tsx'
 import { ChatJobCard } from './chat-job-card.tsx'
-import type { BrandFeedProduct } from './use-brand-products.ts'
 
 export function BoardChatPanel({
   workspaceId,
@@ -56,7 +56,6 @@ export function BoardChatPanel({
   retryingTakeId,
   refineChip,
   products = [],
-  extraMentionOptions = [],
   highlightedSectionId = null,
   onCollapse,
   onNewChat,
@@ -89,7 +88,6 @@ export function BoardChatPanel({
   retryingTakeId: string | null
   refineChip: RefineChipInfo | null
   products?: readonly BrandFeedProduct[] | undefined
-  extraMentionOptions?: readonly MentionOption[] | undefined
   highlightedSectionId?: string | null | undefined
   onCollapse: () => void
   onNewChat: () => void
@@ -408,7 +406,6 @@ export function BoardChatPanel({
             refineChip={refineChip}
             sending={sending}
             products={products}
-            extraMentionOptions={extraMentionOptions}
             openProductPickerSignal={productPickerSignal}
             onClearRefine={onClearRefine}
             onSubmit={onSendMessage}

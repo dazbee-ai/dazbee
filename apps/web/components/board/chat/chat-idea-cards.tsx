@@ -2,7 +2,7 @@
 
 // Numbered Idea angle cards inside Board chat (pen.dev C1 & C2): collapsible `6 ideas ⌄` bar
 // for past turns, and expandable numbered cards with cobalt active border + `Make 4` and `Put on board`.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import type { IdeaAngle } from '@dazbee/schema'
 
@@ -27,6 +27,11 @@ export function ChatIdeaCards({
   const c = useMessages().board.chat
   const [collapsed, setCollapsed] = useState(defaultCollapsed)
   const [selectedId, setSelectedId] = useState<string | null>(angles[0]?.id ?? null)
+
+  // Auto-collapse earlier idea lists into a compact pill once a job starts below them (pen.dev C2).
+  useEffect(() => {
+    if (defaultCollapsed) setCollapsed(true)
+  }, [defaultCollapsed])
 
   if (collapsed) {
     return (
@@ -68,10 +73,10 @@ export function ChatIdeaCards({
             key={`${angle.id}-${index}`}
             data-testid={`chat-idea-card-${index + 1}`}
             className={cn(
-              'rounded-[0.75rem] border px-3 py-2.5 transition-colors duration-150',
+              'rounded-[0.875rem] border px-3.5 py-3 transition-colors duration-150',
               active
-                ? 'border-accent bg-accent-soft/20'
-                : 'border-line bg-surface/60 hover:border-line-strong hover:bg-surface',
+                ? 'border-accent bg-accent-soft/15'
+                : 'border-line bg-surface/55 hover:border-line-strong hover:bg-surface/90',
             )}
           >
             <button

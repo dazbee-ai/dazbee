@@ -17,7 +17,6 @@ import {
 import { toWorld } from '@dazbee/editor/camera'
 import { type Access, type BoardContent, type BoardPageId, defaultBoardPageId, type Point } from '@dazbee/schema'
 
-import { BoardChatEmpty } from '@/components/board/chat/board-chat-empty.tsx'
 import { BoardChatCollapsedPill, BoardChatPanel } from '@/components/board/chat/board-chat-panel.tsx'
 import { useBoardStageChat } from '@/components/board/chat/use-board-stage-chat.ts'
 import { useBrandProducts } from '@/components/board/chat/use-brand-products.ts'
@@ -29,6 +28,7 @@ import { format } from '@/lib/i18n/index.ts'
 
 import { AddPicturePanel } from './add-picture-panel.tsx'
 import { BoardContextMenu } from './board-context-menu.tsx'
+import { BoardEmptyPage } from './board-empty-page.tsx'
 import { BoardOffscreenMarkers } from './board-offscreen-markers.tsx'
 import { BoardOverlays } from './board-overlays.tsx'
 import { BoardPagesPill } from './board-pages-panel.tsx'
@@ -160,13 +160,25 @@ export function BoardStage({
 
   useEffect(() => {
     const arrivals = new Map<string, number>()
+    const failedTakeIds = new Set<string>()
     for (const id of Object.keys(linkState.content.pictures)) {
       const percent = takeArrivalPercent(ai.boardAi, id)
       if (percent !== null) arrivals.set(id, percent)
     }
+    if (ai.boardAi) {
+      const failedJobs = new Set(
+        ai.boardAi.jobs.filter((j) => j.state === 'failed' || j.state === 'cancelled').map((j) => j.id),
+      )
+      for (const take of ai.boardAi.takes) {
+        if (take.state === 'failed' || (take.state === 'waiting' && failedJobs.has(take.jobId))) {
+          failedTakeIds.add(take.takeId)
+        }
+      }
+    }
     engineRef.current?.setShown({
       presences: linkState.presences,
       arrivals,
+      failedTakeIds,
       retryingTakeId: ai.retryingTakeId,
       openCommentId: ctrl.openCommentId,
       pendingCommentAt: ctrl.pendingCommentAt,
@@ -229,13 +241,8 @@ export function BoardStage({
     activePageItems.notes.length === 0 &&
     activePageItems.sections.length === 0 &&
     !activePageItems.comments.some(([, c]) => !c.parentId && !c.resolved)
-  const showCentredChat =
-    pageEmpty &&
-    stageChat.chat.loaded &&
-    stageChat.chat.messages.length === 0 &&
-    !addPictureOpen &&
-    !linkState.endReason
-  const showDockedChat = !showCentredChat && stageChat.chatOpen
+  const showEmptyCanvas = pageEmpty && !addPictureOpen && !linkState.endReason
+  const showDockedChat = stageChat.chatOpen
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -361,28 +368,18 @@ export function BoardStage({
           onConnectorSettings={actions.connectorSettings}
         />
 
-        {showCentredChat && (
-          <BoardChatEmpty
-            workspaceId={workspaceId}
-            brandId={brandId}
-            brandName={brandName}
-            boardId={boardId}
-            projectName={projectName}
-            projectHasBrief={projectHasBrief}
+        {showEmptyCanvas && (
+          <BoardEmptyPage
             canEdit={canEdit}
-            content={activeContent}
+            projectHasBrief={projectHasBrief}
             sending={stageChat.chat.sending}
-            error={stageChat.chat.error}
-            products={brandProducts.products}
-            extraMentionOptions={brandProducts.mentionOptions}
-            onSendMessage={stageChat.handleChatSend}
-            onIdeasFromBrief={stageChat.handleIdeasFromBrief}
-            onAddPicture={() => setAddPictureOpen(true)}
-            onAddNote={() => engineRef.current?.setTool('note')}
+            onIdeas={stageChat.handleIdeasFromBrief}
+            onPicture={() => setAddPictureOpen(true)}
+            onNote={() => engineRef.current?.setTool('note')}
           />
         )}
 
-        {!showCentredChat && !showDockedChat && <BoardChatCollapsedPill onOpen={() => stageChat.setChatOpen(true)} />}
+        {!showDockedChat && <BoardChatCollapsedPill onOpen={() => stageChat.setChatOpen(true)} />}
 
         <BoardOffscreenMarkers
           content={activeContent}
@@ -529,6 +526,7 @@ export function BoardStage({
           onSendMessage={stageChat.handleChatSend}
           onMakeFromIdea={(angle) => void stageChat.handleMakeFromIdea(angle)}
           onPutIdeaOnBoard={stageChat.handlePutIdeaOnBoard}
+          onIdeasFromBrief={stageChat.handleIdeasFromBrief}
           onQuickPrompt={stageChat.handleQuickPrompt}
           onTryAgain={stageChat.handleTryAgain}
           onStopJob={(jobId) => void ai.handleStopJob(jobId)}

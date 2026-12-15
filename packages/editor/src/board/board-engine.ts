@@ -124,7 +124,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         pageCameras.set(activePageId, camera)
         emit()
       }
-      const motionFrame = motion.step(content, activePageId, now, reducedMotion)
+      const motionFrame = motion.step(content, activePageId, now, reducedMotion, shown.failedTakeIds)
       painter.paint({
         content,
         pageId: activePageId,

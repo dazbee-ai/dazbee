@@ -114,7 +114,11 @@ export async function sendBoardChatMessage(
 
   const authorName = await userName(db, starter.member)
   const historyRows = await loadMessages(db, chatRow.id)
-  const userPayload: BoardChatMessagePayload = input.context?.length ? { context: input.context } : {}
+  const isDirectPick = input.directAction?.kind === 'make_takes'
+  const userPayload: BoardChatMessagePayload = {
+    ...(input.context?.length ? { context: input.context } : {}),
+    ...(isDirectPick ? { logAction: 'picked_idea' as const } : {}),
+  }
 
   const { profile, facts, projectBrief, projectName, hasProductsFeed } = await loadBrandContext(
     db,
@@ -123,10 +127,9 @@ export async function sendBoardChatMessage(
     starter.brand.name,
     board.projectId,
   )
-  const readSources = [
-    ...(profile ? ['brand profile'] : []),
-    ...(projectBrief ? [`project brief "${projectName ?? 'Project'}"`] : []),
-  ]
+  const readSources = isDirectPick
+    ? []
+    : [...(profile ? ['brand profile'] : []), ...(projectBrief ? [`project brief "${projectName ?? 'Project'}"`] : [])]
   const takes = readyTakesOnBoard(board.content)
 
   const answer = input.directAction
@@ -169,7 +172,7 @@ export async function sendBoardChatMessage(
       .values({
         id: newId(),
         chatId: lockedChat.id,
-        role: 'user',
+        role: isDirectPick ? 'log' : 'user',
         authorId: starter.member,
         authorName,
         text: input.text,

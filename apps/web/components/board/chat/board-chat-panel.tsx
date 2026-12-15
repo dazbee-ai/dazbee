@@ -27,6 +27,7 @@ import {
   SidebarCollapseIcon,
   SparksIcon,
 } from '@/components/ui/icons.tsx'
+import { overlayScroll, useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -62,6 +63,7 @@ export function BoardChatPanel({
   onSendMessage,
   onMakeFromIdea,
   onPutIdeaOnBoard,
+  onIdeasFromBrief,
   onQuickPrompt,
   onTryAgain,
   onStopJob,
@@ -94,6 +96,7 @@ export function BoardChatPanel({
   onSendMessage: (payload: ChatComposerSubmit) => Promise<boolean>
   onMakeFromIdea: (angle: IdeaAngle) => void
   onPutIdeaOnBoard: (angle: IdeaAngle) => void
+  onIdeasFromBrief?: (() => void) | undefined
   onQuickPrompt: (prompt: string, step?: ChatNextStep) => void
   onTryAgain: (takeId: string) => void
   onStopJob: (jobId: string) => void
@@ -105,6 +108,7 @@ export function BoardChatPanel({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [productPickerSignal, setProductPickerSignal] = useState(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  const scrollOverlayRef = useOverlayScroll(scrollRef)
 
   useEffect(() => {
     const el = scrollRef.current
@@ -129,7 +133,8 @@ export function BoardChatPanel({
     <aside
       aria-label={c.title}
       data-testid="board-chat-panel"
-      className="relative z-20 flex h-full w-[22.5rem] shrink-0 flex-col border-s border-line bg-bg text-text"
+      style={{ inlineSize: 'clamp(312px, 28vw, 368px)' }}
+      className="relative z-20 flex h-full w-90 min-w-0 shrink-0 flex-col overflow-hidden border-s border-line bg-bg text-text"
     >
       {/* Header: Chat + Brand · Project + New chat / History / Collapse */}
       <header className="relative flex items-center justify-between gap-2 border-b border-line px-4 py-3">
@@ -185,6 +190,7 @@ export function BoardChatPanel({
         {/* History switcher popover */}
         {historyOpen && (
           <div
+            ref={overlayScroll}
             data-testid="board-chat-history-menu"
             className="absolute inset-e-3 top-full z-30 mt-1 max-h-72 w-72 overflow-y-auto rounded-[0.875rem] border border-line-strong bg-bg p-1.5 shadow-panel"
           >
@@ -215,8 +221,28 @@ export function BoardChatPanel({
         )}
       </header>
 
-      {/* Scrollable thread */}
-      <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4">
+      {/* Scrollable thread with slim OverlayScrollbars and generous breathing room */}
+      <div
+        ref={scrollOverlayRef}
+        className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 py-4"
+      >
+        {messages.length === 0 && !sending && (
+          <div className="my-auto flex flex-col items-start gap-3 px-1 py-6">
+            <p className="text-small leading-[1.5] text-muted">{c.emptyThreadHint}</p>
+            {canEdit && onIdeasFromBrief && (
+              <button
+                type="button"
+                data-testid="chat-empty-ideas-btn"
+                onClick={onIdeasFromBrief}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-3 text-caption font-medium text-accent-text transition-colors hover:bg-accent/20 active:scale-[0.97]"
+              >
+                <SparksIcon size={13} aria-hidden />
+                <span>{c.getSixIdeas}</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {messages.map((msg, idx) => {
           if (msg.role === 'user') {
             return (
@@ -267,16 +293,17 @@ export function BoardChatPanel({
           // Assistant turn
           const isLatest = idx === messages.length - 1
           const ideasCollapsed = idx !== latestIdeasIdx || hasJobAfterLatestIdeas
+          const showAssistantText = Boolean(msg.text) && !msg.payload.job
           return (
-            <div key={msg.id} className="flex flex-col gap-2.5">
-              {msg.payload.readSources && msg.payload.readSources.length > 0 && (
+            <div key={msg.id} className="flex flex-col gap-3">
+              {msg.payload.readSources && msg.payload.readSources.length > 0 && !msg.payload.job && (
                 <div className="inline-flex w-fit items-center gap-1.5 rounded-[0.5rem] border border-line bg-surface/60 px-2.5 py-1 text-micro text-muted">
                   <PageIcon size={12} aria-hidden className="shrink-0" />
                   <span>{format(c.readPrefix, { sources: msg.payload.readSources.join(', ') })}</span>
                 </div>
               )}
 
-              {msg.text && <p className="text-small leading-[1.5] text-text">{msg.text}</p>}
+              {showAssistantText && <p className="text-small leading-[1.5] text-text">{msg.text}</p>}
 
               {msg.payload.ideas && msg.payload.ideas.length > 0 && (
                 <ChatIdeaCards

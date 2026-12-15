@@ -59,6 +59,8 @@ export interface BoardShown {
   presences: readonly RemoteBoardPresence[]
   /** Each arriving take's percent, by take id. */
   arrivals: ReadonlyMap<string, number>
+  /** Takes whose live job failed even before boards.content wrote their failed state. */
+  failedTakeIds?: ReadonlySet<string> | undefined
   retryingTakeId: string | null
   openCommentId: string | null
   pendingCommentAt: Point | null
@@ -379,7 +381,8 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
         c.save()
         c.rotate(rot, item.value.x + item.value.width / 2, item.value.y + item.value.height / 2)
       }
-      if (item.kind === 'picture') drawPicture(kit, item.id, item.value, ensureImage, imgPaint)
+      if (item.kind === 'picture')
+        drawPicture(kit, item.id, item.value, ensureImage, imgPaint, shown.failedTakeIds?.has(item.id) ?? false)
       else if (item.value.kind === 'link') drawLink(kit, item.value, ensureImage, imgPaint)
       else
         drawNote(kit, item.value, typing?.noteId === item.id ? typing : null, {
@@ -395,6 +398,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       page,
       words: shown.words,
       arrivals: shown.arrivals,
+      failedTakeIds: shown.failedTakeIds,
       retryingTakeId: shown.retryingTakeId,
       canEdit: shown.canEdit,
       star: takeStar,

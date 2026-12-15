@@ -3710,7 +3710,9 @@ export const en = {
       statusDone: 'Done',
       statusDrawing: 'Drawing…',
       statusFailed: 'Failed',
-      failedHint: '{name}: could not be drawn.',
+      failedHint: '{name} could not be drawn.',
+      failedManyHint: '{names} could not be drawn.',
+      emptyThreadHint: 'Ask for 6 ad ideas, describe a round, or pick a product to feature.',
       refineHelper:
         'Paint the part to change on the take, then tell me what to change. The rest of the picture stays as it is.',
       logPutOnBoard: 'You put “{title}” on the board',

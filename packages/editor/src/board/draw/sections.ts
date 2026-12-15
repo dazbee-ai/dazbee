@@ -10,15 +10,30 @@ import { hexColour } from '../board-text.ts'
 import { type DrawKit, fillRound, screenRect, strokeRound } from './kit.ts'
 
 const SECTION_RADIUS = 14
+/** Minimum visual screen padding (px) around a section so cards at low zoom never touch its rounded corners. */
+const MIN_SCREEN_PAD = 10
 /** The narrowest a picked section's name wraps at, in screen pixels, so it shows in full on a section drawn small. */
 const PICKED_NAME_MIN_WIDTH = 160
+
+/** Visually expands a section's screen box slightly at very low zoom so cards never poke through rounded corners. */
+function visualSectionRect(rect: Rect, zoom: number): { rect: Rect; radius: number } {
+  const outset = Math.max(0, MIN_SCREEN_PAD - 32 * zoom)
+  const radius = Math.min(SECTION_RADIUS, Math.max(6, 56 * zoom))
+  return {
+    rect:
+      outset > 0
+        ? { x: rect.x - outset, y: rect.y - outset, width: rect.width + outset * 2, height: rect.height + outset * 2 }
+        : rect,
+    radius,
+  }
+}
 
 /** Draws each visible section's box on screen, with outline draw-in, hover highlight/dim, and done pulse (#493). */
 export function drawSections(kit: DrawKit, sections: readonly BoardSectionBox[]) {
   const { ck, c, stroke, colours, camera, viewport, dark, motion } = kit
   const screen = { x: -2, y: -2, width: viewport.width + 4, height: viewport.height + 4 }
   for (const sec of sections) {
-    const rect = screenRect(camera, sec.rect)
+    const { rect, radius } = visualSectionRect(screenRect(camera, sec.rect), camera.zoom)
     if (!intersects(rect, screen)) continue
     const dim = motion?.dimOf(sec.id) ?? 1
     const po = motion?.sectionOutlineProgress(sec.id) ?? 1
@@ -26,8 +41,8 @@ export function drawSections(kit: DrawKit, sections: readonly BoardSectionBox[])
     const fillFade = reduced ? po : easeOutCubic(po)
 
     const colour = sec.section.colour
-    if (colour) fillRound(kit, rect, SECTION_RADIUS, colours.board[colour], (dark ? 0.55 : 0.45) * dim * fillFade)
-    else fillRound(kit, rect, SECTION_RADIUS, colours.surface, (dark ? 0.48 : 0.55) * dim * fillFade)
+    if (colour) fillRound(kit, rect, radius, colours.board[colour], (dark ? 0.55 : 0.45) * dim * fillFade)
+    else fillRound(kit, rect, radius, colours.surface, (dark ? 0.48 : 0.55) * dim * fillFade)
 
     const highlighted = Boolean(motion && motion.highlightId === sec.id && motion.highlightAmount > 0.01)
     const borderColour = highlighted ? colours.accent : colours.line
@@ -41,13 +56,13 @@ export function drawSections(kit: DrawKit, sections: readonly BoardSectionBox[])
       const dash = ck.PathEffect.MakeDash([Math.max(1, perimeter * easeInOutCubic(po)), perimeter + 20], 0)
       try {
         stroke.setPathEffect(dash)
-        strokeRound(kit, rect, SECTION_RADIUS, borderColour, borderWidth, borderAlpha)
+        strokeRound(kit, rect, radius, borderColour, borderWidth, borderAlpha)
       } finally {
         stroke.setPathEffect(null)
         dash.delete()
       }
     } else {
-      strokeRound(kit, rect, SECTION_RADIUS, borderColour, borderWidth, borderAlpha)
+      strokeRound(kit, rect, radius, borderColour, borderWidth, borderAlpha)
     }
 
     // Done pulse ring expanding outward when all takes in this section settle (700ms easeOut).
@@ -60,7 +75,7 @@ export function drawSections(kit: DrawKit, sections: readonly BoardSectionBox[])
         width: rect.width + grow * 2,
         height: rect.height + grow * 2,
       }
-      strokeRound(kit, pulseRect, SECTION_RADIUS + grow, colours.accent, 2, dim * (1 - pulse) * 0.8)
+      strokeRound(kit, pulseRect, radius + grow, colours.accent, 2, dim * (1 - pulse) * 0.8)
     }
     void c
   }
@@ -82,7 +97,9 @@ export function drawSectionNames(
   const accent = hexColour(colours.accentText)
   const screen = { x: 0, y: 0, width: viewport.width, height: viewport.height }
   for (const sec of sections) {
-    const box = sectionNameBox(sec.rect, camera)
+    const rawBox = sectionNameBox(sec.rect, camera)
+    const outset = Math.max(0, MIN_SCREEN_PAD - 32 * camera.zoom)
+    const box = outset > 0 ? { ...rawBox, x: rawBox.x - outset, y: rawBox.y - outset } : rawBox
     const isPicked = picked.has(sec.id)
     const isHighlighted = Boolean(motion && motion.highlightId === sec.id && motion.highlightAmount > 0.01)
     const alpha = (motion?.dimOf(sec.id) ?? 1) * (motion?.sectionOutlineProgress(sec.id) ?? 1)

@@ -115,8 +115,8 @@ export function ChatJobCard({
       onMouseEnter={() => job.sectionId && onHoverSection?.(job.sectionId)}
       onMouseLeave={() => onHoverSection?.(null)}
       className={cn(
-        'flex flex-col gap-2.5 rounded-[0.875rem] border p-3 transition-colors',
-        highlighted ? 'border-accent bg-accent-soft/20' : 'border-line-strong bg-surface/75',
+        'flex flex-col gap-3 rounded-[0.875rem] border p-3.5 transition-colors',
+        highlighted ? 'border-accent bg-accent-soft/15' : 'border-line bg-surface/75',
       )}
     >
       <div className="flex items-center justify-between gap-2">
@@ -177,24 +177,27 @@ export function ChatJobCard({
         ))}
       </ul>
 
-      {/* Inline failure box with Try again button (C2) */}
+      {/* Compact inline failure box with one Try again button (pen.dev C2) */}
       {failedRows.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-[0.625rem] border border-danger/30 bg-danger/10 p-2.5 text-caption">
-          {failedRows.map((row) => (
-            <div key={row.takeId} className="flex flex-col gap-1.5">
-              <p className="text-text">{format(c.failedHint, { name: row.label })}</p>
-              <button
-                type="button"
-                disabled={retryingTakeId === row.takeId}
-                data-testid={`chat-try-again-${row.takeId}`}
-                onClick={() => onTryAgain(row.takeId)}
-                className="inline-flex h-7 w-fit cursor-pointer items-center gap-1.5 rounded-[0.5rem] border border-line-strong bg-bg px-2.5 text-caption font-medium text-text hover:bg-hover active:scale-[0.97] disabled:opacity-50"
-              >
-                <ArrowsClockwiseIcon size={12} aria-hidden />
-                <span>{retryingTakeId === row.takeId ? t.board.ai.retrying : t.board.ai.tryAgain}</span>
-              </button>
-            </div>
-          ))}
+        <div className="flex flex-col gap-2 rounded-[0.625rem] border border-danger/25 bg-danger/10 p-2.5 text-caption">
+          <p className="text-text">
+            {failedRows.length === 1
+              ? format(c.failedHint, { name: failedRows[0]?.label ?? '' })
+              : format(c.failedManyHint, { names: failedRows.map((r) => r.label).join(', ') })}
+          </p>
+          <button
+            type="button"
+            disabled={retryingTakeId !== null}
+            data-testid={`chat-try-again-${failedRows[0]?.takeId ?? job.jobId}`}
+            onClick={() => {
+              const first = failedRows[0]
+              if (first) onTryAgain(first.takeId)
+            }}
+            className="inline-flex h-7 w-fit cursor-pointer items-center gap-1.5 rounded-[0.5rem] border border-line-strong bg-bg px-2.5 text-caption font-medium text-text hover:bg-hover active:scale-[0.97] disabled:opacity-50"
+          >
+            <ArrowsClockwiseIcon size={12} aria-hidden />
+            <span>{retryingTakeId !== null ? t.board.ai.retrying : t.board.ai.tryAgain}</span>
+          </button>
         </div>
       )}
 
@@ -237,12 +240,18 @@ function resolveTakeRows(job: BoardChatJobRef, boardAi: BoardAi | null, content:
     return [{ takeId: job.jobId, label: job.title, state }]
   }
 
+  const liveJob = boardAi?.jobs.find((j) => j.id === job.jobId)
+  const jobFailed = liveJob?.state === 'failed' || liveJob?.state === 'cancelled'
   return ids.map((takeId, index) => {
     const pic = content.pictures[takeId]
     const aiTake = boardAi?.takes.find((t) => t.takeId === takeId)
     const rawState = aiTake?.state ?? pic?.ai?.state
     const state: TakeRow['state'] =
-      rawState === 'ready' || Boolean(pic?.assetId) ? 'ready' : rawState === 'failed' ? 'failed' : 'drawing'
+      rawState === 'ready' || rawState === 'arrived' || rawState === 'editable' || Boolean(pic?.assetId)
+        ? 'ready'
+        : rawState === 'failed' || jobFailed
+          ? 'failed'
+          : 'drawing'
     return { takeId, label: pic?.name || `Take ${index + 1}`, state }
   })
 }

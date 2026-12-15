@@ -7,6 +7,7 @@ import { useState } from 'react'
 import type { ChatContextItem } from '@dazbee/schema'
 
 import { FrameCornersIcon, ImageIcon, MagicWandIcon, PageIcon, RowsIcon, XIcon } from '@/components/ui/icons.tsx'
+import { overlayScroll } from '@/components/ui/overlay-scroll.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -160,7 +161,7 @@ export function ChatProductPickerPopover({
           className="w-full rounded-[0.5rem] border border-line bg-surface px-2.5 py-1.5 text-caption text-text placeholder:text-muted focus:border-accent focus:outline-none"
         />
       </div>
-      <div className="flex-1 overflow-y-auto p-1.5">
+      <div ref={overlayScroll} className="flex-1 overflow-y-auto p-1.5">
         {products.length === 0 ? (
           <p className="px-2.5 py-2 text-caption text-muted">{c.noProductsMatch}</p>
         ) : (
@@ -209,6 +210,7 @@ export function ChatMentionPickerPopover({
   const c = useMessages().board.chat
   return (
     <div
+      ref={overlayScroll}
       role="listbox"
       aria-label={c.mentionTrigger}
       data-testid="chat-mention-picker"

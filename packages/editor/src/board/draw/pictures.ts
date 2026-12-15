@@ -15,12 +15,13 @@ export function drawPicture(
   picture: BoardPicture,
   image: (assetId: string) => CkImage | null,
   imagePaint: Paint,
+  liveFailed = false,
 ) {
   const { motion } = kit
   const entrance = motion?.takeEntranceAlpha(id) ?? 1
   if (entrance <= 0.01) return
   const dim = motion?.dimOf(picture.sectionId) ?? 1
-  const state = picture.ai?.state ?? 'ready'
+  const state = liveFailed && !picture.assetId ? 'failed' : (picture.ai?.state ?? 'ready')
   const shows = picture.assetId && state === 'ready' ? image(picture.assetId) : null
   const landProgress = motion?.takeLandProgress(id) ?? 1
   const waiting = state === 'waiting' || state === 'running'
@@ -74,18 +75,19 @@ function drawCard(
   c.drawRRect(cardRr, fill)
   fill.setAlphaf(1)
 
-  // Waiting / running diagonal shimmer placeholder (prototype 1500ms sweep; off under reduced motion).
+  // Subtle ambient diagonal sheen while waiting (refined 0.06 soft sheen; off under reduced motion).
   if ((waiting || (img && landProgress < 1)) && !reduced && motion) {
     const shimmerAlpha = waiting ? alpha : alpha * (1 - landProgress * 0.6)
     const span = rect.width + rect.height
-    const phase = ((motion.now / 1500 + slotIndex * 0.13) % 1) * (span * 1.6) - span * 0.3
-    const band = Math.max(120, rect.width * 0.35)
-    const accent = colours.accent
-    const clear = Float32Array.of(accent[0] ?? 0.2, accent[1] ?? 0.33, accent[2] ?? 1, 0)
-    const glow = Float32Array.of(accent[0] ?? 0.2, accent[1] ?? 0.33, accent[2] ?? 1, 0.16 * shimmerAlpha)
+    const phase = ((motion.now / 1800 + slotIndex * 0.14) % 1) * (span * 1.8) - span * 0.4
+    const band = Math.max(160, rect.width * 0.5)
+    const sheenPeak = kit.dark ? 0.065 : 0.09
+    const tint = kit.dark ? [1, 1, 1] : [0.2, 0.33, 1]
+    const clear = Float32Array.of(tint[0] ?? 1, tint[1] ?? 1, tint[2] ?? 1, 0)
+    const glow = Float32Array.of(tint[0] ?? 1, tint[1] ?? 1, tint[2] ?? 1, sheenPeak * shimmerAlpha)
     const shimmer = ck.Shader.MakeLinearGradient(
       [rect.x + phase - band, rect.y],
-      [rect.x + phase + band, rect.y + rect.height * 0.4],
+      [rect.x + phase + band, rect.y + rect.height * 0.35],
       [clear, glow, clear],
       [0, 0.5, 1],
       ck.TileMode.Clamp,

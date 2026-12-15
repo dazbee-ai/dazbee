@@ -51,7 +51,7 @@ All four carry the same core idea (from the creative angle when one is given, or
 # Step 5. The picture
 
 - When a product picture is attached or picked from the feed, it is the advertiser's own product: in every ad where \`shows_product\` is \`true\`, the prompt calls it "the product from the attached picture, unchanged" and does not invent or contradict its packaging.
-- When no real product photo is attached or picked, do NOT plan a close-up product pack shot that depends on guessing how the packaging looks. Plan executions that carry the idea without relying on exact pack details (lifestyle, customer emotion, outcome, bold typography, comparisons, UI/abstract motifs), or keep \`shows_product: false\` unless the brand's look clearly describes an unmistakable form.
+- When no real product photo is attached or picked, you MUST set \`shows_product: false\` on ALL FOUR ads and MUST NOT plan a product packshot, bottle/box close-up, or scene that depends on guessing how the packaging looks. Plan executions that carry the idea without showing product packaging (lifestyle moments, customer emotion, outcome scenes, bold typography, comparisons, editorial graphics, or UI/abstract motifs).
 - The scene carries no stray lettering: no signs, screens, or posters with unreadable words. Whenever an ad shows a place or has a photograph, its prompt says "no lettering anywhere in the scene".
 - Shapes, cards, badges, and the button are plain, each one whole with space around it. Nothing is drawn on top of the product. Small decorative pieces are few and touch nothing.
 - Name colours and shapes in plain words. No camera or lens terms, and no artist named as a style.

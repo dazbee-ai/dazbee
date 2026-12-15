@@ -26,6 +26,8 @@ interface TakeStatesInput {
   words: TakeWords
   /** Each arriving take's percent, by take id. */
   arrivals: ReadonlyMap<string, number>
+  /** Takes whose live job failed even before boards.content wrote their failed state. */
+  failedTakeIds?: ReadonlySet<string> | undefined
   retryingTakeId: string | null
   canEdit: boolean
   /** Cached five-pointed star path centred at (0, 0), owned by the painter. */
@@ -69,11 +71,16 @@ export function drawTakeStates(kit: DrawKit, input: TakeStatesInput): TakeChip[]
     const entrance = kit.motion?.takeEntranceAlpha(id) ?? 1
     if (entrance <= 0.05) continue
     const rect = screenRect(kit.camera, picture)
-    if (!takeRoomy(rect)) continue
-    drawState(kit, id, take, rect, input)
-    drawBadges(kit, picture, take, rect, input.words, input.star)
+    const effectiveTake: PictureAi =
+      input.failedTakeIds?.has(id) && !picture.assetId ? { ...take, state: 'failed' } : take
+    if (!takeRoomy(rect)) {
+      if (rect.width >= 48 && rect.height >= 48) drawCompactState(kit, effectiveTake, rect)
+      continue
+    }
+    drawState(kit, id, effectiveTake, rect, input)
+    drawBadges(kit, picture, effectiveTake, rect, input.words, input.star)
     const retrying = input.retryingTakeId === id
-    const shown = takeChips(id, take, rect, {
+    const shown = takeChips(id, effectiveTake, rect, {
       canEdit: input.canEdit,
       retrying,
       wordsWidth: (kind) => chipWordsWidth(kit, chipWords(kind, retrying, input.words)),
@@ -107,16 +114,42 @@ function drawState(kit: DrawKit, id: string, take: PictureAi, rect: Rect, input:
     c.save()
     c.clipRect(kit.ck.XYWHRect(rect.x, rect.y, rect.width, rect.height), kit.ck.ClipOp.Intersect, true)
     const filled = (rect.height * arrival) / 100
-    fillRound(kit, { x: rect.x, y: rect.y, width: rect.width, height: filled }, 0, colours.accent, 0.15)
-    fillRound(kit, { x: rect.x, y: rect.y + filled - 1, width: rect.width, height: 1 }, 0, colours.accent)
+    fillRound(kit, { x: rect.x, y: rect.y, width: rect.width, height: filled }, 0, colours.accent, 0.08)
+    fillRound(kit, { x: rect.x, y: rect.y + filled - 1, width: rect.width, height: 1 }, 0, colours.accent, 0.5)
     c.restore()
-    drawPill(kit, `${arrival}%`, middle.x, middle.y, 'centre')
+  }
+  drawSpinner(kit, middle.x, middle.y - 12)
+  const label = arrival !== undefined ? `${input.words.waiting} · ${arrival}%` : input.words.waiting
+  const words = text.layout({ text: label, size: STATE_TEXT, colour: muted })
+  if (words) text.draw(c, words, middle.x - words.width / 2, middle.y + 8)
+}
+
+/** Minimal centred spinner or warning icon for zoomed-out takes (`48px..119px` wide). */
+function drawCompactState(kit: DrawKit, take: PictureAi, rect: Rect) {
+  const middle = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
+  if (take.state === 'failed') {
+    drawWarning(kit, middle.x, middle.y)
     return
   }
-  kit.fill.setColor(colours.muted)
-  for (const dx of [-8, 0, 8]) kit.c.drawCircle(middle.x + dx, middle.y - 10, 3, kit.fill)
-  const words = text.layout({ text: input.words.waiting, size: STATE_TEXT, colour: muted })
-  if (words) text.draw(c, words, middle.x - words.width / 2, middle.y)
+  if (take.state === 'waiting' || take.state === 'running') {
+    drawSpinner(kit, middle.x, middle.y, 8.5)
+  }
+}
+
+/** Modern thin animated ring spinner matching pen.dev C2 (static calm ring under reduced motion). */
+function drawSpinner(kit: DrawKit, x: number, y: number, r = 10) {
+  const { ck, c, stroke, colours, motion } = kit
+  stroke.setColor(colours.line)
+  stroke.setAlphaf(0.45)
+  stroke.setStrokeWidth(1.75)
+  c.drawCircle(x, y, r, stroke)
+  const angle = motion && !motion.reducedMotion ? ((motion.now % 1050) / 1050) * 360 : -90
+  stroke.setColor(colours.accentText)
+  stroke.setAlphaf(0.9)
+  stroke.setStrokeCap(ck.StrokeCap.Round)
+  c.drawArc(ck.XYWHRect(x - r, y - r, r * 2, r * 2), angle, 220, false, stroke)
+  stroke.setStrokeCap(ck.StrokeCap.Butt)
+  stroke.setAlphaf(1)
 }
 
 function drawBadges(kit: DrawKit, picture: BoardPicture, take: PictureAi, rect: Rect, words: TakeWords, star: Path) {
@@ -172,15 +205,33 @@ function chipWordsWidth(kit: DrawKit, words: string) {
   return laid?.width ?? words.length * 6.5
 }
 
-/** A circle with "!" in it, centred at (x, y). */
+/** A danger-red warning triangle with "!" inside, centred at (x, y), matching pen.dev C2. */
 function drawWarning(kit: DrawKit, x: number, y: number) {
-  const { c, stroke, fill, colours } = kit
-  stroke.setColor(colours.muted)
-  stroke.setStrokeWidth(1.5)
-  c.drawCircle(x, y, 8, stroke)
-  c.drawLine(x, y - 4, x, y + 1, stroke)
-  fill.setColor(colours.muted)
-  c.drawCircle(x, y + 4, 1, fill)
+  const { ck, c, stroke, fill, dark } = kit
+  const danger = ck.parseColorString(dark ? '#ff6b70' : '#d93848')
+  const builder = new ck.PathBuilder()
+  try {
+    builder.moveTo(x, y - 9)
+    builder.lineTo(x + 10, y + 8)
+    builder.lineTo(x - 10, y + 8)
+    builder.close()
+    const tri = builder.detachAndDelete()
+    try {
+      stroke.setColor(danger)
+      stroke.setStrokeWidth(1.6)
+      stroke.setStrokeJoin(ck.StrokeJoin.Round)
+      c.drawPath(tri, stroke)
+      stroke.setStrokeJoin(ck.StrokeJoin.Miter)
+    } finally {
+      tri.delete()
+    }
+  } catch (err) {
+    builder.delete()
+    throw err
+  }
+  fill.setColor(danger)
+  c.drawRect(ck.XYWHRect(x - 0.85, y - 3, 1.7, 5.5), fill)
+  c.drawCircle(x, y + 5, 1.05, fill)
 }
 
 /** A circling arrow, 10 px across, centred at (x, y). */

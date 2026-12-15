@@ -331,8 +331,9 @@ export async function executeChatTool(
         },
       )
       if (!started.ok) throw chatRefusal(started.refusal)
+      const sizeWord = sizeJobs.length === 1 ? 'size' : 'sizes'
       return {
-        reply: answer.reply || `Making ${sizeJobs.length} sizes for ${target.name}.`,
+        reply: answer.reply || `Making ${sizeJobs.length} ${sizeWord} for ${target.name}.`,
         payload: {
           ...basePayload,
           job: {
@@ -341,7 +342,7 @@ export async function executeChatTool(
             sectionId,
             takeId: target.id,
             takeIds: sizeJobs.map((s) => s.takeId),
-            title: `${sizeJobs.length} sizes · ${target.name}`,
+            title: `${sizeJobs.length} ${sizeWord} · ${target.name}`,
           },
         },
       }

@@ -57,7 +57,13 @@ export interface BoardMotionController {
   syncContent(content: BoardContent, now: number): void
   setHighlight(sectionId: string | null, source: 'chat' | 'board'): void
   highlightId(): string | null
-  step(content: BoardContent, pageId: BoardPageId, now: number, reducedMotion: boolean): BoardMotionFrame
+  step(
+    content: BoardContent,
+    pageId: BoardPageId,
+    now: number,
+    reducedMotion: boolean,
+    failedTakeIds?: ReadonlySet<string>,
+  ): BoardMotionFrame
 }
 
 interface TakeBirth {
@@ -174,7 +180,13 @@ export function createBoardMotion(initialContent: BoardContent): BoardMotionCont
     if (sectionId) hlLast = sectionId
   }
 
-  function step(content: BoardContent, pageId: BoardPageId, now: number, reducedMotion: boolean): BoardMotionFrame {
+  function step(
+    content: BoardContent,
+    pageId: BoardPageId,
+    now: number,
+    reducedMotion: boolean,
+    failedTakeIds?: ReadonlySet<string>,
+  ): BoardMotionFrame {
     const targetAmt = hlTarget ? 1 : 0
     if (reducedMotion) {
       hlAmount = targetAmt
@@ -216,11 +228,12 @@ export function createBoardMotion(initialContent: BoardContent): BoardMotionCont
       else active = true
     }
 
-    // Keep animating at 60fps while any waiting/running take on the active page shows shimmer.
+    // Keep animating at 60fps while any actively waiting/running take on the active page shows spinner/shimmer.
     if (!active && !reducedMotion) {
       const fallback = defaultBoardPageId(content)
-      for (const pic of Object.values(content.pictures)) {
+      for (const [id, pic] of Object.entries(content.pictures)) {
         if ((pic.pageId ?? fallback) !== pageId) continue
+        if (failedTakeIds?.has(id) && !pic.assetId) continue
         if (pic.ai?.state === 'waiting' || pic.ai?.state === 'running') {
           active = true
           break

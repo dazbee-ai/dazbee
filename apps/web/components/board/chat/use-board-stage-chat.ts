@@ -148,13 +148,8 @@ export function useBoardStageChat({
   }
 
   const handleMakeFromIdea = async (angle: IdeaAngle) => {
-    await chat.logAction({
-      action: 'picked_idea',
-      text: format(b.chat.logPickedIdea, { title: angle.title }),
-      meta: { ideaTitle: angle.title },
-    })
     await chat.sendMessage({
-      text: `Make 4 takes for “${angle.title}”`,
+      text: format(b.chat.logPickedIdea, { title: angle.title }),
       pageId: activePageId,
       directAction: { kind: 'make_takes', words: angle.title, angle },
     })

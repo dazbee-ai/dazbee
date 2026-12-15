@@ -376,7 +376,9 @@ async function boardRoundInput(
     fonts: fonts.map((f) => `${f.name}: ${f.family}`),
     voice,
   }
-  const [logoKey] = logo ? await pictureKeys(db, workspace, brand.id, [logo], false) : []
+  const [rawLogoKey] = logo ? await pictureKeys(db, workspace, brand.id, [logo], false) : []
+  // Skip a brand kit logo whose object is absent in storage so a missing logo never fails an entire round.
+  const logoKey = rawLogoKey && (await storage.exists(rawLogoKey).catch(() => false)) ? rawLogoKey : undefined
   const [kitRow] = await db
     .select({ profile: brandKits.profile })
     .from(brandKits)

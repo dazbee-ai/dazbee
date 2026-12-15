@@ -29,34 +29,35 @@ async function rolledBack<T>(use: (tx: Tx) => Promise<T>): Promise<T> {
 const pick = (tx: Tx, fn: string, mode: string, preset: string) =>
   tx.insert(aiPicks).values({ function: fn, mode, preset, setBy: 'admin' })
 
-/** Every row of the round plan's picks, oldest first. */
-const rows = (tx: Tx) => tx.select().from(aiPicks).where(eq(aiPicks.function, 'round-plan')).orderBy(asc(aiPicks.id))
+/** Every row of the layer plan's picks, oldest first. */
+const rows = (tx: Tx) => tx.select().from(aiPicks).where(eq(aiPicks.function, 'layer-plan')).orderBy(asc(aiPicks.id))
 
 describe('presetsFor', () => {
   it('gives every AI function its default preset when there are no picks', async () => {
     const presets = await rolledBack((tx) => presetsFor(tx))
-    expect(presets['round-plan']).toBe('light-luna')
+    expect(presets['round-plan']).toBe('brand-terra')
+    expect(presets['layer-plan']).toBe('terra')
     expect(presets).toMatchObject({ draft: 'gpt-image-medium', resize: 'seedream', 'layer-split': 'ming' })
   })
 
   it('gives an AI function its newest pick under no mode', async () => {
     const read = await rolledBack(async (tx) => {
-      await pick(tx, 'round-plan', NO_MODE, 'full-terra')
+      await pick(tx, 'layer-plan', NO_MODE, 'sol')
       const picked = await presetsFor(tx)
-      await pick(tx, 'round-plan', NO_MODE, 'light-luna')
+      await pick(tx, 'layer-plan', NO_MODE, 'terra')
       return { picked, back: await presetsFor(tx) }
     })
-    expect(read.picked['round-plan']).toBe('full-terra')
-    expect(read.back['round-plan']).toBe('light-luna')
+    expect(read.picked['layer-plan']).toBe('sol')
+    expect(read.back['layer-plan']).toBe('terra')
   })
 
   it('runs the code’s own choice when the newest pick names a preset the code doesn’t have', async () => {
     const read = await rolledBack(async (tx) => {
-      await pick(tx, 'round-plan', NO_MODE, 'full-terra')
-      await pick(tx, 'round-plan', NO_MODE, 'gone-preset')
+      await pick(tx, 'layer-plan', NO_MODE, 'sol')
+      await pick(tx, 'layer-plan', NO_MODE, 'gone-preset')
       return presetsFor(tx)
     })
-    expect(read['round-plan']).toBe('light-luna')
+    expect(read['layer-plan']).toBe('terra')
   })
 
   it('ignores legacy picks kept under old mode names', async () => {
@@ -73,27 +74,28 @@ describe('presetsInUse', () => {
   it('gives every AI function its default under no mode', async () => {
     const read = await rolledBack((tx) => presetsInUse(tx))
     const code = { source: 'code', lacking: null, pickedAt: null }
-    expect(read['round-plan']).toEqual([{ mode: NO_MODE, preset: 'light-luna', ...code }])
+    expect(read['round-plan']).toEqual([{ mode: NO_MODE, preset: 'brand-terra', ...code }])
+    expect(read['layer-plan']).toEqual([{ mode: NO_MODE, preset: 'terra', ...code }])
     expect(read.draft).toEqual([{ mode: NO_MODE, preset: 'gpt-image-medium', ...code }])
   })
 
   it('says a pick chose the preset, and when', async () => {
     const read = await rolledBack(async (tx) => {
-      await addPick(tx, { function: 'round-plan', mode: NO_MODE, preset: 'full-terra', by: 'admin' })
+      await addPick(tx, { function: 'layer-plan', mode: NO_MODE, preset: 'sol', by: 'admin' })
       return { inUse: await presetsInUse(tx), kept: await rows(tx) }
     })
-    expect(read.inUse['round-plan']).toEqual([
-      { mode: NO_MODE, preset: 'full-terra', source: 'pick', lacking: null, pickedAt: read.kept[0]?.setAt },
+    expect(read.inUse['layer-plan']).toEqual([
+      { mode: NO_MODE, preset: 'sol', source: 'pick', lacking: null, pickedAt: read.kept[0]?.setAt },
     ])
   })
 
   it('names the newest pick’s preset when the code has none by that name, and gives the code’s choice', async () => {
     const read = await rolledBack(async (tx) => {
-      await addPick(tx, { function: 'round-plan', mode: NO_MODE, preset: 'full-terra', by: 'admin' })
-      await pick(tx, 'round-plan', NO_MODE, 'gone-preset')
-      return (await presetsInUse(tx))['round-plan']
+      await addPick(tx, { function: 'layer-plan', mode: NO_MODE, preset: 'sol', by: 'admin' })
+      await pick(tx, 'layer-plan', NO_MODE, 'gone-preset')
+      return (await presetsInUse(tx))['layer-plan']
     })
-    expect(read[0]).toMatchObject({ mode: NO_MODE, preset: 'light-luna', source: 'code', lacking: 'gone-preset' })
+    expect(read[0]).toMatchObject({ mode: NO_MODE, preset: 'terra', source: 'code', lacking: 'gone-preset' })
     expect(read[0]?.pickedAt).toBeInstanceOf(Date)
   })
 })
@@ -108,22 +110,22 @@ describe('pickModes', () => {
 describe('addPick', () => {
   it('adds a row and changes none, so picking an earlier preset again is a third row', async () => {
     const read = await rolledBack(async (tx) => {
-      const current = async () => (await presetsFor(tx))['round-plan']
+      const current = async () => (await presetsFor(tx))['layer-plan']
       const used = [await current()]
-      await addPick(tx, { function: 'round-plan', mode: NO_MODE, preset: 'full-terra', by: 'ada' })
+      await addPick(tx, { function: 'layer-plan', mode: NO_MODE, preset: 'sol', by: 'ada' })
       const first = await rows(tx)
       used.push(await current())
-      await addPick(tx, { function: 'round-plan', mode: NO_MODE, preset: 'light-luna', by: 'bo' })
+      await addPick(tx, { function: 'layer-plan', mode: NO_MODE, preset: 'terra', by: 'bo' })
       used.push(await current())
-      await addPick(tx, { function: 'round-plan', mode: NO_MODE, preset: 'full-terra', by: 'ada' })
+      await addPick(tx, { function: 'layer-plan', mode: NO_MODE, preset: 'sol', by: 'ada' })
       used.push(await current())
       return { used, first, all: await rows(tx) }
     })
-    expect(read.used).toEqual(['light-luna', 'full-terra', 'light-luna', 'full-terra'])
+    expect(read.used).toEqual(['terra', 'sol', 'terra', 'sol'])
     expect(read.all.map((row) => [row.mode, row.preset, row.setBy])).toEqual([
-      [NO_MODE, 'full-terra', 'ada'],
-      [NO_MODE, 'light-luna', 'bo'],
-      [NO_MODE, 'full-terra', 'ada'],
+      [NO_MODE, 'sol', 'ada'],
+      [NO_MODE, 'terra', 'bo'],
+      [NO_MODE, 'sol', 'ada'],
     ])
     // The first row is as it was added, and each pick is later than the one before it.
     expect(read.all[0]).toEqual(read.first[0])
@@ -145,10 +147,10 @@ describe('addPick', () => {
       const refused: unknown[] = []
       for (const [fn, mode, preset] of [
         ['round-plan', NO_MODE, 'gone-preset'],
-        ['round-plan', 'precise', 'light-luna'],
-        ['round-plan', 'careful', 'light-luna'],
+        ['round-plan', 'precise', 'brand-terra'],
+        ['round-plan', 'careful', 'brand-terra'],
         ['draft', 'fast', 'gpt-image-medium'],
-        ['no-function', NO_MODE, 'light-luna'],
+        ['no-function', NO_MODE, 'brand-terra'],
       ] as const) {
         refused.push(await addPick(tx, { function: fn, mode, preset, by: 'admin' }).catch((error: unknown) => error))
       }
@@ -168,34 +170,34 @@ describe('addPick', () => {
   it('tells its check when the newest pick for the function was made, and writes nothing when the check refuses', async () => {
     const read = await rolledBack(async (tx) => {
       const told: (Date | null)[] = []
-      const pickRound = (preset: string, check?: (pickedAt: Date | null) => void) =>
-        addPick(tx, { function: 'round-plan', mode: NO_MODE, preset, by: 'admin' }, check)
-      await pickRound('full-terra', (pickedAt) => told.push(pickedAt))
-      await pickRound('light-luna', (pickedAt) => told.push(pickedAt))
-      const refused = await pickRound('full-terra', () => {
+      const pickLayer = (preset: string, check?: (pickedAt: Date | null) => void) =>
+        addPick(tx, { function: 'layer-plan', mode: NO_MODE, preset, by: 'admin' }, check)
+      await pickLayer('sol', (pickedAt) => told.push(pickedAt))
+      await pickLayer('terra', (pickedAt) => told.push(pickedAt))
+      const refused = await pickLayer('sol', () => {
         throw new Error('changed meanwhile')
       }).catch((error: Error) => error.message)
       return { told, refused, kept: await rows(tx) }
     })
     expect(read.told).toEqual([null, read.kept[0]?.setAt])
     expect(read.refused).toBe('changed meanwhile')
-    expect(read.kept.map((row) => row.preset)).toEqual(['full-terra', 'light-luna'])
+    expect(read.kept.map((row) => row.preset)).toEqual(['sol', 'terra'])
   })
 })
 
 describe('picksOf', () => {
   it('gives an AI function’s picks, the newest first, with who made each and when', async () => {
     const read = await rolledBack(async (tx) => {
-      await addPick(tx, { function: 'round-plan', mode: NO_MODE, preset: 'full-terra', by: 'ada' })
-      await addPick(tx, { function: 'round-plan', mode: NO_MODE, preset: 'light-luna', by: 'bo' })
+      await addPick(tx, { function: 'layer-plan', mode: NO_MODE, preset: 'sol', by: 'ada' })
+      await addPick(tx, { function: 'layer-plan', mode: NO_MODE, preset: 'terra', by: 'bo' })
       await addPick(tx, { function: 'draft', mode: NO_MODE, preset: 'gpt-image-medium', by: 'ada' })
-      await addPick(tx, { function: 'round-plan', mode: NO_MODE, preset: 'full-terra', by: 'bo' })
-      return { all: await picksOf(tx, 'round-plan', 10), newest: await picksOf(tx, 'round-plan', 2) }
+      await addPick(tx, { function: 'layer-plan', mode: NO_MODE, preset: 'sol', by: 'bo' })
+      return { all: await picksOf(tx, 'layer-plan', 10), newest: await picksOf(tx, 'layer-plan', 2) }
     })
     expect(read.all.map(({ mode, preset, setBy }) => ({ mode, preset, setBy }))).toEqual([
-      { mode: NO_MODE, preset: 'full-terra', setBy: 'bo' },
-      { mode: NO_MODE, preset: 'light-luna', setBy: 'bo' },
-      { mode: NO_MODE, preset: 'full-terra', setBy: 'ada' },
+      { mode: NO_MODE, preset: 'sol', setBy: 'bo' },
+      { mode: NO_MODE, preset: 'terra', setBy: 'bo' },
+      { mode: NO_MODE, preset: 'sol', setBy: 'ada' },
     ])
     for (const kept of read.all) expect(kept.setAt).toBeInstanceOf(Date)
     expect(read.newest).toEqual(read.all.slice(0, 2))

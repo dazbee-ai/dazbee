@@ -10,6 +10,7 @@ import {
   LayeringInput,
   LayerPlanAnswer,
   parseFeatureJob,
+  parseStoredRoundPlan,
   PICTURE_NAME,
   pictureLayerOf,
   planRound,
@@ -28,8 +29,9 @@ import {
 import { Design } from './design.ts'
 import { FRAME_GAP } from './frames.ts'
 
-const ad = (kind: string) => ({
+const ad = (kind: string, shows_product = true) => ({
   kind,
+  shows_product,
   idea: 'Morning ritual.',
   arrangement: 'The cup large at the left, the texts at the right.',
   picture: 'The whole cup alone, from the front.',
@@ -38,7 +40,12 @@ const ad = (kind: string) => ({
 
 const plan = {
   brand: 'Warm and calm. Facts: "Harbour Coffee", "₹199"',
-  ads: [ad('photographic'), ad('graphical'), ad('composite'), ad('free')],
+  ads: [
+    ad('hero product shot', true),
+    ad('offer card', false),
+    ad('editorial lifestyle', true),
+    ad('review card', false),
+  ],
 }
 
 const frame = (n: number) => ({ frameId: `frame-${n}`, pictureLayerId: `picture-${n}` })
@@ -139,15 +146,33 @@ describe('AI_FEATURE_INPUTS', () => {
 })
 
 describe('RoundPlanAnswer', () => {
-  it('reads the brand field and four ads, each with its kind and prompt, and refuses three', () => {
-    expect(RoundPlanAnswer.parse(plan).ads.map((a) => a.kind)).toEqual([
-      'photographic',
-      'graphical',
-      'composite',
-      'free',
+  it('reads the brand field and four brand-native ads with shows_product, and refuses three or blank kinds', () => {
+    const parsed = RoundPlanAnswer.parse(plan)
+    expect(parsed.ads.map((a) => [a.kind, a.shows_product])).toEqual([
+      ['hero product shot', true],
+      ['offer card', false],
+      ['editorial lifestyle', true],
+      ['review card', false],
     ])
     expect(RoundPlanAnswer.safeParse({ ...plan, ads: plan.ads.slice(0, 3) }).success).toBe(false)
-    expect(RoundPlanAnswer.safeParse({ ...plan, ads: [...plan.ads.slice(0, 3), ad('poster')] }).success).toBe(false)
+    expect(RoundPlanAnswer.safeParse({ ...plan, ads: [...plan.ads.slice(0, 3), ad('')] }).success).toBe(false)
+  })
+})
+
+describe('parseStoredRoundPlan', () => {
+  it('fills shows_product: true on legacy stored plans saved before Spec B', () => {
+    const legacy = {
+      brand: plan.brand,
+      ads: plan.ads.map((item) => ({
+        kind: item.kind,
+        idea: item.idea,
+        arrangement: item.arrangement,
+        picture: item.picture,
+        prompt: item.prompt,
+      })),
+    }
+    const parsed = parseStoredRoundPlan(legacy)
+    expect(parsed?.ads.map((a) => a.shows_product)).toEqual([true, true, true, true])
   })
 })
 

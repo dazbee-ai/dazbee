@@ -65,8 +65,9 @@ export const ALLOWANCE = 100n * RUPEE
 /** A round plan of four ads, each prompt naming its ad's number. */
 export const PLAN: RoundPlanAnswer = {
   brand: 'Calm and warm. Facts: "Harbour Coffee"',
-  ads: (['photographic', 'graphical', 'composite', 'free'] as const).map((kind, i) => ({
+  ads: (['hero product shot', 'offer card', 'editorial lifestyle', 'comparison split'] as const).map((kind, i) => ({
     kind,
+    shows_product: i !== 3,
     idea: `Idea ${i + 1}.`,
     arrangement: 'The cup at the left.',
     picture: 'The cup.',

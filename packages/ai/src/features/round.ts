@@ -8,6 +8,7 @@ import {
   briefTitle,
   type CallOutput,
   type MoreLikeThisInput,
+  parseStoredRoundPlan,
   ROUND_DRAFTS,
   type RoundInput,
   RoundPlanAnswer,
@@ -126,12 +127,11 @@ async function storedBrief(db: Db | Tx, workspace: string, id: string): Promise<
     .from(aiBriefs)
     .where(and(eq(aiBriefs.id, id), eq(aiBriefs.workspaceId, workspace)))
   if (!row) return null
-  const plan = RoundPlanAnswer.safeParse(row.plan)
   return {
     words: row.words,
     pictures: row.pictureKeys,
     logoKey: row.logoKey ?? undefined,
     size: { width: row.width, height: row.height },
-    plan: plan.success ? plan.data : null,
+    plan: parseStoredRoundPlan(row.plan),
   }
 }

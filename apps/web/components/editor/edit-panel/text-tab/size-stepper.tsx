@@ -2,40 +2,63 @@
 
 import { type ComponentProps, useState } from 'react'
 
-import { type Target, textStyle } from '@/components/editor/edit-panel/target.ts'
+import { shared, type Target, textStyle } from '@/components/editor/edit-panel/target.ts'
 import { NumberInput, numberKeyDown, useNumberInput } from '@/components/editor/number-input.tsx'
 import { MinusIcon, PlusIcon } from '@/components/ui/icons.tsx'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
+import { cn } from '@/lib/cn.ts'
 import { fontSizeChange, parseTyped, type Typed } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
+import { format } from '@/lib/i18n/index.ts'
 
 /**
  * Compact FigCraft font size stepper (h-8): borderless on surface, sitting beside Weight on one 2-col row.
+ * When Shrink to fit is actively shrinking the layer, shows the rendered fitted size (in subtle
+ * accent tint with a tooltip showing the max) and steps down immediately from the fitted size on `−`.
  */
 export function SizeStepper({ target }: { target: Target }) {
   const t = useMessages()
   const { style, changeStyle } = textStyle(target)
   const size = style('fontSize') as number | 'mixed'
-  const shown = size === 'mixed' ? '' : String(Math.round(size * 10) / 10)
+  const allShrunk = !target.range && target.props.every((pr) => pr.shrinkToFit !== undefined)
+  const fitted = allShrunk ? shared(target.ids.map((id) => target.editor.textMetrics(id)?.fontSize ?? null)) : null
+  const isShrunk = typeof size === 'number' && typeof fitted === 'number' && fitted < size - 0.1
+  const displayed = isShrunk ? fitted : size
+  const shown = displayed === 'mixed' ? '' : String(Math.round(displayed * 10) / 10)
   const [draft, setDraft] = useState<string | null>(null)
   const entry = useNumberInput()
   const write = (typed: Typed) => changeStyle('fontSize', fontSizeChange(typed))
+  const stepBy = (delta: number) => {
+    if (isShrunk && delta < 0) {
+      write({ set: Math.max(1, Math.round((fitted + delta) * 10) / 10) })
+      return
+    }
+    write({ shift: delta })
+  }
   const commit = (text: string) => {
     const asked = parseTyped(text)
     if (asked) write(asked)
     setDraft(null)
   }
+  const shrunkTip = isShrunk
+    ? format(t.editor.props.shrunkSize, {
+        fitted: String(Math.round(fitted * 10) / 10),
+        max: String(Math.round(size * 10) / 10),
+      })
+    : null
+
   return (
     <div
       role="group"
       aria-label={t.editor.props.fontSize}
       data-testid="bar-size"
       data-typing={entry.typing ? '' : undefined}
+      title={shrunkTip ?? undefined}
       className="flex h-8 min-w-0 w-full items-center rounded-md border border-transparent bg-field transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent"
     >
       <StepButton
         label={t.editor.bar.smaller}
-        onClick={() => write({ shift: -1 })}
+        onClick={() => stepBy(-1)}
         className="grid h-full w-6.5 shrink-0 cursor-pointer place-items-center rounded-s-md text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text"
       >
         <MinusIcon size={12} aria-hidden />
@@ -50,8 +73,9 @@ export function SizeStepper({ target }: { target: Target }) {
           hint={t.editor.props.mixed}
           strong
           name="font-size"
-          aria-label={t.editor.props.fontSize}
+          aria-label={shrunkTip ?? t.editor.props.fontSize}
           data-testid="bar-size-field"
+          className={cn(isShrunk && !entry.typing && 'text-accent-text')}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) =>
             numberKeyDown(event, entry, {
@@ -59,7 +83,7 @@ export function SizeStepper({ target }: { target: Target }) {
               typed: draft !== null,
               commit,
               discard: () => setDraft(null),
-              step: (sign, keys) => write({ shift: sign * (keys.shiftKey ? 10 : 1) }),
+              step: (sign, keys) => stepBy(sign * (keys.shiftKey ? 10 : 1)),
             })
           }
           onBlur={(event) => draft !== null && commit(event.currentTarget.value)}
@@ -67,7 +91,7 @@ export function SizeStepper({ target }: { target: Target }) {
       </div>
       <StepButton
         label={t.editor.bar.bigger}
-        onClick={() => write({ shift: 1 })}
+        onClick={() => stepBy(1)}
         className="grid h-full w-6.5 shrink-0 cursor-pointer place-items-center rounded-e-md text-muted transition-colors duration-[var(--chrome-fast)] hover:bg-hover hover:text-text"
       >
         <PlusIcon size={12} aria-hidden />

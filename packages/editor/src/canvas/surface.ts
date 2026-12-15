@@ -132,6 +132,16 @@ export function editorSurface({ ck, canvas, view, draw }: SurfaceDeps): EditorSu
   let coloursTheme: string | undefined
   /** The connectors as last built, kept while the camera only pans over the part of the page they hold. */
   let built: BuiltConnectors | null = null
+  /** Cached bounding rect of the canvas, invalidated on resize or scroll so pointermove/wheel avoid forced layout. */
+  let cachedRect: DOMRect | null = null
+  const invalidateRect = () => {
+    cachedRect = null
+  }
+  const hasWindowEvents = typeof window !== 'undefined' && typeof window.addEventListener === 'function'
+  if (hasWindowEvents) {
+    window.addEventListener('resize', invalidateRect, { passive: true })
+    window.addEventListener('scroll', invalidateRect, { passive: true, capture: true })
+  }
   const resized = new ResizeObserver(() => resize())
   resized.observe(canvas)
   const root = canvas.ownerDocument?.documentElement
@@ -144,14 +154,17 @@ export function editorSurface({ ck, canvas, view, draw }: SurfaceDeps): EditorSu
     themeWatch.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
   }
 
+  function canvasRect(): DOMRect {
+    return (cachedRect ??= canvas.getBoundingClientRect())
+  }
   // Pointer: screen points are CSS pixels from the canvas's corner.
   function onStage(client: Point): Point {
-    const rect = canvas.getBoundingClientRect()
+    const rect = canvasRect()
     return { x: client.x - rect.left, y: client.y - rect.top }
   }
   function screenPoint(x: number, y: number, frameId?: string): Point {
     const stage = view.stagePoint(x, y, frameId)
-    const rect = canvas.getBoundingClientRect()
+    const rect = canvasRect()
     return { x: rect.left + stage.x, y: rect.top + stage.y }
   }
   function scheduled() {
@@ -314,10 +327,12 @@ export function editorSurface({ ck, canvas, view, draw }: SurfaceDeps): EditorSu
     return colour
   }
   function showArea(area: Rect, panel?: Rect) {
-    view.showArea(area, panel && { panel, stage: canvas.getBoundingClientRect() })
+    invalidateRect()
+    view.showArea(area, panel && { panel, stage: canvasRect() })
   }
   // The canvas fills the stage; its backing store matches the screen's pixels.
   function resize() {
+    invalidateRect()
     const width = Math.max(1, canvas.clientWidth)
     const height = Math.max(1, canvas.clientHeight)
     view.setViewport({ width, height, dpr: window.devicePixelRatio || 1 })
@@ -348,6 +363,10 @@ export function editorSurface({ ck, canvas, view, draw }: SurfaceDeps): EditorSu
     surface?.delete()
     themeWatch?.disconnect()
     resized.disconnect()
+    if (hasWindowEvents) {
+      window.removeEventListener('resize', invalidateRect)
+      window.removeEventListener('scroll', invalidateRect, { capture: true })
+    }
     cornerColours.delete()
     edge.delete()
     filled.delete()

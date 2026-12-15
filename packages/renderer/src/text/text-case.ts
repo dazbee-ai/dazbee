@@ -7,7 +7,12 @@ const LETTER = /\p{L}/u
 const APOSTROPHE = /['’]/u
 
 /** The text with each piece's case applied, a code point at a time and only where that keeps its length, so offsets still match. */
-export function withCase(text: string, styleAt: (offset: number) => Style): string {
+export function withCase(
+  text: string,
+  styleAt: (offset: number) => Style,
+  pieces?: readonly { style: Style }[],
+): string {
+  if (pieces && pieces.every((p) => (p.style.textCase ?? 'none') === 'none')) return text
   let out = ''
   let i = 0
   let before = ''

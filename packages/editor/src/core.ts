@@ -9,9 +9,11 @@ import {
   type Point,
   type SafeZoneChoice,
   sectionBox,
+  type TextProps,
   type ValueKind,
   type VariableRef,
   type Variables,
+  varRef,
 } from '@dazbee/schema'
 
 import { toggled } from './across-frames.ts'
@@ -20,6 +22,7 @@ import { editorActions } from './actions.ts'
 import { editorPlayback } from './animation/playback.ts'
 import { editorBrandKit } from './brand-kit.ts'
 import { connectorAt as connectorUnder, connectorsShown } from './canvas/connectors.ts'
+import { framePainter } from './canvas/frame-painter.ts'
 import { frameIn } from './canvas/frames.ts'
 import { editorRedraw } from './canvas/redraw.ts'
 import { frameScenes } from './canvas/scenes.ts'
@@ -146,7 +149,7 @@ export function buildCore({
     motion,
   })
   const { frameOf, camera, design: drawn, frames } = view
-  const playback = editorPlayback({ view, motion, signal })
+  const playback = editorPlayback({ view, changes: session.changes, motion, signal })
   const resources = editorResources({
     ck,
     cache,
@@ -160,6 +163,7 @@ export function buildCore({
     connected,
     status,
     signal,
+    changes: session.changes,
     ...(copyMaker ? { copyMaker } : {}),
     // A bigger display copy waits for the zoom to settle; once the core has ended it is never made.
     ...(after
@@ -193,7 +197,20 @@ export function buildCore({
   // Layer 3: the queries.
   const boxes = editorBoxes({ session, scenes, resources, selection, drawn, frameOf, zoom: () => view.camera().zoom })
   const hug = (ids: string[]) => hugIn(session, ids)
-  const thumbnails = thumbnailCache({ ck, scenes, resources, current: () => session.design(), drawn })
+  const thumbnails = thumbnailCache({
+    ck,
+    scenes,
+    resources,
+    current: () => session.design(),
+    drawn,
+  })
+  const painter = framePainter({
+    ck,
+    resources,
+    measure: scenes.measure,
+    current: () => session.design(),
+    changes: session.changes,
+  })
   const exporting = editorExports({ ck, cache, session, resources, view })
   const fontCheck = editorFontCheck({ session, scenes, resources })
 
@@ -216,6 +233,11 @@ export function buildCore({
     textSelectionChanged: textSelection.emit,
     shownChanged,
     redraw: view.redraw,
+    activeVariantId: () => resources.activeVariantId,
+    onVariantTextOverride: (frameId, variableId, value) => {
+      resources.setFrameVariableValue(frameId, varRef(variableId), value)
+      view.redraw()
+    },
     // A pause that comes once the core has ended does nothing.
     ...(after
       ? {
@@ -870,6 +892,7 @@ export function buildCore({
     selection.destroy()
     notices.clear()
     thumbnails.destroy()
+    painter.destroy()
     tools.destroy()
     scenes.destroy()
     resources.destroy()
@@ -963,11 +986,31 @@ export function buildCore({
     styleTextSelection: (style: RunStyle) => typing.styleSelectedText(style),
     onTextSelection: textSelection.on,
     textStyles: textStyles.state,
+    textMetrics: (id: string) => {
+      const design = session.design()
+      const node = design.nodes[id]
+      if (node?.type !== 'text') return null
+      const frameId = frameIdOf(design, id)
+      const laidLayer = frameId ? scenes.laidOutLayer(frameId, design, id) : undefined
+      const props = (laidLayer?.type === 'text' ? laidLayer.props : node.props) as TextProps
+      const laid = scenes.layout(props)
+      const lines = Math.max(
+        1,
+        laid.blocks.reduce((sum, block) => sum + block.paragraph.getLineMetrics().length, 0),
+      )
+      return {
+        fontSize: Math.round(props.style.fontSize * laid.scale * 10) / 10,
+        lines,
+        width: laid.width,
+        height: laid.height,
+      }
+    },
     fontFeatures: (family: string) => resources.resources().familyFeatures?.get(family) ?? null,
     onFontsArrive: (listener: () => void) =>
       resources.onArrive((fonts) => {
         if (fonts) listener()
       }),
+    onResourcesArrive: resources.onArrive,
     onSelection: (listener: (ids: string[]) => void) => selection.onSelection(listener),
     pickedFrame: () => selection.pickedFrame(),
     pickFrame: (frameId: string | null) => pickFrame(frameId),
@@ -1037,6 +1080,18 @@ export function buildCore({
     fontsUploaded: (families: readonly string[]) => resources.askAgain(families),
     variables: () => resources.bytes().variables ?? NO_VARIABLES,
     setVariables: (variables: Variables) => brandKit.setVariables(variables),
+    setVariantVariables: async (
+      byFrame: Readonly<Record<string, Variables>> | null,
+      imageIds?: readonly string[],
+      activeVariantId?: string | null,
+    ) => {
+      resources.setFrameVariables(byFrame, activeVariantId)
+      if (imageIds && imageIds.length > 0) await resources.prepareImages(imageIds)
+      view.redraw()
+      shownChanged()
+    },
+    prepareVariantImages: (imageIds: readonly string[]) => resources.prepareImages(imageIds),
+    renderFramePixels: painter.renderPixels,
     bindSelection: (kind: ValueKind, ref: VariableRef | null) => brandKit.bindSelection(kind, ref),
     pickColour,
     stopPicking: () => void colourPick.stop(),

@@ -45,8 +45,8 @@ export interface StageCursorDeps {
 export interface EditorStageCursor {
   /** Shows the cursor for a pan, picking a colour, the tool, a move or a reorder that copies, or the handle under the pointer. */
   showCursor(): void
-  /** Follows a pointer hovering at a stage point: the cursor of the crop, the handle, the ruler or the guide under it, shown. */
-  cursorFor(screen: Point): void
+  /** Follows a pointer hovering at a stage point: the cursor of the crop, the handle, the ruler or the guide under it, shown. Returns the handle under `screen` when checked with dots enabled, else undefined. */
+  cursorFor(screen: Point): Grab | null | undefined
   /** The cursor the stage shows now, as CSS names it; empty for the browser's own. */
   cursor(): string
   /** Adds a listener told the cursor each time it changes; returns the function that stops it. */
@@ -115,28 +115,31 @@ export function editorStageCursor({
     shownCursor = next
     cursorListeners.emit(next)
   }
-  function cursorFor(screen: Point) {
+  function cursorFor(screen: Point): Grab | null | undefined {
     const kind = gesture()?.kind
-    if (kind === 'resize' || kind === 'rotate' || kind === 'end' || kind === 'guide') return
+    if (kind === 'resize' || kind === 'rotate' || kind === 'end' || kind === 'guide') return undefined
     if (selection.cropping()) {
       // Cropping, the window's handles and the image's corners resize, and the image moves (#48).
       hoverCursor = cropping.cursorAt(screen)
       showCursor()
-      return
+      return undefined
     }
-    const handle = transformDrag.handleUnder(screen, false, !held.deep()) ?? frameResize.handleUnder(screen)
+    const withDots = !held.deep()
+    const handle = transformDrag.handleUnder(screen, false, withDots) ?? frameResize.handleUnder(screen)
     if (!handle) {
       const motionCursor = motionPathDrag?.cursorAt(screen)
       if (motionCursor) {
         hoverCursor = motionCursor
         showCursor(null)
-        return
+        return withDots ? null : undefined
       }
     }
     // A ruler is over the handles; a guide under them.
     hoverCursor =
-      guideDrag.cursorAt(screen, handle !== null) || grabCursor(handle, boxes.selectionBox()?.drawn.rotation ?? 0)
+      guideDrag.cursorAt(screen, handle !== null) ||
+      (handle ? grabCursor(handle, boxes.selectionBox()?.drawn.rotation ?? 0) : '')
     showCursor(handle)
+    return withDots ? handle : undefined
   }
 
   return { showCursor, cursorFor, cursor, onCursor: cursorListeners.on }

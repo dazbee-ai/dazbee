@@ -32,6 +32,11 @@ export function copyIn(design: Design, frameId: string, link: string): string | 
   return linkIndex(design)(frameId)?.get(link)
 }
 
+/** The link ids a frame holds, mapped to the layer holding each, if any. */
+export function linksIn(design: Design, frameId: string): ReadonlyMap<string, string> | undefined {
+  return linkIndex(design)(frameId)
+}
+
 /** The frames of a frame's page that share at least one link id with it, by order. */
 export function linkedFrames(design: Design, frameId: string): string[] {
   const pageId = design.frames[frameId]?.pageId

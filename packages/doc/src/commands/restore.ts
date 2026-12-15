@@ -3,7 +3,14 @@
 // with its change set).
 import { z } from 'zod'
 
-import { type BindableProperty, Design, RestoreMark, type Target, type VariableRef } from '@dazbee/schema'
+import {
+  type BindableProperty,
+  Design,
+  type FrameBindableProperty,
+  RestoreMark,
+  type Target,
+  type VariableRef,
+} from '@dazbee/schema'
 
 import { sameValue } from '../same-value.ts'
 import type { Part, StoreWrite } from '../store.ts'
@@ -95,9 +102,15 @@ function writeRecord(w: StoreWrite, part: Part, id: string, was: Fields | undefi
     const to = valueAt(next, t)
     if (t.key === 'type' || sameValue(valueAt(was, t), to)) continue
     if (t.key === BINDINGS_KEY && t.prop !== undefined) {
-      const property = t.prop as BindableProperty
-      if (to === undefined) w.unsetBinding(id, property)
-      else w.setBinding(id, property, to as VariableRef)
+      if (t.part === 'frame') {
+        const property = t.prop as FrameBindableProperty
+        if (to === undefined) w.unsetFrameBinding(id, property)
+        else w.setFrameBinding(id, property, to as VariableRef)
+      } else {
+        const property = t.prop as BindableProperty
+        if (to === undefined) w.unsetBinding(id, property)
+        else w.setBinding(id, property, to as VariableRef)
+      }
     } else if (t.prop !== undefined) {
       if (to === undefined) w.unsetProp(id, t.prop)
       else w.setProp(id, t.prop, to)

@@ -1,12 +1,10 @@
 'use client'
 
 // Typography spacing controls: primary Line height & Letter spacing row (always visible in
-// Typography), and secondary Paragraph spacing, Max lines, Box mode, and Shrink to fit inside the
-// options drawer.
-import { boxModeSizing } from '@dazbee/doc'
+// Typography), and secondary Paragraph spacing, Max lines, and Shrink to fit inside Type settings.
 import { NO_LETTER_SPACING } from '@dazbee/schema'
 
-import { Segments, SwitchRow } from '@/components/editor/edit-panel/fields.tsx'
+import { SwitchRow } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import {
   type Fit,
@@ -25,12 +23,6 @@ import { LIMITS } from '@/lib/editor/limits.ts'
 import { tidy } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-import { NotForCurved } from './curve-bounce.tsx'
-import { anyCurved } from './curves.ts'
-
-const BOX_MODES = ['autoWidth', 'autoHeight', 'fixed'] as const
-type BoxMode = (typeof BOX_MODES)[number]
-
 const UNIT_MARKS: Record<SpacingUnit, string> = { px: 'px', percent: '%' }
 
 const fitPatch = (now: Props, fit: Fit): Patch => ({
@@ -38,42 +30,46 @@ const fitPatch = (now: Props, fit: Fit): Patch => ({
   style: { ...(now.style as Style), fontSize: fit.max },
 })
 
-/** Primary spacing row: inline-labelled Line height and Letter spacing side-by-side (h-7 on surface). */
+/** Primary spacing row: clearly labelled Line height and Letter spacing side-by-side. */
 export function PrimarySpacingRow({ target }: { target: Target }) {
   const p = useMessages().editor.props
   const { style, setStyle, changeStyle } = textStyle(target)
   return (
     <div className={KNOBS}>
-      <NumberField
-        label={p.lineHeightShort}
-        name={p.lineHeight}
-        value={style('lineHeight') as number | 'mixed' | undefined}
-        step={0.05}
-        min={0.5}
-        max={LIMITS.lineHeight}
-        line={false}
-        showFill={false}
-        placeholder={p.lineHeightAuto}
-        editor={target.editor}
-        onSet={(v) => setStyle('lineHeight', v)}
-        onEach={(change) => changeStyle('lineHeight', change, 0.5, 1.2, LIMITS.lineHeight)}
-        onClear={() => setStyle('lineHeight', undefined)}
-      />
-      <LetterSpacingField target={target} p={p} />
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className={FIELD_LABEL}>{p.lineHeight}</span>
+        <NumberField
+          label=""
+          name={p.lineHeight}
+          value={style('lineHeight') as number | 'mixed' | undefined}
+          step={0.05}
+          min={0.5}
+          max={LIMITS.lineHeight}
+          line={false}
+          showFill={false}
+          placeholder={p.lineHeightAuto}
+          editor={target.editor}
+          onSet={(v) => setStyle('lineHeight', v)}
+          onEach={(change) => changeStyle('lineHeight', change, 0.5, 1.2, LIMITS.lineHeight)}
+          onClear={() => setStyle('lineHeight', undefined)}
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className={FIELD_LABEL}>{p.letterSpacing}</span>
+        <LetterSpacingField target={target} p={p} />
+      </div>
     </div>
   )
 }
 
-/** Secondary spacing & box controls: Paragraph spacing, Max lines, Box mode, Shrink to fit. */
+/** Secondary spacing & fit controls: Paragraph spacing, Max lines, Shrink to fit. */
 export function SpacingAdvancedRows({ target }: { target: Target }) {
   const p = useMessages().editor.props
   const value = (key: string) => shared(target.props.map((pr) => pr[key])) as unknown
-  const mode = (shared(target.props.map((pr) => pr.boxMode)) ?? 'autoHeight') as BoxMode | 'mixed'
   const shrink = value('shrinkToFit') as Fit | undefined | 'mixed'
-  const curved = anyCurved(target.props)
 
   return (
-    <div className="flex flex-col gap-3" data-testid="spacing-card">
+    <div className="flex flex-col gap-2.5" data-testid="spacing-card">
       <div className={KNOBS}>
         <NumberField
           label={p.paragraphSpacingShort}
@@ -113,78 +109,76 @@ export function SpacingAdvancedRows({ target }: { target: Target }) {
         />
       </div>
 
-      <NotForCurved curved={curved}>
-        <div className="flex flex-col gap-1.5" data-testid="text-box-card">
-          <span className={FIELD_LABEL}>{p.boxMode}</span>
-          <Segments
-            name={p.boxMode}
-            value={mode}
-            options={BOX_MODES}
-            labels={p.boxModes}
-            onSet={(to) => target.editor.setSizing(target.ids, boxModeSizing(to))}
-          />
-        </div>
-      </NotForCurved>
-
-      <NotForCurved curved={curved}>
-        <div className="flex flex-col gap-1.5" data-testid="text-fit-card">
-          <SwitchRow
-            name={p.shrinkToFit}
-            on={shrink === 'mixed' ? 'mixed' : shrink !== undefined}
-            onSet={(on) =>
-              set(target, (now) => {
-                const size = (now.style as Style).fontSize
-                return { shrinkToFit: on ? { min: tidy(Math.max(1, size / 2)), max: size } : undefined }
-              })
-            }
-          />
-          {shrink !== undefined && shrink !== 'mixed' && (
-            <div className={KNOBS}>
-              {(['min', 'max'] as const).map((end) => (
-                <NumberField
-                  key={end}
-                  label={p.shrinkShort[end]}
-                  name={p.shrinkSize[end]}
-                  value={shrink[end]}
-                  min={1}
-                  max={LIMITS.fontSize}
-                  line={false}
-                  showFill={false}
-                  editor={target.editor}
-                  onSet={(v) =>
-                    set(target, (now) => {
-                      const was = now.shrinkToFit as Fit | undefined
-                      if (!was) return null
-                      const next = { ...was, [end]: v }
-                      return fitPatch(
-                        now,
-                        end === 'min'
-                          ? { min: Math.min(next.min, next.max), max: next.max }
-                          : { min: next.min, max: Math.max(next.min, next.max) },
-                      )
-                    })
-                  }
-                  onEach={(change) =>
-                    set(target, (now) => {
-                      const was = now.shrinkToFit as Fit | undefined
-                      if (!was) return null
-                      const v = tidy(Math.max(1, change(was[end])))
-                      return fitPatch(
-                        now,
-                        end === 'min'
-                          ? { min: Math.min(v, was.max), max: was.max }
-                          : { min: was.min, max: Math.max(v, was.min) },
-                      )
-                    })
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </div>
-      </NotForCurved>
-
-      {curved && <p className="text-caption font-medium text-muted">{p.notForCurved.box}</p>}
+      <div className="flex flex-col gap-1.5" data-testid="text-fit-card">
+        <SwitchRow
+          name={p.shrinkToFit}
+          on={shrink === 'mixed' ? 'mixed' : shrink !== undefined}
+          onSet={(on) =>
+            set(target, (now, i) => {
+              if (!on) return { shrinkToFit: undefined, maxLines: undefined }
+              const size = (now.style as Style).fontSize
+              const id = target.ids[i]
+              const metrics = id ? target.editor.textMetrics(id) : null
+              const boxMode = (now.boxMode as string | undefined) ?? 'autoHeight'
+              const patch: Patch = {
+                shrinkToFit: { min: tidy(Math.max(1, size / 2)), max: size },
+              }
+              if (boxMode === 'autoWidth') {
+                patch.boxMode = 'autoHeight'
+                patch.sizing = { width: 'fixed', height: 'hug' }
+                patch.width = Math.max(1, Math.round(metrics?.width ?? (now.width as number)))
+                if (now.maxLines === undefined) patch.maxLines = metrics?.lines ?? 1
+              } else if (boxMode === 'autoHeight' && now.maxLines === undefined) {
+                patch.maxLines = metrics?.lines ?? 1
+              }
+              return patch
+            })
+          }
+        />
+        {shrink !== undefined && shrink !== 'mixed' && (
+          <div className={KNOBS}>
+            {(['min', 'max'] as const).map((end) => (
+              <NumberField
+                key={end}
+                label={p.shrinkShort[end]}
+                name={p.shrinkSize[end]}
+                value={shrink[end]}
+                min={1}
+                max={LIMITS.fontSize}
+                line={false}
+                showFill={false}
+                editor={target.editor}
+                onSet={(v) =>
+                  set(target, (now) => {
+                    const was = now.shrinkToFit as Fit | undefined
+                    if (!was) return null
+                    const next = { ...was, [end]: v }
+                    return fitPatch(
+                      now,
+                      end === 'min'
+                        ? { min: Math.min(next.min, next.max), max: next.max }
+                        : { min: next.min, max: Math.max(next.min, next.max) },
+                    )
+                  })
+                }
+                onEach={(change) =>
+                  set(target, (now) => {
+                    const was = now.shrinkToFit as Fit | undefined
+                    if (!was) return null
+                    const v = tidy(Math.max(1, change(was[end])))
+                    return fitPatch(
+                      now,
+                      end === 'min'
+                        ? { min: Math.min(v, was.max), max: was.max }
+                        : { min: was.min, max: Math.max(v, was.min) },
+                    )
+                  })
+                }
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -201,7 +195,7 @@ function LetterSpacingField({ target, p }: { target: Target; p: P }) {
     })
   return (
     <NumberField
-      label={p.letterSpacingShort}
+      label=""
       name={p.letterSpacing}
       value={shown.value}
       unit={unit ? UNIT_MARKS[unit] : ''}

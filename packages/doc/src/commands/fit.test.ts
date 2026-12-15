@@ -448,10 +448,13 @@ describe('readableScale', () => {
     expect(smallestLetters(scaled, least)?.size).toBeGreaterThanOrEqual(11)
   })
 
-  it('reads a curved text at its own sizes, as its curve draws it with no shrink to fit', () => {
+  it('reads a curved text with shrink to fit on fixed/autoHeight, and unshrunk on autoWidth', () => {
     const shrunk = { shrinkToFit: { min: 10, max: 40 } }
     expect(readableScale(text(shrunk), 0.5, 11)).toBeGreaterThan(0.5)
-    expect(readableScale(text({ ...shrunk, curve: { shape: 'arcUp', amount: 50 } }), 0.5, 11)).toBe(0.5)
+    expect(readableScale(text({ ...shrunk, curve: { shape: 'arcUp', amount: 50 } }), 0.5, 11)).toBeGreaterThan(0.5)
+    expect(
+      readableScale(text({ ...shrunk, boxMode: 'autoWidth', curve: { shape: 'arcUp', amount: 50 } }), 0.5, 11),
+    ).toBe(0.5)
   })
 })
 

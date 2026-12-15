@@ -272,8 +272,8 @@ describe.each(THEMES)('%s glass', (_, selector) => {
 })
 
 describe('the glass utility', () => {
-  it('blurs what lies behind at 26px with saturation 1.2, and paints nothing over its fill', () => {
-    expect(utility('surface-frost')).toContain('backdrop-filter: blur(26px) saturate(1.2);')
+  it('blurs what lies behind at 16px with saturation 1.2, and paints nothing over its fill', () => {
+    expect(utility('surface-frost')).toContain('backdrop-filter: blur(16px) saturate(1.2);')
     expect(utility('surface-frost')).not.toContain('background-image')
   })
 

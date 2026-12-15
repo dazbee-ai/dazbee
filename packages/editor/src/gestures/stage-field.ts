@@ -221,6 +221,7 @@ export function editorStageField({
   }
   /** Moves the field to the caret, or the end of its range, as last drawn, inside the stage. */
   function place() {
+    if (!editing()) return
     const at = (caret ?? overlayCaret)()
     if (at) {
       const { x, height } = at

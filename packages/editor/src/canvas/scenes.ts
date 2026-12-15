@@ -11,6 +11,7 @@ import {
   drawLayers,
   type FramePose,
   layerPictures,
+  layerReach,
   lru,
   type MeasureText,
   outlineOf,
@@ -27,6 +28,7 @@ import {
 } from '@dazbee/renderer'
 import { cornerRadiiOf, type Design, type Point, type Rect, type Variables } from '@dazbee/schema'
 
+import { usesOf } from '../display-copies.ts'
 import type { EditorResources } from '../resources.ts'
 import type { Frame, FramePicture } from './frames.ts'
 import { type HitOptions, hitTest, layersAt, type LayerUnder, lineBoxes, type Looks, outlineBand } from './hit-test.ts'
@@ -92,9 +94,10 @@ export interface FrameScenes {
   pictures(all: Frame[], inView: Frame[], screen: Resources): { pictures: FramePicture[]; recorded: number }
   /**
    * A picture of some of a frame's layers, each with what it holds, in the frame's design pixels and
-   * not cut to the frame: what a drag carries past the frame's edge. Kept until asked for another.
+   * not cut to the frame: what a drag carries past the frame's edge. Null when all carried layers
+   * fit inside the frame. Kept until asked for another.
    */
-  ghost(frame: Frame, ids: readonly string[], screen: Resources): SkPicture
+  ghost(frame: Frame, ids: readonly string[], screen: Resources): SkPicture | null
   destroy(): void
 }
 
@@ -136,8 +139,19 @@ interface FrameCache {
   picture: SkPicture | null
 }
 
+/** A cached picture for a frame with an active animation pose or live video fill. */
+interface PosePictureCache {
+  scene: Scene
+  pose: FramePose | undefined
+  videos: ReadonlyMap<string, Image> | undefined
+  screen: Resources
+  picture: SkPicture
+}
+
 /** The share of its opacity the stage draws a hidden layer at while hidden layers are shown. */
 export const HIDDEN_SHOWN_OPACITY = 0.25
+
+const hasVideoCache = new WeakMap<Scene, boolean>()
 
 const sameDeps = (a: readonly unknown[], b: readonly unknown[]) =>
   a.length === b.length && a.every((x, i) => x === b[i])
@@ -155,8 +169,8 @@ export function frameScenes({
 }: ScenesDeps): FrameScenes {
   /** Each frame's scene and picture, by frame id. */
   const frames = new Map<string, FrameCache>()
-  /** Transient per-tick wrapper pictures for animated or video frames, disposed on the next redraw. */
-  const transientPictures: SkPicture[] = []
+  /** Cached pictures for frames with active poses or live video fills, reused across pan/zoom when unchanged. */
+  const posePictures = new Map<string, PosePictureCache>()
   /** Each frame's shown scene and picture, with its hidden layers, while they are shown. */
   const withHidden = new Map<string, FrameCache>()
   /** The scene and picture of each frame a preview shows otherwise, from the previewed design. */
@@ -167,8 +181,8 @@ export function frameScenes({
   let recordingWith: { for: Resources; resources: Resources } | null = null
   // Auto layout measures text with the fonts the screen draws with (#46); a new font set measures anew.
   let measuring: { for: Resources; measure: MeasureText } | null = null
-  /** The last ghost asked for, by the scene and layers it shows. */
-  let ghosted: { scene: Scene; ids: string; picture: SkPicture } | null = null
+  /** The last ghost asked for, by the scene, layers and resources it shows. */
+  let ghosted: { scene: Scene; ids: string; screen: Resources; picture: SkPicture } | null = null
   // Text laid out and layers recorded once and kept: recording a frame again records only the
   // layers that changed, and lays out only the text that did.
   const paragraphs = paragraphCache()
@@ -177,11 +191,12 @@ export function frameScenes({
   const hiddenScenes = sceneMemo()
   const layers = layerPictures()
   /** Frames laid out by design, kept while the design, the measure and the variables stay. */
+  const variablesFor = (frameId: string) => resources.frameVariables?.[frameId] ?? resources.bytes().variables
   const laid = laidOutLayers({
-    build: (frameId, design) => render(design, frameId, scenes, measure(), resources.bytes().variables).layers,
+    build: (frameId, design) => render(design, frameId, scenes, measure(), variablesFor(frameId)).layers,
     live,
     changes,
-    inputs: () => [measure(), resources.bytes().variables],
+    inputs: () => [measure(), resources.bytes().variables, resources.frameVariables],
   })
   // Outlines and their bands by reach that a hit test reads, kept by layer: an unchanged layer is
   // the same object between scenes.
@@ -215,22 +230,11 @@ export function frameScenes({
     },
   }
 
-  function scene(frame: Frame) {
-    return cached(frame).scene
-  }
-  function shownScene(frame: Frame) {
-    return stageEntry(frame).scene
-  }
-  /** A frame's entry the stage draws: its own, or while hidden layers are shown, the one with them. */
-  function stageEntry(frame: Frame) {
-    return hiddenShown() ? cached(frame, true) : cached(frame)
-  }
-  function laidOut(frameId: string, design: Design) {
-    return laid.laidOut(frameId, design)
-  }
-  function laidOutLayer(frameId: string, design: Design, id: string) {
-    return laid.laidOutLayer(frameId, design, id)
-  }
+  const stageEntry = (frame: Frame) => (hiddenShown() ? cached(frame, true) : cached(frame))
+  const scene = (frame: Frame) => cached(frame).scene
+  const shownScene = (frame: Frame) => stageEntry(frame).scene
+  const laidOut = (frameId: string, design: Design) => laid.laidOut(frameId, design)
+  const laidOutLayer = (frameId: string, design: Design, id: string) => laid.laidOutLayer(frameId, design, id)
   function measure() {
     const now = resources.resources()
     if (measuring?.for !== now) measuring = { for: now, measure: textMeasure(ck, now) }
@@ -253,9 +257,7 @@ export function frameScenes({
     }
     return path
   }
-  function outlinePaths() {
-    return pathsMade
-  }
+  const outlinePaths = () => pathsMade
   function activeHitOptions(frame: Frame, s: Scene, options?: HitOptions): HitOptions | undefined {
     const pose = poseFor?.(frame.id, s)
     if (!pose || pose.size === 0) return options
@@ -263,26 +265,50 @@ export function frameScenes({
     const outer = options?.visible
     return { ...options, visible: outer ? (layer) => active(layer) && outer(layer) : active }
   }
-  function hit(frame: Frame, p: Point, options?: HitOptions) {
+  const hit = (frame: Frame, p: Point, options?: HitOptions) => {
     const s = shownScene(frame)
     return hitTest(s.layers, p, looks, activeHitOptions(frame, s, options))
   }
-  function under(frame: Frame, p: Point, options?: HitOptions) {
+  const under = (frame: Frame, p: Point, options?: HitOptions) => {
     const s = shownScene(frame)
     return layersAt(s.layers, p, looks, activeHitOptions(frame, s, options))
   }
 
-  function pictures(all: Frame[], inView: Frame[], screen: Resources) {
-    freeTransientPictures()
-    if (screen !== picturesFor) {
+  function invalidateForScreen(screen: Resources) {
+    if (
+      picturesFor === null ||
+      screen.fonts !== picturesFor.fonts ||
+      screen.fallbackFamilies !== picturesFor.fallbackFamilies
+    ) {
       for (const entry of frames.values()) {
         entry.picture?.delete()
         entry.picture = null
       }
       forgetPreviewed()
       forgetHidden()
-      picturesFor = screen
+      freePosePictures()
+    } else {
+      const changed = changedImageAssets(picturesFor, screen)
+      if (changed.size > 0) {
+        for (const cache of [frames, previewedFrames, withHidden])
+          for (const entry of cache.values())
+            if (entry.picture && [...changed].some((id) => usesOf(entry.scene).has(id))) {
+              entry.picture.delete()
+              entry.picture = null
+            }
+      }
+      for (const [fid, entry] of posePictures) {
+        if (changed.size > 0 && [...changed].some((id) => usesOf(entry.scene).has(id))) {
+          entry.picture.delete()
+          posePictures.delete(fid)
+        } else entry.screen = screen
+      }
     }
+    picturesFor = screen
+  }
+
+  function pictures(all: Frame[], inView: Frame[], screen: Resources) {
+    if (screen !== picturesFor) invalidateForScreen(screen)
     // Hidden layers no longer shown let go of the shown scenes.
     if (!hiddenShown()) forgetHidden()
     const withPreviews = previewed?.()
@@ -311,17 +337,32 @@ export function frameScenes({
     let recorded = 0
     const shown: { frame: Frame; picture: SkPicture }[] = []
     const liveVideos = videoFrames?.()
+    const usedPoseFrames = new Set<string>()
     for (const frame of inView) {
       const entry = withPreviews?.frames.has(frame.id) ? previewedEntry(frame, withPreviews.design) : stageEntry(frame)
       const pose = poseFor?.(frame.id, entry.scene)
       const hasPose = pose !== undefined && pose.size > 0
       const hasVideo = liveVideos !== undefined && liveVideos.size > 0 && sceneHasVideo(entry.scene)
       if (hasPose || hasVideo) {
+        usedPoseFrames.add(frame.id)
+        const videos = hasVideo ? liveVideos : undefined
+        const prev = posePictures.get(frame.id)
+        if (
+          prev &&
+          prev.scene === entry.scene &&
+          prev.pose === pose &&
+          prev.videos === videos &&
+          prev.screen === screen
+        ) {
+          shown.push({ frame, picture: prev.picture })
+          continue
+        }
+        prev?.picture.delete()
         const res = hasVideo ? { ...withParagraphs(screen), videoFrames: liveVideos } : withParagraphs(screen)
-        const pic = record(entry.scene, res, pose)
-        transientPictures.push(pic)
+        const picture = record(entry.scene, res, pose)
+        posePictures.set(frame.id, { scene: entry.scene, pose, videos, screen, picture })
         recorded++
-        shown.push({ frame, picture: pic })
+        shown.push({ frame, picture })
         continue
       }
       if (!entry.picture) {
@@ -330,22 +371,31 @@ export function frameScenes({
       }
       shown.push({ frame, picture: entry.picture })
     }
+    for (const [fid, entry] of posePictures) {
+      if (usedPoseFrames.has(fid)) continue
+      entry.picture.delete()
+      posePictures.delete(fid)
+    }
     return { pictures: shown, recorded }
   }
-  function freeTransientPictures() {
-    for (const pic of transientPictures) pic.delete()
-    transientPictures.length = 0
+  function freePosePictures() {
+    for (const entry of posePictures.values()) entry.picture.delete()
+    posePictures.clear()
   }
   function ghost(frame: Frame, ids: readonly string[], screen: Resources) {
+    if (ids.length === 0) return null
     const { scene } = stageEntry(frame)
-    const key = ids.join(' ')
-    if (ghosted?.scene === scene && ghosted.ids === key) return ghosted.picture
+    const res = withParagraphs(screen)
     const layers = ids.flatMap((id) => findLayer(scene.layers, id) ?? [])
+    const out = (r: Rect) => r.x < 0 || r.y < 0 || r.x + r.width > frame.width || r.y + r.height > frame.height
+    if (!layers.some((layer) => out(layerReach(ck, layer, res)))) return null
+    const key = ids.join(' ')
+    if (ghosted?.scene === scene && ghosted.ids === key && ghosted.screen === screen) return ghosted.picture
     const recorder = new ck.PictureRecorder()
     try {
-      drawLayers(ck, recorder.beginRecording(ck.LTRBRect(-1e6, -1e6, 1e6, 1e6)), layers, withParagraphs(screen))
+      drawLayers(ck, recorder.beginRecording(ck.LTRBRect(-1e6, -1e6, 1e6, 1e6)), layers, res)
       ghosted?.picture.delete()
-      ghosted = { scene, ids: key, picture: recorder.finishRecordingAsPicture() }
+      ghosted = { scene, ids: key, screen, picture: recorder.finishRecordingAsPicture() }
       return ghosted.picture
     } finally {
       recorder.delete()
@@ -355,6 +405,7 @@ export function frameScenes({
   function forget() {
     for (const entry of frames.values()) entry.picture?.delete()
     frames.clear()
+    freePosePictures()
     forgetPreviewed()
     forgetHidden()
     laid.clear()
@@ -375,7 +426,7 @@ export function frameScenes({
    * a preview moves on with no change to the design's count; unchanged layers keep their scene parts.
    */
   function previewedEntry(frame: Frame, design: Design): FrameCache {
-    const variables = resources.bytes().variables
+    const variables = variablesFor(frame.id)
     const hidden = hiddenShown()
     const deps = [...depsOf(frame, design, variables), hidden]
     const entry = previewedFrames.get(frame.id)
@@ -394,7 +445,7 @@ export function frameScenes({
   /** A frame's scene and picture, made again only when what it shows changed; `hidden`, the shown one with its hidden layers. */
   function cached(frame: Frame, hidden = false): FrameCache {
     const kept = hidden ? withHidden : frames
-    const checked = { changes: changes(), variables: resources.bytes().variables }
+    const checked = { changes: changes(), variables: variablesFor(frame.id) }
     const entry = kept.get(frame.id)
     // With no count known, as inside a transaction, the layers tell whether anything changed.
     const same = checked.changes !== null && entry?.checked.changes === checked.changes
@@ -454,7 +505,7 @@ export function frameScenes({
 
   function destroy() {
     stopArriving()
-    freeTransientPictures()
+    freePosePictures()
     ghosted?.picture.delete()
     forget()
     bands.clear()
@@ -500,19 +551,14 @@ export function laidOutLayers({ build, live, changes, inputs = () => [] }: LaidO
     byFrame.set(frameId, fresh)
     return fresh
   }
-  function laidOut(frameId: string, design: Design) {
-    return entryOf(frameId, design).layers
-  }
+  const laidOut = (frameId: string, design: Design) => entryOf(frameId, design).layers
   function laidOutLayer(frameId: string, design: Design, id: string) {
     const entry = entryOf(frameId, design)
     entry.byId ??= layersById(entry.layers)
     return entry.byId.get(id)
   }
-
   /** Lets go of every frame laid out, as new fonts lay text out anew. */
-  function clear() {
-    kept = new WeakMap()
-  }
+  const clear = () => void (kept = new WeakMap())
 
   return { laidOut, laidOutLayer, clear }
 }
@@ -566,12 +612,22 @@ function followsShape(layer: SceneLayer) {
 }
 
 function sceneHasVideo(scene: Scene): boolean {
-  if (scene.fills.some((f) => f.type === 'video' && f.visible !== false)) return true
-  const walk = (list: readonly SceneLayer[]): boolean =>
+  const cached = hasVideoCache.get(scene)
+  if (cached !== undefined) return cached
+  const has = (list: readonly SceneLayer[]): boolean =>
     list.some(
       (l) =>
-        ('fills' in l.props && l.props.fills.some((f) => f.type === 'video' && f.visible !== false)) ||
-        walk(l.children),
+        ('fills' in l.props && l.props.fills.some((f) => f.type === 'video' && f.visible !== false)) || has(l.children),
     )
-  return walk(scene.layers)
+  const result = scene.fills.some((f) => f.type === 'video' && f.visible !== false) || has(scene.layers)
+  hasVideoCache.set(scene, result)
+  return result
+}
+
+function changedImageAssets(prev: Resources, next: Resources): Set<string> {
+  const changed = new Set<string>()
+  for (const [id, img] of next.images)
+    if (prev.images.get(id) !== img || prev.imageSizes?.get(id) !== next.imageSizes?.get(id)) changed.add(id)
+  for (const id of prev.images.keys()) if (!next.images.has(id)) changed.add(id)
+  return changed
 }

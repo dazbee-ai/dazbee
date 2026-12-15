@@ -10,7 +10,9 @@ import type { ShownDot } from './radius-drag.ts'
 /** The radius pill drawn, and what places it beside the pointer once it is on the overlay, clear of `avoid` and on `stage`. */
 export interface RadiusPillParts {
   pills: HTMLElement[]
-  place(at: Point, avoid: readonly Rect[], stage: Rect): void
+  /** Reads the laid-out size of the pill before any style writes on the overlay. */
+  measure(): { width: number; height: number } | null
+  place(at: Point, avoid: readonly Rect[], stage: Rect, size?: { width: number; height: number } | null): void
 }
 
 /** The dots, each placed by its corner in its layer's box on screen. */
@@ -27,14 +29,17 @@ export function radiusDotParts(dots: readonly ShownDot[]): HTMLElement[] {
 
 /** The pill with the words of the radius dragged; none with no drag. */
 export function radiusPillParts(label: string | null): RadiusPillParts {
-  if (label === null) return { pills: [], place: () => {} }
+  if (label === null) return { pills: [], measure: () => null, place: () => {} }
   const pill = document.createElement('span')
   pill.className = 'gap-size radius-value'
   pill.textContent = label
-  function place(at: Point, avoid: readonly Rect[], stage: Rect) {
-    const size = { width: pill.offsetWidth, height: pill.offsetHeight }
+  function measure() {
+    return { width: pill.offsetWidth, height: pill.offsetHeight }
+  }
+  function place(at: Point, avoid: readonly Rect[], stage: Rect, measured?: { width: number; height: number } | null) {
+    const size = measured ?? measure()
     const { x, y } = pillBeside(at, size, avoid, stage)
     Object.assign(pill.style, { left: px(x), top: px(y) })
   }
-  return { pills: [pill], place }
+  return { pills: [pill], measure, place }
 }

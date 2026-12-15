@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  batchExportPath,
+  ExportBatchRequest,
   exportFits,
   ExportRequest,
   MAX_EXPORT_PIXELS,
@@ -146,5 +148,22 @@ describe('exportFits', () => {
     expect(exportFits({ width: 10_000, height: 5_000 }, 1)).toBe(true)
     expect(exportFits({ width: 10_000, height: 5_001 }, 1)).toBe(false)
     expect(exportFits({ width: 1_080, height: 1_920 }, 3)).toBe(true)
+  })
+})
+
+describe('ExportBatchRequest & batchExportPath', () => {
+  it('parses a batch request with defaults and formats paths for all three folder structures', () => {
+    const parsed = ExportBatchRequest.parse({
+      frameIds: ['f1'],
+      variants: [{ id: 'v1', label: 'Matcha Latte', frameVariables: { f1: { 'var:headline': 'Matcha' } } }],
+      type: 'png',
+    })
+    expect(parsed.scale).toBe(1)
+    expect(parsed.quality).toBe(90)
+    expect(parsed.folderStructure).toBe('by-variant')
+
+    expect(batchExportPath('by-variant', 'Matcha Latte', 'Story 9:16', 'png', 1)).toBe('Matcha Latte/Story 9-16.png')
+    expect(batchExportPath('by-size', 'Matcha Latte', 'Story 9:16', 'png', 2)).toBe('Story 9-16/Matcha Latte@2x.png')
+    expect(batchExportPath('flat', 'Matcha Latte', 'Story 9:16', 'pdf', 2)).toBe('Story 9-16_Matcha Latte.pdf')
   })
 })

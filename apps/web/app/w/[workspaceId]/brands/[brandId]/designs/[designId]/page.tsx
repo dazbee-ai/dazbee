@@ -29,24 +29,19 @@ export default async function EditPage({
     designId !== designId.toLowerCase()
   )
     redirect(brandPath(workspaceId.toLowerCase(), brandId.toLowerCase(), 'designs', designId.toLowerCase()))
-  const [found, me, t, jar, { role, limited }] = await Promise.all([
+  const [found, me, t, jar, { role, limited }, projects] = await Promise.all([
     findDesign(workspaceId, brandId, designId),
     getMe(),
     getMessages(),
     cookies(),
     getAccess(workspaceId),
+    listProjects(workspaceId, brandId, 'all').catch(() => []),
   ])
   if (!found) notFound()
 
-  let projectName: string | null = null
-  if (found.design.projectId) {
-    try {
-      const projects = await listProjects(workspaceId, brandId, 'all')
-      projectName = projects.find((item) => item.id === found.design.projectId)?.name ?? null
-    } catch {
-      projectName = null
-    }
-  }
+  const projectName = found.design.projectId
+    ? (projects.find((item) => item.id === found.design.projectId)?.name ?? null)
+    : null
   const parsedTakes = takes ? Number.parseInt(takes, 10) : NaN
   const sourceTakeCount = Number.isInteger(parsedTakes) && parsedTakes > 0 ? parsedTakes : null
 

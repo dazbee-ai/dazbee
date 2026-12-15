@@ -4,6 +4,7 @@ import {
   byCodeUnits,
   canHold,
   Connector,
+  deepFreeze,
   type Design,
   DesignMeta,
   type DesignRecords,
@@ -44,6 +45,8 @@ export interface Repaired {
 
 type Issues = { path: PropertyKey[]; message: string }[]
 
+type CachedParse<T> = { success: true; data: T } | { success: false; issue: string }
+
 /** The longest part of a layer id a new link id keeps: a link id's longest, less room for `-<n>` up to 999. */
 const LINK_STEM = (LinkId.maxLength ?? 64) - 4
 
@@ -53,8 +56,18 @@ const EMPTY_PAGE: Page = { name: 'Page 1', order: 'a0' }
 /** What a meta field that can't be read takes; an optional field without one is left absent. */
 const META_DEFAULTS: DesignMeta = { designId: 'unknown', name: '' }
 
+/** The keys of `DesignMeta`, read once. */
+const META_KEYS = Object.keys(DesignMeta.shape) as (keyof DesignMeta)[]
+
 /** The ids found to be ids, so each is checked once. */
 const validIds = new Set<string>()
+
+/** Cached frozen head records by the plain object they came from (records are replaced on edits, never mutated). */
+const metaCache = new WeakMap<object, DesignMeta>()
+const pageCache = new WeakMap<object, Page>()
+const frameCache = new WeakMap<object, Frame>()
+const sectionCache = new WeakMap<object, Section>()
+const connectorCache = new WeakMap<object, Connector>()
 
 /**
  * Reads a snapshot as a design, whatever it holds, the same way on every device. It reads only
@@ -84,17 +97,32 @@ export function repair(snapshot: Snapshot): Repaired {
     leftOut.push({ part, id, issue })
   }
 
-  const meta = { ...META_DEFAULTS }
-  for (const key of Object.keys(DesignMeta.shape) as (keyof DesignMeta)[]) {
-    const parsed = DesignMeta.shape[key].safeParse(snapshot.meta[key])
-    if (!parsed.success) leftOut.push({ part: 'meta', id: key, issue: issueOf(parsed.error.issues) })
-    else if (parsed.data !== undefined) Object.assign(meta, { [key]: parsed.data })
+  let meta: DesignMeta
+  const cachedMeta = isRecord(snapshot.meta) ? metaCache.get(snapshot.meta) : undefined
+  if (cachedMeta !== undefined) {
+    meta = cachedMeta
+  } else {
+    const built = { ...META_DEFAULTS }
+    let metaOk = true
+    for (const key of META_KEYS) {
+      const parsed = DesignMeta.shape[key].safeParse(snapshot.meta[key])
+      if (!parsed.success) {
+        metaOk = false
+        leftOut.push({ part: 'meta', id: key, issue: issueOf(parsed.error.issues) })
+      } else if (parsed.data !== undefined) Object.assign(built, { [key]: parsed.data })
+    }
+    meta = built
+    if (metaOk && isRecord(snapshot.meta)) {
+      const frozen = deepFreeze(built)
+      metaCache.set(snapshot.meta, frozen)
+      metaCache.set(frozen, frozen)
+    }
   }
 
   const pages = new Map<string, Page>()
   for (const [id, value] of Object.entries(snapshot.pages)) {
-    const parsed = Page.safeParse(value)
-    const issue = idIssue(id) ?? (parsed.success ? undefined : issueOf(parsed.error.issues))
+    const parsed = parsePageRecord(value)
+    const issue = idIssue(id) ?? (parsed.success ? undefined : parsed.issue)
     if (issue === undefined && parsed.success) pages.set(id, parsed.data)
     else leaveOut('page', id, issue as string)
   }
@@ -103,7 +131,7 @@ export function repair(snapshot: Snapshot): Repaired {
   // has, nor a page left out.
   if (pages.size === 0) {
     const taken = (id: string) =>
-      [snapshot.pages, snapshot.frames, snapshot.nodes].some((held) => Object.hasOwn(held, id))
+      Object.hasOwn(snapshot.pages, id) || Object.hasOwn(snapshot.frames, id) || Object.hasOwn(snapshot.nodes, id)
     let id = 'page'
     for (let n = 2; taken(id); n++) id = `page-${n}`
     repairs.push(`no page was left; added the empty page "${id}"`)
@@ -113,8 +141,8 @@ export function repair(snapshot: Snapshot): Repaired {
   // 1. A frame whose page is gone goes: a tab added it while another deleted the page.
   const frames = new Map<string, Frame>()
   for (const [id, value] of Object.entries(snapshot.frames)) {
-    const parsed = Frame.safeParse(value)
-    const issue = idIssue(id) ?? (parsed.success ? undefined : issueOf(parsed.error.issues))
+    const parsed = parseFrameRecord(value)
+    const issue = idIssue(id) ?? (parsed.success ? undefined : parsed.issue)
     if (issue !== undefined || !parsed.success) leaveOut('frame', id, issue as string)
     else if (pages.has(parsed.data.pageId)) frames.set(id, parsed.data)
     else if (unread.page.has(parsed.data.pageId)) leaveOut('frame', id, heldBy(parsed.data.pageId))
@@ -127,15 +155,23 @@ export function repair(snapshot: Snapshot): Repaired {
   // drawn (ADR-0024).
   /** Whether a page, a frame, a layer, or both a section and a connector are stored under `id`. */
   const idTaken = (id: string) =>
-    [snapshot.pages, snapshot.frames, snapshot.nodes].some((held) => Object.hasOwn(held, id)) ||
-    (Object.hasOwn(snapshot.sections ?? {}, id) && Object.hasOwn(snapshot.connectors ?? {}, id))
-  const readHeldByPage = <T extends { pageId: string }>(part: 'section' | 'connector', schema: z.ZodType<T>) => {
+    Object.hasOwn(snapshot.pages, id) ||
+    Object.hasOwn(snapshot.frames, id) ||
+    Object.hasOwn(snapshot.nodes, id) ||
+    (snapshot.sections !== undefined &&
+      snapshot.connectors !== undefined &&
+      Object.hasOwn(snapshot.sections, id) &&
+      Object.hasOwn(snapshot.connectors, id))
+  const readHeldByPage = <T extends { pageId: string }>(
+    part: 'section' | 'connector',
+    parse: (value: unknown) => CachedParse<T>,
+  ) => {
     const kept = new Map<string, T>()
     const held = part === 'section' ? snapshot.sections : snapshot.connectors
     for (const [id, value] of Object.entries(held ?? {})) {
-      const parsed = schema.safeParse(value)
+      const parsed = parse(value)
       const taken = idTaken(id) ? `"${id}" is a ${part} and another record` : undefined
-      const issue = idIssue(id) ?? taken ?? (parsed.success ? undefined : issueOf(parsed.error.issues))
+      const issue = idIssue(id) ?? taken ?? (parsed.success ? undefined : parsed.issue)
       if (issue !== undefined || !parsed.success) leaveOut(part, id, issue as string)
       else if (pages.has(parsed.data.pageId)) kept.set(id, parsed.data)
       else if (unread.page.has(parsed.data.pageId)) leaveOut(part, id, heldBy(parsed.data.pageId))
@@ -143,8 +179,8 @@ export function repair(snapshot: Snapshot): Repaired {
     }
     return kept
   }
-  const sections = readHeldByPage('section', Section)
-  const connectors = readHeldByPage('connector', Connector)
+  const sections = readHeldByPage('section', parseSectionRecord)
+  const connectors = readHeldByPage('connector', parseConnectorRecord)
 
   // 2. A layer that lost its index goes to the back. Then the layers the schema does not take
   // go, before anyone looks for parents among them.
@@ -174,11 +210,17 @@ export function repair(snapshot: Snapshot): Repaired {
     .sort(byOrder)
     .map(([pageId]) => [...frames].filter(([, frame]) => frame.pageId === pageId).sort(byOrder)[0]?.[0])
     .find((id) => id !== undefined)
+  const visited = new Set<string>()
+  const onPath = new Map<string, number>()
   for (const id of [...nodes.keys()]) {
+    if (visited.has(id)) continue
     const path: string[] = []
+    onPath.clear()
     for (let up: string | undefined = id; up !== undefined && nodes.has(up); up = nodes.get(up)?.parentId) {
-      const at = path.indexOf(up)
-      if (at === -1) {
+      if (visited.has(up)) break
+      const at = onPath.get(up)
+      if (at === undefined) {
+        onPath.set(up, path.length)
         path.push(up)
         continue
       }
@@ -195,6 +237,7 @@ export function repair(snapshot: Snapshot): Repaired {
       }
       break
     }
+    for (const seen of path) visited.add(seen)
   }
 
   // Where each layer's chain of parents ends: at a frame, or at an id that is neither a frame nor
@@ -233,30 +276,32 @@ export function repair(snapshot: Snapshot): Repaired {
   // 6. A broken cycle may bring layers from another page into the fallback frame, while their
   // linked copies stay there. So each layer it brought keeps its link only when no other layer
   // holds it, else takes its own id, or that id numbered from 2, whichever no layer holds.
-  const holders = new Map<string, number>()
-  for (const node of nodes.values()) holders.set(node.link, (holders.get(node.link) ?? 0) + 1)
-  const cameOut = (id: string) => {
-    const seen = new Set<string>()
-    for (
-      let up: string | undefined = id;
-      up !== undefined && nodes.has(up) && !seen.has(up);
-      up = nodes.get(up)?.parentId
-    ) {
-      if (outOfCycles.has(up)) return true
-      seen.add(up)
+  if (outOfCycles.size > 0) {
+    const holders = new Map<string, number>()
+    for (const node of nodes.values()) holders.set(node.link, (holders.get(node.link) ?? 0) + 1)
+    const cameOut = (id: string) => {
+      const seen = new Set<string>()
+      for (
+        let up: string | undefined = id;
+        up !== undefined && nodes.has(up) && !seen.has(up);
+        up = nodes.get(up)?.parentId
+      ) {
+        if (outOfCycles.has(up)) return true
+        seen.add(up)
+      }
+      return false
     }
-    return false
-  }
-  for (const id of [...nodes.keys()].filter(cameOut).sort(byCodeUnits)) {
-    const link = (nodes.get(id) as Layer).link
-    if ((holders.get(link) ?? 0) < 2) continue
-    const fresh = ownLink(id, (taken) => holders.has(taken))
-    holders.set(link, (holders.get(link) ?? 1) - 1)
-    holders.set(fresh, 1)
-    repairs.push(
-      `"${id}" came out of a cycle with link "${link}", which another layer holds; its link is now "${fresh}"`,
-    )
-    change(id, { link: fresh })
+    for (const id of [...nodes.keys()].filter(cameOut).sort(byCodeUnits)) {
+      const link = (nodes.get(id) as Layer).link
+      if ((holders.get(link) ?? 0) < 2) continue
+      const fresh = ownLink(id, (taken) => holders.has(taken))
+      holders.set(link, (holders.get(link) ?? 1) - 1)
+      holders.set(fresh, 1)
+      repairs.push(
+        `"${id}" came out of a cycle with link "${link}", which another layer holds; its link is now "${fresh}"`,
+      )
+      change(id, { link: fresh })
+    }
   }
 
   // 7. No frame holds a link id twice: the holder whose id sorts first keeps it, and each other
@@ -264,9 +309,14 @@ export function repair(snapshot: Snapshot): Repaired {
   const held = new Map<string, Map<string, string[]>>()
   for (const [id, node] of nodes) {
     const frame = endOf(id)
-    const links = held.get(frame) ?? new Map<string, string[]>()
-    held.set(frame, links)
-    links.set(node.link, [...(links.get(node.link) ?? []), id])
+    let links = held.get(frame)
+    if (!links) {
+      links = new Map<string, string[]>()
+      held.set(frame, links)
+    }
+    const list = links.get(node.link)
+    if (list) list.push(id)
+    else links.set(node.link, [id])
   }
   const relinked: [string, string, string, string][] = []
   for (const [frame, links] of held) {
@@ -321,6 +371,60 @@ export function idIssue(id: string, remember = true): string | undefined {
   if (!parsed.success) return `id: ${parsed.error.issues.map((i) => i.message).join('; ')}`
   if (remember) validIds.add(id)
   return undefined
+}
+
+/** Validates a design meta record, caching valid frozen results by input object identity. */
+export function parseMetaRecord(value: unknown): { success: true; data: DesignMeta } | { success: false } {
+  if (!isRecord(value)) return { success: false }
+  const cached = metaCache.get(value)
+  if (cached !== undefined) return { success: true, data: cached }
+  const meta = { ...META_DEFAULTS }
+  for (const key of META_KEYS) {
+    const parsed = DesignMeta.shape[key].safeParse(value[key])
+    if (!parsed.success) return { success: false }
+    if (parsed.data !== undefined) Object.assign(meta, { [key]: parsed.data })
+  }
+  const frozen = deepFreeze(meta)
+  metaCache.set(value, frozen)
+  metaCache.set(frozen, frozen)
+  return { success: true, data: frozen }
+}
+
+/** Validates a page record, caching valid frozen results by input object identity. */
+export function parsePageRecord(value: unknown): CachedParse<Page> {
+  return cachedParse(Page, pageCache, value)
+}
+
+/** Validates a frame record, caching valid frozen results by input object identity. */
+export function parseFrameRecord(value: unknown): CachedParse<Frame> {
+  return cachedParse(Frame, frameCache, value)
+}
+
+/** Validates a section record, caching valid frozen results by input object identity. */
+export function parseSectionRecord(value: unknown): CachedParse<Section> {
+  return cachedParse(Section, sectionCache, value)
+}
+
+/** Validates a connector record, caching valid frozen results by input object identity. */
+export function parseConnectorRecord(value: unknown): CachedParse<Connector> {
+  return cachedParse(Connector, connectorCache, value)
+}
+
+function cachedParse<T extends object>(
+  schema: z.ZodType<T>,
+  cache: WeakMap<object, T>,
+  value: unknown,
+): CachedParse<T> {
+  if (isRecord(value)) {
+    const cached = cache.get(value)
+    if (cached !== undefined) return { success: true, data: cached }
+  }
+  const parsed = schema.safeParse(value)
+  if (!parsed.success) return { success: false, issue: issueOf(parsed.error.issues) }
+  const frozen = deepFreeze(parsed.data)
+  if (isRecord(value)) cache.set(value, frozen)
+  cache.set(frozen, frozen)
+  return { success: true, data: frozen }
 }
 
 function issueOf(issues: Issues) {

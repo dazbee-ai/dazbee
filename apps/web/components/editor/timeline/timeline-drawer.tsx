@@ -26,7 +26,7 @@ import { AudioLaneBars, AudioLaneLabels } from './audio-lanes.tsx'
 import { TIMELINE_PAD_START, TIMELINE_TAIL_PX, TimeRuler, TRACK_LABEL_WIDTH } from './time-ruler.tsx'
 import { MAX_PX_PER_SEC, MIN_FIT_PX_PER_SEC } from './timeline-snap.ts'
 import { TrackRowLabel, TrackRowLane } from './track-row.tsx'
-import { usePlayback, usePlayheadTick } from './use-playback.ts'
+import { type PlaybackSnapshot, usePlayback, usePlayheadTick } from './use-playback.ts'
 import { useTimelineViewport } from './use-timeline-viewport.ts'
 
 export interface TimelineZoomApi {
@@ -45,6 +45,7 @@ function fittedPxPerSec(availableLaneWidth: number, duration: number): number {
 export function TimelineDrawerContent({
   editor,
   height,
+  drawerRef,
   pxPerSec,
   onPxPerSecChange,
   zoomApiRef,
@@ -53,6 +54,7 @@ export function TimelineDrawerContent({
 }: {
   editor: Editor
   height: number
+  drawerRef?: RefObject<HTMLElement | null>
   pxPerSec: number
   onPxPerSecChange: (next: number) => void
   zoomApiRef: RefObject<TimelineZoomApi | null>
@@ -81,6 +83,7 @@ export function TimelineDrawerContent({
       selection={selection}
       playback={playback}
       height={height}
+      drawerRef={drawerRef}
       pxPerSec={pxPerSec}
       onPxPerSecChange={onPxPerSecChange}
       zoomApiRef={zoomApiRef}
@@ -101,6 +104,7 @@ function TimelineDrawerBody({
   selection,
   playback,
   height,
+  drawerRef,
   pxPerSec,
   onPxPerSecChange,
   zoomApiRef,
@@ -115,8 +119,9 @@ function TimelineDrawerBody({
   duration: number
   audioClips: readonly AudioClip[]
   selection: string[]
-  playback: ReturnType<typeof usePlayback>
+  playback: PlaybackSnapshot
   height: number
+  drawerRef?: RefObject<HTMLElement | null> | undefined
   pxPerSec: number
   onPxPerSecChange: (next: number) => void
   zoomApiRef: RefObject<TimelineZoomApi | null>
@@ -320,17 +325,35 @@ function TimelineDrawerBody({
     if (event.button !== 0) return
     resizeCleanupRef.current?.()
     const target = event.currentTarget
+    const drawerEl = drawerRef?.current ?? target.closest<HTMLElement>('[data-testid="timeline-drawer"]')
     target.setPointerCapture(event.pointerId)
     onResizeStateChange?.(true)
     const startY = event.clientY
     const startH = height
     const maxH = Math.round(window.innerHeight * 0.55)
+    let latestHeight = startH
+    let rafId = 0
+    const applyHeight = () => {
+      rafId = 0
+      if (drawerEl) drawerEl.style.height = `${latestHeight}px`
+    }
     const onMove = (ev: PointerEvent) => {
-      onResizeHeight(Math.max(MIN_DRAWER_HEIGHT, Math.min(maxH, startH + (startY - ev.clientY))))
+      latestHeight = Math.max(MIN_DRAWER_HEIGHT, Math.min(maxH, startH + (startY - ev.clientY)))
+      if (drawerEl) {
+        if (!rafId) rafId = requestAnimationFrame(applyHeight)
+      } else {
+        onResizeHeight(latestHeight)
+      }
     }
     const onUp = () => {
       resizeCleanupRef.current = null
+      if (rafId) {
+        cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+      if (drawerEl) drawerEl.style.height = `${latestHeight}px`
       onResizeStateChange?.(false)
+      onResizeHeight(latestHeight)
       target.removeEventListener('pointermove', onMove)
       target.removeEventListener('pointerup', onUp)
       target.removeEventListener('pointercancel', onUp)
@@ -341,14 +364,14 @@ function TimelineDrawerBody({
     target.addEventListener('pointercancel', onUp)
   }
 
-  const toggleExpand = (id: string) => {
+  const toggleExpand = useCallback((id: string) => {
     setExpandedLayers((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
       else next.add(id)
       return next
     })
-  }
+  }, [])
 
   return (
     <>

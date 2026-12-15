@@ -5,8 +5,10 @@ import {
   ImagesIcon,
   PageIcon,
   PaletteIcon,
+  RowsIcon,
   SquaresFourIcon,
   StackIcon,
+  VariableIcon,
 } from './icons.tsx'
 
 const marks = {
@@ -15,6 +17,8 @@ const marks = {
   templates: SquaresFourIcon,
   assets: ImagesIcon,
   brand: PaletteIcon,
+  feeds: RowsIcon,
+  variants: VariableIcon,
   layers: StackIcon,
   pages: PageIcon,
   versions: ClockIcon,

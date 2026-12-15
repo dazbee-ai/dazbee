@@ -16,11 +16,12 @@ import {
 import { ancestorsOf, descendants, isInside } from '../children.ts'
 import { flowPlaces } from '../flow.ts'
 import { centreOf, normalAngle, turn } from '../geometry.ts'
+import { linksIn } from '../links.ts'
 import { isMask } from '../masks.ts'
 import { type BoxPlan, DrawnBoxes, keepEmptied, writeDrawn } from './box-plan.ts'
 import { missingLayer, parentProblem } from './checks.ts'
 import { defineCommand, strict } from './define.ts'
-import { copyLayers, drawnOrder, layerSlots, linkMaker, orderIndexes, type Slot, writeOrder } from './tree.ts'
+import { copyLayers, drawnOrder, layerSlots, orderIndexes, type Slot, writeOrder } from './tree.ts'
 
 /** What `design.place` returns with `withIds`: the top layers' new ids, bottom to top, and each placed layer's new id by its key in the tree. */
 export interface PlacedTree {
@@ -88,8 +89,13 @@ export const nodeMove = defineCommand({
       keepEmptied(plan, design, leaving, holders)
     })
     if (shift) {
-      const held = new Set(descendants(design, toFrame).map((layer) => design.nodes[layer]?.link ?? ''))
-      const linkOf = linkMaker({ held }, newId)
+      const existing = linksIn(design, toFrame)
+      const added = new Set<string>()
+      const linkOf = (old: string) => {
+        if (existing?.has(old) || added.has(old)) return newId()
+        added.add(old)
+        return old
+      }
       for (const layer of [id, ...descendants(design, id)]) {
         const own = design.nodes[layer]?.link as string
         const link = linkOf(links[layer] ?? own)
@@ -230,10 +236,15 @@ export const designPlace = defineCommand({
     const frameId = frameIdOf(design, parentId)
     const keeps =
       frameId !== undefined && keepLinksFrom !== undefined && design.frames[frameId]?.pageId === keepLinksFrom
-    const linkOf = linkMaker(
-      keeps ? { held: new Set(descendants(design, frameId).map((id) => design.nodes[id]?.link ?? '')) } : 'new',
-      newId,
-    )
+    const existing = keeps ? linksIn(design, frameId) : undefined
+    const added = new Set<string>()
+    const linkOf = keeps
+      ? (old: string) => {
+          if (existing?.has(old) || added.has(old)) return newId()
+          added.add(old)
+          return old
+        }
+      : () => newId()
     const ids = new Map(Object.keys(tree.nodes).map((id) => [id, newId()]))
     const fresh = (old: string) => ids.get(old) as string
     const tops = tree.roots.map((root): Slot => [fresh(root), null])

@@ -51,15 +51,25 @@ export function guidesShown(design: Design, frame: Frame): PlacedGuide[] {
  * frame drawn last first, and among a frame's guides the one added last first. Null with none.
  */
 export function guideUnder(design: Design, frames: readonly Frame[], camera: Camera, at: Point): PlacedGuide | null {
-  for (const frame of frames.toReversed()) {
+  for (let i = frames.length - 1; i >= 0; i--) {
+    const frame = frames[i]
+    if (!frame) continue
+    const guides = design.frames[frame.id]?.guides
+    if (!guides || guides.length === 0) continue
     const start = toScreen(camera, frame)
-    const end = toScreen(camera, { x: frame.x + frame.width, y: frame.y + frame.height })
-    for (const guide of guidesShown(design, frame).toReversed()) {
-      const across = guide.axis === 'x' ? 'x' : 'y'
-      const along = guide.axis === 'x' ? 'y' : 'x'
-      const line = start[across] + guide.at * camera.zoom
-      const near = Math.abs(at[across] - line) <= GUIDE_REACH
-      if (near && at[along] >= start[along] - GUIDE_REACH && at[along] <= end[along] + GUIDE_REACH) return guide
+    const endX = start.x + frame.width * camera.zoom
+    const endY = start.y + frame.height * camera.zoom
+    for (let j = guides.length - 1; j >= 0; j--) {
+      const guide = guides[j]
+      if (!guide || guide.at < 0 || guide.at > sideOf(frame, guide.axis)) continue
+      const isX = guide.axis === 'x'
+      const line = (isX ? start.x : start.y) + guide.at * camera.zoom
+      const near = Math.abs((isX ? at.x : at.y) - line) <= GUIDE_REACH
+      const alongAt = isX ? at.y : at.x
+      const alongStart = isX ? start.y : start.x
+      const alongEnd = isX ? endY : endX
+      if (near && alongAt >= alongStart - GUIDE_REACH && alongAt <= alongEnd + GUIDE_REACH)
+        return { frameId: frame.id, index: j, axis: guide.axis, at: guide.at }
     }
   }
   return null

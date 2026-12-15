@@ -49,9 +49,9 @@ function useFindKey() {
 }
 
 export function FindReplacePanel({ editor }: { editor: Editor }) {
-  const { open } = useEditState()
+  const open = useEditState((s) => s.open === 'findReplace')
   useFindKey()
-  if (open !== 'findReplace') return null
+  if (!open) return null
   return <FindReplace editor={editor} />
 }
 
@@ -82,7 +82,7 @@ function FindReplace({ editor }: { editor: Editor }) {
   }, [])
 
   // Counted again as the design changes or another page is shown.
-  const { version } = useLiveDesign(editor)
+  const { version } = useLiveDesign(editor, 'held places')
   const page = useShownPage(editor)
   const found = useMemo(() => editor.findText(find), [editor, find, version, page])
 

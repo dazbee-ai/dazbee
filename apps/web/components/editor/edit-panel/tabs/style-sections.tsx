@@ -2,19 +2,25 @@
 
 // Visual style sections in the unified inspector: Mask, Fill/Colour, Appearance (Opacity + always-
 // accessible Blend mode + Corners in one home), inline Outline, and inline Effects.
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 
-import { BlendMode, ContainerBlendMode, type Paint } from '@dazbee/schema'
+import { BlendMode, ContainerBlendMode, frameIdOf, isVariantRef, type Paint, type VariableRef } from '@dazbee/schema'
 
 import { ColourPanel, FILL_ON_TOP, NEW_FILL } from '@/components/editor/edit-panel/colour-panel.tsx'
 import { CornerFields } from '@/components/editor/edit-panel/corner-fields.tsx'
-import { addDefaultEffect, hasEffects, InlineEffects } from '@/components/editor/edit-panel/effects-panel.tsx'
+import { AddEffectMenu, hasEffects, InlineEffects } from '@/components/editor/edit-panel/effects-panel.tsx'
 import { PanelPart, Segments } from '@/components/editor/edit-panel/fields.tsx'
 import { clamp, NumberField } from '@/components/editor/edit-panel/number-field.tsx'
 import { addOutline, hasOutline, InlineOutline } from '@/components/editor/edit-panel/outline-panel.tsx'
 import { SliderField } from '@/components/editor/edit-panel/slider-field.tsx'
 import { factsOf, kindOf, num, type P, set, shared, type Target } from '@/components/editor/edit-panel/target.ts'
 import { FIELD_LABEL, ICON_BUTTON } from '@/components/editor/styles.ts'
+import {
+  BoundVariableChip,
+  runNodeBind,
+  useBoundVariableInfo,
+  VariableBindButton,
+} from '@/components/editor/variants/variable-binding.tsx'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { CircleIcon, PlusIcon } from '@/components/ui/icons.tsx'
 import { Select } from '@/components/ui/select.tsx'
@@ -82,7 +88,20 @@ function MaskSection(props: SectionProps) {
 function ColourSection(props: SectionProps) {
   const t = useMessages().editor
   const isText = kindOf(props.target) === 'text'
-  const hasFills = isText || props.target.props.some((pr) => ((pr.fills ?? []) as Paint[]).length > 0)
+  const bindProp = isText ? 'textColor' : 'fill'
+  const firstId = props.target.ids[0]
+  const frameId = firstId ? frameIdOf(props.design, firstId) : undefined
+  const boundRef = shared(props.target.ids.map((id) => props.design.nodes[id]?.bindings?.[bindProp]))
+  const activeRef = boundRef && boundRef !== 'mixed' ? (boundRef as VariableRef) : undefined
+  const boundInfo = useBoundVariableInfo({
+    workspaceId: props.workspaceId,
+    brandId: props.brandId,
+    design: props.design,
+    ref: activeRef,
+    frameId,
+  })
+  const hasFills =
+    isText || props.target.props.some((pr) => ((pr.fills ?? []) as Paint[]).length > 0) || Boolean(activeRef)
   const addFill = () =>
     set(props.target, (now) => {
       const fills = (now.fills ?? []) as Paint[]
@@ -95,21 +114,72 @@ function ColourSection(props: SectionProps) {
       muted={!hasFills}
       onHeaderClick={!hasFills ? addFill : undefined}
       action={
-        !isText && (
-          <button
-            type="button"
-            aria-label={format(t.props.add, { name: t.props.fill })}
-            title={format(t.props.add, { name: t.props.fill })}
-            onClick={addFill}
-            className={ICON_BUTTON}
-          >
-            <PlusIcon size={14} aria-hidden />
-          </button>
-        )
+        <div className="flex items-center gap-0.5">
+          <VariableBindButton
+            design={props.design}
+            workspaceId={props.workspaceId}
+            brandId={props.brandId}
+            type="color"
+            currentRef={activeRef}
+            label={t.variantsUi.bindColor}
+            onSelect={(ref, val) =>
+              runNodeBind(
+                props.target.editor,
+                props.target.ids,
+                bindProp,
+                ref,
+                typeof val === 'string' ? val : undefined,
+              )
+            }
+          />
+          {!isText && (
+            <button
+              type="button"
+              aria-label={format(t.props.add, { name: t.props.fill })}
+              title={format(t.props.add, { name: t.props.fill })}
+              onClick={addFill}
+              className={ICON_BUTTON}
+            >
+              <PlusIcon size={14} aria-hidden />
+            </button>
+          )}
+        </div>
       }
       {...props}
     >
-      {hasFills ? <ColourPanel {...props} /> : undefined}
+      {activeRef && boundInfo && isVariantRef(activeRef) ? (
+        <BoundVariableChip
+          name={boundInfo.name}
+          type="color"
+          color={boundInfo.color}
+          subtitle={boundInfo.isFrameOverride ? t.variantsUi.frameOverride : boundInfo.color?.slice(0, 7).toUpperCase()}
+          isFrameOverride={boundInfo.isFrameOverride}
+          onOverrideColor={
+            boundInfo.variantId && boundInfo.variableId && frameId
+              ? (hex) =>
+                  props.target.editor.session.run('variants.setOverride', {
+                    variantId: boundInfo.variantId as string,
+                    frameId,
+                    variableId: boundInfo.variableId as string,
+                    value: hex,
+                  })
+              : undefined
+          }
+          onResetOverride={
+            boundInfo.isFrameOverride && boundInfo.variantId && boundInfo.variableId && frameId
+              ? () =>
+                  props.target.editor.session.run('variants.resetOverride', {
+                    variantId: boundInfo.variantId as string,
+                    frameId,
+                    variableId: boundInfo.variableId as string,
+                  })
+              : undefined
+          }
+          onUnbind={() => runNodeBind(props.target.editor, props.target.ids, bindProp, null)}
+        />
+      ) : hasFills ? (
+        <ColourPanel {...props} />
+      ) : undefined}
     </StyleSection>
   )
 }
@@ -131,6 +201,17 @@ function AppearanceSection(props: SectionProps) {
   const eachOpacity = (change: (now: number) => number) =>
     set(target, (now) => ({ opacity: tidy(clamp(change(num(now, 'opacity') ?? 1), 0, 1)) }))
   const showCorners = controls.includes('corners')
+  const firstId = target.ids[0]
+  const frameId = firstId ? frameIdOf(props.design, firstId) : undefined
+  const visRefShared = shared(target.ids.map((id) => props.design.nodes[id]?.bindings?.visible))
+  const visRef = visRefShared && visRefShared !== 'mixed' ? (visRefShared as VariableRef) : undefined
+  const visInfo = useBoundVariableInfo({
+    workspaceId: props.workspaceId,
+    brandId: props.brandId,
+    design: props.design,
+    ref: visRef,
+    frameId,
+  })
 
   const opacitySlider = (
     <SliderField
@@ -151,18 +232,62 @@ function AppearanceSection(props: SectionProps) {
     <StyleSection
       id="appearance"
       action={
-        <Select
-          name={p.blend}
-          label={p.blend}
-          value={blend === 'mixed' ? '' : (blend ?? '')}
-          placeholder={p.mixed}
-          options={modes.map((m) => ({ value: m, label: p.blends[m] ?? m }))}
-          onChange={(mode) => set(target, () => ({ blendMode: mode }))}
-          className="h-6 max-w-[6.5rem] rounded-[0.375rem] border border-transparent bg-transparent px-1.5 text-micro font-medium text-muted shadow-none hover:bg-field hover:text-text"
-        />
+        <div className="flex items-center gap-0.5">
+          <VariableBindButton
+            design={props.design}
+            workspaceId={props.workspaceId}
+            brandId={props.brandId}
+            type="boolean"
+            currentRef={visRef}
+            label={t.variantsUi.bindVisibility}
+            onSelect={(ref, val) =>
+              runNodeBind(target.editor, target.ids, 'visible', ref, typeof val === 'boolean' ? val : undefined)
+            }
+          />
+          <Select
+            name={p.blend}
+            label={p.blend}
+            value={blend === 'mixed' ? '' : (blend ?? '')}
+            placeholder={p.mixed}
+            options={modes.map((m) => ({ value: m, label: p.blends[m] ?? m }))}
+            onChange={(mode) => set(target, () => ({ blendMode: mode }))}
+            className="h-6 max-w-[6.5rem] rounded-[0.375rem] border border-transparent bg-transparent px-1.5 text-micro font-medium text-muted shadow-none hover:bg-field hover:text-text"
+          />
+        </div>
       }
       {...props}
     >
+      {visRef && visInfo && (
+        <BoundVariableChip
+          name={visInfo.name}
+          type="boolean"
+          boolValue={typeof visInfo.resolvedValue === 'boolean' ? visInfo.resolvedValue : true}
+          subtitle={visInfo.isFrameOverride ? t.variantsUi.frameOverride : undefined}
+          isFrameOverride={visInfo.isFrameOverride}
+          onOverrideBoolean={
+            visInfo.variantId && visInfo.variableId && frameId
+              ? (next) =>
+                  target.editor.session.run('variants.setOverride', {
+                    variantId: visInfo.variantId as string,
+                    frameId,
+                    variableId: visInfo.variableId as string,
+                    value: next,
+                  })
+              : undefined
+          }
+          onResetOverride={
+            visInfo.isFrameOverride && visInfo.variantId && visInfo.variableId && frameId
+              ? () =>
+                  target.editor.session.run('variants.resetOverride', {
+                    variantId: visInfo.variantId as string,
+                    frameId,
+                    variableId: visInfo.variableId as string,
+                  })
+              : undefined
+          }
+          onUnbind={() => runNodeBind(target.editor, target.ids, 'visible', null)}
+        />
+      )}
       <div className="flex flex-col gap-1.5" data-testid="transparency-fields">
         {showCorners ? (
           <CornerFields
@@ -247,29 +372,25 @@ function StrokeSection(props: SectionProps) {
 }
 
 function EffectsSection(props: SectionProps) {
-  const p = useMessages().editor.props
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [expanded, setExpanded] = useState<string | null>(null)
   const active = hasEffects(props.target)
-  const add = () => addDefaultEffect(props.target)
   return (
     <StyleSection
       id="effects"
       muted={!active}
-      onHeaderClick={!active ? add : undefined}
+      onHeaderClick={!active ? () => setMenuOpen(true) : undefined}
       action={
-        <button
-          type="button"
-          data-testid="effects-open"
-          aria-label={format(p.add, { name: p.effects })}
-          title={format(p.add, { name: p.effects })}
-          onClick={add}
-          className={ICON_BUTTON}
-        >
-          <PlusIcon size={14} aria-hidden />
-        </button>
+        <AddEffectMenu
+          target={props.target}
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          onAdded={(id) => setExpanded(id)}
+        />
       }
       {...props}
     >
-      {active ? <InlineEffects {...props} /> : undefined}
+      {active ? <InlineEffects {...props} expanded={expanded} onExpandedChange={setExpanded} /> : undefined}
     </StyleSection>
   )
 }

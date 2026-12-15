@@ -22,6 +22,20 @@
       "when": 1796989282462,
       "tag": "0002_asset_folders",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797248437740,
+      "tag": "0003_add_feeds",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797271626975,
+      "tag": "0004_feed_created_by",
+      "breakpoints": true
     }
   ]
 }

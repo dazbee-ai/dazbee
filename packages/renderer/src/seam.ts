@@ -1,11 +1,11 @@
 import type { CanvasKit, Image, Surface } from '@dazbee/canvaskit'
-import { parseDesign } from '@dazbee/schema'
+import { type Design, parseDesign } from '@dazbee/schema'
 
 import { drawScene } from './draw/draw.ts'
 import { drawVectorFrame, type VectorTarget } from './draw/vector.ts'
 import { type ResourceBytes, type ResourceCache, resourceCache, type Resources } from './resources.ts'
 import { render, type Scene } from './scene.ts'
-import { textMeasure } from './text/cache.ts'
+import { type ParagraphCache, paragraphCache, textMeasure } from './text/cache.ts'
 
 /** What a PDF says about itself. */
 export interface VectorOptions {
@@ -170,15 +170,15 @@ function onSurface<T>(
   read: (image: Image, width: number, height: number) => T,
 ): T {
   const parsed = parseDesign(json)
-  const frame =
-    parsed.success && Object.hasOwn(parsed.design.frames, frameId) ? parsed.design.frames[frameId] : undefined
-  // A bad design or frame is reported by the draw, which parses and renders it.
-  const width = Math.ceil((frame?.width ?? 1) * scale)
-  const height = Math.ceil((frame?.height ?? 1) * scale)
+  if (!parsed.success) throw new Error(`invalid design:\n${parsed.errors.join('\n')}`)
+  const frame = Object.hasOwn(parsed.design.frames, frameId) ? parsed.design.frames[frameId] : undefined
+  if (!frame) throw new Error(`no frame "${frameId}"`)
+  const width = Math.ceil(frame.width * scale)
+  const height = Math.ceil(frame.height * scale)
   const surface = ck.MakeSurface(width, height)
   if (!surface) throw new Error(`CanvasKit could not make a ${width}×${height} CPU surface`)
   try {
-    drawOn(ck, surface, parsed.success ? parsed.design : json, frameId, bytes, cache, scale)
+    drawParsedOn(ck, surface, parsed.design, frameId, bytes, cache, scale)
     const image = surface.makeImageSnapshot()
     try {
       return read(image, width, height)
@@ -201,7 +201,21 @@ function drawOn(
   cache: ResourceCache | undefined,
   scale: number,
 ): Scene {
-  return withScene(ck, json, frameId, bytes, cache, (scene, resources) => {
+  const parsed = parseDesign(json)
+  if (!parsed.success) throw new Error(`invalid design:\n${parsed.errors.join('\n')}`)
+  return drawParsedOn(ck, surface, parsed.design, frameId, bytes, cache, scale)
+}
+
+function drawParsedOn(
+  ck: CanvasKit,
+  surface: Surface,
+  design: Design,
+  frameId: string,
+  bytes: ResourceBytes,
+  cache: ResourceCache | undefined,
+  scale: number,
+): Scene {
+  return withParsedScene(ck, design, frameId, bytes, cache, (scene, resources) => {
     const canvas = surface.getCanvas()
     canvas.save()
     try {
@@ -250,12 +264,28 @@ function withScene<T>(
 ): T {
   const parsed = parseDesign(json)
   if (!parsed.success) throw new Error(`invalid design:\n${parsed.errors.join('\n')}`)
+  return withParsedScene(ck, parsed.design, frameId, bytes, cache, draw)
+}
+
+function withParsedScene<T>(
+  ck: CanvasKit,
+  design: Design,
+  frameId: string,
+  bytes: ResourceBytes,
+  cache: ResourceCache | undefined,
+  draw: (scene: Scene, resources: Resources) => T,
+): T {
   const owned = cache ?? resourceCache(ck)
+  // The cache's own paragraphs when it brings them, else ones kept for this draw alone.
+  let ownParagraphs: ParagraphCache | undefined
   try {
-    const resources = owned.resources(bytes)
-    const scene = render(parsed.design, frameId, undefined, textMeasure(ck, resources), bytes.variables)
+    const given = owned.resources(bytes)
+    const paragraphs = given.paragraphs ?? (ownParagraphs = paragraphCache())
+    const resources: Resources = { ...given, paragraphs }
+    const scene = render(design, frameId, undefined, textMeasure(ck, resources), bytes.variables)
     return draw(scene, resources)
   } finally {
+    ownParagraphs?.delete()
     if (!cache) owned.delete()
   }
 }

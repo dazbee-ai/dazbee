@@ -173,9 +173,9 @@ export function editorBrandKit({ session, resources, view, selection, typing, si
   }
 }
 
-/** The family a brand font or text style's value gives; none for a look that names none. */
+/** The family a brand font or text style's value gives; none for a look that names none or a boolean. */
 function familyOf(value: VariableValue): string | undefined {
-  return typeof value === 'string' ? value : value.fontFamily
+  return typeof value === 'string' ? value : typeof value === 'boolean' ? undefined : value.fontFamily
 }
 
 /** Whether a text is bound to both a text style and a font, as two tabs crossing can leave it. */

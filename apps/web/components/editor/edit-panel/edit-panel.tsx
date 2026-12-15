@@ -133,7 +133,7 @@ export function closePanel(id: PanelId, back: boolean, opener: Element | null = 
 
 /** How far down the stage the edit panel starts: a crisp 8 px gap under the compact top action bar. */
 function usePanelTop() {
-  const bottom = useEditState().islandsBottom
+  const bottom = useEditState((s) => s.islandsBottom)
   return bottom > 0 ? bottom + 8 : 0
 }
 
@@ -227,7 +227,7 @@ export function PanelFrame({
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  })
+  }, [id, opener])
   // The focus moves into the panel as it opens, onto the panel itself: Tab goes on to its
   // controls, and no field takes the focus, so a touch screen's keyboard stays down. `focus` is set once,
   // as the panel opens.
@@ -353,7 +353,8 @@ export function SelectionPanel<Id extends string>({
   /** Draws one section of the shown switcher tab, keyed, with whether it shows its heading. */
   section: (section: Section<Id>, headed: boolean) => ReactNode
 }) {
-  const { pickedSwitcherTab, selections } = useEditState()
+  const pickedSwitcherTab = useEditState((s) => s.pickedSwitcherTab)
+  const selections = useEditState((s) => s.selections)
   const top = usePanelTop()
   const panel = useRef<HTMLElement>(null)
   const { body, bodyRef, scroll } = usePanelBody()

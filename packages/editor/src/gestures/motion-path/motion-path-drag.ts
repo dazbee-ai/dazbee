@@ -156,8 +156,10 @@ export function editorMotionPathDrag({
     return toScreen(view.camera(), { x: frame.x + anchor.x + dx, y: frame.y + anchor.y + dy })
   }
 
-  function hitTarget(at: Point): { data: MotionPathOverlayData; target: MotionPathDragKind } | null {
-    const data = shown()
+  function hitTarget(
+    at: Point,
+    data: MotionPathOverlayData | null = shown(),
+  ): { data: MotionPathOverlayData; target: MotionPathDragKind } | null {
     if (!data) return null
     const { frame, anchor, path, ghost } = data
 
@@ -198,8 +200,10 @@ export function editorMotionPathDrag({
     return null
   }
 
-  function hitCurve(at: Point): { data: MotionPathOverlayData; seg: number; u: number } | null {
-    const data = shown()
+  function hitCurve(
+    at: Point,
+    data: MotionPathOverlayData | null = shown(),
+  ): { data: MotionPathOverlayData; seg: number; u: number } | null {
     if (!data?.path) return null
     const { frame, anchor, path } = data
     const segCount = path.closed ? path.points.length : path.points.length - 1
@@ -222,8 +226,10 @@ export function editorMotionPathDrag({
 
   function press(e: PointerInput): MotionPathDragGesture | null {
     if (e.button !== 0 || session.readOnly()) return null
-    const hit = hitTarget(e.at)
-    const curveHit = hit ? null : hitCurve(e.at)
+    const data = shown()
+    if (!data) return null
+    const hit = hitTarget(e.at, data)
+    const curveHit = hit ? null : hitCurve(e.at, data)
     const resolved = hit ?? (curveHit ? { data: curveHit.data, target: { kind: 'curve' as const } } : null)
     if (!resolved) return null
     const layer = session.design().nodes[resolved.data.layerId]
@@ -377,9 +383,11 @@ export function editorMotionPathDrag({
 
   function cursorAt(at: Point): string | null {
     if (session.readOnly()) return null
-    const hit = hitTarget(at)
+    const data = shown()
+    if (!data) return null
+    const hit = hitTarget(at, data)
     if (hit) return session.design().nodes[hit.data.layerId]?.lock?.style ? null : 'grab'
-    const curve = hitCurve(at)
+    const curve = hitCurve(at, data)
     if (curve) return session.design().nodes[curve.data.layerId]?.lock?.style ? null : 'pointer'
     return null
   }

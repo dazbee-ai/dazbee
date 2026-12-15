@@ -266,8 +266,9 @@ function BezierCurveEditor({
   const [x1, y1, x2, y2] = points
   const svgRef = useRef<SVGSVGElement>(null)
   const gesture = useRef<(() => void) | null>(null)
+  const dragRect = useRef<DOMRect | null>(null)
+  const pendingMove = useRef<{ raf: number; handle: 1 | 2; clientX: number; clientY: number } | null>(null)
   const [dragging, setDragging] = useState<1 | 2 | null>(null)
-  useEffect(() => () => gesture.current?.(), [])
   const size = 188
   const pad = 26
   const inner = size - pad * 2
@@ -277,15 +278,35 @@ function BezierCurveEditor({
   const p2 = toSvg(x2, y2)
   const p3 = toSvg(1, 1)
 
-  const updatePoint = (handle: 1 | 2, clientX: number, clientY: number) => {
-    const rect = svgRef.current?.getBoundingClientRect()
+  const commitPoint = (handle: 1 | 2, clientX: number, clientY: number, rect = dragRect.current) => {
     if (!rect || rect.width <= 0) return
     const nx = tidy(clamp((((clientX - rect.left) / rect.width) * size - pad) / inner, 0, 1))
     const ny = tidy(clamp(1 - (((clientY - rect.top) / rect.height) * size - pad) / inner, -0.5, 1.5))
     onChange(handle === 1 ? [nx, ny, x2, y2] : [x1, y1, nx, ny])
   }
+  const commitPointRef = useRef(commitPoint)
+  commitPointRef.current = commitPoint
+
+  const flushMove = () => {
+    const pending = pendingMove.current
+    if (!pending) return
+    if (pending.raf) cancelAnimationFrame(pending.raf)
+    pendingMove.current = null
+    commitPointRef.current(pending.handle, pending.clientX, pending.clientY)
+  }
+
+  useEffect(
+    () => () => {
+      if (pendingMove.current?.raf) cancelAnimationFrame(pendingMove.current.raf)
+      pendingMove.current = null
+      gesture.current?.()
+    },
+    [],
+  )
 
   const endDrag = () => {
+    flushMove()
+    dragRect.current = null
     setDragging(null)
     gesture.current?.()
     gesture.current = null
@@ -294,9 +315,23 @@ function BezierCurveEditor({
   const startDrag = (handle: 1 | 2) => (event: ReactPointerEvent<SVGCircleElement>) => {
     if (viewOnly || event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
+    dragRect.current = svgRef.current?.getBoundingClientRect() ?? null
     gesture.current = editor.beginGesture()
     setDragging(handle)
-    updatePoint(handle, event.clientX, event.clientY)
+    commitPoint(handle, event.clientX, event.clientY)
+  }
+
+  const onMove = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (viewOnly || !dragging) return
+    const { clientX, clientY } = event
+    const existing = pendingMove.current
+    if (existing) {
+      existing.handle = dragging
+      existing.clientX = clientX
+      existing.clientY = clientY
+    } else {
+      pendingMove.current = { raf: requestAnimationFrame(flushMove), handle: dragging, clientX, clientY }
+    }
   }
 
   const stepHandle = (handle: 1 | 2) => (event: ReactKeyboardEvent<SVGCircleElement>) => {
@@ -328,7 +363,7 @@ function BezierCurveEditor({
         height={size}
         viewBox={`0 0 ${size} ${size}`}
         className="w-full max-w-[196px] touch-none rounded-lg border border-transparent bg-field transition-colors hover:border-line-strong"
-        onPointerMove={(e) => !viewOnly && dragging && updatePoint(dragging, e.clientX, e.clientY)}
+        onPointerMove={onMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onLostPointerCapture={endDrag}

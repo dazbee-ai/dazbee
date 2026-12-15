@@ -127,6 +127,8 @@ export function displayCopies({
   const owns = new Map<string, ImageSize>()
   /** Cancels the wait before bigger copies are made, while one runs, with the sides it waits to make. */
   let waiting: { cancel: () => void; sides: string } | null = null
+  /** Whether held/asked/failed state changed since the last `show()`, so unchanged pans can skip `show()`. */
+  let showDirty = true
 
   /** The side of the copy an image wants now: by where it is drawn, the smallest step when nowhere. */
   function wanted(assetId: string, own: ImageSize) {
@@ -143,6 +145,7 @@ export function displayCopies({
       const bytes = encoded(assetId)
       if (!bytes) continue
       letGo.delete(assetId)
+      showDirty = true
       if (maker) {
         ask(assetId, bytes, copySide(UNKNOWN, boxSide(uses.get(assetId) ?? [], pixelsPerUnit), maxSide))
         continue
@@ -173,12 +176,14 @@ export function displayCopies({
       held.set(assetId, { image, side: Math.min(side, Math.max(copy.own.width, copy.own.height)), own: copy.own })
       owns.set(assetId, copy.own)
       stale = true
+      showDirty = true
       trim()
       changed()
     }
     /** The maker failed, maybe on this image: the next draw asks again, unless this image ended it before. */
     const crashed = (error: unknown) => {
       asked.delete(assetId)
+      showDirty = true
       if (destroyed || error instanceof CopyLost) return
       const times = (crashes.get(assetId) ?? 0) + 1
       crashes.set(assetId, times)
@@ -195,14 +200,19 @@ export function displayCopies({
   }
 
   function show(next: ReadonlyMap<string, readonly ImageUse[]>, ppu: number) {
+    if (!showDirty && next === uses && ppu === pixelsPerUnit) return
+    showDirty = false
     uses = next
     pixelsPerUnit = ppu
     shows++
     for (const assetId of uses.keys()) lastDrawn.set(assetId, shows)
     trim()
-    const grow = [...held]
-      .filter(([assetId, { side, own }]) => !failed.has(assetId) && !asked.has(assetId) && wanted(assetId, own) > side)
-      .map(([assetId, { own }]) => `${assetId}@${wanted(assetId, own)}`)
+    const grow: string[] = []
+    for (const [assetId, { side, own }] of held) {
+      if (failed.has(assetId) || asked.has(assetId)) continue
+      const want = wanted(assetId, own)
+      if (want > side) grow.push(`${assetId}@${want}`)
+    }
     if (grow.length === 0) {
       waiting?.cancel()
       waiting = null
@@ -256,6 +266,7 @@ export function displayCopies({
     held.set(assetId, { image: copy, side, own })
     owns.set(assetId, own)
     stale = true
+    showDirty = true
     return true
   }
 
@@ -305,6 +316,7 @@ export function displayCopies({
    */
   function fail(assetId: string) {
     failed.add(assetId)
+    showDirty = true
     if (!held.has(assetId)) told(assetId)
   }
 
@@ -387,7 +399,14 @@ export function boxSide(uses: readonly ImageUse[], pixelsPerUnit: number): numbe
 export function imageUses(scenes: readonly Scene[]): Map<string, ImageUse[]> {
   const uses = new Map<string, ImageUse[]>()
   for (const scene of scenes) {
-    for (const [assetId, sceneUses] of usesOf(scene)) uses.set(assetId, [...(uses.get(assetId) ?? []), ...sceneUses])
+    for (const [assetId, sceneUses] of usesOf(scene)) {
+      let list = uses.get(assetId)
+      if (!list) {
+        list = []
+        uses.set(assetId, list)
+      }
+      for (const use of sceneUses) list.push(use)
+    }
   }
   return uses
 }
@@ -485,12 +504,20 @@ function isOpaque(ck: CanvasKit, image: Image) {
 /** Each scene's image uses, worked out once while the scene is the same object. */
 const sceneUses = new WeakMap<Scene, Map<string, ImageUse[]>>()
 
-function usesOf(scene: Scene): Map<string, ImageUse[]> {
+/** The image uses of one scene, keyed by asset id, WeakMap-cached per scene object. */
+export function usesOf(scene: Scene): Map<string, ImageUse[]> {
   const known = sceneUses.get(scene)
   if (known) return known
   const uses = new Map<string, ImageUse[]>()
   const add = (value: unknown, box: ImageSize) => {
-    for (const fill of imagePaints(value)) uses.set(fill.assetId, [...(uses.get(fill.assetId) ?? []), { fill, box }])
+    for (const fill of imagePaints(value)) {
+      let list = uses.get(fill.assetId)
+      if (!list) {
+        list = []
+        uses.set(fill.assetId, list)
+      }
+      list.push({ fill, box })
+    }
   }
   add(scene.fills, { width: scene.width, height: scene.height })
   const walk = (layers: readonly SceneLayer[]) => {

@@ -2,20 +2,16 @@
 // uploads frames to CanvasKit Image (deleting previous Image each frame so WASM memory never leaks),
 // and extracts cached filmstrip thumbnails for timeline lanes (ADR-0006, ADR-0027).
 import type { CanvasKit, Image } from '@dazbee/canvaskit'
-import {
-  type Design,
-  frameIdOf,
-  mediaAssetIds,
-  readMediaHeader,
-  resolveFrameTimeline,
-  type VideoPaint,
-} from '@dazbee/schema'
+import { descendants } from '@dazbee/doc'
+import { type Design, readMediaHeader, resolveFrameTimeline, type VideoPaint } from '@dazbee/schema'
 
 import type { EditorPlayback } from '../animation/playback.ts'
 
 export interface VideoSyncDeps {
   ck: CanvasKit
   design: () => Design
+  /** Design change count (`Session.changes`) so 60fps ticks reuse active video paint scans. */
+  changes?: (() => number | null) | undefined
   playback: Pick<EditorPlayback, 'mode' | 'time' | 'speed' | 'activeFrameId' | 'onChange' | 'onTick'>
   /** Fetches raw bytes of a media asset; omitted in offline/stub setups. */
   assetBytes?: ((assetId: string) => Promise<Uint8Array>) | undefined
@@ -69,13 +65,20 @@ export function videoMediaTimeOf(
 export function editorVideoSync({
   ck,
   design,
+  changes,
   playback,
   assetBytes,
   onFrameReady,
   signal,
 }: VideoSyncDeps): EditorVideoSync {
   const entries = new Map<string, VideoEntry>()
-  const frameMap = new Map<string, Image>()
+  let frameMap = new Map<string, Image>()
+  let cachedActive: {
+    design: Design
+    changes: number
+    frameId: string | null
+    paints: Map<string, { paint: VideoPaint; trimStart: number; trimEnd: number }>
+  } | null = null
   const filmstrips = new Map<string, string[]>()
   const filmstripPending = new Set<string>()
   const filmstripWanted = new Map<string, number>()
@@ -85,36 +88,42 @@ export function editorVideoSync({
   const isDead = () => destroyed || signal.aborted
 
   function findActiveVideoPaints(): Map<string, { paint: VideoPaint; trimStart: number; trimEnd: number }> {
-    const out = new Map<string, { paint: VideoPaint; trimStart: number; trimEnd: number }>()
     const d = design()
     const frameId = playback.activeFrameId()
+    const c = changes?.() ?? null
+    if (
+      c !== null &&
+      cachedActive &&
+      cachedActive.changes === c &&
+      cachedActive.design === d &&
+      cachedActive.frameId === frameId
+    ) {
+      return cachedActive.paints
+    }
+    const out = new Map<string, { paint: VideoPaint; trimStart: number; trimEnd: number }>()
     const ids = frameId ? [frameId] : Object.keys(d.frames)
-    const idSet = new Set(ids)
-    const videoSet = new Set(mediaAssetIds(d, ids).videos)
-    if (videoSet.size === 0) return out
     for (const fid of ids) {
       const frame = d.frames[fid]
       if (!frame) continue
       const frameDur = resolveFrameTimeline(frame.timeline).duration
       for (const fill of frame.fills) {
-        if (fill.type === 'video' && fill.visible !== false && videoSet.has(fill.assetId) && !out.has(fill.assetId)) {
+        if (fill.type === 'video' && fill.visible !== false && !out.has(fill.assetId)) {
           out.set(fill.assetId, { paint: fill, trimStart: 0, trimEnd: frameDur })
         }
       }
-    }
-    for (const [nodeId, node] of Object.entries(d.nodes)) {
-      const fid = frameIdOf(d, nodeId)
-      if (!fid || !idSet.has(fid)) continue
-      if (node.props.visible === false || !('fills' in node.props) || !node.props.fills) continue
-      const frameDur = resolveFrameTimeline(d.frames[fid]?.timeline).duration
-      const trimStart = node.props.motion?.trimStart ?? 0
-      const trimEnd = node.props.motion?.trimEnd ?? frameDur
-      for (const fill of node.props.fills) {
-        if (fill.type === 'video' && fill.visible !== false && videoSet.has(fill.assetId) && !out.has(fill.assetId)) {
-          out.set(fill.assetId, { paint: fill, trimStart, trimEnd })
+      for (const nodeId of descendants(d, fid)) {
+        const node = d.nodes[nodeId]
+        if (!node || node.props.visible === false || !('fills' in node.props) || !node.props.fills) continue
+        const trimStart = node.props.motion?.trimStart ?? 0
+        const trimEnd = node.props.motion?.trimEnd ?? frameDur
+        for (const fill of node.props.fills) {
+          if (fill.type === 'video' && fill.visible !== false && !out.has(fill.assetId)) {
+            out.set(fill.assetId, { paint: fill, trimStart, trimEnd })
+          }
         }
       }
     }
+    if (c !== null) cachedActive = { design: d, changes: c, frameId, paints: out }
     return out
   }
 
@@ -186,6 +195,7 @@ export function editorVideoSync({
     entry.image?.delete()
     entry.image = next
     entry.lastUploadedTime = currentTime
+    frameMap = new Map(frameMap)
     frameMap.set(entry.assetId, next)
   }
 
@@ -340,7 +350,8 @@ export function editorVideoSync({
       entry.image = null
     }
     entries.clear()
-    frameMap.clear()
+    frameMap = new Map()
+    cachedActive = null
     filmstrips.clear()
     filmstripWanted.clear()
     filmstripListeners.clear()

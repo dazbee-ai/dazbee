@@ -169,13 +169,14 @@ export function editorPointer({
     if (at && editing?.frameId === at.frame.id && deepestAt(at, boxes.pickable)?.id === editing.id) return null
     return selectPress.dragAt(screen, handle)
   }
-  function rehover() {
+  function rehover(precomputed?: Grab | null) {
     const at = pointer && !gesture && !panning() ? pointIn(pointer) : null
     const hit = at && (held.deep() ? boxes.deepAt(at.frame, at.p, typing.editing()?.id) : deepestAt(at)?.id)
     const next = at && hit ? { id: held.deep() ? hit : target(hit, at.frame.id), frameId: at.frame.id } : null
     // The radius dot under the pointer, which the deep key passes over, is drawn big.
-    const dot = transformDrag.hoverDot(pointer && !gesture && !panning() && !held.deep() ? pointer.at : null)
-    const guide = guideDrag.hover(pointer && !gesture && !panning() ? pointer.at : null)
+    const hoverAt = pointer && !gesture && !panning() ? pointer.at : null
+    const dot = transformDrag.hoverDot(hoverAt && !held.deep() ? hoverAt : null, precomputed)
+    const guide = guideDrag.hover(hoverAt, precomputed === undefined ? undefined : precomputed !== null)
     return selection.hover(next) || dot || guide
   }
   /** Once a drag has ended: the cursor, the hover outline and the radius dot under the pointer follow where it is, and what is shown is told. */
@@ -369,9 +370,9 @@ export function editorPointer({
     if (!gesture) {
       // Hovering: outline the layer under the pointer and show what a press on a handle would do.
       const keys = held.followPointer(e)
-      stageCursor.cursorFor(screen)
+      const handle = stageCursor.cursorFor(screen)
       // While measuring, the lines follow the pointer over empty space too.
-      if (rehover() || keys || held.alt()) shownChanged()
+      if (rehover(handle) || keys || held.alt()) shownChanged()
       return
     }
     if (held.followPointer(e)) showCursor()

@@ -78,7 +78,7 @@ export function SaveStatus({
   line?: boolean
 }) {
   const t = useMessages()
-  const { flyout } = useEditState()
+  const versionsOpen = useEditState((s) => s.flyout === 'versions')
   const statusId = useId()
   const current = useValue(status)
   const shown = useShownStatus(current)
@@ -90,7 +90,7 @@ export function SaveStatus({
       aria-label={t.editor.versions.open}
       // The button names what it opens; the state it shows describes it.
       aria-describedby={statusId}
-      aria-expanded={flyout === 'versions'}
+      aria-expanded={versionsOpen}
       data-opens="versions"
       data-testid="versions-button"
       disabled={!fitted}

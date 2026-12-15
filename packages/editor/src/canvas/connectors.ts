@@ -54,6 +54,22 @@ const SIDES = [
 const CUT_SAMPLES = 48
 /** The straight pieces a curve is cut into to measure how far a point is from it. */
 const PIECES = 24
+/** Max cached connector curves keyed by id across pure camera pans. */
+const CURVE_CACHE_LIMIT = 2048
+
+interface CachedCurve {
+  relX: number
+  relY: number
+  aw: number
+  ah: number
+  bw: number
+  bh: number
+  baseX: number
+  baseY: number
+  curve: ConnectorCurve
+}
+
+const curveCache = new Map<string, CachedCurve>()
 
 /** The connectors of the shown page with both ends drawn, by order, each with its curve between its ends' boxes. */
 export function connectorsShown(
@@ -67,10 +83,14 @@ export function connectorsShown(
   const listed = connectorsOf(design, first.pageId)
   if (listed.length === 0) return []
   const boxes = endBoxes(frames, outlines, camera)
-  return listed.flatMap(([id, { from, to }]) => {
-    const [a, b] = [boxes.get(from), boxes.get(to)]
-    return a && b ? [{ id, from, to, curve: connectorCurve(a, b) }] : []
-  })
+  const shown: ShownConnector[] = []
+  for (const [id, { from, to }] of listed) {
+    const a = boxes.get(from)
+    const b = boxes.get(to)
+    if (!a || !b) continue
+    shown.push({ id, from, to, curve: cachedConnectorCurve(id, a, b) })
+  }
+  return shown
 }
 
 /** Where each frame and drawn section of the shown page is drawn as a connector's end, by its id, in screen pixels. */
@@ -294,6 +314,47 @@ function curveUntil({ from, c1, c2, to }: ConnectorCurve, t: number): ConnectorC
   const [a, b, c] = [lerp(from, c1), lerp(c1, c2), lerp(c2, to)]
   const [d, e] = [lerp(a, b), lerp(b, c)]
   return { from, c1: a, c2: d, to: lerp(d, e) }
+}
+
+/** Returns the curve for connector `id`, translating the cached curve on pure camera pans. */
+function cachedConnectorCurve(id: string, a: Rect, b: Rect): ConnectorCurve {
+  const relX = b.x - a.x
+  const relY = b.y - a.y
+  const prev = curveCache.get(id)
+  if (
+    prev &&
+    Math.abs(relX - prev.relX) < 1e-6 &&
+    Math.abs(relY - prev.relY) < 1e-6 &&
+    a.width === prev.aw &&
+    a.height === prev.ah &&
+    b.width === prev.bw &&
+    b.height === prev.bh
+  ) {
+    const dx = a.x - prev.baseX
+    const dy = a.y - prev.baseY
+    if (dx === 0 && dy === 0) return prev.curve
+    const { from, c1, c2, to } = prev.curve
+    return {
+      from: { x: from.x + dx, y: from.y + dy },
+      c1: { x: c1.x + dx, y: c1.y + dy },
+      c2: { x: c2.x + dx, y: c2.y + dy },
+      to: { x: to.x + dx, y: to.y + dy },
+    }
+  }
+  const curve = connectorCurve(a, b)
+  if (curveCache.size >= CURVE_CACHE_LIMIT) curveCache.clear()
+  curveCache.set(id, {
+    relX,
+    relY,
+    aw: a.width,
+    ah: a.height,
+    bw: b.width,
+    bh: b.height,
+    baseX: a.x,
+    baseY: a.y,
+    curve,
+  })
+  return curve
 }
 
 /** How far a point is from the straight piece between `a` and `b`. */

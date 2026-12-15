@@ -25,8 +25,8 @@ const SCOPES: readonly PlayScope[] = ['frame', 'all']
 
 export function ReturnToEditChip({ editor, expanded }: { editor: Editor; expanded: boolean }) {
   const t = useMessages().editor.animate.timeline
-  const playback = usePlayback(editor)
-  if (playback.mode !== 'pausedLive') return null
+  const pausedLive = usePlayback(editor, (p) => p.mode === 'pausedLive')
+  if (!pausedLive) return null
   return (
     <div className={cn('ms-3 mb-2 shrink-0', expanded ? 'pointer-events-auto' : 'pointer-events-none')}>
       <Tooltip label={t.pausedPreview}>

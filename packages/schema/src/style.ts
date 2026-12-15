@@ -8,7 +8,7 @@ import { type Layer, Radius, Stroke, TextBounce, TextCurve, TextExtrusion, TextS
 import { Paint } from './paint.ts'
 import { ContainerBlendMode } from './primitives.ts'
 import { textStyleFields } from './typography.ts'
-import { BINDABLE_PROPERTIES, BindableProperty, Bindings, canBind } from './variables.ts'
+import { bindableEntry, BindableProperty, Bindings, canBind } from './variables.ts'
 
 /**
  * A text's look without its size: font, weight, colour, spacing, the outline along its glyphs, its
@@ -214,7 +214,8 @@ export function withCorners(layer: TypedProps, corners: Corners): Record<string,
 
 /** Whether a style sets a bindable property of this layer: it carries the key a copied style holds the property under. */
 function sets(style: LayerStyle, layer: Layer, property: BindableProperty) {
-  return canBind(layer.type, property) && style[BINDABLE_PROPERTIES[property].styleKey] !== undefined
+  const { styleKey } = bindableEntry(property)
+  return styleKey !== undefined && canBind(layer.type, property) && style[styleKey] !== undefined
 }
 
 function holdsLayers(layer: Layer) {

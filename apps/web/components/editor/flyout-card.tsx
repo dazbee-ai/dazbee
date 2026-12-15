@@ -40,7 +40,7 @@ export function FlyoutCard({
 }: {
   flyout: Flyout | null
   title: (id: Flyout) => string
-  flyouts: Partial<Record<Flyout, ReactNode>> | undefined
+  flyouts: Partial<Record<Flyout, ReactNode>> | ((id: Flyout) => ReactNode) | undefined
   chrome: Transition
   /** Back and the design's name with its save state, atop the left panel. */
   topHeader?: ReactNode
@@ -54,6 +54,7 @@ export function FlyoutCard({
     layers: t.editor.layersEmpty,
     assets: t.editor.assetsEmpty,
     brand: t.editor.brandEmpty,
+    variants: null,
     pages: null,
     versions: null,
   }
@@ -98,7 +99,9 @@ export function FlyoutCard({
             </button>
           </div>
           <FlyoutNote.Provider value={setNote}>
-            {flyouts?.[flyout] ?? <p className="px-4.5 pb-4 text-small text-muted">{flyoutEmpty[flyout]}</p>}
+            {(typeof flyouts === 'function' ? flyouts(flyout) : flyouts?.[flyout]) ?? (
+              <p className="px-4.5 pb-4 text-small text-muted">{flyoutEmpty[flyout]}</p>
+            )}
           </FlyoutNote.Provider>
         </motion.section>
       )}

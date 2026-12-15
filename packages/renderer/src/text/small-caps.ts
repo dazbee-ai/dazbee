@@ -20,6 +20,7 @@ export function madeUpSmallCaps(
   pieces: readonly StyledPiece[],
   familyFeatures: FamilyFeatures | undefined,
 ): { shown: string; pieces: StyledPiece[] } {
+  if (pieces.every((p) => p.style.features?.smcp !== true)) return { shown, pieces: [...pieces] }
   let out = ''
   let at = 0
   const split: StyledPiece[] = []

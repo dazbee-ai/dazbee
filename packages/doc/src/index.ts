@@ -1,6 +1,7 @@
 export { type Command, CommandError, defineCommand, type InputIssue } from './commands/define.ts'
 export {
   ancestorsOf,
+  childIdsOf,
   childrenOf,
   descendants,
   fitOf,

@@ -25,6 +25,7 @@ export type { MeasureText }
 
 type Size = { width: number; height: number }
 type Rect = Size & { x: number; y: number }
+type SolveCache = Map<SceneLayer, Map<string, SceneLayer>>
 
 interface Item {
   layer: SceneLayer
@@ -53,13 +54,7 @@ const cellsOf = new WeakMap<SceneLayer, readonly Rect[]>()
 
 /** Lays out every auto layout box among `layers` and inside them; layers with none inside come back as they were. */
 export function applyLayout(layers: SceneLayer[], measure?: MeasureText): SceneLayer[] {
-  let changed = false
-  const next = layers.map((layer) => {
-    const out = layoutOne(layer, measure)
-    if (out !== layer) changed = true
-    return out
-  })
-  return changed ? next : layers
+  return applyLayoutPass(layers, measure, new Map())
 }
 
 /**
@@ -70,14 +65,24 @@ export function gridCells(box: SceneLayer): readonly Rect[] {
   return cellsOf.get(box) ?? []
 }
 
-function layoutOne(layer: SceneLayer, measure?: MeasureText): SceneLayer {
+function applyLayoutPass(layers: SceneLayer[], measure: MeasureText | undefined, passCache: SolveCache): SceneLayer[] {
+  let changed = false
+  const next = layers.map((layer) => {
+    const out = layoutOne(layer, measure, passCache)
+    if (out !== layer) changed = true
+    return out
+  })
+  return changed ? next : layers
+}
+
+function layoutOne(layer: SceneLayer, measure: MeasureText | undefined, passCache: SolveCache): SceneLayer {
   const before = solved.get(layer)
   if (before && before.measure === measure) return before.layer
   let out: SceneLayer
   if (isLaidOutBox(layer)) {
-    out = solveBox(layer, {}, measure)
+    out = solveBox(layer, {}, measure, passCache)
   } else {
-    const children = applyLayout(layer.children, measure)
+    const children = applyLayoutPass(layer.children, measure, passCache)
     out = children === layer.children ? layer : ({ ...layer, children } as SceneLayer)
   }
   solved.set(layer, { measure, layer: out })
@@ -90,7 +95,16 @@ function layoutOne(layer: SceneLayer, measure?: MeasureText): SceneLayer {
  * children; absolute children are laid out where they are put. A grid is a row broken into lines
  * of `columns` layers, each slot one equal cell wide, its lines `gap` apart.
  */
-function solveBox(outer: LaidOutBox<SceneLayer>, given: Partial<Size>, measure?: MeasureText): SceneLayer {
+function solveBox(
+  outer: LaidOutBox<SceneLayer>,
+  given: Partial<Size>,
+  measure: MeasureText | undefined,
+  passCache: SolveCache,
+): SceneLayer {
+  const cacheKey = `${given.width ?? ''}x${given.height ?? ''}`
+  let bySize = passCache.get(outer)
+  const hit = bySize?.get(cacheKey)
+  if (hit) return hit
   const { layout } = outer.props
   const { padding: pad } = layout
   const grid = layout.direction === 'grid'
@@ -145,7 +159,7 @@ function solveBox(outer: LaidOutBox<SceneLayer>, given: Partial<Size>, measure?:
     // A laid-out box that fits its content on a side is solved for it, at the sides it fills where they are known.
     const laid =
       hugs && isLaidOutBox(layer)
-        ? solveBox(layer, knownFill(row ? fillW : fillH, row ? fillH : fillW), measure)
+        ? solveBox(layer, knownFill(row ? fillW : fillH, row ? fillH : fillW), measure, passCache)
         : undefined
     const natural = () => {
       if (layer.type === 'text') return textSize(layer, s.width === 'hug' ? null : layer.props.width, measure)
@@ -193,7 +207,7 @@ function solveBox(outer: LaidOutBox<SceneLayer>, given: Partial<Size>, measure?:
     if (filled.width && i.width !== i.laid.props.width) given.width = i.width
     if (filled.height && i.height !== i.laid.props.height) given.height = i.height
     if (given.width === undefined && given.height === undefined) return
-    i.laid = solveBox(i.layer, given, measure)
+    i.laid = solveBox(i.layer, given, measure, passCache)
     i.width = i.laid.props.width
     i.height = i.laid.props.height
   }
@@ -334,16 +348,29 @@ function solveBox(outer: LaidOutBox<SceneLayer>, given: Partial<Size>, measure?:
       // A box already solved at its size here is moved there as it is.
       const { laid } = i
       const shown = i.wrapped ? wrappedText(i.layer) : i.layer
-      placed.set(i.layer, laid ? shift(laid, to.x - laid.props.x, to.y - laid.props.y) : place(shown, to, measure))
+      placed.set(
+        i.layer,
+        laid ? shift(laid, to.x - laid.props.x, to.y - laid.props.y) : place(shown, to, measure, passCache),
+      )
       at += mainOf(i) + gap
     })
     crossAt += room + between
   }
 
   // Absolute children stay where they are put, laid out on their own like any layer.
-  const children = outer.children.map((c) => placed.get(c) ?? layoutOne(c, measure))
-  const laid = { ...outer, props: { ...outer.props, width, height }, children } as SceneLayer
+  const children = outer.children.map((c) => placed.get(c) ?? layoutOne(c, measure, passCache))
+  const sameChildren =
+    children.length === outer.children.length && children.every((c, idx) => c === outer.children[idx])
+  const laid =
+    sameChildren && width === outer.props.width && height === outer.props.height
+      ? outer
+      : ({ ...outer, props: { ...outer.props, width, height }, children } as SceneLayer)
   if (grid) cellsOf.set(laid, cells)
+  if (!bySize) {
+    bySize = new Map()
+    passCache.set(outer, bySize)
+  }
+  bySize.set(cacheKey, laid)
   return laid
 }
 
@@ -377,21 +404,23 @@ function middleOf(box: Rect, size: Size): Rect {
  * at that size, its absolute layers moved with it, text at its width, and a group or plain box at
  * its own size (only auto layout reaches inside).
  */
-function place(layer: SceneLayer, box: Rect, measure?: MeasureText): SceneLayer {
+function place(layer: SceneLayer, box: Rect, measure: MeasureText | undefined, passCache: SolveCache): SceneLayer {
   const dx = box.x - layer.props.x
   const dy = box.y - layer.props.y
   if (isLaidOutBox(layer)) {
+    if (dx === 0 && dy === 0) return solveBox(layer, { width: box.width, height: box.height }, measure, passCache)
     // The flow places the rest of what it holds.
     const children = layer.children.map((c) => (flows(c) ? c : shift(c, dx, dy)))
     const at = { ...layer, props: { ...layer.props, x: box.x, y: box.y }, children }
-    return solveBox(at, { width: box.width, height: box.height }, measure)
+    return solveBox(at, { width: box.width, height: box.height }, measure, passCache)
   }
   const moved = shift(layer, dx, dy)
   const resized =
-    layer.type === 'group'
+    layer.type === 'group' || (moved.props.width === box.width && moved.props.height === box.height)
       ? moved
       : ({ ...moved, props: { ...moved.props, width: box.width, height: box.height } } as SceneLayer)
-  return { ...resized, children: applyLayout(resized.children, measure) } as SceneLayer
+  const children = applyLayoutPass(resized.children, measure, passCache)
+  return children === resized.children ? resized : ({ ...resized, children } as SceneLayer)
 }
 
 /** Moves a layer and everything inside it, a grid's cells too. */

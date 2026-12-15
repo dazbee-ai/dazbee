@@ -91,6 +91,12 @@ export interface TextLayout {
 /** What laying out text needs of the resources: the fonts, the fallbacks, and the features each family has. */
 export type TextResources = Pick<Resources, 'fonts' | 'fallbackFamilies' | 'familyFeatures' | 'familySuperSubs'>
 
+/** Options for `layoutText`. */
+export interface LayoutTextOptions {
+  /** Skip building outline and gradient-line passes when the caller only reads layout size. */
+  measureOnly?: boolean
+}
+
 type Style = TextProps['style']
 
 const ELLIPSIS = '\u2026'
@@ -107,8 +113,13 @@ const FILL: TextPass = { kind: 'fill' }
  * turn is placed letter by letter and its letters moved (`moveLetters`), on its curve if it has one.
  * A text with 3D sides takes a box that holds them (`holdSides`); one with no letters has none.
  */
-export function layoutText(ck: CanvasKit, props: TextProps, resources: TextResources): TextLayout {
-  const laid = layoutLetters(ck, props, resources)
+export function layoutText(
+  ck: CanvasKit,
+  props: TextProps,
+  resources: TextResources,
+  options?: LayoutTextOptions,
+): TextLayout {
+  const laid = layoutLetters(ck, props, resources, options?.measureOnly === true)
   const reach = NO_LETTERS.test(props.text) ? null : extrusionReach(props.extrusion, props.style.fontSize * laid.scale)
   if (reach) {
     holdSides(laid, props, reach)
@@ -138,6 +149,7 @@ export function layoutKey(props: TextProps, fallbackFamilies: string[]) {
     props.maxLines,
     props.shrinkToFit,
     props.curve,
+    props.straightBox,
     props.bounce,
     props.extrusion && [props.extrusion.depth, props.extrusion.angle],
     fallbackFamilies,
@@ -145,20 +157,12 @@ export function layoutKey(props: TextProps, fallbackFamilies: string[]) {
 }
 
 /** A text layer laid out, and its letters placed on its curve and moved where it has those. */
-function layoutLetters(ck: CanvasKit, props: TextProps, resources: TextResources): TextLayout {
+function layoutLetters(ck: CanvasKit, props: TextProps, resources: TextResources, measureOnly: boolean): TextLayout {
   const moved = movesLetters(props)
   if (props.curve) {
-    const laid = build(ck, straightened(props), resources, 1)
-    try {
-      const move: MoveLetters | undefined = moved ? (into, place) => moveLetters(laid, into, place, props) : undefined
-      const { placed, width, height } = curveLetters(ck, laid, props.curve, props.style.fontSize, move)
-      return Object.assign(laid, { placed, width, height })
-    } catch (error) {
-      laid.delete()
-      throw error
-    }
+    return curvedLayout(ck, props, props.curve, resources, measureOnly, moved)
   }
-  const laid = fitted(ck, props, resources)
+  const laid = fitted(ck, props, resources, measureOnly)
   if (!moved) return laid
   try {
     laid.placed = placeLetters(ck, laid, inPlace)
@@ -170,28 +174,101 @@ function layoutLetters(ck: CanvasKit, props: TextProps, resources: TextResources
   }
 }
 
+/** A curved text laid out at the base font size shrink to fit picks (unless autoWidth), then bent on its curve. */
+function curvedLayout(
+  ck: CanvasKit,
+  props: TextProps,
+  curve: NonNullable<TextProps['curve']>,
+  resources: TextResources,
+  measureOnly: boolean,
+  moved: boolean,
+): TextLayout {
+  const straight = straightened(props)
+  const base = props.style.fontSize
+  const fit = props.boxMode === 'autoWidth' ? undefined : props.shrinkToFit
+  let scale = 1
+  if (fit) {
+    const targetWidth = props.straightBox ? props.straightBox.width * base : props.width
+    let lo = Math.ceil(fit.min * 4)
+    let hi = Math.floor(fit.max * 4)
+    let bestScale: number | null = null
+    while (lo <= hi) {
+      const mid = Math.floor((lo + hi) / 2)
+      const tryScale = mid / 4 / base
+      const probe = build(ck, straight, resources, tryScale, true, false)
+      let fitsWidth = false
+      try {
+        const move: MoveLetters | undefined = moved
+          ? (into, place) => moveLetters(probe, into, place, props)
+          : undefined
+        const { width } = curveLetters(ck, probe, curve, base * tryScale, move)
+        fitsWidth = width <= targetWidth + 0.01
+      } finally {
+        probe.delete()
+      }
+      if (fitsWidth) {
+        bestScale = tryScale
+        lo = mid + 1
+      } else {
+        hi = mid - 1
+      }
+    }
+    scale = bestScale ?? fit.min / base
+  }
+  const laid = build(ck, straight, resources, scale, measureOnly, false)
+  try {
+    const move: MoveLetters | undefined = moved ? (into, place) => moveLetters(laid, into, place, props) : undefined
+    const { placed, width, height } = curveLetters(ck, laid, curve, base * scale, move)
+    return Object.assign(laid, { placed, width, height })
+  } catch (error) {
+    laid.delete()
+    throw error
+  }
+}
+
 /** A straight text laid out at the base font size shrink to fit picks, if it has one, and aligned in its box. */
-function fitted(ck: CanvasKit, props: TextProps, resources: TextResources): TextLayout {
+function fitted(ck: CanvasKit, props: TextProps, resources: TextResources, measureOnly: boolean): TextLayout {
   const fit = props.shrinkToFit
-  if (!fit) return place(props, build(ck, props, resources, 1))
+  if (!fit) return place(props, build(ck, props, resources, 1, measureOnly, false))
   // The largest quarter point size from min to max that fits; min when none does.
   const base = props.style.fontSize
   let lo = Math.ceil(fit.min * 4)
   let hi = Math.floor(fit.max * 4)
+  // Probes skip secondary passes (outline/gradientLines) and rewrap when safe, rebuilding once for the winning scale.
+  const skipRewrapInProbe =
+    (props.wrapStyle === 'balance' || props.wrapStyle === 'pretty') &&
+    props.align !== 'justify' &&
+    (props.runs.length === 0 || props.boxMode !== 'fixed')
+  const rebuildWinner = skipRewrapInProbe || (!measureOnly && hasSecondaryPasses(props))
   let best: TextLayout | null = null
+  let bestScale: number | null = null
   while (lo <= hi) {
     const mid = Math.floor((lo + hi) / 2)
-    const laid = build(ck, props, resources, mid / 4 / base)
+    const scale = mid / 4 / base
+    const laid = build(ck, props, resources, scale, true, skipRewrapInProbe)
     if (fits(props, laid)) {
-      best?.delete()
-      best = laid
+      if (rebuildWinner) {
+        laid.delete()
+      } else {
+        best?.delete()
+        best = laid
+      }
+      bestScale = scale
       lo = mid + 1
     } else {
       laid.delete()
       hi = mid - 1
     }
   }
-  return place(props, best ?? build(ck, props, resources, fit.min / base))
+  if (!rebuildWinner && best) return place(props, best)
+  return place(props, build(ck, props, resources, bestScale ?? fit.min / base, measureOnly, false))
+}
+
+/** Whether `props` needs extra paragraphs beyond the fill pass (outlines or gradient underlines/strikethroughs). */
+function hasSecondaryPasses(props: TextProps): boolean {
+  const styles = [props.style, ...props.runs.map((r) => withRunStyle(props.style, r.style))]
+  if (styles.some((s) => (s.outline?.width ?? 0) > 0)) return true
+  return linedGradients(styles).size > 0
 }
 
 /**
@@ -218,7 +295,14 @@ function place(props: TextProps, laid: TextLayout): TextLayout {
   return laid
 }
 
-function build(ck: CanvasKit, props: TextProps, resources: TextResources, scale: number): TextLayout {
+function build(
+  ck: CanvasKit,
+  props: TextProps,
+  resources: TextResources,
+  scale: number,
+  skipSecondary: boolean,
+  skipRewrap: boolean,
+): TextLayout {
   const direction = props.direction === 'auto' ? autoDirection(props.text) : props.direction
   const rtl = direction === 'rtl'
   const base = scaled(props.style, scale) as Style
@@ -238,7 +322,7 @@ function build(ck: CanvasKit, props: TextProps, resources: TextResources, scale:
   })
   const styleAt = (offset: number) =>
     pieces.find((p) => offset >= p.start && offset < p.end)?.style ?? pieces.at(-1)?.style ?? base
-  const cased = withCase(props.text, styleAt)
+  const cased = withCase(props.text, styleAt, pieces)
   // Superscripts and subscripts the fonts lack are drawn smaller and moved off the baseline, and
   // small caps they lack as smaller capitals, in pieces of their own.
   const shape = paragraphShape(ck, resources.fonts, rtl, (style) => textStyle(ck, style, fallbacks, FILL))
@@ -386,7 +470,7 @@ function build(ck: CanvasKit, props: TextProps, resources: TextResources, scale:
   const wraps = paragraphs.map((paragraph, i): Rewrapped => {
     const { start, end } = ranges[i] as { start: number; end: number }
     const text = shown.slice(start, end)
-    if (i === cutAt) return { paragraph, text, width: inner, dx: 0 }
+    if (skipRewrap || i === cutAt) return { paragraph, text, width: inner, dx: 0 }
     return rewrap(paragraph, text, props, rtl, inner, (local) => paragraphOf(start, end, {}, FILL, '', local))
   })
   const spacing = (props.paragraphSpacing ?? 0) * scale
@@ -408,18 +492,20 @@ function build(ck: CanvasKit, props: TextProps, resources: TextResources, scale:
       laid.layout(wrap.width)
       return laid
     }
-    const styles = pieces.filter((p) => p.start < range.end && p.end > range.start).map((p) => p.style)
-    const lined = linedGradients(styles)
+    const styles = skipSecondary
+      ? []
+      : pieces.filter((p) => p.start < range.end && p.end > range.start).map((p) => p.style)
+    const lined = skipSecondary ? new Map<string, GradientPaint>() : linedGradients(styles)
     const marker = markers[i] ?? null
     const block: TextBlock = {
       paragraph,
-      outline: outlined(false) ? passOf({ kind: 'outline', under: false }) : null,
-      outlineUnder: outlined(true) ? passOf({ kind: 'outline', under: true }) : null,
+      outline: !skipSecondary && outlined(false) ? passOf({ kind: 'outline', under: false }) : null,
+      outlineUnder: !skipSecondary && outlined(true) ? passOf({ kind: 'outline', under: true }) : null,
       gradientLines: [...lined].map(([key, gradient]) => ({
         gradient,
         paragraph: passOf({ kind: 'lines', gradient: key }),
       })),
-      images: [...paintedImages(styles).values()],
+      images: skipSecondary ? [] : [...paintedImages(styles).values()],
       marker,
       markerX: rtl ? inner + gutter - (marker?.getMaxIntrinsicWidth() ?? 0) : 0,
       markerY: (paragraph.getLineMetrics()[0]?.baseline ?? 0) - (marker?.getLineMetrics()[0]?.baseline ?? 0),

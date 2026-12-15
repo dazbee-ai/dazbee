@@ -17,11 +17,18 @@ const BLANK = /^[\s\p{Cc}\p{Cf}]+$/u
 export function missingGraphemes({ paragraph, text }: Pick<TextBlock, 'paragraph' | 'text'>): string[] {
   // Where each glyph 0 starts in the paragraph's text, in UTF-8 bytes, as CanvasKit counts.
   const missingAt: number[] = []
-  for (const line of paragraph.getShapedLines())
-    for (const run of line.runs)
-      run.glyphs.forEach((glyph, i) => {
-        if (glyph === 0) missingAt.push(run.offsets[i] ?? -1)
-      })
+  for (const line of paragraph.getShapedLines()) {
+    for (const run of line.runs) {
+      try {
+        const { glyphs, offsets } = run
+        for (let i = 0; i < glyphs.length; i++) {
+          if (glyphs[i] === 0) missingAt.push(offsets[i] ?? -1)
+        }
+      } finally {
+        run.typeface.delete()
+      }
+    }
+  }
   if (missingAt.length === 0) return []
   const found: string[] = []
   let at = 0

@@ -3,6 +3,7 @@ import type { CanvasKit, Path } from '@dazbee/canvaskit'
 import type { Flips } from '@dazbee/doc'
 import { pathScale, type Rect } from '@dazbee/schema'
 
+import { lru } from '../lru.ts'
 import type { SceneLayer } from '../scene.ts'
 import { cornerAt, drawnAtCorner, drawnRadii, shapePoints } from './corners.ts'
 import { flippedPath } from './flip.ts'
@@ -12,6 +13,9 @@ type BooleanLayer = Extract<SceneLayer, { type: 'boolean' }>
 
 /** A clip wider than any frame, so clipping to it changes nothing. */
 export const EVERYWHERE = Float32Array.of(-1e6, -1e6, 1e6, 1e6)
+
+const SVG_PATH_LIMIT = 512
+const svgPathCaches = new WeakMap<CanvasKit, ReturnType<typeof lru<string, Path>>>()
 
 export const rectPath = (ck: CanvasKit, box: Rect) =>
   new ck.PathBuilder().addRect(ck.XYWHRect(box.x, box.y, box.width, box.height)).detachAndDelete()
@@ -133,10 +137,8 @@ function unflippedShapePath(ck: CanvasKit, layer: GraphicLayer): Path {
         .detachAndDelete()
     case 'path': {
       // Path data is placed at x and y, scaled from the box it was drawn in to this one.
-      const parsed = ck.Path.MakeFromSVGString(shape.d)
-      if (!parsed) throw new Error(`layer "${layer.id}" has path data CanvasKit can't read`)
+      const parsed = cachedSvgPath(ck, shape.d, layer.id)
       const builder = new ck.PathBuilder(parsed)
-      parsed.delete()
       const { sx, sy } = pathScale(shape, width, height)
       return builder
         .transform(ck.Matrix.multiply(ck.Matrix.translated(x, y), ck.Matrix.scaled(sx, sy)))
@@ -172,4 +174,18 @@ function roundedPolygon(ck: CanvasKit, points: [number, number][], radius: numbe
   }
   builder.close()
   return builder.detachAndDelete()
+}
+
+/** Raw SVG path parsed once per CanvasKit instance (LRU-bounded), cloned before transforming. */
+function cachedSvgPath(ck: CanvasKit, d: string, layerId: string): Path {
+  let cache = svgPathCaches.get(ck)
+  if (!cache) {
+    cache = lru<string, Path>(SVG_PATH_LIMIT, (path) => path.delete())
+    svgPathCaches.set(ck, cache)
+  }
+  return cache.get(d, () => {
+    const parsed = ck.Path.MakeFromSVGString(d)
+    if (!parsed) throw new Error(`layer "${layerId}" has path data CanvasKit can't read`)
+    return parsed
+  })
 }

@@ -1,7 +1,7 @@
 // A laid-out text placed letter by letter (ADR-0021): each glyph its paragraph draws, with the font
 // it is drawn in and the styled piece it belongs to, moved and turned by a function the caller
 // passes. Drawing a placement draws each run of it as one text blob of turned glyphs.
-import type { CanvasKit, Font, GlyphRun, LineMetrics } from '@dazbee/canvaskit'
+import type { CanvasKit, Font, GlyphRun, LineMetrics, Typeface } from '@dazbee/canvaskit'
 import type { Rect, TextProps } from '@dazbee/schema'
 
 import type { TextLayout } from './layout.ts'
@@ -109,36 +109,79 @@ export function placeLetters(ck: CanvasKit, layout: TextLayout, place: PlaceGlyp
     const settled = new Set<PlacedLine>()
     // The glyphs kept, by glyph id and cluster, to find a glyph drawn again.
     const kept = new Map<string, ShapedGlyph[]>()
-    for (const shaped of block.paragraph.getShapedLines()) {
-      for (const run of shaped.runs) {
-        const font = fontOf(ck, run)
-        fonts.push(font)
-        for (let g = 0; g < run.glyphs.length; g++) {
-          const x = block.x + (run.positions[2 * g] ?? 0)
-          const y = layout.dy + block.y + (run.positions[2 * g + 1] ?? 0)
-          // The next glyph's position, or past the last the run's end.
-          const advance = Math.max(0, (run.positions[2 * g + 2] ?? 0) - (run.positions[2 * g] ?? 0))
-          const key = `${run.glyphs[g]} ${run.offsets[g]}`
-          const again = kept.get(key)?.find((k) => Math.abs(k.x - x) < 0.5 && Math.abs(k.y - y) < 0.5)
-          if (again) {
-            // Each clipped copy ends where its clip does; the last ends where the glyph's advance does.
-            again.advance = Math.max(again.advance, advance)
-            continue
+    // Fonts reused across shaped runs within this block when typeface and metrics match.
+    const blockFonts: {
+      typeface: Typeface
+      size: number
+      scaleX: number
+      fakeBold: boolean
+      fakeItalic: boolean
+      font: Font
+    }[] = []
+    try {
+      for (const shaped of block.paragraph.getShapedLines()) {
+        for (const run of shaped.runs) {
+          let ownedTypeface = true
+          try {
+            let font: Font | undefined
+            for (const entry of blockFonts) {
+              if (
+                entry.size === run.size &&
+                entry.scaleX === run.scaleX &&
+                entry.fakeBold === run.fakeBold &&
+                entry.fakeItalic === run.fakeItalic &&
+                entry.typeface.isAliasOf(run.typeface)
+              ) {
+                font = entry.font
+                break
+              }
+            }
+            if (!font) {
+              font = fontOf(ck, run)
+              fonts.push(font)
+              blockFonts.push({
+                typeface: run.typeface,
+                size: run.size,
+                scaleX: run.scaleX,
+                fakeBold: run.fakeBold,
+                fakeItalic: run.fakeItalic,
+                font,
+              })
+              ownedTypeface = false
+            }
+            for (let g = 0; g < run.glyphs.length; g++) {
+              const x = block.x + (run.positions[2 * g] ?? 0)
+              const y = layout.dy + block.y + (run.positions[2 * g + 1] ?? 0)
+              // The next glyph's position, or past the last the run's end.
+              const advance = Math.max(0, (run.positions[2 * g + 2] ?? 0) - (run.positions[2 * g] ?? 0))
+              const key = `${run.glyphs[g]} ${run.offsets[g]}`
+              const bucket = kept.get(key)
+              const again = bucket?.find((k) => Math.abs(k.x - x) < 0.5 && Math.abs(k.y - y) < 0.5)
+              if (again) {
+                // Each clipped copy ends where its clip does; the last ends where the glyph's advance does.
+                again.advance = Math.max(again.advance, advance)
+                continue
+              }
+              const unit = unitOf(unitAt, run.offsets[g] ?? 0, block.text.length)
+              const piece = pieceAt(layout.pieces, block.start + unit)
+              const line = lines[lineIndex(metrics, unit)]
+              if (!piece || !line) continue
+              if (!piece.superSub && !piece.raiseShift && !settled.has(line)) {
+                line.baseline = y
+                settled.add(line)
+              }
+              const glyph = { id: run.glyphs[g] ?? 0, font, piece, line, offset: block.start + unit, x, y, advance }
+              glyphs.push(glyph)
+              if (bucket) bucket.push(glyph)
+              else kept.set(key, [glyph])
+            }
+          } finally {
+            if (ownedTypeface) run.typeface.delete()
           }
-          const unit = unitOf(unitAt, run.offsets[g] ?? 0, block.text.length)
-          const piece = pieceAt(layout.pieces, block.start + unit)
-          const line = lines[lineIndex(metrics, unit)]
-          if (!piece || !line) continue
-          if (!piece.superSub && !piece.raiseShift && !settled.has(line)) {
-            line.baseline = y
-            settled.add(line)
-          }
-          const glyph = { id: run.glyphs[g] ?? 0, font, piece, line, offset: block.start + unit, x, y, advance }
-          glyphs.push(glyph)
-          kept.set(key, [...(kept.get(key) ?? []), glyph])
         }
-        run.typeface.delete()
       }
+    } finally {
+      for (const entry of blockFonts) entry.typeface.delete()
     }
     for (let from = 0; from < glyphs.length;) {
       const first = glyphs[from] as ShapedGlyph
@@ -246,13 +289,32 @@ function unitOf(unitAt: readonly number[], utf8: number, length: number): number
 
 /** The piece a character of the layer's text is drawn in. */
 function pieceAt(pieces: readonly StyledPiece[], offset: number): StyledPiece | undefined {
-  return pieces.find((p) => offset >= p.start && offset < p.end) ?? pieces.at(-1)
+  let lo = 0
+  let hi = pieces.length - 1
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1
+    const p = pieces[mid]
+    if (!p) break
+    if (offset < p.start) hi = mid - 1
+    else if (offset >= p.end) lo = mid + 1
+    else return p
+  }
+  return pieces.at(-1)
 }
 
 /** The line a character of the block's text is on: the one whose range holds it, else the last. */
 function lineIndex(metrics: readonly LineMetrics[], unit: number): number {
-  const found = metrics.findIndex((m) => unit >= m.startIndex && unit < m.endIndex)
-  return found === -1 ? Math.max(0, metrics.length - 1) : found
+  let lo = 0
+  let hi = metrics.length - 1
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1
+    const m = metrics[mid]
+    if (!m) break
+    if (unit < m.startIndex) hi = mid - 1
+    else if (unit >= m.endIndex) lo = mid + 1
+    else return mid
+  }
+  return Math.max(0, metrics.length - 1)
 }
 
 /** Whether two glyphs side by side go in one placed run: of one font, piece and line. */
@@ -264,26 +326,52 @@ function alike(a: ShapedGlyph, b: ShapedGlyph): boolean {
 function placedRun(glyphs: readonly ShapedGlyph[], place: PlaceGlyph): PlacedRun {
   const [first] = glyphs as [ShapedGlyph]
   const { line } = first
-  const xforms = new Float32Array(glyphs.length * 4)
-  const advances = new Float32Array(glyphs.length)
-  const offsets = Uint32Array.from(glyphs, (g) => g.offset)
-  const origins = new Float32Array(glyphs.length * 2)
-  const boxes = new Float32Array(glyphs.length * 8)
-  glyphs.forEach(({ x, y, advance }, i) => {
-    const xform = place(line, x, advance, y - line.baseline)
-    xforms.set(xform, 4 * i)
+  const n = glyphs.length
+  const ids = new Uint16Array(n)
+  const xforms = new Float32Array(n * 4)
+  const advances = new Float32Array(n)
+  const offsets = new Uint32Array(n)
+  const origins = new Float32Array(n * 2)
+  const boxes = new Float32Array(n * 8)
+  const negAscent = -line.ascent
+  const descent = line.descent
+  for (let i = 0; i < n; i++) {
+    const g = glyphs[i] as ShapedGlyph
+    const { x, y, advance } = g
+    ids[i] = g.id
+    offsets[i] = g.offset
     advances[i] = advance
-    origins.set([x, y], 2 * i)
-    const corners = [0, -line.ascent, advance, -line.ascent, advance, line.descent, 0, line.descent]
-    for (let c = 0; c < 8; c += 2) boxes.set(placedPoint(xform, corners[c] ?? 0, corners[c + 1] ?? 0), 8 * i + c)
-  })
+    origins[2 * i] = x
+    origins[2 * i + 1] = y
+    const [scos, ssin, tx, ty] = place(line, x, advance, y - line.baseline)
+    const xi = 4 * i
+    xforms[xi] = scos
+    xforms[xi + 1] = ssin
+    xforms[xi + 2] = tx
+    xforms[xi + 3] = ty
+    const bi = 8 * i
+    const ssinAsc = ssin * negAscent
+    const scosAsc = scos * negAscent
+    const ssinDesc = ssin * descent
+    const scosDesc = scos * descent
+    const scosAdv = scos * advance
+    const ssinAdv = ssin * advance
+    boxes[bi] = -ssinAsc + tx
+    boxes[bi + 1] = scosAsc + ty
+    boxes[bi + 2] = scosAdv - ssinAsc + tx
+    boxes[bi + 3] = ssinAdv + scosAsc + ty
+    boxes[bi + 4] = scosAdv - ssinDesc + tx
+    boxes[bi + 5] = ssinAdv + scosDesc + ty
+    boxes[bi + 6] = -ssinDesc + tx
+    boxes[bi + 7] = scosDesc + ty
+  }
   return {
     block: line.block,
     line,
     font: first.font,
     style: first.piece.style,
     raiseShift: first.piece.raiseShift ?? 0,
-    glyphs: Uint16Array.from(glyphs, (g) => g.id),
+    glyphs: ids,
     xforms,
     advances,
     offsets,

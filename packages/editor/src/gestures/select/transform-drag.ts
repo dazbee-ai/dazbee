@@ -116,7 +116,7 @@ export interface EditorTransformDrag {
   /** Notes the type of the pointer last seen on the stage; returns whether that changed whether the radius dots show. */
   sawPointer: EditorRadiusDrag['saw']
   /** Notes the radius dot under a stage point, null for none to look for; returns whether the dot under the pointer changed. */
-  hoverDot(screen: Point | null): boolean
+  hoverDot(screen: Point | null, precomputed?: Grab | null): boolean
   /**
    * The selection's radius dots, the dragged one big while `g` drags one, with the words of the
    * radius it asks for; none during any other drag or by a finger.
@@ -245,6 +245,7 @@ export function editorTransformDrag({
     showSnap,
     snapMoved,
     writeBoxes,
+    writeManyBoxes,
     frames,
   })
   const { resizePart, resizeTo, resizePartTo, endTo } = editorResizeDrag({
@@ -306,8 +307,8 @@ export function editorTransformDrag({
     if (now.nodes[layers[0] ?? '']?.parentId !== parent) return null
     return { frame, around: containersOf(frame, parent, now), snapLines, gaps }
   }
-  function hoverDot(screen: Point | null) {
-    return radius.hover(screen, (at) => handleUnder(at, false, true))
+  function hoverDot(screen: Point | null, precomputed?: Grab | null) {
+    return radius.hover(screen, precomputed === undefined ? (at) => handleUnder(at, false, true) : () => precomputed)
   }
   function shownDots(g: { kind: string } | null) {
     if (g && g.kind !== 'radius') return { dots: [], label: null }
@@ -410,17 +411,24 @@ export function editorTransformDrag({
    * draws there. The rest is left to other tabs.
    */
   function writeBoxes(frame: Frame, start: Map<string, Box>, next: Map<string, Box>) {
+    writeManyBoxes([{ frame, start, next }])
+  }
+  function writeManyBoxes(parts: readonly { frame: Frame; start: Map<string, Box>; next: Map<string, Box> }[]) {
     const now = session.design()
-    const wrote = writtenBy(start)
     const patches = new Map<string, Partial<Box>>()
-    for (const [id, box] of next) {
-      const patch = patchFor(id, box, start.get(id), boxIn(id, now) ?? undefined, wrote, BOX_KEYS)
-      if (patch) patches.set(id, patch)
+    for (const { start, next } of parts) {
+      const wrote = writtenBy(start)
+      for (const [id, box] of next) {
+        const patch = patchFor(id, box, start.get(id), boxIn(id, now) ?? undefined, wrote, BOX_KEYS)
+        if (patch) patches.set(id, patch)
+      }
     }
+    const stored = storedBoxes(patches)
+    if (stored.size === 0) return
     // One update for the whole step, not one per layer: a drag of many layers sends and stores once a move.
     session.batch(() => {
       // Another tab may delete or lock a layer mid-drag; the drag then just leaves it be.
-      for (const [id, patch] of storedBoxes(patches)) runQuietly(() => session.run('node.update', { ids: [id], patch }))
+      for (const [id, patch] of stored) runQuietly(() => session.run('node.update', { ids: [id], patch }))
     })
   }
   function writeStoredBoxes(start: Design, next: ReadonlyMap<string, Rect>, also?: () => void) {
@@ -464,9 +472,12 @@ export function editorTransformDrag({
     // What was selected stays when some of it is in the marquee's frame, as Shift and a click there keep it,
     // and the marquee toggles what it touches: a layer selected before comes out, any other goes in.
     const base = g.base.some((layer) => layer.frameId === frame.id) ? g.base : []
-    const kept = base.filter((layer) => !hits.includes(layer.id))
-    const added = hits.filter((id) => !base.some((layer) => layer.id === id)).map((id) => ({ id, frameId: frame.id }))
-    selection.selectKeepingModes(added.length + kept.length > 0 ? [...kept, ...added] : null)
+    const hitSet = new Set(hits)
+    const baseSet = new Set(base.map((layer) => layer.id))
+    const kept = base.filter((layer) => !hitSet.has(layer.id))
+    const added = hits.filter((id) => !baseSet.has(id)).map((id) => ({ id, frameId: frame.id }))
+    const next = added.length + kept.length > 0 ? [...kept, ...added] : null
+    if (!sameSelection(selection.current(), next)) selection.selectKeepingModes(next)
   }
   /**
    * Ends a move, resize, turn or radius drag: a move over a laid-out box drops the layers into its
@@ -559,4 +570,13 @@ function patchFor<K extends string>(
   for (const key of changed) noted.add(key)
   wrote.set(id, noted)
   return patch
+}
+
+function sameSelection(a: Selection | null, b: Selection | null): boolean {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    if (a[i]?.id !== b[i]?.id || a[i]?.frameId !== b[i]?.frameId) return false
+  }
+  return true
 }

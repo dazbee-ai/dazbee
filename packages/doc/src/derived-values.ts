@@ -95,8 +95,15 @@ function chainsOf(state: ReadState, keys: ReadonlySet<string>): Chains {
     }
     for (const up of path) if (fitsItsLayers(nodes.get(up))) holders.add(up)
   }
+  const hasHolderAncestor = (id: string) => {
+    for (let up = nodes.get(id)?.parentId; up !== undefined && nodes.has(up); up = nodes.get(up)?.parentId) {
+      if (looped.has(up)) return false
+      if (holders.has(up)) return true
+    }
+    return false
+  }
   for (const holder of holders) {
-    if (looped.has(holder)) continue
+    if (looped.has(holder) || hasHolderAncestor(holder)) continue
     for (const inside of state.subtree(holder)) take(inside)
   }
   const kept = [...nodes].filter(([id]) => !looped.has(id))

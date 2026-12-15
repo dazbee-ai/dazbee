@@ -40,6 +40,8 @@ import { BoardRefusal } from './boards/boards.ts'
 import { boardRoutes } from './boards/routes.ts'
 import { ReadingWebsitesBusy, WEBSITES_PER_HOUR } from './brand-kits/from-website.ts'
 import { brandKitRoutes } from './brand-kits/routes.ts'
+import { InvalidFeed } from './feeds/feeds.ts'
+import { feedRoutes } from './feeds/routes.ts'
 import { InvalidFont } from './fonts/fonts.ts'
 import { fontRoutes, googleFontRoutes } from './fonts/routes.ts'
 import { brandScope, type Env, error, membershipScope, requireSession } from './http.ts'
@@ -140,6 +142,7 @@ export function createApp({
     .route('/', assetRoutes({ db, storage, outsideFetch, fromUrlPerHour }))
     .route('/', templateRoutes({ db, storage }))
     .route('/', brandKitRoutes({ db, storage, outsideFetch, websitesPerHour }))
+    .route('/', feedRoutes({ db, storage, outsideFetch }))
     .route('/', fontRoutes({ db, storage }))
     .route('/', stockRoutes({ db, storage, outsideFetch, stock, perHour: fromUrlPerHour }))
     .route('/', aiRoutes({ db, storage, boss, queue: flowQueue }))
@@ -179,6 +182,7 @@ export function createApp({
       e instanceof InvalidUpload ||
       e instanceof FetchRefused ||
       e instanceof InvalidKit ||
+      e instanceof InvalidFeed ||
       e instanceof InvalidFont ||
       e instanceof InvalidInvite ||
       e instanceof InvalidLimit

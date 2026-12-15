@@ -31,23 +31,71 @@ export function turn(p: Point, about: Point, deg: number): Point {
 
 /** A box's four corners in its frame, as drawn: nw, ne, se, sw. */
 export function cornersOf(b: Box): Point[] {
-  const c = centreOf(b)
+  const x0 = b.x
+  const y0 = b.y
+  const x1 = x0 + b.width
+  const y1 = y0 + b.height
+  if (b.rotation === 0) {
+    return [
+      { x: x0, y: y0 },
+      { x: x1, y: y0 },
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+    ]
+  }
+  const hw = b.width / 2
+  const hh = b.height / 2
+  const cx = x0 + hw
+  const cy = y0 + hh
+  const a = rad(b.rotation)
+  const cos = Math.cos(a)
+  const sin = Math.sin(a)
+  const hwc = hw * cos
+  const hws = hw * sin
+  const hhc = hh * cos
+  const hhs = hh * sin
   return [
-    { x: b.x, y: b.y },
-    { x: b.x + b.width, y: b.y },
-    { x: b.x + b.width, y: b.y + b.height },
-    { x: b.x, y: b.y + b.height },
-  ].map((p) => turn(p, c, b.rotation))
+    { x: cx - hwc + hhs, y: cy - hws - hhc },
+    { x: cx + hwc + hhs, y: cy + hws - hhc },
+    { x: cx + hwc - hhs, y: cy + hws + hhc },
+    { x: cx - hwc - hhs, y: cy - hws + hhc },
+  ]
 }
 
 /** The unturned box around boxes as they are drawn. */
 export function boundsOf(boxes: Box[]): Box {
-  const points = boxes.flatMap(cornersOf)
-  const xs = points.map((p) => p.x)
-  const ys = points.map((p) => p.y)
-  const x = Math.min(...xs)
-  const y = Math.min(...ys)
-  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y, rotation: 0 }
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i] as Box
+    if (b.rotation === 0) {
+      const x0 = b.x
+      const y0 = b.y
+      const x1 = x0 + b.width
+      const y1 = y0 + b.height
+      minX = Math.min(minX, x0, x1)
+      maxX = Math.max(maxX, x0, x1)
+      minY = Math.min(minY, y0, y1)
+      maxY = Math.max(maxY, y0, y1)
+    } else {
+      const hw = b.width / 2
+      const hh = b.height / 2
+      const cx = b.x + hw
+      const cy = b.y + hh
+      const a = rad(b.rotation)
+      const cos = Math.cos(a)
+      const sin = Math.sin(a)
+      const ex = Math.abs(hw * cos) + Math.abs(hh * sin)
+      const ey = Math.abs(hw * sin) + Math.abs(hh * cos)
+      minX = Math.min(minX, cx - ex)
+      maxX = Math.max(maxX, cx + ex)
+      minY = Math.min(minY, cy - ey)
+      maxY = Math.max(maxY, cy + ey)
+    }
+  }
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY, rotation: 0 }
 }
 
 /**

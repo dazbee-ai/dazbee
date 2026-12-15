@@ -454,9 +454,9 @@ export function ExportForm({
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-surface">
             <div
-              className="h-full rounded-full bg-accent-solid transition-[width] duration-150"
+              className="h-full w-full origin-left rounded-full bg-accent-solid transition-transform duration-150 rtl:origin-right"
               style={{
-                width: `${Math.min(100, Math.round((progress.done / Math.max(1, progress.total)) * 100))}%`,
+                transform: `scaleX(${Math.min(1, progress.done / Math.max(1, progress.total))})`,
               }}
             />
           </div>

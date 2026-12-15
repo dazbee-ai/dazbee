@@ -68,5 +68,6 @@ export const STEP_NAMES = [
   'copyMotion',
   'editAudio',
   'trimMedia',
+  'editVariants',
 ] as const
 export type StepName = (typeof STEP_NAMES)[number]

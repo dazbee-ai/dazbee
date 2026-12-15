@@ -146,6 +146,67 @@ describe('the migrations', () => {
           `insert into asset_folders (id, workspace_id, brand_id, name) values ('f2', 'workspace-kept', 'brand-kept', 'photos')`,
         ),
       ).rejects.toThrow(/asset_folders_sibling_name/)
+
+      // feeds + feed_rows store brand-scoped feed tables, enforce composite (brand_id, workspace_id) FK, and cascade row deletes.
+      await client.query(
+        `insert into feeds (id, workspace_id, brand_id, name, variables, created_by)
+         values ('feed-kept', 'workspace-kept', 'brand-kept', 'Summer Drinks', '[{"id":"name","name":"Name","type":"text"}]'::jsonb, 'user-kept')`,
+      )
+      await client.query(
+        `insert into feed_rows (id, feed_id, position, values)
+         values ('row-kept', 'feed-kept', 0, '{"name":"Matcha Latte"}'::jsonb)`,
+      )
+      const feedRead = await client.query(
+        `select f.id, f.name, f.created_by, r.id as row_id, r.values
+         from feeds f join feed_rows r on r.feed_id = f.id where f.id = 'feed-kept'`,
+      )
+      expect(feedRead.rows).toEqual([
+        {
+          id: 'feed-kept',
+          name: 'Summer Drinks',
+          created_by: 'user-kept',
+          row_id: 'row-kept',
+          values: { name: 'Matcha Latte' },
+        },
+      ])
+      await expect(
+        client.query(
+          `insert into feeds (id, workspace_id, brand_id, name, variables)
+           values ('feed-bad', 'workspace-kept', 'brand-missing', 'Bad', '[]'::jsonb)`,
+        ),
+      ).rejects.toThrow(/feeds_brand_id_workspace_id_brands_id_workspace_id_fk|foreign key/i)
+      await client.query(`delete from feeds where id = 'feed-kept'`)
+      const cascaded = await client.query(`select id from feed_rows where feed_id = 'feed-kept'`)
+      expect(cascaded.rows).toEqual([])
+    })
+  })
+
+  it('0004_feed_created_by preserves existing feeds and feed_rows written under 0003_add_feeds', async () => {
+    const addFeedsIdx = journal.entries.findIndex((e) => e.tag === '0003_add_feeds')
+    const createdByIdx = journal.entries.findIndex((e) => e.tag === '0004_feed_created_by')
+    expect(addFeedsIdx).toBeGreaterThan(0)
+    expect(createdByIdx).toBe(addFeedsIdx + 1)
+
+    const url = await freshDatabase()
+    expect(await applyMigrations(url, await firstMigrations(addFeedsIdx + 1))).toBe(addFeedsIdx + 1)
+    await withClient(url, async (client) => {
+      await writeRows(client)
+      await client.query(
+        `insert into feeds (id, workspace_id, brand_id, name, variables)
+         values ('feed-pre', 'workspace-kept', 'brand-kept', 'Pre-existing', '[{"id":"sku","name":"SKU","type":"text"}]'::jsonb)`,
+      )
+      await client.query(
+        `insert into feed_rows (id, feed_id, position, values)
+         values ('row-pre', 'feed-pre', 0, '{"sku":"VASE-01"}'::jsonb)`,
+      )
+    })
+
+    expect(await applyMigrations(url, await firstMigrations(createdByIdx + 1))).toBe(createdByIdx + 1)
+    await withClient(url, async (client) => {
+      const res = await client.query(
+        `select f.id, f.name, f.created_by, r.values from feeds f join feed_rows r on r.feed_id = f.id where f.id = 'feed-pre'`,
+      )
+      expect(res.rows).toEqual([{ id: 'feed-pre', name: 'Pre-existing', created_by: null, values: { sku: 'VASE-01' } }])
     })
   })
 

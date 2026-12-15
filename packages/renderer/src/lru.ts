@@ -25,10 +25,19 @@ export function lru<K, V>(limit: number, free: (value: V) => void) {
     return made
   }
 
+  /** Marks `key` as most recently used and returns its value, or undefined if not kept. */
+  function touch(key: K): V | undefined {
+    const hit = entries.get(key)
+    if (hit === undefined) return undefined
+    entries.delete(key)
+    entries.set(key, hit)
+    return hit
+  }
+
   function clear() {
     for (const value of entries.values()) free(value)
     entries.clear()
   }
 
-  return { get, clear }
+  return { get, touch, clear }
 }

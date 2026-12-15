@@ -22,6 +22,7 @@ import {
 } from '@dazbee/schema'
 
 import { idIssue } from '../repair.ts'
+import { utf8Length } from '../sync/checks.ts'
 
 /** A single Board record, treated as immutable once stored. */
 export type BoardRec = Readonly<Record<string, unknown>>
@@ -82,12 +83,19 @@ const BOARD_KEYS: Readonly<Record<BoardPart, ReadonlySet<string>>> = {
   comment: new Set(Object.keys(BoardComment.shape)),
 }
 
-const encoder = new TextEncoder()
+/** UTF-8 byte length of an empty serialized `BoardContent`. */
+const EMPTY_BOARD_BYTES = utf8Length(
+  JSON.stringify({ pages: {}, sections: {}, pictures: {}, notes: {}, connectors: {}, comments: {} }),
+)
+
+/** Cached UTF-8 JSON byte length of each immutable Board record. */
+const recordSizes = new WeakMap<BoardRec, number>()
 
 export class BoardState {
   readonly #base: BoardState | undefined
   readonly #records: Record<BoardPart, Map<string, BoardRec | null>>
   #counts: Record<BoardPart, number>
+  #bytes: number
 
   private constructor(base?: BoardState) {
     this.#base = base
@@ -100,6 +108,7 @@ export class BoardState {
       comment: new Map(),
     }
     this.#counts = base ? { ...base.#counts } : { page: 0, section: 0, picture: 0, note: 0, connector: 0, comment: 0 }
+    this.#bytes = base ? base.#bytes : EMPTY_BOARD_BYTES
   }
 
   static fromRecords(records: BoardRecords): BoardState {
@@ -108,8 +117,10 @@ export class BoardState {
       const map = records[BOARD_RECORDS_OF[part]]
       for (const [id, rec] of Object.entries(map ?? {})) {
         if (isRecord(rec)) {
+          const prevCount = state.#counts[part]
           state.#records[part].set(id, rec)
-          state.#counts[part] += 1
+          state.#counts[part] = prevCount + 1
+          state.#bytes += (prevCount > 0 ? 1 : 0) + entryBytes(id, rec)
         }
       }
     }
@@ -152,16 +163,20 @@ export class BoardState {
         }
         const idErr = idIssue(change.id)
         if (idErr && mode === 'strict') throw new BoardChangeRejected('invalidRecord', idErr)
+        const prevCount = this.#counts[change.part]
         this.#records[change.part].set(change.id, change.record)
-        this.#counts[change.part] += 1
+        this.#counts[change.part] = prevCount + 1
+        this.#bytes += (prevCount > 0 ? 1 : 0) + entryBytes(change.id, change.record)
         touched.set(`${change.part}/${change.id}`, { part: change.part, id: change.id })
         continue
       }
       if (change.op === 'delete') {
         const existing = this.get(change.part, change.id)
         if (!existing) continue
+        const prevCount = this.#counts[change.part]
         this.#records[change.part].set(change.id, null)
-        this.#counts[change.part] -= 1
+        this.#counts[change.part] = prevCount - 1
+        this.#bytes -= (prevCount > 1 ? 1 : 0) + entryBytes(change.id, existing)
         touched.set(`${change.part}/${change.id}`, { part: change.part, id: change.id })
         continue
       }
@@ -180,6 +195,7 @@ export class BoardState {
           ? Object.fromEntries(Object.entries(existing).filter(([k]) => k !== key))
           : { ...existing, [key]: change.to }
       this.#records[part].set(id, next)
+      this.#bytes += recordBytes(next) - recordBytes(existing)
       touched.set(`${part}/${id}`, { part, id })
     }
     return touched
@@ -201,6 +217,7 @@ export class BoardState {
       this.#records[part].clear()
     }
     base.#counts = { ...this.#counts }
+    base.#bytes = this.#bytes
   }
 
   toContent(): BoardContent {
@@ -224,7 +241,6 @@ export class BoardState {
   }
 
   size(): BoardSize {
-    const content = this.toContent()
     return {
       pages: this.#counts.page,
       pictures: this.#counts.picture,
@@ -232,7 +248,7 @@ export class BoardState {
       sections: this.#counts.section,
       connectors: this.#counts.connector,
       comments: this.#counts.comment,
-      bytes: encoder.encode(JSON.stringify(content)).byteLength,
+      bytes: this.#bytes,
     }
   }
 }
@@ -435,6 +451,21 @@ export function replayBoard(loaded: BoardLoaded): BoardReplayed {
 export function storedBoard(loaded: BoardLoaded): { content: BoardContent; syncId: string; seq: number } {
   const replayed = replayBoard(loaded)
   return { content: replayed.state.toContent(), syncId: loaded.saved.syncId, seq: replayed.seq }
+}
+
+/** Cached UTF-8 JSON byte length of one Board record. */
+function recordBytes(rec: BoardRec): number {
+  let size = recordSizes.get(rec)
+  if (size === undefined) {
+    size = utf8Length(JSON.stringify(rec))
+    recordSizes.set(rec, size)
+  }
+  return size
+}
+
+/** UTF-8 byte length added to a Board bucket by `"<id>":<rec>` (without its separator comma). */
+function entryBytes(id: string, rec: BoardRec): number {
+  return utf8Length(JSON.stringify(id)) + 1 + recordBytes(rec)
 }
 
 /** Ensures a dead `'issued'` entry's tab id is never issued again after burying the tail. */

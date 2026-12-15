@@ -152,7 +152,9 @@ function readGlyphs(placement: Placement) {
     const byLine = new Map<string, PlacedGlyph[]>()
     for (const glyph of all) {
       const key = `${glyph.block} ${glyph.line}`
-      byLine.set(key, [...(byLine.get(key) ?? []), glyph])
+      const bucket = byLine.get(key)
+      if (bucket) bucket.push(glyph)
+      else byLine.set(key, [glyph])
     }
     read = { all, byLine }
     glyphsOf.set(placement, read)

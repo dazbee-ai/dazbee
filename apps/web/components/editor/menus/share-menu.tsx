@@ -6,12 +6,15 @@
 // over the edit panel: Esc closes them first, giving the focus back to Share when it was in them, and
 // never clears the selection. A picked frame's ⋯ opens Export too, with its frame ticked alone; Esc then
 // gives the focus back to that ⋯.
+import dynamic from 'next/dynamic'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
+import { hasDesignVariants } from '@dazbee/schema'
 
 import { onExportAsked } from '@/components/editor/edit-store.ts'
 import { useEditorDesign } from '@/components/editor/editor-hooks.ts'
+import { setVariantExportOpen } from '@/components/editor/variants/variants-store.ts'
 import { Button } from '@/components/ui/button.tsx'
 import { BookmarkSimpleIcon, DownloadSimpleIcon, EyeIcon, LinkIcon, ShareFatIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING, MENU_ITEM } from '@/components/ui/looks.ts'
@@ -20,10 +23,10 @@ import { useMenuClose } from '@/components/ui/menu-close.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-import { ExportForm } from './export-menu.tsx'
-import { TemplateForm } from './template-menu.tsx'
-
 type Open = 'menu' | 'export' | 'template' | null
+
+const ExportForm = dynamic(() => import('./export-menu.tsx').then((m) => m.ExportForm), { ssr: false })
+const TemplateForm = dynamic(() => import('./template-menu.tsx').then((m) => m.TemplateForm), { ssr: false })
 
 /** How long Copy link's row says the link was copied, in milliseconds. */
 const COPIED_MS = 2000
@@ -58,7 +61,6 @@ export function ShareMenu({
   viewOnly?: boolean
 }) {
   const t = useMessages()
-  const { design } = useEditorDesign(editor)
   const [open, setOpen] = useState<Open>(null)
   // The frames Export was asked for from a picked frame's ⋯, each ask its own form; null from Share.
   const [asked, setAsked] = useState<{ frameIds: string[]; key: number } | null>(null)
@@ -187,6 +189,11 @@ export function ShareMenu({
         data-testid="editor-export-pill"
         aria-expanded={open === 'export'}
         onClick={() => {
+          if (hasDesignVariants(editor.design().meta.variants)) {
+            setOpen(null)
+            setVariantExportOpen(true)
+            return
+          }
           opener.current = null
           setAsked(null)
           setOpen((was) => (was === 'export' ? null : 'export'))
@@ -197,14 +204,7 @@ export function ShareMenu({
         <span>{t.editor.exports.open}</span>
       </Button>
       {open === 'export' && (
-        <ExportForm
-          key={asked?.key ?? 0}
-          id={id}
-          editor={editor}
-          design={design}
-          asked={asked?.frameIds}
-          onClose={closeForm}
-        />
+        <LiveExportForm key={asked?.key ?? 0} id={id} editor={editor} asked={asked?.frameIds} onClose={closeForm} />
       )}
       {open === 'template' && !viewOnly && (
         <TemplateForm
@@ -221,4 +221,19 @@ export function ShareMenu({
       )}
     </div>
   )
+}
+
+function LiveExportForm({
+  id,
+  editor,
+  asked,
+  onClose,
+}: {
+  id: string
+  editor: Editor
+  asked?: readonly string[] | undefined
+  onClose: () => void
+}) {
+  const { design } = useEditorDesign(editor)
+  return <ExportForm id={id} editor={editor} design={design} asked={asked} onClose={onClose} />
 }

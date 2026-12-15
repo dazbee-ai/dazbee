@@ -445,21 +445,22 @@ export function editorOverlay({
    * below it. A selection wholly off the stage takes it wholly off the stage with it. Measured once
    * it is drawn.
    */
-  function placeSizeLabel(size: HTMLElement, span: Span) {
-    const width = size.offsetWidth
+  function placeSizeLabel(size: HTMLElement, span: Span, width: number, height: number): Rect {
     const room = view.viewport().width
     const clear = clearOfChrome()
     const centred = (span.left + span.right) / 2 - width / 2
     const low = clear.x
     const high = clear.x + clear.width - width
-    if (span.right <= 0) size.style.left = px(Math.min(centred, -width))
-    else if (span.left >= room) size.style.left = px(Math.max(centred, room))
-    else size.style.left = px(Math.max(low, Math.min(centred, high)))
+    const left =
+      span.right <= 0
+        ? Math.min(centred, -width)
+        : span.left >= room
+          ? Math.max(centred, room)
+          : Math.max(low, Math.min(centred, high))
+    let top = Number.parseFloat(size.style.top)
     const labels = view.inView().flatMap((frame) => labelBox(frame, view.camera()) ?? [])
     const { floor, ceiling } = sizeLabelRoom()
-    const left = Number.parseFloat(size.style.left)
     for (let tries = 0; tries < labels.length; tries++) {
-      const top = Number.parseFloat(size.style.top)
       const under = labels.find(
         (box) =>
           left < box.x + box.width &&
@@ -467,16 +468,13 @@ export function editorOverlay({
           top < box.y + box.height &&
           box.y < top + SIZE_LABEL_HEIGHT,
       )
-      if (!under) return
+      if (!under) break
       const above = under.y - SIZE_LABEL_HEIGHT - LABEL_GAP
-      size.style.top = px(above >= ceiling ? above : Math.min(floor, under.y + under.height + LABEL_GAP))
+      top = above >= ceiling ? above : Math.min(floor, under.y + under.height + LABEL_GAP)
     }
-  }
-
-  /** Where an element placed on the overlay is, as its style and laid-out size give it. */
-  function placedBox(el: HTMLElement): Rect {
-    const { left, top } = el.style
-    return { x: Number.parseFloat(left), y: Number.parseFloat(top), width: el.offsetWidth, height: el.offsetHeight }
+    size.style.left = px(left)
+    size.style.top = px(top)
+    return { x: left, y: top, width, height }
   }
 
   function drawOverlay() {
@@ -582,11 +580,19 @@ export function editorOverlay({
     parts.push(...textParts(typing.shown(), placeBox), ...others.cursors)
     parts.push(...loupeParts(colourPick.shown(), view.camera().zoom, clearOfChrome()))
     overlay.replaceChildren(...parts)
-    if (selected?.size) placeSizeLabel(selected.size.el, selected.size.span)
-    const sizeBox = selected?.size ? [placedBox(selected.size.el)] : []
-    measured.place(sizeBox)
+    // Batch all layout reads before any style writes to prevent forced reflow chains.
+    const sizeDims = selected?.size
+      ? { width: selected.size.el.offsetWidth, height: selected.size.el.offsetHeight }
+      : null
+    const measuredSizes = measured.pills.length > 0 ? measured.measure() : undefined
     const at = pointer.pointerAt()
-    if (at) selected?.radius.place(at, sizeBox, clearOfChrome())
+    const radiusSize = at && selected?.radius.pills.length ? selected.radius.measure() : null
+    const sizeBox =
+      selected?.size && sizeDims
+        ? [placeSizeLabel(selected.size.el, selected.size.span, sizeDims.width, sizeDims.height)]
+        : []
+    measured.place(sizeBox, measuredSizes)
+    if (at) selected?.radius.place(at, sizeBox, clearOfChrome(), radiusSize)
   }
 
   return { draw: drawOverlay, selectionRect, labelRect }

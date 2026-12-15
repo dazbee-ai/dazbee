@@ -465,18 +465,33 @@ function flatten(contour: number[], control: number[], weight: number, half: num
   const wang = Math.sqrt((((degree * (degree - 1)) / 8) * bend * Math.max(1, weight)) / FLATNESS)
   const joins = turn * Math.sqrt(half / (8 * FLATNESS))
   const steps = Math.min(4096, Math.max(1, Math.ceil(Math.max(wang, joins))))
-  for (let k = 1; k <= steps; k++) contour.push(...pointOn(control, weight, k / steps))
-}
-
-/** The point at `t` along a quad, a conic of weight `weight` or a cubic, given by its control points. */
-function pointOn(control: number[], weight: number, t: number): [number, number] {
-  const c = (i: number) => control[i] ?? 0
-  const u = 1 - t
+  const c0 = control[0] ?? 0
+  const c1 = control[1] ?? 0
+  const c2 = control[2] ?? 0
+  const c3 = control[3] ?? 0
+  const c4 = control[4] ?? 0
+  const c5 = control[5] ?? 0
   if (control.length === 8) {
-    const [a, b, d, e] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
-    return [a * c(0) + b * c(2) + d * c(4) + e * c(6), a * c(1) + b * c(3) + d * c(5) + e * c(7)]
+    const c6 = control[6] ?? 0
+    const c7 = control[7] ?? 0
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps
+      const u = 1 - t
+      const a = u * u * u
+      const b = 3 * u * u * t
+      const d = 3 * u * t * t
+      const e = t * t * t
+      contour.push(a * c0 + b * c2 + d * c4 + e * c6, a * c1 + b * c3 + d * c5 + e * c7)
+    }
+    return
   }
-  const [a, b, d] = [u * u, 2 * weight * u * t, t * t]
-  const total = a + b + d
-  return [(a * c(0) + b * c(2) + d * c(4)) / total, (a * c(1) + b * c(3) + d * c(5)) / total]
+  for (let k = 1; k <= steps; k++) {
+    const t = k / steps
+    const u = 1 - t
+    const a = u * u
+    const b = 2 * weight * u * t
+    const d = t * t
+    const total = a + b + d
+    contour.push((a * c0 + b * c2 + d * c4) / total, (a * c1 + b * c3 + d * c5) / total)
+  }
 }

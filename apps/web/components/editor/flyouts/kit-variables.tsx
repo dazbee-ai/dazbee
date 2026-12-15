@@ -36,7 +36,7 @@ export function KitVariables({
   const locale = useLocale()
   const kit = useBrandKit(workspaceId, brandId)
   const trouble = useKitTrouble(brandId)
-  const brandOpen = useEditState().flyout === 'brand'
+  const brandOpen = useEditState((s) => s.flyout === 'brand')
   /** The kit whose values the editor has: the first is the one it opened with. */
   const given = useRef<BrandKit | null>(kit)
   /** The refusal already told, so each is told once. */

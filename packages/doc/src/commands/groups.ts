@@ -258,7 +258,9 @@ export function planHug(design: Design, plan: BoxPlan, ids: Iterable<string>, le
   for (const id of ids) {
     for (const up of ancestorsOf(design, id)) if (fitsItsLayers(design.nodes[up]) && !leave.has(up)) groups.add(up)
   }
-  for (const id of [...groups].sort((a, b) => depthOf(design, b) - depthOf(design, a))) {
+  const depths = new Map<string, number>()
+  for (const id of groups) depths.set(id, depthOf(design, id))
+  for (const id of [...groups].sort((a, b) => (depths.get(b) as number) - (depths.get(a) as number))) {
     const fit = fitOf(design, id, (kid) => plan.get(kid))
     if (!fit) continue
     const group = plan.get(id)

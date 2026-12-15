@@ -54,6 +54,12 @@ function riseAbove(stage: DOMRect, rest: DOMRect, boxes: DOMRect[]) {
   return bottom
 }
 
+function sameRect(a: Rect | null, b: Rect | null): boolean {
+  return (
+    a === b || (a !== null && b !== null && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height)
+  )
+}
+
 /**
  * The selection's box on screen, `rect` in the stage's pixels, with its handles, which reach half
  * their size past it.
@@ -78,7 +84,7 @@ function withHandles(stage: DOMRect, rect: Rect) {
  */
 export function ToastSlot({ editor, children }: { editor: Editor | null; children: ReactNode }) {
   // A sheet opening, growing or closing renders the slot again, which places it.
-  useSheetTop()
+  const sheet = useSheetTop()
   const shown = Boolean(children)
   const slot = useRef<HTMLDivElement>(null)
   // Places the slot: on the element itself, so it is in place before the frame is drawn, never a
@@ -96,14 +102,14 @@ export function ToastSlot({ editor, children }: { editor: Editor | null; childre
     // the open sheet, all in the window's pixels. They change only as the page lays out again.
     let measured: { room: DOMRect; rest: DOMRect; controls: DOMRect[]; sheet: DOMRect | null } | null = null
     // The selection's box and the slot's distance from the stage's bottom, as it was last placed.
-    let selected = ''
+    let selected: Rect | null = null
     let bottom = ''
     // Places the slot from what was measured and the selection now, writing only a new distance.
     const settle = () => {
       if (!measured) return
       const { room, rest, controls, sheet } = measured
       const rect = editor?.selectionRect() ?? null
-      selected = JSON.stringify(rect)
+      selected = rect
       const at = `${toastBottom(room, rest, controls, [sheet, rect && withHandles(room, rect)])}px`
       if (at === bottom) return
       bottom = at
@@ -129,7 +135,7 @@ export function ToastSlot({ editor, children }: { editor: Editor | null; childre
     }
     // Placed again as a frame is drawn with the selection elsewhere: it moved, or the view did.
     const stopDraws = editor?.onDraw(() => {
-      if (JSON.stringify(editor.selectionRect()) !== selected) settle()
+      if (!sameRect(editor.selectionRect(), selected)) settle()
     })
     return () => {
       stopDraws?.()
@@ -137,9 +143,10 @@ export function ToastSlot({ editor, children }: { editor: Editor | null; childre
       place.current = null
     }
   }, [shown, editor])
-  // Placed after every render while a toast shows: a new toast, a flyout opening, or a control
-  // shown or hidden.
-  useLayoutEffect(() => place.current?.())
+  // Placed whenever a toast shows, changes, or the bottom sheet moves.
+  useLayoutEffect(() => {
+    if (shown) place.current?.()
+  }, [shown, children, sheet])
   return (
     <div
       data-toasts

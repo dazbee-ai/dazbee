@@ -219,7 +219,7 @@ function FrameRow({
 }) {
   return (
     <label
-      className={cn(ROW, inSection && 'ps-6')}
+      className={cn(ROW, '[content-visibility:auto] [contain-intrinsic-size:auto_36px]', inSection && 'ps-6')}
       title={number === null ? frame.name : `${frame.name} ${number}`}
       {...lights}
     >

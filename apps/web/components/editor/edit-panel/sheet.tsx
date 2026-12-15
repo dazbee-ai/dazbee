@@ -43,7 +43,7 @@ export function useSelectionSheet(
   body: RefObject<HTMLElement | null>,
   top: number,
 ) {
-  const { sheetHeight } = useEditState()
+  const sheetHeight = useEditState((s) => s.sheetHeight)
   const on = useEditSheet()
   const full = on && sheetHeight === 'full'
   const publish = useSheet(on)

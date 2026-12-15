@@ -109,11 +109,13 @@ export function evalSpring(mass: number, stiffness: number, damping: number, t: 
   const tau = t * dur
   const raw = rawSpringDisplacement(omega0, zeta, tau)
   // Smoothly remove any tiny residual tail in the final 4% so the spring lands cleanly on 1.0.
-  const endResidual = 1 - rawSpringDisplacement(omega0, zeta, dur)
-  if (t > 0.96 && Math.abs(endResidual) > 1e-5) {
-    const blend = (t - 0.96) / 0.04
-    const smooth = blend * blend * (3 - 2 * blend)
-    return raw + endResidual * smooth
+  if (t > 0.96) {
+    const endResidual = 1 - rawSpringDisplacement(omega0, zeta, dur)
+    if (Math.abs(endResidual) > 1e-5) {
+      const blend = (t - 0.96) / 0.04
+      const smooth = blend * blend * (3 - 2 * blend)
+      return raw + endResidual * smooth
+    }
   }
   return raw
 }

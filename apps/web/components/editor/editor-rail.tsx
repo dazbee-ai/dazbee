@@ -21,6 +21,7 @@ const PANELS: { id: Flyout; shortcut?: 'assets' }[] = [
   { id: 'layers' },
   { id: 'assets', shortcut: 'assets' },
   { id: 'brand' },
+  { id: 'variants' },
   { id: 'pages' },
   { id: 'versions' },
 ]

@@ -75,6 +75,10 @@ export function previews(): Previews {
         return record !== undefined && recordIssue(part, id, record) !== undefined
       }),
     )
+    if (refused.size === 0) {
+      for (const change of over) tried.apply(change, 'lenient')
+      return tried
+    }
     const out = under.overlay()
     for (const change of ordered) if (!refused.has(changedRecord(change))) out.apply(change, 'lenient')
     for (const change of over) out.apply(change, 'lenient')

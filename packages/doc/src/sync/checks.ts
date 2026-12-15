@@ -63,6 +63,9 @@ const kept = new WeakSet<Rec>()
 /** The UTF-8 size of each record's JSON. */
 const sizes = new WeakMap<Rec, number>()
 
+/** The smallest per-part record cap: a change set with at most this many changes can't exceed any part cap. */
+const MIN_PART_CAP = Math.min(...Object.values(CHANGE_SET_CAPS))
+
 /**
  * Why a change set holds more than one may, if it does: more changes than a change set may hold, or
  * more records of a part than a design may hold. Run before the change set is applied.
@@ -71,6 +74,7 @@ export function capIssue(changes: readonly Change[]): Issue | undefined {
   if (changes.length > SYNC_LIMITS.changeSetChanges) {
     return { reason: 'tooManyChanges', words: `${changes.length} changes, past ${SYNC_LIMITS.changeSetChanges}` }
   }
+  if (changes.length <= MIN_PART_CAP) return undefined
   const named = Object.fromEntries(HELD_PARTS.map((part) => [part, new Set<string>()])) as Record<HeldPart, Set<string>>
   for (const change of changes) {
     const { part, id } = change.op === 'set' ? change.value : change
@@ -265,8 +269,8 @@ export function stateLookup(state: ReadState): StructureLookup {
  * schema allows; the walk keeps its own stack and never follows a dropped key, so a value nested
  * however deep under one is refused without being walked.
  */
-export function droppedIssue(sent: unknown, parsed: unknown): string | undefined {
-  const stack: { sent: unknown; parsed: unknown; path: string }[] = [{ sent, parsed, path: '' }]
+export function droppedIssue(sent: unknown, parsed: unknown, root = ''): string | undefined {
+  const stack: { sent: unknown; parsed: unknown; path: string }[] = [{ sent, parsed, path: root }]
   for (let at = stack.pop(); at; at = stack.pop()) {
     if (typeof at.sent !== 'object' || at.sent === null) continue
     const into = at.parsed as Record<string, unknown>

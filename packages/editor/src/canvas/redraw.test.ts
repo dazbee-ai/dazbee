@@ -4,6 +4,7 @@ import type { SkPicture } from '@dazbee/canvaskit'
 import type { Session } from '@dazbee/doc'
 import { makeResources, type Resources } from '@dazbee/renderer'
 import { loadCanvasKit } from '@dazbee/renderer/node'
+import { parseDesign } from '@dazbee/schema'
 
 import type { DrawInfo, NoticeDetail } from '../core-interface.ts'
 import type { Gesture } from '../gestures/pointer.ts'
@@ -172,8 +173,44 @@ describe('editorRedraw', () => {
         alpha: () => undefined,
         onArrive: () => () => true,
       } as unknown as EditorResources
-      const scenes = frameScenes({ ck, resources, drawn: () => design, changes: () => 0 })
-      const gesture = { kind: 'move', frame: SQUARE, roots: [] } as unknown as Gesture
+      const parsed = parseDesign({
+        ...design,
+        nodes: {
+          out: {
+            type: 'graphic',
+            parentId: 'one-sq',
+            link: 'out',
+            index: 'a0',
+            name: 'Out',
+            props: {
+              x: -40,
+              y: 10,
+              width: 100,
+              height: 100,
+              shape: { kind: 'rect' },
+              fills: [{ type: 'solid', color: '#FF0000FF' }],
+            },
+          },
+          inside: {
+            type: 'graphic',
+            parentId: 'one-sq',
+            link: 'inside',
+            index: 'a1',
+            name: 'Inside',
+            props: {
+              x: 40,
+              y: 40,
+              width: 100,
+              height: 100,
+              shape: { kind: 'rect' },
+              fills: [{ type: 'solid', color: '#00FF00FF' }],
+            },
+          },
+        },
+      })
+      if (!parsed.success) throw new Error(parsed.errors.join('\n'))
+      const scenes = frameScenes({ ck, resources, drawn: () => parsed.design, changes: () => 0 })
+      const gesture = { kind: 'move', frame: SQUARE, roots: ['out'] } as unknown as Gesture
       const { pass } = harness({ gesture, drawing: { scenes, resources: { screen: () => screen, show: () => {} } } })
       const surface = ck.MakeSurface(16, 16)
       if (!surface) throw new Error('no surface')
@@ -187,6 +224,8 @@ describe('editorRedraw', () => {
       })
       expect(drawn).toBe(2)
       expect(info).toMatchObject({ recorded: 1 })
+      // Layers strictly inside the frame need no ghost picture.
+      expect(scenes.ghost(SQUARE, ['inside'], screen)).toBeNull()
       surface.delete()
       scenes.destroy()
     })

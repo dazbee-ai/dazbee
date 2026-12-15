@@ -225,9 +225,17 @@ export function constraintPatch(now: Props, change: Partial<Constraints>): Patch
 
 /** The one value every layer has, or 'mixed'. */
 export function shared<T>(values: T[]): T | 'mixed' {
-  const [first] = values
-  const same = values.every((v) => JSON.stringify(v) === JSON.stringify(first))
-  return same ? (first as T) : 'mixed'
+  if (values.length <= 1) return values[0] as T
+  const first = values[0]
+  let firstJson: string | undefined
+  for (let i = 1; i < values.length; i++) {
+    const value = values[i]
+    if (value === first || Object.is(value, first)) continue
+    if (typeof first !== 'object' || first === null || typeof value !== 'object' || value === null) return 'mixed'
+    firstJson ??= JSON.stringify(first)
+    if (JSON.stringify(value) !== firstJson) return 'mixed'
+  }
+  return first as T
 }
 
 /**

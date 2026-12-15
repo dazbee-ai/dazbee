@@ -30,17 +30,48 @@ function readSnapshot(editor: Editor): PlaybackSnapshot {
   }
 }
 
+function sameSnapshot(a: PlaybackSnapshot, b: PlaybackSnapshot): boolean {
+  return (
+    a.timelineOpen === b.timelineOpen &&
+    a.mode === b.mode &&
+    a.activeFrameId === b.activeFrameId &&
+    a.selectedClipId === b.selectedClipId &&
+    a.playScope === b.playScope &&
+    a.speed === b.speed &&
+    a.isPlaying === b.isPlaying &&
+    a.isLive === b.isLive
+  )
+}
+
 /**
- * Subscribes to structural playback changes (open/closed, playing/paused/edit, active frame, selected clip).
+ * Subscribes to structural playback changes (open/closed, playing/paused/edit, active frame, selected clip),
+ * optionally narrowed by `selector` so callers skip re-renders on unrelated playback state changes.
  * Deliberately excludes `time` so 60fps playback never triggers React re-renders.
  */
-export function usePlayback(editor: Editor): PlaybackSnapshot {
-  const [snap, setSnap] = useState<PlaybackSnapshot>(() => readSnapshot(editor))
+export function usePlayback(editor: Editor): PlaybackSnapshot
+export function usePlayback<T>(editor: Editor, selector: (snap: PlaybackSnapshot) => T): T
+export function usePlayback<T = PlaybackSnapshot>(editor: Editor, selector?: (snap: PlaybackSnapshot) => T): T {
+  const selectorRef = useRef(selector)
+  selectorRef.current = selector
+  const [value, setValue] = useState<T>(() => {
+    const snap = readSnapshot(editor)
+    return selector ? selector(snap) : (snap as unknown as T)
+  })
   useEffect(() => {
-    setSnap(readSnapshot(editor))
-    return editor.playback.onChange(() => setSnap(readSnapshot(editor)))
+    const sync = () => {
+      const snap = readSnapshot(editor)
+      const select = selectorRef.current
+      if (select) {
+        const next = select(snap)
+        setValue((prev) => (Object.is(prev, next) ? prev : next))
+      } else {
+        setValue((prev) => (sameSnapshot(prev as unknown as PlaybackSnapshot, snap) ? prev : (snap as unknown as T)))
+      }
+    }
+    sync()
+    return editor.playback.onChange(sync)
   }, [editor])
-  return snap
+  return value
 }
 
 /**

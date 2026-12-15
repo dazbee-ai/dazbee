@@ -504,17 +504,14 @@ export function editorAutoLayoutDrag({
     { drawn = landing.drawn, links }: { drawn?: Landing['drawn']; links?: Record<string, string> | undefined } = {},
   ) {
     const { parentId, before, holders } = landing
-    for (const id of ids)
-      runQuietly(() =>
-        session.run('node.move', {
-          id,
-          parentId,
-          ...(before ? { before } : {}),
-          ...(drawn ? { drawn } : {}),
-          ...(holders ? { holders } : {}),
-          ...(links ? { links } : {}),
-        }),
-      )
+    const opts = {
+      parentId,
+      ...(before ? { before } : {}),
+      ...(drawn ? { drawn } : {}),
+      ...(holders ? { holders } : {}),
+      ...(links ? { links } : {}),
+    }
+    for (const id of ids) runQuietly(() => session.run('node.move', { id, ...opts }))
     const groups = landing.left.filter((id) => session.design().nodes[id])
     if (groups.length > 0) hug(groups)
   }

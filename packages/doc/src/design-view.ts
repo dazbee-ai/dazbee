@@ -1,8 +1,29 @@
-import { canHold, deepFreeze, type Design, type Layer, parseLayer } from '@dazbee/schema'
+import {
+  canHold,
+  type Connector,
+  deepFreeze,
+  type Design,
+  type Frame,
+  type Layer,
+  type Page,
+  parseLayer,
+  registerFrameIndex,
+  registerNodeChildrenIndex,
+  type Section,
+} from '@dazbee/schema'
 
 import { buildChildIndex, registerChildIndex, siblingOrder } from './children.ts'
 import { registerLinkIndex } from './links.ts'
-import { idIssue, type LeftOut, repair } from './repair.ts'
+import {
+  idIssue,
+  type LeftOut,
+  parseConnectorRecord,
+  parseFrameRecord,
+  parseMetaRecord,
+  parsePageRecord,
+  parseSectionRecord,
+  repair,
+} from './repair.ts'
 import { sameValue } from './same-value.ts'
 import { type DesignStore, readDesign } from './store.ts'
 
@@ -14,8 +35,21 @@ export interface Unread {
 
 type Head = Omit<Design, 'nodes'>
 
+interface PreparedHead {
+  nextHead: Head
+  storedFrames: Record<string, unknown>
+  headChanged: boolean
+}
+
+interface RecordState {
+  dirty: boolean
+}
+
 /** What a read that left nothing out and repaired nothing reports: one object, so two such reads report the same one. */
 const NOTHING_UNREAD: Unread = Object.freeze({ leftOut: Object.freeze([]), repairs: Object.freeze([]) })
+
+/** Shared empty child-id list so leaf lookups allocate nothing. */
+const NO_IDS: readonly string[] = Object.freeze([])
 
 /**
  * A tab's validated design, kept up to date as the document changes (#23, #29). An edit that
@@ -57,8 +91,12 @@ export function designView(store: DesignStore) {
   let layersRepaired = false
   /** Whether the whole design must be read again. */
   let whole = true
+  /** Whether a head record changed since the last read. */
+  let headDirty = false
   /** The layers changed since the last read. */
   const dirtyNodes = new Set<string>()
+  /** Shared dirty bit checked by the `nodes` proxy before calling `refresh()`. */
+  const nodesState: RecordState = { dirty: true }
   /** How many changes the store has told since the view opened, counted as each ends. */
   let changes = 0
   /**
@@ -67,10 +105,7 @@ export function designView(store: DesignStore) {
    */
   let revisions = 0
 
-  const nodes = readOnlyRecord(() => {
-    refresh()
-    return layers
-  })
+  const nodes = readOnlyRecord(layers, nodesState, refresh)
   const design = Object.freeze({
     get meta() {
       return current().meta
@@ -91,7 +126,7 @@ export function designView(store: DesignStore) {
   }) as unknown as Design
 
   function current() {
-    refresh()
+    if (nodesState.dirty) refresh()
     if (!head) throw new Error('the design view was read inside a transaction before its first read')
     return head
   }
@@ -99,7 +134,7 @@ export function designView(store: DesignStore) {
   function read(): Design {
     // Inside a transaction the changes so far haven't been reported yet: read them directly.
     if (store.inTransaction()) return readDesign(store)
-    refresh()
+    if (nodesState.dirty) refresh()
     return design
   }
 
@@ -108,13 +143,13 @@ export function designView(store: DesignStore) {
    * It is the same object until a whole read finds something to leave out or repair again.
    */
   function unread(): Unread {
-    refresh()
+    if (nodesState.dirty) refresh()
     return unreadNow
   }
 
   /** How many reads gave a design that differs from the one before, the view brought up to date first. */
   function revision(): number {
-    refresh()
+    if (nodesState.dirty) refresh()
     return revisions
   }
 
@@ -178,6 +213,85 @@ export function designView(store: DesignStore) {
   }
 
   /**
+   * Validates a head-only change without touching layers: returns null whenever repair must run
+   * instead (first read, prior layer repairs/left-outs, deleted page/frame, invalid head record, or
+   * any new head id colliding with an existing or dirty layer).
+   */
+  function prepareHeadChanges(): PreparedHead | null {
+    if (!head || layersRepaired || unreadLayers.size > 0) return null
+    const stored = store.head()
+    const meta = parseMetaRecord(stored.meta)
+    if (!meta.success) return null
+    const pages: Record<string, Page> = {}
+    let pageCount = 0
+    for (const [id, value] of Object.entries(stored.pages)) {
+      if (idIssue(id) !== undefined || rawNodes.has(id) || dirtyNodes.has(id)) return null
+      const parsed = parsePageRecord(value)
+      if (!parsed.success) return null
+      pages[id] = parsed.data
+      pageCount++
+    }
+    if (pageCount === 0) return null
+    for (const id of Object.keys(head.pages)) if (!Object.hasOwn(pages, id)) return null
+
+    const frames: Record<string, Frame> = {}
+    for (const [id, value] of Object.entries(stored.frames)) {
+      if (idIssue(id) !== undefined || rawNodes.has(id) || dirtyNodes.has(id)) return null
+      const parsed = parseFrameRecord(value)
+      if (!parsed.success || !Object.hasOwn(pages, parsed.data.pageId)) return null
+      frames[id] = parsed.data
+    }
+    for (const id of Object.keys(head.frames)) if (!Object.hasOwn(frames, id)) return null
+
+    const sections: Record<string, Section> = {}
+    for (const [id, value] of Object.entries(stored.sections ?? {})) {
+      if (
+        idIssue(id) !== undefined ||
+        Object.hasOwn(pages, id) ||
+        Object.hasOwn(frames, id) ||
+        rawNodes.has(id) ||
+        dirtyNodes.has(id) ||
+        (stored.connectors !== undefined && Object.hasOwn(stored.connectors, id))
+      )
+        return null
+      const parsed = parseSectionRecord(value)
+      if (!parsed.success || !Object.hasOwn(pages, parsed.data.pageId)) return null
+      sections[id] = parsed.data
+    }
+
+    const connectors: Record<string, Connector> = {}
+    for (const [id, value] of Object.entries(stored.connectors ?? {})) {
+      if (
+        idIssue(id) !== undefined ||
+        Object.hasOwn(pages, id) ||
+        Object.hasOwn(frames, id) ||
+        Object.hasOwn(sections, id) ||
+        rawNodes.has(id) ||
+        dirtyNodes.has(id)
+      )
+        return null
+      const parsed = parseConnectorRecord(value)
+      if (!parsed.success || !Object.hasOwn(pages, parsed.data.pageId)) return null
+      connectors[id] = parsed.data
+    }
+
+    const nextHead: Head = {
+      meta: kept(head.meta, meta.data),
+      pages: keptEach(head.pages, pages),
+      frames: keptEach(head.frames, frames),
+      sections: keptEach(head.sections, sections),
+      connectors: keptEach(head.connectors, connectors),
+    }
+    const headChanged =
+      head.meta !== nextHead.meta ||
+      head.pages !== nextHead.pages ||
+      head.frames !== nextHead.frames ||
+      head.sections !== nextHead.sections ||
+      head.connectors !== nextHead.connectors
+    return { nextHead, storedFrames: stored.frames, headChanged }
+  }
+
+  /**
    * Takes in an edit by checking only the layers it touched. Returns false, having changed
    * nothing, when repair has to decide instead: something is invalid, a layer came under a key
    * that is no id or is a frame's, a layer left out changed, a
@@ -185,9 +299,10 @@ export function designView(store: DesignStore) {
    * layer leaves children behind, a layer takes a link id its frame holds, or the last whole read
    * repaired a layer, which a later change can undo.
    */
-  function readChanges(): boolean {
+  function readChanges(prepared?: PreparedHead): boolean {
     if (!head) return false
-    const frames = head.frames
+    const frames = prepared ? prepared.nextHead.frames : head.frames
+    const activeFrameKeys = prepared ? prepared.storedFrames : frameKeys
     const staged = new Map<string, Layer>()
     const removed = new Set<string>()
     let structural = false
@@ -201,7 +316,7 @@ export function designView(store: DesignStore) {
         continue
       }
       // A layer that came is read only under a key that is an id, and no frame's.
-      if (!was && (idIssue(id) !== undefined || Object.hasOwn(frameKeys, id))) return false
+      if (!was && (idIssue(id) !== undefined || Object.hasOwn(activeFrameKeys, id))) return false
       const parsed = parseLayer(raw)
       if (!parsed.success || (was && parsed.layer.type !== was.type)) return false
       staged.set(id, parsed.layer)
@@ -265,7 +380,12 @@ export function designView(store: DesignStore) {
       const was = layers.get(id)
       return !was || !sameValue(was, layer)
     }
-    if (removed.size > 0 || [...staged].some(differs)) revisions++
+    if (prepared?.headChanged || removed.size > 0 || [...staged].some(differs)) revisions++
+    if (prepared) {
+      head = prepared.nextHead
+      frameKeys = prepared.storedFrames
+      unreadNow = NOTHING_UNREAD
+    }
     for (const id of removed) {
       const layer = layers.get(id) as Layer
       drop(layer.parentId, id)
@@ -325,10 +445,26 @@ export function designView(store: DesignStore) {
   /** Brings the validated design up to date with the document. Not inside a transaction: the changes so far aren't reported yet. */
   function refresh() {
     if (store.inTransaction()) return
-    if (!whole && dirtyNodes.size === 0) return
-    if (whole || !readChanges()) readWhole()
+    if (!nodesState.dirty) return
+    if (whole) readWhole()
+    else if (headDirty) {
+      const prepared = prepareHeadChanges()
+      if (!prepared) readWhole()
+      else if (dirtyNodes.size === 0) {
+        head = prepared.nextHead
+        frameKeys = prepared.storedFrames
+        unreadNow = NOTHING_UNREAD
+        if (prepared.headChanged) revisions++
+      } else if (!readChanges(prepared)) {
+        readWhole()
+      }
+    } else if (dirtyNodes.size > 0 && !readChanges()) {
+      readWhole()
+    }
     whole = false
+    headDirty = false
     dirtyNodes.clear()
+    nodesState.dirty = false
   }
 
   // The document as it is when the view opens.
@@ -338,15 +474,22 @@ export function designView(store: DesignStore) {
   // the new design.
   const stopListening = store.onChange(({ head: headChanged, layers: touched }) => {
     changes++
-    if (headChanged) whole = true
+    if (headChanged) headDirty = true
     for (const id of touched) dirtyNodes.add(id)
+    nodesState.dirty = true
   }, true)
-  registerChildIndex(nodes, (parentId) => {
-    refresh()
-    return children.get(parentId) ?? []
+  const childIds = (parentId: string) => {
+    if (nodesState.dirty) refresh()
+    return children.get(parentId) ?? NO_IDS
+  }
+  registerChildIndex(nodes, childIds)
+  registerNodeChildrenIndex(nodes, childIds)
+  registerFrameIndex(nodes, (id) => {
+    if (nodesState.dirty) refresh()
+    return frameOfLayer.get(id)
   })
   registerLinkIndex(nodes, (frameId) => {
-    refresh()
+    if (nodesState.dirty) refresh()
     return linkHolder.get(frameId)
   })
 
@@ -365,23 +508,33 @@ export function designView(store: DesignStore) {
 
 /**
  * A plain-looking record over a map that can't be changed through: setting, defining or deleting
- * a key fails, which throws in strict mode code. Keys and values always come from `entries()`.
+ * a key fails, which throws in strict mode code. Refreshes only when `state.dirty` is set.
  */
-function readOnlyRecord<V>(entries: () => ReadonlyMap<string, V>): Record<string, V> {
+function readOnlyRecord<V>(map: ReadonlyMap<string, V>, state: RecordState, sync: () => void): Record<string, V> {
   return new Proxy({} as Record<string, V>, {
     get: (target, key) => {
       if (typeof key === 'string') {
-        const map = entries()
-        if (map.has(key)) return map.get(key)
+        if (state.dirty) sync()
+        const value = map.get(key)
+        if (value !== undefined) return value
       }
       return Reflect.get(target, key) as unknown
     },
-    has: (_, key) => typeof key === 'string' && entries().has(key),
-    ownKeys: () => [...entries().keys()],
+    has: (_, key) => {
+      if (typeof key !== 'string') return false
+      if (state.dirty) sync()
+      return map.has(key)
+    },
+    ownKeys: () => {
+      if (state.dirty) sync()
+      return [...map.keys()]
+    },
     getOwnPropertyDescriptor: (_, key) => {
-      const map = entries()
-      if (typeof key !== 'string' || !map.has(key)) return undefined
-      return { value: map.get(key), writable: false, enumerable: true, configurable: true }
+      if (typeof key !== 'string') return undefined
+      if (state.dirty) sync()
+      const value = map.get(key)
+      if (value === undefined) return undefined
+      return { value, writable: false, enumerable: true, configurable: true }
     },
     set: () => false,
     defineProperty: () => false,

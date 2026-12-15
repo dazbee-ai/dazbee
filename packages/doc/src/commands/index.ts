@@ -46,6 +46,18 @@ import {
   frameSetTimeline,
   frameUpsertAudioClip,
 } from './timeline.ts'
+import {
+  frameBind,
+  variantsAttachFeed,
+  variantsDetachFeed,
+  variantsPromoteOverride,
+  variantsRemoveLocalRow,
+  variantsRemoveLocalVariable,
+  variantsResetOverride,
+  variantsSetOverride,
+  variantsUpsertLocalRow,
+  variantsUpsertLocalVariable,
+} from './variants.ts'
 
 export const COMMANDS = {
   'node.create': nodeCreate,
@@ -112,5 +124,15 @@ export const COMMANDS = {
   'frame.applyChoreography': frameApplyChoreography,
   'frame.upsertAudioClip': frameUpsertAudioClip,
   'frame.deleteAudioClip': frameDeleteAudioClip,
+  'frame.bind': frameBind,
+  'variants.attachFeed': variantsAttachFeed,
+  'variants.detachFeed': variantsDetachFeed,
+  'variants.setOverride': variantsSetOverride,
+  'variants.resetOverride': variantsResetOverride,
+  'variants.promoteOverride': variantsPromoteOverride,
+  'variants.upsertLocalVariable': variantsUpsertLocalVariable,
+  'variants.removeLocalVariable': variantsRemoveLocalVariable,
+  'variants.upsertLocalRow': variantsUpsertLocalRow,
+  'variants.removeLocalRow': variantsRemoveLocalRow,
 } as const
 export type CommandName = keyof typeof COMMANDS

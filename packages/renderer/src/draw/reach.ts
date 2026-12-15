@@ -11,6 +11,13 @@ import { placedBounds } from '../text/placed.ts'
 import { booleanPath, shapePath } from './paths.ts'
 import { strokeReach } from './strokes.ts'
 
+interface ReachEntry {
+  fonts: Resources['fonts'] | null
+  fallbacks: Resources['fallbackFamilies'] | null
+  unturned: Rect
+  turned: Rect
+}
+
 /** Blur radii in the schema are twice the Gaussian sigma, as in CSS box-shadow and design tools. */
 export const sigma = (radius: number) => radius / 2
 
@@ -30,14 +37,19 @@ export const outset = (box: Rect, by: number): Rect => ({
 /** A Gaussian blur's visible reach, in sigmas. */
 const BLUR_REACH = 3
 
+/** Cached reach boxes per immutable SceneLayer (text subtrees key on fonts + fallbackFamilies). */
+const reachCache = new WeakMap<SceneLayer, ReachEntry>()
+/** Whether computing a layer's drawn bounds depends on any text layer. */
+const textInBoundsCache = new WeakMap<SceneLayer, boolean>()
+
 /** Everything a layer draws, shadows and blur included, in its parent's coordinates. */
 export function layerReach(ck: CanvasKit, layer: SceneLayer, resources: Resources): Rect {
-  return rotated(unturnedReach(ck, layer, resources), layer.props, layer.props.rotation)
+  return cachedReach(ck, layer, resources).turned
 }
 
 /** Everything a layer draws, shadows and blur included, in its own unturned coordinates. */
 export function unturnedReach(ck: CanvasKit, layer: SceneLayer, resources: Resources): Rect {
-  return withEffects(drawnBounds(ck, layer, resources), layer)
+  return cachedReach(ck, layer, resources).unturned
 }
 
 /**
@@ -54,29 +66,59 @@ export function spreadReach(layer: SceneLayer, spread: number): number {
   return spread * Math.max(SPREAD_MITER_LIMIT, ...mitres)
 }
 
+function cachedReach(ck: CanvasKit, layer: SceneLayer, resources: Resources): ReachEntry {
+  const hit = reachCache.get(layer)
+  if (hit && (hit.fonts === null || (hit.fonts === resources.fonts && hit.fallbacks === resources.fallbackFamilies)))
+    return hit
+  const unturned = withEffects(drawnBounds(ck, layer, resources), layer)
+  const turned = rotated(unturned, layer.props, layer.props.rotation)
+  const usesText = hasTextInBounds(layer)
+  const entry: ReachEntry = {
+    fonts: usesText ? resources.fonts : null,
+    fallbacks: usesText ? resources.fallbackFamilies : null,
+    unturned,
+    turned,
+  }
+  reachCache.set(layer, entry)
+  return entry
+}
+
+function hasTextInBounds(layer: SceneLayer): boolean {
+  const cached = textInBoundsCache.get(layer)
+  if (cached !== undefined) return cached
+  let result = false
+  if (layer.type === 'text') result = true
+  else if (layer.type === 'group' || (layer.type === 'box' && !layer.props.clip))
+    result = layer.children.some(hasTextInBounds)
+  textInBoundsCache.set(layer, result)
+  return result
+}
+
 /** The box after turning it about its own centre, as the axis-aligned box around the result. */
 function rotated(box: Rect, about: Rect, degrees: number): Rect {
   if (degrees === 0) return box
   const a = (degrees * Math.PI) / 180
+  const cos = Math.cos(a)
+  const sin = Math.sin(a)
   const cx = about.x + about.width / 2
   const cy = about.y + about.height / 2
-  const corners = [
-    [box.x, box.y],
-    [box.x + box.width, box.y],
-    [box.x, box.y + box.height],
-    [box.x + box.width, box.y + box.height],
-  ].map(([px = 0, py = 0]) => [
-    cx + (px - cx) * Math.cos(a) - (py - cy) * Math.sin(a),
-    cy + (px - cx) * Math.sin(a) + (py - cy) * Math.cos(a),
-  ])
-  const xs = corners.map(([x = 0]) => x)
-  const ys = corners.map(([, y = 0]) => y)
-  return {
-    x: Math.min(...xs),
-    y: Math.min(...ys),
-    width: Math.max(...xs) - Math.min(...xs),
-    height: Math.max(...ys) - Math.min(...ys),
-  }
+  const x0 = box.x - cx
+  const y0 = box.y - cy
+  const x1 = box.x + box.width - cx
+  const y1 = box.y + box.height - cy
+  const rx0 = x0 * cos - y0 * sin
+  const ry0 = x0 * sin + y0 * cos
+  const rx1 = x1 * cos - y0 * sin
+  const ry1 = x1 * sin + y0 * cos
+  const rx2 = x0 * cos - y1 * sin
+  const ry2 = x0 * sin + y1 * cos
+  const rx3 = x1 * cos - y1 * sin
+  const ry3 = x1 * sin + y1 * cos
+  const minX = Math.min(rx0, rx1, rx2, rx3)
+  const maxX = Math.max(rx0, rx1, rx2, rx3)
+  const minY = Math.min(ry0, ry1, ry2, ry3)
+  const maxY = Math.max(ry0, ry1, ry2, ry3)
+  return { x: cx + minX, y: cy + minY, width: maxX - minX, height: maxY - minY }
 }
 
 /** Grows a layer's drawn bounds by how far its shadows and blur reach. */

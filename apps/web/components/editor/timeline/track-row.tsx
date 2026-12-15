@@ -2,7 +2,7 @@
 
 // One layer's timeline row split into fixed left label (`TrackRowLabel`) and right-side scrollable
 // lane (`TrackRowLane`) with active-span trim/drag and expandable clip sub-lanes.
-import type { RefObject } from 'react'
+import { memo, type RefObject } from 'react'
 
 import { adjustMotionForTrim } from '@dazbee/doc'
 import type { Editor } from '@dazbee/editor'
@@ -25,17 +25,7 @@ import { TrackSubLaneBars, TrackSubLaneLabels } from './track-sub-lanes.tsx'
 import { useTrackDrag } from './use-track-drag.ts'
 import { VideoFilmstripOverlay, VideoMuteButton, visibleVideoFillOf } from './video-span.tsx'
 
-const MIN_SPAN = 0.1
-
-export function TrackRowLabel({
-  row,
-  frameId,
-  selected,
-  selectedClipId,
-  expanded,
-  onToggleExpand,
-  editor,
-}: {
+interface TrackRowLabelProps {
   row: Row
   frameId: string
   selected: boolean
@@ -43,7 +33,72 @@ export function TrackRowLabel({
   expanded: boolean
   onToggleExpand: (id: string) => void
   editor: Editor
-}) {
+}
+
+interface TrackRowLaneProps {
+  row: Row
+  design: Design
+  designVersion: number
+  allLayerIds: readonly string[]
+  frameId: string
+  duration: number
+  pxPerSec: number
+  selected: boolean
+  selectedClipId: string | null
+  expanded: boolean
+  onSnapGuide: (at: number | null) => void
+  onDragReach: (endSec: number | null, pinUntilNextVersion?: boolean) => void
+  onDragActive: (active: boolean) => void
+  scrollerRef: RefObject<HTMLDivElement | null>
+  editor: Editor
+}
+
+const MIN_SPAN = 0.1
+
+function sameLabelProps(a: TrackRowLabelProps, b: TrackRowLabelProps): boolean {
+  return (
+    a.frameId === b.frameId &&
+    a.selected === b.selected &&
+    a.expanded === b.expanded &&
+    (!a.expanded || a.selectedClipId === b.selectedClipId) &&
+    a.onToggleExpand === b.onToggleExpand &&
+    a.editor === b.editor &&
+    a.row.id === b.row.id &&
+    a.row.node === b.row.node &&
+    a.row.depth === b.row.depth
+  )
+}
+
+function sameLaneProps(a: TrackRowLaneProps, b: TrackRowLaneProps): boolean {
+  return (
+    a.design === b.design &&
+    a.designVersion === b.designVersion &&
+    a.allLayerIds === b.allLayerIds &&
+    a.frameId === b.frameId &&
+    a.duration === b.duration &&
+    a.pxPerSec === b.pxPerSec &&
+    a.selected === b.selected &&
+    a.expanded === b.expanded &&
+    (!a.expanded || a.selectedClipId === b.selectedClipId) &&
+    a.onSnapGuide === b.onSnapGuide &&
+    a.onDragReach === b.onDragReach &&
+    a.onDragActive === b.onDragActive &&
+    a.scrollerRef === b.scrollerRef &&
+    a.editor === b.editor &&
+    a.row.id === b.row.id &&
+    a.row.node === b.row.node
+  )
+}
+
+export const TrackRowLabel = memo(function TrackRowLabel({
+  row,
+  frameId,
+  selected,
+  selectedClipId,
+  expanded,
+  onToggleExpand,
+  editor,
+}: TrackRowLabelProps) {
   const t = useMessages().editor
   const a = t.animate
   const viewOnly = useViewOnly()
@@ -140,9 +195,9 @@ export function TrackRowLabel({
       )}
     </div>
   )
-}
+}, sameLabelProps)
 
-export function TrackRowLane({
+export const TrackRowLane = memo(function TrackRowLane({
   row,
   design,
   designVersion,
@@ -158,23 +213,7 @@ export function TrackRowLane({
   onDragActive,
   scrollerRef,
   editor,
-}: {
-  row: Row
-  design: Design
-  designVersion: number
-  allLayerIds: readonly string[]
-  frameId: string
-  duration: number
-  pxPerSec: number
-  selected: boolean
-  selectedClipId: string | null
-  expanded: boolean
-  onSnapGuide: (at: number | null) => void
-  onDragReach: (endSec: number | null, pinUntilNextVersion?: boolean) => void
-  onDragActive: (active: boolean) => void
-  scrollerRef: RefObject<HTMLDivElement | null>
-  editor: Editor
-}) {
+}: TrackRowLaneProps) {
   const a = useMessages().editor.animate
   const viewOnly = useViewOnly()
   const { id, node } = row
@@ -346,4 +385,4 @@ export function TrackRowLane({
       )}
     </div>
   )
-}
+}, sameLaneProps)

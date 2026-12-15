@@ -4,7 +4,7 @@
 import { z } from 'zod'
 
 import { MAX_SECTION_TITLE } from './board.ts'
-import { FractionalIndex, Id, inOrder, PageId } from './primitives.ts'
+import { byCodeUnits, FractionalIndex, Id, PageId } from './primitives.ts'
 
 export const SectionId = Id
 export type SectionId = z.infer<typeof SectionId>
@@ -66,7 +66,12 @@ export function sectionsOf<F extends FrameLike, S extends SectionLike>(
   for (const frame of Object.values(design.frames)) {
     if (frame.pageId === pageId && frame.sectionId !== undefined) named.add(frame.sectionId)
   }
-  return inOrder(design.sections).filter(([id, section]) => section.pageId === pageId && named.has(id))
+  if (named.size === 0) return []
+  const out: [string, S][] = []
+  for (const [id, section] of Object.entries(design.sections)) {
+    if (section.pageId === pageId && named.has(id)) out.push([id, section])
+  }
+  return out.sort(byOrder)
 }
 
 /** The frames in section `sectionId`: those of its page that name it, by order; none for a missing section. */
@@ -76,7 +81,11 @@ export function framesInSection<F extends FrameLike, S extends SectionLike>(
 ): [string, F][] {
   const section = own(design.sections, sectionId)
   if (!section) return []
-  return inOrder(design.frames).filter(([, frame]) => frame.sectionId === sectionId && frame.pageId === section.pageId)
+  const out: [string, F][] = []
+  for (const [id, frame] of Object.entries(design.frames)) {
+    if (frame.sectionId === sectionId && frame.pageId === section.pageId) out.push([id, frame])
+  }
+  return out.sort(byOrder)
 }
 
 /** The section frame `frameId` is in: undefined when it names none, or one that is missing or on another page. */
@@ -98,11 +107,21 @@ export function connectorsOf<F extends FrameLike, S extends SectionLike, C exten
   design: WithSections<F, S> & { readonly connectors: Readonly<Record<string, C>> },
   pageId: string,
 ): [string, C][] {
-  const ends = new Set(sectionsOf(design, pageId).map(([id]) => id))
-  for (const [id, frame] of Object.entries(design.frames)) if (frame.pageId === pageId) ends.add(id)
-  return inOrder(design.connectors).filter(
-    ([, connector]) => connector.pageId === pageId && ends.has(connector.from) && ends.has(connector.to),
-  )
+  const out: [string, C][] = []
+  const ends = new Set<string>()
+  const namedSections = new Set<string>()
+  for (const [id, frame] of Object.entries(design.frames)) {
+    if (frame.pageId !== pageId) continue
+    ends.add(id)
+    if (frame.sectionId !== undefined) namedSections.add(frame.sectionId)
+  }
+  for (const id of namedSections) {
+    if (own(design.sections, id)?.pageId === pageId) ends.add(id)
+  }
+  for (const [id, connector] of Object.entries(design.connectors)) {
+    if (connector.pageId === pageId && ends.has(connector.from) && ends.has(connector.to)) out.push([id, connector])
+  }
+  return out.sort(byOrder)
 }
 
 /** Every connector with an end at `id`, a frame's or a section's, drawn or not, by order. */
@@ -110,7 +129,11 @@ export function connectorsTouching<C extends ConnectorLike>(
   design: { readonly connectors: Readonly<Record<string, C>> },
   id: string,
 ): [string, C][] {
-  return inOrder(design.connectors).filter(([, connector]) => connector.from === id || connector.to === id)
+  const out: [string, C][] = []
+  for (const [cid, connector] of Object.entries(design.connectors)) {
+    if (connector.from === id || connector.to === id) out.push([cid, connector])
+  }
+  return out.sort(byOrder)
 }
 
 /** The union of the boxes of the frames in section `sectionId`, on its page; undefined when it has none. */
@@ -118,16 +141,17 @@ export function sectionBox<F extends FrameLike, S extends SectionLike>(
   design: WithSections<F, S>,
   sectionId: string,
 ): PageBox | undefined {
-  const frames = framesInSection(design, sectionId)
-  if (frames.length === 0) return undefined
+  const section = own(design.sections, sectionId)
+  if (!section) return undefined
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
-  for (const [, { x, y, width, height }] of frames) {
-    left = Math.min(left, x)
-    top = Math.min(top, y)
-    right = Math.max(right, x + width)
-    bottom = Math.max(bottom, y + height)
+  for (const frame of Object.values(design.frames)) {
+    if (frame.sectionId !== sectionId || frame.pageId !== section.pageId) continue
+    left = Math.min(left, frame.x)
+    top = Math.min(top, frame.y)
+    right = Math.max(right, frame.x + frame.width)
+    bottom = Math.max(bottom, frame.y + frame.height)
   }
-  return { x: left, y: top, width: right - left, height: bottom - top }
+  return left === Infinity ? undefined : { x: left, y: top, width: right - left, height: bottom - top }
 }
 
 /** A page's drawn sections by the top of their box, then its left, then their order: as the Pages card and Export list them. */
@@ -135,8 +159,30 @@ export function sectionsByPlace<F extends FrameLike, S extends SectionLike>(
   design: WithSections<F, S>,
   pageId: string,
 ): [string, S][] {
-  const placed = sectionsOf(design, pageId).map((entry) => ({ entry, box: sectionBox(design, entry[0]) as PageBox }))
-  return placed.sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x).map(({ entry }) => entry)
+  const edges = new Map<string, { left: number; top: number }>()
+  for (const frame of Object.values(design.frames)) {
+    if (frame.pageId !== pageId || frame.sectionId === undefined) continue
+    const edge = edges.get(frame.sectionId)
+    if (!edge) edges.set(frame.sectionId, { left: frame.x, top: frame.y })
+    else {
+      if (frame.x < edge.left) edge.left = frame.x
+      if (frame.y < edge.top) edge.top = frame.y
+    }
+  }
+  if (edges.size === 0) return []
+  const placed: { entry: [string, S]; top: number; left: number }[] = []
+  for (const [id, section] of Object.entries(design.sections)) {
+    if (section.pageId !== pageId) continue
+    const edge = edges.get(id)
+    if (edge) placed.push({ entry: [id, section], top: edge.top, left: edge.left })
+  }
+  placed.sort((a, b) => a.top - b.top || a.left - b.left || byOrder(a.entry, b.entry))
+  return placed.map(({ entry }) => entry)
+}
+
+/** Order comparator matching `inOrder`: by fractional index, ties broken by id. */
+function byOrder<T extends { readonly order: string }>([a, x]: [string, T], [b, y]: [string, T]): number {
+  return byCodeUnits(x.order, y.order) || byCodeUnits(a, b)
 }
 
 /** A record's own value at `id`: never one an object inherits, such as `constructor`. */

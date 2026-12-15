@@ -247,16 +247,23 @@ export function editorResizeDrag({
     )
     // The text a corner scales takes its sizes scaled from where they were: its style's, and each
     // of its own runs' on that run's characters.
-    for (const [id, start] of part.texts) {
-      const { runs, ...sized } = scaleText(start, part.factor)
-      runQuietly(() => session.run('node.update', { ids: [id], patch: sized }))
-      for (const run of runs) {
-        const style = sizesOf(run.style)
-        if (Object.keys(style).length > 0)
-          runQuietly(() =>
-            session.run('text.edit', { id, op: { kind: 'style', at: run.start, length: run.end - run.start, style } }),
-          )
-      }
+    if (part.texts.size > 0) {
+      session.batch(() => {
+        for (const [id, start] of part.texts) {
+          const { runs, ...sized } = scaleText(start, part.factor)
+          runQuietly(() => session.run('node.update', { ids: [id], patch: sized }))
+          for (const run of runs) {
+            const style = sizesOf(run.style)
+            if (Object.keys(style).length > 0)
+              runQuietly(() =>
+                session.run('text.edit', {
+                  id,
+                  op: { kind: 'style', at: run.start, length: run.end - run.start, style },
+                }),
+              )
+          }
+        }
+      })
     }
     // Text that grows with its words takes the size its new width and sizes give it.
     for (const root of inBoxes) fitResizedTexts(session.design(), root, (id) => widths.get(id), typing.fitText)

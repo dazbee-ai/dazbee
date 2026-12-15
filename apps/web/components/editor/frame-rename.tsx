@@ -41,27 +41,32 @@ function useLabelRect(editor: Editor, frameId: string | null) {
 }
 
 export function FrameRename({ editor }: { editor: Editor }) {
-  const t = useMessages()
   const [renaming, setRenaming] = useState<Renaming | null>(null)
-  const { design } = useLiveDesign(editor)
-  const rect = useLabelRect(editor, renaming?.frameId ?? null)
   useEffect(() => {
     const stop = editor.onFrameRename((frameId) => setRenaming({ frameId, opener: takeRenameOpener() }))
     return () => {
       stop()
     }
   }, [editor])
-  const frame = renaming ? design.frames[renaming.frameId] : undefined
+  if (!renaming) return null
+  return <ActiveFrameRename editor={editor} renaming={renaming} onEnd={() => setRenaming(null)} />
+}
+
+function ActiveFrameRename({ editor, renaming, onEnd }: { editor: Editor; renaming: Renaming; onEnd: () => void }) {
+  const t = useMessages()
+  const { design } = useLiveDesign(editor, 'held places')
+  const rect = useLabelRect(editor, renaming.frameId)
+  const frame = design.frames[renaming.frameId]
   // A frame another tab deleted ends its rename, and so does the tab turning view-only (C35).
   const viewOnly = useViewOnly()
   useEffect(() => {
-    if (!renaming || (frame && !viewOnly)) return
-    setRenaming(null)
+    if (frame && !viewOnly) return
+    onEnd()
     editor.renamed()
-  }, [editor, renaming, frame, viewOnly])
-  if (!renaming || !frame || !rect) return null
+  }, [editor, frame, viewOnly, onEnd])
+  if (!frame || !rect) return null
   const done = (name: string | null, byKey: boolean) => {
-    setRenaming(null)
+    onEnd()
     editor.renamed()
     renameFrame(editor, renaming.frameId, name)
     // Ended from the keyboard after Rename in the menu, the focus goes back to the menu's ⋯.

@@ -68,6 +68,9 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   let selectingWords = false
   const fontsLoad = new AbortController()
   let cachedSnapshot: BoardEngineSnapshot | null = null
+  let cachedRect: DOMRect | null = null
+  const invalidateRect = () => void (cachedRect = null)
+  const canvasRect = () => (cachedRect ??= canvas.getBoundingClientRect())
 
   function emit() {
     cachedSnapshot = null
@@ -182,7 +185,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   currentGestureMode = () => gestures.mode()
 
   function screenFromEvent(clientX: number, clientY: number): Point {
-    const rect = canvas.getBoundingClientRect()
+    const rect = canvasRect()
     return { x: clientX - rect.left, y: clientY - rect.top }
   }
 
@@ -265,12 +268,12 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     )
   }
 
-  canvas.addEventListener('pointerdown', onPointerDown)
-  canvas.addEventListener('pointermove', onPointerMove)
-  canvas.addEventListener('pointerup', onPointerUp)
-  canvas.addEventListener('pointercancel', onPointerCancel)
-  canvas.addEventListener('pointerleave', onPointerLeave)
-  canvas.addEventListener('wheel', onWheel, { passive: false })
+  canvas.addEventListener('pointerdown', onPointerDown, { signal: fontsLoad.signal })
+  canvas.addEventListener('pointermove', onPointerMove, { signal: fontsLoad.signal })
+  canvas.addEventListener('pointerup', onPointerUp, { signal: fontsLoad.signal })
+  canvas.addEventListener('pointercancel', onPointerCancel, { signal: fontsLoad.signal })
+  canvas.addEventListener('pointerleave', onPointerLeave, { signal: fontsLoad.signal })
+  canvas.addEventListener('wheel', onWheel, { passive: false, signal: fontsLoad.signal })
   // A key typed in a note's field that its typing takes: Escape, Up and Down.
   window.addEventListener(
     'keydown',
@@ -279,8 +282,11 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     },
     { capture: true, signal: fontsLoad.signal },
   )
+  window.addEventListener('resize', invalidateRect, { passive: true, signal: fontsLoad.signal })
+  window.addEventListener('scroll', invalidateRect, { passive: true, capture: true, signal: fontsLoad.signal })
 
   const resizeObserver = new ResizeObserver(() => {
+    invalidateRect()
     const width = Math.max(1, canvas.clientWidth)
     const height = Math.max(1, canvas.clientHeight)
     dpr = window.devicePixelRatio || 1
@@ -325,7 +331,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
           }),
         clientOf: (world) => {
           const at = toScreen(camera, world)
-          const rect = canvas.getBoundingClientRect()
+          const rect = canvasRect()
           return { x: rect.left + at.x, y: rect.top + at.y }
         },
         zoom: () => camera.zoom,
@@ -537,12 +543,6 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       fontsLoad.abort()
       resizeObserver.disconnect()
       themeObserver.disconnect()
-      canvas.removeEventListener('pointerdown', onPointerDown)
-      canvas.removeEventListener('pointermove', onPointerMove)
-      canvas.removeEventListener('pointerup', onPointerUp)
-      canvas.removeEventListener('pointercancel', onPointerCancel)
-      canvas.removeEventListener('pointerleave', onPointerLeave)
-      canvas.removeEventListener('wheel', onWheel)
       painter?.destroy()
       painter = null
       fonts?.destroy()

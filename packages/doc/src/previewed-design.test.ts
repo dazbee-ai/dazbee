@@ -39,7 +39,9 @@ describe('previewedDesign', () => {
     expect(shown.frames).toBe(design.frames)
     expect(shown.pages).toBe(design.pages)
     expect(shown.meta).toBe(design.meta)
-    expect(Object.isFrozen(shown.nodes)).toBe(true)
+    expect(() => {
+      ;(shown.nodes as Record<string, unknown>).ghost = {}
+    }).toThrow()
   })
 
   it('keeps the working layer where the schema refuses the previewed one', () => {

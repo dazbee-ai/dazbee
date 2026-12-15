@@ -62,8 +62,8 @@ export interface LayerUnder {
   holds: boolean
 }
 
-/** A hit test's options, with the design pixels per screen pixel its reaches are in. */
-type Hit = HitOptions & { unit: number }
+/** A hit test's options, with the design pixels per screen pixel its reaches are in and selected ids indexed in a Set. */
+type Hit = Omit<HitOptions, 'selected'> & { unit: number; selectedSet?: ReadonlySet<string> }
 /** Told of each layer under a point, front-most first; returning true stops the walk. */
 type Visit = (under: LayerUnder) => boolean
 type TextLayer = Extract<SceneLayer, { type: 'text' }>
@@ -81,6 +81,8 @@ export const NEAR_REACH = 1
 const SEE_THROUGH = 0.1
 
 const everything = () => true
+/** Cached result of `opens(layer)` per immutable `SceneLayer` so hit-testing skips regex splitting. */
+const openCache = new WeakMap<Painted, boolean>()
 
 /**
  * The topmost layer that shows under a page point. Inside a group, box or boolean it is the child
@@ -206,7 +208,12 @@ function underIn(
 
 /** A hit test's options with the design pixels per screen pixel at its zoom. */
 function hitOf(options: HitOptions): Hit {
-  return { ...options, unit: unitOf(options.zoom ?? 1) }
+  const { selected, ...rest } = options
+  return {
+    ...rest,
+    unit: unitOf(options.zoom ?? 1),
+    ...(selected && selected.length > 0 ? { selectedSet: new Set(selected) } : {}),
+  }
 }
 
 /**
@@ -269,7 +276,7 @@ function layerUnder(
   const q = unrotate(p, layer)
   const visible = options.visible ?? everything
   if (layer.id === options.wholeBox) return inBox(q, layer.props) && visitAlone(visit, layer, depth)
-  if (options.selected?.includes(layer.id) && inBox(q, layer.props) && fade * strongest(layer, visible) < SEE_THROUGH)
+  if (options.selectedSet?.has(layer.id) && inBox(q, layer.props) && fade * strongest(layer, visible) < SEE_THROUGH)
     return visitAlone(visit, layer, depth)
   const shown = fade * layer.props.opacity
   switch (layer.type) {
@@ -486,8 +493,12 @@ function nearOutline(looks: Looks, layer: SceneLayer, q: Point, reach: number) {
 
 /** Whether a path layer leaves a contour open, its outline holding no area of its own. */
 function opens(layer: Painted) {
+  const cached = openCache.get(layer)
+  if (cached !== undefined) return cached
   const d = layer.type === 'graphic' && layer.props.shape.kind === 'path' ? layer.props.shape.d : ''
-  return !d.split(/(?=[Mm])/).every((contour) => contour.trim() === '' || /[Zz]\s*$/.test(contour))
+  const result = !d.split(/(?=[Mm])/).every((contour) => contour.trim() === '' || /[Zz]\s*$/.test(contour))
+  openCache.set(layer, result)
+  return result
 }
 
 /**

@@ -109,7 +109,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
     if (!backToName.current || renaming === frameId) return
     backToName.current = false
     nameButton.current?.focus()
-  })
+  }, [renaming, frameId])
   const { active, current, reveal, focused } = useTreeFocus({
     editor,
     design,
@@ -130,7 +130,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
     if (!el) return
     el.scrollTop = 0
     follow(el)
-  })
+  }, [frameId, follow])
   // A selection made anywhere shows its row: the list scrolls to the topmost selected row once it
   // is listed, each time the selection changes.
   const shownFor = useRef('')
@@ -144,7 +144,7 @@ export function LayersPanel({ editor, header }: { editor: Editor; header?: React
     if (!el || !Number.isFinite(at)) return
     scrollToRow(el, at, pitch)
     follow(el)
-  })
+  }, [selected, indexOf, pitch, follow])
 
   /** Picks the shown frame, panning at the same zoom to bring it out from under the panel. */
   const pickShown = () => {

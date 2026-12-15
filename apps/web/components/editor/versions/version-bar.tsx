@@ -30,7 +30,6 @@ import { layerName } from '@/lib/layer-name.ts'
 
 import {
   historyChanged,
-  leaveVersions,
   listed,
   setCopyViewed,
   stopViewing,
@@ -84,8 +83,6 @@ export function VersionStage({
     radiusLabel: (radius) => format(t.editor.radiusPill, { radius }),
   }
   const viewer = useVersionViewer(opened.editor, { canvas, overlay }, sources, zoom, insets)
-  // A page that leaves the design leaves no version viewed for the next one.
-  useEffect(() => leaveVersions, [])
   if (!shown) return null
   return (
     <>

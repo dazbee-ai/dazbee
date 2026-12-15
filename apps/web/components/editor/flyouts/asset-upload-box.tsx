@@ -274,10 +274,10 @@ export function AssetUploadBox({
                     >
                       <div
                         className={cn(
-                          'h-full rounded-full bg-accent-solid transition-[width]',
+                          'h-full w-full origin-left rounded-full bg-accent-solid transition-transform rtl:origin-right',
                           u.progress >= 1 && 'animate-pulse',
                         )}
-                        style={{ width: `${Math.max(4, u.progress * 100)}%` }}
+                        style={{ transform: `scaleX(${Math.max(0.04, Math.min(1, u.progress))})` }}
                       />
                     </div>
                   )}

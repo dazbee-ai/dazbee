@@ -39,7 +39,7 @@ export function useRetryLayers(editor: Editor) {
 export function UnfinishedPill({ editor }: { editor: Editor }) {
   const viewOnly = useViewOnly()
   const ai = useDesignAi(editor)
-  const { design } = useLiveDesign(editor)
+  const { design } = useLiveDesign(editor, 'held places')
   const frames = viewOnly ? [] : unfinishedFrames(ai, design)
   if (frames.length === 0) return null
   return <Pill editor={editor} frameIds={frames} />

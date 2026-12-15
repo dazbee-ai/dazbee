@@ -20,6 +20,8 @@ it('distinguishes closely related actions even in icon-only menus', () => {
     [icons.ArrowLineUpIcon, icons.ArrowLineDownIcon],
     [icons.FlipHorizontalIcon, icons.FlipVerticalIcon],
     [icons.RowsIcon, icons.ColumnsIcon],
+    [icons.VariableIcon, icons.RowsIcon],
+    [icons.VariableIcon, icons.SquaresFourIcon],
     [icons.SquareIcon, icons.RectangleIcon],
     [icons.StackIcon, icons.FilesIcon],
     [icons.CloudWarningIcon, icons.CloudSlashIcon],

@@ -25,11 +25,12 @@ const ICONS = {
   strikethrough: TextStrikethroughIcon,
 }
 
-/** The four toggles in one compact borderless surface well, matching h-8 FigCraft rhythm. */
-export function TextStyles({ target }: { target: Target }) {
+/** The text style toggles in one compact borderless surface well, matching h-8 FigCraft rhythm. */
+export function TextStyles({ target, excludeBold = false }: { target: Target; excludeBold?: boolean }) {
   useFontArrivals(target.editor)
   const state = target.editor.textStyles()
-  const toggles: TextStyleToggle[] = (Object.keys(ICONS) as StyleToggle[]).map((id) => ({
+  const ids = (Object.keys(ICONS) as StyleToggle[]).filter((id) => !excludeBold || id !== 'bold')
+  const toggles: TextStyleToggle[] = ids.map((id) => ({
     id,
     on: state?.[id].on ?? false,
     disabled: state?.[id].disabled ?? true,
@@ -40,7 +41,7 @@ export function TextStyles({ target }: { target: Target }) {
     <div
       role="group"
       aria-label={t.editor.bar.textStyle}
-      className="grid h-8 min-w-0 grid-cols-4 gap-0.5 rounded-md bg-field p-0.5"
+      className={cn('grid h-8 min-w-0 gap-0.5 rounded-md bg-field p-0.5', excludeBold ? 'grid-cols-3' : 'grid-cols-4')}
     >
       {toggles.map(({ id, on: pressed, disabled, onToggle }) => {
         const Icon = ICONS[id]

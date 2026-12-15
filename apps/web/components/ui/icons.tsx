@@ -315,6 +315,30 @@ export const UniteIcon = make(Union)
 export const UniteSquareIcon = make(Union)
 export const UploadSimpleIcon = make(Upload)
 export const UserIcon = make(User)
+// Keep variable binding distinct from both the table and the preview grid.
+export const VariableIcon = forwardRef<SVGSVGElement, IconProps>(function VariableIcon(
+  { size = '1em', weight = 'regular', mirrored, style, ...rest },
+  ref,
+) {
+  return (
+    <svg
+      ref={ref}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={STROKE[weight]}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      style={{ ...style, ...(mirrored && { transform: 'scaleX(-1)' }) }}
+      {...rest}
+    >
+      <path d="M7 3C2 3 7 12 2 12C7 12 2 21 7 21M17 3C22 3 17 12 22 12C17 12 22 21 17 21" />
+      <path d="m9 9 6 6m0-6-6 6" />
+    </svg>
+  )
+})
 export const WarningCircleIcon = make(WarningCircle, WarningCircleSolid)
 export const WarningTriangleIcon = make(WarningTriangle)
 export const MoonIcon = make(HalfMoon)

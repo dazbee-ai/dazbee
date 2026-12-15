@@ -80,13 +80,19 @@ export function sheetCover(
  */
 export function useSheetClear(editor: Editor, ids: string[], on: boolean) {
   const key = ids.join(' ')
-  const { open, rightClick, sheetHeight } = useEditState()
+  const open = useEditState((s) => (on ? s.open : null))
+  const rightClick = useEditState((s) => (on ? s.rightClick : false))
+  const sheetHeight = useEditState((s) => (on ? s.sheetHeight : 'low'))
   // Where the open sheet starts, which the selection is kept clear of.
   const sheetAt = useSheetTop()
   // The selection as it was made.
   const made = useRef<Made>({ acts: 0, byPress: false })
   const [cropping, setCropping] = useState(false)
   useEffect(() => {
+    if (!on) {
+      setCropping(false)
+      return
+    }
     const mark = () => {
       made.current = { acts: press.acts, byPress: press.held }
     }
@@ -97,7 +103,7 @@ export function useSheetClear(editor: Editor, ids: string[], on: boolean) {
       stopSelection()
       stopShown()
     }
-  }, [editor])
+  }, [editor, on])
   useEffect(() => {
     if (on && cropping) setSheetHeight('low')
   }, [on, cropping])
@@ -151,7 +157,7 @@ export function usePressWatch() {
     window.addEventListener('pointermove', move, true)
     window.addEventListener('pointerup', up, true)
     window.addEventListener('pointercancel', up, true)
-    window.addEventListener('wheel', act, true)
+    window.addEventListener('wheel', act, { capture: true, passive: true })
     window.addEventListener('keydown', act, true)
     return () => {
       window.removeEventListener('pointerdown', down, true)

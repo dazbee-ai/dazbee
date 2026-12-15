@@ -15,8 +15,8 @@ import type { Editor, ShapeMenuTool } from '@dazbee/editor'
 import { useCopyPngKey } from '@/components/editor/menus/copy-png-key.ts'
 import { QuickActions } from '@/components/editor/menus/quick-actions.tsx'
 import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
-import { TimelineDock } from '@/components/editor/timeline/timeline-dock.tsx'
-import { DEFAULT_DRAWER_HEIGHT } from '@/components/editor/timeline/timeline-drawer.tsx'
+import { DEFAULT_DRAWER_HEIGHT, TimelineDock } from '@/components/editor/timeline/timeline-dock.tsx'
+import { VariantSwitcherBar } from '@/components/editor/variants/variant-switcher-bar.tsx'
 import { AiNote } from '@/components/ui/ai-note.tsx'
 import { CaretLeftIcon } from '@/components/ui/icons.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
@@ -88,7 +88,7 @@ export function EditorShell({
   /** The account avatar after it, with language, theme, settings and sign out. */
   account?: ReactNode
   /** What a flyout shows once its ticket fills it, such as the asset library (#52); an empty state until then. */
-  flyouts?: Partial<Record<Flyout, ReactNode>>
+  flyouts?: Partial<Record<Flyout, ReactNode>> | ((id: Flyout) => ReactNode)
   /** The editor, once it runs: a toast keeps off its selection. */
   editor?: Editor | null
   /** The toast over the stage, if one shows: the undo toast or a notice. */
@@ -146,8 +146,9 @@ export function EditorShell({
   // Until the screen's width is known, the shell draws Layers open (hidden below 1024 px), as a wide screen opens the
   // editor, so the panel is there from the first paint instead of pushing the stage aside a render later.
   const [settled, setSettled] = useState(false)
-  const { flyout: openFlyout, open: openPanel } = useEditState()
-  const clearRightPanel = hasSelectionPanel || isPanel(openPanel)
+  const openFlyout = useEditState((s) => s.flyout)
+  const panelOpen = useEditState((s) => isPanel(s.open))
+  const clearRightPanel = hasSelectionPanel || panelOpen
   const flyout = settled ? openFlyout : 'layers'
   // Opens Layers on wide screens before the first paint, and closes the panel on unmount.
   useLayoutEffect(() => {
@@ -284,7 +285,9 @@ export function EditorShell({
                   ref={setStartRef}
                   data-testid="island-start"
                   className="pointer-events-auto flex min-w-0 items-center gap-1.5 empty:pointer-events-none"
-                />
+                >
+                  {editor && <VariantSwitcherBar {...{ editor, workspaceId, brandId }} />}
+                </div>
                 <div
                   ref={endIsland}
                   data-testid="island-end"

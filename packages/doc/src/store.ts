@@ -6,6 +6,7 @@ import type {
   Connector,
   Design,
   Frame,
+  FrameBindableProperty,
   Layer,
   Page,
   RejectReason,
@@ -60,6 +61,8 @@ export interface StoreWrite {
   prop(id: string, path: string): unknown
   /** A held layer's binding of `property`, as written so far; undefined where it has none. */
   binding(id: string, property: BindableProperty): VariableRef | undefined
+  /** A held frame's binding of `property`, as written so far; undefined where it has none. */
+  frameBinding(frameId: string, property: FrameBindableProperty): VariableRef | undefined
   /**
    * Whether a page, a frame, a layer, a section or a connector holds `id` now. A new record may not take an id while it is
    * live; one deleted is free again, and undoing the delete makes it under the same id (C27).
@@ -79,6 +82,10 @@ export interface StoreWrite {
   setBinding(id: string, property: BindableProperty, ref: VariableRef): void
   /** Takes a layer's binding of `property` out: the layer's bindings go with its last. */
   unsetBinding(id: string, property: BindableProperty): void
+  /** Binds a frame's `property` to `ref`, leaving its other bindings as they are. */
+  setFrameBinding(frameId: string, property: FrameBindableProperty, ref: VariableRef): void
+  /** Takes a frame's binding of `property` out: the frame's bindings go with its last. */
+  unsetFrameBinding(frameId: string, property: FrameBindableProperty): void
   /**
    * Removes a page, a frame, a section or a connector. A layer is deleted and stays held, so that undo brings it back with
    * what other tabs wrote to it meanwhile.

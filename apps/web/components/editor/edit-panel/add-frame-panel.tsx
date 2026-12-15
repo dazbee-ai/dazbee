@@ -57,13 +57,12 @@ const issueText = (t: Messages, { side, issue }: SideIssue) =>
  * tool down.
  */
 export function useFrameToolCard(editor: Editor | null, tool: Tool) {
-  const { open } = useEditState()
+  const cardOpen = useEditState((s) => s.open === 'addFrame')
   const frameTool = tool === 'frame'
   useEffect(() => {
     if (frameTool) setOpen('addFrame')
     else if (editState().open === 'addFrame') setOpen(null)
   }, [frameTool])
-  const cardOpen = open === 'addFrame'
   const wasOpen = useRef(cardOpen)
   useEffect(() => {
     if (wasOpen.current && !cardOpen && editor?.tool() === 'frame') editor.setTool('select')
@@ -71,9 +70,15 @@ export function useFrameToolCard(editor: Editor | null, tool: Tool) {
   }, [cardOpen, editor])
 }
 
+/** Headless sync keeping the Add a frame card and the Frame tool in step without subscribing EditorStage to edit-store. */
+export function FrameToolSync({ editor, tool }: { editor: Editor | null; tool: Tool }) {
+  useFrameToolCard(editor, tool)
+  return null
+}
+
 /** The Add a frame card while the Frame tool is picked, or the Add size card for the picked frame. */
 export function AddFramePanel({ editor }: { editor: Editor }) {
-  const { open } = useEditState()
+  const open = useEditState((s) => (s.open === 'addFrame' || s.open === 'addSize' ? s.open : null))
   const picked = usePickedFrame(editor)
   if (open === 'addFrame') return <SizesCard editor={editor} picked={null} />
   if (open !== 'addSize' || !picked) return null

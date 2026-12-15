@@ -1,3 +1,4 @@
+export { exportVariantBatch } from './batch-export.ts'
 export {
   exportDesign,
   exportJpg,

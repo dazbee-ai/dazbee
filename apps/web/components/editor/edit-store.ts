@@ -17,7 +17,7 @@ import type { SwitcherTabId } from '@/components/editor/edit-panel/tabs/tabs.ts'
 import { OVER_PANEL } from '@/components/ui/menu-close.ts'
 
 /** The left panel's flyouts, each opened by its rail button. */
-export type Flyout = 'layers' | 'assets' | 'brand' | 'pages' | 'versions'
+export type Flyout = 'layers' | 'assets' | 'brand' | 'variants' | 'pages' | 'versions'
 
 /** The font chooser, which Typography's font button opens in the edit panel's place, for the selected texts. */
 export const FONT_CHOOSER = 'font'
@@ -45,10 +45,7 @@ export interface PanelFocus {
   /** Moves the focus into the panel: to the switcher's shown switcher tab, or with no switcher to its first control. */
   toSwitcher: () => void
 }
-/** Every id that opens a panel in the edit panel's place; every other id is a pop-up or a menu, floating over it. */
-const PANELS: readonly PanelId[] = [FONT_CHOOSER, ...(Object.keys(DESIGN_PANELS) as DesignPanelId[])]
-
-interface EditState {
+export interface EditState {
   /** The open pop-up, full menu or card in the edit panel's place, by its id. */
   open: string | null
   /** The top islands' bottom edge, in the stage's pixels: the edit panel and the menus stay under it. */
@@ -66,6 +63,8 @@ interface EditState {
   /** How many times the selection or the picked frame has changed, so the panel starts each new one at its top. */
   selections: number
 }
+/** Every id that opens a panel in the edit panel's place; every other id is a pop-up or a menu, floating over it. */
+const PANELS: readonly PanelId[] = [FONT_CHOOSER, ...(Object.keys(DESIGN_PANELS) as DesignPanelId[])]
 
 let state: EditState = {
   open: null,
@@ -188,12 +187,14 @@ export function onExportAsked(listener: (frameIds: string[], opener: HTMLElement
  */
 export const overPanel = () => document.querySelector(`dialog:modal, [data-radix-menu-content], ${OVER_PANEL}`) !== null
 
-/** What the editor has open over the stage and where the chrome sits, re-rendering the caller when that changes. */
-export function useEditState() {
+/** What the editor has open over the stage and where the chrome sits, re-rendering the caller when the selected slice changes. */
+export function useEditState(): EditState
+export function useEditState<T>(selector: (state: EditState) => T): T
+export function useEditState<T = EditState>(selector?: (state: EditState) => T) {
   return useSyncExternalStore(
     subscribe,
-    () => state,
-    () => state,
+    () => (selector ? selector(state) : (state as unknown as T)),
+    () => (selector ? selector(state) : (state as unknown as T)),
   )
 }
 

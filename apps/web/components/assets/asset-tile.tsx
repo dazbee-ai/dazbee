@@ -121,7 +121,10 @@ export function AssetBrowserTile({
   )
 
   return (
-    <div data-asset={asset.id} className="group relative w-full">
+    <div
+      data-asset={asset.id}
+      className="group relative w-full [content-visibility:auto] [contain-intrinsic-size:auto_180px]"
+    >
       {interactive ? (
         <button
           type="button"

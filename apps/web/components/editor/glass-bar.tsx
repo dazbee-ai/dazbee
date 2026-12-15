@@ -6,7 +6,7 @@
 // new layers in for the earlier ones as one undo step. While the frame waits for its picture or its layers are made,
 // the bar says "Working…". It folds away while a gesture runs, and a copy of an AI frame, a plain frame, gets none.
 // Why a retry didn't start shows in one quiet line under it.
-import { useEffect, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
 
@@ -28,25 +28,42 @@ const ACTION = cn(
   'focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-(--stage-accent)',
 )
 
+function barStyle(place: GlassPlace | null): CSSProperties {
+  return place
+    ? { left: 0, top: 0, transform: `translate3d(${place.left}px, ${place.top}px, 0)`, visibility: 'visible' }
+    : { left: 0, top: 0, visibility: 'hidden' }
+}
+
 /**
- * Where the bar goes over the frame, kept current as the view moves and the frame changes; null while a gesture runs
- * or the frame is off the stage, when it folds away.
+ * Places the bar over the frame imperatively via `translate3d` and `visibility` as the view moves,
+ * avoiding per-frame React re-renders during pan/zoom.
  */
-function usePlace(editor: Editor, frameId: string, bar: HTMLElement | null): GlassPlace | null {
-  const [place, setPlace] = useState<GlassPlace | null>(null)
-  const { islandsBottom } = useEditState()
+function usePlace(editor: Editor, frameId: string, bar: HTMLElement | null) {
+  const placeRef = useRef<GlassPlace | null>(null)
+  const islandsBottom = useEditState((s) => s.islandsBottom)
   useEffect(() => {
     if (!bar) return
     const stage = bar.offsetParent as HTMLElement | null
+    const apply = (at: GlassPlace | null) => {
+      const prev = placeRef.current
+      if (prev === at || (prev && at && prev.left === at.left && prev.top === at.top)) return
+      placeRef.current = at
+      if (at) {
+        bar.style.transform = `translate3d(${at.left}px, ${at.top}px, 0)`
+        bar.style.visibility = 'visible'
+      } else {
+        bar.style.visibility = 'hidden'
+      }
+    }
     const update = () => {
       const label = editor.labelRect(frameId)
       const frame = editor.design().frames[frameId]
-      if (!stage || !label || !frame || editor.busy()) return setPlace(null)
+      if (!stage || !label || !frame || editor.busy()) return apply(null)
       const origin = stage.getBoundingClientRect()
       const start = editor.screenPoint(0, 0, frameId)
       const end = editor.screenPoint(frame.width, frame.height, frameId)
       const room = stage.clientWidth
-      if (end.x - origin.left < 0 || start.x - origin.left > room || end.y - origin.top < 0) return setPlace(null)
+      if (end.x - origin.left < 0 || start.x - origin.left > room || end.y - origin.top < 0) return apply(null)
       const at = glassPlace({
         frame: { left: Math.min(start.x, end.x) - origin.left, right: Math.max(start.x, end.x) - origin.left },
         label: label.y,
@@ -56,7 +73,7 @@ function usePlace(editor: Editor, frameId: string, bar: HTMLElement | null): Gla
         room,
         under: editState().islandsBottom,
       })
-      setPlace((now) => (now && now.left === at.left && now.top === at.top ? now : at))
+      apply(at)
     }
     let frame = 0
     const later = () => {
@@ -75,14 +92,14 @@ function usePlace(editor: Editor, frameId: string, bar: HTMLElement | null): Gla
       window.removeEventListener('pointerup', later)
     }
   }, [editor, frameId, bar, islandsBottom])
-  return place
+  return placeRef
 }
 
 export function GlassBar({ editor }: { editor: Editor }) {
   const viewOnly = useViewOnly()
   const frameId = usePickedFrame(editor)
   const ai = useDesignAi(editor)
-  const { design } = useLiveDesign(editor)
+  const { design } = useLiveDesign(editor, 'held places')
   const offer = viewOnly ? null : frameOffer(ai, design, frameId)
   const isAi = !viewOnly && frameId !== null && ai?.frames.some((f) => f.frameId === frameId) && design.frames[frameId]
   if (!isAi || frameId === null || offer === null) return null
@@ -93,11 +110,11 @@ export function GlassBar({ editor }: { editor: Editor }) {
 function FrameBar({ editor, frameId, offer }: { editor: Editor; frameId: string; offer: FrameOffer }) {
   const t = useMessages()
   const g = t.editor.glass
-  const { design } = useLiveDesign(editor)
+  const { design } = useLiveDesign(editor, 'held places')
   const ai = useDesignAi(editor)
   const frame = design.frames[frameId]
   const [bar, setBar] = useState<HTMLDivElement | null>(null)
-  const place = usePlace(editor, frameId, bar)
+  const placeRef = usePlace(editor, frameId, bar)
   useWheelThrough(bar)
   const { busy, said, retry } = useRetryLayers(editor)
   if (!frame) return null
@@ -111,8 +128,8 @@ function FrameBar({ editor, frameId, offer }: { editor: Editor; frameId: string;
         aria-label={g.label}
         data-testid="glass-bar"
         data-frame={frameId}
-        style={place ? { left: place.left, top: place.top } : undefined}
-        className={cn('absolute z-20 flex flex-col items-center gap-1 font-sans', place ? 'visible' : 'invisible')}
+        style={barStyle(placeRef.current)}
+        className="absolute z-20 flex flex-col items-center gap-1 font-sans"
       >
         <div className="flex items-center gap-0.5 rounded-full surface-frost p-1">
           {offer === 'working' && (

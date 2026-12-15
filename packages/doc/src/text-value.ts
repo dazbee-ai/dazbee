@@ -31,22 +31,67 @@ const REPLACEMENT = '\uFFFD'
 export function applyTextOp(value: TextValue, op: TextOp): TextValue {
   const at = Math.min(op.at, value.text.length)
   const text = cutPairs(value.text, op.kind === 'insert' ? [at] : [at, at + op.length])
-  const styles = stylesOf(text, value.runs)
+  const runs = normalizeRuns(text.length, value.runs)
   if (op.kind === 'insert') {
-    const style = at > 0 ? styles[at - 1] : undefined
-    // Joined, not spread into `splice`: a pasted text can be millions of characters.
-    const inserted = styles
-      .slice(0, at)
-      .concat(new Array<RunStyle | undefined>(op.text.length).fill(style), styles.slice(at))
-    return { text: text.slice(0, at) + op.text + text.slice(at), runs: runsOf(inserted) }
+    const delta = op.text.length
+    const nextText = text.slice(0, at) + op.text + text.slice(at)
+    if (delta === 0) return { text: nextText, runs }
+    const out: TextRun[] = []
+    for (let i = 0; i < runs.length; i++) {
+      const r = runs[i] as TextRun
+      if (r.end < at) pushRun(out, r.start, r.end, r.style)
+      else if (r.start < at) pushRun(out, r.start, r.end + delta, r.style)
+      else pushRun(out, r.start + delta, r.end + delta, r.style)
+    }
+    return { text: nextText, runs: out }
   }
   const end = Math.min(at + op.length, text.length)
   if (op.kind === 'delete') {
-    styles.splice(at, end - at)
-    return { text: text.slice(0, at) + text.slice(end), runs: runsOf(styles) }
+    const delta = end - at
+    const nextText = text.slice(0, at) + text.slice(end)
+    if (delta === 0) return { text: nextText, runs }
+    const out: TextRun[] = []
+    for (let i = 0; i < runs.length; i++) {
+      const r = runs[i] as TextRun
+      if (r.end <= at) pushRun(out, r.start, r.end, r.style)
+      else if (r.start >= end) pushRun(out, r.start - delta, r.end - delta, r.style)
+      else {
+        const nextStart = Math.min(r.start, at)
+        const nextEnd = r.end <= end ? at : r.end - delta
+        if (nextStart < nextEnd) pushRun(out, nextStart, nextEnd, r.style)
+      }
+    }
+    return { text: nextText, runs: out }
   }
-  for (let i = at; i < end; i++) styles[i] = withRunStyle<RunStyle>(styles[i] ?? {}, op.style)
-  return { text, runs: runsOf(styles) }
+  if (at >= end) return { text, runs }
+  const out: TextRun[] = []
+  let pos = at
+  let plainStyle: RunStyle | undefined
+  const appliedPlain = () => (plainStyle ??= withRunStyle<RunStyle>({}, op.style))
+  for (let i = 0; i < runs.length; i++) {
+    const r = runs[i] as TextRun
+    if (r.end <= at) {
+      pushRun(out, r.start, r.end, r.style)
+      continue
+    }
+    if (r.start >= end) {
+      if (pos < end) {
+        pushRun(out, pos, end, appliedPlain())
+        pos = end
+      }
+      pushRun(out, r.start, r.end, r.style)
+      continue
+    }
+    if (r.start < at) pushRun(out, r.start, at, r.style)
+    const overlapStart = Math.max(r.start, at)
+    if (pos < overlapStart) pushRun(out, pos, overlapStart, appliedPlain())
+    const overlapEnd = Math.min(r.end, end)
+    pushRun(out, overlapStart, overlapEnd, withRunStyle<RunStyle>(r.style, op.style))
+    pos = overlapEnd
+    if (r.end > end) pushRun(out, end, r.end, r.style)
+  }
+  if (pos < end) pushRun(out, pos, end, appliedPlain())
+  return { text, runs: out }
 }
 
 /**
@@ -107,24 +152,65 @@ function cutPairs(text: string, edges: readonly number[]): string {
   return cut
 }
 
-/** Each character's style, undefined where no run styles it. */
-function stylesOf(text: string, runs: readonly TextRun[]): (RunStyle | undefined)[] {
-  const styles = new Array<RunStyle | undefined>(text.length).fill(undefined)
-  for (const { start, end, style } of runs) {
-    for (let i = start; i < Math.min(end, text.length); i++) styles[i] = withRunStyle<RunStyle>(styles[i] ?? {}, style)
-  }
-  return styles
+/** Whether an object has any own enumerable key. */
+function hasOwnKeys(obj: object): boolean {
+  for (const key in obj) if (Object.hasOwn(obj, key)) return true
+  return false
 }
 
-/** The runs giving each character its style: one per stretch of equal styles, none where there is no style. */
-function runsOf(styles: readonly (RunStyle | undefined)[]): TextRun[] {
-  const runs: TextRun[] = []
-  styles.forEach((style, i) => {
-    const last = runs.at(-1)
-    if (last && last.end === i && sameValue(last.style, style)) last.end = i + 1
-    else if (style && Object.keys(style).length > 0) runs.push({ start: i, end: i + 1, style })
-  })
-  return runs
+/** Appends a non-empty run to `out`, merging with the previous run when adjacent and equal in style. */
+function pushRun(out: TextRun[], start: number, end: number, style: RunStyle) {
+  if (end <= start || !hasOwnKeys(style)) return
+  const last = out.at(-1)
+  if (last && last.end === start && sameValue(last.style, style)) last.end = end
+  else out.push({ start, end, style })
+}
+
+/** Normalizes runs into sorted, disjoint, merged runs clamped to `[0, textLength]`, in O(runs) when already disjoint. */
+function normalizeRuns(textLength: number, runs: readonly TextRun[]): TextRun[] {
+  if (runs.length === 0 || textLength === 0) return []
+  let disjoint = true
+  let prevEnd = 0
+  for (let i = 0; i < runs.length; i++) {
+    const r = runs[i] as TextRun
+    if (r.start < prevEnd || r.start < 0 || r.end <= r.start || r.end > textLength) {
+      disjoint = false
+      break
+    }
+    prevEnd = r.end
+  }
+  const out: TextRun[] = []
+  if (disjoint) {
+    for (let i = 0; i < runs.length; i++) {
+      const r = runs[i] as TextRun
+      pushRun(out, r.start, r.end, withRunStyle<RunStyle>({}, r.style))
+    }
+    return out
+  }
+  const pointSet = new Set<number>()
+  for (let i = 0; i < runs.length; i++) {
+    const r = runs[i] as TextRun
+    const s = Math.max(0, Math.min(r.start, textLength))
+    const e = Math.max(0, Math.min(r.end, textLength))
+    if (s < e) {
+      pointSet.add(s)
+      pointSet.add(e)
+    }
+  }
+  const points = [...pointSet].sort((a, b) => a - b)
+  for (let i = 0; i + 1 < points.length; i++) {
+    const segStart = points[i] as number
+    const segEnd = points[i + 1] as number
+    let style: RunStyle | undefined
+    for (let j = 0; j < runs.length; j++) {
+      const r = runs[j] as TextRun
+      if (r.start <= segStart && segEnd <= Math.min(r.end, textLength)) {
+        style = withRunStyle<RunStyle>(style ?? {}, r.style)
+      }
+    }
+    if (style) pushRun(out, segStart, segEnd, style)
+  }
+  return out
 }
 
 /** Whether `at` falls between the two UTF-16 units of one character, such as an emoji. */

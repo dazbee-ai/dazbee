@@ -66,6 +66,9 @@ function readingOnly(state: ReadState, readable: ReadonlySet<string>): ReadState
     toRecords: () => {
       throw new Error('read the whole design')
     },
+    toHeadRecords: () => {
+      throw new Error('read the head')
+    },
   }
 }
 

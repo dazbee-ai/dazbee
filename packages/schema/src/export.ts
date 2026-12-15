@@ -2,7 +2,8 @@ import { z } from 'zod'
 
 import { MAX_TIMELINE_DURATION, MIN_TIMELINE_DURATION, TimelineFps } from './animation.ts'
 import { framesOf } from './frames.ts'
-import { FrameId } from './primitives.ts'
+import { FrameId, Id } from './primitives.ts'
+import { TextLook } from './variables.ts'
 
 /** The files an export makes. JPG and MP4 have no transparency, so they are drawn over white. */
 export const ExportType = z.enum(['png', 'jpg', 'webp', 'pdf', 'svg', 'mp4', 'webm', 'gif'])
@@ -67,9 +68,101 @@ export type ExportRequest = z.infer<typeof ExportRequest>
 /** A request as a caller writes it, before the defaults are filled in. */
 export type ExportRequestInput = z.input<typeof ExportRequest>
 
+/** Archive folder layout when exporting Sizes × Variants as a single `.zip`. */
+export const ExportFolderStructure = z.enum(['by-variant', 'by-size', 'flat'])
+export type ExportFolderStructure = z.infer<typeof ExportFolderStructure>
+
+/** Filename tokens users can compose in the Batch Export modal (`Design`, `Variant`, `Frame`, `Size`). */
+export const BatchNameToken = z.enum(['design', 'variant', 'frame', 'size'])
+export type BatchNameToken = z.infer<typeof BatchNameToken>
+export const DEFAULT_BATCH_NAME_TOKENS: readonly BatchNameToken[] = ['design', 'variant', 'size']
+
+const BatchVariableValue = z.union([z.string(), z.boolean(), TextLook])
+const BatchVariables = z.record(z.string(), BatchVariableValue)
+
+/** One resolved variant row inside a batch export request (per-frame 3-tier cascade already resolved). */
+export const ExportBatchVariant = z.object({
+  id: Id,
+  label: z.string().min(1).max(200),
+  /** Resolved Variables map for each selected frameId (Brand Kit + Feed → Design → Frame cascade). */
+  frameVariables: z.record(FrameId, BatchVariables),
+})
+export type ExportBatchVariant = z.infer<typeof ExportBatchVariant>
+
+/**
+ * Shared Sizes × Variants batch export contract. Runs in the browser export worker today and is
+ * structured to execute identically on a dedicated server-side priority-queue worker later.
+ */
+export const ExportBatchRequest = z.object({
+  frameIds: FrameId.array().min(1),
+  variants: ExportBatchVariant.array().min(1),
+  type: ExportType,
+  quality: z.number().int().min(1).max(100).default(90),
+  scale: ExportScale.default(1),
+  folderStructure: ExportFolderStructure.default('by-variant'),
+  /** Optional ordered filename tokens (`design`, `variant`, `frame`, `size`). */
+  nameTokens: BatchNameToken.array().min(1).max(6).optional(),
+  fps: TimelineFps.optional(),
+  duration: z.number().min(MIN_TIMELINE_DURATION).max(MAX_ANIMATED_DURATION).optional(),
+  loop: z.boolean().optional(),
+  at: z.number().min(0).max(MAX_ANIMATED_DURATION).optional(),
+  atMode: SnapshotMode.optional(),
+})
+export type ExportBatchRequest = z.infer<typeof ExportBatchRequest>
+export type ExportBatchRequestInput = z.input<typeof ExportBatchRequest>
+
 export const isRasterExport = (type: ExportType) => (RASTER_EXPORT_TYPES as readonly ExportType[]).includes(type)
 
 export const isAnimatedExport = (type: ExportType) => (ANIMATED_EXPORT_TYPES as readonly ExportType[]).includes(type)
+
+/**
+ * Computes the relative ZIP path for one `(variant, frame)` output under the chosen folder structure:
+ * - `by-variant`: `<variant>/<file>.<ext>`
+ * - `by-size`: `<frame>/<file>.<ext>`
+ * - `flat`: `<file>.<ext>`
+ */
+export function batchExportPath(
+  folderStructure: ExportFolderStructure,
+  variantLabel: string,
+  frameName: string,
+  type: ExportType,
+  scale: number,
+  options?: {
+    designName?: string | undefined
+    sizeLabel?: string | undefined
+    nameTokens?: readonly BatchNameToken[] | undefined
+  },
+): string {
+  const variant = safeFileName(variantLabel)
+  const frame = safeFileName(frameName)
+  const suffix = isRasterExport(type) && scale !== 1 ? `@${scale}x.${type}` : `.${type}`
+  const customFile = options?.nameTokens?.length
+    ? safeFileName(
+        options.nameTokens
+          .map((token) => {
+            switch (token) {
+              case 'design':
+                return safeFileName(options.designName ?? 'design')
+              case 'variant':
+                return variant
+              case 'frame':
+                return frame
+              case 'size':
+                return safeFileName(options.sizeLabel ?? frame)
+            }
+          })
+          .join('_'),
+      )
+    : null
+  switch (folderStructure) {
+    case 'by-variant':
+      return `${variant}/${customFile ?? frame}${suffix}`
+    case 'by-size':
+      return `${frame}/${customFile ?? variant}${suffix}`
+    case 'flat':
+      return `${customFile ?? `${frame}_${variant}`}${suffix}`
+  }
+}
 
 /** A frame's width and height in pixels when drawn at `scale`. */
 export function exportedSize(frame: { readonly width: number; readonly height: number }, scale: number) {

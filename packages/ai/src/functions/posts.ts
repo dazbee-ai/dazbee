@@ -1,22 +1,32 @@
-// The posts: a brand's last 12 Instagram posts, read by ScrapeCreators from its handle, each with the picture it
-// shows (a reel's cover, a carousel's first). It is free to the workspace: the call log keeps what it really cost.
+// The posts: a brand's 12 best Instagram posts of its last hundred or so, read by ScrapeCreators from its handle in
+// pages, each with the picture it shows (a carousel's first, a reel's cover). The best are its designed posts (photos
+// and carousels) its followers liked and commented on most, then its reels the same way when there aren't 12; paid
+// partnerships and giveaways are left out, being other people's or a contest's, not the brand's own creative. It is
+// free to the workspace: the call log keeps what it really cost.
 import { z } from 'zod'
 
 import type { CallInput, CallOutput } from '@dazbee/schema'
 
 import type { AiFunctionDef, ScrapedAd } from './types.ts'
 
-/** How many of the brand's latest posts a scan keeps. */
+/** How many of the brand's posts a scan keeps. */
 export const MAX_POSTS = 12
+
+/** How many pages of posts a scan reads, about 12 posts a page. */
+const PAGES = 8
 
 export const posts: AiFunctionDef = {
   kind: 'scrape',
   presets: {
-    // One credit a request: US$0.0022 with 18% GST at ₹96.31.
+    // One credit a page, up to 8 pages: US$0.0022 a credit with 18% GST at ₹96.31.
     scrapecreators: {
       model: 'scrapecreators-api',
-      settings: { path: '/v2/instagram/user/posts', param: 'handle' },
-      guess: { cost: 213_654n, seconds: 10 },
+      settings: {
+        path: '/v2/instagram/user/posts',
+        param: 'handle',
+        pages: { most: PAGES, items: 'items', cursor: 'next_max_id', more: 'more_available' },
+      },
+      guess: { cost: 1_709_232n, seconds: 40 },
     },
   },
   fixedCharge: () => 0n,
@@ -27,6 +37,18 @@ const WORDS = 200
 
 /** A text ScrapeCreators may give in some other shape, or not at all. */
 const Text = z.string().nullish().catch(null)
+
+/** A count ScrapeCreators may give in some other shape, or not at all. */
+const Count = z.number().nonnegative().nullish().catch(null)
+
+/** Instagram's media type of a video, a reel among them. */
+const VIDEO = 2
+
+/** How much a comment counts against a like when posts are ranked: it takes more to write one. */
+const COMMENT_WEIGHT = 3
+
+/** A caption that runs a giveaway or a contest, or asks for a comment to send something. */
+const GIVEAWAY = /\b(giveaways?|contests?)\b|\bcomment\s+["“'‘]?[\p{L}\p{N}]+["”'’]?\s+(to|for|and|below)\b/iu
 
 /** A picture's versions, largest first, as Instagram gives them. */
 const Versions = z
@@ -48,6 +70,11 @@ const PostsAnswer = z.object({
           code: z.string().min(1),
           url: Text,
           taken_at: z.number().nullish().catch(null),
+          media_type: z.number().nullish().catch(null),
+          like_count: Count,
+          comment_count: Count,
+          like_and_view_counts_disabled: z.boolean().nullish().catch(null),
+          is_paid_partnership: z.boolean().nullish().catch(null),
           caption: z.object({ text: Text }).nullish().catch(null),
           image_versions2: Versions,
           display_uri: Text,
@@ -69,7 +96,9 @@ export function postsCall(handle: string): CallInput {
 }
 
 /**
- * The latest `MAX_POSTS` posts the answer holds that show a picture, each once by its code, newest first; none for any
+ * The best `MAX_POSTS` posts the answer holds that show a picture, each once by its code: the brand's own photos and
+ * carousels first, then its reels, each by how much its followers liked and commented on it, most first (posts whose
+ * counts are hidden after those with counts, newest first); paid partnerships and giveaways left out. None for any
  * other output.
  */
 export function instagramPostsOf(output: CallOutput | undefined): ScrapedAd[] {
@@ -78,23 +107,40 @@ export function instagramPostsOf(output: CallOutput | undefined): ScrapedAd[] {
   if (!answer.success) return []
   const first = (versions: z.infer<typeof Versions>) => versions?.candidates?.find(Boolean)?.url ?? null
   const seen = new Set<string>()
-  return (answer.data.items ?? [])
-    .flatMap((post): ScrapedAd[] => {
-      if (!post || seen.has(post.code)) return []
-      const picture =
-        first(post.image_versions2) ?? post.display_uri ?? first(post.carousel_media?.find(Boolean)?.image_versions2)
-      if (!picture) return []
-      seen.add(post.code)
-      return [
-        {
-          source: 'instagram',
-          sourceId: post.code,
-          picture,
-          link: post.url ?? `https://www.instagram.com/p/${post.code}/`,
-          startedAt: typeof post.taken_at === 'number' ? new Date(post.taken_at * 1000) : null,
-          words: `caption: ${JSON.stringify((post.caption?.text ?? '').slice(0, WORDS))}`,
-        },
-      ]
-    })
+  const kept = (answer.data.items ?? []).flatMap((post) => {
+    if (!post || seen.has(post.code)) return []
+    seen.add(post.code)
+    const caption = post.caption?.text ?? ''
+    if (post.is_paid_partnership === true || GIVEAWAY.test(caption)) return []
+    const picture =
+      first(post.image_versions2) ?? post.display_uri ?? first(post.carousel_media?.find(Boolean)?.image_versions2)
+    if (!picture) return []
+    const hidden = post.like_and_view_counts_disabled === true || post.like_count == null
+    const ad: ScrapedAd = {
+      source: 'instagram',
+      sourceId: post.code,
+      picture,
+      link: post.url ?? `https://www.instagram.com/p/${post.code}/`,
+      startedAt: typeof post.taken_at === 'number' ? new Date(post.taken_at * 1000) : null,
+      words: `caption: ${JSON.stringify(caption.slice(0, WORDS))}`,
+    }
+    return [
+      {
+        ad,
+        reel: post.media_type === VIDEO,
+        score: hidden ? null : (post.like_count ?? 0) + COMMENT_WEIGHT * (post.comment_count ?? 0),
+        taken: post.taken_at ?? 0,
+      },
+    ]
+  })
+  return kept
+    .sort(
+      (a, b) =>
+        Number(a.reel) - Number(b.reel) ||
+        Number(a.score === null) - Number(b.score === null) ||
+        (b.score ?? 0) - (a.score ?? 0) ||
+        b.taken - a.taken,
+    )
     .slice(0, MAX_POSTS)
+    .map(({ ad }) => ad)
 }

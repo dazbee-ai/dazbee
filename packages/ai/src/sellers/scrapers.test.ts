@@ -210,6 +210,45 @@ describe('scrapecreatorsSeller', () => {
     expect(await spent.catch((error: unknown) => sellerFailure(error))).toBe('next-seller')
   })
 
+  it('reads an endpoint in pages by its cursor, joining their items and adding up their credits', async () => {
+    const pageOf = (items: string[], cursor: string | null) =>
+      JSON.stringify({ items, next_max_id: cursor, more_available: cursor !== null })
+    const { fetch, sent } = fakeFetch([
+      ['next_max_id=c2', { body: pageOf(['c'], null) }],
+      ['next_max_id=c1', { body: pageOf(['b'], 'c2') }],
+      ['/v2/instagram/user/posts', { body: pageOf(['a'], 'c1') }],
+    ])
+    const pages = { most: 8, items: 'items', cursor: 'next_max_id', more: 'more_available' }
+    const options = { path: '/v2/instagram/user/posts', param: 'handle', pages }
+    const seller = scrapecreatorsSeller('test-key', { fetch })
+    const answer = await seller.call(requestOf({ kind: 'scrape', target: 'brand' }, options))
+    expect(sent.map((s) => new URL(s.url).search)).toEqual([
+      '?handle=brand',
+      '?handle=brand&next_max_id=c1',
+      '?handle=brand&next_max_id=c2',
+    ])
+    expect(answer.output).toMatchObject({ json: { items: ['a', 'b', 'c'] } })
+    expect(answer.usage).toEqual({ 'seller-credit': 3 })
+    const two = await seller.call(
+      requestOf({ kind: 'scrape', target: 'brand' }, { ...options, pages: { ...pages, most: 2 } }),
+    )
+    expect(two.output).toMatchObject({ json: { items: ['a', 'b'] } })
+  })
+
+  it('keeps the pages read when a later page fails', async () => {
+    const { fetch } = fakeFetch([
+      ['next_max_id=c1', { status: 500, body: JSON.stringify({ message: 'down' }) }],
+      ['/v2/instagram/user/posts', { body: JSON.stringify({ items: ['a'], next_max_id: 'c1', more_available: true }) }],
+    ])
+    const pages = { most: 8, items: 'items', cursor: 'next_max_id', more: 'more_available' }
+    const options = { path: '/v2/instagram/user/posts', param: 'handle', pages }
+    const answer = await scrapecreatorsSeller('test-key', { fetch }).call(
+      requestOf({ kind: 'scrape', target: 'brand' }, options),
+    )
+    expect(answer.output).toMatchObject({ json: { items: ['a'] } })
+    expect(answer.usage).toEqual({ 'seller-credit': 1 })
+  })
+
   it('fails a call whose answer says it found nothing, without trying again', async () => {
     const seller = scrapecreatorsSeller('test-key', {
       fetch: fakeFetch([['scrapecreators', { body: JSON.stringify({ success: false, message: 'No such account' }) }]])

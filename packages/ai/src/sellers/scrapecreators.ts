@@ -1,15 +1,33 @@
-// ScrapeCreators' adapter for scrape calls: one GET of the endpoint the preset's settings name (or, for a preset that
+// ScrapeCreators' adapter for scrape calls: a GET of the endpoint the preset's settings name (or, for a preset that
 // names several, the one the call names), the call's target sent as the parameter they name beside their fixed
-// parameters, its answer given back as JSON and billed the credits it says it charged, one when it doesn't say. Written from ScrapeCreators' docs (docs.scrapecreators.com) as read on 15 Dec 2026: the key in the
+// parameters, its answer given back as JSON and billed the credits it says it charged, one when it doesn't say. An
+// endpoint whose settings name pages is read page after page by its cursor, its items joined into the first answer's
+// and its credits added up; a later page that fails ends the reading with the pages read. Written from ScrapeCreators' docs (docs.scrapecreators.com) as read on 15 Dec 2026: the key in the
 // `x-api-key` header, a 402 when the credits are used up, no rate limit, and a failed request costs nothing.
 import { type SellerAdapter, type SellerAnswer, SellerError, type SellerRequest } from './seller.ts'
 
-/** What a ScrapeCreators preset's settings say: the endpoint's path, the parameter the target goes in, and fixed ones. */
+/** How an endpoint is read in pages. */
+interface Pages {
+  most: number
+  items: string
+  cursor: string
+  more: string
+}
+
+/**
+ * What a ScrapeCreators preset's settings say: the endpoint's path, the parameter the target goes in, fixed ones, and
+ * for an endpoint read in pages, how many pages at most, the answer's list, the cursor it gives for the next page
+ * (sent back as the parameter of the same name) and the flag that says there is one.
+ */
 interface Endpoint {
   path: string
   param: string
   query?: Record<string, string>
+  pages?: Pages
 }
+
+/** A ScrapeCreators answer as the adapter reads it. */
+type Body = Record<string, unknown> & { success?: boolean; message?: string; credits_charged?: unknown }
 
 /** ScrapeCreators' API. */
 const BASE_URL = 'https://api.scrapecreators.com'
@@ -34,27 +52,51 @@ async function read(fetchOf: typeof fetch, apiKey: string, request: SellerReques
   const { input } = request
   if (input.kind !== 'scrape') throw new SellerError(`ScrapeCreators makes no ${input.kind} call`, { status: 400 })
   const endpoint = endpointOf(request.options, input.endpoint)
-  const url = new URL(endpoint.path, BASE_URL)
-  for (const [name, value] of Object.entries(endpoint.query ?? {})) url.searchParams.set(name, value)
-  url.searchParams.set(endpoint.param, input.target)
-  const response = await fetchOf(url, { headers: { 'x-api-key': apiKey }, signal: request.signal })
-  const body = (await response.json().catch(() => null)) as {
-    success?: boolean
-    message?: string
-    credits_charged?: unknown
-  } | null
-  if (!response.ok || body === null) {
-    throw new SellerError(body?.message ?? `ScrapeCreators answered ${response.status}`, {
-      status: response.ok ? 502 : response.status,
-    })
+  const page = async (cursor: string | null): Promise<Body> => {
+    const url = new URL(endpoint.path, BASE_URL)
+    for (const [name, value] of Object.entries(endpoint.query ?? {})) url.searchParams.set(name, value)
+    url.searchParams.set(endpoint.param, input.target)
+    if (cursor !== null && endpoint.pages) url.searchParams.set(endpoint.pages.cursor, cursor)
+    const response = await fetchOf(url, { headers: { 'x-api-key': apiKey }, signal: request.signal })
+    const body = (await response.json().catch(() => null)) as Body | null
+    if (!response.ok || body === null) {
+      throw new SellerError(body?.message ?? `ScrapeCreators answered ${response.status}`, {
+        status: response.ok ? 502 : response.status,
+      })
+    }
+    // An answer that says it found nothing, such as an account that doesn't exist, fails the call for good.
+    if (body.success === false) throw new SellerError(body.message ?? 'ScrapeCreators found nothing', { status: 422 })
+    return body
   }
-  // An answer that says it found nothing, such as an account that doesn't exist, fails the call for good.
-  if (body.success === false) throw new SellerError(body.message ?? 'ScrapeCreators found nothing', { status: 422 })
-  const credits = body.credits_charged
+  const first = await page(null)
+  let credits = creditsOf(first)
+  const pages = endpoint.pages
+  if (!pages) return { output: { kind: 'text', text: '', json: first }, usage: { 'seller-credit': credits } }
+  const items = Array.isArray(first[pages.items]) ? [...(first[pages.items] as unknown[])] : []
+  let last = first
+  for (let read = 1; read < pages.most; read++) {
+    const cursor = last[pages.cursor]
+    if (last[pages.more] !== true || typeof cursor !== 'string' || cursor === '') break
+    try {
+      last = await page(cursor)
+    } catch (error) {
+      // A page that can't be read ends the reading: the pages read so far stand, and a failed request costs nothing.
+      if (request.signal?.aborted) throw error
+      break
+    }
+    credits += creditsOf(last)
+    if (Array.isArray(last[pages.items])) items.push(...(last[pages.items] as unknown[]))
+  }
   return {
-    output: { kind: 'text', text: '', json: body },
-    usage: { 'seller-credit': typeof credits === 'number' && credits >= 0 ? credits : 1 },
+    output: { kind: 'text', text: '', json: { ...first, [pages.items]: items } },
+    usage: { 'seller-credit': credits },
   }
+}
+
+/** The credits an answer says it charged, one when it doesn't say. */
+function creditsOf(body: Body): number {
+  const credits = body.credits_charged
+  return typeof credits === 'number' && credits >= 0 ? credits : 1
 }
 
 /**
@@ -71,7 +113,7 @@ function endpointOf(options: Record<string, unknown>, name: string | undefined):
         : null
   if (!named || typeof named !== 'object')
     throw new SellerError(`the preset names no endpoint ${name}`, { status: 400 })
-  const { path, param, query } = named as Record<string, unknown>
+  const { path, param, query, pages } = named as Record<string, unknown>
   if (typeof path !== 'string' || !path.startsWith('/') || typeof param !== 'string')
     throw new SellerError('the preset names no ScrapeCreators endpoint', { status: 400 })
   const fixed =
@@ -80,5 +122,15 @@ function endpointOf(options: Record<string, unknown>, name: string | undefined):
           Object.entries(query).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
         )
       : {}
-  return { path, param, query: fixed }
+  const paged = pagesOf(pages)
+  return { path, param, query: fixed, ...(paged ? { pages: paged } : {}) }
+}
+
+/** How an endpoint's settings say it is read in pages, when they say so whole. */
+function pagesOf(value: unknown): Pages | null {
+  if (!value || typeof value !== 'object') return null
+  const { most, items, cursor, more } = value as Record<string, unknown>
+  if (typeof most !== 'number' || most < 1 || typeof items !== 'string') return null
+  if (typeof cursor !== 'string' || typeof more !== 'string') return null
+  return { most: Math.floor(most), items, cursor, more }
 }

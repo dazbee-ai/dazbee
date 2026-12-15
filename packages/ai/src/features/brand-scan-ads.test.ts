@@ -72,7 +72,7 @@ describe('the brand scan’s ads', () => {
     // The profile is written from the reads of the ads and posts, and the accounts.
     const prompt = profilePrompt(requests)
     expect(prompt).toContain('Ads running now on Meta (notes of 10, longest-running first)')
-    expect(prompt).toContain('Instagram posts (notes of the latest 12)')
+    expect(prompt).toContain('Instagram posts (notes of its 12 best-liked, designed posts first)')
     expect(prompt).toContain(`"headline":${JSON.stringify(meta[0]?.read?.headline)}`)
     expect((await besideKit(who)).accounts).toEqual({
       found: {

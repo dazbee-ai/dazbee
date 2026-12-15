@@ -106,7 +106,11 @@ const PRESETS: Record<
   },
   'posts/scrapecreators': {
     model: 'scrapecreators-api',
-    settings: { path: '/v2/instagram/user/posts', param: 'handle' },
+    settings: {
+      path: '/v2/instagram/user/posts',
+      param: 'handle',
+      pages: { most: 8, items: 'items', cursor: 'next_max_id', more: 'more_available' },
+    },
     ceiling: null,
     prompt: null,
   },

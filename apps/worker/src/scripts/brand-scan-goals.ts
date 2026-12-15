@@ -2,7 +2,8 @@
 // runs with the sellers' keys: adds each test brand to a workspace of our own, saves one brand scan job for each
 // (past the day's limits, which only people's starts keep), waits for the worker to end them, and prints each
 // brand's measures and the totals against the spec's goals as JSON. Its scans are real and paid.
-//   node apps/worker/src/scripts/brand-scan-goals.ts [--workspace dev-workspace] [--member dev-user]
+// With --measure it saves no scans and measures the test brands the last run added instead.
+//   node apps/worker/src/scripts/brand-scan-goals.ts [--workspace dev-workspace] [--member dev-user] [--measure]
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 
@@ -33,6 +34,7 @@ const { values } = parseArgs({
   options: {
     workspace: { type: 'string', default: 'dev-workspace' },
     member: { type: 'string', default: 'dev-user' },
+    measure: { type: 'boolean', default: false },
   },
 })
 const databaseUrl = process.env.DATABASE_URL ?? 'postgres://dazbee:dazbee-local@127.0.0.1:55432/dazbee'
@@ -40,8 +42,14 @@ const { db, close } = openDatabase(databaseUrl)
 const boss = new PgBoss({ connectionString: databaseUrl, max: 2, supervise: false, schedule: false })
 await boss.start()
 
+/** The first row of a raw query, typed as `T`. */
+async function first<T>(query: ReturnType<typeof sql>): Promise<T | undefined> {
+  const { rows } = await db.execute(query)
+  return rows[0] as T | undefined
+}
+
 const runs: { brand: string; name: string; sellsOnline: boolean; job: string }[] = []
-for (const test of BRANDS) {
+for (const test of values.measure ? [] : BRANDS) {
   const brand = newId()
   await db
     .insert(brands)
@@ -60,6 +68,13 @@ for (const test of BRANDS) {
   console.error(`saved ${test.name}`)
 }
 
+for (const test of values.measure ? BRANDS : []) {
+  const last = await first<{ brand: string; job: string }>(sql`
+    select b.id as brand, j.id as job from brands b join ai_jobs j on j.kind = 'brand-scan' and j.input ->> 'brandId' = b.id
+    where b.workspace_id = ${values.workspace} and b.name = ${`${test.name} (goals)`} order by j.created_at desc limit 1`)
+  if (last) runs.push({ ...last, name: test.name, sellsOnline: test.sellsOnline })
+}
+
 const ids = runs.map((run) => run.job)
 const until = Date.now() + WAIT_MS
 for (;;) {
@@ -73,35 +88,29 @@ for (;;) {
 
 const rows = []
 for (const run of runs) {
-  const [job] = (await db.execute(sql`
-    select state as status, extract(epoch from (ended_at - created_at)) as seconds from ai_jobs where id = ${run.job}`)) as unknown as {
+  const job = await first<{
     status: string
     seconds: string | null
-  }[]
-  const [cost] = (await db.execute(sql`
-    select coalesce(sum(real_cost), 0) as cost from ai_calls where job_id = ${run.job}`)) as unknown as {
+  }>(sql`
+    select state as status, extract(epoch from (ended_at - created_at)) as seconds from ai_jobs where id = ${run.job}`)
+  const cost = await first<{
     cost: string
-  }[]
-  const [kit] = (await db.execute(sql`
-    select logo_asset_id is not null as logo, jsonb_array_length(coalesce(colors, '[]'::jsonb)) as colours,
-      profile is not null as profile, to_jsonb(brand_kits) -> 'accounts' as accounts
-    from brand_kits where brand_id = ${run.brand}`)) as unknown as {
+  }>(sql`
+    select coalesce(sum(real_cost), 0) as cost from ai_calls where job_id = ${run.job}`)
+  const kit = await first<{
     logo: boolean
     colours: number
     profile: boolean
     accounts: unknown
-  }[]
-  const [products] = (await db.execute(sql`
+  }>(sql`
+    select logo_asset_id is not null as logo, jsonb_array_length(coalesce(colors, '[]'::jsonb)) as colours,
+      profile is not null as profile, to_jsonb(brand_kits) -> 'accounts' as accounts
+    from brand_kits where brand_id = ${run.brand}`)
+  const products = await first<{ rows: string }>(sql`
     select count(r.*) as rows from feeds f join feed_rows r on r.feed_id = f.id
-    where f.brand_id = ${run.brand} and f.name = 'Products'`)) as unknown as { rows: string }[]
-  const [pastAds] = (await db
-    .execute(
-      sql`
-    select count(*) as ads from past_ads where brand_id = ${run.brand}`,
-    )
-    .catch(() => [{ ads: 'n/a' }])) as unknown as {
-    ads: string
-  }[]
+    where f.brand_id = ${run.brand} and f.name = 'Products'`)
+  const pastAds = await first<{ ads: string }>(sql`
+    select count(*) as ads from past_ads where brand_id = ${run.brand}`)
   rows.push({
     brand: run.name,
     status: job?.status,

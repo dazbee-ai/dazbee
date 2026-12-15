@@ -181,6 +181,8 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     ],
   ],
   async load(on, input) {
+    // An earlier attempt that stopped before its picks ended leaves its thumbnails.
+    await removeTemporary(on)
     const [kit] = await on.db
       .select({ accounts: brandKits.accounts })
       .from(brandKits)
@@ -219,23 +221,25 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
   },
   async staged(on, input, calls, { loaded, answers }) {
     if (!calls.includes(BRAND_SCAN_CALL.postPicks)) return
-    await removeThumbnails(on, loaded)
+    await removeTemporary(on)
     const posts = answers.get(BRAND_SCAN_CALL.posts)
-    if (!posts) return
+    const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
+    if (!posts || !site) return
     const looks = new Map<string, PostLook>()
     for (const [index, pick] of loaded.picks) {
       for (const [code, look] of looksOf(answers.get(index), pick.posts)) looks.set(code, look)
     }
     const removed = (ad: ScrapedAd) => loaded.stored.get(pastAdKey(ad))?.removed === true
     const { passed, others } = rankedPosts(posts, looks, removed)
-    const handle = postsHandleOf(posts)
+    // The account the posts call read, as it was built: a rescan of the same account keeps what was kept before.
+    const handle = accountsOf(input, site, loaded, answers).instagram
     const before = handle && rescanSince(loaded, handle) !== null ? keptBefore(loaded) : []
     await keep(on, input, loaded, 'instagram', keptPosts(passed, before, others))
     const kept = new Set(loaded.kept.instagram.map((ad) => ad.pastAdId))
     await dropPastAds(on, input.brandId, 'instagram', kept)
   },
   async finished(on, input, answers, loaded) {
-    await removeThumbnails(on, loaded)
+    await removeTemporary(on)
     const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
     const answer = profileOf(answers.get(BRAND_SCAN_CALL.profile))
     if (!site && !answer) return
@@ -321,8 +325,9 @@ async function keep(
 }
 
 /**
- * Stores the thumbnails of the posts the posts list's `output` holds that the post pick looks at, and gives them to
- * the pick calls in turn, up to `POSTS_A_PICK` a call; a post whose thumbnail can't be stored isn't looked at.
+ * Stores the thumbnails of the posts the posts list's `output` holds that the post pick looks at, as the job's
+ * temporary files, and gives them to the pick calls in turn, up to `POSTS_A_PICK` a call: the same posts in the same
+ * places on every attempt, as the list is the same.
  */
 async function planPicks(on: FeatureRun, loaded: ScanState, output: CallOutput): Promise<void> {
   const posts = postsToPick(postCandidates(output)).slice(0, POST_PICK_CALL_INDEXES.length * POSTS_A_PICK)
@@ -330,26 +335,16 @@ async function planPicks(on: FeatureRun, loaded: ScanState, output: CallOutput):
     on,
     posts.map((post) => post.thumbnail),
   )
-  const looked = posts.flatMap((post, i) => {
-    const picture = pictures[i]
-    return picture ? [{ post, picture }] : []
-  })
   for (const [turn, index] of POST_PICK_CALL_INDEXES.entries()) {
-    const given = looked.slice(turn * POSTS_A_PICK, (turn + 1) * POSTS_A_PICK)
+    const from = turn * POSTS_A_PICK
+    const given = posts.slice(from, from + POSTS_A_PICK)
     if (given.length === 0) break
-    loaded.picks.set(index, { posts: given.map(({ post }) => post), pictures: given.map(({ picture }) => picture) })
+    loaded.picks.set(index, { posts: given, pictures: pictures.slice(from, from + POSTS_A_PICK) })
   }
 }
 
-/** Deletes the thumbnails the post pick calls looked at; they are gone from what the scan loaded. */
-async function removeThumbnails(on: FeatureRun, loaded: ScanState): Promise<void> {
-  const keys = [...loaded.picks.values()].flatMap((pick) => pick.pictures)
-  for (const pick of loaded.picks.values()) pick.pictures = []
-  await removeTemporary(on, keys)
-}
-
 /**
- * The Instagram account the brand's last scan that picked posts read, and when that scan started; null when no
+ * The Instagram account the brand's last done scan that picked posts read, and when that scan started; null when no
  * earlier scan of the brand picked posts.
  */
 async function lastPicked(on: FeatureRun, brand: string): Promise<ScanState['picked']> {
@@ -360,6 +355,7 @@ async function lastPicked(on: FeatureRun, brand: string): Promise<ScanState['pic
       and(
         eq(aiJobs.workspaceId, on.workspace),
         eq(aiJobs.kind, 'brand-scan'),
+        eq(aiJobs.state, 'done'),
         ne(aiJobs.id, on.job),
         sql`${aiJobs.input}->>'brandId' = ${brand}`,
         sql`jsonb_exists(${aiJobs.callOutputs}, ${String(BRAND_SCAN_CALL.postPicks)})`,

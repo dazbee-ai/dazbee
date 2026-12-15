@@ -105,11 +105,19 @@ const PostsAccount = z.object({
   ),
 })
 
-/** The handle of the Instagram account the posts answer's first post is from; null for any other output. */
+/**
+ * The handle of the Instagram account most of the posts answer's posts are from, a pinned post of a partner's not
+ * counting against it; null for any other output.
+ */
 export function postsHandleOf(output: CallOutput | undefined): string | null {
   if (output?.kind !== 'text') return null
   const answer = PostsAccount.safeParse(output.json)
-  return answer.success ? (answer.data.items.find(Boolean)?.user.username ?? null) : null
+  if (!answer.success) return null
+  const counts = new Map<string, number>()
+  for (const item of answer.data.items) {
+    if (item) counts.set(item.user.username, (counts.get(item.user.username) ?? 0) + 1)
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
 }
 
 /** The read of the Instagram account `handle`'s latest posts, back to `since` (Unix seconds) when given. */

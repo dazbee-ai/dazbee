@@ -165,6 +165,10 @@ describe('the brand scan’s ads', () => {
     const fresh = withAccount('sleepyowlcoffee', [{ code: 'fresh', display_uri: FRESH, media_type: 8, like_count: 1 }])
     const again = await scan(who, 'sleepyowl', { posts: fresh })
     expect(again.ended.state).toBe('done')
+    // The new post's picture can't be fetched: the pick sees a blank in its place, so every post keeps its number.
+    const pick = again.requests.find((request) => request.call.function === 'post-pick')?.input
+    const photos = postsToPick(postCandidates(fresh))
+    expect(pick?.kind === 'text' && pick.pictures.length).toBe(photos.length)
     const [started] = await db.select({ at: aiJobs.createdAt }).from(aiJobs).where(eq(aiJobs.id, first.job))
     const since = Math.floor((started?.at.getTime() ?? 0) / 1000) - 24 * 60 * 60
     expect(postsRequest(again.requests)).toMatchObject({ since })
@@ -176,8 +180,10 @@ describe('the brand scan’s ads', () => {
     const who = await flowWorkspace()
     await scan(who, 'sleepyowl', { posts: withAccount('sleepyowlcoffee') })
     const before = await pastAdsOf(who, 'instagram')
-    const [dropped] = before
-    if (!dropped) throw new Error('no post kept')
+    const [dropped, deleted] = before
+    if (!dropped || !deleted) throw new Error('no post kept')
+    // The person deletes one post's picture from the library: its row stays, so it is never added back.
+    await db.update(assets).set({ deletedAt: new Date() }).where(eq(assets.id, deleted.assetId))
 
     // The person corrects the brand's Instagram to another account, which the rescan reads from its first post.
     const instagram = { link: 'https://www.instagram.com/otheraccount/', name: 'otheraccount' }
@@ -193,6 +199,7 @@ describe('the brand scan’s ads', () => {
     expect(postsRequest(again.requests)).not.toHaveProperty('since')
     const after = await pastAdsOf(who, 'instagram')
     expect(after.map((ad) => ad.sourceId)).not.toContain(dropped.sourceId)
+    expect(after.map((ad) => ad.id)).toContain(deleted.id)
     const [picture] = await db
       .select({ deletedAt: assets.deletedAt })
       .from(assets)

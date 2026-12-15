@@ -81,7 +81,7 @@ export async function runAttempt(
 /**
  * The workspace's originals as AI calls read and make them: a picture is read only from the workspace's own
  * keys, and a made picture is stored once by its SHA-256, as uploads are. A picture calls only look at is stored in
- * the workspace's temporary folder, and only a file there is ever deleted.
+ * a temporary folder of the workspace's, such as its job's, and only such a folder is ever deleted.
  */
 export function workspaceFiles(storage: Storage, workspace: string): PictureFiles {
   const own = `workspaces/${workspace}/`
@@ -97,14 +97,13 @@ export function workspaceFiles(storage: Storage, workspace: string): PictureFile
       if (!(await storage.exists(key))) await storage.put(key, bytes, type)
       return key
     },
-    async saveTemporary(bytes, type) {
-      const key = `${temporaryFolder(workspace)}${randomUUID()}`
+    async saveTemporary(folder, bytes, type) {
+      const key = `${temporaryFolder(workspace, folder)}${randomUUID()}`
       await storage.put(key, bytes, type)
       return key
     },
-    async removeTemporary(key) {
-      if (!key.startsWith(temporaryFolder(workspace))) throw new Error(`the file ${key} is not a temporary one`)
-      await storage.delete(key)
+    async removeTemporary(folder) {
+      await storage.deleteFolder(temporaryFolder(workspace, folder))
     },
   }
 }

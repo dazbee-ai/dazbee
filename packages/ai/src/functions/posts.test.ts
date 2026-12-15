@@ -124,7 +124,9 @@ describe('keptPosts', () => {
 
 describe('postsHandleOf', () => {
   it('reads the account the posts are from', () => {
-    expect(postsHandleOf(answerOf([null, postOf('a', { user: { username: 'brand' } })]))).toBe('brand')
+    const partner = postOf('pinned', { user: { username: 'partner' } })
+    const own = [postOf('a', { user: { username: 'brand' } }), postOf('b', { user: { username: 'brand' } })]
+    expect(postsHandleOf(answerOf([null, partner, ...own]))).toBe('brand')
     expect(postsHandleOf(answerOf([]))).toBeNull()
   })
 })

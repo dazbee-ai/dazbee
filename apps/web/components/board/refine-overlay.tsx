@@ -1,18 +1,17 @@
 'use client'
 
 // Board-dimmed Refine overlay (`mocks/05-refine`): opens over the live Board without moving the
-// camera, pairs `RefineCanvas` + bottom cobalt Message composer (with mark count chip & Fast/Precise
-// toggle) + right `RefineVersions` card. Sends mask PNG to `POST .../ai/parts` and starts `kind: 'refine'`.
+// camera, pairs `RefineCanvas` + bottom cobalt Message composer (with mark count chip) + right
+// `RefineVersions` card. Sends mask PNG to `POST .../ai/parts` and starts `kind: 'refine'`.
 import { type FormEvent, useEffect, useState } from 'react'
 
-import { AiJobRefused, type AiMode, AssetSummary, type BoardPicture } from '@dazbee/schema'
+import { AiJobRefused, AssetSummary, type BoardPicture } from '@dazbee/schema'
 
 import { ArrowUpIcon, CircleNotchIcon, MagicWandIcon, XIcon } from '@/components/ui/icons.tsx'
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
 import { countBrushMarks, exportMarksPng, type RefineStroke } from '@/lib/board/refine-marks.ts'
 import { boardPath, brandPath, readJson } from '@/lib/brand-routes.ts'
 import { refusalKey, refusedWords } from '@/lib/brief.ts'
-import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format } from '@/lib/i18n/index.ts'
 
@@ -45,11 +44,9 @@ export function RefineOverlay({
   const t = useMessages()
   const locale = useLocale()
   const r = t.board.refine
-  const s = t.home.studio
 
   const [strokes, setStrokes] = useState<RefineStroke[]>([])
   const [message, setMessage] = useState('')
-  const [mode, setMode] = useState<AiMode>('precise')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -103,7 +100,6 @@ export function RefineOverlay({
           message: trimmed,
           ...(marksAssetId ? { marksAssetId } : {}),
           size: { width: take.width, height: take.height },
-          mode,
         }),
       })
 
@@ -216,28 +212,6 @@ export function RefineOverlay({
             </div>
 
             <div className="flex items-center gap-2">
-              <div
-                role="radiogroup"
-                aria-label={s.mode.label}
-                className="inline-flex items-center gap-0.5 rounded-full bg-surface p-0.75"
-              >
-                {(['fast', 'precise'] as const).map((choice) => (
-                  <button
-                    key={choice}
-                    type="button"
-                    role="radio"
-                    aria-checked={mode === choice}
-                    onClick={() => setMode(choice)}
-                    className={cn(
-                      'h-9.5 cursor-pointer rounded-full px-4.5 text-body font-medium transition-colors duration-150',
-                      mode === choice ? 'bg-accent-soft text-accent-text' : 'text-muted hover:text-text',
-                    )}
-                  >
-                    {s.mode[choice]}
-                  </button>
-                ))}
-              </div>
-
               <button
                 type="submit"
                 disabled={sending || !message.trim()}

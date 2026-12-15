@@ -25,7 +25,7 @@ import {
 } from '@dazbee/schema'
 
 import { CUT_OFF } from './call-log.ts'
-import { flowCalls, flowMode, type HeldCall, holdOf } from './features/holds.ts'
+import { flowCalls, type HeldCall, holdOf } from './features/holds.ts'
 import { endHold, hold } from './ledger.ts'
 import { presetsFor } from './picks.ts'
 import { aiSettingsOf } from './settings.ts'
@@ -105,11 +105,10 @@ export async function saveJob(tx: Tx, boss: PgBoss, job: NewJob): Promise<SavedJ
   const settings = await aiSettingsOf(tx)
   if ((await spentToday(tx)) >= settings.spendingStop) return { ok: false, refusal: 'stopped' }
   const id = newId()
-  const mode = parsed.kind === 'calls' ? null : await flowMode(tx, job.workspace, parsed)
   const calls: HeldCall[] =
     parsed.kind === 'calls'
       ? parsed.input.calls.map((call) => ({ fn: call.function, preset: call.preset, input: call.input }))
-      : await flowCalls(tx, job.workspace, parsed, await presetsFor(tx, mode))
+      : await flowCalls(tx, job.workspace, parsed, await presetsFor(tx))
   // A flow job keeps the preset of each AI function its calls use; a `calls` job's calls name theirs.
   const presets = parsed.kind === 'calls' ? null : Object.fromEntries(calls.map((call) => [call.fn, call.preset]))
   const cost = await holdOf(tx, calls)
@@ -122,7 +121,7 @@ export async function saveJob(tx: Tx, boss: PgBoss, job: NewJob): Promise<SavedJ
     memberId: job.member,
     kind: parsed.kind,
     input: parsed.input,
-    mode,
+    mode: null,
     presets,
     queue,
     queueJobId,
@@ -201,9 +200,7 @@ export async function startAttempt(
     const attempt = row.attempt + 1
     const input = parseJob(row.kind, row.input)
     // A flow job saved with no presets takes the ones in use now, and keeps them for its later attempts.
-    const presets =
-      row.presets ??
-      (input.kind === 'calls' ? {} : await presetsFor(tx, row.mode ?? (await flowMode(tx, row.workspaceId, input))))
+    const presets = row.presets ?? (input.kind === 'calls' ? {} : await presetsFor(tx))
     await tx
       .update(aiJobs)
       .set({ state: 'running', attempt, startedAt: row.startedAt ?? new Date(), presets })

@@ -52,7 +52,6 @@ const round = {
   words: 'Diwali serum sale, 20% off',
   pictures: ['workspaces/w/originals/product'],
   size: { width: 1080, height: 1080 },
-  mode: 'fast',
   brand: { name: 'Harbour', colors: ['#14213D'], fonts: ['Lora'], voice: 'Warm' },
 }
 
@@ -64,14 +63,14 @@ function objectsOf(schema: unknown): Record<string, unknown>[] {
 }
 
 describe('RoundInput', () => {
-  it('takes a brief with its brand and kit logo, the tab-made ids of four frames and their picture layers, a size and a mode', () => {
+  it('takes a brief with its brand and kit logo, the tab-made ids of four frames and their picture layers, and a size', () => {
     expect(RoundInput.parse(round).frames).toHaveLength(4)
     expect(RoundInput.parse({ ...round, logoKey: 'workspaces/w/originals/logo' }).logoKey).toBe(
       'workspaces/w/originals/logo',
     )
     expect(RoundInput.safeParse({ ...round, brandId: undefined }).success).toBe(false)
     expect(RoundInput.safeParse({ ...round, frames: round.frames.slice(0, 3) }).success).toBe(false)
-    expect(RoundInput.safeParse({ ...round, mode: 'slow' }).success).toBe(false)
+    expect(RoundInput.safeParse({ ...round, mode: 'fast' }).success).toBe(true)
   })
 
   it('refuses a size the AI isn’t offered', () => {

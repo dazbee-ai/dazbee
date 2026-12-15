@@ -55,7 +55,6 @@ export const round: AiFeatureDef<RoundInput | MoreLikeThisInput> = {
       build: ({ input, answers, model, prompt }) => draftCall(input, planOf(answers), n, model, prompt),
     })),
   ],
-  mode: (_db, _workspace, input) => input.mode,
   name: (_on, input) => briefTitle(input.words),
   async kept(on, input, index, output) {
     if (index !== ROUND_CALL.plan) return
@@ -87,7 +86,6 @@ export const tryAgain: AiFeatureDef<TryAgainInput, StoredBrief> = {
       },
     ],
   ],
-  mode: async (db, workspace, input) => (await storedBrief(db, workspace, input.briefId))?.mode ?? null,
   async check(db, workspace, input) {
     if (!(await storedBrief(db, workspace, input.briefId))) throw new Error(`no brief ${input.briefId}`)
   },
@@ -134,7 +132,6 @@ async function storedBrief(db: Db | Tx, workspace: string, id: string): Promise<
     pictures: row.pictureKeys,
     logoKey: row.logoKey ?? undefined,
     size: { width: row.width, height: row.height },
-    mode: row.mode,
     plan: plan.success ? plan.data : null,
   }
 }

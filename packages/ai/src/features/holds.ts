@@ -1,7 +1,7 @@
 // What a job holds: each call it may make at its preset's cost, or its AI function's fixed charge, summed and
 // raised by the hold's margin. A feature's calls come from its declaration.
 import type { Db, Tx } from '@dazbee/db'
-import type { AiFeature, AiFeatureInput, AiMode, CallInput } from '@dazbee/schema'
+import type { AiFeature, AiFeatureInput, CallInput } from '@dazbee/schema'
 
 import { aiFunctionDef, presetOf } from '../functions/ai-function.ts'
 import { presetNumbers } from '../measured.ts'
@@ -27,11 +27,6 @@ export function featureCalls(feature: AiFeature, shape: Shape, presets: Record<s
     .stages(shape)
     .flat()
     .map((call) => ({ fn: call.fn, preset: presets[call.fn] ?? '', input: call.held?.(shape) }))
-}
-
-/** The mode `flow` of `workspace` is asked for in, or null for a feature no mode changes. */
-export async function flowMode(db: Db | Tx, workspace: string, flow: AiFeatureInput): Promise<AiMode | null> {
-  return (await FEATURES[flow.kind].mode?.(db, workspace, flow.input)) ?? null
 }
 
 /**

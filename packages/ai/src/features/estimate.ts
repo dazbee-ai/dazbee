@@ -16,7 +16,7 @@ import type { Shape } from './types.ts'
 
 /** The action's share of the workspace's live allowance and its seconds. */
 export async function estimateAction(db: Db | Tx, workspace: string, query: AiEstimateQuery): Promise<AiEstimate> {
-  const presets = await presetsFor(db, query.mode)
+  const presets = await presetsFor(db)
   const shape = await shapeOf(db, workspace, query)
   const hold = await holdOf(db, featureCalls(query.action, shape, presets))
   const live = (await grantsOf(db, workspace)).filter((g) => g.live)
@@ -34,7 +34,7 @@ export async function estimateAction(db: Db | Tx, workspace: string, query: AiEs
  * query's shape, with the query's mode's presets.
  */
 export async function actionHold(db: Db | Tx, workspace: string, query: AiEstimateQuery): Promise<bigint> {
-  const presets = await presetsFor(db, query.mode)
+  const presets = await presetsFor(db)
   return holdOf(db, featureCalls(query.action, await shapeOf(db, workspace, query), presets))
 }
 

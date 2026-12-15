@@ -3,10 +3,9 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 
 import { aiPicks, type Db, type Tx } from '@dazbee/db'
-import { AI_FUNCTIONS, AI_MODES, type AiFunction, type AiMode, type PickMode } from '@dazbee/schema'
+import { AI_FUNCTIONS, type AiFunction, type PickMode } from '@dazbee/schema'
 
 import { defaultPreset, isAiFunction, presetOf } from './functions/ai-function.ts'
-import { MODE_PRESETS, modeChanges } from './modes.ts'
 
 /** A pick to add: the AI function, the mode it is for (`NO_MODE` for a function no mode changes), and its preset. */
 export interface NewPick {
@@ -59,16 +58,14 @@ export class PickRefused extends Error {
 }
 
 /**
- * The preset each AI function uses in `mode`: the newest pick when the code has its preset, otherwise the modes
- * list's, otherwise the function's default. An AI function a mode changes is picked for by mode, any other under
- * no mode; with no mode given, a function a mode changes uses its default.
+ * The preset each AI function uses: the newest pick under no mode when the code has its preset,
+ * otherwise the function's default.
  */
-export async function presetsFor(db: Db | Tx, mode: AiMode | null): Promise<Record<AiFunction, string>> {
+export async function presetsFor(db: Db | Tx): Promise<Record<AiFunction, string>> {
   const picks = await newestPicks(db)
   const presets = {} as Record<AiFunction, string>
   for (const fn of AI_FUNCTIONS) {
-    const under = modeChanges(fn) ? mode : NO_MODE
-    presets[fn] = under === null ? defaultPreset(fn) : inUse(fn, under, picks).preset
+    presets[fn] = inUse(fn, NO_MODE, picks).preset
   }
   return presets
 }
@@ -84,9 +81,10 @@ export async function presetsInUse(db: Db | Tx): Promise<Record<AiFunction, Pres
   return all
 }
 
-/** The modes an AI function is picked for: every mode when a mode changes it, otherwise no mode alone. */
-export function pickModes(fn: AiFunction): PickMode[] {
-  return modeChanges(fn) ? [...AI_MODES] : [NO_MODE]
+/** The modes an AI function is picked for: no mode alone now that Fast and Precise are removed. */
+export function pickModes(_fn?: AiFunction): PickMode[] {
+  void _fn
+  return [NO_MODE]
 }
 
 /**
@@ -100,9 +98,7 @@ export async function addPick(db: Db | Tx, pick: NewPick, check?: (pickedAt: Dat
   const { function: fn, mode, preset } = pick
   if (!isAiFunction(fn)) throw new PickRefused(`There is no AI function ${fn}`)
   if (!(pickModes(fn) as string[]).includes(mode)) {
-    throw new PickRefused(
-      modeChanges(fn) ? `${fn} is picked for one of ${AI_MODES.join(', ')}` : `No mode changes ${fn}`,
-    )
+    throw new PickRefused(`No mode changes ${fn}`)
   }
   if (!presetOf(fn, preset)) throw new PickRefused(`${fn} has no preset ${preset}`)
   await db.transaction(async (tx) => {
@@ -157,7 +153,7 @@ async function newestPicks(db: Db | Tx): Promise<Newest[]> {
 function inUse(fn: AiFunction, mode: PickMode, picks: Newest[]): PresetInUse {
   const newest = picks.find((pick) => pick.fn === fn && pick.mode === mode)
   const picked = newest !== undefined && presetOf(fn, newest.preset) !== null
-  const own = (mode === NO_MODE ? undefined : MODE_PRESETS[mode][fn]) ?? defaultPreset(fn)
+  const own = defaultPreset(fn)
   return {
     mode,
     preset: newest && picked ? newest.preset : own,

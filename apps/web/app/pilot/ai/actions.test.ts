@@ -37,7 +37,7 @@ describe('saveSellerOrder', () => {
 })
 
 describe('pickPreset', () => {
-  const pick = { function: 'round-plan', mode: 'precise', preset: 'light-luna', since: '2026-11-27T06:30:00.000Z' }
+  const pick = { function: 'round-plan', mode: '', preset: 'light-luna', since: '2026-11-27T06:30:00.000Z' }
 
   it('sends the pick with when the page read the newest one, and says nothing when it is added', async () => {
     expect(await pickPreset(pick)).toBeNull()

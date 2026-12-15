@@ -1,0 +1,1 @@
+ALTER TABLE "ai_briefs" ALTER COLUMN "mode" DROP NOT NULL;

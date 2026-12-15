@@ -1,7 +1,7 @@
 // What an AI feature declares: the calls it may make, in stages, and what each is built from. The runner, the hold,
 // the wait and the estimate all read this one declaration.
 import type { Db, Tx } from '@dazbee/db'
-import type { AiFunction, AiMode, CallInput, CallOutput, LayerSplitSize } from '@dazbee/schema'
+import type { AiFunction, CallInput, CallOutput, LayerSplitSize } from '@dazbee/schema'
 
 import type { PictureFiles } from '../call.ts'
 import type { JobEnd } from '../jobs.ts'
@@ -70,8 +70,6 @@ export interface AiFeatureDef<Input, Loaded = undefined> {
   shape(input: Input): Shape
   /** Its stages for a shape: a stage's calls are made side by side, and the next stage starts when they end. */
   stages(shape: Shape): FeatureCall<Input, Loaded>[][]
-  /** The mode a job is asked for in; a feature without it is one no mode changes. */
-  mode?(db: Db | Tx, workspace: string, input: Input): Promise<AiMode | null> | AiMode | null
   /** Throws for a job that can't be saved. */
   check?(db: Db | Tx, workspace: string, input: Input): Promise<void>
   /** What it loads before its first call, or how the job ends when it can't. */

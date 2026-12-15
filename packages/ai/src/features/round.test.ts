@@ -10,7 +10,7 @@ import { type MadePicture, readImageHeader } from '@dazbee/schema'
 import { readJob } from '../jobs.ts'
 import { DRAFT_PROMPT, PICTURES_SENTENCE } from '../prompts/ads/draft.ts'
 import { REFERENCE_AD, REFERENCE_KIND, REFERENCE_READER } from '../prompts/ads/reference.ts'
-import { LIKED_DRAFT, ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
+import { LIKED_DRAFT } from '../prompts/ads/round-director.ts'
 import { ROUND_DIRECTOR_LIGHT } from '../prompts/ads/round-director-light.ts'
 import type { SellerRequest } from '../sellers/seller.ts'
 import { db, memoryFiles, newSeller } from '../test-ai.ts'
@@ -67,7 +67,7 @@ describe('a round', () => {
       ...Array(4).fill(['round', 'draft', 'gpt-image-medium']),
     ])
     expect((await db.select().from(aiJobs).where(eq(aiJobs.id, job)))[0]).toMatchObject({
-      mode: 'fast',
+      mode: null,
       presets: { 'round-plan': 'light-luna', draft: 'gpt-image-medium' },
     })
     expect(await chargedCalls(job)).toEqual([0, 1, 2, 3, 4])
@@ -137,39 +137,18 @@ describe('a round', () => {
     expect(await planOf(round.briefId)).toBeNull()
   })
 
-  it('runs the round plan’s full preset in Precise', async () => {
-    const who = await flowWorkspace()
-    const seller = await flowSeller(newSeller('precise'))
-    const job = await saveFlow(who, { kind: 'round', input: await roundOf(who, { mode: 'precise' }) })
-    await runFlow(job, flowDeps(seller))
-
-    expect(seller.requests[0]?.input).toMatchObject({ instructions: ROUND_DIRECTOR })
-    const made = (await readJob(db, who.workspace, job))?.calls.map((call) => call.function)
-    expect(made).toEqual(['round-plan', ...Array(4).fill('draft')])
-    const [plan] = await db.select().from(aiCalls).where(eq(aiCalls.jobId, job)).orderBy(asc(aiCalls.callIndex))
-    expect(plan).toMatchObject({
-      preset: 'full-terra',
-      model: 'gpt-6.1-terra',
-      kind: 'text',
-      settings: { effort: 'low', tier: 'standard' },
-      promptHash: createHash('sha256').update(ROUND_DIRECTOR).digest('hex'),
-    })
-    // The round plan's full preset and four drafts at their first guesses, times 1.25.
-    expect((await ledgerOf(job))[0]?.amount).toBe(-17_175_000n)
-  })
-
   it('runs a job saved with no presets on the presets in use when it starts, and keeps them', async () => {
     const who = await flowWorkspace()
     const seller = await flowSeller(newSeller('no-presets'))
-    const job = await saveFlow(who, { kind: 'round', input: await roundOf(who, { mode: 'precise' }) })
+    const job = await saveFlow(who, { kind: 'round', input: await roundOf(who) })
     // As the last build's API saved it during a deploy.
     await db.update(aiJobs).set({ mode: null, presets: null }).where(eq(aiJobs.id, job))
     expect((await runFlow(job, flowDeps(seller))).state).toBe('done')
 
     const [row] = await db.select().from(aiJobs).where(eq(aiJobs.id, job))
-    expect(row?.presets).toMatchObject({ 'round-plan': 'full-terra', draft: 'gpt-image-medium' })
+    expect(row?.presets).toMatchObject({ 'round-plan': 'light-luna', draft: 'gpt-image-medium' })
     const [plan] = await db.select().from(aiCalls).where(eq(aiCalls.jobId, job)).orderBy(asc(aiCalls.callIndex))
-    expect(plan?.preset).toBe('full-terra')
+    expect(plan?.preset).toBe('light-luna')
   })
 
   it('fails a job whose saved preset the code doesn’t have before any call, with its whole hold given back', async () => {

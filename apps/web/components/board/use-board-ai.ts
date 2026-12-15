@@ -105,7 +105,6 @@ export function useBoardAi({
           words: take.ai?.prompt?.trim() || take.name.trim() || a.moreLikeThis,
           pictures: [],
           size: { width: take.width, height: take.height },
-          mode: 'fast',
         }),
       })
       if (!res.ok) {

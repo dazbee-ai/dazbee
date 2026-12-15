@@ -145,10 +145,9 @@ describe('saveJob', () => {
       words: 'Harbour Coffee, fresh every morning',
       pictures: [],
       size: { width: 1080, height: 1080 },
-      mode: 'precise',
       brand: { name: '', colors: [], fonts: [], voice: '' },
     })
-    // In a transaction that is rolled back, so no other test's Precise round ever reads the pick.
+    // In a transaction that is rolled back, so no other test's round ever reads the pick.
     const read = await db
       .transaction(async (tx) => {
         const saveRound = async () => {
@@ -160,7 +159,7 @@ describe('saveJob', () => {
           (await tx.select().from(aiLedger).where(eq(aiLedger.jobId, job))).map((row) => row.amount)
         const presets = async (job: string) => (await tx.select().from(aiJobs).where(eq(aiJobs.id, job)))[0]?.presets
         const before = await saveRound()
-        await addPick(tx, { function: 'round-plan', mode: 'precise', preset: 'light-luna', by: 'admin' })
+        await addPick(tx, { function: 'round-plan', mode: '', preset: 'full-terra', by: 'admin' })
         const after = await saveRound()
         const result = {
           before: { presets: await presets(before), held: await held(before) },
@@ -170,9 +169,9 @@ describe('saveJob', () => {
       })
       .catch((error: { result?: unknown }) => error.result)
     expect(read).toEqual({
-      // The full plan and four drafts at their first guesses, times 1.25; only the AI functions a round calls.
-      before: { presets: { 'round-plan': 'full-terra', draft: 'gpt-image-medium' }, held: [-17_175_000n] },
-      after: { presets: { 'round-plan': 'light-luna', draft: 'gpt-image-medium' }, held: [-15_925_000n] },
+      // The default plan and four drafts at their first guesses, times 1.25; only the AI functions a round calls.
+      before: { presets: { 'round-plan': 'light-luna', draft: 'gpt-image-medium' }, held: [-15_925_000n] },
+      after: { presets: { 'round-plan': 'full-terra', draft: 'gpt-image-medium' }, held: [-17_175_000n] },
     })
   })
 

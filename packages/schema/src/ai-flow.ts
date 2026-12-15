@@ -3,16 +3,7 @@
 // included, since the model reads them there (packages/ai/src/prompts/ads).
 import { z } from 'zod'
 
-import {
-  type AiFeature,
-  AiMode,
-  GridPoint,
-  LayerSplitSize,
-  MAX_REFERENCES,
-  PartKind,
-  PartShadow,
-  PictureKey,
-} from './ai.ts'
+import { type AiFeature, GridPoint, LayerSplitSize, MAX_REFERENCES, PartKind, PartShadow, PictureKey } from './ai.ts'
 import { MAX_URL_LENGTH } from './api.ts'
 import { BrandProfile } from './brand-profile.ts'
 import type { Design, DesignInput, DesignMeta } from './design.ts'
@@ -109,7 +100,8 @@ export const RoundInput = FlowJob.extend({
   pictures: z.array(PictureKey).max(MAX_REFERENCES),
   referenceKey: PictureKey.optional(),
   size: AiSize,
-  mode: AiMode,
+  /** Legacy field accepted when reading older stored jobs; ignored. */
+  mode: z.string().nullish().optional(),
   brand: BrandFacts,
   /** The brand profile the planner reads after the facts; none for a brand never scanned. */
   profile: BrandProfile.optional(),
@@ -140,7 +132,8 @@ export const RefineInput = FlowJob.extend({
   message: z.string().trim().min(1).max(4000),
   marksKey: PictureKey.optional(),
   size: AiSize,
-  mode: AiMode.optional(),
+  /** Legacy field accepted when reading older stored jobs; ignored. */
+  mode: z.string().nullish().optional(),
 })
 export type RefineInput = z.infer<typeof RefineInput>
 

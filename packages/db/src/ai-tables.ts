@@ -23,7 +23,6 @@ import {
   AI_FRAME_STATES,
   AI_JOB_KINDS,
   AI_JOB_STATES,
-  AI_MODES,
   CALL_KINDS,
   CALL_STATES,
   type CallOutput,
@@ -203,8 +202,8 @@ export const aiJobs = pgTable(
     queueJobId: text('queue_job_id'),
     /** Each done call's output by its call index, so a job run again reuses it. */
     callOutputs: jsonb('call_outputs').$type<Record<string, CallOutput>>().notNull().default({}),
-    /** The mode it was asked for in, and the preset of each AI function it runs, saved when it was asked for. */
-    mode: text({ enum: AI_MODES }),
+    /** Legacy mode column (nullable, unused now that Fast and Precise are removed) and the preset of each AI function. */
+    mode: text(),
     presets: jsonb().$type<Record<string, string>>(),
     /** The tab that holds a layering job's finish, and until when unless it renews it. */
     finishHolder: text('finish_holder'),
@@ -328,7 +327,8 @@ export const aiBriefs = pgTable(
     likedKey: text('liked_key'),
     width: integer().notNull(),
     height: integer().notNull(),
-    mode: text({ enum: AI_MODES }).notNull(),
+    /** Legacy mode column (nullable, unused now that Fast and Precise are removed). */
+    mode: text(),
     plan: jsonb().$type<RoundPlanAnswer>(),
     /** The person who wrote it. */
     createdBy: text('created_by').notNull(),

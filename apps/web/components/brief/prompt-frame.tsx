@@ -2,20 +2,16 @@
 
 // The Home brief (`mocks/02-home`): the heading naming the brand, and the prompt box drawn as a picked
 // frame, holding the words, what is attached, and the toolbar: attach, the project the takes land in,
-// the round's size and the Brand kit; then Fast or Precise, the ⓘ that explains them, and send.
+// the round's size, the Brand kit, and send.
 // Sending opens the project's board (or makes a draft board), starts the round on it and lands there.
 import { useRouter } from 'next/navigation'
-import { type FormEvent, type ReactNode, useRef, useState } from 'react'
+import { type FormEvent, useRef, useState } from 'react'
 
-import { AiJobRefused, type AiMode, OpenedBoard, type ProjectSummary, type StoredBrandKit } from '@dazbee/schema'
+import { AiJobRefused, OpenedBoard, type ProjectSummary, type StoredBrandKit } from '@dazbee/schema'
 
 import { SpaceMark } from '@/components/library/canvas-rulers.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
-import { Chip } from '@/components/ui/chip.tsx'
-import { ArrowUpIcon, CircleNotchIcon, InfoIcon } from '@/components/ui/icons.tsx'
-import { FOCUS_RING } from '@/components/ui/looks.ts'
-import { Popover } from '@/components/ui/popover.tsx'
-import { SegmentedControl } from '@/components/ui/radio-group.tsx'
+import { ArrowUpIcon, CircleNotchIcon } from '@/components/ui/icons.tsx'
 import { RoundSizePopover, useRoundSize } from '@/components/ui/round-size-popover.tsx'
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
 import { boardPath, brandPath, projectPath, readJson } from '@/lib/brand-routes.ts'
@@ -30,8 +26,6 @@ import { HomeKitPopover, useHomeKitState } from './home-kit-popover.tsx'
 import { HomeAttachMenu, type HomeReferenceDesign, HomeTargetMenu } from './home-prompt-pickers.tsx'
 
 export type { HomeReferenceDesign }
-
-const MODES = ['fast', 'precise'] as const
 
 export function PromptFrame({
   workspaceId,
@@ -63,8 +57,6 @@ export function PromptFrame({
 
   const [words, setWords] = useState('')
   const roundSize = useRoundSize()
-  const [mode, setMode] = useState<AiMode>('fast')
-  const [modeHelpOpen, setModeHelpOpen] = useState(false)
   const [reference, setReference] = useState<HomeReferenceDesign | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [errorText, setErrorText] = useState<string | null>(null)
@@ -104,7 +96,6 @@ export function PromptFrame({
           words: trimmed,
           pictures: uploads.pictureIds,
           size: roundSize.size,
-          mode,
           kit: kitState.picks,
           ...(reference ? { reference: { designId: reference.id } } : {}),
         }),
@@ -127,7 +118,6 @@ export function PromptFrame({
   }
 
   const [titleBefore, titleAfter = ''] = s.titleTemplate.split('{brand}')
-  const lands = activeProject ? s.mode.landsBoard : s.mode.landsDraft
 
   return (
     <section aria-labelledby="studio-home-title" className="relative z-10 flex flex-col items-center">
@@ -242,56 +232,6 @@ export function PromptFrame({
             <HomeKitPopover workspaceId={workspaceId} brandId={brandId} brandName={brandName} state={kitState} />
 
             <div className="ms-auto flex shrink-0 items-center gap-2">
-              <div className="flex shrink-0 items-center gap-0.5">
-                <SegmentedControl
-                  look="ink"
-                  label={s.mode.label}
-                  options={MODES}
-                  labels={{ fast: s.mode.fast, precise: s.mode.precise }}
-                  value={mode}
-                  onPick={setMode}
-                  testId="studio-mode"
-                  className="border-0 bg-transparent p-0"
-                />
-                <Popover
-                  open={modeHelpOpen}
-                  onOpenChange={setModeHelpOpen}
-                  label={s.mode.help}
-                  place={{ side: 'bottom', align: 'end', sideOffset: 10 }}
-                  className="grid w-80 grid-cols-[auto_1fr] items-start gap-x-2.5 gap-y-3 p-3.5 text-ctl-sm"
-                  trigger={
-                    <button
-                      type="button"
-                      aria-label={s.mode.help}
-                      className={cn(
-                        'grid size-6 cursor-pointer place-items-center rounded-full text-muted transition-colors duration-[var(--chrome-fast)] ease-[var(--ease-out)] hovered:text-text',
-                        FOCUS_RING,
-                      )}
-                    >
-                      <InfoIcon className="size-3.75" aria-hidden />
-                    </button>
-                  }
-                >
-                  <ModeLine
-                    chip={
-                      <Chip className="h-5.5 justify-center border border-line-strong px-2.5 font-semibold text-text">
-                        {s.mode.fast}
-                      </Chip>
-                    }
-                    line={s.mode.fastExplain}
-                  />
-                  <ModeLine
-                    chip={
-                      <Chip tone="ink" className="h-5.5 justify-center px-2.5 font-semibold">
-                        {s.mode.precise}
-                      </Chip>
-                    }
-                    line={s.mode.preciseExplain}
-                  />
-                  <p className="col-span-2 border-t border-line pt-2.5 text-label text-muted">{lands}</p>
-                </Popover>
-              </div>
-
               <button
                 type="submit"
                 disabled={submitting || uploads.uploading}
@@ -319,15 +259,5 @@ export function PromptFrame({
 
       <HomeFormatStrip selectedId={roundSize.formatId} onSelect={roundSize.onSelectPreset} />
     </section>
-  )
-}
-
-/** One mode's chip and what it does. */
-function ModeLine({ chip, line }: { chip: ReactNode; line: string }) {
-  return (
-    <div className="contents">
-      {chip}
-      <span className="leading-[1.35]">{line}</span>
-    </div>
   )
 }

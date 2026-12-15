@@ -22,7 +22,7 @@ import { addingFromOutside, AddingFromUrlBusy, recordFetched } from '../assets/f
 import { SvgBusy } from '../assets/svg-assets.ts'
 import { FetchRefused, type SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { listFonts } from '../fonts/fonts.ts'
-import { getBrandKit, InvalidKit, saveBrandKit } from './brand-kits.ts'
+import { fillBrandKit, getBrandKit } from './brand-kits.ts'
 import type { LogoSource } from './site-page.ts'
 import { fetchLogo, readWebsite, type Website } from './website.ts'
 
@@ -46,8 +46,6 @@ export const WEBSITES_PER_HOUR = 20
 const MAX_READING_AT_ONCE = 4
 /** The most logos tried that need a fetch; the logo in a page's markup needs none. */
 const MAX_LOGO_FETCHES = 2
-/** How many times a save is tried again when the kit was saved by someone else meanwhile. */
-const SAVE_ATTEMPTS = 3
 
 /** The websites being read now. */
 let reading = 0
@@ -86,15 +84,11 @@ export async function brandFromWebsite(
     const logo = added?.asset ?? null
     if (wantLogo && website.logos.length === 0)
       notes.push('Dazbee found no logo on the site that it can add; ask the person for their logo file')
-    let kit: StoredBrandKit = before
-    for (let attempt = 1; ; attempt++) {
+    const saved = await fillBrandKit(db, workspaceId, brandId, before, (kit) => {
       const filled = fillKit(kit, website, logo, replace)
-      const saved = filled.filled.length === 0 ? kit : await saveBrandKit(db, workspaceId, brandId, filled.kit)
-      if (saved !== 'changed') return answerOf(website, saved, filled, added, notes)
-      if (attempt === SAVE_ATTEMPTS)
-        throw new InvalidKit('The brand kit kept changing while Dazbee read the site; ask again')
-      kit = await getBrandKit(db, workspaceId, brandId)
-    }
+      return { ...filled, kit: filled.filled.length === 0 ? null : filled.kit }
+    })
+    return answerOf(website, saved.kit, saved.fill, added, notes)
   } finally {
     reading--
   }

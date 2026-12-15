@@ -106,7 +106,15 @@ export async function recordFetched(
     owner?: AssetOwner | undefined
   },
 ): Promise<AssetSummary> {
-  return recordPicture(db, storage, workspaceId, brandId, file.bytes, pictureType(file), named)
+  return recordPicture(
+    db,
+    storage,
+    workspaceId,
+    brandId,
+    file.bytes,
+    outsidePictureType(file, (message) => new InvalidUpload(message)),
+    named,
+  )
 }
 
 /**
@@ -152,30 +160,33 @@ export function pictureTypeOf(bytes: Uint8Array): ImageType | null {
 
 /**
  * The type of picture the file is, read from its bytes: a PNG, JPEG or WebP by its header, at most
- * `MAX_OUTSIDE_PIXELS`, or an SVG file by its markup, at most `MAX_SVG_BYTES`. It throws `InvalidUpload` for
- * anything else, saying what the site sent when that is a media type.
+ * `MAX_OUTSIDE_PIXELS`, or an SVG file by its markup, at most `MAX_SVG_BYTES`. It throws what `refused` makes of a
+ * sentence for anything else, saying what the site sent when that is a media type.
  */
-function pictureType({ bytes, contentType }: FetchedFile): ImageType {
+export function outsidePictureType(
+  { bytes, contentType }: FetchedFile,
+  refused: (message: string) => Error,
+): ImageType {
   const header = readImageHeader(bytes)
   if (header) {
     if (header.width * header.height > MAX_OUTSIDE_PIXELS)
-      throw new InvalidUpload(
+      throw refused(
         `A picture from a link is at most ${MAX_OUTSIDE_PIXELS / 1_000_000} megapixels; ask for a smaller one`,
       )
     return header.contentType
   }
   if (pictureTypeOf(bytes) === SVG_TYPE) {
     if (bytes.length > MAX_SVG_BYTES)
-      throw new InvalidUpload(`An SVG file is at most ${MAX_SVG_BYTES / 1_000_000} MB; ask for a smaller one`)
+      throw refused(`An SVG file is at most ${MAX_SVG_BYTES / 1_000_000} MB; ask for a smaller one`)
     return SVG_TYPE
   }
   const said = contentType?.split(';')[0]?.trim().toLowerCase() ?? ''
   if (said === 'text/html' || said === 'application/xhtml+xml')
-    throw new InvalidUpload(
+    throw refused(
       'The link opens a web page, not a picture: give the link of the picture itself (open the picture on its own and copy its address)',
     )
   const named = /^[a-z0-9.+-]{1,40}\/[a-z0-9.+-]{1,60}$/.test(said) ? ` (it is ${said})` : ''
-  throw new InvalidUpload(`The file at that link is not a PNG, JPEG, WebP or SVG picture${named}`)
+  throw refused(`The file at that link is not a PNG, JPEG, WebP or SVG picture${named}`)
 }
 
 /** A picture's name from its link: the last part of its path, else its host, at most 120 characters. */

@@ -1,4 +1,4 @@
-// Pictures the SVG tests embed: just the headers the converter reads, as data URLs.
+// Pictures for tests: just the headers a reader reads, and as data URLs for the SVG tests to embed.
 
 /** A PNG's signature and IHDR chunk saying `width` × `height`. */
 export function pngHeader(width: number, height: number): Uint8Array {

@@ -2,7 +2,8 @@ import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { png } from '../test-files.ts'
+import { pngHeader } from '@dazbee/svg/test-pictures'
+
 import { safeFetch } from './safe-fetch.ts'
 import { PUBLIC_ADDRESS, type TestSites, testSites } from './test-sites.ts'
 
@@ -33,7 +34,7 @@ async function refusalOf(link: string, limits: Partial<typeof LIMITS> = {}): Pro
 
 describe('safeFetch', () => {
   it('fetches a file from a public site, connecting to the address it checked', async () => {
-    const bytes = png(3, 3, 'site')
+    const bytes = pngHeader(3, 3)
     sites.resolveTo('images.test', [PUBLIC_ADDRESS])
     sites.serve('images.test', '/shoe.png', (_request, response) => {
       response.writeHead(200, { 'content-type': 'image/png' }).end(bytes)
@@ -111,7 +112,7 @@ describe('safeFetch', () => {
 
   it('connects to the address it checked when the DNS answers another one next', async () => {
     sites.resolveTo('shifty.test', [PUBLIC_ADDRESS], ['127.0.0.1'])
-    sites.serve('shifty.test', '/a.png', (_request, response) => response.end(png(1, 1, 'shifty')))
+    sites.serve('shifty.test', '/a.png', (_request, response) => response.end(pngHeader(1, 1)))
     await fetchFrom('https://shifty.test/a.png')
     expect(sites.connected).toEqual([PUBLIC_ADDRESS])
     expect(sites.lookups.get('shifty.test')).toBe(1)
@@ -119,8 +120,8 @@ describe('safeFetch', () => {
 
   it('fetches from a public IPv6 address', async () => {
     sites.resolveTo('six.test', ['2606:2800:21f:cb07:6820:80da:af6b:8b2c'])
-    sites.serve('six.test', '/a.png', (_request, response) => response.end(png(1, 1, 'six')))
-    expect((await fetchFrom('https://six.test/a.png')).bytes).toEqual(png(1, 1, 'six'))
+    sites.serve('six.test', '/a.png', (_request, response) => response.end(pngHeader(1, 1)))
+    expect((await fetchFrom('https://six.test/a.png')).bytes).toEqual(pngHeader(1, 1))
   })
 
   /** Makes `host` a public site whose `path` redirects to `to` with `status`. */
@@ -136,9 +137,9 @@ describe('safeFetch', () => {
     redirect('b.test', '/next', '/again', 307)
     redirect('b.test', '/again', 'https://c.test/photo.jpg?size=large', 308)
     sites.resolveTo('c.test', [PUBLIC_ADDRESS])
-    sites.serve('c.test', '/photo.jpg?size=large', (_request, response) => response.end(png(2, 2, 'end')))
+    sites.serve('c.test', '/photo.jpg?size=large', (_request, response) => response.end(pngHeader(2, 2)))
     const fetched = await fetchFrom('https://a.test/start')
-    expect(fetched.bytes).toEqual(png(2, 2, 'end'))
+    expect(fetched.bytes).toEqual(pngHeader(2, 2))
     expect(fetched.url).toBe('https://c.test/photo.jpg?size=large')
     expect(sites.visits.map(({ host, path }) => `${host}${path}`)).toEqual([
       'a.test/start',
@@ -181,7 +182,7 @@ describe('safeFetch', () => {
 
   it('sends no credentials, nor the cookies a site sets on a redirect', async () => {
     redirect('a.test', '/start', 'https://a.test/photo.png')
-    sites.serve('a.test', '/photo.png', (_request, response) => response.end(png(1, 1, 'plain')))
+    sites.serve('a.test', '/photo.png', (_request, response) => response.end(pngHeader(1, 1)))
     await fetchFrom('https://a.test/start')
     for (const { headers } of sites.visits) {
       expect(headers.cookie).toBeUndefined()
@@ -256,7 +257,7 @@ describe('safeFetch', () => {
       sites.serve('a.test', `/${n}`, (_request, response) => {
         setTimeout(() => response.writeHead(302, { location: `/${n + 1}` }).end(), 150)
       })
-    sites.serve('a.test', '/4', (_request, response) => response.end(png(1, 1, 'late')))
+    sites.serve('a.test', '/4', (_request, response) => response.end(pngHeader(1, 1)))
     expect(await refusalOf('https://a.test/1', { timeoutMs: 300 })).toMatch(/^a\.test took more than 0\.3 seconds/)
   })
 

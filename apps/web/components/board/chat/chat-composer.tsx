@@ -153,7 +153,7 @@ export function ChatComposer({
   }, [mentionQuery, brandAssets.length, workspaceId, brandId])
 
   const mentionOptions = useMemo<MentionOption[]>(() => {
-    const out: MentionOption[] = [...extraMentionOptions]
+    const out: MentionOption[] = []
     for (const [id, pic] of Object.entries(content.pictures)) {
       const secTitle = pic.sectionId ? content.sections[pic.sectionId]?.title : undefined
       out.push({
@@ -198,6 +198,8 @@ export function ChatComposer({
         item: { kind: 'asset', assetId: asset.id, label: asset.name || 'Picture' },
       })
     }
+    // Board items appear first when clicking `#`; feed products follow and remain searchable via `@query`.
+    out.push(...extraMentionOptions)
     return out
   }, [content, brandAssets, extraMentionOptions])
 

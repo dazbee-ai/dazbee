@@ -52,6 +52,7 @@ export interface BoardEngineBaseOptions {
   /** The name of the field a note is typed through, for a screen reader. */
   noteFieldLabel?: string
   onPointerWorld?: (world: Point | null) => void
+  onHoverSection?: (sectionId: string | null) => void
   onSelectionChange?: (ids: readonly string[]) => void
   onPageChange?: (pageId: BoardPageId) => void
 }
@@ -68,6 +69,10 @@ export interface BoardEngine {
   setCamera(camera: Camera): void
   fitPage(): void
   fitSection(sectionId: string): void
+  /** Smoothly glides to `sectionId` (and its parent for child branches), respecting the 3s user-idle gate on arrivals (#493). */
+  focusSection(sectionId: string, options?: { reason?: 'arrival' | 'user' }): 'glided' | 'deferred' | 'missing'
+  /** Highlights a section from outside the canvas (e.g. hovering a chat job card) and dims others to 0.4 opacity. */
+  setHighlightedSection(sectionId: string | null): void
   fitRect(rect: Rect): void
   /** The height `note` fits its words in, laid out in the Board's fonts; null while they load. */
   noteFit(note: BoardNote): number | null

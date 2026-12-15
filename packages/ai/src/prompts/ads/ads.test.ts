@@ -46,7 +46,7 @@ describe('the ad prompts', () => {
     const words = roundDirector.ROUND_DIRECTOR.replace(/\s+/g, ' ')
     expect(words).toContain('shows_product')
     expect(words).toContain("Software is shown by its app's screens")
-    expect(words).toContain('do NOT plan a close-up product pack shot')
+    expect(words).toContain('MUST set `shows_product: false` on ALL FOUR ads')
     expect(words).not.toContain('600 to 950 characters')
   })
 })

@@ -2,7 +2,7 @@
 
 // React hook coordinating Board AI polling (`startBoardAiPoller`), `More like this`, `Try again`,
 // `Stop` cancellation, version switching, and auto-fitting newly created AI sections.
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 import type { BoardEngine } from '@dazbee/editor/board'
 import { AiJobRefused, AiJobStarted, BoardAi, type BoardContent, type BoardPageId } from '@dazbee/schema'
@@ -41,6 +41,7 @@ export function useBoardAi({
   const [retryingTakeId, setRetryingTakeId] = useState<string | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
   const [aiError, setAiError] = useState<string | null>(null)
+  const [offscreenSectionIds, setOffscreenSectionIds] = useState<string[]>([])
 
   useEffect(() => {
     const poller = startBoardAiPoller({
@@ -68,15 +69,25 @@ export function useBoardAi({
     }
   }, [workspaceId, brandId, boardId, linkRef])
 
-  // Auto-fit camera once a newly started AI section lands in synced content.
+  // Idle-gated camera glide once a newly started AI section lands in synced content (#493):
+  // if the user moved/zoomed within the last 3s, defer glide and show a clickable edge marker instead.
   useEffect(() => {
     const target = pendingFitSectionRef.current
     if (!target) return
     if (content.sections[target]) {
       pendingFitSectionRef.current = null
-      requestAnimationFrame(() => engineRef.current?.fitSection(target))
+      requestAnimationFrame(() => {
+        const result = engineRef.current?.focusSection(target, { reason: 'arrival' })
+        if (result === 'deferred') {
+          setOffscreenSectionIds((prev) => (prev.includes(target) ? prev : [...prev, target]))
+        }
+      })
     }
   }, [content, engineRef])
+
+  const dismissOffscreenSection = useCallback((sectionId: string) => {
+    setOffscreenSectionIds((prev) => (prev.includes(sectionId) ? prev.filter((id) => id !== sectionId) : prev))
+  }, [])
 
   const kick = (sectionId?: string) => {
     if (sectionId) pendingFitSectionRef.current = sectionId
@@ -92,7 +103,8 @@ export function useBoardAi({
     setAiBusy(true)
     setAiError(null)
     try {
-      const sectionId = take.sectionId ?? crypto.randomUUID()
+      // Tree layout (#493): More like this always branches into a new child section to the right.
+      const sectionId = crypto.randomUUID()
       const takeIds = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]
       const res = await fetch(boardPath(workspaceId, brandId, boardId, 'ai', 'jobs'), {
         method: 'POST',
@@ -176,6 +188,8 @@ export function useBoardAi({
     aiBusy,
     aiError,
     setAiError,
+    offscreenSectionIds,
+    dismissOffscreenSection,
     kick,
     handleMoreLikeThis,
     handleTryAgain,

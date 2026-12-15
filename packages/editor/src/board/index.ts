@@ -33,6 +33,7 @@ export {
   buildRotatePreview,
 } from './board-moves.ts'
 export { type BoardEngine, type BoardEngineSnapshot, createBoardEngine } from './board-engine.ts'
+export { BOARD_MOTION, type BoardMotionFrame, createBoardMotion } from './board-motion.ts'
 export {
   type BoardTool,
   type NoteKind,

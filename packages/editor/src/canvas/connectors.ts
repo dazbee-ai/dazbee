@@ -309,7 +309,7 @@ function pointOn({ from, c1, c2, to }: ConnectorCurve, t: number): Point {
 }
 
 /** The part of a curve from its start to `t`, from 0 to 1, as a curve of its own. */
-function curveUntil({ from, c1, c2, to }: ConnectorCurve, t: number): ConnectorCurve {
+export function curveUntil({ from, c1, c2, to }: ConnectorCurve, t: number): ConnectorCurve {
   const lerp = (p: Point, q: Point) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t })
   const [a, b, c] = [lerp(from, c1), lerp(c1, c2), lerp(c2, to)]
   const [d, e] = [lerp(a, b), lerp(b, c)]

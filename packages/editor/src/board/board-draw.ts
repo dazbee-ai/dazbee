@@ -22,9 +22,10 @@ import {
   stackOf,
   SWATCH_SIDE,
 } from './board-layout.ts'
+import type { BoardMotionFrame } from './board-motion.ts'
 import type { NoteTyping } from './board-note-field.ts'
 import { boardText, noteFitHeight, noteWords } from './board-text.ts'
-import { drawBoardConnectors } from './draw/connectors.ts'
+import { drawBoardConnectors, drawConnectorLabels } from './draw/connectors.ts'
 import { cursorArrowPath, drawCursors } from './draw/cursors.ts'
 import { dotGridPainter } from './draw/dot-grid.ts'
 import type { BoardColours, DrawKit } from './draw/kit.ts'
@@ -58,6 +59,8 @@ export interface BoardShown {
   presences: readonly RemoteBoardPresence[]
   /** Each arriving take's percent, by take id. */
   arrivals: ReadonlyMap<string, number>
+  /** Takes whose live job failed even before boards.content wrote their failed state. */
+  failedTakeIds?: ReadonlySet<string> | undefined
   retryingTakeId: string | null
   openCommentId: string | null
   pendingCommentAt: Point | null
@@ -82,6 +85,8 @@ export interface BoardPaintInput {
   shown: BoardShown
   /** The note being typed in, and what is typed; null when none is. */
   typing: NoteTyping | null
+  /** Per-frame motion choreography readout (Spec B, #493). */
+  motion?: BoardMotionFrame | undefined
 }
 
 interface CachedImage {
@@ -274,6 +279,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       gesture,
       shown,
       typing,
+      motion,
     } = input
     usedThisFrame.clear()
     const c = surface.getCanvas()
@@ -294,6 +300,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       viewport,
       view,
       dark,
+      motion,
     }
 
     const base = layoutFor(content, pageId)
@@ -342,7 +349,7 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
 
     // 2. Sections and connectors, on screen for crisp lines
     drawSections(kit, sections)
-    drawBoardConnectors(kit, vertexPaint, page, worldBoxes, selectedIds, gesture, dpr)
+    const connectorLabels = drawBoardConnectors(kit, vertexPaint, page, worldBoxes, selectedIds, gesture, dpr)
 
     // 3. Pictures and notes, in world units
     c.save()
@@ -374,7 +381,8 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
         c.save()
         c.rotate(rot, item.value.x + item.value.width / 2, item.value.y + item.value.height / 2)
       }
-      if (item.kind === 'picture') drawPicture(kit, item.value, ensureImage, imgPaint)
+      if (item.kind === 'picture')
+        drawPicture(kit, item.id, item.value, ensureImage, imgPaint, shown.failedTakeIds?.has(item.id) ?? false)
       else if (item.value.kind === 'link') drawLink(kit, item.value, ensureImage, imgPaint)
       else
         drawNote(kit, item.value, typing?.noteId === item.id ? typing : null, {
@@ -390,12 +398,14 @@ export function createBoardPainter({ ck, canvas, assetUrl, fonts, onNeedsRedraw 
       page,
       words: shown.words,
       arrivals: shown.arrivals,
+      failedTakeIds: shown.failedTakeIds,
       retryingTakeId: shown.retryingTakeId,
       canEdit: shown.canEdit,
       star: takeStar,
     })
     const named = pickedName(kit, page, selectedIds)
     drawSectionNames(kit, sections, selectedIds, named?.box ?? null)
+    drawConnectorLabels(kit, connectorLabels)
     drawPicked(kit, page, sections, selectedIds, named)
 
     if (gesture.kind === 'marquee') {

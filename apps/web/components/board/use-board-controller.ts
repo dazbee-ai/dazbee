@@ -106,6 +106,7 @@ export function useBoardController({
   canvasRef,
   onTryAgain,
   onOpenDesign,
+  onHoverSection,
 }: {
   workspaceId: string
   brandId: string
@@ -121,6 +122,8 @@ export function useBoardController({
   onTryAgain: (takeId: string) => void
   /** A press on a take's Open design chip on the canvas, with the take's design. */
   onOpenDesign: (designId: string) => void
+  /** Called when the pointer hovers a section or take on the canvas (null on leave). */
+  onHoverSection?: ((sectionId: string | null) => void) | undefined
 }) {
   const t = useMessages()
   const b = t.board
@@ -175,6 +178,8 @@ export function useBoardController({
   onTryAgainRef.current = onTryAgain
   const onOpenDesignRef = useRef(onOpenDesign)
   onOpenDesignRef.current = onOpenDesign
+  const onHoverSectionRef = useRef(onHoverSection)
+  onHoverSectionRef.current = onHoverSection
   const newSectionNameRef = useRef(b.items.newSectionName)
   newSectionNameRef.current = b.items.newSectionName
   const noteFieldLabelRef = useRef(b.items.fieldLabel)
@@ -266,6 +271,7 @@ export function useBoardController({
         const designId = linkRef.current?.state().content.pictures[takeId]?.ai?.designId
         if (designId) onOpenDesignRef.current(designId)
       },
+      onHoverSection: (sectionId) => onHoverSectionRef.current?.(sectionId),
       onDragPreview: (ids, dx, dy, copy) => {
         const content = linkRef.current?.state().content
         if (!content) return

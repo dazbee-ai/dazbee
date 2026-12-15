@@ -17,7 +17,6 @@ import {
 import { toWorld } from '@dazbee/editor/camera'
 import { type Access, type BoardContent, type BoardPageId, defaultBoardPageId, type Point } from '@dazbee/schema'
 
-import { BoardChatEmpty } from '@/components/board/chat/board-chat-empty.tsx'
 import { BoardChatCollapsedPill, BoardChatPanel } from '@/components/board/chat/board-chat-panel.tsx'
 import { useBoardStageChat } from '@/components/board/chat/use-board-stage-chat.ts'
 import { useBrandProducts } from '@/components/board/chat/use-brand-products.ts'
@@ -29,6 +28,8 @@ import { format } from '@/lib/i18n/index.ts'
 
 import { AddPicturePanel } from './add-picture-panel.tsx'
 import { BoardContextMenu } from './board-context-menu.tsx'
+import { BoardEmptyPage } from './board-empty-page.tsx'
+import { BoardOffscreenMarkers } from './board-offscreen-markers.tsx'
 import { BoardOverlays } from './board-overlays.tsx'
 import { BoardPagesPill } from './board-pages-panel.tsx'
 import { pictureFiles } from './board-paste.ts'
@@ -81,13 +82,13 @@ export function BoardStage({
   const [aiNotice, setAiNotice] = useState<string | null>(null)
   const [makeEditableIds, setMakeEditableIds] = useState<string[] | null>(null)
   const [arrivedSnapshot, setArrivedSnapshot] = useState<{ takeId: string; pageId: string } | null>(null)
+  const [boardHoveredSectionId, setBoardHoveredSectionId] = useState<string | null>(null)
   const seenSnapshotsRef = useRef<Set<string>>(new Set(Object.keys(initialContent.pictures)))
   const snapshotTimerRef = useRef<number | null>(null)
   const aiNoticeTimerRef = useRef<number | null>(null)
   const tryAgainRef = useRef<(takeId: string) => void>(() => {})
 
   const boardScope = { workspaceId, brandId, boardId }
-
   const ctrl = useBoardController({
     ...boardScope,
     projectId,
@@ -99,6 +100,7 @@ export function BoardStage({
     canvasRef,
     onTryAgain: (takeId) => tryAgainRef.current(takeId),
     onOpenDesign: (designId) => router.push(brandPath(workspaceId, brandId, 'designs', designId)),
+    onHoverSection: setBoardHoveredSectionId,
   })
 
   const { linkState, engineSnap, engineRef, linkRef, canEdit, actions } = ctrl
@@ -113,6 +115,10 @@ export function BoardStage({
     return shown
       ? toWorld(shown.camera, { x: shown.viewport.width / 2, y: shown.viewport.height / 2 })
       : { x: 160, y: 160 }
+  }
+  const focusUserSection = (sectionId: string) => {
+    ai.dismissOffscreenSection(sectionId)
+    engineRef.current?.focusSection(sectionId, { reason: 'user' })
   }
 
   const brandProducts = useBrandProducts({ workspaceId, brandId })
@@ -154,13 +160,25 @@ export function BoardStage({
 
   useEffect(() => {
     const arrivals = new Map<string, number>()
+    const failedTakeIds = new Set<string>()
     for (const id of Object.keys(linkState.content.pictures)) {
       const percent = takeArrivalPercent(ai.boardAi, id)
       if (percent !== null) arrivals.set(id, percent)
     }
+    if (ai.boardAi) {
+      const failedJobs = new Set(
+        ai.boardAi.jobs.filter((j) => j.state === 'failed' || j.state === 'cancelled').map((j) => j.id),
+      )
+      for (const take of ai.boardAi.takes) {
+        if (take.state === 'failed' || (take.state === 'waiting' && failedJobs.has(take.jobId))) {
+          failedTakeIds.add(take.takeId)
+        }
+      }
+    }
     engineRef.current?.setShown({
       presences: linkState.presences,
       arrivals,
+      failedTakeIds,
       retryingTakeId: ai.retryingTakeId,
       openCommentId: ctrl.openCommentId,
       pendingCommentAt: ctrl.pendingCommentAt,
@@ -223,14 +241,8 @@ export function BoardStage({
     activePageItems.notes.length === 0 &&
     activePageItems.sections.length === 0 &&
     !activePageItems.comments.some(([, c]) => !c.parentId && !c.resolved)
-
-  const showCentredChat =
-    pageEmpty &&
-    stageChat.chat.loaded &&
-    stageChat.chat.messages.length === 0 &&
-    !addPictureOpen &&
-    !linkState.endReason
-  const showDockedChat = !showCentredChat && stageChat.chatOpen
+  const showEmptyCanvas = pageEmpty && !addPictureOpen && !linkState.endReason
+  const showDockedChat = stageChat.chatOpen
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -246,8 +258,7 @@ export function BoardStage({
     const engine = engineRef.current
     if (!comment || !engine) return
     if (pageId !== engine.snapshot().pageId) engine.setPage(pageId)
-    const targetPage = itemsOnPage(activeContent, pageId)
-    const pinWorld = commentPlace(comment, connectableWorldBoxes(targetPage))
+    const pinWorld = commentPlace(comment, connectableWorldBoxes(itemsOnPage(activeContent, pageId)))
     const { camera, viewport } = engine.snapshot()
     const zoom = Math.max(camera.zoom, 0.75)
     engine.setCamera({
@@ -357,28 +368,28 @@ export function BoardStage({
           onConnectorSettings={actions.connectorSettings}
         />
 
-        {showCentredChat && (
-          <BoardChatEmpty
-            workspaceId={workspaceId}
-            brandId={brandId}
-            brandName={brandName}
-            boardId={boardId}
-            projectName={projectName}
-            projectHasBrief={projectHasBrief}
+        {showEmptyCanvas && (
+          <BoardEmptyPage
             canEdit={canEdit}
-            content={activeContent}
+            projectHasBrief={projectHasBrief}
             sending={stageChat.chat.sending}
-            error={stageChat.chat.error}
-            products={brandProducts.products}
-            extraMentionOptions={brandProducts.mentionOptions}
-            onSendMessage={stageChat.handleChatSend}
-            onIdeasFromBrief={stageChat.handleIdeasFromBrief}
-            onAddPicture={() => setAddPictureOpen(true)}
-            onAddNote={() => engineRef.current?.setTool('note')}
+            onIdeas={stageChat.handleIdeasFromBrief}
+            onPicture={() => setAddPictureOpen(true)}
+            onNote={() => engineRef.current?.setTool('note')}
           />
         )}
 
-        {!showCentredChat && !showDockedChat && <BoardChatCollapsedPill onOpen={() => stageChat.setChatOpen(true)} />}
+        {!showDockedChat && <BoardChatCollapsedPill onOpen={() => stageChat.setChatOpen(true)} />}
+
+        <BoardOffscreenMarkers
+          content={activeContent}
+          pageId={engineSnap.pageId}
+          cameraStore={ctrl.cameraStore}
+          viewport={engineRef.current?.snapshot().viewport ?? { width: 1200, height: 800 }}
+          sectionIds={ai.offscreenSectionIds}
+          onFocusSection={focusUserSection}
+          onDismiss={ai.dismissOffscreenSection}
+        />
 
         {dragOver && (
           <div className="pointer-events-none absolute inset-4 z-30 grid place-items-center rounded-[1.25rem] border-2 border-dashed border-accent bg-accent-soft/60 backdrop-blur-[2px]">
@@ -508,17 +519,20 @@ export function BoardStage({
           refineChip={stageChat.refineChip}
           products={brandProducts.products}
           extraMentionOptions={brandProducts.mentionOptions}
+          highlightedSectionId={boardHoveredSectionId}
           onCollapse={() => stageChat.setChatOpen(false)}
           onNewChat={() => void stageChat.chat.createNewChat()}
           onSelectChat={(id) => void stageChat.chat.selectChat(id)}
           onSendMessage={stageChat.handleChatSend}
           onMakeFromIdea={(angle) => void stageChat.handleMakeFromIdea(angle)}
           onPutIdeaOnBoard={stageChat.handlePutIdeaOnBoard}
+          onIdeasFromBrief={stageChat.handleIdeasFromBrief}
           onQuickPrompt={stageChat.handleQuickPrompt}
           onTryAgain={stageChat.handleTryAgain}
           onStopJob={(jobId) => void ai.handleStopJob(jobId)}
           onClearRefine={stageChat.closeRefine}
-          onFocusSection={(sectionId) => engineRef.current?.fitSection(sectionId)}
+          onFocusSection={focusUserSection}
+          onHoverSection={(sectionId) => engineRef.current?.setHighlightedSection(sectionId)}
         />
       )}
     </div>

@@ -317,9 +317,9 @@ describe('board AI flow and make-editable layering', () => {
     const a1 = await getBoard(team, b1.id)
     const sec1 = a1.content.sections.sec_new
     if (!sec1) throw new Error('no section')
-    expect(sec1.x).toBeGreaterThan(note.x + note.width)
+    expect(sec1.y).toBeGreaterThan(note.y + note.height)
     for (const take of Object.values(a1.content.pictures)) {
-      expect(take.x).toBeGreaterThan(note.x + note.width)
+      expect(take.y).toBeGreaterThan(note.y + note.height)
       expect(holds(sec1, take)).toBe(true)
     }
 

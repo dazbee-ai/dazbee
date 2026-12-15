@@ -46,7 +46,7 @@ describe('brand_from_website', () => {
     expect(server.api.scans.started).toEqual([{ brandId: 'brand-winter' }])
   })
 
-  it('answers the latest scan without a link, and the scan made today when given one again', async () => {
+  it('answers the latest scan without a link, and refuses a link given again the same day', async () => {
     const agent = await agentOf()
     await agent.call('brand_from_website', { brand: 'brand-winter' })
     server.api.scans.latest.set('brand-winter', {
@@ -64,9 +64,10 @@ describe('brand_from_website', () => {
     expect(JSON.parse(textOf(read))).toMatchObject({ state: 'done', stages: { site: 'done', profile: 'done' } })
     expect(notesOf(read)).toEqual([done])
     const again = await agent.call('brand_from_website', { brand: 'brand-winter', link: 'winter.example' })
-    expect(again.isError).toBeFalsy()
-    expect(JSON.parse(textOf(again))).toMatchObject({ state: 'done' })
-    expect(notesOf(again)).toEqual(['This brand was scanned today; scan it again tomorrow.', done])
+    expect(again.isError).toBe(true)
+    expect(textOf(again)).toBe(
+      `This brand was scanned today; scan it again tomorrow. The link wasn’t saved and no scan was started; the next scan may start at ${TEST_NEXT_SCAN_AT}. Call brand_from_website without the link to see the latest scan.`,
+    )
     expect(server.api.scans.started).toHaveLength(1)
   })
 

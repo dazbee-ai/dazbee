@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { type BrandScanStatus, StartBrandScan } from '@dazbee/schema'
 
 import { ApiRefusal } from '../api.ts'
-import { defineTool, type Tool, WithNotes } from './define-tool.ts'
+import { defineTool, type Tool, ToolRefusal, WithNotes } from './define-tool.ts'
 import { BrandId, viewOnly } from './workspace-tools.ts'
 
 export const BRAND_TOOLS: Tool[] = [
@@ -28,7 +28,6 @@ export const BRAND_TOOLS: Tool[] = [
     }),
     run: async ({ brand, link }, { api }) => {
       let status: BrandScanStatus
-      const notes: string[] = []
       try {
         const latest = link === undefined ? await api.brandScan(brand) : null
         status =
@@ -37,8 +36,7 @@ export const BRAND_TOOLS: Tool[] = [
             : await api.startBrandScan(brand, link === undefined ? {} : { website: link })
       } catch (error) {
         if (!(error instanceof ApiRefusal) || error.status !== 429) throw viewOnly(error, 'scan the brand’s website')
-        status = await api.brandScan(brand)
-        notes.push(sentence(error.message))
+        throw new ToolRefusal(limitRefusal(error.message, link, (await api.brandScan(brand)).nextAt))
       }
       const stages = Object.fromEntries(status.stages.map(({ stage, state }) => [stage, state]))
       return new WithNotes(
@@ -50,11 +48,18 @@ export const BRAND_TOOLS: Tool[] = [
           endedAt: status.endedAt,
           nextScanAt: status.nextAt,
         },
-        [...notes, ...scanNotes(status)],
+        scanNotes(status),
       )
     },
   }),
 ]
+
+/** What an agent is told of a scan refused for the day's limits: nothing saved or started, and when to try again. */
+function limitRefusal(message: string, link: string | undefined, nextAt: string | null): string {
+  const saved = link === undefined ? 'No scan was started' : 'The link wasn’t saved and no scan was started'
+  const next = nextAt ? `the next scan may start at ${nextAt}` : 'a scan may start again tomorrow'
+  return `${sentence(message)} ${saved}; ${next}. Call brand_from_website without the link to see the latest scan.`
+}
 
 /** `text` ending as a sentence. */
 function sentence(text: string): string {

@@ -1,0 +1,278 @@
+{
+  "function": "ad-read",
+  "preset": "luna",
+  "callIndex": 6,
+  "job": "recorded-sleepyowl",
+  "seller": "openai",
+  "model": "gpt-6-luna",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "491 characters",
+      "prompt": "Ads the brand runs now on Meta, longest-running first:\n1. text: \"Get freshly brewed coffee in 5 mins! Grab flat 15% OFF now 🥳☕\" title: \"Buy Hot Brew Coffee Online at Best Price | Pick Your Flavour | Sleepy Owl\" button: \"Shop now\"\n2. text: \"FREE MUG? yes! 🥳 Get two of your favourite 100% Arabica Coffee and get a sustainable mug for free. This combo is all you'll need, from busy mornings to relaxing evenings ☕\" title: \"Instant Coffee + Free Mug\" button: \"Shop now\"\n3. text: \"Love Coffee? Here's a Free Mug to Match. Shop now!☕✨\" title: \"OG + FV + Free Ground Coffee Mug\" button: \"Shop now\"\n4. text: \"50 sachets, 5 delicious flavours, and a free mug—all in one perfect box! 🎁 Grab yours now! ☕\" title: \"Pack of 50 Sachets + Free Mug Combo\" button: \"Order now\"\n5. text: \"Love coffee but not the late-night buzz? ☕ Our decaf’s got you! Same bold taste, but without the crash. Go grab yours now! 🛒✨\" title: \"Decaf Instant Coffee – Pack of 30 Sachets\" button: \"Shop now\"",
+      "pictures": [
+        "test/wx40idl8t8na",
+        "test/28dxz4mem35g",
+        "test/zk5lkka1nrzj",
+        "test/uz69pg8a5v17",
+        "test/qommpqzp0ojo"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "ad_kind": {
+                  "type": "string",
+                  "description": "a short name for this kind of ad, in plain words, e.g. 'product on bold colour', 'customer quote', 'ingredient close-up', 'offer card', 'meme', 'founder note'"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "hook_type": {
+                  "type": "string",
+                  "enum": [
+                    "question",
+                    "claim",
+                    "number",
+                    "offer",
+                    "pain",
+                    "humour",
+                    "testimonial",
+                    "comparison",
+                    "story",
+                    "none"
+                  ]
+                },
+                "hook": {
+                  "type": "string"
+                },
+                "cta": {
+                  "type": "string"
+                },
+                "offer": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string",
+                  "enum": [
+                    "studio photo",
+                    "lifestyle photo",
+                    "ugc photo",
+                    "illustration",
+                    "graphic design",
+                    "photo and graphics",
+                    "screenshot",
+                    "meme"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "product_view": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "string"
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "text_amount": {
+                  "type": "string",
+                  "enum": ["none", "a headline", "a few lines", "a lot"]
+                },
+                "type_style": {
+                  "type": "string"
+                },
+                "mood": {
+                  "type": "string"
+                },
+                "devices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "recurring graphic devices: stickers, badges, mascots, hand-drawn arrows, price bursts, review stars and the like"
+                },
+                "sells_something": {
+                  "type": "boolean",
+                  "description": "false for news, events, memes and culture posts that sell nothing"
+                }
+              },
+              "required": [
+                "n",
+                "ad_kind",
+                "layout",
+                "headline",
+                "hook_type",
+                "hook",
+                "cta",
+                "offer",
+                "look",
+                "subject",
+                "product_view",
+                "people",
+                "colours",
+                "text_amount",
+                "type_style",
+                "mood",
+                "devices",
+                "sells_something"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["reads"],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 13434,
+  "usage": {
+    "input-token": 7680,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 1301
+  },
+  "requestId": "req_2ab66b998c0648c78f43f064045a2d7d",
+  "output": {
+    "kind": "text",
+    "text": "{\"reads\":[{\"n\":1,\"ad_kind\":\"discounted product on gradient\",\"layout\":\"Square graphic with a large product box and coffee glass centered low; headline at top, product benefits arranged around it, discount badge at left and CTA at bottom right.\",\"headline\":\"HOT BREW\\nDIP BAGS\",\"hook_type\":\"offer\",\"hook\":\"15% OFF\",\"cta\":\"SHOP NOW\",\"offer\":\"15% OFF\",\"look\":\"photo and graphics\",\"subject\":\"Sleepy Owl Hot Brew Dip Bags assorted box beside a glass of brewed coffee; yellow discount burst and callouts.\",\"product_view\":\"Front and right side of the box, with the coffee glass in front.\",\"people\":\"None.\",\"colours\":[\"#4D2A91\",\"#9A75F5\",\"#FFFFFF\",\"#F7ED12\",\"#F21D24\",\"#111111\"],\"text_amount\":\"a few lines\",\"type_style\":\"Bold uppercase geometric sans serif; white main headline, white benefit copy, black text on yellow badge.\",\"mood\":\"Bold, energetic, promotional.\",\"devices\":[\"Scalloped discount badge\",\"Thin callout lines\",\"Red rounded CTA button\"],\"sells_something\":true},{\"n\":2,\"ad_kind\":\"coffee combo and free gift\",\"layout\":\"Square studio-style product composition on a warm cream background; oversized headline at top, products centered, handwritten-style note and arrow at left, CTA at bottom left.\",\"headline\":\"100% Arabica\\nCOFFEE COMBO\",\"hook_type\":\"offer\",\"hook\":\"FREE MUG\",\"cta\":\"SHOP NOW ↗\",\"offer\":\"FREE MUG\",\"look\":\"photo and graphics\",\"subject\":\"Two instant coffee jars and a branded dark mug; circular free-mug label and handwritten note about the mug.\",\"product_view\":\"Front labels of both jars and the mug are visible.\",\"people\":\"None.\",\"colours\":[\"#FFF0B8\",\"#5A2B13\",\"#251A32\",\"#F5F0E7\",\"#2DB9D3\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large bold sans serif headline; dark brown condensed subheading with divider rules; casual hand-lettered annotation.\",\"mood\":\"Warm, friendly, gift-focused.\",\"devices\":[\"Circular FREE MUG badge\",\"Hand-drawn arrow\",\"Underlined subheading\"],\"sells_something\":true},{\"n\":3,\"ad_kind\":\"coffee and free mug on purple\",\"layout\":\"Square product-led graphic; large two-line headline across the top, products dominate the lower half, offer copy at upper right and CTA at bottom right.\",\"headline\":\"LOVE COFFEE?\\nHERE’S A LITTLE EXTRA.\",\"hook_type\":\"question\",\"hook\":\"LOVE COFFEE?\",\"cta\":\"SHOP NOW\",\"offer\":\"Get a free mug with 100% Arabica Instant Coffee Jars.\",\"look\":\"photo and graphics\",\"subject\":\"Two instant coffee jars, a branded mug with coffee, loose coffee beans, and a yellow free-mug burst.\",\"product_view\":\"Front-facing jar labels and mug logo are clearly visible.\",\"people\":\"None.\",\"colours\":[\"#58249A\",\"#8D43D0\",\"#FFFFFF\",\"#FFE740\",\"#171322\",\"#23B9D3\"],\"text_amount\":\"a few lines\",\"type_style\":\"Heavy uppercase sans serif headline; bold supporting copy with yellow emphasis and white final line.\",\"mood\":\"Upbeat, bold, promotional.\",\"devices\":[\"Yellow scalloped FREE MUG badge\",\"Contrasting coloured text emphasis\"],\"sells_something\":true},{\"n\":4,\"ad_kind\":\"sachet gift-box offer\",\"layout\":\"Square graphic with centered open gift box and sachets; two-line offer headline at top, subtitle below, product detail inset at lower right and CTA at lower left.\",\"headline\":\"50 SACHETS. 5 FLAVOURS.\\nA FREE MUG\",\"hook_type\":\"number\",\"hook\":\"50 SACHETS. 5 FLAVOURS.\",\"cta\":\"SHOP NOW\",\"offer\":\"A FREE MUG\",\"look\":\"photo and graphics\",\"subject\":\"Open box of assorted instant coffee sachets with a branded mug inside; scattered coffee beans and a small pack image inset.\",\"product_view\":\"Front view of the sachets in the open box, with the mug displayed above them.\",\"people\":\"None.\",\"colours\":[\"#4A261B\",\"#A74B24\",\"#F8EADE\",\"#F5ED13\",\"#FFFFFF\",\"#382319\"],\"text_amount\":\"a few lines\",\"type_style\":\"Bold uppercase sans serif headline with selected words in yellow; simple white subtitle and CTA.\",\"mood\":\"Festive, abundant, gift-like.\",\"devices\":[\"Yellow scalloped FREE MUG badge\",\"Floating coffee beans\",\"Product inset\",\"Limited-edition divider\"],\"sells_something\":true},{\"n\":5,\"ad_kind\":\"decaf product feature\",\"layout\":\"Square product graphic on a dark background; large stacked headline at top, product box centered, cup at lower left, sachet-count badge at left and CTA at bottom right.\",\"headline\":\"INSTANT\\nDECAF\\nCOFFEE WITHOUT THE CRASH\",\"hook_type\":\"pain\",\"hook\":\"COFFEE WITHOUT THE CRASH\",\"cta\":\"SHOP NOW\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Sleepy Owl Instant Decaf box beside a glass of coffee; yellow crash banner and monthly-pack badge.\",\"product_view\":\"Large angled view of the front and side of the box; coffee glass partially visible beside it.\",\"people\":\"None.\",\"colours\":[\"#111329\",\"#242442\",\"#5279B4\",\"#F7EB27\",\"#FFFFFF\",\"#171717\"],\"text_amount\":\"a few lines\",\"type_style\":\"Tall decorative slab-serif for DECAF; bold uppercase sans serif for the yellow banner and badge; white uppercase supporting type.\",\"mood\":\"Bold, modern, reassuring.\",\"devices\":[\"NEW corner circle\",\"Yellow banner with angled CRASH tag\",\"Scalloped 30 SACHETS badge\",\"White rounded CTA button\"],\"sells_something\":true}]}",
+    "json": {
+      "reads": [
+        {
+          "n": 1,
+          "ad_kind": "discounted product on gradient",
+          "layout": "Square graphic with a large product box and coffee glass centered low; headline at top, product benefits arranged around it, discount badge at left and CTA at bottom right.",
+          "headline": "HOT BREW\nDIP BAGS",
+          "hook_type": "offer",
+          "hook": "15% OFF",
+          "cta": "SHOP NOW",
+          "offer": "15% OFF",
+          "look": "photo and graphics",
+          "subject": "Sleepy Owl Hot Brew Dip Bags assorted box beside a glass of brewed coffee; yellow discount burst and callouts.",
+          "product_view": "Front and right side of the box, with the coffee glass in front.",
+          "people": "None.",
+          "colours": ["#4D2A91", "#9A75F5", "#FFFFFF", "#F7ED12", "#F21D24", "#111111"],
+          "text_amount": "a few lines",
+          "type_style": "Bold uppercase geometric sans serif; white main headline, white benefit copy, black text on yellow badge.",
+          "mood": "Bold, energetic, promotional.",
+          "devices": ["Scalloped discount badge", "Thin callout lines", "Red rounded CTA button"],
+          "sells_something": true
+        },
+        {
+          "n": 2,
+          "ad_kind": "coffee combo and free gift",
+          "layout": "Square studio-style product composition on a warm cream background; oversized headline at top, products centered, handwritten-style note and arrow at left, CTA at bottom left.",
+          "headline": "100% Arabica\nCOFFEE COMBO",
+          "hook_type": "offer",
+          "hook": "FREE MUG",
+          "cta": "SHOP NOW ↗",
+          "offer": "FREE MUG",
+          "look": "photo and graphics",
+          "subject": "Two instant coffee jars and a branded dark mug; circular free-mug label and handwritten note about the mug.",
+          "product_view": "Front labels of both jars and the mug are visible.",
+          "people": "None.",
+          "colours": ["#FFF0B8", "#5A2B13", "#251A32", "#F5F0E7", "#2DB9D3"],
+          "text_amount": "a few lines",
+          "type_style": "Large bold sans serif headline; dark brown condensed subheading with divider rules; casual hand-lettered annotation.",
+          "mood": "Warm, friendly, gift-focused.",
+          "devices": ["Circular FREE MUG badge", "Hand-drawn arrow", "Underlined subheading"],
+          "sells_something": true
+        },
+        {
+          "n": 3,
+          "ad_kind": "coffee and free mug on purple",
+          "layout": "Square product-led graphic; large two-line headline across the top, products dominate the lower half, offer copy at upper right and CTA at bottom right.",
+          "headline": "LOVE COFFEE?\nHERE’S A LITTLE EXTRA.",
+          "hook_type": "question",
+          "hook": "LOVE COFFEE?",
+          "cta": "SHOP NOW",
+          "offer": "Get a free mug with 100% Arabica Instant Coffee Jars.",
+          "look": "photo and graphics",
+          "subject": "Two instant coffee jars, a branded mug with coffee, loose coffee beans, and a yellow free-mug burst.",
+          "product_view": "Front-facing jar labels and mug logo are clearly visible.",
+          "people": "None.",
+          "colours": ["#58249A", "#8D43D0", "#FFFFFF", "#FFE740", "#171322", "#23B9D3"],
+          "text_amount": "a few lines",
+          "type_style": "Heavy uppercase sans serif headline; bold supporting copy with yellow emphasis and white final line.",
+          "mood": "Upbeat, bold, promotional.",
+          "devices": ["Yellow scalloped FREE MUG badge", "Contrasting coloured text emphasis"],
+          "sells_something": true
+        },
+        {
+          "n": 4,
+          "ad_kind": "sachet gift-box offer",
+          "layout": "Square graphic with centered open gift box and sachets; two-line offer headline at top, subtitle below, product detail inset at lower right and CTA at lower left.",
+          "headline": "50 SACHETS. 5 FLAVOURS.\nA FREE MUG",
+          "hook_type": "number",
+          "hook": "50 SACHETS. 5 FLAVOURS.",
+          "cta": "SHOP NOW",
+          "offer": "A FREE MUG",
+          "look": "photo and graphics",
+          "subject": "Open box of assorted instant coffee sachets with a branded mug inside; scattered coffee beans and a small pack image inset.",
+          "product_view": "Front view of the sachets in the open box, with the mug displayed above them.",
+          "people": "None.",
+          "colours": ["#4A261B", "#A74B24", "#F8EADE", "#F5ED13", "#FFFFFF", "#382319"],
+          "text_amount": "a few lines",
+          "type_style": "Bold uppercase sans serif headline with selected words in yellow; simple white subtitle and CTA.",
+          "mood": "Festive, abundant, gift-like.",
+          "devices": [
+            "Yellow scalloped FREE MUG badge",
+            "Floating coffee beans",
+            "Product inset",
+            "Limited-edition divider"
+          ],
+          "sells_something": true
+        },
+        {
+          "n": 5,
+          "ad_kind": "decaf product feature",
+          "layout": "Square product graphic on a dark background; large stacked headline at top, product box centered, cup at lower left, sachet-count badge at left and CTA at bottom right.",
+          "headline": "INSTANT\nDECAF\nCOFFEE WITHOUT THE CRASH",
+          "hook_type": "pain",
+          "hook": "COFFEE WITHOUT THE CRASH",
+          "cta": "SHOP NOW",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Sleepy Owl Instant Decaf box beside a glass of coffee; yellow crash banner and monthly-pack badge.",
+          "product_view": "Large angled view of the front and side of the box; coffee glass partially visible beside it.",
+          "people": "None.",
+          "colours": ["#111329", "#242442", "#5279B4", "#F7EB27", "#FFFFFF", "#171717"],
+          "text_amount": "a few lines",
+          "type_style": "Tall decorative slab-serif for DECAF; bold uppercase sans serif for the yellow banner and badge; white uppercase supporting type.",
+          "mood": "Bold, modern, reassuring.",
+          "devices": [
+            "NEW corner circle",
+            "Yellow banner with angled CRASH tag",
+            "Scalloped 30 SACHETS badge",
+            "White rounded CTA button"
+          ],
+          "sells_something": true
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:45:24.147Z"
+}

@@ -1,0 +1,268 @@
+{
+  "function": "ad-read",
+  "preset": "luna",
+  "callIndex": 8,
+  "job": "recorded-rocketlane",
+  "seller": "openai",
+  "model": "gpt-6-luna",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "491 characters",
+      "prompt": "Ads the brand runs now on LinkedIn:\n1. text: \"Hi there, who's free next month, with the right skills, for how many hours? In most delivery teams the answer sits in a spreadsheet and one manager's head.\\n\\nWith Rocketlane, you can see who's available, what they're good at and when they free up, and staff the next project in minutes. The Resource A\" headline: \"Staff the next project in minutes\" button: \"Learn more\"\n2. text: \"Hi there, after an acquisition, the deal is the easy part. Then come two playbooks, two toolsets and customers anxious about their data, while the numbers still have to land.\\n\\nWith Rocketlane, both teams can run one delivery process from the start, and customer data moves over with far less manual c\" headline: \"One delivery process after the acquisition\" button: \"Learn more\"\n3. text: \"Hi there, by the time an account reaches CS, what was promised in the sale and what happened in onboarding often lives in someone else's head.\\n\\nWith Rocketlane, the full story moves with the account: what was sold, what was set up, what's still open. Your CSM starts with context, not with questions \" headline: \"No more \\\"what did we promise them?\\\"\" button: \"Learn more\"\n4. text: \"Hi there, a launch or a growth push usually reaches delivery a few weeks later. More signed deals, more kickoffs, and the same people building every project plan by hand.\\n\\nWith Rocketlane, a signed SOW becomes a ready-to-review plan with phases, tasks, timelines and owners. The SOW to Project Plan A\" headline: \"More deals in. Plans ready to review.\" button: \"Learn more\"\n5. text: \"Hi there, too often the first sign an account is at risk is the renewal call. By then it's a rescue, not a conversation.\\n\\nWith Rocketlane, your CSMs see which accounts are stuck or going quiet while there's still time to act. Nitro Signals reads customer calls and emails and flags what the status re\" headline: \"Hear it before the renewal call\" button: \"Learn more\"",
+      "pictures": [
+        "test/1wfccdphsbrc",
+        "test/6z58xtboi3zf",
+        "test/ai509mmgfvyi",
+        "test/u902taptekb2",
+        "test/412anlxg7w7b"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "ad_kind": {
+                  "type": "string",
+                  "description": "a short name for this kind of ad, in plain words, e.g. 'product on bold colour', 'customer quote', 'ingredient close-up', 'offer card', 'meme', 'founder note'"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "hook_type": {
+                  "type": "string",
+                  "enum": [
+                    "question",
+                    "claim",
+                    "number",
+                    "offer",
+                    "pain",
+                    "humour",
+                    "testimonial",
+                    "comparison",
+                    "story",
+                    "none"
+                  ]
+                },
+                "hook": {
+                  "type": "string"
+                },
+                "cta": {
+                  "type": "string"
+                },
+                "offer": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string",
+                  "enum": [
+                    "studio photo",
+                    "lifestyle photo",
+                    "ugc photo",
+                    "illustration",
+                    "graphic design",
+                    "photo and graphics",
+                    "screenshot",
+                    "meme"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "product_view": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "string"
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "text_amount": {
+                  "type": "string",
+                  "enum": ["none", "a headline", "a few lines", "a lot"]
+                },
+                "type_style": {
+                  "type": "string"
+                },
+                "mood": {
+                  "type": "string"
+                },
+                "devices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "recurring graphic devices: stickers, badges, mascots, hand-drawn arrows, price bursts, review stars and the like"
+                },
+                "sells_something": {
+                  "type": "boolean",
+                  "description": "false for news, events, memes and culture posts that sell nothing"
+                }
+              },
+              "required": [
+                "n",
+                "ad_kind",
+                "layout",
+                "headline",
+                "hook_type",
+                "hook",
+                "cta",
+                "offer",
+                "look",
+                "subject",
+                "product_view",
+                "people",
+                "colours",
+                "text_amount",
+                "type_style",
+                "mood",
+                "devices",
+                "sells_something"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["reads"],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 8896,
+  "usage": {
+    "input-token": 10515,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 1256
+  },
+  "requestId": "req_a40fd7dbf8c445b7b9b3feb092705bdb",
+  "output": {
+    "kind": "text",
+    "text": "{\"reads\":[{\"n\":1,\"ad_kind\":\"product benefit with 3D metaphor\",\"layout\":\"Square graphic; Rocketlane logo at upper left, large left-aligned headline and supporting copy above a blue CTA; large 3D chess knight occupies the lower right.\",\"headline\":\"Staffing, out of one manager's head.\",\"hook_type\":\"pain\",\"hook\":\"Staffing, out of one manager's head.\",\"cta\":\"Learn more\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Rocketlane logo, large white typography, and a reflective chrome chess knight with electric-blue highlights on a glowing grid floor.\",\"product_view\":\"No software interface shown; Resource Agent is described in copy.\",\"people\":\"None.\",\"colours\":[\"#030711\",\"#FFFFFF\",\"#1265F5\",\"#00BFFF\",\"#172B69\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large bold white sans-serif headline; smaller white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.\",\"mood\":\"Polished, futuristic, strategic.\",\"devices\":[\"Rocketlane logo\",\"blue rounded CTA button\",\"glowing grid floor\"],\"sells_something\":true},{\"n\":2,\"ad_kind\":\"product benefit with 3D metaphor\",\"layout\":\"Square graphic; centered Rocketlane logo at top, centered headline and supporting copy below, centered blue CTA, and a sweeping metallic blue road-like form across the lower half.\",\"headline\":\"Two teams. One way of delivering.\",\"hook_type\":\"comparison\",\"hook\":\"Two teams. One way of delivering.\",\"cta\":\"Learn more\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Rocketlane logo and a glossy, branching, road-like metallic form lit in blue, against a dark background.\",\"product_view\":\"No software interface shown; Migration Agent is described in copy.\",\"people\":\"None.\",\"colours\":[\"#030711\",\"#FFFFFF\",\"#1265F5\",\"#00BFFF\",\"#172B69\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large bold white sans-serif headline; centered white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.\",\"mood\":\"Futuristic, sleek, unified.\",\"devices\":[\"Rocketlane logo\",\"blue rounded CTA button\",\"glowing branching path\"],\"sells_something\":true},{\"n\":3,\"ad_kind\":\"product benefit with 3D metaphor\",\"layout\":\"Square graphic; Rocketlane logo at upper left, large left-aligned headline and supporting copy with CTA underneath; a glowing blue folder sits on clear stepped plinths in the lower right.\",\"headline\":\"Everything they were promised, in one place.\",\"hook_type\":\"claim\",\"hook\":\"Everything they were promised, in one place.\",\"cta\":\"Learn more\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Rocketlane logo and a bright blue folder atop transparent glass-like steps, illuminated with blue and cyan light.\",\"product_view\":\"No software interface shown; copy describes account context moving from sales to CS.\",\"people\":\"None.\",\"colours\":[\"#030711\",\"#FFFFFF\",\"#1265F5\",\"#00BFFF\",\"#172B69\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large bold white sans-serif headline; smaller white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.\",\"mood\":\"Polished, orderly, reassuring.\",\"devices\":[\"Rocketlane logo\",\"blue rounded CTA button\",\"transparent stepped plinths\",\"blue glow\"],\"sells_something\":true},{\"n\":4,\"ad_kind\":\"product benefit with 3D metaphor\",\"layout\":\"Square graphic; centered Rocketlane logo at top, centered headline and supporting copy, then a centered blue CTA; stacked documents and a glowing horizontal progress bar fill the lower half.\",\"headline\":\"SOW in. Plan out.\",\"hook_type\":\"comparison\",\"hook\":\"SOW in. Plan out.\",\"cta\":\"Learn more\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Rocketlane logo and stacks of white documents secured with metallic bands, above a glowing blue-and-cyan bar.\",\"product_view\":\"No software interface shown; copy describes signed SOWs becoming plans ready to review.\",\"people\":\"None.\",\"colours\":[\"#030711\",\"#FFFFFF\",\"#1265F5\",\"#00BFFF\",\"#172B69\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large bold white sans-serif headline; centered white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.\",\"mood\":\"Precise, efficient, futuristic.\",\"devices\":[\"Rocketlane logo\",\"blue rounded CTA button\",\"glowing progress bar\"],\"sells_something\":true},{\"n\":5,\"ad_kind\":\"product benefit with 3D metaphor\",\"layout\":\"Square graphic; centered Rocketlane logo at top, centered headline and supporting copy, and a centered blue CTA; a large blue satellite dish with a small amber glow fills the lower right.\",\"headline\":\"Spot it in month two, not month twelve.\",\"hook_type\":\"comparison\",\"hook\":\"Spot it in month two, not month twelve.\",\"cta\":\"Learn more\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Rocketlane logo and a translucent blue satellite dish with an amber point of light, set against a dark blue background.\",\"product_view\":\"No software interface shown; copy describes Nitro Signals flagging accounts going quiet from calls and emails.\",\"people\":\"None.\",\"colours\":[\"#030711\",\"#FFFFFF\",\"#1265F5\",\"#00BFFF\",\"#F7A923\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large bold white sans-serif headline; centered white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.\",\"mood\":\"Futuristic, watchful, proactive.\",\"devices\":[\"Rocketlane logo\",\"blue rounded CTA button\",\"satellite dish\",\"amber signal glow\"],\"sells_something\":true}]}",
+    "json": {
+      "reads": [
+        {
+          "n": 1,
+          "ad_kind": "product benefit with 3D metaphor",
+          "layout": "Square graphic; Rocketlane logo at upper left, large left-aligned headline and supporting copy above a blue CTA; large 3D chess knight occupies the lower right.",
+          "headline": "Staffing, out of one manager's head.",
+          "hook_type": "pain",
+          "hook": "Staffing, out of one manager's head.",
+          "cta": "Learn more",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Rocketlane logo, large white typography, and a reflective chrome chess knight with electric-blue highlights on a glowing grid floor.",
+          "product_view": "No software interface shown; Resource Agent is described in copy.",
+          "people": "None.",
+          "colours": ["#030711", "#FFFFFF", "#1265F5", "#00BFFF", "#172B69"],
+          "text_amount": "a few lines",
+          "type_style": "Large bold white sans-serif headline; smaller white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.",
+          "mood": "Polished, futuristic, strategic.",
+          "devices": ["Rocketlane logo", "blue rounded CTA button", "glowing grid floor"],
+          "sells_something": true
+        },
+        {
+          "n": 2,
+          "ad_kind": "product benefit with 3D metaphor",
+          "layout": "Square graphic; centered Rocketlane logo at top, centered headline and supporting copy below, centered blue CTA, and a sweeping metallic blue road-like form across the lower half.",
+          "headline": "Two teams. One way of delivering.",
+          "hook_type": "comparison",
+          "hook": "Two teams. One way of delivering.",
+          "cta": "Learn more",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Rocketlane logo and a glossy, branching, road-like metallic form lit in blue, against a dark background.",
+          "product_view": "No software interface shown; Migration Agent is described in copy.",
+          "people": "None.",
+          "colours": ["#030711", "#FFFFFF", "#1265F5", "#00BFFF", "#172B69"],
+          "text_amount": "a few lines",
+          "type_style": "Large bold white sans-serif headline; centered white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.",
+          "mood": "Futuristic, sleek, unified.",
+          "devices": ["Rocketlane logo", "blue rounded CTA button", "glowing branching path"],
+          "sells_something": true
+        },
+        {
+          "n": 3,
+          "ad_kind": "product benefit with 3D metaphor",
+          "layout": "Square graphic; Rocketlane logo at upper left, large left-aligned headline and supporting copy with CTA underneath; a glowing blue folder sits on clear stepped plinths in the lower right.",
+          "headline": "Everything they were promised, in one place.",
+          "hook_type": "claim",
+          "hook": "Everything they were promised, in one place.",
+          "cta": "Learn more",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Rocketlane logo and a bright blue folder atop transparent glass-like steps, illuminated with blue and cyan light.",
+          "product_view": "No software interface shown; copy describes account context moving from sales to CS.",
+          "people": "None.",
+          "colours": ["#030711", "#FFFFFF", "#1265F5", "#00BFFF", "#172B69"],
+          "text_amount": "a few lines",
+          "type_style": "Large bold white sans-serif headline; smaller white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.",
+          "mood": "Polished, orderly, reassuring.",
+          "devices": ["Rocketlane logo", "blue rounded CTA button", "transparent stepped plinths", "blue glow"],
+          "sells_something": true
+        },
+        {
+          "n": 4,
+          "ad_kind": "product benefit with 3D metaphor",
+          "layout": "Square graphic; centered Rocketlane logo at top, centered headline and supporting copy, then a centered blue CTA; stacked documents and a glowing horizontal progress bar fill the lower half.",
+          "headline": "SOW in. Plan out.",
+          "hook_type": "comparison",
+          "hook": "SOW in. Plan out.",
+          "cta": "Learn more",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Rocketlane logo and stacks of white documents secured with metallic bands, above a glowing blue-and-cyan bar.",
+          "product_view": "No software interface shown; copy describes signed SOWs becoming plans ready to review.",
+          "people": "None.",
+          "colours": ["#030711", "#FFFFFF", "#1265F5", "#00BFFF", "#172B69"],
+          "text_amount": "a few lines",
+          "type_style": "Large bold white sans-serif headline; centered white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.",
+          "mood": "Precise, efficient, futuristic.",
+          "devices": ["Rocketlane logo", "blue rounded CTA button", "glowing progress bar"],
+          "sells_something": true
+        },
+        {
+          "n": 5,
+          "ad_kind": "product benefit with 3D metaphor",
+          "layout": "Square graphic; centered Rocketlane logo at top, centered headline and supporting copy, and a centered blue CTA; a large blue satellite dish with a small amber glow fills the lower right.",
+          "headline": "Spot it in month two, not month twelve.",
+          "hook_type": "comparison",
+          "hook": "Spot it in month two, not month twelve.",
+          "cta": "Learn more",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Rocketlane logo and a translucent blue satellite dish with an amber point of light, set against a dark blue background.",
+          "product_view": "No software interface shown; copy describes Nitro Signals flagging accounts going quiet from calls and emails.",
+          "people": "None.",
+          "colours": ["#030711", "#FFFFFF", "#1265F5", "#00BFFF", "#F7A923"],
+          "text_amount": "a few lines",
+          "type_style": "Large bold white sans-serif headline; centered white sans-serif supporting copy; white sans-serif CTA text in a bright blue rounded pill.",
+          "mood": "Futuristic, watchful, proactive.",
+          "devices": ["Rocketlane logo", "blue rounded CTA button", "satellite dish", "amber signal glow"],
+          "sells_something": true
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:46:28.920Z"
+}

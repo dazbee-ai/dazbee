@@ -1,0 +1,268 @@
+{
+  "function": "ad-read",
+  "preset": "luna",
+  "callIndex": 10,
+  "job": "recorded-rocketlane",
+  "seller": "openai",
+  "model": "gpt-6-luna",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "491 characters",
+      "prompt": "The brand’s latest Instagram posts:\n1. caption: \"We’re thrilled to announce our $24M Series B funding with a special music video!\\n\\nRocketlane is revolutionizing client project delivery and PSA with our innovative all-in-one platform. We’re addressin\"\n2. caption: \"Rocketlane's March 2024 product updates are here!\\n\\n1. Timesheets are now available on the mobile app: This enables users to log time entries seamlessly from their mobile devices and sync them with the\"\n3. caption: \"Rocketlane Secures $60M Series C To Scale Nitro Agentic AI Platform Globally\\n\\nRocketlane has raised $60 million in a Series C round led by Insight Partners to accelerate the growth of its newly launch\"\n4. caption: \"We just raised $60M in Series C funding… in true Rocketlane fashion, a few rhymes were necessary 👨‍🎤🎵\\n\\nmusic produced by lxnely\"\n5. caption: \"5 years is an eternity in the startup world. Thanks to the combined efforts of everyone in our team, we've managed to have five years of work that feels like play.\\n\\nGiven the pace at which we've been \"",
+      "pictures": [
+        "test/dxjazrqzp2hm",
+        "test/oqkf7rk2gerb",
+        "test/zi3bal2g93fv",
+        "test/73s93sbnzl9d",
+        "test/40cztlwhup6k"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "ad_kind": {
+                  "type": "string",
+                  "description": "a short name for this kind of ad, in plain words, e.g. 'product on bold colour', 'customer quote', 'ingredient close-up', 'offer card', 'meme', 'founder note'"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "hook_type": {
+                  "type": "string",
+                  "enum": [
+                    "question",
+                    "claim",
+                    "number",
+                    "offer",
+                    "pain",
+                    "humour",
+                    "testimonial",
+                    "comparison",
+                    "story",
+                    "none"
+                  ]
+                },
+                "hook": {
+                  "type": "string"
+                },
+                "cta": {
+                  "type": "string"
+                },
+                "offer": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string",
+                  "enum": [
+                    "studio photo",
+                    "lifestyle photo",
+                    "ugc photo",
+                    "illustration",
+                    "graphic design",
+                    "photo and graphics",
+                    "screenshot",
+                    "meme"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "product_view": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "string"
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "text_amount": {
+                  "type": "string",
+                  "enum": ["none", "a headline", "a few lines", "a lot"]
+                },
+                "type_style": {
+                  "type": "string"
+                },
+                "mood": {
+                  "type": "string"
+                },
+                "devices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "recurring graphic devices: stickers, badges, mascots, hand-drawn arrows, price bursts, review stars and the like"
+                },
+                "sells_something": {
+                  "type": "boolean",
+                  "description": "false for news, events, memes and culture posts that sell nothing"
+                }
+              },
+              "required": [
+                "n",
+                "ad_kind",
+                "layout",
+                "headline",
+                "hook_type",
+                "hook",
+                "cta",
+                "offer",
+                "look",
+                "subject",
+                "product_view",
+                "people",
+                "colours",
+                "text_amount",
+                "type_style",
+                "mood",
+                "devices",
+                "sells_something"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["reads"],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 9510,
+  "usage": {
+    "input-token": 5610,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 1186
+  },
+  "requestId": "req_cd1464b02e524d07a8ea6aa32aa8bafd",
+  "output": {
+    "kind": "text",
+    "text": "{\"reads\":[{\"n\":1,\"ad_kind\":\"funding announcement\",\"layout\":\"Vertical poster with centered logo and large funding amount above two cutout portraits along the bottom.\",\"headline\":\"$24 Million\",\"hook_type\":\"number\",\"hook\":\"$24 Million\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Rocketlane Series B funding announcement with two men raising drinks.\",\"product_view\":\"No product shown.\",\"people\":\"Two smiling men in sunglasses and light shirts, cropped at the bottom edge.\",\"colours\":[\"#FFFFFF\",\"#D88DB2\",\"#E3A0B1\",\"#B52BC2\",\"#5422B4\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large white high-contrast italic serif for the amount; small white sans serif for the logo and “Series B”.\",\"mood\":\"Celebratory and energetic.\",\"devices\":[],\"sells_something\":false},{\"n\":2,\"ad_kind\":\"product update video card\",\"layout\":\"Split layout: text on a light panel at left, portrait video frame at right, and a black logo strip across the bottom.\",\"headline\":\"Keeping up with rocketlane\",\"hook_type\":\"none\",\"hook\":\"\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Rocketlane product update post featuring a man speaking to camera.\",\"product_view\":\"No product interface shown.\",\"people\":\"A man with glasses and a striped shirt, speaking and gesturing toward the camera.\",\"colours\":[\"#F5F5F5\",\"#000000\",\"#1769E8\",\"#D9D8DC\"],\"text_amount\":\"a few lines\",\"type_style\":\"Black sans serif headline, with “rocketlane” in white on a bright blue brush-stroke block; small sans serif date label.\",\"mood\":\"Informative and polished.\",\"devices\":[\"blue brush-stroke highlight\",\"brand logo\"],\"sells_something\":false},{\"n\":3,\"ad_kind\":\"funding news feature\",\"layout\":\"Square editorial post: founders’ photograph above a dark gradient and large white headline at the bottom.\",\"headline\":\"ROCKETLANE SECURES $60MLN IN SERIES C TO SCALE NITRO AGENTIC AI PLATFORM\",\"hook_type\":\"number\",\"hook\":\"ROCKETLANE SECURES $60MLN IN SERIES C TO SCALE NITRO AGENTIC AI PLATFORM\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Three Rocketlane founders seated together, presented as a news announcement.\",\"product_view\":\"No product interface shown.\",\"people\":\"Three men in matching navy Rocketlane polo shirts, seated on a sofa.\",\"colours\":[\"#FFFFFF\",\"#000000\",\"#F0D8C8\",\"#17233A\"],\"text_amount\":\"a few lines\",\"type_style\":\"Bold uppercase white sans serif headline; smaller uppercase category label; white publication logo at the top.\",\"mood\":\"Formal and news-like.\",\"devices\":[\"dark gradient text panel\"],\"sells_something\":false},{\"n\":4,\"ad_kind\":\"funding announcement graphic\",\"layout\":\"Vertical composition with a dark crowd photograph in the background, small logo near the top, and large central lettering around a glowing ring.\",\"headline\":\"YOU GOTTA THIS\",\"hook_type\":\"humour\",\"hook\":\"YOU GOTTA THIS\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A gold ring placed over oversized lettering, in front of a cheering crowd.\",\"product_view\":\"No product shown.\",\"people\":\"A group of people in the background, mostly in grayscale; one person at right is cheering.\",\"colours\":[\"#000000\",\"#FFFFFF\",\"#D89A31\",\"#F6C75A\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large rough-edged white brush lettering; small white sans serif logo.\",\"mood\":\"Playful, celebratory, and dramatic.\",\"devices\":[\"glowing gold ring\",\"sketchy circular outline\",\"sparkle effects\"],\"sells_something\":false},{\"n\":5,\"ad_kind\":\"company anniversary card\",\"layout\":\"Minimal centered title card on a black background, with a large metallic numeral above two lines of text.\",\"headline\":\"5 years at Rocketlane\",\"hook_type\":\"number\",\"hook\":\"5 years at Rocketlane\",\"cta\":\"\",\"offer\":\"\",\"look\":\"graphic design\",\"subject\":\"Rocketlane’s five-year anniversary.\",\"product_view\":\"No product shown.\",\"people\":\"\",\"colours\":[\"#000000\",\"#FFFFFF\",\"#B9B9C5\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large metallic outlined numeral with a soft glow; centered white sans serif text below.\",\"mood\":\"Minimal and celebratory.\",\"devices\":[\"metallic numeral\",\"soft glow\"],\"sells_something\":false}]}",
+    "json": {
+      "reads": [
+        {
+          "n": 1,
+          "ad_kind": "funding announcement",
+          "layout": "Vertical poster with centered logo and large funding amount above two cutout portraits along the bottom.",
+          "headline": "$24 Million",
+          "hook_type": "number",
+          "hook": "$24 Million",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Rocketlane Series B funding announcement with two men raising drinks.",
+          "product_view": "No product shown.",
+          "people": "Two smiling men in sunglasses and light shirts, cropped at the bottom edge.",
+          "colours": ["#FFFFFF", "#D88DB2", "#E3A0B1", "#B52BC2", "#5422B4"],
+          "text_amount": "a few lines",
+          "type_style": "Large white high-contrast italic serif for the amount; small white sans serif for the logo and “Series B”.",
+          "mood": "Celebratory and energetic.",
+          "devices": [],
+          "sells_something": false
+        },
+        {
+          "n": 2,
+          "ad_kind": "product update video card",
+          "layout": "Split layout: text on a light panel at left, portrait video frame at right, and a black logo strip across the bottom.",
+          "headline": "Keeping up with rocketlane",
+          "hook_type": "none",
+          "hook": "",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Rocketlane product update post featuring a man speaking to camera.",
+          "product_view": "No product interface shown.",
+          "people": "A man with glasses and a striped shirt, speaking and gesturing toward the camera.",
+          "colours": ["#F5F5F5", "#000000", "#1769E8", "#D9D8DC"],
+          "text_amount": "a few lines",
+          "type_style": "Black sans serif headline, with “rocketlane” in white on a bright blue brush-stroke block; small sans serif date label.",
+          "mood": "Informative and polished.",
+          "devices": ["blue brush-stroke highlight", "brand logo"],
+          "sells_something": false
+        },
+        {
+          "n": 3,
+          "ad_kind": "funding news feature",
+          "layout": "Square editorial post: founders’ photograph above a dark gradient and large white headline at the bottom.",
+          "headline": "ROCKETLANE SECURES $60MLN IN SERIES C TO SCALE NITRO AGENTIC AI PLATFORM",
+          "hook_type": "number",
+          "hook": "ROCKETLANE SECURES $60MLN IN SERIES C TO SCALE NITRO AGENTIC AI PLATFORM",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Three Rocketlane founders seated together, presented as a news announcement.",
+          "product_view": "No product interface shown.",
+          "people": "Three men in matching navy Rocketlane polo shirts, seated on a sofa.",
+          "colours": ["#FFFFFF", "#000000", "#F0D8C8", "#17233A"],
+          "text_amount": "a few lines",
+          "type_style": "Bold uppercase white sans serif headline; smaller uppercase category label; white publication logo at the top.",
+          "mood": "Formal and news-like.",
+          "devices": ["dark gradient text panel"],
+          "sells_something": false
+        },
+        {
+          "n": 4,
+          "ad_kind": "funding announcement graphic",
+          "layout": "Vertical composition with a dark crowd photograph in the background, small logo near the top, and large central lettering around a glowing ring.",
+          "headline": "YOU GOTTA THIS",
+          "hook_type": "humour",
+          "hook": "YOU GOTTA THIS",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "A gold ring placed over oversized lettering, in front of a cheering crowd.",
+          "product_view": "No product shown.",
+          "people": "A group of people in the background, mostly in grayscale; one person at right is cheering.",
+          "colours": ["#000000", "#FFFFFF", "#D89A31", "#F6C75A"],
+          "text_amount": "a few lines",
+          "type_style": "Large rough-edged white brush lettering; small white sans serif logo.",
+          "mood": "Playful, celebratory, and dramatic.",
+          "devices": ["glowing gold ring", "sketchy circular outline", "sparkle effects"],
+          "sells_something": false
+        },
+        {
+          "n": 5,
+          "ad_kind": "company anniversary card",
+          "layout": "Minimal centered title card on a black background, with a large metallic numeral above two lines of text.",
+          "headline": "5 years at Rocketlane",
+          "hook_type": "number",
+          "hook": "5 years at Rocketlane",
+          "cta": "",
+          "offer": "",
+          "look": "graphic design",
+          "subject": "Rocketlane’s five-year anniversary.",
+          "product_view": "No product shown.",
+          "people": "",
+          "colours": ["#000000", "#FFFFFF", "#B9B9C5"],
+          "text_amount": "a few lines",
+          "type_style": "Large metallic outlined numeral with a soft glow; centered white sans serif text below.",
+          "mood": "Minimal and celebratory.",
+          "devices": ["metallic numeral", "soft glow"],
+          "sells_something": false
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:46:29.549Z"
+}

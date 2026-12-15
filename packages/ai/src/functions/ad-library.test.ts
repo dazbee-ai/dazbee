@@ -1,0 +1,105 @@
+// Choosing which of a page's ads a brand scan keeps: no video, each ad once, none whose copy was removed, the
+// longest-running first, at most ten; and reading the ad library's answer into ads.
+import { describe, expect, it } from 'vitest'
+
+import { keptMetaAds, MAX_META_ADS, type MetaAd, metaAdsOf } from './ad-library.ts'
+
+/** An image ad started on day `day` of December 2026, of the collation `collation`. */
+function adOf(id: string, day: number | null, collation: string | null = null, video = false): MetaAd {
+  return {
+    source: 'meta',
+    sourceId: id,
+    picture: `https://cdn.example/${id}.jpg`,
+    link: null,
+    startedAt: day === null ? null : new Date(Date.UTC(2026, 11, day)),
+    words: '',
+    collation,
+    video,
+  }
+}
+
+const none = () => false
+
+describe('metaAdsOf', () => {
+  it('reads each ad’s first picture, its words, its start and whether it is a video, leaving out ads with no picture', () => {
+    const json = {
+      results: [
+        {
+          ad_archive_id: '1',
+          collation_id: 'c1',
+          start_date: 1_750_921_200,
+          url: 'https://www.facebook.com/ads/library?id=1',
+          snapshot: {
+            display_format: 'DCO',
+            title: 'Cold brew',
+            cta_text: 'Shop now',
+            body: { text: 'Wake up.' },
+            images: [],
+            cards: [{ original_image_url: null, resized_image_url: 'https://cdn.example/card.jpg' }],
+            videos: [],
+          },
+        },
+        {
+          ad_archive_id: 2,
+          snapshot: {
+            display_format: 'VIDEO',
+            images: [{ original_image_url: 'https://cdn.example/2.jpg' }],
+            videos: [{}],
+          },
+        },
+        { ad_archive_id: '3', snapshot: { display_format: 'IMAGE', images: [] } },
+        'not an ad',
+      ],
+    }
+    expect(metaAdsOf({ kind: 'text', text: '', json })).toEqual([
+      {
+        source: 'meta',
+        sourceId: '1',
+        picture: 'https://cdn.example/card.jpg',
+        link: 'https://www.facebook.com/ads/library?id=1',
+        startedAt: new Date(1_750_921_200_000),
+        words: 'text: "Wake up." title: "Cold brew" button: "Shop now"',
+        collation: 'c1',
+        video: false,
+      },
+      {
+        source: 'meta',
+        sourceId: '2',
+        picture: 'https://cdn.example/2.jpg',
+        link: 'https://www.facebook.com/ads/library/?id=2',
+        startedAt: null,
+        words: 'text: "" title: "" button: ""',
+        collation: null,
+        video: true,
+      },
+    ])
+    expect(metaAdsOf({ kind: 'text', text: '', json: { message: 'no page' } })).toEqual([])
+  })
+})
+
+describe('keptMetaAds', () => {
+  it('keeps each ad once by its collation, the longest-running first, and no video', () => {
+    const ads = [
+      adOf('a', 9, 'x'),
+      adOf('b', 3, 'x'),
+      adOf('c', 5),
+      adOf('d', 1, null, true),
+      adOf('e', null),
+      adOf('f', 5),
+    ]
+    expect(keptMetaAds(ads, none).map((ad) => ad.sourceId)).toEqual(['c', 'f', 'a', 'e'])
+  })
+
+  it('keeps at most ten', () => {
+    const ads = Array.from({ length: 14 }, (_, i) => adOf(`ad${i}`, 20 - i))
+    const kept = keptMetaAds(ads, none)
+    expect(kept).toHaveLength(MAX_META_ADS)
+    expect(kept[0]?.sourceId).toBe('ad13')
+  })
+
+  it('leaves out an ad the person removed, and every copy of it, keeping the next in its place', () => {
+    const ads = [adOf('a', 1, 'x'), adOf('b', 2, 'x'), ...Array.from({ length: 10 }, (_, i) => adOf(`n${i}`, 3 + i))]
+    const kept = keptMetaAds(ads, (ad) => ad.sourceId === 'b')
+    expect(kept.map((ad) => ad.sourceId)).toEqual(ads.slice(2).map((ad) => ad.sourceId))
+  })
+})

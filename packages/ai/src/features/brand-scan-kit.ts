@@ -1,7 +1,8 @@
 // What a brand scan writes into the brand kit: the kit's empty logo, colour roles and Heading and Body fonts from the
-// site's branding, its empty voice from the profile, in one optimistic save once the scan's calls end; and the profile and the
-// site's fonts Dazbee doesn't have, written beside the kit without changing when it was last saved.
-import { and, eq } from 'drizzle-orm'
+// site's branding, its empty voice from the profile, in one optimistic save once the scan's calls end; and the
+// profile, the site's fonts Dazbee doesn't have and the accounts found, written beside the kit without changing when
+// it was last saved.
+import { and, eq, sql } from 'drizzle-orm'
 
 import { brandKits } from '@dazbee/db'
 import {
@@ -12,6 +13,7 @@ import {
   brandRolesOf,
   type Color,
   type FontFamily,
+  type FoundAccounts,
   LOGO_TAG,
   MAX_UPLOAD_BYTES,
   type SaveBrandKit,
@@ -56,15 +58,21 @@ const LOGO_TIMEOUT_MS = 20_000
 /**
  * Writes what a scan found into the brand's kit in one save: from the site, its logo when the kit has none and each
  * colour and font role it hasn't set, a font only when Dazbee's catalog has the site's own family or one its stack
- * names; from the profile, the voice when the kit has none. The profile, keeping each field the person edited, and the
- * site's fonts for empty roles that the catalog doesn't have are written beside the kit. A logo that can't be added is
- * left out.
+ * names; from the profile, the voice when the kit has none. The profile, keeping each field the person edited, the
+ * site's fonts for empty roles that the catalog doesn't have, are written beside the kit. The accounts found, keeping
+ * the person's corrections, are written first, so a kit save that fails still leaves them. A logo that can't be added
+ * is left out.
  */
 export async function fillKitFromScan(
   on: FeatureRun,
   brand: ScannedBrand,
-  { site, answer }: { site: SiteRead | null; answer: BrandProfileAnswer | null },
+  {
+    site,
+    answer,
+    found = null,
+  }: { site: SiteRead | null; answer: BrandProfileAnswer | null; found?: FoundAccounts | null },
 ): Promise<void> {
+  if (found) await writeFoundAccounts(on, brand.id, found)
   const before = await getBrandKit(on.db, on.workspace, brand.id)
   const profile = answer ? scannedProfile(answer, await storedProfile(on, brand.id), new Date()) : null
   const voice = profile ? (profile.voice.edited ?? profile.voice.scanned) : ''
@@ -258,4 +266,13 @@ async function writeBesideKit(
     .insert(brandKits)
     .values({ brandId: brand, workspaceId: on.workspace, updatedAt: NEVER_SAVED, ...change })
     .onConflictDoUpdate({ target: brandKits.brandId, set: change })
+}
+
+/** Writes the accounts the scan found on the brand's kit row, made when missing, keeping the person's corrections. */
+async function writeFoundAccounts(on: FeatureRun, brand: string, found: FoundAccounts): Promise<void> {
+  const kept = sql`jsonb_build_object('found', ${JSON.stringify(found)}::jsonb, 'corrected', coalesce(${brandKits.accounts} -> 'corrected', '{}'::jsonb))`
+  await on.db
+    .insert(brandKits)
+    .values({ brandId: brand, workspaceId: on.workspace, updatedAt: NEVER_SAVED, accounts: { found, corrected: {} } })
+    .onConflictDoUpdate({ target: brandKits.brandId, set: { accounts: kept } })
 }

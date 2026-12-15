@@ -1,0 +1,202 @@
+{
+  "function": "ad-read",
+  "preset": "luna",
+  "callIndex": 12,
+  "job": "recorded-sleepyowl",
+  "seller": "openai",
+  "model": "gpt-6-luna",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "491 characters",
+      "prompt": "The brand’s latest Instagram posts:\n1. caption: \"Coffee or cola? Why should your 2 PM crisis have to choose? 🥲 \\nHere’s Sleepy Owl Sparkling Coffee — Cola. All the cola flavour you crave, followed by real coffee, with 75 mg caffeine, zero sugar and \"\n2. caption: \"THE WAIT IS OVER. 👀⚡\\n\\nCoffee just got a whole lot fizzier. And cola just got a whole lot more interesting.\\n\\nMeet Sleepy Owl Sparkling Coffee!\\nTwo flavours. One seriously different kind of buzz.\\n🥤 Co\"",
+      "pictures": ["test/300ks2nud5s9", "test/zy1p9wa3hci4"],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "ad_kind": {
+                  "type": "string",
+                  "description": "a short name for this kind of ad, in plain words, e.g. 'product on bold colour', 'customer quote', 'ingredient close-up', 'offer card', 'meme', 'founder note'"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "hook_type": {
+                  "type": "string",
+                  "enum": [
+                    "question",
+                    "claim",
+                    "number",
+                    "offer",
+                    "pain",
+                    "humour",
+                    "testimonial",
+                    "comparison",
+                    "story",
+                    "none"
+                  ]
+                },
+                "hook": {
+                  "type": "string"
+                },
+                "cta": {
+                  "type": "string"
+                },
+                "offer": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string",
+                  "enum": [
+                    "studio photo",
+                    "lifestyle photo",
+                    "ugc photo",
+                    "illustration",
+                    "graphic design",
+                    "photo and graphics",
+                    "screenshot",
+                    "meme"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "product_view": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "string"
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "text_amount": {
+                  "type": "string",
+                  "enum": ["none", "a headline", "a few lines", "a lot"]
+                },
+                "type_style": {
+                  "type": "string"
+                },
+                "mood": {
+                  "type": "string"
+                },
+                "devices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "recurring graphic devices: stickers, badges, mascots, hand-drawn arrows, price bursts, review stars and the like"
+                },
+                "sells_something": {
+                  "type": "boolean",
+                  "description": "false for news, events, memes and culture posts that sell nothing"
+                }
+              },
+              "required": [
+                "n",
+                "ad_kind",
+                "layout",
+                "headline",
+                "hook_type",
+                "hook",
+                "cta",
+                "offer",
+                "look",
+                "subject",
+                "product_view",
+                "people",
+                "colours",
+                "text_amount",
+                "type_style",
+                "mood",
+                "devices",
+                "sells_something"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["reads"],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 7069,
+  "usage": {
+    "input-token": 1411,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 532
+  },
+  "requestId": "req_d100235dd2fb4b89a9c4a0f27ae534b5",
+  "output": {
+    "kind": "text",
+    "text": "{\"reads\":[{\"n\":1,\"ad_kind\":\"lifestyle product question\",\"layout\":\"Vertical lifestyle photo with a large, centered, three-line headline across the top; person and can fill the lower portion.\",\"headline\":\"COLA? COFFEE? OR BOTH?\",\"hook_type\":\"question\",\"hook\":\"COLA? COFFEE? OR BOTH?\",\"cta\":\"\",\"offer\":\"\",\"look\":\"lifestyle photo\",\"subject\":\"A person holding a can of Sleepy Owl Sparkling Coffee and looking upward thoughtfully.\",\"product_view\":\"Can held upright near the person's face; front label is visible.\",\"people\":\"One person, seated, wearing a dark T-shirt with white trim.\",\"colours\":[\"#F5F1E8\",\"#17201D\",\"#3B4A3B\",\"#A23F3D\"],\"text_amount\":\"a headline\",\"type_style\":\"Large, bold, condensed, all-caps white sans-serif.\",\"mood\":\"Playful, curious, casual.\",\"devices\":[],\"sells_something\":true},{\"n\":2,\"ad_kind\":\"product launch graphic\",\"layout\":\"Cream background; two-line headline at the top, a centered rectangular product photograph, and a short line of text beneath it.\",\"headline\":\"Cola meets Coffee\",\"hook_type\":\"claim\",\"hook\":\"Cola meets Coffee\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A hand holding a Sleepy Owl Sparkling Coffee can, dramatically lit against a dark background.\",\"product_view\":\"Close-up of the can, tilted slightly, with its front label facing the viewer.\",\"people\":\"A hand is visible holding the can; no face shown.\",\"colours\":[\"#FFF7EF\",\"#B63E5A\",\"#11100F\",\"#E66C39\"],\"text_amount\":\"a few lines\",\"type_style\":\"“Cola” and “Coffee” use large red italic serif lettering; “meets” and the lower line use black, thin sans-serif lettering.\",\"mood\":\"Polished, bold, and refreshing.\",\"devices\":[],\"sells_something\":true}]}",
+    "json": {
+      "reads": [
+        {
+          "n": 1,
+          "ad_kind": "lifestyle product question",
+          "layout": "Vertical lifestyle photo with a large, centered, three-line headline across the top; person and can fill the lower portion.",
+          "headline": "COLA? COFFEE? OR BOTH?",
+          "hook_type": "question",
+          "hook": "COLA? COFFEE? OR BOTH?",
+          "cta": "",
+          "offer": "",
+          "look": "lifestyle photo",
+          "subject": "A person holding a can of Sleepy Owl Sparkling Coffee and looking upward thoughtfully.",
+          "product_view": "Can held upright near the person's face; front label is visible.",
+          "people": "One person, seated, wearing a dark T-shirt with white trim.",
+          "colours": ["#F5F1E8", "#17201D", "#3B4A3B", "#A23F3D"],
+          "text_amount": "a headline",
+          "type_style": "Large, bold, condensed, all-caps white sans-serif.",
+          "mood": "Playful, curious, casual.",
+          "devices": [],
+          "sells_something": true
+        },
+        {
+          "n": 2,
+          "ad_kind": "product launch graphic",
+          "layout": "Cream background; two-line headline at the top, a centered rectangular product photograph, and a short line of text beneath it.",
+          "headline": "Cola meets Coffee",
+          "hook_type": "claim",
+          "hook": "Cola meets Coffee",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "A hand holding a Sleepy Owl Sparkling Coffee can, dramatically lit against a dark background.",
+          "product_view": "Close-up of the can, tilted slightly, with its front label facing the viewer.",
+          "people": "A hand is visible holding the can; no face shown.",
+          "colours": ["#FFF7EF", "#B63E5A", "#11100F", "#E66C39"],
+          "text_amount": "a few lines",
+          "type_style": "“Cola” and “Coffee” use large red italic serif lettering; “meets” and the lower line use black, thin sans-serif lettering.",
+          "mood": "Polished, bold, and refreshing.",
+          "devices": [],
+          "sells_something": true
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:45:17.779Z"
+}

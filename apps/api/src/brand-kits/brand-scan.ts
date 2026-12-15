@@ -147,12 +147,18 @@ export async function scanStatus(db: Db | Tx, workspace: string, brand: string, 
     .orderBy(aiCalls.callIndex, aiCalls.try)
   const latest = new Map(tries.map((t) => [t.index, t.state]))
   const ended = job.endedAt !== null
-  const stages = BRAND_SCAN_STAGES.map((stage) => ({
+  const stages = BRAND_SCAN_STAGES.map((stage, place) => ({
     stage,
     state: stageState(
       BRAND_SCAN_STAGE_CALLS[stage].map((index) => latest.get(index)),
-      job.state === 'waiting',
-      ended,
+      {
+        waiting: job.state === 'waiting',
+        ended,
+        done: job.state === 'done',
+        later: BRAND_SCAN_STAGES.slice(place + 1).some((next) =>
+          BRAND_SCAN_STAGE_CALLS[next].some((index) => latest.has(index)),
+        ),
+      },
     ),
   }))
   const failed = job.state === 'failed' || job.state === 'cancelled'
@@ -213,12 +219,20 @@ function ofBrand(workspace: string, brand: string) {
 }
 
 /**
- * Where a stage is from its calls' latest tries: done once every call is done, failed once one failed for good or the
- * scan ended without them, running while any is being made, and otherwise waiting.
+ * Where a stage is from its calls' latest tries, of the calls it made: failed once one failed for good; done once the
+ * calls it made are done and a later stage started or the scan ended, a stage that made none counting as done when the
+ * scan did; running while any is being made; failed when the scan ended without it; and otherwise waiting.
  */
-function stageState(calls: (CallState | undefined)[], waiting: boolean, ended: boolean): BrandScanStageState {
-  if (waiting) return 'waiting'
-  if (calls.every((state) => state === 'done')) return 'done'
-  if (ended) return 'failed'
-  return calls.some((state) => state !== undefined) ? 'running' : 'waiting'
+function stageState(
+  calls: (CallState | undefined)[],
+  scan: { waiting: boolean; ended: boolean; done: boolean; later: boolean },
+): BrandScanStageState {
+  if (scan.waiting) return 'waiting'
+  const made = calls.filter((state) => state !== undefined)
+  if (made.some((state) => state === 'failed' || state === 'unknown')) return 'failed'
+  const settled = made.every((state) => state === 'done')
+  if (made.length > 0 && settled && (scan.later || scan.ended)) return 'done'
+  if (made.length === 0 && (scan.later || scan.done)) return 'done'
+  if (scan.ended) return 'failed'
+  return made.length > 0 ? 'running' : 'waiting'
 }

@@ -1,0 +1,847 @@
+{
+  "function": "ad-library",
+  "preset": "scrapecreators",
+  "callIndex": 4,
+  "job": "recorded-sleepyowl",
+  "seller": "scrapecreators",
+  "model": "scrapecreators-api",
+  "request": {
+    "input": {
+      "kind": "scrape",
+      "target": "631432006996993",
+      "endpoint": "ads"
+    },
+    "options": {
+      "endpoints": {
+        "search": {
+          "path": "/v1/facebook/adLibrary/search/companies",
+          "param": "query"
+        },
+        "ads": {
+          "path": "/v1/facebook/adLibrary/company/ads",
+          "param": "pageId",
+          "query": {
+            "status": "ACTIVE",
+            "media_type": "IMAGE_AND_MEME",
+            "country": "ALL"
+          }
+        }
+      }
+    }
+  },
+  "ms": 3317,
+  "usage": {
+    "seller-credit": 1
+  },
+  "output": {
+    "kind": "text",
+    "text": "",
+    "json": {
+      "success": true,
+      "credits_charged": 1,
+      "searchResultsCount": 23,
+      "results": [
+        {
+          "ad_archive_id": "1288434315979967",
+          "collation_id": "1678841372825089",
+          "collation_count": 1,
+          "start_date": 1750921200,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1288434315979967",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/products/instant-combo-pack",
+            "title": "Instant Coffee + Free Mug",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "FREE MUG? yes! 🥳 Get two of your favourite 100% Arabica Coffee and get a sustainable mug for free. This combo is all you'll need, from busy mornings to relaxing evenings ☕"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/511948769_1937364893692358_7350293698440737108_n.jpg?_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=MxJyJXCvT9gQ7kNvwGcFWgm&_nc_oc=AdqrllGxrleGt38cvlHIG7GAinS2bngwrjhKY74WjfQYJHouFuuxD61Y5B5sWQsomBI&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVBp7VYDkupUG4tMuFTpEXxuZySjC1AoDcRzK7-Dvy3Rw&oe=6B2677FF",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/513292418_1619953545356130_25894622052227964_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=CyQt3zHv090Q7kNvwHLUjlz&_nc_oc=AdridLmerczLIvclPqS4Eejg6SWa8cFG4labuewP75B5OAQpMr4qhG3fbamdjH1S57k&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUvWqYzP2Uau3-7omm9OQKm_ZlBCe380D9WnjVSVw1oYQ&oe=6B269B80"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1061243232195132",
+          "collation_id": "1063960581896797",
+          "collation_count": 1,
+          "start_date": 1751266800,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1061243232195132",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/products/pack-of-50-sachets-combo",
+            "title": "Pack of 50 Sachets + Free Mug Combo",
+            "cta_text": "Order now",
+            "body": {
+              "text": "50 sachets, 5 delicious flavours, and a free mug—all in one perfect box! 🎁 Grab yours now! ☕"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/513924425_2103930376751646_2700513896384201003_n.jpg?_nc_cat=104&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=eWVIYBY_GpsQ7kNvwFaX2Jk&_nc_oc=AdoNVNqjXTfTnJv18VvQjRv_IsPe9uRlEDyflUIDqAeP5uRg0W_1wNozpdBj-HA0IyQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXKsySRPmWDTKFenSdYYVyb2BxEZ-T_P6DKyZAJK5aGqA&oe=6B269ED6",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/514057314_1075852637941231_7356084304488173097_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=BhHkxCegZUcQ7kNvwEbMz51&_nc_oc=Adpn1gbfpk416MAZAmPawZzlI_8NIghSeoiSXB_0bzI7UQQ6DakPCiNOlBp_9emAezk&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUEHmrXaiITIYbGGmqk2Rf7SLiX2f_uhLD38-zc7xM3Ug&oe=6B26868E"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "665604066493049",
+          "collation_id": "650240667609396",
+          "collation_count": 1,
+          "start_date": 1750921200,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=665604066493049",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/pages/instant-coffee-combo-free-mug",
+            "title": "OG + FV + Free Ground Coffee Mug",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "Love Coffee? Here's a Free Mug to Match. Shop now!☕✨"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/512696351_1730945014458942_5266385150753865751_n.jpg?_nc_cat=108&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=TPFpumFy4LgQ7kNvwEV878o&_nc_oc=Adpr6cfhqOeRVe-0qBMaMVRD1XVmY4y7ZeNTBj7_gF6cMQgNCfqjYsH3Nr140GsxRdg&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQX4XGx0KbZrghRyyXT05PaIPYe0QMU4Lmo6JNGYdCGssg&oe=6B266E89",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/512050274_1061626225931772_7025930063813989243_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=Ds1-43iUq7IQ7kNvwHhIkOZ&_nc_oc=AdpRmCNk1kCMP9mtcW-J3-t2ojCtHlk97asiYM22wpH8jq4PPiuiqmXFlOXNBLPoNkI&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXAZebLXVMh3c1xrQY5_q2stFdjRxkC4vwE9xAcb70kww&oe=6B266FC7"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1261634036065757",
+          "collation_id": "1334135668434354",
+          "collation_count": 1,
+          "start_date": 1770624000,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1261634036065757",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/products/ground-coffee-original",
+            "title": "Ground Coffee / Original",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "Who doesn't love waking up to freshly brewed coffee? Restock your 100% Arabica coffee now and get 15% off!☕🛒"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/642215919_1974159233532020_8498447436694864594_n.jpg?_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=vvLfXH5fRVoQ7kNvwFg1mwl&_nc_oc=Adp7gQ6pONlYQs9NAygFzQILSGm4EE80ufParHySheTCQ-Urn1O9Y6-rQb6E8K2pzO0&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQU-pjEtK1C2mCrJTt5BfCecloBcuN_Mmx1eFlQViyGTAg&oe=6B268074",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/637815784_1329633438999793_2403623136734487218_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=okXCi51N3ykQ7kNvwHJyQoc&_nc_oc=AdrmoFbeY6D_zKeI65VqzBV3HBol4XLH3sUIb7RuJmKGHfj5MmXUe3PbjEZYa94jYfQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWz17IqyUuwaRVv1CUlfLk1ou_qMCMc5xzGBefv1Q_Udg&oe=6B2688D8"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "953461957631959",
+          "collation_id": "1455440692919206",
+          "collation_count": 1,
+          "start_date": 1773471600,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=953461957631959",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/products/coffee-frother-black-free-coffee",
+            "title": "Coffee Frother - Black + Free Coffee",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "FREE 48 Sachets?!  That’s right 🤭 Enjoy 4 delicious flavours with a barista-style froth at home! Grab the frother now and coffee is on us!"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/649861131_2748206855540639_7633480204949412826_n.jpg?_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=YPBmrp2UZNAQ7kNvwH10vgx&_nc_oc=Adra-WgH52YN5TAEbXuEc-FXV6E8iXnE9Cjhi5Q8Bue5-BokTzt40E3HAziiptWHnLQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUKvPuKM4NJrHmUeZMr4fa-lyjnjH9F1daEnhPyPesjHQ&oe=6B26A4B4",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/649848973_1663051428023147_8414562324169478340_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=q-uqk2mdUCUQ7kNvwEtzwka&_nc_oc=Adqxucvx1KRW7aekejdb5XYWuP48AuJzakdsZRr0XcX_16QXUxzoz-EMppHnr8yxrQY&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUGVPxCH90jqKmW_hQ2-tXob77mQxUKijSxYW8LkEkyRA&oe=6B26A002"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1279574257434893",
+          "collation_id": "1957378385148399",
+          "collation_count": 1,
+          "start_date": 1775458800,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1279574257434893",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/instant-coffee-combo-pack",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/662934766_921662904017898_1417864233464287502_n.jpg?_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=yfjWwQdSdjIQ7kNvwH8RElk&_nc_oc=Ado65b9CrKC3pYHJRN9Xd2Tp5qhq_ouMFx_ZUse0TKFgRVxLUNR-MLx6C5Z8rELpuzE&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQW2OZ0uUSyVTFn94nKgq5Hu2AGFTW84viv1UigATYD7-w&oe=6B266E42",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/662889821_26337842195824586_4012954364143718691_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=jLg5OS1cGkUQ7kNvwERf4Fw&_nc_oc=AdpXgcbJSc8RUuG4uHoKk3EVCbn2o4A8rEY-zFRPCXH5fagJZy4Qgj9CzVQ-QdOKoE0&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWkDO-XTa31jEBap8L12UdFHVe7p1wimXNgfEM_a7eadw&oe=6B26A39B",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/instant-coffee-combo-pack"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/662934766_921662904017898_1417864233464287502_n.jpg?_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=yfjWwQdSdjIQ7kNvwH8RElk&_nc_oc=Ado65b9CrKC3pYHJRN9Xd2Tp5qhq_ouMFx_ZUse0TKFgRVxLUNR-MLx6C5Z8rELpuzE&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQW2OZ0uUSyVTFn94nKgq5Hu2AGFTW84viv1UigATYD7-w&oe=6B266E42",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/662889821_26337842195824586_4012954364143718691_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=jLg5OS1cGkUQ7kNvwERf4Fw&_nc_oc=AdpXgcbJSc8RUuG4uHoKk3EVCbn2o4A8rEY-zFRPCXH5fagJZy4Qgj9CzVQ-QdOKoE0&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWkDO-XTa31jEBap8L12UdFHVe7p1wimXNgfEM_a7eadw&oe=6B26A39B",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/instant-coffee-combo-pack"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1208686824684018",
+          "collation_id": "1702114344574047",
+          "collation_count": 1,
+          "start_date": 1782111600,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1208686824684018",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/products/hazelnut-protein-cold-coffee-powder-pack-of-2",
+            "title": "Hazelnut Protein Cold Coffee Powder Pack of 2",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "Your everyday coffee can do more ☕️\nGet 15g protein, 2 espresso shots, and 0g added sugar with Sleepy Owl Hazelnut Protein Coffee. Shop now! 💪"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/727490838_1693775241666577_5637195632911399177_n.jpg?_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=0SlSCJdAEHMQ7kNvwHptjcQ&_nc_oc=AdrHYu2BK9qYgypWBPnmFY6qbRk6dK3ZxvfxVQ6IBc47IQ8niebSIDOxRdSROqVJVsI&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVw6NYq4t0ewGfyGNRXUS06b9oGFwshzDtl3QihT4DiDw&oe=6B26850A",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/729736656_1732555514409996_4008211493440457847_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=DCXv5eF3zjwQ7kNvwGxfZkI&_nc_oc=AdqlPfPCgTAnJ3Xy-bTgesvP32M2ZO2L5WMOmRas9hsm-HUVGUa-2vSscF_AdVUX4VU&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXDaOeUimFjGZ670ul3f-z-Shxkg6_cyY8n2iU20C8yng&oe=6B26995E"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1595666715076813",
+          "collation_id": null,
+          "collation_count": null,
+          "start_date": 1772179200,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1595666715076813",
+          "snapshot": {
+            "display_format": "DPA",
+            "link_url": "https://sleepyowl.co/",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "You know what’s brewing… now make it yours. All your coffee favorites, waiting for you in one place. Shop now!☕✨"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/548212948_1716058365773704_7947120389679243789_n.jpg?_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=prj4xOVsB5wQ7kNvwE2HJBc&_nc_oc=AdoCssy-FDUzxNo4f8AjKV7Jbozx-wT2BKPDPQzMRod4oS2rRA2pQCU0LVQK0CejAhM&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQX1qSulSiKnSTCThSKjobr2_SHK23jI2WcL372Xk8mKPA&oe=6B267EFE",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/548212948_1716058365773704_7947120389679243789_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=prj4xOVsB5wQ7kNvwE2HJBc&_nc_oc=AdoCssy-FDUzxNo4f8AjKV7Jbozx-wT2BKPDPQzMRod4oS2rRA2pQCU0LVQK0CejAhM&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWz0poo7Aq3PUq7xCH_gzreuphg6_nrfMnnnyXoZOqV3A&oe=6B267EFE",
+                "title": "Ground Coffee / Sampler Packs",
+                "link_url": "https://sleepyowl.co/products/ground-coffee-sampler-packs?variant=40111619735599"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/545522693_1988597075287214_6606425475850854356_n.jpg?_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=-yoEnspJLiAQ7kNvwGSOIr0&_nc_oc=Adr5pwryfRjwpEmr_9B6YR5vkyvAr2WcKqNi-lMNI5yQMn-cZnYJ6BRH_Q3Q-NGY6rc&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXP2VRpT4W0fjFL0157S9A0VjYeBrm3T4-U5Susw0I8OA&oe=6B267704",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/545522693_1988597075287214_6606425475850854356_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=-yoEnspJLiAQ7kNvwGSOIr0&_nc_oc=Adr5pwryfRjwpEmr_9B6YR5vkyvAr2WcKqNi-lMNI5yQMn-cZnYJ6BRH_Q3Q-NGY6rc&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWFolQsIdza5ghOPlE2EEE2v7ipl9xGTbvLbDWVLdbPHQ&oe=6B267704",
+                "title": "Green Ceramic Mug",
+                "link_url": "https://sleepyowl.co/products/ceramic-mug?variant=32795202453551"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/548196241_825220633271322_5022534055981601938_n.jpg?_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=be3w5RYHpXEQ7kNvwGj_35-&_nc_oc=AdqQJPrBJSnt1QSHhlPzC1_SPtFnve8g0wledp-5NPxeefGZeylm8dpyxEwvvoraCu4&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUrNtSub5vYkWBaS6N8Mtgp9hqzi0Ar9UWG5zODMJcuNQ&oe=6B26871F",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/548196241_825220633271322_5022534055981601938_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=be3w5RYHpXEQ7kNvwGj_35-&_nc_oc=AdqQJPrBJSnt1QSHhlPzC1_SPtFnve8g0wledp-5NPxeefGZeylm8dpyxEwvvoraCu4&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQU0HhpvbVBRPi2ww9yOIZVaJAG8BYIzurtiCTAMHszrwQ&oe=6B26871F",
+                "title": "Ground Coffee / Dark Roast",
+                "link_url": "https://sleepyowl.co/products/ground-coffee-dark-roast?variant=40111607218223"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/546618325_1108719980865323_7751774585536455648_n.jpg?_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=tEDqYB3EWXQQ7kNvwEvML7J&_nc_oc=AdohD-hcgivEDeA-fNm_mYd8mEnqd_YMIzw7a82r5LVULGa3tOQqv6IwyxbPe2l4KNo&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWMGqZBhQydyeleO_SItvcWYtBB2eJZVHS1fXm_BCBtMA&oe=6B26A54B",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/546618325_1108719980865323_7751774585536455648_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=tEDqYB3EWXQQ7kNvwEvML7J&_nc_oc=AdohD-hcgivEDeA-fNm_mYd8mEnqd_YMIzw7a82r5LVULGa3tOQqv6IwyxbPe2l4KNo&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUSkul8X4GKtdBOXi7TmcLX7wSOzPLNgYA2nry7feqI9Q&oe=6B26A54B",
+                "title": "Tumbler",
+                "link_url": "https://sleepyowl.co/products/tumbler?variant=39291457994799"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/547088991_2010775019733671_3889082314737963531_n.jpg?_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=yYHtTLHVDKIQ7kNvwG8zUuY&_nc_oc=AdpOWXfImuOfmrZIsHnz1tdKvJxCpiQ917siR9fA565MEuxRJX0cO45PcAEDvPWM1ZQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXrJE7aHvUqWGlx6hkfGDtSpKoJCTO8eofJa5rWmiPt8A&oe=6B267C97",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/547088991_2010775019733671_3889082314737963531_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=yYHtTLHVDKIQ7kNvwG8zUuY&_nc_oc=AdpOWXfImuOfmrZIsHnz1tdKvJxCpiQ917siR9fA565MEuxRJX0cO45PcAEDvPWM1ZQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVzVcO0j5MHKlQd4ZxIucY2V6eFY89PlU2_L1LsRO7aRQ&oe=6B267C97",
+                "title": "Travel Mug",
+                "link_url": "https://sleepyowl.co/products/travel-mug?variant=40054007889967"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/548207959_1159661536025133_8938730723199231012_n.jpg?_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=Y4FaBS5ZKC4Q7kNvwGVX-Df&_nc_oc=AdrSMjyu7U3BzGdNWFSjUfC0v3NEkQPMnCI904tohVNLqzdZPEtEQiEZZftq0nH33ao&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWggJoBR95atAJp970xIThsKH1zhSMLdzqXKmrNxtTcyg&oe=6B269BDC",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/548207959_1159661536025133_8938730723199231012_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=Y4FaBS5ZKC4Q7kNvwGVX-Df&_nc_oc=AdrSMjyu7U3BzGdNWFSjUfC0v3NEkQPMnCI904tohVNLqzdZPEtEQiEZZftq0nH33ao&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWibZu6mdYf-F14pIGOmigRS69Ot5BFhr0LkEbIYAk86w&oe=6B269BDC",
+                "title": "Green Ceramic Mug",
+                "link_url": "https://sleepyowl.co/products/ceramic-mug?variant=32795202355247"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1750052805639909",
+          "collation_id": "1113825467379365",
+          "collation_count": 1,
+          "start_date": 1756796400,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1750052805639909",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/products/decaf-pack-of-30",
+            "title": "Decaf Instant Coffee – Pack of 30 Sachets",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "What’s better than ending your day with coffee? ☕ With our new Decaf, no caffeine worries! 😌✨"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/541672720_1495672971442605_843383969303629905_n.jpg?_nc_cat=111&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=9r03__Fm1a4Q7kNvwGrkMWs&_nc_oc=AdqmdycaN3LPe6zSq6uqMGbXMBAuB_LLUVgKej8Hqu6DFglCaaR1_y4GrA7eaqNnJVw&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXe4GT-q-MIk4i1xMam6Xb9C-hXXq2q_et6TnskWfsETg&oe=6B268979",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/541089357_1670011157003192_7424651299010511356_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=Xr0Z0vYVF8wQ7kNvwF45rlM&_nc_oc=AdpNJKc3OVhBGhkHrMklUO_qoDeD-FxmcR9uJlQfpBjZDOsS9vwJ7tov0LSgEsdkGME&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUx0tMAHrXLEq4MDagUTkjDCKxgmWVSxP5J6p3O-BMmnQ&oe=6B2695D2"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "926592760393383",
+          "collation_id": "2879315692413193",
+          "collation_count": 1,
+          "start_date": 1779346800,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=926592760393383",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/pack-of-50-sachets-combo?keyword=50",
+            "title": "{{product.name}}",
+            "cta_text": "Order now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/703978501_1330098549039452_8015819462531038649_n.jpg?_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=oe2Eqzn7wHEQ7kNvwFuuyE5&_nc_oc=Ado-i2TXfGoXtWvPEDlTnczYqqDRG8m2Zigomf1v4XxmumxOg47XTGLHB3_dUU7OUJY&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQW_lKmF__sKeEIK8gO9R9SnQnj04-zMQTeBmWKWYLKHNw&oe=6B26828F",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/703503546_2156233338492951_930747443260475061_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=TgszGKYvrrQQ7kNvwFzkEpD&_nc_oc=AdqXdC53T6xEarEier8Vud3P07BVWyzJ5ljPiSSb2FEiAqPrV4pkisiKhfLU5EFVVKU&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUJ28PhecN3VirXd6qPHBKmETXjFOg0I5BcS5tzBvdGSw&oe=6B266F80",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/pack-of-50-sachets-combo?keyword=50"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/703978501_1330098549039452_8015819462531038649_n.jpg?_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=oe2Eqzn7wHEQ7kNvwFuuyE5&_nc_oc=Ado-i2TXfGoXtWvPEDlTnczYqqDRG8m2Zigomf1v4XxmumxOg47XTGLHB3_dUU7OUJY&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQW_lKmF__sKeEIK8gO9R9SnQnj04-zMQTeBmWKWYLKHNw&oe=6B26828F",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/703503546_2156233338492951_930747443260475061_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=TgszGKYvrrQQ7kNvwFzkEpD&_nc_oc=AdqXdC53T6xEarEier8Vud3P07BVWyzJ5ljPiSSb2FEiAqPrV4pkisiKhfLU5EFVVKU&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUJ28PhecN3VirXd6qPHBKmETXjFOg0I5BcS5tzBvdGSw&oe=6B266F80",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/pack-of-50-sachets-combo?keyword=50"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1624931481534240",
+          "collation_id": "1230486971813697",
+          "collation_count": 1,
+          "start_date": 1750662000,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1624931481534240",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/collections/hot-brew-coffee",
+            "title": "Buy Hot Brew Coffee Online at Best Price | Pick Your Flavour | Sleepy Owl",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "Get freshly brewed coffee in 5 mins! Grab flat 15% OFF now 🥳☕"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/510248206_1705031263449384_5295287652613550306_n.jpg?_nc_cat=111&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=-ZCaj5qOB3gQ7kNvwFH59dM&_nc_oc=AdobHst_32SkG-SI1cZCf2zY84uho3wBcSZAv-2Ymk0p1lZ7Xd6n4jOV8rEhcWsQUxQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVSaR_gSpWgiDrwssorqAJZJ4Q1NONPnoyK_MSN6b4_Pg&oe=6B26715B",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/510930729_692505433615280_6630356230906580316_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=cQtoVPsws8oQ7kNvwGLIlTr&_nc_oc=AdrLNfZyFGpQy8wBANM62IduAj_h5uYBorcsmcmW4cGtTqlfXxXOTLYoMurqax2Z9pM&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVHFMpHkbyo4uVtRaqyu1CjrVbFs-cBMNxsN4Z05_DYdA&oe=6B268240"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "912457975170416",
+          "collation_id": "1531931798444993",
+          "collation_count": 1,
+          "start_date": 1779346800,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=912457975170416",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/products/pack-of-50-sachets-combo",
+            "title": "Instant Coffee Combo Pack",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "Your instant coffee fix, sorted. ☕ 3 delicious flavours. 150 cups of coffee. Quick to make, easy to love, always ready when you are. Grab it now!"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/704672189_1260465266105850_2530297649279932061_n.jpg?_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=XPSrZneY36YQ7kNvwHIWoKl&_nc_oc=AdomUpY8eTo-r0q6eCIU7olo6YkvEXQ2OenxHtqvQRCyIVeym9MaTHAgqqwuQ5ZhRWQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXNZ5bBwqeh6Y38qLkULz34pe5VGxwkBT4DrSLsCuBlKA&oe=6B267CCE",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/703935857_968337176075385_4664362688992391127_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=oDlrYslOYsAQ7kNvwGrGyLT&_nc_oc=AdqduYq4BEKh5XIsQwfjgdPORnyMezJfJ5Vtm9j3xR6GskVkShVwybCZlTt1B-SDdLg&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXPwETyCiIWp9sXXnyK0i6Fof_2B5XvATBR0bEYHbv_zw&oe=6B26A5BD"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1784862912652747",
+          "collation_id": "1469653888252292",
+          "collation_count": 1,
+          "start_date": 1786604400,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1784862912652747",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/protein-coffee-vanilla",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/774640845_1362652132713328_7731114704514652194_n.jpg?_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=ikeWMOOdhsIQ7kNvwGtkna5&_nc_oc=AdpWIPnpX2TASs8prDE1qDx_AZ8bDHUWb8n2B3BTsUkdeEJiUfbHMLjf2zO6bu8Elbs&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUW6BJ5wFOaYlth1rywhjuMq7X6AormOF3ku7Wn-O0xNg&oe=6B267D8E",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/771998713_1079913807705687_4450567151498094169_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=DfDtZXcRCsQQ7kNvwHi0Xyb&_nc_oc=AdrmuvCg0fXuzsm8Segi2Dch7Mm8FGr1GRblzw0IR4JOtqNJTR69tphB8K1F4E4k-DA&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVy3al0K3tcIFX-zubB8lalm9rbsrmMyqTWnFzzvps8HQ&oe=6B268BFA",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-vanilla"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/774640845_1362652132713328_7731114704514652194_n.jpg?_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=ikeWMOOdhsIQ7kNvwGtkna5&_nc_oc=AdpWIPnpX2TASs8prDE1qDx_AZ8bDHUWb8n2B3BTsUkdeEJiUfbHMLjf2zO6bu8Elbs&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUW6BJ5wFOaYlth1rywhjuMq7X6AormOF3ku7Wn-O0xNg&oe=6B267D8E",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/771998713_1079913807705687_4450567151498094169_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=DfDtZXcRCsQQ7kNvwHi0Xyb&_nc_oc=AdrmuvCg0fXuzsm8Segi2Dch7Mm8FGr1GRblzw0IR4JOtqNJTR69tphB8K1F4E4k-DA&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVy3al0K3tcIFX-zubB8lalm9rbsrmMyqTWnFzzvps8HQ&oe=6B268BFA",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-vanilla"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "2247283459018698",
+          "collation_id": "713139138190308",
+          "collation_count": 1,
+          "start_date": 1753081200,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=2247283459018698",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/products/decaf-pack-of-30",
+            "title": "Decaf Instant Coffee – Pack of 30 Sachets",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "Love coffee but not the late-night buzz? ☕ Our decaf’s got you! Same bold taste, but without the crash. Go grab yours now! 🛒✨"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/520212293_543757832066343_5962793240919727530_n.jpg?_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=05pz5tpDHN8Q7kNvwF2iGVo&_nc_oc=AdpcKDcRNPuKZnQwh3dsAvQkFzRsmSZaKecJxWFidraY1HSQXs4-VVsxJLk6ovhHNOM&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXyBbSwLY-eT9vGXSJfHhUWlc23C1mkMdZg-UXF8z3Q2Q&oe=6B26936D",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/522618385_674585182302616_147029422570560220_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=MNbPtGUSzIEQ7kNvwEwaI5H&_nc_oc=AdqHHvlp6bZGV51aO6UQtB3SLJjgCrQiC0N5dskUDav_hUTG5DxijTlvYHYjSYiG0rI&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVEDtFmVE39HTGy7KYF9MbZ8L9BDy0uR-qawgzucoHYjg&oe=6B26A349"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "908100825237747",
+          "collation_id": "2292079621203497",
+          "collation_count": 3,
+          "start_date": 1769241600,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=908100825237747",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/protein-coffee-classic",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/617350841_1232598038811703_2889694783888083967_n.jpg?_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=liWeAgxz90sQ7kNvwGIx257&_nc_oc=Adq6bwM6UBU0TkUsZBFeEXX1jIQcVTMNlWG3eOX1XdEipcbzUFtcX6MJTfoQuKDDM6E&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQX_-vut4M9pqBy5_B0gPRVGtfF2ohJGNq3oHvvVcXHUvA&oe=6B26870D",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/617184090_1372125470878177_141554782774413456_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=NEsoNlzgbNwQ7kNvwFcTFBs&_nc_oc=Adr2CSAz_yW-r75kipSdF_ZsMjMg-xT2EpZ34Vh_uNQksiBOMHluVICpM1DVWd7gbI0&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXcLnWDR-Z420bOvhPXya7_cCXKtIgfERX4OjPUvIjYtg&oe=6B268A26",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/619182976_799910766438043_1526097103610494470_n.jpg?_nc_cat=101&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=8X8F6opuBMMQ7kNvwHoTfrp&_nc_oc=AdooD9qohU3LVyseY7ruaimiR5jVSQ7u3dnE5Drt5Qf_irrt9jcfhmJbQBMEid7fhZo&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVJPRso_BP_gOUBC605trkDrIHEuN7o_XpVDC66-kjxOA&oe=6B266E50",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/617105839_892252193216575_2301422543648408414_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=xmPozHLRkxIQ7kNvwFLRiT7&_nc_oc=Adqxqp63J1eJd2kJyd2e_S8b9yEiWuSLw6_uHXQQq56LRUwY_vd-S6sY6VNdfdm6nJ0&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQU51a3Qhixv3VCDUPNbhDY3Yna_9DOx-oK2iUzP8jc62Q&oe=6B2687EB",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1635330504274795",
+          "collation_id": "2292079621203497",
+          "collation_count": null,
+          "start_date": 1773644400,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1635330504274795",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/protein-coffee-classic",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/653377022_1319319733594325_3410336519712023993_n.jpg?_nc_cat=110&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=uyCAcIzHv0sQ7kNvwFsrAPd&_nc_oc=Adok5mpcGqFyBkqObaf-zbh03fatL-CG3T-7_XuuB39gNQusqoc6YagMRBadjvX1JMY&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXiYHLhNZIOpOcXZxPNMJV-TLVIjIA5p9YXs0TbajBHPw&oe=6B26A481",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/652673172_1492484899273549_4486321305819182808_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=CTDTNFFOEsYQ7kNvwHWSXwM&_nc_oc=Adr340Y5QW7odODXqC6G0MOYlOOLUw0lDiD7LWcge7wj9F9ozXQdKw6PGuyz55_eKIg&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVzpotdRq5qFUbwxPSVwseNQ8WceORDpagZEFZtX3CdGg&oe=6B2671FA",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/651244117_4371457569776428_8116908930340346922_n.jpg?_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=duOOo4uZ16IQ7kNvwG8zbq1&_nc_oc=AdqQdxG4q_JHf3aJIa3LhctXz0GTWC_oTVkgBGkSxmJetl3lsO8EqWQQyC3IlikHXRg&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXKjhhQhrHF_yqRnKXxb90fOot4_blprzcfdTUCNkannw&oe=6B269F89",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/652279119_1170832864984363_8893096798261093719_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=6eZ0_M0TiDUQ7kNvwH0YPIt&_nc_oc=Adoet4gBT-tttWDtR7-4U3EJzwgU5Pa6W2JBdHnPkyxn6ZQaCV_7DoK2FyS-PYSCSPg&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXR1JgmaalCvF0rtSyLM0LJOWA_C72m_TYP-300y1m3ug&oe=6B267807",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1296643169190798",
+          "collation_id": "2292079621203497",
+          "collation_count": null,
+          "start_date": 1773644400,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1296643169190798",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/protein-coffee-classic",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/653859824_2833599766997560_2842924951518497608_n.jpg?_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=6-px4PaFZ3sQ7kNvwE5EP23&_nc_oc=AdpYIeMd_Cg0CdYJchXhDOGit3YSakbQJthg8sK2c2W7-Pe2ajRjntFoF7IyrOeEaO4&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWA7QKo38lLFNgAQbLz7IBILuYtiH4XE1rbIFkJBPU-yA&oe=6B26717D",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/653796164_837358606041001_2548338288745557117_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=cwB66fqfeJgQ7kNvwEQ0ujN&_nc_oc=AdoBqhUSBzTpQZveV6YzNz8cy9objJJ9SN7ntJTx2BijRU8-Qc1Y_6nxCz6dGXvOtUg&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUMFScXABlYyV0CRntvM2XrYzgWm6qCOgVX2acRtjIrBQ&oe=6B269FDB",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/653764012_802506609577259_7226991780474848792_n.jpg?_nc_cat=103&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=qJOvQV42gqYQ7kNvwEsnwH_&_nc_oc=Adq_xZASe6MhFEUznjTB0dGlCoPKnY6FBTmFYr3JZIkxoRrdINsnmQ75zzu7te-qxd8&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQW4MbZj96qfbJp-6OixAH9E_MGTsBKsEA4V2-6FTi1GRw&oe=6B267CA2",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/652981356_1255911159316478_7282164314354384611_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=GHNOoYDhZtkQ7kNvwEN35Rq&_nc_oc=Adp5Olb3KGxpApdNkMjPRmBaRRBMMxUdEkCxARfyImtSOmL_fGFJlXTbJ7Gy5rL4UXg&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUAndtcxhvRZ5NIkqri-GUptg6kTbO5QZ6Kh3-6KYzycg&oe=6B268763",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "981076881118899",
+          "collation_id": "1363656245524098",
+          "collation_count": 1,
+          "start_date": 1776668400,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=981076881118899",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/pack-of-2-of-the-assorted-protein-packs",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/673866260_1965996864310001_1552849590431768568_n.jpg?_nc_cat=103&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=gIBe81mjGcYQ7kNvwHZfhea&_nc_oc=Adq1Nj7o9LB7PVHPeJ2Zptw-nDuazuM0F3GyVrgUh0EGkmsLQho6bcNPT4X7oEbmuUA&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXzt5oB5uamHQgfKELZyFQUNdm4ZRWjsurepEHwQkeJeg&oe=6B268F78",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/675251035_839756022478450_207338183196189922_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=jOsw4bWT8jIQ7kNvwGmh03q&_nc_oc=Adrom8SS_b_n6VI04Gd39BX4hZc5hZcQ7bYwqLTtjsw-ehTxjK1FKbTSMVRn95g7-Yc&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXK8_BTd2Z7Mpd1m2kImn8zuoU1Dg3AzZtyDKx6a-zaGQ&oe=6B266EDD",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/classic-protein-cold-coffee-powder-pack-of-2"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/673866260_1965996864310001_1552849590431768568_n.jpg?_nc_cat=103&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=gIBe81mjGcYQ7kNvwHZfhea&_nc_oc=Adq1Nj7o9LB7PVHPeJ2Zptw-nDuazuM0F3GyVrgUh0EGkmsLQho6bcNPT4X7oEbmuUA&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXzt5oB5uamHQgfKELZyFQUNdm4ZRWjsurepEHwQkeJeg&oe=6B268F78",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/675251035_839756022478450_207338183196189922_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=jOsw4bWT8jIQ7kNvwGmh03q&_nc_oc=Adrom8SS_b_n6VI04Gd39BX4hZc5hZcQ7bYwqLTtjsw-ehTxjK1FKbTSMVRn95g7-Yc&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXK8_BTd2Z7Mpd1m2kImn8zuoU1Dg3AzZtyDKx6a-zaGQ&oe=6B266EDD",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/classic-protein-cold-coffee-powder-pack-of-2"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "1752550862756643",
+          "collation_id": "2441003676368616",
+          "collation_count": 1,
+          "start_date": 1779087600,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=1752550862756643",
+          "snapshot": {
+            "display_format": "IMAGE",
+            "link_url": "https://sleepyowl.co/products/premix-coffee-free-mug?keyword=premixe",
+            "title": "Premix Coffee + Free Mug",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "There’s never enough coffee! Sip your lattes and cappuccino in a mug made from coffee grounds, even better when it's on us. Grab your FREE ground coffee mug with premixes now!"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/702288176_976213048467739_2987937343441061786_n.jpg?_nc_cat=111&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=BxhWEwpeIl4Q7kNvwF3vyW6&_nc_oc=Adp208IHz8SfQAmrRz6RvNDRWaoVyK6bgUqedyHYLp5hqjA5vZ2gLumcV2OSJBRbt-M&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWOemq-jKanr7ewFtbF8QO4lWhmH19I0aTmGaofvkjclg&oe=6B26761B",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/702857582_1295582608858858_502620422512127666_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=H9OAsdNxIEQQ7kNvwGoYXXy&_nc_oc=Adp7aTBVRjMq9QCgS6x3wVear_0TIsXK-aO5trk7GbuuaT9XX4k_FtNa6yID8xA7irs&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVfY-f3tHBnbA0WqAt5-_G-I9EbnSNz29h5-LV31EO27Q&oe=6B26843A"
+              }
+            ],
+            "cards": [],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "4221449261438969",
+          "collation_id": "1472492951072437",
+          "collation_count": 1,
+          "start_date": 1771315200,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=4221449261438969",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/coffee-frother-black-free-coffee",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/637959970_759685623856933_8655759703794609217_n.jpg?_nc_cat=104&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=ATcinLqRSTkQ7kNvwFjcdxZ&_nc_oc=Adom55w7VK-1QQEEXhnc5YdKb-0vzP_fJwPzVo-dg6vKuNfHdyO2QgmTWcoRRalgxVA&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQW7dfkjRSV4OXCrWd1Le9lYS3ePNHE4DibBebZpKA_4Pw&oe=6B267202",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/634262954_4377468049175548_8390812376326770579_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=nH1t2dwGoIYQ7kNvwEnbSVt&_nc_oc=AdpiP8YYaWiAdKaf1OOHJoPUFuzg1HeqfBhAQrLv1H4Rnf-ED32BiPjwMhxofbyZx_M&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUdmBgGhYJ9gddbjgAkaMvQmMt56nEo1WwuZ7Q-1nzIxA&oe=6B2678DE",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/coffee-frother-black-free-coffee"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/637959970_759685623856933_8655759703794609217_n.jpg?_nc_cat=104&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=ATcinLqRSTkQ7kNvwFjcdxZ&_nc_oc=Adom55w7VK-1QQEEXhnc5YdKb-0vzP_fJwPzVo-dg6vKuNfHdyO2QgmTWcoRRalgxVA&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQW7dfkjRSV4OXCrWd1Le9lYS3ePNHE4DibBebZpKA_4Pw&oe=6B267202",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/634262954_4377468049175548_8390812376326770579_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=nH1t2dwGoIYQ7kNvwEnbSVt&_nc_oc=AdpiP8YYaWiAdKaf1OOHJoPUFuzg1HeqfBhAQrLv1H4Rnf-ED32BiPjwMhxofbyZx_M&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUdmBgGhYJ9gddbjgAkaMvQmMt56nEo1WwuZ7Q-1nzIxA&oe=6B2678DE",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/coffee-frother-black-free-coffee"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "768488719394606",
+          "collation_id": "753073384063480",
+          "collation_count": 2,
+          "start_date": 1773644400,
+          "end_date": 1797148800,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=768488719394606",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/protein-coffee-classic",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/649850558_1704083050955230_3767336715841945001_n.jpg?_nc_cat=104&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=4a5c8Y-qP4sQ7kNvwHXCW1a&_nc_oc=AdpHdqqYzpad7xPpES689NqWLKyF9866NfoxVMGCZmJ4t6tVpFGS6Hr_EeeciNoFKoI&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXhQl4KINOQvT8P8AAI-pW0TZLwlbu1x4Rm6m9YMQlntA&oe=6B2670DD",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/651020141_1252192267129144_615348514710251641_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=x3OtXK3Ua4cQ7kNvwGpuc32&_nc_oc=AdrL7vQWohmaIgUW74D4R12Hgx_zPy02P528hu2IUOpnO6f_ZkhgFHGMlDA27jR1oEo&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWIqnBeNQ-2xAJB1CQsk1WUL87p4E8z5su335Fzoy8P-g&oe=6B267FB2",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/651055725_1982621925938110_5177216312533168726_n.jpg?_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=TuoNr0c9cYYQ7kNvwEE2zgK&_nc_oc=Adow1Tqw6lOOcoCI1bvQhAWPUJkr-Q1zwCwc7eMqpbHoZ3O-vRDEj-FvUw3jBhR8OPU&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVHjee_6W00MG4X71ZvsPDxQKxkb8y1j7jqk7lMwlMzxQ&oe=6B267B6A",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/651148676_2148163525994535_3723492880178811444_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=Thl2SDBdXksQ7kNvwFAPeY9&_nc_oc=AdpF_9aRz08q6kqUNyK7jugA0GASZtC73vfHjPblRFGFx0kEmx4teRW1fAo7Fy1j-GY&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQW_U3vKjdSME7UKkM04RKJTseSk8qbDTumfbuLX1U4TOQ&oe=6B267ED5",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/651303959_952454983806722_5571010793091780034_n.jpg?_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=uS8r0uFLF8YQ7kNvwE5PaEs&_nc_oc=AdoqNTKPEL155yQ3IwWIL65FP0THYSsF_QYZXARlSx7yFfi-dM-95v1Rk7izzS85Z9I&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUjNgdRV6enKgw_xnKEn7wameA_bUukPwWTj6HVQfMEgQ&oe=6B267CD8",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/652376054_1473940987576747_1645114508564079159_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=iUUDE_x6x8QQ7kNvwGYEiAj&_nc_oc=AdrmuXO59u-G9iHNiG1e4z5NmYd7_ta5Ibe6Hyd7kFOcKz8rXmhrw1O0UaGgECqYMZQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUVszccIh7ln8joncHpf83FGsml3UNZvSp0QzQWA-4EIQ&oe=6B2679B1",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "901993875787201",
+          "collation_id": "753073384063480",
+          "collation_count": null,
+          "start_date": 1773644400,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=901993875787201",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/protein-coffee-classic",
+            "title": "{{product.name}}",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "{{product.brand}}"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/652012847_936816798742549_7179704418640330614_n.jpg?_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=hepCwh9NXkcQ7kNvwGxyqHj&_nc_oc=AdqGpXR3AGxfHTPF1oPIZg86i3CwMtVsqtr61YrdkrQQFrvt-7pG8fTEsc0LuSNMvAU&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUpZtguKQpFmRTwP9Mhrg4WpKu_QCdc8Py_KJk3Pe9Eag&oe=6B26981B",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/653472056_764535276479576_9165289023957930476_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=P-T6gq93vCEQ7kNvwG27U7C&_nc_oc=Adrk_dkziV6DFU1lUuQaAvQGFqKa8AerA0z712IhDeKMkuzZRdaUSNkd1CL2uxh0Bgk&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXS2N8vSdXH9GRTEg2e9WfYm9vsn86ZCxya04olVKhxVg&oe=6B268230",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/653961782_1462279908730768_412075547257780396_n.jpg?_nc_cat=111&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=FSIaiz4ZoX4Q7kNvwH_zBxM&_nc_oc=AdrIbgrceqfHREEiMNHMJqHmUl58cxIAPUvoHT3ONjOdUPkHwpNbxF6froIaKFjEbyA&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQWZFQD2hu5R6oyn00W3F4G1hctq8U6ipIo2_IEbS2yGDQ&oe=6B267347",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/652928288_2375278262993936_7918343757093700810_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=26WYPLjcLuYQ7kNvwFSZq5P&_nc_oc=AdrxmePdt_ZtUpv7rreMp2km6Bmuo70O4XKmuUL4ZJgbH4MN6Uf27YvDB9kd4OcGi4I&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXHYRhLxSERWD3BD-YpW2CSFNiutRtbWF7Vmm4oy6Kvfg&oe=6B267FBB",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/651269255_1951691262221967_3770400367626590154_n.jpg?_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=L2nzbPDsCMUQ7kNvwEr-RI0&_nc_oc=AdoERCFUofa4TGmlZRaNX6ke7hVJGsJgCS0GPEt4P06xBvdsvib-XYKL52R4u4JAgds&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUScNgQLIt_XYaa5aGqaaKNwy-CUfDNsrrPVZBu7T89_g&oe=6B268C26",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/653101201_1967206554680113_2496144770634293340_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=FGEmEBDLEt0Q7kNvwE4Gocr&_nc_oc=AdpVs_6kHFjqbDQmVp2KcIuFub1D_U93ffRvLkdGD7Y69a3FIta_3c_ugNZBTj710HA&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUyZbBxjwexq0jpFlJf-xvwCyygBh_LPEr3wIxEe_7jwg&oe=6B267103",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/protein-coffee-classic"
+              }
+            ],
+            "videos": []
+          }
+        },
+        {
+          "ad_archive_id": "2533402317173094",
+          "collation_id": "1160869033133087",
+          "collation_count": 1,
+          "start_date": 1792566000,
+          "end_date": 1797235200,
+          "is_active": true,
+          "page_id": "631432006996993",
+          "page_name": "Sleepy Owl Coffee",
+          "url": "https://www.facebook.com/ads/library?id=2533402317173094",
+          "snapshot": {
+            "display_format": "DCO",
+            "link_url": "https://sleepyowl.co/products/pack-of-50-sachets-combo",
+            "title": "Pack of 50 Sachets + Free Mug Combo",
+            "cta_text": "Shop now",
+            "body": {
+              "text": "50 Days of Coffee. A FREE Mug. ☕\nYour coffee cravings, sorted for 50 days! Enjoy 50 coffee sachets across 5 delicious flavours, plus a FREE Sleepy Owl mug to complete your coffee ritual.\nMore coffee. More variety. More to love.\nGrab Your Combo Now!"
+            },
+            "page_name": "Sleepy Owl Coffee",
+            "images": [],
+            "cards": [
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/854711067_1432157491771434_5082536697832626479_n.jpg?_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=rDzmzWqg7scQ7kNvwF6w2LL&_nc_oc=AdpUFFt3RQJWJzMQe4Jq7sH2jIh9v5Ju6T2siqhszNpRs4UP4m4g1fmvJz_nax-IlKQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVit0ZBV7dTCYI_qeWfBNZ3X7N4s7hmCNFN5VL9a0O0Uw&oe=6B269518",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/855166605_4654806591422427_7910362354532074038_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=3F_7PxkcmCIQ7kNvwFh1BU_&_nc_oc=AdpaM8AlqBB5itZZdYVHvqnw_1U4oHKLkFWA4_mv3XfQYjNh_6T3ZXpAjw66ZDwmG34&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQVMGtMFomSRNFxB8NRJ2Q6CEJ8GwInzHqxwm3T_Peq7Og&oe=6B268EEA",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/pack-of-50-sachets-combo"
+              },
+              {
+                "original_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/855225379_1416981980505541_5503884318676107129_n.jpg?_nc_cat=101&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=r3OEPmheRc0Q7kNvwGxyOj7&_nc_oc=AdpsAke7HNRvMaZyy6DZrtiYlGRfozaa0OqatMhgh-PszHRxc3tQuYN6PqdQGhka3yQ&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQXr8_G_oJVKhy3Ap2kh99w60UmLY2hplCCcD1B9hxrMGg&oe=6B26964F",
+                "resized_image_url": "https://scontent-xxc1-1.xx.fbcdn.net/v/t39.35426-6/855225428_1480575237247370_5048859558350417061_n.jpg?stp=dst-jpg_s600x600_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=c53f8f&_nc_ohc=VGUf5AB2ctMQ7kNvwH6p1JW&_nc_oc=AdrboFPiEz964jxSON_o5XNNU19ffsbdD3_AmBUDQBuOkBGxoEEE1B9VMtCg1BqB4Pg&_nc_zt=14&_nc_ht=scontent-xxc1-1.xx&_nc_gid=GOTtV3gcouNeSL9LtIw_nw&_nc_ss=78389&oh=00_AQUMDJb1DbMxBD7vgpXaFKsftX7XmL9LlvgXxOAOPS-icw&oe=6B2699DA",
+                "title": null,
+                "link_url": "https://sleepyowl.co/products/pack-of-50-sachets-combo"
+              }
+            ],
+            "videos": []
+          }
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:45:03.367Z"
+}

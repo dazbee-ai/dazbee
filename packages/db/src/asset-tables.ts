@@ -1,4 +1,4 @@
-// Brand library tables: asset folders, assets, brand kits, templates, and font faces.
+// Brand library tables: asset folders, assets, brand kits, past ads, templates, and font faces.
 // Split from tables.ts to keep each file concise.
 import { sql } from 'drizzle-orm'
 import {
@@ -15,7 +15,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
-import type { BrandProfile, BrandTextStyle } from '@dazbee/schema'
+import type { AdRead, BrandAccounts, BrandProfile, BrandTextStyle, PastAdSource } from '@dazbee/schema'
 
 import { boards, brands, designs, projects, workspaces } from './tables.ts'
 
@@ -180,13 +180,57 @@ export const brandKits = pgTable(
     profile: jsonb().$type<BrandProfile>(),
     // The site's fonts the latest scan found and Dazbee's font catalog doesn't have, for the person to upload.
     unmatchedFonts: text('unmatched_fonts').array().notNull().default([]),
-    // When the kit was last saved; a row a scan made before any save holds the epoch. Writing the profile or the
-    // unmatched fonts never changes it.
+    // The brand's accounts its latest scan found from its website, and the person's corrections; null before both.
+    accounts: jsonb().$type<BrandAccounts>(),
+    // When the kit was last saved; a row a scan made before any save holds the epoch. Writing the profile, the
+    // unmatched fonts or the accounts never changes it.
     updatedAt: updatedAt(),
   },
   (t) => [
     foreignKey({
       name: 'brand_kits_brand_in_workspace',
+      columns: [t.brandId, t.workspaceId],
+      foreignColumns: [brands.id, brands.workspaceId],
+    }),
+  ],
+)
+
+/**
+ * One of a brand's own ads or posts a brand scan kept: its picture, an asset of the brand tagged past-ad, where it came
+ * from and its id there (the ad library's ad id or the post's code), its link, when it started running, its ad read
+ * once read, and when the person removed it. A removed past ad is never added again nor read into a profile.
+ */
+export const pastAds = pgTable(
+  'past_ads',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    brandId: text('brand_id').notNull(),
+    assetId: text('asset_id')
+      .notNull()
+      .references(() => assets.id, { onDelete: 'cascade' }),
+    /** The stored original of its picture, as the ad read is sent it; null for one kept before it was stored. */
+    pictureKey: text('picture_key'),
+    source: text({ enum: ['meta', 'instagram', 'linkedin'] })
+      .$type<PastAdSource>()
+      .notNull(),
+    sourceId: text('source_id').notNull(),
+    link: text(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    read: jsonb().$type<AdRead>(),
+    /** The scan job, and its read call, that an unread past ad was given to: a retried scan reads it in the same call. */
+    readJob: text('read_job'),
+    readCall: integer('read_call'),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('past_ads_source').on(t.brandId, t.source, t.sourceId),
+    index('past_ads_asset').on(t.assetId),
+    foreignKey({
+      name: 'past_ads_brand_in_workspace',
       columns: [t.brandId, t.workspaceId],
       foreignColumns: [brands.id, brands.workspaceId],
     }),

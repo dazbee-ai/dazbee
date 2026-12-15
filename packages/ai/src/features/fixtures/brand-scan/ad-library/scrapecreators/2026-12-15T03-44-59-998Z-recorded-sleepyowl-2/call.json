@@ -1,0 +1,273 @@
+{
+  "function": "ad-library",
+  "preset": "scrapecreators",
+  "callIndex": 2,
+  "job": "recorded-sleepyowl",
+  "seller": "scrapecreators",
+  "model": "scrapecreators-api",
+  "request": {
+    "input": {
+      "kind": "scrape",
+      "target": "Sleepy Owl",
+      "endpoint": "search"
+    },
+    "options": {
+      "endpoints": {
+        "search": {
+          "path": "/v1/facebook/adLibrary/search/companies",
+          "param": "query"
+        },
+        "ads": {
+          "path": "/v1/facebook/adLibrary/company/ads",
+          "param": "pageId",
+          "query": {
+            "status": "ACTIVE",
+            "media_type": "IMAGE_AND_MEME",
+            "country": "ALL"
+          }
+        }
+      }
+    }
+  },
+  "ms": 1459,
+  "usage": {
+    "seller-credit": 1
+  },
+  "output": {
+    "kind": "text",
+    "text": "",
+    "json": {
+      "success": true,
+      "credits_remaining": 76,
+      "credits_charged": 1,
+      "searchResults": [
+        {
+          "page_id": "104760719103292",
+          "category": "Mattress Store",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/907416998_2199065711037927_8076973347157674018_n.avif?stp=cp6_dst-jpg_p200x200_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=HPZk64aX_bcQ7kNvwFJWwuz&_nc_oc=Adql7FijcNFgsnfSzjHhNqPw9643uGe-w394mTkVCLcEvUUE4N0K8HnZDx00xbl7imw&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQXRzk5QJRAgDXBtuB-HRRJknywKN6dAzPWVYqRT5txs6w&oe=6B2676A9",
+          "likes": 31,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": null,
+          "ig_followers": null,
+          "ig_verification": null,
+          "page_alias": "dontsleepbroke",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "104207948250385",
+          "category": "Gift Shop",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/907278910_1609892991158665_7319692467359035236_n.avif?stp=dst-jpg_s200x200_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=zD-JbbVCWMwQ7kNvwF-lXRl&_nc_oc=AdonUQzFdjGkrJVXVFdhLGi-kcz7cwjhQxJ8DuXZflOk_LV5X9M-Jiw5yZGMiBotmnQ&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQWL2fRMBfUNytGov6p0ZIPmc3mS0V41qsHZRk4gFPTHoA&oe=6B2678E8",
+          "likes": 27,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": "sleepyyy_owl",
+          "ig_followers": 51,
+          "ig_verification": false,
+          "page_alias": "SleepyOwl.mx",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "100411665727651",
+          "category": "Food & Beverage",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/241703603_100457115723106_1410307536238044198_n.png?stp=dst-png_s200x200&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=FADE4yCYUGYQ7kNvwFl5pis&_nc_oc=Adozmz-rYjDzg_SrH9FSxFUZV_jKfUoMSFtU-MlXMmN6MzxbZ2ScNVBaVScuIOp1NZ8&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQX5BgP6kpl51d3Cc7IjU8gARJwozQ5RmBde6tF-B9TtEQ&oe=6B266F17",
+          "likes": 22,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": null,
+          "ig_followers": null,
+          "ig_verification": null,
+          "page_alias": "getsleepyowl",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "100278885225537",
+          "category": "Clothing Store",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/899861758_1126737463086662_318600928409270177_n.avif?stp=dst-jpg_s200x200_tt6&_nc_cat=107&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=tWPu-588UzUQ7kNvwHypaDg&_nc_oc=Adrlueks54MDweBTMgsfGnXCh14EtBKT3E4PQqUPu3p0kNATHpmTIDbdgiSLQOYK4oM&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQX6hlYBjF6A_d5dMhQnlLix9XXucqzyfEmE-ZX9-B5S7Q&oe=6B267F62",
+          "likes": 8,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": null,
+          "ig_followers": null,
+          "ig_verification": null,
+          "page_alias": "officialsleepyowl",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "102728162025309",
+          "category": "Song",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/900429078_1418124120489145_4181577821781610189_n.avif?stp=dst-jpg_s200x200_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=mx9S7YSEOBMQ7kNvwFWPp1t&_nc_oc=AdpU25kzMfLLnWVlA8-pJe21YiseLA7yalFx7c_xaM3BfSV4TAFp9gasGIKu6Nbn8ac&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQX4hfAovPWxVhl9yyGWzcNWwkmMhmSIuP7Ix7AYwkJtjA&oe=6B268C90",
+          "likes": 6,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": null,
+          "ig_followers": null,
+          "ig_verification": null,
+          "page_alias": "",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "433614333176484",
+          "category": "Furniture",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/456549965_7732311696895402_4290355545896141691_n.jpg?stp=dst-jpg_s200x200_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=EUiNrRrNMUkQ7kNvwGGZw7u&_nc_oc=AdobaU8v1xb6gBmB7FbsdK45N5nmcFj3gY6bv_zsKUGnLapstpnQV_uuiNhxw6LQ1G4&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQWPAjuiVt-CnN9q6NZJyTd1uJf8qSL-6VKhTO-Dn8XCdg&oe=6B269F18",
+          "likes": 135,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl Bedding",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": "sleepyowl.bedding",
+          "ig_followers": 262,
+          "ig_verification": false,
+          "page_alias": "",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "1444121005849860",
+          "category": "Baby goods/kids goods",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/907305986_1681099190373309_6146949766289702313_n.avif?stp=dst-jpg_s200x200_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=ug-hUyk_k3gQ7kNvwEPg7_9&_nc_oc=AdrBXktB4_k7MwUCTM-50RWqfXsamoef8ND5eWYiNyBbDv5Max_4VfctAotdxqxa3hk&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQU3goIhVVvUCfggsXmrUlGzfTlQQJ4sOJuUR3bj3l_JRw&oe=6B267C0A",
+          "likes": 1082,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy owl",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": null,
+          "ig_followers": null,
+          "ig_verification": null,
+          "page_alias": "sleepyowlforbaby",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "631432006996993",
+          "category": "Food & Beverage Company",
+          "image_uri": "https://scontent-sea5-2.xx.fbcdn.net/v/t39.30808-1/289399586_2393333387473504_3416800370048034481_n.jpg?stp=dst-jpg_s200x200_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=TzzJyWmeofUQ7kNvwEHa5p-&_nc_oc=AdqjSd0KbWaw5bszdIcILSHoRfAlNiyC2LpfExo_EeAZP769CATkVvQBSm3i56OJQEI&_nc_zt=24&_nc_ht=scontent-sea5-2.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQXYkBsrnqOXimUx6rfTeP1EkYCQ72eK2lQxZqTxTnDhsQ&oe=6B2682EE",
+          "likes": 15757,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl Coffee",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": "sleepyowlcoffee",
+          "ig_followers": 90686,
+          "ig_verification": true,
+          "page_alias": "sleepyowlcoffee",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "106877842131437",
+          "category": "Vacation Home Rental",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/298915685_106879768797911_6735891985955524727_n.jpg?stp=dst-jpg_s200x200_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=Sg-3VAOY1vsQ7kNvwEfJlz-&_nc_oc=AdotiEJ2BHLcEE4nyMOKloEVOLCKL69cyzlks2p5MbmbnAA7xhA7ouvSYItqXKOtBd8&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQV528KdtIehMi98L27NGdDzpymaPEzetRL-Fgv72z_wdA&oe=6B26776D",
+          "likes": 32728,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl Devon",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": "sleepyowldevon",
+          "ig_followers": 57019,
+          "ig_verification": false,
+          "page_alias": "sleepyowldevon",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "235296992994235",
+          "category": "Profile",
+          "image_uri": "https://scontent-sea5-2.cdninstagram.com/v/t51.2885-19/461801976_2200271727013744_4719290668324190282_n.jpg?stp=dst-jpg_s240x240_tt6&_nc_cat=104&_nc_map=urlgen_bucketless&ig_cache_key=GPiJhhtwr7KuItEHAEp4R_XbSX5BbkULAAAB2402400j-ccb7-5&ccb=7-5&_nc_sid=e15694&efg=eyJ2ZW5jb2RlX3RhZyI6InByb2ZpbGVfcGljLnd3dy4xMDgwLkMzIn0%3D&_nc_ohc=c9uXl5XsNdUQ7kNvwHwFbnE&_nc_oc=Adq7EMx2NqzQAWPfqZAH5kBBj1fhfp2iwr3ztk4agjtAVe4tyVtQg1gRA-685g_wO4I&_nc_zt=24&_nc_ht=scontent-sea5-2.cdninstagram.com&_nc_ss=70389&_nc_ct=FQQ1Ciw8FQIVAgAAAA&oh=00_AQVaecd2A22ssXZl1Lyq2qy7hK5lDrFooxqsvZsFPCgA2g&oe=6B2678DA",
+          "likes": null,
+          "verification": "NOT_VERIFIED",
+          "name": "_sleepy__owl_",
+          "country": null,
+          "entity_type": "IG_ADS_IDENTITY",
+          "ig_username": "_sleepy__owl_",
+          "ig_followers": 2939,
+          "ig_verification": false,
+          "page_alias": "",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "564514026914592",
+          "category": "Brewery",
+          "image_uri": "https://scontent-sea5-2.xx.fbcdn.net/v/t39.30808-1/912981400_1817225537077560_3040212368848936491_n.avif?stp=dst-jpg_s200x200_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=5CjjRFLp5hQQ7kNvwFCSTjI&_nc_oc=AdobCzTnha7_u3nwUjl1yV5GZHuDd3eZFNCKI_X7ltxVe9wz4m6iR0321ttuP6iE0CE&_nc_zt=24&_nc_ht=scontent-sea5-2.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQXd6G6OxOQ4NSX5JPxBIIDPqHk8UJCe4sfs_W1n5ceTJA&oe=6B267587",
+          "likes": 7901,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl Brewery",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": "sleepyowlbrewing",
+          "ig_followers": 2798,
+          "ig_verification": false,
+          "page_alias": "SleepyOwlBrewery",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "106307859413134",
+          "category": "American Restaurant",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t1.6435-1/162209908_122359136567342_6821949806599987564_n.jpg?stp=dst-jpg_s200x200_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=5MJLKIeBKEMQ7kNvwFfEnim&_nc_oc=AdoLrDzhyiAAPPSCCBO1_banjGouGS13uZegwnYrBAhfCmRRTWM6mkm_YTj4bW5mmoQ&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQVlcSgZv9Def-9z2ojnq_QPcv5fi-Rj7agPqo899NX9Fg&oe=6B4827DD",
+          "likes": 6683,
+          "verification": "NOT_VERIFIED",
+          "name": "The Sleepy Owl Supper Club",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": "sleepyowl.supperclub",
+          "ig_followers": 202,
+          "ig_verification": false,
+          "page_alias": "TheSleepyOwlSupperClub",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "1393968413794904",
+          "category": "Fan page",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/820326998_122099837169488135_7219154039881859294_n.png?stp=dst-png_s200x200&_nc_cat=110&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=BVHplFwxknIQ7kNvwFYd5EJ&_nc_oc=Adpu8i1hA40vSaE-bU5u4ridCdolSJiUUo9JD1IsQQ7rT-k5Txqt2CJJFDEVIiVfMl0&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQW9snKDfHhi34PTDoUH1SxXhBMpBkKAKEqV4g31mIdoBw&oe=6B2693DF",
+          "likes": 1420,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl Sagas",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": null,
+          "ig_followers": null,
+          "ig_verification": null,
+          "page_alias": "",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "148984138293923",
+          "category": "Caterer",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/391605421_6724356864351755_3865517950195284104_n.jpg?stp=dst-jpg_p200x200_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=fb5E4VKFSQcQ7kNvwEmEeFu&_nc_oc=AdouG6GCgLaVHcjOwdT75tsE-oO3pxhr1kHJqmJchUxZK2KUDf-L550fHrSC5S_OXM8&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQWlv2cuAhVquukVxZfY5qh2d0zFidPdHGsTtVt6bSmyRw&oe=6B267A70",
+          "likes": 1401,
+          "verification": "NOT_VERIFIED",
+          "name": "The Owl's Nest",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": "sleepyowlsnest",
+          "ig_followers": 2344,
+          "ig_verification": false,
+          "page_alias": "theowlsnestbanquethall",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "101896258397227",
+          "category": "Product/service",
+          "image_uri": "https://scontent-sea5-2.xx.fbcdn.net/v/t39.30808-1/904741758_1518972346920124_6629986790761182655_n.avif?stp=dst-jpg_s200x200_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=HiTg9DT1RpIQ7kNvwH1aLIq&_nc_oc=Adr21q1-qGXN6HddjPdxHKjgqRd0iEYEFbsE5BrWAvA3ZbR6kuB7Z0tAbLIwDingDYE&_nc_zt=24&_nc_ht=scontent-sea5-2.xx&_nc_gid=qq13ATU-yON0xETGUbpVAQ&_nc_ss=70389&oh=00_AQV7VN9C0kmcTUsY4g6D_frQVMLqJL07dtgyujbT0EgIgw&oe=6B269ADC",
+          "likes": 1206,
+          "verification": "NOT_VERIFIED",
+          "name": "Sleepy Owl Herbs",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": "sleepyowlhomestead",
+          "ig_followers": 1262,
+          "ig_verification": false,
+          "page_alias": "SleepyOwlHerbFarmer",
+          "page_is_deleted": false
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:44:59.998Z"
+}

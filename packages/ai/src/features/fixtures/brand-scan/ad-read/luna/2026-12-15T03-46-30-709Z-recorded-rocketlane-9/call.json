@@ -1,0 +1,278 @@
+{
+  "function": "ad-read",
+  "preset": "luna",
+  "callIndex": 9,
+  "job": "recorded-rocketlane",
+  "seller": "openai",
+  "model": "gpt-6-luna",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "491 characters",
+      "prompt": "Ads the brand runs now on LinkedIn:\n1. text: \"Your customer signed. The go-live date is set.\\n\\nAnd it's waiting on one thing: their data.\\n\\nRocketlane Migration Agent maps the customer's legacy export to your schema, flags what it isn't sure about, and loads nothing until your team reviews it.\\n\\nWatch it run a migration: a free 3-minute walkthroug\" headline: \"Go-live shouldn't wait on the data\" button: \"Learn more\"\n2. text: \"Building your 2027 services plan? Factor these trends in first.\\n\\nRocketlane CEO Srikrishnan Ganesan and Rod Cherkas of HelloCCO share their top 10 predictions for service delivery in 2027, plus one bonus trend most teams aren't ready for.\\n\\nYou'll walk away knowing:\\n→ Which shifts will reshape delive\" headline: \"\" button: \"\"\n3. text: \"New customer. Same legacy system as the last three.\\n\\nAnd someone on your team is matching CSV columns by hand. Again.\\n\\nRocketlane Migration Agent gives you one agent per legacy system, taught once in plain English. Nothing loads until it's reviewed.\\n\\nWatch it run a migration: a free 3-minute walkthr\" headline: \"Stop remapping the same export\" button: \"Learn more\"\n4. text: \"Building your 2027 services plan? Factor these trends in first.\\n\\nRocketlane CEO Srikrishnan Ganesan and Rod Cherkas of HelloCCO share their top 10 predictions for service delivery in 2027, plus one bonus trend most teams aren't ready for.\\n\\nYou'll walk away knowing:\\n→ Which shifts will reshape delive\" headline: \"\" button: \"\"\n5. text: \"Monday: the client signs.\\n\\nTuesday: their export arrives in 14 tabs.\\n\\nWednesday to Friday: mapping, cleaning, re-running…\" headline: \"The week after the client signs\" button: \"\"",
+      "pictures": [
+        "test/0lggzyglf36w",
+        "test/rvw1b19m77z5",
+        "test/46qz8ftdpgip",
+        "test/o5dj5gxd6u1j",
+        "test/q2xstot7ap2k"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "ad_kind": {
+                  "type": "string",
+                  "description": "a short name for this kind of ad, in plain words, e.g. 'product on bold colour', 'customer quote', 'ingredient close-up', 'offer card', 'meme', 'founder note'"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "hook_type": {
+                  "type": "string",
+                  "enum": [
+                    "question",
+                    "claim",
+                    "number",
+                    "offer",
+                    "pain",
+                    "humour",
+                    "testimonial",
+                    "comparison",
+                    "story",
+                    "none"
+                  ]
+                },
+                "hook": {
+                  "type": "string"
+                },
+                "cta": {
+                  "type": "string"
+                },
+                "offer": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string",
+                  "enum": [
+                    "studio photo",
+                    "lifestyle photo",
+                    "ugc photo",
+                    "illustration",
+                    "graphic design",
+                    "photo and graphics",
+                    "screenshot",
+                    "meme"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "product_view": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "string"
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "text_amount": {
+                  "type": "string",
+                  "enum": ["none", "a headline", "a few lines", "a lot"]
+                },
+                "type_style": {
+                  "type": "string"
+                },
+                "mood": {
+                  "type": "string"
+                },
+                "devices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "recurring graphic devices: stickers, badges, mascots, hand-drawn arrows, price bursts, review stars and the like"
+                },
+                "sells_something": {
+                  "type": "boolean",
+                  "description": "false for news, events, memes and culture posts that sell nothing"
+                }
+              },
+              "required": [
+                "n",
+                "ad_kind",
+                "layout",
+                "headline",
+                "hook_type",
+                "hook",
+                "cta",
+                "offer",
+                "look",
+                "subject",
+                "product_view",
+                "people",
+                "colours",
+                "text_amount",
+                "type_style",
+                "mood",
+                "devices",
+                "sells_something"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["reads"],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 10678,
+  "usage": {
+    "input-token": 9407,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 1445
+  },
+  "requestId": "req_5b74fcb8a6e542d8b872f6d02a64ca70",
+  "output": {
+    "kind": "text",
+    "text": "{\"reads\":[{\"n\":1,\"ad_kind\":\"migration problem graphic\",\"layout\":\"Rocketlane logo at top left; large left-aligned headline and supporting line above a blue pill-shaped CTA; 3D calendar and data sheet fill the lower right.\",\"headline\":\"Go-live is waiting on the data\",\"hook_type\":\"claim\",\"hook\":\"Go-live is waiting on the data\",\"cta\":\"Watch the agent run a migration →\",\"offer\":\"\",\"look\":\"studio photo\",\"subject\":\"A desk calendar with a blue marked date beside a data sheet, illustrating a go-live held up by customer data.\",\"product_view\":\"No product interface shown; stylized 3D calendar and data sheet.\",\"people\":\"None.\",\"colours\":[\"#F8F5F2\",\"#111B36\",\"#1764F5\",\"#B8DDF1\",\"#A8A8AB\",\"#FFFFFF\"],\"text_amount\":\"a few lines\",\"type_style\":\"Bold, oversized dark navy sans-serif headline; smaller muted navy-gray sans-serif subhead; white sans-serif CTA text.\",\"mood\":\"Clean, calm, professional; communicates a delay without looking alarmist.\",\"devices\":[\"Rocketlane wordmark and chevrons\",\"rounded blue CTA with arrow\"],\"sells_something\":true},{\"n\":2,\"ad_kind\":\"webinar event card\",\"layout\":\"Full-bleed cityscape background with a small webinar label at upper left and logo at upper right; large white title and date details above a register button; white speaker panel across the bottom.\",\"headline\":\"The 2027 Professional Services Outlook\",\"hook_type\":\"number\",\"hook\":\"The 2027 Professional Services Outlook\",\"cta\":\"Register now!\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A futuristic city skyline at dusk, with two speaker portraits and event information.\",\"product_view\":\"No product shown.\",\"people\":\"Two male speaker headshots in a white panel: Sri Krishnan Ganesan and Rod Cherkas.\",\"colours\":[\"#3278B7\",\"#D56891\",\"#F06C59\",\"#FFFFFF\",\"#111111\",\"#D8DDE5\"],\"text_amount\":\"a lot\",\"type_style\":\"Large light-weight white sans-serif title; smaller white sans-serif date and time; black sans-serif speaker details with bold company names.\",\"mood\":\"Polished, forward-looking, corporate event promotion.\",\"devices\":[\"outlined WEBINAR pill\",\"Rocketlane wordmark\",\"outlined Register now! button with arrow\",\"white speaker information panel\"],\"sells_something\":false},{\"n\":3,\"ad_kind\":\"migration problem graphic\",\"layout\":\"Rocketlane logo at top left; oversized left-aligned headline and blue pill-shaped CTA; 3D open blue envelope containing spreadsheet pages in the lower right.\",\"headline\":\"New export just landed. Start again?\",\"hook_type\":\"question\",\"hook\":\"New export just landed. Start again?\",\"cta\":\"Watch the agent run a migration →\",\"offer\":\"\",\"look\":\"studio photo\",\"subject\":\"An open pale-blue envelope filled with spreadsheet pages, one blue cell highlighted.\",\"product_view\":\"No product interface shown; stylized 3D envelope and spreadsheet pages.\",\"people\":\"None.\",\"colours\":[\"#F8F5F2\",\"#111B36\",\"#1764F5\",\"#B9D9EC\",\"#DCECF6\",\"#FFFFFF\"],\"text_amount\":\"a headline\",\"type_style\":\"Bold, oversized dark navy sans-serif headline; white sans-serif text in a rounded blue CTA.\",\"mood\":\"Minimal, professional, with a relatable note of frustration.\",\"devices\":[\"Rocketlane wordmark and chevrons\",\"rounded blue CTA with arrow\"],\"sells_something\":true},{\"n\":4,\"ad_kind\":\"webinar event card\",\"layout\":\"Full-bleed cityscape background with a small webinar label at upper left and logo at upper right; large white title and date details above a register button; white speaker panel across the bottom.\",\"headline\":\"The 2027 Professional Services Outlook\",\"hook_type\":\"number\",\"hook\":\"The 2027 Professional Services Outlook\",\"cta\":\"Register now!\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A futuristic city skyline at dusk, with two speaker portraits and event information.\",\"product_view\":\"No product shown.\",\"people\":\"Two male speaker headshots in a white panel: Sri Krishnan Ganesan and Rod Cherkas.\",\"colours\":[\"#3278B7\",\"#D56891\",\"#F06C59\",\"#FFFFFF\",\"#111111\",\"#D8DDE5\"],\"text_amount\":\"a lot\",\"type_style\":\"Large light-weight white sans-serif title; smaller white sans-serif date and time; black sans-serif speaker details with bold company names.\",\"mood\":\"Polished, forward-looking, corporate event promotion.\",\"devices\":[\"outlined WEBINAR pill\",\"Rocketlane wordmark\",\"outlined Register now! button with arrow\",\"white speaker information panel\"],\"sells_something\":false},{\"n\":5,\"ad_kind\":\"workflow problem graphic\",\"layout\":\"Rocketlane logo at top left; large left-aligned headline and smaller supporting line above a blue pill-shaped CTA; a row of 3D calendars showing signing, data handling, cleaning, and rerunning across the bottom.\",\"headline\":\"The week after the client signs\",\"hook_type\":\"story\",\"hook\":\"The week after the client signs\",\"cta\":\"Watch the agent run a migration →\",\"offer\":\"\",\"look\":\"studio photo\",\"subject\":\"Five standing desk calendars with blue tops and blue-and-pale-blue icons depicting signing, stacked data pages, mapping, cleaning, and rerunning.\",\"product_view\":\"No product interface shown; stylized 3D calendar sequence.\",\"people\":\"None.\",\"colours\":[\"#F8F5F2\",\"#111B36\",\"#1764F5\",\"#B9D9EC\",\"#FFFFFF\"],\"text_amount\":\"a few lines\",\"type_style\":\"Bold, oversized dark navy sans-serif headline; smaller muted navy-gray sans-serif subhead; white sans-serif CTA text.\",\"mood\":\"Clean and professional, with a visual depiction of a time-consuming work week.\",\"devices\":[\"Rocketlane wordmark and chevrons\",\"rounded blue CTA with arrow\",\"3D calendar sequence\"],\"sells_something\":true}]}",
+    "json": {
+      "reads": [
+        {
+          "n": 1,
+          "ad_kind": "migration problem graphic",
+          "layout": "Rocketlane logo at top left; large left-aligned headline and supporting line above a blue pill-shaped CTA; 3D calendar and data sheet fill the lower right.",
+          "headline": "Go-live is waiting on the data",
+          "hook_type": "claim",
+          "hook": "Go-live is waiting on the data",
+          "cta": "Watch the agent run a migration →",
+          "offer": "",
+          "look": "studio photo",
+          "subject": "A desk calendar with a blue marked date beside a data sheet, illustrating a go-live held up by customer data.",
+          "product_view": "No product interface shown; stylized 3D calendar and data sheet.",
+          "people": "None.",
+          "colours": ["#F8F5F2", "#111B36", "#1764F5", "#B8DDF1", "#A8A8AB", "#FFFFFF"],
+          "text_amount": "a few lines",
+          "type_style": "Bold, oversized dark navy sans-serif headline; smaller muted navy-gray sans-serif subhead; white sans-serif CTA text.",
+          "mood": "Clean, calm, professional; communicates a delay without looking alarmist.",
+          "devices": ["Rocketlane wordmark and chevrons", "rounded blue CTA with arrow"],
+          "sells_something": true
+        },
+        {
+          "n": 2,
+          "ad_kind": "webinar event card",
+          "layout": "Full-bleed cityscape background with a small webinar label at upper left and logo at upper right; large white title and date details above a register button; white speaker panel across the bottom.",
+          "headline": "The 2027 Professional Services Outlook",
+          "hook_type": "number",
+          "hook": "The 2027 Professional Services Outlook",
+          "cta": "Register now!",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "A futuristic city skyline at dusk, with two speaker portraits and event information.",
+          "product_view": "No product shown.",
+          "people": "Two male speaker headshots in a white panel: Sri Krishnan Ganesan and Rod Cherkas.",
+          "colours": ["#3278B7", "#D56891", "#F06C59", "#FFFFFF", "#111111", "#D8DDE5"],
+          "text_amount": "a lot",
+          "type_style": "Large light-weight white sans-serif title; smaller white sans-serif date and time; black sans-serif speaker details with bold company names.",
+          "mood": "Polished, forward-looking, corporate event promotion.",
+          "devices": [
+            "outlined WEBINAR pill",
+            "Rocketlane wordmark",
+            "outlined Register now! button with arrow",
+            "white speaker information panel"
+          ],
+          "sells_something": false
+        },
+        {
+          "n": 3,
+          "ad_kind": "migration problem graphic",
+          "layout": "Rocketlane logo at top left; oversized left-aligned headline and blue pill-shaped CTA; 3D open blue envelope containing spreadsheet pages in the lower right.",
+          "headline": "New export just landed. Start again?",
+          "hook_type": "question",
+          "hook": "New export just landed. Start again?",
+          "cta": "Watch the agent run a migration →",
+          "offer": "",
+          "look": "studio photo",
+          "subject": "An open pale-blue envelope filled with spreadsheet pages, one blue cell highlighted.",
+          "product_view": "No product interface shown; stylized 3D envelope and spreadsheet pages.",
+          "people": "None.",
+          "colours": ["#F8F5F2", "#111B36", "#1764F5", "#B9D9EC", "#DCECF6", "#FFFFFF"],
+          "text_amount": "a headline",
+          "type_style": "Bold, oversized dark navy sans-serif headline; white sans-serif text in a rounded blue CTA.",
+          "mood": "Minimal, professional, with a relatable note of frustration.",
+          "devices": ["Rocketlane wordmark and chevrons", "rounded blue CTA with arrow"],
+          "sells_something": true
+        },
+        {
+          "n": 4,
+          "ad_kind": "webinar event card",
+          "layout": "Full-bleed cityscape background with a small webinar label at upper left and logo at upper right; large white title and date details above a register button; white speaker panel across the bottom.",
+          "headline": "The 2027 Professional Services Outlook",
+          "hook_type": "number",
+          "hook": "The 2027 Professional Services Outlook",
+          "cta": "Register now!",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "A futuristic city skyline at dusk, with two speaker portraits and event information.",
+          "product_view": "No product shown.",
+          "people": "Two male speaker headshots in a white panel: Sri Krishnan Ganesan and Rod Cherkas.",
+          "colours": ["#3278B7", "#D56891", "#F06C59", "#FFFFFF", "#111111", "#D8DDE5"],
+          "text_amount": "a lot",
+          "type_style": "Large light-weight white sans-serif title; smaller white sans-serif date and time; black sans-serif speaker details with bold company names.",
+          "mood": "Polished, forward-looking, corporate event promotion.",
+          "devices": [
+            "outlined WEBINAR pill",
+            "Rocketlane wordmark",
+            "outlined Register now! button with arrow",
+            "white speaker information panel"
+          ],
+          "sells_something": false
+        },
+        {
+          "n": 5,
+          "ad_kind": "workflow problem graphic",
+          "layout": "Rocketlane logo at top left; large left-aligned headline and smaller supporting line above a blue pill-shaped CTA; a row of 3D calendars showing signing, data handling, cleaning, and rerunning across the bottom.",
+          "headline": "The week after the client signs",
+          "hook_type": "story",
+          "hook": "The week after the client signs",
+          "cta": "Watch the agent run a migration →",
+          "offer": "",
+          "look": "studio photo",
+          "subject": "Five standing desk calendars with blue tops and blue-and-pale-blue icons depicting signing, stacked data pages, mapping, cleaning, and rerunning.",
+          "product_view": "No product interface shown; stylized 3D calendar sequence.",
+          "people": "None.",
+          "colours": ["#F8F5F2", "#111B36", "#1764F5", "#B9D9EC", "#FFFFFF"],
+          "text_amount": "a few lines",
+          "type_style": "Bold, oversized dark navy sans-serif headline; smaller muted navy-gray sans-serif subhead; white sans-serif CTA text.",
+          "mood": "Clean and professional, with a visual depiction of a time-consuming work week.",
+          "devices": ["Rocketlane wordmark and chevrons", "rounded blue CTA with arrow", "3D calendar sequence"],
+          "sells_something": true
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:46:30.709Z"
+}

@@ -79,6 +79,26 @@ describe('scrapecreatorsSeller', () => {
     expect((await priceUsage(db, 'scrapecreators', 'scrapecreators-api', answer.usage)).realCost).toBe(213_654n)
   })
 
+  it('reads the endpoint the call names among the preset’s, billed the credits the answer says it charged', async () => {
+    const { fetch, sent } = fakeFetch([
+      ['/v1/facebook/adLibrary/company/ads', { body: JSON.stringify({ results: [], credits_charged: 0 }) }],
+    ])
+    const options = {
+      endpoints: {
+        search: { path: '/v1/facebook/adLibrary/search/companies', param: 'query' },
+        ads: { path: '/v1/facebook/adLibrary/company/ads', param: 'pageId', query: { status: 'ACTIVE' } },
+      },
+    }
+    const seller = scrapecreatorsSeller('test-key', { fetch })
+    const answer = await seller.call(requestOf({ kind: 'scrape', target: '6314', endpoint: 'ads' }, options))
+    expect(sent.map((s) => s.url)).toEqual([
+      'https://api.scrapecreators.com/v1/facebook/adLibrary/company/ads?status=ACTIVE&pageId=6314',
+    ])
+    expect(answer.usage).toEqual({ 'seller-credit': 0 })
+    const unnamed = seller.call(requestOf({ kind: 'scrape', target: 'x', endpoint: 'posts' }, options))
+    await expect(unnamed).rejects.toThrow('the preset names no endpoint posts')
+  })
+
   it('refuses a preset that names no endpoint, and goes to the next seller when its credits are used up', async () => {
     const seller = (status: number) =>
       scrapecreatorsSeller('test-key', {

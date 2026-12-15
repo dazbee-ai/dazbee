@@ -1,0 +1,299 @@
+{
+  "function": "posts",
+  "preset": "scrapecreators",
+  "callIndex": 5,
+  "job": "recorded-rocketlane",
+  "seller": "scrapecreators",
+  "model": "scrapecreators-api",
+  "request": {
+    "input": {
+      "kind": "scrape",
+      "target": "rocketlanehq"
+    },
+    "options": {
+      "path": "/v2/instagram/user/posts",
+      "param": "handle"
+    }
+  },
+  "ms": 2997,
+  "usage": {
+    "seller-credit": 1
+  },
+  "output": {
+    "kind": "text",
+    "text": "",
+    "json": {
+      "success": true,
+      "credits_charged": 1,
+      "num_results": 12,
+      "more_available": true,
+      "items": [
+        {
+          "id": "3398165762719530556_51244382403",
+          "code": "C8otcHGyr48",
+          "url": "https://www.instagram.com/p/C8otcHGyr48/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1719313317,
+          "display_uri": "https://scontent-iad3-1.cdninstagram.com/v/t51.71878-15/504156495_1269326188125684_4463196772813889169_n.jpg?stp=dst-jpg_e15_p480x480_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ig_cache_key=MzM5ODE2NTc2MjcxOTUzMDU1Ng%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FwQU5XZm9XIn0%3D&_nc_ohc=u99mK6sWz_gQ7kNvwFeclWE&_nc_oc=AdpNnW2ZPlKvO8_8g_MXhwiArOWios3pEPl3hIHhv0Y2fgfaR17ZOkp6CAI0exGO-iM&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQUS1ndQF6ZtAa39GO81u0iWglhGyjRrCiN4v1iIdsigKA&oe=6B268213",
+          "like_count": 1428,
+          "caption": {
+            "text": "We’re thrilled to announce our $24M Series B funding with a special music video!\n\nRocketlane is revolutionizing client project delivery and PSA with our innovative all-in-one platform. We’re addressing critical market challenges through innovative solutions in client delivery experience, project governance, budgeting, resourcing, insights, delivery operations, and beyond while achieving rapid growth.\n\nThank you to our incredible customers, partners, and investors for your support. This one’s for you!\n\nTo learn more click on the link in bio!\n\n#Rocketlane #SeriesB #FundingAnnouncement #Startup #TechNews #ClientDelivery #PSASoftware #Innovation #RapSong"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad3-1.cdninstagram.com/v/t51.71878-15/504156495_1269326188125684_4463196772813889169_n.jpg?stp=dst-jpg_e15_p480x480_tt6&_nc_cat=100&_nc_map=urlgen_bucketless&ig_cache_key=MzM5ODE2NTc2MjcxOTUzMDU1Ng%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FwQU5XZm9XIn0%3D&_nc_ohc=u99mK6sWz_gQ7kNvwFeclWE&_nc_oc=AdpNnW2ZPlKvO8_8g_MXhwiArOWios3pEPl3hIHhv0Y2fgfaR17ZOkp6CAI0exGO-iM&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQUS1ndQF6ZtAa39GO81u0iWglhGyjRrCiN4v1iIdsigKA&oe=6B268213",
+                "width": 480,
+                "height": 853
+              }
+            ]
+          }
+        },
+        {
+          "id": "3352634599178383156_51244382403",
+          "code": "C6G82epti80",
+          "url": "https://www.instagram.com/p/C6G82epti80/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1713885557,
+          "display_uri": "https://scontent-iad6-1.cdninstagram.com/v/t51.71878-15/497592285_1370877364150528_6195922654498564766_n.jpg?stp=dst-jpg_e35_s750x750_sh2.08_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ig_cache_key=MzM1MjYzNDU5OTE3ODM4MzE1Ng%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjIxNjAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU2Q3V5In0%3D&_nc_ohc=_q3i3-jTRFUQ7kNvwFnZ_Ep&_nc_oc=Adq4N11m6s2r4DDCBkSBrndAVfodQCd3ZTFJeOopOYRrYES6pE5O1EIytT445ytY-os&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQU9wJ0CoU0Zh7A8z9XNXC_EPOsQiHXUdTqPDI5ImTkndQ&oe=6B2680CA",
+          "like_count": 42,
+          "caption": {
+            "text": "Rocketlane's March 2024 product updates are here!\n\n1. Timesheets are now available on the mobile app: This enables users to log time entries seamlessly from their mobile devices and sync them with their Google/Outlook calendars for enhanced productivity on the go.\n\n2. JIRA Integration enhancements: We now have real-time status and due date sync between JIRA issues and Rocketlane. Say goodbye to manual status changes and enjoy automated updates for smoother project tracking.\n\n3. Rocketlane's biweekly live training series: This series provides user admins with valuable insights, best practices, and automation hacks to maximize their productivity and proficiency with Rocketlane. Join us to level up your project delivery workflow!\n\nRocketlane Academy: Link in bio\n\nBook a Rocketlane demo today: Link in bio\n\n#Rocketlane #Productivity #CustomerOnboarding #PSA #NewFeatures #WhatsNewInRocketlane"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad6-1.cdninstagram.com/v/t51.71878-15/497592285_1370877364150528_6195922654498564766_n.jpg?stp=dst-jpg_e35_s750x750_sh2.08_tt6&_nc_cat=106&_nc_map=urlgen_bucketless&ig_cache_key=MzM1MjYzNDU5OTE3ODM4MzE1Ng%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjIxNjAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU2Q3V5In0%3D&_nc_ohc=_q3i3-jTRFUQ7kNvwFnZ_Ep&_nc_oc=Adq4N11m6s2r4DDCBkSBrndAVfodQCd3ZTFJeOopOYRrYES6pE5O1EIytT445ytY-os&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQU9wJ0CoU0Zh7A8z9XNXC_EPOsQiHXUdTqPDI5ImTkndQ&oe=6B2680CA",
+                "width": 750,
+                "height": 422
+              }
+            ]
+          }
+        },
+        {
+          "id": "3860810677359963379_74053353422",
+          "code": "DWUWtsJE2zz",
+          "url": "https://www.instagram.com/p/DWUWtsJE2zz/",
+          "media_type": 1,
+          "product_type": "feed",
+          "taken_at": 1774464522,
+          "display_uri": "https://scontent-iad3-1.cdninstagram.com/v/t51.82787-15/657702108_17887040448465423_2066249293738985568_n.heic?stp=dst-jpg_e35_sh2.08_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ig_cache_key=Mzg2MDgxMDY3NzM1OTk2MzM3OQ%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkZFRUQueHBpZHIuMTQ0MC5zZHIucmVndWxhcl9waG90by5DMy4hQVlDUXRoU0hzd3UifQ%3D%3D&_nc_ohc=zsa39SQi7ZcQ7kNvwHJCjT7&_nc_oc=AdpnBLjdDdwqrTGqth1mYMlSwM1au87QO6fapGFTwXnhkJqKPWHgW_FOp57_mTJgwaw&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&se=8&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlAhUKLDwVCBUCJQQAAAA&oh=00_AQVPBoCluw36HR2CO7VJ1igzY56vu92QSqmqh6yFRfAC6Q&oe=6B26803C",
+          "like_count": 3,
+          "caption": {
+            "text": "Rocketlane Secures $60M Series C To Scale Nitro Agentic AI Platform Globally\n\nRocketlane has raised $60 million in a Series C round led by Insight Partners to accelerate the growth of its newly launched Nitro platform. The funding will support the development of advanced execution AI agents while expanding the company’s global presence in the professional services automation space.\n\nWith Nitro, Rocketlane is introducing agentic AI capabilities designed to detect risks and automate repetitive workflows like migrations, configurations, documentation, and testing. Early results suggest up to a 50% reduction in delivery effort, enabling teams to scale efficiently without proportional increases in headcount.\n\n#Rocketlane #AgenticAI #StartupFunding #AIInnovation #saasgrowth"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad3-1.cdninstagram.com/v/t51.82787-15/657702108_17887040448465423_2066249293738985568_n.heic?stp=dst-jpg_e35_sh2.08_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ig_cache_key=Mzg2MDgxMDY3NzM1OTk2MzM3OQ%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkZFRUQueHBpZHIuMTQ0MC5zZHIucmVndWxhcl9waG90by5DMy4hQVlDUXRoU0hzd3UifQ%3D%3D&_nc_ohc=zsa39SQi7ZcQ7kNvwHJCjT7&_nc_oc=AdpnBLjdDdwqrTGqth1mYMlSwM1au87QO6fapGFTwXnhkJqKPWHgW_FOp57_mTJgwaw&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&se=8&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlAhUKLDwVCBUCJQQAAAA&oh=00_AQVPBoCluw36HR2CO7VJ1igzY56vu92QSqmqh6yFRfAC6Q&oe=6B26803C",
+                "width": 1440,
+                "height": 1920
+              }
+            ]
+          }
+        },
+        {
+          "id": "3860641340934131499_1156061211",
+          "code": "DWTwNhTkQ8r",
+          "url": "https://www.instagram.com/p/DWTwNhTkQ8r/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1774444645,
+          "display_uri": "https://scontent-iad3-2.cdninstagram.com/v/t51.82787-15/658736123_18570446137029212_4621299642091830870_n.jpg?stp=dst-jpg_e15_p480x480_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ig_cache_key=Mzg2MDY0MTM0MDkzNDEzMTQ5OTE4NTcwNDQ2MTM0MDI5MjEy.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FwQU5XZm9XIn0%3D&_nc_ohc=M195LvRf_JoQ7kNvwHSSfrG&_nc_oc=Adpv9Nv0MNSRChSOyEm6L7GI89_NcE85bHkPUP29dUYcxwvljeLaUuH3rZX7G-xIpCg&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-2.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVjwKoNNtS3kDVvwu5dnSVnn6bigljAEuGdyfyGa5KXUw&oe=6B26815A",
+          "like_count": 521,
+          "caption": {
+            "text": "We just raised $60M in Series C funding… in true Rocketlane fashion, a few rhymes were necessary 👨‍🎤🎵\n\nmusic produced by lxnely"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad3-2.cdninstagram.com/v/t51.82787-15/658736123_18570446137029212_4621299642091830870_n.jpg?stp=dst-jpg_e15_p480x480_tt6&_nc_cat=109&_nc_map=urlgen_bucketless&ig_cache_key=Mzg2MDY0MTM0MDkzNDEzMTQ5OTE4NTcwNDQ2MTM0MDI5MjEy.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FwQU5XZm9XIn0%3D&_nc_ohc=M195LvRf_JoQ7kNvwHSSfrG&_nc_oc=Adpv9Nv0MNSRChSOyEm6L7GI89_NcE85bHkPUP29dUYcxwvljeLaUuH3rZX7G-xIpCg&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-2.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVjwKoNNtS3kDVvwu5dnSVnn6bigljAEuGdyfyGa5KXUw&oe=6B26815A",
+                "width": 480,
+                "height": 853
+              }
+            ]
+          }
+        },
+        {
+          "id": "3778539530068495779_51244382403",
+          "code": "DRwEa7bgQ2j",
+          "url": "https://www.instagram.com/p/DRwEa7bgQ2j/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1764657109,
+          "display_uri": "https://scontent-iad3-1.cdninstagram.com/v/t51.71878-15/587499154_1582797542735752_5769145612114540821_n.jpg?stp=dst-jpg_e15_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ig_cache_key=Mzc3ODUzOTUzMDA2ODQ5NTc3OQ%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjY0MC5zZHIudmlkZW9fZGVmYXVsdF9jb3Zlcl9mcmFtZS5DMy4hQVlDUXZrcnNfb1cifQ%3D%3D&_nc_ohc=Ptd7GSWif5AQ7kNvwFYbYHW&_nc_oc=Adp8WLcs2CIiErV_NbCle5vKf_AVDg1Dh-a3LTG-9CDPRkvKF1WzXdqqSmlnWBH3xM8&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVRsJRExCWU4BTH6u9xY8fSq2mVGm2mnr-p758NySAGZA&oe=6B267BB3",
+          "like_count": 55,
+          "caption": {
+            "text": "5 years is an eternity in the startup world. Thanks to the combined efforts of everyone in our team, we've managed to have five years of work that feels like play.\n\nGiven the pace at which we've been shipping, we're pretty sure we'll be back with a bang for our 10 year anniversary as well 🚀"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad3-1.cdninstagram.com/v/t51.71878-15/587499154_1582797542735752_5769145612114540821_n.jpg?stp=dst-jpg_e15_tt6&_nc_cat=105&_nc_map=urlgen_bucketless&ig_cache_key=Mzc3ODUzOTUzMDA2ODQ5NTc3OQ%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjY0MC5zZHIudmlkZW9fZGVmYXVsdF9jb3Zlcl9mcmFtZS5DMy4hQVlDUXZrcnNfb1cifQ%3D%3D&_nc_ohc=Ptd7GSWif5AQ7kNvwFYbYHW&_nc_oc=Adp8WLcs2CIiErV_NbCle5vKf_AVDg1Dh-a3LTG-9CDPRkvKF1WzXdqqSmlnWBH3xM8&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVRsJRExCWU4BTH6u9xY8fSq2mVGm2mnr-p758NySAGZA&oe=6B267BB3",
+                "width": 640,
+                "height": 360
+              }
+            ]
+          }
+        },
+        {
+          "id": "3662066759616611397_51244382403",
+          "code": "DLSRlC-tsRF",
+          "url": "https://www.instagram.com/p/DLSRlC-tsRF/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1750787789,
+          "display_uri": "https://scontent-iad3-1.cdninstagram.com/v/t51.75761-15/510452536_18020893841710404_1778070243898353634_n.jpg?stp=dst-jpg_e35_s750x750_sh2.08_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MjA2Njc1OTYxNjYxMTM5Nw%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjE5MjAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU2Q3V5In0%3D&_nc_ohc=P-Krq--F6B0Q7kNvwFlo6nC&_nc_oc=AdqfcmcVxp9TP31F1HweMlBy232f9GOTxYD0h_V3frdOa_o8FGoI8_COEUtHk1-zeKc&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQU3E5fut4etvtxb0s0P06IXCOi6exfAsMWrvknLVXq00A&oe=6B268547",
+          "like_count": 13,
+          "caption": {
+            "text": "Rocketlane's Propel 2025: Top 10 Moments\n\nRelive the most impactful moments from Propel 2025! We've handpicked the top 10 takeaways from across sessions—covering everything from AI adoption and scaling strategies to org transformation and service delivery excellence.\n\nWhether you're leading a professional services org or driving growth in IT services, there's something here for you. Tune in for insights, real-world lessons, and bold ideas to take back to your team.\n\n👉 Don’t miss this fast-paced recap of Propel 2025’s best moments!\n\nWatch full session recordings: https://rocketlane.com/propel"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad3-1.cdninstagram.com/v/t51.75761-15/510452536_18020893841710404_1778070243898353634_n.jpg?stp=dst-jpg_e35_s750x750_sh2.08_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MjA2Njc1OTYxNjYxMTM5Nw%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjE5MjAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU2Q3V5In0%3D&_nc_ohc=P-Krq--F6B0Q7kNvwFlo6nC&_nc_oc=AdqfcmcVxp9TP31F1HweMlBy232f9GOTxYD0h_V3frdOa_o8FGoI8_COEUtHk1-zeKc&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQU3E5fut4etvtxb0s0P06IXCOi6exfAsMWrvknLVXq00A&oe=6B268547",
+                "width": 750,
+                "height": 422
+              }
+            ]
+          }
+        },
+        {
+          "id": "3660656841239890303_51244382403",
+          "code": "DLNRACKtQl_",
+          "url": "https://www.instagram.com/p/DLNRACKtQl_/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1750604365,
+          "display_uri": "https://scontent-iad6-1.cdninstagram.com/v/t51.75761-15/503693029_18020688512710404_4162329246184356795_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDY1Njg0MTIzOTg5MDMwMw%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=4GqIoGtldhYQ7kNvwEV1DRJ&_nc_oc=Ado8OgDJrbA5ZCzbHC7HzqMsXAXNLhveVx9a-PRMPNfI16iZaeyC89GOVzCtAxnB-rw&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVhI_7qGjSIEOPvHu4JC-Y0UNeRNffNTd_DQ5tg0l5rcQ&oe=6B2687B0",
+          "like_count": 5,
+          "caption": {
+            "text": "Sri shared a powerful glimpse into the future of AI agents with a demo from Rocketlane Labs:\n\nImagine configuring customer subscription plans without the endless email threads.\nAn AI agent visits the customer's website (Amplitude in this case), scrapes the pricing plans, reformats the data to match Chargebee’s expected structure, and sets everything up via API.\n\nNo waiting. No back-and-forth. Just execution.\nAnd when the agent’s uncertain? It asks the right questions — to you or the customer — before moving forward.\n\nAI agents aren't just assistants anymore. They're teammates.\n\n👉 Watch the full session to see how agents will transform operations: https://bit.ly/3ZWCs3Q"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad6-1.cdninstagram.com/v/t51.75761-15/503693029_18020688512710404_4162329246184356795_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=101&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDY1Njg0MTIzOTg5MDMwMw%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=4GqIoGtldhYQ7kNvwEV1DRJ&_nc_oc=Ado8OgDJrbA5ZCzbHC7HzqMsXAXNLhveVx9a-PRMPNfI16iZaeyC89GOVzCtAxnB-rw&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVhI_7qGjSIEOPvHu4JC-Y0UNeRNffNTd_DQ5tg0l5rcQ&oe=6B2687B0",
+                "width": 480,
+                "height": 480
+              }
+            ]
+          }
+        },
+        {
+          "id": "3660655513071624190_51244382403",
+          "code": "DLNQstNtZ_-",
+          "url": "https://www.instagram.com/p/DLNQstNtZ_-/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1750604207,
+          "display_uri": "https://scontent-iad6-1.cdninstagram.com/v/t51.75761-15/503730354_18020688311710404_8223441172896338442_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDY1NTUxMzA3MTYyNDE5MA%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=8EQLmmgDFJQQ7kNvwGVdEEL&_nc_oc=AdrHNb6tYtz_WS-hpdq6HYwE4K8DlWyhZ34f3fftL54Ya_-nxYqe6vQgSJozFcUNokc&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQUyXRLUMiFRv0EMreMqWf3L_oS-ZsfFCUdGkxRzDdpxbQ&oe=6B269C8D",
+          "like_count": 4,
+          "caption": {
+            "text": "What if building your next internal tool was as easy as writing a prompt?\n\nAt Propel25, Sri walked us through how a single detailed prompt — “Build a responsive internal portal for our PS Playbook” — was all it took to generate a working prototype using AI tool Lovable.\n\nFrom top nav and filters to categorized cards and GitHub sync — no devs touched code.\n\nThis isn’t about replacing engineering. It’s about accelerating imagination and reimagining how we start building.\nWe’re not just heading toward a future of faster product development — we’re already prototyping at the speed of thought.\n\n👉 Watch the full session to see all the cool AI-powered breakthroughs in action: https://bit.ly/3ZWCs3Q"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad6-1.cdninstagram.com/v/t51.75761-15/503730354_18020688311710404_8223441172896338442_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDY1NTUxMzA3MTYyNDE5MA%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=8EQLmmgDFJQQ7kNvwGVdEEL&_nc_oc=AdrHNb6tYtz_WS-hpdq6HYwE4K8DlWyhZ34f3fftL54Ya_-nxYqe6vQgSJozFcUNokc&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQUyXRLUMiFRv0EMreMqWf3L_oS-ZsfFCUdGkxRzDdpxbQ&oe=6B269C8D",
+                "width": 480,
+                "height": 480
+              }
+            ]
+          }
+        },
+        {
+          "id": "3660652838590597798_51244382403",
+          "code": "DLNQFyaN8qm",
+          "url": "https://www.instagram.com/p/DLNQFyaN8qm/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1750603887,
+          "display_uri": "https://scontent-iad6-1.cdninstagram.com/v/t51.75761-15/503595043_18020687777710404_2873822754949865909_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDY1MjgzODU5MDU5Nzc5OA%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=nj3N0Nh1ARYQ7kNvwFSmE13&_nc_oc=AdpMgYDWH63aXhkBOWfxVxXu5bs390TSuZ5gk4WZolm1UYuW75xFKfkRBCs6ZKFeedQ&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQXA_34MS3vETuialBXtbdmlgUAPrWH7S_6TeJGisxmprg&oe=6B26723E",
+          "like_count": 2,
+          "caption": {
+            "text": "What if MEDDPICC wasn’t just for sales—but reimagined for professional services?\n\nThat’s exactly what Brett Jarvis set out to do.\n\nIn his PS-adapted version of the framework, M stands for Metrics—and it’s all about defining success criteria before delivery even begins.\n\n📊 What goals matter to your customer?\n📈 What reports do they expect?\n💬 And have you aligned on how success will be measured?\n\nBrett shares a sharp insight: every customer says they need “standard reports,” yet no two mean the same thing. By the time your CFO wants to see results, it’s too late to start defining them.\n\nTake a cue from teams like Icertis, who track, report, and communicate outcomes from day one—and win for it.\n\n🎥 Watch the full session to explore how this revamped METRICS framework drives real PS success: https://bit.ly/3SMdzUz"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad6-1.cdninstagram.com/v/t51.75761-15/503595043_18020687777710404_2873822754949865909_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=110&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDY1MjgzODU5MDU5Nzc5OA%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=nj3N0Nh1ARYQ7kNvwFSmE13&_nc_oc=AdpMgYDWH63aXhkBOWfxVxXu5bs390TSuZ5gk4WZolm1UYuW75xFKfkRBCs6ZKFeedQ&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQXA_34MS3vETuialBXtbdmlgUAPrWH7S_6TeJGisxmprg&oe=6B26723E",
+                "width": 480,
+                "height": 480
+              }
+            ]
+          }
+        },
+        {
+          "id": "3660633662761022042_51244382403",
+          "code": "DLNLuvhtTJa",
+          "url": "https://www.instagram.com/p/DLNLuvhtTJa/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1750601577,
+          "display_uri": "https://scontent-iad6-1.cdninstagram.com/v/t51.75761-15/503520917_18020683715710404_7095643093762336389_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDYzMzY2Mjc2MTAyMjA0Mg%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=psMpVozrHOMQ7kNvwHVAwO9&_nc_oc=AdpjPFoNdVe9G5EZzroMF4gc5dq58AnngOlg6JqEHhk2RRE6C82c6po2X2Ay8NdjKwc&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVrTLlAA8sw271WOSLdcfFkrmxnYH7lm37_Qyo_Twdr6Q&oe=6B26912A",
+          "like_count": 2,
+          "caption": {
+            "text": "Your project’s success doesn’t hinge on the plan. It hinges on how you navigate the chaos.\n\nIn the Navigate phase of the IGNITE framework, Happy Luther dives into the reality of delivery: Escalations will happen. Misalignments will occur. The question is—are you ready?\n\n🧭 Do you have a plan for escalation management?\n 📝 Is your RAID log in place?\n 💬 Is communication structured across every phase—not just at kickoff?\n\nThis is where tools, process, and proactive thinking collide.\n Think CSAT surveys, escalation paths, lifecycle tracking—all before implementation even begins.\n\nBecause great project managers don’t just deliver—they navigate.\n🎥 Dive deeper into how to steer your project through uncertainty in the full session: https://bit.ly/3SMdzUz"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad6-1.cdninstagram.com/v/t51.75761-15/503520917_18020683715710404_7095643093762336389_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=108&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDYzMzY2Mjc2MTAyMjA0Mg%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=psMpVozrHOMQ7kNvwHVAwO9&_nc_oc=AdpjPFoNdVe9G5EZzroMF4gc5dq58AnngOlg6JqEHhk2RRE6C82c6po2X2Ay8NdjKwc&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad6-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVrTLlAA8sw271WOSLdcfFkrmxnYH7lm37_Qyo_Twdr6Q&oe=6B26912A",
+                "width": 480,
+                "height": 480
+              }
+            ]
+          }
+        },
+        {
+          "id": "3660631321710246400_51244382403",
+          "code": "DLNLMrQNToA",
+          "url": "https://www.instagram.com/p/DLNLMrQNToA/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1750601298,
+          "display_uri": "https://scontent-iad3-2.cdninstagram.com/v/t51.75761-15/502539951_18020683220710404_8345417410340619910_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDYzMTMyMTcxMDI0NjQwMA%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=RPRx71RV1KMQ7kNvwELlDc9&_nc_oc=Ado5Z-ugaK_XrT_GGbO0dwH3ptJ8APKQ8dhXKiSlMySKYoGhco0WYNo4NsgEipuynvQ&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-2.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVlCly9k9aYjswllneXH9iPtotz0FjrNdVigPuICsuvWA&oe=6B267F00",
+          "like_count": 3,
+          "caption": {
+            "text": "Tech alone won’t save your project. Clear goals will.\n\nIn the Goals phase of the IGNITE framework, Happy Luther breaks down what most teams overlook:\n- It’s not just about delivering a project.\n - It’s about aligning on why you’re delivering it in the first place.\n\n🧭 What are the business outcomes stakeholders care about?\n 📊 What KPIs matter?\n 📈 What dashboards or reports signal success?\nAfter 30+ years in services, Happy puts it bluntly: “Technology can solve just about anything—but only if expectations are aligned first.”\n\nThis phase sets the course for everything that follows. Don’t skip it.\n\n🎥 Watch the full session to explore how the IGNITE framework anchors your project in real business value: https://bit.ly/3SMdzUz"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad3-2.cdninstagram.com/v/t51.75761-15/502539951_18020683220710404_8345417410340619910_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=111&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDYzMTMyMTcxMDI0NjQwMA%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=RPRx71RV1KMQ7kNvwELlDc9&_nc_oc=Ado5Z-ugaK_XrT_GGbO0dwH3ptJ8APKQ8dhXKiSlMySKYoGhco0WYNo4NsgEipuynvQ&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-2.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQVlCly9k9aYjswllneXH9iPtotz0FjrNdVigPuICsuvWA&oe=6B267F00",
+                "width": 480,
+                "height": 480
+              }
+            ]
+          }
+        },
+        {
+          "id": "3660629364278862599_51244382403",
+          "code": "DLNKwMQNKMH",
+          "url": "https://www.instagram.com/p/DLNKwMQNKMH/",
+          "media_type": 2,
+          "product_type": "clips",
+          "taken_at": 1750601065,
+          "display_uri": "https://scontent-iad3-1.cdninstagram.com/v/t51.75761-15/503592962_18020682953710404_670368824580747232_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDYyOTM2NDI3ODg2MjU5OQ%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=fDk7VcaY6pYQ7kNvwH6wE7H&_nc_oc=AdoUoNEyZ76oo21NorCuzswEfFiFriRITzMv89qnQeLCnf0yc2C1KIMMu3Am6XBAtD4&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQUiwK1AfZWnPWTEkz3-6D6yaDQdD7i1PPlgRgm-GRA30g&oe=6B266F05",
+          "like_count": 2,
+          "caption": {
+            "text": "Think your project is off to a solid start? Think again.\n\nThe biggest miss in most services projects happens before work begins: a weak or non-existent kickoff.\n\nIn the Initiate phase of the IGNITE framework, Happy Luther emphasizes that setting expectations early is everything:\n\n- Transitioning from Sales to PS? Align on the baseline.\n- Got a kickoff scheduled? That’s your one shot to engage executive stakeholders.\n- Missed it? You’ve already lost momentum.\n\nThis is where good governance begins—and where great outcomes are made possible.\n\n🎯 Want to hear how to nail the Initiate phase and avoid costly misalignment?\n Watch the full session for the complete IGNITE framework breakdown: https://bit.ly/3SMdzUz"
+          },
+          "image_versions2": {
+            "candidates": [
+              {
+                "url": "https://scontent-iad3-1.cdninstagram.com/v/t51.75761-15/503592962_18020682953710404_670368824580747232_n.jpg?stp=dst-jpg_e15_s480x480_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ig_cache_key=MzY2MDYyOTM2NDI3ODg2MjU5OQ%3D%3D.3-ccb7-5&ccb=7-5&_nc_sid=58cdad&efg=eyJ2ZW5jb2RlX3RhZyI6IkNMSVBTLnhwaWRyLjEwODAuc2RyLnZpZGVvX2RlZmF1bHRfY292ZXJfZnJhbWUuQzMuIUFZQ1FxcFU4SG9XIn0%3D&_nc_ohc=fDk7VcaY6pYQ7kNvwH6wE7H&_nc_oc=AdoUoNEyZ76oo21NorCuzswEfFiFriRITzMv89qnQeLCnf0yc2C1KIMMu3Am6XBAtD4&_nc_ad=z-m&_nc_cid=0&_nc_zt=23&_nc_ht=scontent-iad3-1.cdninstagram.com&_nc_gid=PEFchdk_hy-EMojk3Y7dgw&_nc_ss=7239b&_nc_ct=FQQlBhUKLDwVCBUEJQQAAAA&oh=00_AQUiwK1AfZWnPWTEkz3-6D6yaDQdD7i1PPlgRgm-GRA30g&oe=6B266F05",
+                "width": 480,
+                "height": 480
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:46:15.452Z"
+}

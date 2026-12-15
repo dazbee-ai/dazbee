@@ -89,6 +89,44 @@ const PRESETS: Record<
     ceiling: 8000,
     prompt: '62e3054f85ecccf236933186124305b5aea6b020684f72048c06f14c0a0536c3',
   },
+  'ad-library/scrapecreators': {
+    model: 'scrapecreators-api',
+    settings: {
+      endpoints: {
+        search: { path: '/v1/facebook/adLibrary/search/companies', param: 'query' },
+        ads: {
+          path: '/v1/facebook/adLibrary/company/ads',
+          param: 'pageId',
+          query: { status: 'ACTIVE', media_type: 'IMAGE_AND_MEME', country: 'ALL' },
+        },
+      },
+    },
+    ceiling: null,
+    prompt: null,
+  },
+  'posts/scrapecreators': {
+    model: 'scrapecreators-api',
+    settings: { path: '/v2/instagram/user/posts', param: 'handle' },
+    ceiling: null,
+    prompt: null,
+  },
+  'linkedin-ads/scrapecreators': {
+    model: 'scrapecreators-api',
+    settings: {
+      endpoints: {
+        byId: { path: '/v1/linkedin/ads/search', param: 'companyId' },
+        byName: { path: '/v1/linkedin/ads/search', param: 'company' },
+      },
+    },
+    ceiling: null,
+    prompt: null,
+  },
+  'ad-read/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 8000,
+    prompt: 'ea4d32881a63376e8f74797c51d2485119d061b5075d13327e3661da92bb02ca',
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */

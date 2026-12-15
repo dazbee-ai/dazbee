@@ -18,6 +18,7 @@ import {
   isAiSize,
   MAX_REFERENCES,
   type PickedFeedProduct,
+  profileValue,
   type SendBoardChatMessage,
 } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
@@ -115,12 +116,44 @@ export async function executeChatTool(
     facts: BrandFacts
     profile: BrandProfile | null
     projectBrief: string | null
+    hasProductsFeed?: boolean
+    history?: readonly { role: string; text: string }[]
   },
 ): Promise<{ reply: string; payload: BoardChatMessagePayload }> {
-  const { answer, boardId, input, takes, readSources, facts, profile, projectBrief } = ctx
+  const {
+    answer,
+    boardId,
+    input,
+    takes,
+    readSources,
+    facts,
+    profile,
+    projectBrief,
+    hasProductsFeed = false,
+    history = [],
+  } = ctx
+
+  // Guard multi-line brands against ambiguous briefs/ideas when no line, product, or take is named.
+  const ambiguousLines = findAmbiguousProductLines(profile, input, answer, history)
+  if (ambiguousLines) {
+    return {
+      reply: 'Which product line is this for? Pick one below or attach a product from your feed.',
+      payload: {
+        tool: 'ask_clarification',
+        ...(readSources.length > 0 ? { readSources } : {}),
+        clarificationOptions: [...ambiguousLines, 'Whole brand'],
+        ...(hasProductsFeed ? { suggestPickProduct: true } : {}),
+      },
+    }
+  }
+
+  const suggestPickProduct =
+    hasProductsFeed && wantsProductVisualWithoutPhoto(answer.brief || input.text, input) ? true : undefined
+
   const basePayload: BoardChatMessagePayload = {
     tool: answer.tool,
     ...(readSources.length > 0 ? { readSources } : {}),
+    ...(suggestPickProduct ? { suggestPickProduct } : {}),
     ...(answer.nextSteps.length > 0 ? { nextSteps: answer.nextSteps.slice(0, 3) } : {}),
   }
 
@@ -408,4 +441,46 @@ function resolveProduct(input: SendBoardChatMessage): PickedFeedProduct | undefi
 function requireBoss(boss: PgBoss | null): PgBoss {
   if (!boss) throw new ChatCallRefused(503, 'AI jobs can’t be started here')
   return boss
+}
+
+const PRODUCT_VISUAL_RE =
+  /\b(product|close[\s-]?up|pack\s?shot|packshot|packaging|bottle|can|cans|jar|box|tin|pouch|tube|hero\s+shot|real\s+photo|sku|variant)\b/i
+
+/** Returns true when the prompt asks for product visuals without a picked product or uploaded photo (F7). */
+function wantsProductVisualWithoutPhoto(text: string, input: SendBoardChatMessage): boolean {
+  if (resolveProduct(input) || collectAssetIds(input).length > 0) return false
+  return PRODUCT_VISUAL_RE.test(text)
+}
+
+/**
+ * Returns the brand's product line names when a multi-line brand receives an ambiguous brief/ideas
+ * request naming neither a product line nor a picked product nor a selected take.
+ */
+function findAmbiguousProductLines(
+  profile: BrandProfile | null,
+  input: SendBoardChatMessage,
+  answer: ChatRouterAnswer,
+  history: readonly { role: string; text: string }[],
+): string[] | null {
+  if (!profile || input.directAction) return null
+  if (answer.tool !== 'make_takes' && answer.tool !== 'write_ideas') return null
+  if (resolveProduct(input)) return null
+  if (input.context?.some((c) => c.kind === 'take' || c.kind === 'marks')) return null
+  const lines = profileValue(profile, 'productLines')
+    .map((line) => line.name.trim())
+    .filter(Boolean)
+  if (lines.length < 2) return null
+  const combined = `${input.text} ${answer.brief} ${history
+    .slice(-4)
+    .map((h) => h.text)
+    .join(' ')}`.toLowerCase()
+  if (/\b(whole brand|all lines|all products|brand[\s-]?wide)\b/i.test(combined)) return null
+  const matchesLine = lines.some((line) => {
+    const tokens = line
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((tok) => tok.length >= 4)
+    return combined.includes(line.toLowerCase()) || tokens.some((tok) => combined.includes(tok))
+  })
+  return matchesLine ? null : lines
 }

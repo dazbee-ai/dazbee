@@ -4,7 +4,7 @@ import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { PgBoss } from 'pg-boss'
 
 import { chatRouterCall, type ChatRouterTurn, getBrandKit } from '@dazbee/ai'
-import { aiJobs, boardChatMessages, boardChats, brandKits, type Db, newId, projects, type Tx } from '@dazbee/db'
+import { aiJobs, boardChatMessages, boardChats, brandKits, type Db, feeds, newId, projects, type Tx } from '@dazbee/db'
 import {
   type BoardChatDetail,
   type BoardChatListResponse,
@@ -116,7 +116,7 @@ export async function sendBoardChatMessage(
   const historyRows = await loadMessages(db, chatRow.id)
   const userPayload: BoardChatMessagePayload = input.context?.length ? { context: input.context } : {}
 
-  const { profile, facts, projectBrief, projectName } = await loadBrandContext(
+  const { profile, facts, projectBrief, projectName, hasProductsFeed } = await loadBrandContext(
     db,
     scope.workspaceId,
     scope.brandId,
@@ -150,6 +150,8 @@ export async function sendBoardChatMessage(
     facts,
     profile,
     projectBrief,
+    hasProductsFeed,
+    history: historyRows.map((m) => ({ role: m.role, text: m.text })),
   })
 
   const userAt = new Date()
@@ -354,6 +356,11 @@ async function loadBrandContext(
         .from(projects)
         .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId), eq(projects.brandId, brandId)))
     : []
+  const [productsFeed] = await db
+    .select({ id: feeds.id })
+    .from(feeds)
+    .where(and(eq(feeds.workspaceId, workspaceId), eq(feeds.brandId, brandId), eq(feeds.fromScan, true)))
+    .limit(1)
   const facts: BrandFacts = {
     name: brandName,
     colors: (kit?.colors ?? []).map((c) => `${c.name} ${c.value}`),
@@ -365,6 +372,7 @@ async function loadBrandContext(
     facts,
     projectBrief: project?.brief.trim() || null,
     projectName: project?.name ?? null,
+    hasProductsFeed: Boolean(productsFeed),
   }
 }
 

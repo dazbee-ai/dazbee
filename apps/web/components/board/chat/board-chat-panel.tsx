@@ -7,12 +7,10 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type {
-  AiSize,
   BoardAi,
   BoardChatMessageView,
   BoardChatSummary,
   BoardContent,
-  ChatContextItem,
   ChatNextStep,
   IdeaAngle,
 } from '@dazbee/schema'
@@ -25,6 +23,7 @@ import {
   MagicWandIcon,
   PageIcon,
   PlusIcon,
+  RowsIcon,
   SidebarCollapseIcon,
   SparksIcon,
 } from '@/components/ui/icons.tsx'
@@ -32,9 +31,10 @@ import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
-import { ChatComposer, type MentionOption, type RefineChipInfo } from './chat-composer.tsx'
+import { ChatComposer, type ChatComposerSubmit, type MentionOption, type RefineChipInfo } from './chat-composer.tsx'
 import { ChatIdeaCards } from './chat-idea-cards.tsx'
 import { ChatJobCard } from './chat-job-card.tsx'
+import type { BrandFeedProduct } from './use-brand-products.ts'
 
 export function BoardChatPanel({
   workspaceId,
@@ -53,6 +53,7 @@ export function BoardChatPanel({
   error,
   retryingTakeId,
   refineChip,
+  products = [],
   extraMentionOptions = [],
   onCollapse,
   onNewChat,
@@ -83,16 +84,12 @@ export function BoardChatPanel({
   error: string | null
   retryingTakeId: string | null
   refineChip: RefineChipInfo | null
+  products?: readonly BrandFeedProduct[] | undefined
   extraMentionOptions?: readonly MentionOption[] | undefined
   onCollapse: () => void
   onNewChat: () => void
   onSelectChat: (chatId: string) => void
-  onSendMessage: (payload: {
-    text: string
-    size: AiSize
-    context: ChatContextItem[]
-    pictures: string[]
-  }) => Promise<boolean>
+  onSendMessage: (payload: ChatComposerSubmit) => Promise<boolean>
   onMakeFromIdea: (angle: IdeaAngle) => void
   onPutIdeaOnBoard: (angle: IdeaAngle) => void
   onQuickPrompt: (prompt: string, step?: ChatNextStep) => void
@@ -104,6 +101,7 @@ export function BoardChatPanel({
 }) {
   const c = useMessages().board.chat
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [productPickerSignal, setProductPickerSignal] = useState(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -316,6 +314,18 @@ export function BoardChatPanel({
                 </div>
               )}
 
+              {canEdit && msg.payload.suggestPickProduct && products.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="chat-suggest-pick-product"
+                  onClick={() => setProductPickerSignal((n) => n + 1)}
+                  className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-3 py-1 text-caption font-medium text-accent-text transition-colors hover:bg-accent/20 active:scale-[0.97]"
+                >
+                  <RowsIcon size={12} aria-hidden />
+                  <span>{c.suggestPickProduct}</span>
+                </button>
+              )}
+
               {canEdit && isLatest && msg.payload.nextSteps && msg.payload.nextSteps.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-0.5">
                   {msg.payload.nextSteps.slice(0, 3).map((step) => (
@@ -365,7 +375,9 @@ export function BoardChatPanel({
             selectedIds={selectedIds}
             refineChip={refineChip}
             sending={sending}
+            products={products}
             extraMentionOptions={extraMentionOptions}
+            openProductPickerSignal={productPickerSignal}
             onClearRefine={onClearRefine}
             onSubmit={onSendMessage}
           />

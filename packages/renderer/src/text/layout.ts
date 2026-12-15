@@ -160,7 +160,7 @@ export function layoutKey(props: TextProps, fallbackFamilies: string[]) {
 function layoutLetters(ck: CanvasKit, props: TextProps, resources: TextResources, measureOnly: boolean): TextLayout {
   const moved = movesLetters(props)
   if (props.curve) {
-    return curvedLayout(ck, props, resources, measureOnly, moved)
+    return curvedLayout(ck, props, props.curve, resources, measureOnly, moved)
   }
   const laid = fitted(ck, props, resources, measureOnly)
   if (!moved) return laid
@@ -178,11 +178,11 @@ function layoutLetters(ck: CanvasKit, props: TextProps, resources: TextResources
 function curvedLayout(
   ck: CanvasKit,
   props: TextProps,
+  curve: NonNullable<TextProps['curve']>,
   resources: TextResources,
   measureOnly: boolean,
   moved: boolean,
 ): TextLayout {
-  const curve = props.curve!
   const straight = straightened(props)
   const base = props.style.fontSize
   const fit = props.boxMode === 'autoWidth' ? undefined : props.shrinkToFit

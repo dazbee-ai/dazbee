@@ -16,6 +16,7 @@ import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
 
+import { pastAdsShown } from './past-ads-shown.ts'
 import { KIT_CARD } from './scan-status.tsx'
 
 /** How many past ads show before Show all. */
@@ -39,10 +40,9 @@ export function PastAds({
   // The ads removed on this page, still shown with Undo.
   const [removed, setRemoved] = useState<PastAdView[]>([])
   const [error, setError] = useState<string | null>(null)
-  const shownAds = [...ads, ...removed.filter((r) => !ads.some((a) => a.id === r.id))]
+  const { shown: shownAds, count } = pastAdsShown(ads, removed)
   if (shownAds.length === 0) return null
   const visible = all ? shownAds : shownAds.slice(0, FIRST_ROW)
-  const isRemoved = (id: string) => removed.some((r) => r.id === id) && !ads.some((a) => a.id === id)
 
   const toggle = async (ad: PastAdView, out: boolean) => {
     setError(null)
@@ -60,7 +60,7 @@ export function PastAds({
         <h3 id="kit-past-ads" className="text-ctl-lg font-semibold text-text">
           {t.title}
         </h3>
-        <span className="text-small text-muted tabular-nums">{ads.length}</span>
+        <span className="text-small text-muted tabular-nums">{count}</span>
         {shownAds.length > FIRST_ROW && (
           <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setAll(!all)}>
             {all ? t.showFewer : t.showAll}
@@ -68,8 +68,7 @@ export function PastAds({
         )}
       </div>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {visible.map((ad, i) => {
-          const out = isRemoved(ad.id)
+        {visible.map(({ ad, removed: out }, i) => {
           return (
             <li
               key={ad.id}

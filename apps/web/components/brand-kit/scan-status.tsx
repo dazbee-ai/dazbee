@@ -128,7 +128,10 @@ function FirstScan({ scan }: { scan: BrandScan }) {
         className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4"
         onSubmit={(e) => {
           e.preventDefault()
-          if (website.trim()) void scan.scan(website.trim())
+          // Read from the form, so a link the browser filled in without an input event is taken too.
+          const typed = String(new FormData(e.currentTarget).get('website') ?? website).trim()
+          if (typed) void scan.scan(typed)
+          else e.currentTarget.querySelector('input')?.focus()
         }}
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-row bg-surface text-muted">
@@ -155,9 +158,10 @@ function FirstScan({ scan }: { scan: BrandScan }) {
             placeholder={t.sitePlaceholder}
             value={website}
             onChange={(e) => setWebsite(e.target.value)}
+            onInput={(e) => setWebsite(e.currentTarget.value)}
             className="h-9 min-w-0 flex-1 text-body sm:w-64"
           />
-          <Button type="submit" variant="primary" disabled={scan.starting || !website.trim()} className="ps-3">
+          <Button type="submit" variant="primary" disabled={scan.starting} className="ps-3">
             <GlobeIcon size={15} aria-hidden />
             {t.scanSite}
           </Button>

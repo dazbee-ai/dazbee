@@ -49,6 +49,9 @@ export interface BrandScan {
 /** How often a running scan is asked how it goes. */
 const POLL_MS = 2_000
 
+/** When the profile and the kit are read again after a scan ends, besides at once. */
+const END_RELOADS_MS = [1_500, 5_000]
+
 /** Whether a scan is still to end. */
 const going = (status: BrandScanStatus) => status.state === 'waiting' || status.state === 'running'
 
@@ -91,10 +94,15 @@ export function useBrandScan(
       const before = shown.current
       shown.current = next
       setStatus(next)
-      const ended = going(before) && !going(next)
+      const ended = !going(next) && (going(before) || next.job !== before.job || next.endedAt !== before.endedAt)
       if (ended || (next.job === before.job && doneStages(next) > doneStages(before))) {
-        void loadView()
-        void loadKit(workspaceId, brandId)
+        const reload = () => {
+          void loadView()
+          void loadKit(workspaceId, brandId)
+        }
+        reload()
+        // A scan's last writes can land just as it reads as ended: read again a moment later.
+        if (ended) for (const ms of END_RELOADS_MS) setTimeout(reload, ms)
       }
     },
     [loadView, workspaceId, brandId],

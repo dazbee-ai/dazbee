@@ -1,0 +1,245 @@
+{
+  "function": "brand-profile",
+  "preset": "terra",
+  "callIndex": 1,
+  "job": "recorded-rocketlane",
+  "seller": "openai",
+  "model": "gpt-6.1-terra",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "2335 characters",
+      "prompt": "Brand: Rocketlane (https://www.rocketlane.com)\n\nWebsite:\n{\"brand_name\":\"Rocketlane\",\"colors\":{\"primary\":\"#0F62FE\",\"secondary\":\"#EDF5FF\",\"accent\":\"#4589FF\",\"background\":\"#FFFFFF\",\"textPrimary\":\"#000000\",\"link\":\"#4589FF\"},\"fonts\":[{\"family\":\"Sf Pro Display\",\"role\":\"body\"},{\"family\":\"Geist\",\"role\":\"heading\"},{\"family\":\"Sf Pro Display\",\"role\":\"primary\"}],\"personality\":{\"tone\":\"professional\",\"energy\":\"low\",\"targetAudience\":\"businesses\"},\"title\":\"Rocketlane | Agentic PSA Platform for Professional Services\",\"description\":\"Unlock radical efficiency with Rocketlane’s Agentic PSA. Automate work, optimize resourcing, and accelerate time-to-value with AI-powered efficiency.\",\"language\":\"en-US\",\"page_text\":\"![](https://cdn.prod.website-files.com/636d03d92b707984b62cbcca/6b0d52615eaf283c7102fd09_Group%202147224124.webp)![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6a35199343a40205c999bcb3_webinar-image.png)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6a3d065fe28babf2731c29f1_6a3505789df2ae873b41f3c0_Button%20-%20WEB3.webp)\\n\\nThe 2027 Professional Services Outlook\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6a351d39883c32d5865a2692_v-line.webp)\\n\\nDecember 15, 2026\\n\\n9:00 AM PST \\\\| 5 PM BST \\\\| 10:30 PM IST\\n\\n[Register now!](https://www.rocketlane.com/events/the-2027-professional-services-outlook?utm_source=website&utm_medium=homepage&utm_campaign=webinar)\\n\\n[![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6a3d065fe28babf2731c29f1_6a3505789df2ae873b41f3c0_Button%20-%20WEB3.webp)\\\\\\n\\\\\\nThe 2027 Professional Services Outlook - December 15, 2026, 9:00 AM PST \\\\| 5 PM BST \\\\| 10:30 PM IST\\\\\\n\\\\\\nRegister now!](https://www.rocketlane.com/events/the-2027-professional-services-outlook?utm_source=website&utm_medium=homepage&utm_campaign=webinar)\\n\\n##### Your next customer data migration is on us.\\n\\nWe handle the heavy lifting, from extraction to loading, so your team can focus on getting the customer live.\\n\\nWork email\\\\*\\n\\n- Customer data migration? First one's on us!\\n\\nutm\\\\_source\\n\\nutm\\\\_medium\\n\\nutm\\\\_campaign\\n\\nmsclkid\\n\\nutm\\\\_term\\n\\nutm\\\\_content\\n\\nft\\\\_utm\\\\_campaign\\n\\nft\\\\_utm\\\\_content\\n\\nft\\\\_utm\\\\_medium\\n\\nft\\\\_utm\\\\_source\\n\\nft\\\\_utm\\\\_term\\n\\nlt\\\\_utm\\\\_campaign\\n\\nlt\\\\_utm\\\\_content\\n\\nlt\\\\_utm\\\\_source\\n\\nlt\\\\_utm\\\\_term\\n\\nlt\\\\_utm\\\\_medium\\n\\n1\\n\\n2\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6361f69b4bfbf5f70cbd7bdb_Tag%20Solid.svg)\\n\\n[Launching Rocketlane Automations\\\\\\n\\\\\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/63648644b0e3d51716f0e045_Icon.svg)](https://www.rocketlane.com/project-management-process/automations)\\n\\n[Contact sales](https://www.rocketlane.com/contact-sales) [Support](https://help.rocketlane.com/support/home) [Log in](https://www.rocketlane.com/login)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/68b6bc2d5dc4924ed7cf6927_24.webp)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/680a2b5725af00709b5bfa49_g2.webp)![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/68344d1286f6fdf44cf52889_review-stars.webp)\\n\\n**4.7**/5 (758 reviews)\\n\\n#### Start your free trial\\n\\nWork Email\\n\\nPlease enter your business email\\n\\n\\n[Get started](https://www.rocketlane.com/#)\\n\\n#### Please verify your email\\n\\nYou're almost there! Check your inbox for an activation email.\\n\\n\\nWould you want a demo?\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/637615ebe7b1c6051a72c56c_Book%20a%20Demo.png)\\n\\nShare your onboarding challenges, get a live demo to figure out if Rocketlane is right for you.\\n\\n\\n[Book your spot →](https://rocketlane.com/demo)\\n\\nTrusted by modern service businesses\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6a58af35d43297817acca8b6_nclouds%20-%20black%20(3).avif)![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/68c17363e25fe340d87d4cc9_coursera.webp)![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/68c1736267c8f2496fbd9aae_intercom.webp)![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/68c1736218db98d52c5089a1_glean.webp)\\n\\nBy clicking the Get Started button, you agree to the [Terms & Conditions](https://www.rocketlane.com/legal/terms) and [Privacy Policy](https://www.rocketlane.com/legal/privacy-policy).\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/68c2691e5742fe0d59eee9fb_mail.avif)\\n\\n#### Please verify your email\\n\\nYou’re almost there! Check your inbox for\\n\\nan activation email\\n\\nNeed a hand getting started?\\n\\nOur experts can walk you through best practices for efficient, scalable service delivery with Rocketlane.\\n\\n[Book a demo](https://www.rocketlane.com/demo)![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/68c2ac65c44761feefdab91a_free-trail-stars.avif)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/637615eae7b1c63dd172c518_logo.svg)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/680a2b5725af00709b5bfa49_g2.webp)![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/68344d1286f6fdf44cf52889_review-stars.webp)\\n\\n4.7/5\\n\\n##### Book a 1:1 demo with an expert\\n\\nWork email\\\\*\\n\\n- Customer data migration? First one's on us!\\n\\nutm\\\\_source\\n\\nutm\\\\_medium\\n\\nutm\\\\_campaign\\n\\nmsclkid\\n\\nutm\\\\_term\\n\\nutm\\\\_content\\n\\nft\\\\_utm\\\\_campaign\\n\\nft\\\\_utm\\\\_content\\n\\nft\\\\_utm\\\\_medium\\n\\nft\\\\_utm\\\\_source\\n\\nft\\\\_utm\\\\_term\\n\\nlt\\\\_utm\\\\_campaign\\n\\nlt\\\\_utm\\\\_content\\n\\nlt\\\\_utm\\\\_source\\n\\nlt\\\\_utm\\\\_term\\n\\nlt\\\\_utm\\\\_medium\\n\\nWe won’t spam you. Your info is safe with us.\\n\\n###### Accelerate delivery and maximize margins with agents that run the execution work\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/680a28f671fe1c6d685d0cbe_tick.webp)\\n\\nEmploy agents that execute billable work\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/680a28f671fe1c6d685d0cbe_tick.webp)\\n\\nAutomate back-office ops and reduce revenue leakage\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/680a28f671fe1c6d685d0cbe_tick.webp)\\n\\nCatches delivery risks early and deliver projects on-time\\n\\nTrusted by modern professional services teams\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6847f96b15d2682e25ca79cd_intercom%20-%20black.avif)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6a6b1b79719f107f4469f10c_Gong%20-%20black.webp)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6847f96b977199fb03167a39_ncino%20-%20black.avif)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/69e5cba6260c23d3c87bcd6b_Fivetran%20-%20black.webp)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/69e5ca7be5e2bd74a853149e_Glean%20-%20black.webp)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/681dece38727010ed0b62e39_liveperson.webp)\\n\\n[![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/637615eae7b1c63dd172c518_logo.svg)\\\\\\nWebflow Homepage](https://www.rocketlane.com/)\\n\\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/68f64d9c67b63cd2aae1c261_menu.webp)\\n\\n- Platform\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n\\n  - Capabilities\\n\\n\\n\\n\\n\\n    [Nitro: Rocketlane AI\\\\\\n    \\\\\\n    Agents that execute frontline work, govern delivery processes, and surface risks early.](https://www.rocketlane.com/agentic-psa) [Financial Management\\\\\\n    \\\\\\n    Turn project delivery into billing seamlessly as finance agents keep revenue, margins, and forecasts accurate.](https://www.rocketlane.com/people-finance) [Project Delivery  \\\\\\n    \\\\\\n    Projects agents convert SOWs into project plans automatically, enforce delivery discipline, and keep projects on track.](https://www.rocketlane.com/project-management-process) [Client Portal\\\\\\n    \\\\\\n    Give clients full visibility into project progress, keep teams accountable, and accelerate delivery.](https://\"}\n\nAds running now: none read.\n\nSocial posts: none read.",
+      "pictures": [],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "one_line": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "pains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "positioning": {
+            "type": "string"
+          },
+          "product_lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "physical",
+                    "software",
+                    "service"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "kind"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "offers_seen": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "voice": {
+            "type": "string"
+          },
+          "look": {
+            "type": "string"
+          },
+          "ad_kinds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string"
+                },
+                "when": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "look",
+                "when"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "dos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "donts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "loudness": {
+            "type": "string"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "finish_words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "one_line",
+          "audience",
+          "pains",
+          "positioning",
+          "product_lines",
+          "offers_seen",
+          "voice",
+          "look",
+          "ad_kinds",
+          "dos",
+          "donts",
+          "loudness",
+          "devices",
+          "finish_words"
+        ],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 13977,
+  "usage": {
+    "input-token": 3480,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 936
+  },
+  "requestId": "req_003d0810b25c49edb7c71b00a40b1b1f",
+  "output": {
+    "kind": "text",
+    "text": "{\n  \"one_line\": \"Rocketlane sells an agentic professional services automation platform for service delivery teams; no ads or social posts were provided.\",\n  \"audience\": \"Modern professional services businesses and teams responsible for project delivery, resourcing, finance and customer onboarding.\",\n  \"pains\": [\n    \"Manual execution and back-office work slow down service delivery.\",\n    \"Revenue leakage and inaccurate forecasts put margins at risk.\",\n    \"Delivery risks surface too late, making projects harder to keep on time.\",\n    \"Clients lack visibility into project progress.\",\n    \"Customer data migration takes effort away from getting customers live.\"\n  ],\n  \"positioning\": \"An agentic PSA platform that puts AI agents to work on billable execution, delivery governance and back-office operations, rather than only tracking projects.\",\n  \"product_lines\": [\n    {\n      \"name\": \"Rocketlane\",\n      \"kind\": \"software\"\n    },\n    {\n      \"name\": \"Nitro: Rocketlane AI\",\n      \"kind\": \"software\"\n    },\n    {\n      \"name\": \"Rocketlane Automations\",\n      \"kind\": \"software\"\n    }\n  ],\n  \"offers_seen\": [\n    \"Start your free trial\",\n    \"Customer data migration? First one's on us!\",\n    \"Book a 1:1 demo with an expert\"\n  ],\n  \"voice\": \"Professional, direct and outcome-led, with a helpful conversational edge. It promises to “Accelerate delivery and maximize margins” and offers to “handle the heavy lifting”; “Need a hand getting started?” softens the sales pitch. It avoids slang, jokes and consumer-style hype.\",\n  \"look\": \"A clean software-business presentation built around white, pale blue and vivid blue, with black text. Geist headings and SF Pro Display body copy give it a modern, functional typographic hierarchy. Product and event imagery sit alongside customer logos, review stars and compact forms; sections are structured and moderately spacious, though conversion areas can carry several proof points.\",\n  \"ad_kinds\": [\n    {\n      \"name\": \"Platform benefit\",\n      \"look\": \"A concise outcome-led headline, supporting benefit points and a demo or trial CTA, reinforced by customer logos.\",\n      \"when\": \"To introduce the agentic PSA platform and drive evaluation.\"\n    },\n    {\n      \"name\": \"Free-trial conversion\",\n      \"look\": \"A work-email form paired with a G2 rating, review stars and trusted-customer logos.\",\n      \"when\": \"To turn interested visitors into trial users.\"\n    },\n    {\n      \"name\": \"Migration offer\",\n      \"look\": \"A short free-migration headline and explanatory copy next to a work-email form.\",\n      \"when\": \"To attract teams facing customer data migration and encourage demo enquiries.\"\n    },\n    {\n      \"name\": \"Webinar promotion\",\n      \"look\": \"Event imagery with a title, date, time zones and a registration CTA.\",\n      \"when\": \"To promote a professional services outlook event.\"\n    },\n    {\n      \"name\": \"Feature launch\",\n      \"look\": \"A compact announcement label and linked feature name with an arrow icon.\",\n      \"when\": \"To announce a capability such as Rocketlane Automations.\"\n    }\n  ],\n  \"dos\": [\n    \"Lead with service-delivery outcomes such as faster execution, margin protection and early risk detection.\",\n    \"Use vivid blue accents against white or pale blue, with black copy.\",\n    \"Pair clear CTAs with relevant proof, such as customer logos or the G2 rating.\",\n    \"Keep headings concise and forms business-focused.\"\n  ],\n  \"donts\": [\n    \"Do not make the message sound like consumer productivity software.\",\n    \"Do not replace concrete delivery and finance benefits with vague AI claims.\",\n    \"Do not use loud sale bursts, playful mascots or slang.\",\n    \"Do not crowd the layout with decorative elements.\"\n  ],\n  \"loudness\": \"Low to moderate: the site uses direct promotional CTAs and offers, but keeps the presentation professional. Review stars, a G2 rating and customer logos provide proof rather than a dense collection of sale stickers.\",\n  \"devices\": [\n    \"G2 rating and review stars\",\n    \"Customer logo rows\",\n    \"Tick-mark benefit lists\",\n    \"Linked announcement tags\",\n    \"Arrow CTA icons\",\n    \"Work-email lead forms\"\n  ],\n  \"finish_words\": [\n    \"clean B2B\",\n    \"blue accents\",\n    \"structured layouts\",\n    \"customer proof\",\n    \"restrained promotional\"\n  ]\n}",
+    "json": {
+      "one_line": "Rocketlane sells an agentic professional services automation platform for service delivery teams; no ads or social posts were provided.",
+      "audience": "Modern professional services businesses and teams responsible for project delivery, resourcing, finance and customer onboarding.",
+      "pains": [
+        "Manual execution and back-office work slow down service delivery.",
+        "Revenue leakage and inaccurate forecasts put margins at risk.",
+        "Delivery risks surface too late, making projects harder to keep on time.",
+        "Clients lack visibility into project progress.",
+        "Customer data migration takes effort away from getting customers live."
+      ],
+      "positioning": "An agentic PSA platform that puts AI agents to work on billable execution, delivery governance and back-office operations, rather than only tracking projects.",
+      "product_lines": [
+        {
+          "name": "Rocketlane",
+          "kind": "software"
+        },
+        {
+          "name": "Nitro: Rocketlane AI",
+          "kind": "software"
+        },
+        {
+          "name": "Rocketlane Automations",
+          "kind": "software"
+        }
+      ],
+      "offers_seen": [
+        "Start your free trial",
+        "Customer data migration? First one's on us!",
+        "Book a 1:1 demo with an expert"
+      ],
+      "voice": "Professional, direct and outcome-led, with a helpful conversational edge. It promises to “Accelerate delivery and maximize margins” and offers to “handle the heavy lifting”; “Need a hand getting started?” softens the sales pitch. It avoids slang, jokes and consumer-style hype.",
+      "look": "A clean software-business presentation built around white, pale blue and vivid blue, with black text. Geist headings and SF Pro Display body copy give it a modern, functional typographic hierarchy. Product and event imagery sit alongside customer logos, review stars and compact forms; sections are structured and moderately spacious, though conversion areas can carry several proof points.",
+      "ad_kinds": [
+        {
+          "name": "Platform benefit",
+          "look": "A concise outcome-led headline, supporting benefit points and a demo or trial CTA, reinforced by customer logos.",
+          "when": "To introduce the agentic PSA platform and drive evaluation."
+        },
+        {
+          "name": "Free-trial conversion",
+          "look": "A work-email form paired with a G2 rating, review stars and trusted-customer logos.",
+          "when": "To turn interested visitors into trial users."
+        },
+        {
+          "name": "Migration offer",
+          "look": "A short free-migration headline and explanatory copy next to a work-email form.",
+          "when": "To attract teams facing customer data migration and encourage demo enquiries."
+        },
+        {
+          "name": "Webinar promotion",
+          "look": "Event imagery with a title, date, time zones and a registration CTA.",
+          "when": "To promote a professional services outlook event."
+        },
+        {
+          "name": "Feature launch",
+          "look": "A compact announcement label and linked feature name with an arrow icon.",
+          "when": "To announce a capability such as Rocketlane Automations."
+        }
+      ],
+      "dos": [
+        "Lead with service-delivery outcomes such as faster execution, margin protection and early risk detection.",
+        "Use vivid blue accents against white or pale blue, with black copy.",
+        "Pair clear CTAs with relevant proof, such as customer logos or the G2 rating.",
+        "Keep headings concise and forms business-focused."
+      ],
+      "donts": [
+        "Do not make the message sound like consumer productivity software.",
+        "Do not replace concrete delivery and finance benefits with vague AI claims.",
+        "Do not use loud sale bursts, playful mascots or slang.",
+        "Do not crowd the layout with decorative elements."
+      ],
+      "loudness": "Low to moderate: the site uses direct promotional CTAs and offers, but keeps the presentation professional. Review stars, a G2 rating and customer logos provide proof rather than a dense collection of sale stickers.",
+      "devices": [
+        "G2 rating and review stars",
+        "Customer logo rows",
+        "Tick-mark benefit lists",
+        "Linked announcement tags",
+        "Arrow CTA icons",
+        "Work-email lead forms"
+      ],
+      "finish_words": [
+        "clean B2B",
+        "blue accents",
+        "structured layouts",
+        "customer proof",
+        "restrained promotional"
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T02:03:44.746Z"
+}

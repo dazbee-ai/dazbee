@@ -14,7 +14,8 @@ import type { AiFrameTarget, CallOutput, LayerSplitSize } from '@dazbee/schema'
 import { originalKey } from '@dazbee/storage'
 
 import { createApp } from '../app.ts'
-import { addPerson, addWorkspace, appSettings, db, requestOf, storage } from '../test-api.ts'
+import { sessionOfRequest } from '../sign-in/session.ts'
+import { addPerson, addWorkspace, appSettings, db, requestOf, sessionSecret, storage } from '../test-api.ts'
 import { DATABASE_URL } from '../test-database.ts'
 import { createDesign } from '../workspace/designs.ts'
 
@@ -44,6 +45,18 @@ afterAll(() => boss.stop({ graceful: false }))
 
 /** The API, able to start AI jobs, which it sends to `QUEUE`. */
 export const aiApp = createApp({ ...appSettings, boss, flowQueue: QUEUE })
+
+/** The API as `aiApp`, with website scans on and agents' tokens read as main.ts reads them. */
+export const scanApp = createApp({
+  ...appSettings,
+  sessionOf: sessionOfRequest({ db, secret: sessionSecret, dev: false }),
+  boss,
+  flowQueue: QUEUE,
+  brandScans: true,
+})
+
+/** The pg-boss the tests' flow jobs are sent with, and their queue: what starting a scan runs on, but the database. */
+export const scanSettings = { boss, queue: QUEUE }
 
 /** Asks the AI app as `as` at `path` under the team's brand. */
 export const ask = (team: Team, as: string, method: string, path: string, body?: unknown) =>

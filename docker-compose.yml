@@ -64,6 +64,9 @@ services:
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       # Pixabay's key, which turns agents' stock photo search on; empty leaves it off.
       PIXABAY_API_KEY: ${PIXABAY_API_KEY:-}
+      # Brand scans are on when both scrapers' keys are in the .env next to this file.
+      FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
+      SCRAPECREATORS_API_KEY: ${SCRAPECREATORS_API_KEY:-}
       STORAGE_ENDPOINT: http://storage:9000
       STORAGE_BUCKET: dazbee
       STORAGE_ACCESS_KEY_ID: dazbee
@@ -138,6 +141,8 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       ZENMUX_API_KEY: ${ZENMUX_API_KEY:-}
       PIXAZO_API_KEY: ${PIXAZO_API_KEY:-}
+      FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
+      SCRAPECREATORS_API_KEY: ${SCRAPECREATORS_API_KEY:-}
       MODAL_TOKEN_ID: ${MODAL_TOKEN_ID:-}
       MODAL_TOKEN_SECRET: ${MODAL_TOKEN_SECRET:-}
       STORAGE_ENDPOINT: http://storage:9000

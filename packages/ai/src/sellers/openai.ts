@@ -249,7 +249,8 @@ export async function makeOrEdit(client: OpenAI, request: SellerRequest, params:
 async function callOpenai(client: OpenAI, request: SellerRequest): Promise<SellerAnswer> {
   const { input } = request
   if (input.kind === 'text') return responsesText(client, request, input, { tiers: true, cache: true })
-  if (input.kind === 'layer-split') throw new SellerError('OpenAI makes no layer split', { status: 400 })
+  if (input.kind === 'layer-split' || input.kind === 'scrape')
+    throw new SellerError(`OpenAI makes no ${input.kind} call`, { status: 400 })
   const common = {
     model: request.model,
     prompt: input.prompt,

@@ -67,7 +67,8 @@ export function aspectOf(width: number, height: number): string {
 async function callOpenrouter(client: OpenAI, request: SellerRequest): Promise<SellerAnswer> {
   const { input } = request
   if (input.kind === 'text') return responsesText(client, request, input)
-  if (input.kind === 'layer-split') throw new SellerError('OpenRouter makes no layer split', { status: 400 })
+  if (input.kind === 'layer-split' || input.kind === 'scrape')
+    throw new SellerError(`OpenRouter makes no ${input.kind} call`, { status: 400 })
   const references = await request.references()
   const { data, response } = await client
     .post<ImagesAnswer>('/images', {

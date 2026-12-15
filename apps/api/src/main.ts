@@ -81,6 +81,8 @@ const app = createApp({
   agentLimits,
   stock,
   boss,
+  // Brand scans are on once both scrapers' keys are set; the worker makes the calls with them.
+  brandScans: Boolean(process.env.FIRECRAWL_API_KEY && process.env.SCRAPECREATORS_API_KEY),
 })
 // What deleted accounts left outside the database and couldn't delete then is tried again, beside serving.
 finishSoon(db, { storage, signIn: signIn?.provider ?? null, invites: invites.workos })

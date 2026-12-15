@@ -3,12 +3,14 @@
 import { resolve } from 'node:path'
 
 import type { CostReport } from '../daily-check.ts'
+import { firecrawlSeller } from './firecrawl.ts'
 import { metaSeller } from './meta.ts'
 import { modalCostReport, modalSeller } from './modal.ts'
 import { openaiCostReport, openaiSeller } from './openai.ts'
 import { openrouterCostReport, openrouterSeller } from './openrouter.ts'
 import { pixazoSeller } from './pixazo.ts'
 import { recordingSeller, replaySellers } from './recording.ts'
+import { scrapecreatorsSeller } from './scrapecreators.ts'
 import { type SellerAdapter, useSeller } from './seller.ts'
 import { zenmuxCostReport, zenmuxSeller } from './zenmux.ts'
 
@@ -29,6 +31,12 @@ const SELLERS: { seller: string; keys: string[]; adapter: (values: string[]) => 
     seller: 'modal',
     keys: ['MODAL_TOKEN_ID', 'MODAL_TOKEN_SECRET'],
     adapter: ([id = '', secret = '']) => modalSeller(id, secret),
+  },
+  { seller: 'firecrawl', keys: ['FIRECRAWL_API_KEY'], adapter: ([apiKey = '']) => firecrawlSeller(apiKey) },
+  {
+    seller: 'scrapecreators',
+    keys: ['SCRAPECREATORS_API_KEY'],
+    adapter: ([apiKey = '']) => scrapecreatorsSeller(apiKey),
   },
 ]
 

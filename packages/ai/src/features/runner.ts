@@ -8,6 +8,7 @@ import type { AiFeatureInput, AiFunction, CallInput, CallOutput } from '@dazbee/
 import { callAi, CallFailed, type PictureFiles } from '../call.ts'
 import { presetOf, promptOf } from '../functions/ai-function.ts'
 import type { JobEnd } from '../jobs.ts'
+import type { SafeFetchSettings } from '../outside/safe-fetch.ts'
 import { pictureAssets } from './assets.ts'
 import { FEATURES } from './features.ts'
 import type { FeatureCall, FeatureRun } from './types.ts'
@@ -24,6 +25,8 @@ export interface FlowDeps {
   limit?: <T>(task: () => Promise<T>) => Promise<T>
   /** The sellers to try for every call in place of each model's own: tests only. */
   sellers?: string[]
+  /** How the safe fetch reaches outside sites: the system's DNS and `node:https` unless given. */
+  outside?: SafeFetchSettings
 }
 
 /** One attempt of a feature's job. */
@@ -49,7 +52,7 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
   const gone = Object.entries(attempt.presets).find(([fn, name]) => !presetOf(fn, name))
   if (gone) return { state: 'failed', error: `the AI function ${gone[0]} has no preset ${gone[1]}` }
   const feature = FEATURES[flow.kind]
-  const on: FeatureRun = { db, files, workspace: attempt.workspace }
+  const on: FeatureRun = { db, files, workspace: attempt.workspace, outside: deps.outside ?? {} }
   const input: unknown = flow.input
   const start = feature.load ? await feature.load(on, input) : { loaded: undefined }
   if ('end' in start) return start.end
@@ -59,6 +62,12 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
   let delivered = 0
   let failure: string | null = null
   const failed = (why?: string): JobEnd => ({ state: 'failed', error: why ?? failure ?? 'no call was made' })
+
+  /** Writes what the feature writes once its calls end, unless the attempt was stopped. */
+  async function finish(): Promise<void> {
+    signal.throwIfAborted()
+    await feature.finished?.(on, input, answers)
+  }
 
   /** The preset the job saved for `fn`. */
   const presetFor = (fn: AiFunction) => {
@@ -124,12 +133,15 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
     )
     for (const each of made) {
       if (!each?.call.standsOn) continue
-      if (!each.output) return failed()
-      const why = each.call.unusable?.(each.output)
-      if (why) return failed(why)
+      const why = each.output ? each.call.unusable?.(each.output) : failure
+      if (!each.output || why) {
+        await finish()
+        return failed(why ?? undefined)
+      }
     }
   }
   signal.throwIfAborted()
+  await finish()
   return delivered > 0 ? { state: 'done', output: null } : failed()
 }
 

@@ -1,0 +1,126 @@
+{
+  "success": true,
+  "data": {
+    "markdown": "![](https://cdn.prod.website-files.com/636d03d92b707984b62cbcca/6b0d52615eaf283c7102fd09_Group%202147224124.webp)![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6a35199343a40205c999bcb3_webinar-image.png)\n\n![](https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/6a3d065fe28babf2731c29f1_6a3505789df2ae873b41f3c0_Button%20-%20WEB3.webp)\n\nThe 2027 Professional Services Outlook\n",
+    "links": [
+      "https://www.rocketlane.com/events/the-2027-professional-services-outlook?utm_source=website&utm_medium=homepage&utm_campaign=webinar",
+      "https://www.rocketlane.com/project-management-process/automations",
+      "https://www.rocketlane.com/contact-sales",
+      "https://help.rocketlane.com/support/home",
+      "https://www.rocketlane.com/login"
+    ],
+    "screenshot": "https://storage.googleapis.com/firecrawl-scrape-media/screenshot.png",
+    "metadata": {
+      "title": "Rocketlane | Agentic PSA Platform for Professional Services",
+      "language": "en-US",
+      "url": "https://www.rocketlane.com/",
+      "sourceURL": "https://www.rocketlane.com",
+      "statusCode": 200,
+      "creditsUsed": 1
+    },
+    "branding": {
+      "colorScheme": "light",
+      "fonts": [
+        {
+          "family": "Sf Pro Display",
+          "role": "body"
+        },
+        {
+          "family": "Geist",
+          "role": "heading"
+        }
+      ],
+      "colors": {
+        "primary": "#0F62FE",
+        "secondary": "#EDF5FF",
+        "accent": "#4589FF",
+        "background": "#FFFFFF",
+        "textPrimary": "#000000",
+        "link": "#4589FF"
+      },
+      "typography": {
+        "fontFamilies": {
+          "primary": "Sf Pro Display",
+          "heading": "Geist"
+        },
+        "fontStacks": {
+          "heading": ["Geist", "sans-serif"],
+          "body": ["Sf Pro Display", "Arial", "sans-serif"],
+          "paragraph": ["Geist", "sans-serif"]
+        },
+        "fontSizes": {
+          "h1": "56px",
+          "h2": "48px",
+          "body": "20px"
+        }
+      },
+      "spacing": {
+        "baseUnit": 4,
+        "borderRadius": "16px"
+      },
+      "components": {
+        "input": {
+          "background": "#FFFFFF",
+          "textColor": "#1D1D1F",
+          "borderColor": "#D0D3DA",
+          "borderRadius": "1px",
+          "borderRadiusCorners": {
+            "topLeft": "1px",
+            "topRight": "1px",
+            "bottomRight": "1px",
+            "bottomLeft": "1px"
+          },
+          "shadow": "none"
+        },
+        "buttonPrimary": {
+          "background": "#0F62FE",
+          "textColor": "#FFFFFF",
+          "borderColor": "#0F62FE",
+          "borderRadius": "40px",
+          "borderRadiusCorners": {
+            "topLeft": "40px",
+            "topRight": "40px",
+            "bottomRight": "40px",
+            "bottomLeft": "40px"
+          },
+          "shadow": "none"
+        },
+        "buttonSecondary": {
+          "background": "#FFFFFF",
+          "textColor": "#000000",
+          "borderColor": "#000000",
+          "borderRadius": "40px",
+          "borderRadiusCorners": {
+            "topLeft": "40px",
+            "topRight": "40px",
+            "bottomRight": "40px",
+            "bottomLeft": "40px"
+          },
+          "shadow": "none"
+        }
+      },
+      "images": {
+        "logo": "https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/637615eae7b1c63dd172c518_logo.svg",
+        "favicon": "https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/63ee279b44c1f6c93401b1ca_favicon.png",
+        "ogImage": "https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/64e613d0f901abbf2430f1f8_banner.webp",
+        "logoHref": "/"
+      },
+      "personality": {
+        "tone": "professional",
+        "energy": "low",
+        "targetAudience": "businesses"
+      },
+      "designSystem": {
+        "framework": "custom",
+        "componentLibrary": ""
+      },
+      "confidence": {
+        "buttons": 0.84,
+        "colors": 0.98,
+        "overall": 0.9099999999999999
+      },
+      "brandName": "Rocketlane",
+      "logo": "https://cdn.prod.website-files.com/6360d3edc696260ba2aecbc7/637615eae7b1c63dd172c518_logo.svg"
+    }
+  }
+}

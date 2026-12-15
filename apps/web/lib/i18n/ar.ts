@@ -2639,6 +2639,7 @@ export const ar: Messages = {
       image: 'إنشاء صورة',
       calls: 'فحوص الفواتير والتجارب',
       'deploy-warm-up': 'تهيئة بعد النشر',
+      'brand-scan': 'فحص العلامة التجارية',
     },
     functions: {
       'reference-read': 'قراءة المرجع',
@@ -2651,6 +2652,8 @@ export const ar: Messages = {
       'layer-split': 'فصل الطبقات',
       reading: 'القراءة',
       image: 'صورة',
+      'site-scrape': 'قراءة الموقع',
+      'brand-profile': 'ملف العلامة التجارية',
     },
     units: {
       'input-token': 'رموز الإدخال',
@@ -2668,6 +2671,7 @@ export const ar: Messages = {
       'gpu-second': 'ثواني وحدة معالجة الرسوميات',
       'cpu-core-second': 'ثواني نواة المعالج',
       'memory-gib-second': 'ثواني الذاكرة بالجيبيبايت',
+      'seller-credit': 'أرصدة البائع',
     },
     sellers: {
       openai: 'OpenAI',
@@ -2676,6 +2680,8 @@ export const ar: Messages = {
       zenmux: 'ZenMux',
       pixazo: 'Pixazo',
       modal: 'Modal',
+      firecrawl: 'Firecrawl',
+      scrapecreators: 'ScrapeCreators',
     },
     range: {
       title: 'الأيام',
@@ -2746,7 +2752,7 @@ export const ar: Messages = {
     aiFunctions: {
       title: 'دوال الذكاء الاصطناعي',
       hint: 'الإعدادات المسبقة لكل دالة كما هي في الشيفرة، مع ما قاسته استدعاءات كل إعداد مسبق؛ والاستدعاءات المُجاب عنها من تسجيل لا تُحتسب. تكلفة الاستدعاء ومدته هما ما يُحسب منهما حجز المهمة ومدة انتظارها. «تقدير أولي» يعلّم تكلفة ومدة إعداد مسبق لم يكتمل له أي استدعاء بعد: هما التقدير الذي تعطيه الشيفرة، لا قياس. «استخدم» يوجّه وضعاً إلى إعداد مسبق ابتداءً من المهمة التالية؛ والمهمة المطلوبة من قبل تبقى على إعدادها. فصل الطبقات يُحجز بمبلغه الثابت في الإعدادات.',
-      kinds: { text: 'نموذج نصي', picture: 'نموذج صور', 'layer-split': 'نموذج GPU' },
+      kinds: { text: 'نموذج نصي', picture: 'نموذج صور', 'layer-split': 'نموذج GPU', scrape: 'أداة قراءة المواقع' },
       modes: { fast: 'سريع', precise: 'دقيق', every: 'كل الأوضاع' },
       presetsOf: 'الإعدادات المسبقة لـ{function}',
       preset: 'الإعداد المسبق',

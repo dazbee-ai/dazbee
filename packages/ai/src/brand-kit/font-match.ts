@@ -85,6 +85,11 @@ export function matchFont(
   return closest ? { site, family: closest, match: 'closest' } : null
 }
 
+/** The first family a font stack names that is not a generic family, such as sans-serif; null for none. */
+export function namedFamily(stack: readonly string[]): string | null {
+  return stack.find((family) => !(family.toLowerCase() in GENERIC)) ?? null
+}
+
 /** A family's name as names are compared: lower case, letters and digits only, a site's ending such as "var" off. */
 function nameKey(name: string): string {
   const key = name.toLowerCase().replace(/[^a-z0-9]/g, '')

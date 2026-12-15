@@ -1,7 +1,8 @@
 // The daily check: for each seller and each of the UTC days before, our call log's cost against the seller's
 // own figure, both in the seller's currency before GST or fee. A seller-day that differs by more than 2% and
 // more than ₹1 is red. Modal's figure also covers GPU time outside our calls (cold starts, idle containers),
-// which is kept apart and never red. A seller with no figure for a day yet is waiting.
+// which is kept apart and never red. A seller with no figure for a day yet is waiting. A seller that gives no
+// figure at all, such as the scrapers Firecrawl and ScrapeCreators, has no cost report and is not checked.
 import { and, eq, gte, isNotNull, lt, or, sql } from 'drizzle-orm'
 
 import { aiCalls, aiDailyChecks, type Db } from '@dazbee/db'

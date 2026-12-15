@@ -55,7 +55,7 @@ describe('pictureAssets', () => {
     const { record, listed } = await brandPictures()
     const huge = pngHeader(6000, 4200)
     await expect(record('ads/huge.png', huge, PAST_AD_TAG)).rejects.toThrow(
-      new PictureRefused('A picture from a link is at most 25 megapixels; ask for a smaller one'),
+      new PictureRefused('A picture is at most 25 megapixels here; ask for a smaller one'),
     )
     const refusals = [
       ['a strip wider than a picture may be', pngHeader(20_000, 1_000)],

@@ -43,7 +43,7 @@ const callLimit = Number(process.env.WORKER_AI_CALLS ?? 8)
 if (!Number.isInteger(callLimit) || callLimit < 1) throw new Error('WORKER_AI_CALLS is a whole number from 1')
 
 // Each seller whose keys are set: OPENAI_API_KEY, MUSE_API_KEY, OPENROUTER_API_KEY, ZENMUX_API_KEY,
-// PIXAZO_API_KEY, and MODAL_TOKEN_ID with MODAL_TOKEN_SECRET.
+// PIXAZO_API_KEY, FIRECRAWL_API_KEY, SCRAPECREATORS_API_KEY, and MODAL_TOKEN_ID with MODAL_TOKEN_SECRET.
 const sellers = useSellersOf()
 const recording = aiRecordingOf()
 if (recording?.mode === 'record') {

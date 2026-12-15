@@ -37,6 +37,7 @@ import { PLANNER_PROMPT } from '../prompts/ads/layer-planner.ts'
 import { READING_PROMPT } from '../prompts/ads/reading.ts'
 import { REFERENCE_READER } from '../prompts/ads/reference.ts'
 import { REFINE_EDITOR } from '../prompts/ads/refine-editor.ts'
+import { BRAND_PROFILE_PROMPT } from '../prompts/brand/brand-profile.ts'
 import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest, useSeller } from '../sellers/seller.ts'
 import { addPrices, db, memoryFiles, pngOf, RUPEE } from '../test-ai.ts'
 import { DATABASE_URL } from '../test-database.ts'
@@ -105,10 +106,12 @@ export const LAYER_PLAN: LayerPlanAnswer = {
 }
 
 /** A price for every unit the flow seller reports, US$1 a million each. */
-const PRICES = (['input-token', 'output-token', 'picture', 'gpu-second'] satisfies UsageUnit[]).map((unit) => ({
-  unit,
-  pricePerMillion: 1_000_000n,
-}))
+const PRICES = (['input-token', 'output-token', 'picture', 'gpu-second', 'seller-credit'] satisfies UsageUnit[]).map(
+  (unit) => ({
+    unit,
+    pricePerMillion: 1_000_000n,
+  }),
+)
 
 const boss = new PgBoss({ connectionString: DATABASE_URL, max: 2, supervise: false, schedule: false })
 await boss.start()
@@ -328,8 +331,27 @@ export async function assetRow(id: string) {
 function plainAnswer(input: CallInput, picture: { bytes: Uint8Array; type: string; width: number; height: number }) {
   if (input.kind === 'picture') return { kind: 'pictures' as const, pictures: [picture] }
   if (input.kind === 'layer-split') return { kind: 'layers' as const, layers: [picture, picture], gpuSeconds: 17.5 }
+  if (input.kind === 'scrape') return { kind: 'text' as const, text: '', json: { markdown: `# ${input.target}` } }
   const json = textAnswer(input.instructions)
   return { kind: 'text' as const, text: JSON.stringify(json), json }
+}
+
+/** A brand profile's answer, for the brand profile's calls. */
+const PROFILE = {
+  one_line: 'Coffee roasted by the harbour.',
+  audience: 'Commuters.',
+  pains: [],
+  positioning: 'Fresh and local.',
+  product_lines: [{ name: 'Beans', kind: 'physical' }],
+  offers_seen: [],
+  voice: 'Warm and short.',
+  look: 'Blue and white.',
+  ad_kinds: [],
+  dos: [],
+  donts: [],
+  loudness: 'Quiet.',
+  devices: [],
+  finish_words: [],
 }
 
 /** The JSON a text call of `instructions` answers with. */
@@ -339,6 +361,7 @@ function textAnswer(instructions: string): unknown {
     return { instruction: 'Make the price bigger.', summary: 'Bigger price', pinned_only: false }
   if (instructions.startsWith(PLANNER_PROMPT)) return LAYER_PLAN
   if (instructions === READING_PROMPT) return { blocks: [] }
+  if (instructions === BRAND_PROFILE_PROMPT) return PROFILE
   return PLAN
 }
 
@@ -346,5 +369,6 @@ function textAnswer(instructions: string): unknown {
 function usageOf(input: CallInput): Partial<Record<UsageUnit, number>> {
   if (input.kind === 'picture') return { picture: 1 }
   if (input.kind === 'layer-split') return { 'gpu-second': 17.5 }
+  if (input.kind === 'scrape') return { 'seller-credit': 1 }
   return { 'input-token': 1000, 'output-token': 500 }
 }

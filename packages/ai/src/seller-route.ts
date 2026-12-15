@@ -39,13 +39,14 @@ const TEXT_UNITS: readonly UsageUnit[] = [
 
 /**
  * The kinds of call a model priced in `units` can take: one priced in pictures or image output tokens makes
- * pictures, from reference pictures or none; one priced in GPU seconds is the layer split; one priced only in text tokens is
- * text. A model priced in none of those, or in no unit, takes none.
+ * pictures, from reference pictures or none; one priced in GPU seconds is the layer split; one priced in a seller's credits
+ * scrapes; one priced only in text tokens is text. A model priced in none of those, or in no unit, takes none.
  */
 export function modelKinds(units: Iterable<UsageUnit>): CallKind[] {
   const priced = new Set(units)
   if (PICTURE_UNITS.some((unit) => priced.has(unit))) return ['picture']
   if (priced.has('gpu-second')) return ['layer-split']
+  if (priced.has('seller-credit')) return ['scrape']
   if (priced.size > 0 && [...priced].every((unit) => TEXT_UNITS.includes(unit))) return ['text']
   return []
 }

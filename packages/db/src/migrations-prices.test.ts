@@ -32,8 +32,8 @@ describe('the seeded AI price list and settings', () => {
       { currency: 'INR', rate: 1_000_000 },
       { currency: 'USD', rate: 96_310_000 },
     ])
-    expect(read.sellerCount).toBe(18)
-    expect(read.priceCount).toBe(59)
+    expect(read.sellerCount).toBe(20)
+    expect(read.priceCount).toBe(61)
     expect(read.terraSellers).toEqual([
       { seller: 'openai', position: 1 },
       { seller: 'zenmux', position: 2 },

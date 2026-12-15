@@ -5,6 +5,7 @@ import type { AiFunction, AiMode, CallInput, CallOutput, LayerSplitSize } from '
 
 import type { PictureFiles } from '../call.ts'
 import type { JobEnd } from '../jobs.ts'
+import type { SafeFetchSettings } from '../outside/safe-fetch.ts'
 
 /**
  * What decides which calls a job makes, known from its input and, before it is asked for, from what the screen
@@ -17,11 +18,15 @@ export interface Shape {
   layerSize?: LayerSplitSize
 }
 
-/** What a feature's own pieces run on: the database, the workspace's originals and the workspace. */
+/**
+ * What a feature's own pieces run on: the database, the workspace's originals, the workspace, and how the safe fetch
+ * reaches outside sites.
+ */
 export interface FeatureRun {
   db: Db
   files: PictureFiles
   workspace: string
+  outside: SafeFetchSettings
 }
 
 /** What a call is built from. */
@@ -67,4 +72,9 @@ export interface AiFeatureDef<Input, Loaded = undefined> {
   name(on: FeatureRun, input: Input, loaded: Loaded): Promise<string> | string
   /** What it writes once a call's output is kept. */
   kept?(on: FeatureRun, input: Input, index: number, output: CallOutput): Promise<void>
+  /**
+   * What it writes once its calls end, from every output kept: when the job is done, and when it fails on a call it
+   * stands on; never when the attempt is stopped.
+   */
+  finished?(on: FeatureRun, input: Input, answers: ReadonlyMap<number, CallOutput>): Promise<void>
 }

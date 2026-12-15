@@ -86,6 +86,7 @@ export function createApp({
   websitesPerHour = WEBSITES_PER_HOUR,
   boss = null,
   flowQueue = FLOW_QUEUE,
+  brandScans = false,
 }: {
   db: Db
   storage: Storage
@@ -116,8 +117,11 @@ export function createApp({
   boss?: PgBoss | null
   /** The pg-boss queue flow jobs are sent to, `FLOW_QUEUE` unless given. */
   flowQueue?: string
+  /** Whether brand scans are on, as they are once both scrapers' keys are set; off unless given. */
+  brandScans?: boolean
 }) {
   const app = new Hono<Env>()
+  const scans = { boss, queue: flowQueue, on: brandScans }
 
   app.use('*', agentGate(sessionOf))
   app.get('/health', (c) => c.json({ ok: true, build }))
@@ -135,13 +139,13 @@ export function createApp({
 
   const signedIn = requireSession(sessionOf, sessionRefusal(db, admins))
   const records = new Hono<Env>()
-    .route('/', brandRoutes({ db, storage, syncSecret }))
+    .route('/', brandRoutes({ db, storage, syncSecret, scans }))
     .route('/', projectRoutes({ db }))
     .route('/', boardRoutes({ db, storage, syncSecret, outsideFetch, linksPerHour: fromUrlPerHour }))
     .route('/', versionRoutes({ db, storage }))
     .route('/', assetRoutes({ db, storage, outsideFetch, fromUrlPerHour }))
     .route('/', templateRoutes({ db, storage }))
-    .route('/', brandKitRoutes({ db, storage, outsideFetch, websitesPerHour }))
+    .route('/', brandKitRoutes({ db, storage, outsideFetch, websitesPerHour, scans }))
     .route('/', feedRoutes({ db, storage, outsideFetch }))
     .route('/', fontRoutes({ db, storage }))
     .route('/', stockRoutes({ db, storage, outsideFetch, stock, perHour: fromUrlPerHour }))

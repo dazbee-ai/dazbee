@@ -41,6 +41,7 @@ export function KitEditor({
   change,
   binding,
   wide = false,
+  unmatchedFonts = [],
 }: {
   workspaceId: string
   brandId: string
@@ -49,10 +50,12 @@ export function KitEditor({
   binding?: KitBinding
   /** Laid out across the brand home's panel instead of down the editor's flyout. */
   wide?: boolean
+  /** The fonts the brand's site uses that Dazbee doesn't have, offered for upload on the Brand kit page. */
+  unmatchedFonts?: readonly string[]
 }) {
   const t = useMessages().editor.brandKit
   const [assets, setAssets] = useState<AssetSummary[]>([])
-  const { catalog } = useFontCatalog(workspaceId, brandId)
+  const { catalog, refresh } = useFontCatalog(workspaceId, brandId)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -89,7 +92,7 @@ export function KitEditor({
       binding={binding}
       section={section}
       families={families}
-      wide={wide ? { workspaceId, brandId, catalog } : undefined}
+      wide={wide ? { workspaceId, brandId, catalog, unmatched: unmatchedFonts, refreshCatalog: refresh } : undefined}
     />
   )
 

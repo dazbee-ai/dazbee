@@ -1,13 +1,20 @@
 // The brand kit laid out as the Brand kit page's form is, for a member who may only view it: each
 // colour's swatch, name and value and each font's name and family, the brand roles first, then the
 // logo and the tone of voice, and each text style's name and settings, with nothing that changes
-// them. A part the kit has nothing in is left out, but for the logo's.
-import { type BrandKit, type BrandTextStyle, brandTextStyleFamily, inBrandRoleOrder } from '@dazbee/schema'
+// them, then the brand profile the scan wrote. A part the kit has nothing in is left out, but for the logo's.
+import {
+  type BrandKit,
+  type BrandProfile,
+  type BrandTextStyle,
+  brandTextStyleFamily,
+  inBrandRoleOrder,
+} from '@dazbee/schema'
 
 import { brandPath } from '@/lib/brand-routes.ts'
 import { hexOf, hexText } from '@/lib/colour.ts'
 import type { Messages } from '@/lib/i18n/index.ts'
 
+import { BrandProfileCard } from './brand-profile.tsx'
 import { weightName } from './font-catalog.ts'
 import { kitEntryName } from './kit-names.ts'
 import { letterSpacingUnit } from './text-style-fields.ts'
@@ -29,6 +36,29 @@ function textStyleDetails(t: Messages, kit: BrandKit, style: BrandTextStyle) {
 }
 
 export function KitView({
+  t,
+  workspaceId,
+  brandId,
+  kit,
+  profile,
+}: {
+  t: Messages
+  workspaceId: string
+  brandId: string
+  kit: BrandKit
+  /** The brand profile the scan wrote, or null before one. */
+  profile: BrandProfile | null
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <KitParts t={t} workspaceId={workspaceId} brandId={brandId} kit={kit} />
+      <BrandProfileCard profile={profile} />
+    </div>
+  )
+}
+
+/** The kit's colours, fonts, logo, voice and text styles. */
+function KitParts({
   t,
   workspaceId,
   brandId,

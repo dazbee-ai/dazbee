@@ -46,7 +46,9 @@ export function ScanStatus({ scan }: { scan: BrandScan }) {
   const { status, view, refused, starting } = scan
   if (status.state === 'off') return null
   const host = view.website ? siteName(view.website) : null
-  const nextAt = refused?.nextAt ?? status.nextAt
+  const waitUntil = refused?.nextAt ?? status.nextAt
+  // A wait that has passed, on a page left open, holds nothing back.
+  const nextAt = waitUntil && Date.parse(waitUntil) > Date.now() ? waitUntil : null
   const waitWords = nextAt ? nextWords(locale, nextAt) : null
   const waitLabel = nextAt ? (waitWords ? format(t.refreshAt, { when: waitWords }) : t.refreshTomorrow) : null
   const running = status.state === 'waiting' || status.state === 'running'
@@ -88,14 +90,16 @@ export function ScanStatus({ scan }: { scan: BrandScan }) {
           <GlobeIcon size={18} aria-hidden />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <a
-            href={view.website ?? undefined}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="truncate text-body font-medium text-text hover:underline"
-          >
-            {host}
-          </a>
+          {view.website && (
+            <a
+              href={view.website}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="truncate text-body font-medium text-text hover:underline"
+            >
+              {host}
+            </a>
+          )}
           <span className="text-small text-muted" aria-live="polite">
             {line}
           </span>

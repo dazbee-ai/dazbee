@@ -33,8 +33,8 @@ export default async function BrandKitPage({ params }: { params: Promise<{ works
   const changes = canChange(role)
   const [kit, status, view] = await Promise.all([
     getBrandKit(workspaceId, brand.id),
-    getBrandScan(workspaceId, brand.id).catch(() => NO_SCAN.status),
-    getBrandProfile(workspaceId, brand.id).catch(() => NO_SCAN.view),
+    getBrandScan(workspaceId, brand.id, { signIn: false }).catch(() => NO_SCAN.status),
+    getBrandProfile(workspaceId, brand.id, { signIn: false }).catch(() => NO_SCAN.view),
   ])
 
   return (

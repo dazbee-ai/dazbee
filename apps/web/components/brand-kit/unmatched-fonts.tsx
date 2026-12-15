@@ -14,6 +14,8 @@ import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
+import { shownKit } from './use-brand-kit.ts'
+
 /** The site's fonts the catalog lacks, by name, matched without regard to case. */
 export function fontsToUpload(unmatched: readonly string[], catalog: readonly FontFamily[]): string[] {
   const have = new Set(catalog.map((f) => f.family.toLowerCase()))
@@ -52,8 +54,10 @@ export function UnmatchedFonts({
         await readJson(await fetch(brandPath(workspaceId, brandId, 'fonts'), { method: 'POST', body: form })),
       )
       await onUploaded()
-      const empty = brandRolesOf(kit, 'font').find((r) => !r.entry)
-      if (empty) change(withBrandRole(kit, 'font', empty.role, face.family))
+      // The kit as it shows now, with any change made while the font uploaded.
+      const now = shownKit(brandId) ?? kit
+      const empty = brandRolesOf(now, 'font').find((r) => !r.entry)
+      if (empty) change(withBrandRole(now, 'font', empty.role, face.family))
     } catch (e) {
       setError(format(t.uploadFailed, { reason: e instanceof Error ? e.message : String(e) }))
     } finally {

@@ -6,7 +6,15 @@
 // runs, the fields' places shimmer; a Reviewer sees the fields with nothing to change.
 import { type ReactNode, useState } from 'react'
 
-import { type BrandProfile, PRODUCT_KINDS, type ProductKind, type ProfileFieldName, profileValue } from '@dazbee/schema'
+import {
+  type BrandProfile,
+  PRODUCT_KINDS,
+  type ProductKind,
+  PROFILE_LIST_LIMITS,
+  PROFILE_TEXT_LIMITS,
+  type ProfileFieldName,
+  profileValue,
+} from '@dazbee/schema'
 
 import { Field } from '@/components/ui/field.tsx'
 import { ArrowArcLeftIcon, PlusIcon, XIcon } from '@/components/ui/icons.tsx'
@@ -68,12 +76,7 @@ export function BrandProfileCard({
   const t = useMessages().library.kitPage.profile
   if (!profile) return scanning ? <ProfileShimmer title={t.title} /> : null
   return (
-    <section
-      key={profile.scannedAt}
-      aria-labelledby="kit-profile"
-      data-testid="brand-profile"
-      className={cn(KIT_CARD, 'rise gap-5')}
-    >
+    <section aria-labelledby="kit-profile" data-testid="brand-profile" className={cn(KIT_CARD, 'rise gap-5')}>
       <h3 id="kit-profile" className="text-ctl-lg font-semibold text-text">
         {t.title}
       </h3>
@@ -164,6 +167,14 @@ function TextField({
   const t = useMessages().library.kitPage.profile
   const value = profileValue(profile, field)
   const [error, setError] = useState<string | null>(null)
+  // What the field shows: the stored value, until the person types; a new stored value shows unless they are typing.
+  const [draft, setDraft] = useState(value)
+  const [typing, setTyping] = useState(false)
+  const [shown, setShown] = useState(value)
+  if (value !== shown && !typing) {
+    setShown(value)
+    setDraft(value)
+  }
   const id = `profile-${field}`
   return (
     <div className="flex min-w-0 flex-col gap-1">
@@ -173,11 +184,14 @@ function TextField({
       {edit ? (
         <textarea
           id={id}
-          key={value}
           name={field}
-          defaultValue={value}
+          value={draft}
+          maxLength={PROFILE_TEXT_LIMITS[field]}
           rows={lead ? 1 : 3}
+          onFocus={() => setTyping(true)}
+          onChange={(e) => setDraft(e.target.value)}
           onBlur={(e) => {
+            setTyping(false)
             const next = e.target.value.trim()
             if (next === value) return
             void edit(field, next).then((reason) => setError(reason && format(t.saveFailed, { reason })))
@@ -222,6 +236,7 @@ function ListField({
     else if (field === 'adKinds') save([...profileValue(profile, field), { name: text, look: '', when: '' }])
     else save([...(value as string[]), text])
   }
+  const full = items.length >= PROFILE_LIST_LIMITS[field]
   if (!edit && items.length === 0) return null
   return (
     <div className="grid gap-x-4 gap-y-2 py-3 md:grid-cols-[11rem_1fr]">
@@ -240,6 +255,7 @@ function ListField({
           />
         ))}
         {edit &&
+          !full &&
           (adding ? (
             <AddItem
               field={field}
@@ -334,7 +350,9 @@ function AddItem({
         autoFocus
         name={`add-${field}`}
         aria-label={`${t.add}: ${t.fields[field]}`}
-        maxLength={field === 'productLines' || field === 'adKinds' ? 120 : 300}
+        maxLength={
+          field === 'productLines' || field === 'adKinds' ? PROFILE_TEXT_LIMITS.name : PROFILE_TEXT_LIMITS.item
+        }
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => e.key === 'Escape' && onCancel()}

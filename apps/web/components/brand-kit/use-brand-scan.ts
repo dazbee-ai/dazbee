@@ -162,7 +162,12 @@ export function useBrandScan(
         setView((v) => withField(v, saved, field))
         return null
       } catch (e) {
-        setView((v) => withField(v, before, field))
+        // Put back only while the field still shows this edit, so a later edit of it stays.
+        setView((v) =>
+          v.profile && next && JSON.stringify(v.profile[field]) !== JSON.stringify(next[field])
+            ? v
+            : withField(v, before, field),
+        )
         return e instanceof Error ? e.message : String(e)
       }
     },

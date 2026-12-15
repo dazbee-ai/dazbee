@@ -2,14 +2,15 @@
 // `brand:<token>`, its logo and its tone of voice. A brand that never saved one has the empty kit.
 import { and, eq } from 'drizzle-orm'
 
-import { brandKits, type Db } from '@dazbee/db'
+import { assets, brandKits, type Db } from '@dazbee/db'
 import { BrandKit, EMPTY_BRAND_KIT, type SaveBrandKit, type StoredBrandKit } from '@dazbee/schema'
-
-import { findAsset } from '../assets/assets.ts'
 
 export class InvalidKit extends Error {}
 /** A save made from a kit saved since; thrown inside the save so it writes nothing, not even a new row. */
 class KitChanged extends Error {}
+
+/** How many times a save is tried again when the kit was saved by someone else meanwhile. */
+const SAVE_ATTEMPTS = 3
 
 export async function getBrandKit(db: Db, workspaceId: string, brandId: string): Promise<StoredBrandKit> {
   const [row] = await db
@@ -31,7 +32,7 @@ export async function saveBrandKit(
   brandId: string,
   kit: SaveBrandKit,
 ): Promise<StoredBrandKit | 'changed'> {
-  if (kit.logoAssetId && !(await findAsset(db, workspaceId, brandId, { id: kit.logoAssetId })))
+  if (kit.logoAssetId && !(await isBrandAsset(db, workspaceId, brandId, kit.logoAssetId)))
     throw new InvalidKit('The logo is not an asset of this brand')
   const { textStyles, basedOn, ...rest } = kit
   const mine = and(eq(brandKits.brandId, brandId), eq(brandKits.workspaceId, workspaceId))
@@ -71,6 +72,37 @@ export async function saveBrandKit(
     if (e instanceof KitChanged) return 'changed'
     throw e
   }
+}
+
+/**
+ * Saves the kit `fill` makes of the brand's kit, starting from `kit` as it was read. When someone else saved the kit
+ * meanwhile, it reads the kit again and fills that, up to `SAVE_ATTEMPTS` times, then throws `InvalidKit`. A fill
+ * whose `kit` is null changes nothing and saves nothing. It gives the kit as saved and the last fill.
+ */
+export async function fillBrandKit<Fill extends { kit: SaveBrandKit | null }>(
+  db: Db,
+  workspaceId: string,
+  brandId: string,
+  kit: StoredBrandKit,
+  fill: (kit: StoredBrandKit) => Fill,
+): Promise<{ kit: StoredBrandKit; fill: Fill }> {
+  for (let attempt = 1; ; attempt++) {
+    const filled = fill(kit)
+    const saved = filled.kit === null ? kit : await saveBrandKit(db, workspaceId, brandId, filled.kit)
+    if (saved !== 'changed') return { kit: saved, fill: filled }
+    if (attempt === SAVE_ATTEMPTS)
+      throw new InvalidKit('The brand kit kept changing while Dazbee read the site; ask again')
+    kit = await getBrandKit(db, workspaceId, brandId)
+  }
+}
+
+/** Whether `assetId` is an asset of the brand, deleted or not. */
+async function isBrandAsset(db: Db, workspaceId: string, brandId: string, assetId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: assets.id })
+    .from(assets)
+    .where(and(eq(assets.id, assetId), eq(assets.workspaceId, workspaceId), eq(assets.brandId, brandId)))
+  return Boolean(row)
 }
 
 function storedKit(row: typeof brandKits.$inferSelect): StoredBrandKit {

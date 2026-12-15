@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test-sellers": "./src/sellers/test-sellers.ts"
+    "./test-sellers": "./src/sellers/test-sellers.ts",
+    "./test-sites": "./src/outside/test-sites.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -13,8 +14,10 @@
   },
   "dependencies": {
     "@dazbee/db": "workspace:*",
+    "@dazbee/fonts": "workspace:*",
     "@dazbee/renderer": "workspace:*",
     "@dazbee/schema": "workspace:*",
+    "@dazbee/svg": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "modal": "0.11.2",
     "openai": "7.63.0",

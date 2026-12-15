@@ -2,6 +2,7 @@
 // sync tokens, promoting Takes to Designs via Make editable, and capturing Design snapshots.
 import { Hono } from 'hono'
 
+import { type SafeFetchSettings } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import {
   BoardMakeEditable,
@@ -17,7 +18,6 @@ import type { Storage } from '@dazbee/storage'
 import { signBoardSyncToken } from '@dazbee/sync-token'
 
 import { requestLimit } from '../admin/waiting-list.ts'
-import { type SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { body, type Env, error, requireWriter } from '../http.ts'
 import { userName } from '../sign-in/session.ts'
 import { boardSchemaVersion, createBoard, deleteBoard, findBoard, listBoards, updateBoard } from './boards.ts'

@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto'
 
 import { and, eq, gt, isNull, lt } from 'drizzle-orm'
 
+import { MAX_OUTSIDE_PIXELS, pictureTypeOf } from '@dazbee/ai'
 import { agentAccesses, type Db, uploadLinks } from '@dazbee/db'
 import {
   type AssetSummary,
@@ -25,7 +26,7 @@ import type { Admins } from '../admin/admins.ts'
 import { isRemovedUser } from '../admin/dazbee-invites.ts'
 import { hashOf } from '../agents/agent-accesses.ts'
 import { findAccess } from '../workspace/workspace.ts'
-import { addingFromOutside, AddingFromUrlBusy, MAX_OUTSIDE_PIXELS, pictureTypeOf, recordPicture } from './from-url.ts'
+import { addingFromOutside, AddingFromUrlBusy, recordPicture } from './from-url.ts'
 import { SvgBusy } from './svg-assets.ts'
 
 /** Who asks for an upload link, and for which brand: a member, through their agent access when `accessId` is set. */

@@ -1,11 +1,11 @@
 // HTTP routes for brand-scoped Feeds and CSV import under /workspaces/:workspaceId/brands/:brandId/feeds.
 import { Hono } from 'hono'
 
+import type { SafeFetchSettings } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import { CreateFeed, ImportFeedCsv, UpdateFeed } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 
-import type { SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { body, type Env, error, requireWriter } from '../http.ts'
 import { createFeed, deleteFeed, getFeed, importFeedCsv, listFeeds, updateFeed } from './feeds.ts'
 

@@ -2,6 +2,7 @@
 // storage from Docker Compose and stand-in sites for the outside.
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
+import { PUBLIC_ADDRESS, testSites } from '@dazbee/ai/test-sites'
 import { loadCanvasKit } from '@dazbee/renderer/node'
 import { AssetLink, AssetSummary } from '@dazbee/schema'
 import { NESTED_BLURS } from '@dazbee/svg/test-hostile-files'
@@ -9,7 +10,6 @@ import { NESTED_BLURS } from '@dazbee/svg/test-hostile-files'
 import { issueTokens, makeAccess } from '../agents/agent-accesses.ts'
 import { createApp } from '../app.ts'
 import { inDrawingTurn } from '../drawing/drawing-turn.ts'
-import { PUBLIC_ADDRESS, testSites } from '../fetch/test-sites.ts'
 import { sessionOfRequest } from '../sign-in/session.ts'
 import { authorization, brand, db, personA, run, sessionSecret, storage, syncSecret, workspace } from '../test-api.ts'
 import { bigPictureSvg, png, sha256, slowPathsSvg } from '../test-files.ts'

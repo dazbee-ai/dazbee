@@ -3,6 +3,7 @@
 // copies, which anyone may read at their permanent addresses.
 import { type Context, Hono } from 'hono'
 
+import { listFonts } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import {
   GOOGLE_FONT_LIST_PATH,
@@ -31,7 +32,6 @@ import {
   googleFaceFile,
   googleFontList,
   lastGoogleFontList,
-  listFonts,
   recordFont,
   startFontUpload,
 } from './fonts.ts'

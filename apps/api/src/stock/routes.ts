@@ -3,12 +3,12 @@
 // photos into a brand's asset library. Without a stock library both answer that stock search is off.
 import { Hono } from 'hono'
 
+import type { SafeFetchSettings } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import { AddStockPhoto, StockSearch } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 
 import { requestLimit } from '../admin/waiting-list.ts'
-import type { SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { body, type Env, error, issuesOf, requireWriter } from '../http.ts'
 import { addStockPhoto } from './add-stock.ts'
 import { STOCK_OFF, type StockLibrary } from './pixabay.ts'

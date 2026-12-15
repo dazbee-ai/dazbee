@@ -28,8 +28,14 @@ export const AI_TAG = 'ai'
 /** The tag of a picture the AI flow uses on the way, such as a layer piece or marks, which the images never show. */
 export const AI_PART_TAG = 'ai-part'
 
-/** The tags of the pictures the AI flow makes. */
-export type AiAssetTag = typeof AI_TAG | typeof AI_PART_TAG
+/** The tag of an ad the brand runs or ran, which the brand scan brings into the brand's library. */
+export const PAST_AD_TAG = 'past-ad'
+
+/** The tag of a product's photo, which the brand scan brings in from the brand's shop. */
+export const PRODUCT_TAG = 'product'
+
+/** The tags of the pictures the AI makes, and of the ones it brings in from outside. */
+export type AiAssetTag = typeof AI_TAG | typeof AI_PART_TAG | typeof PAST_AD_TAG | typeof PRODUCT_TAG
 
 /** The most characters of a brief's title. */
 export const BRIEF_TITLE_LENGTH = 120

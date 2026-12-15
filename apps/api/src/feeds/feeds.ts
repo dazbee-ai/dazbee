@@ -2,6 +2,7 @@
 // image ingestion into workspace SHA-256 deduplicated R2 asset storage (ADR-0010).
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 
+import type { SafeFetchSettings } from '@dazbee/ai'
 import { assets, type Db, feedRows, feeds, newId, users } from '@dazbee/db'
 import {
   type CreateFeed,
@@ -22,7 +23,6 @@ import {
 import type { Storage } from '@dazbee/storage'
 
 import { addAssetFromUrl } from '../assets/from-url.ts'
-import type { SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { inferColumnType, InvalidFeed, normalizeHexColor, parseBooleanCell, parseCsv, slugVariableId } from './csv.ts'
 
 /** Thrown when a feed payload or CSV violates validation or import limits. */

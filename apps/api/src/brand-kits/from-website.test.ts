@@ -2,10 +2,10 @@
 // storage from Docker Compose, stored sample pages served by stand-in sites, and catalog families the tests add.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { PUBLIC_ADDRESS, testSites } from '@dazbee/ai/test-sites'
 import { AssetLink, BrandFromWebsiteAnswer } from '@dazbee/schema'
 
 import { createApp } from '../app.ts'
-import { PUBLIC_ADDRESS, testSites } from '../fetch/test-sites.ts'
 import { sessionOfRequest } from '../sign-in/session.ts'
 import {
   addPerson,

@@ -4,6 +4,7 @@
 // deleting unused assets, and upload links which take a file with no session.
 import { Hono } from 'hono'
 
+import type { SafeFetchSettings } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import {
   AddAssetFromUrl,
@@ -23,7 +24,6 @@ import { originalKey, type Storage } from '@dazbee/storage'
 
 import type { Admins } from '../admin/admins.ts'
 import { requestLimit } from '../admin/waiting-list.ts'
-import type { SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { body, type Env, error, requireWriter } from '../http.ts'
 import { bundledKey, signedLink } from '../storage-keys.ts'
 import {

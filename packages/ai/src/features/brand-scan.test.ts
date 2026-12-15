@@ -56,6 +56,7 @@ describe('the brand scan', () => {
     expect(BrandProfile.safeParse(profile).success).toBe(true)
     expect(profile?.productLines.scanned.map((line) => line.name)).toContain('Cold Brew')
     expect(profile?.voice.scanned).toBe(kit.voice)
+    expect(profile?.style?.answer.colour_sets[0]?.backdrop).toBe('#1774FF')
     expect(unmatchedFonts).toEqual([])
 
     const calls = await db
@@ -77,6 +78,7 @@ describe('the brand scan', () => {
         'ad-read',
         'shop',
         'post-pick',
+        'brand-style',
       ].map((fn) => [fn, 'done', 0n]),
     )
     // A Shopify shop's product list is read for nothing.

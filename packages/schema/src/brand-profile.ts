@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { AiJobRefusal } from './ai.ts'
 import { MAX_URL_LENGTH } from './api.ts'
+import { BrandStyle } from './brand-style.ts'
 
 /** What a brand sells, by kind: things you hold, software, or a service. */
 export const PRODUCT_KINDS = ['physical', 'software', 'service'] as const
@@ -117,6 +118,8 @@ export const BrandProfile = z.object({
   loudness: ProfileField(PROFILE_VALUES.loudness),
   devices: ProfileField(PROFILE_VALUES.devices),
   finishWords: ProfileField(PROFILE_VALUES.finishWords),
+  /** How the brand's own ads look, read from their pictures; none until a scan or a rebuild reads one. */
+  style: BrandStyle.optional(),
   scannedAt: z.iso.datetime(),
 })
 export type BrandProfile = z.infer<typeof BrandProfile>
@@ -164,6 +167,7 @@ export const BRAND_SCAN_CALL = {
   shop: 13,
   postPicks: 14,
   morePostReads: 20,
+  style: 30,
 } as const
 
 /** The places of the post pick calls, up to 48 posts a call: the first 288 posts a scan picks among. */
@@ -198,7 +202,7 @@ export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly nu
     ...POST_PICK_CALL_INDEXES,
   ],
   reads: [...AD_READ_CALL_INDEXES.meta, ...AD_READ_CALL_INDEXES.linkedin, ...AD_READ_CALL_INDEXES.instagram],
-  profile: [BRAND_SCAN_CALL.profile],
+  profile: [BRAND_SCAN_CALL.profile, BRAND_SCAN_CALL.style],
 }
 
 /** Where a stage of a scan is. */
@@ -280,8 +284,16 @@ export function profileWithEdit(profile: BrandProfile, field: ProfileFieldName, 
   return { ...profile, [field]: same ? { scanned } : { scanned, edited: parsed.data } }
 }
 
-/** The profile a scan's answer makes of the profile `before`: every field's scanned text new, each edit kept. */
-export function scannedProfile(answer: BrandProfileAnswer, before: BrandProfile | null, at: Date): BrandProfile {
+/**
+ * The profile a scan's answer makes of the profile `before`: every field's scanned text new, each edit kept, and the
+ * scan's `style`, or the one before when the scan read none.
+ */
+export function scannedProfile(
+  answer: BrandProfileAnswer,
+  before: BrandProfile | null,
+  at: Date,
+  style: BrandStyle | null = null,
+): BrandProfile {
   const list = (items: string[], max: number) =>
     items.map((item) => clipText(item, PROFILE_TEXT_LIMITS.item)).slice(0, max)
   const scanned = {
@@ -314,7 +326,8 @@ export function scannedProfile(answer: BrandProfileAnswer, before: BrandProfile 
       return [name, edited === undefined ? { scanned: value } : { scanned: value, edited }]
     }),
   )
-  return BrandProfile.parse({ ...fields, scannedAt: at.toISOString() })
+  const kept = style ?? before?.style
+  return BrandProfile.parse({ ...fields, ...(kept ? { style: kept } : {}), scannedAt: at.toISOString() })
 }
 
 /** `text` trimmed and cut to at most `max` characters, at a whole code point. */

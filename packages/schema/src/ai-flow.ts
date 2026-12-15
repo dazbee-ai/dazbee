@@ -187,6 +187,10 @@ export const BrandScanInput = FlowJob.extend({
 })
 export type BrandScanInput = z.infer<typeof BrandScanInput>
 
+/** A kit rebuild's input: the brand whose style is read again from its past ads. */
+export const KitRebuildInput = FlowJob
+export type KitRebuildInput = z.infer<typeof KitRebuildInput>
+
 /** Each AI feature's input contract. */
 export const AI_FEATURE_INPUTS = {
   round: RoundInput,
@@ -196,6 +200,7 @@ export const AI_FEATURE_INPUTS = {
   resize: ResizeInput,
   layering: LayeringInput,
   'brand-scan': BrandScanInput,
+  'kit-rebuild': KitRebuildInput,
 } satisfies Record<AiFeature, z.ZodType>
 
 /** A job of each AI feature with its input. */

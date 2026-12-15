@@ -16,6 +16,7 @@ import {
 } from '@dazbee/schema'
 import { originalKey, type Storage } from '@dazbee/storage'
 
+import { svgThumbnail } from '../assets/svg-assets.ts'
 import { coverOf, drawCover } from '../drawing/design-thumbnails.ts'
 import { inDrawingTurn } from '../drawing/drawing-turn.ts'
 import { brandResourcesFor } from '../drawing/render.ts'
@@ -34,6 +35,7 @@ const REFERENCE_SIZE = 1024
 
 /** The kinds of picture a model reads. */
 const READABLE = ['image/png', 'image/jpeg', 'image/webp']
+const SVG = 'image/svg+xml'
 
 /**
  * Starts layering on a design for `starter`, sending its pg-boss job to `queue`. Throws `StartRefused` for
@@ -130,4 +132,39 @@ export async function pictureKeys(
     if (strict) throw new StartRefused('Pick PNG, JPEG or WebP pictures from the brand’s images', 400)
     return []
   })
+}
+
+/** The side of the PNG an SVG logo is drawn at for a model. */
+const LOGO_PNG_SIZE = 1024
+
+/**
+ * The stored original of the brand's logo asset `id` that a model can read: the original itself when it is a PNG,
+ * JPEG or WebP, or the SVG drawn as a PNG and stored next to the originals. Undefined when the logo can't be read.
+ */
+export async function logoPictureKey(
+  db: Db,
+  storage: Storage,
+  workspace: string,
+  brand: string,
+  id: string,
+): Promise<string | undefined> {
+  const [row] = await db
+    .select({ sha256: assets.sha256, contentType: assets.contentType })
+    .from(assets)
+    .where(and(eq(assets.workspaceId, workspace), eq(assets.brandId, brand), eq(assets.id, id)))
+  if (!row) return undefined
+  const original = originalKey(workspace, row.sha256)
+  if (READABLE.includes(row.contentType))
+    return (await storage.exists(original).catch(() => false)) ? original : undefined
+  if (row.contentType !== SVG) return undefined
+  try {
+    const svg = await storage.get(original)
+    if (!svg) return undefined
+    const png = await svgThumbnail(svg, LOGO_PNG_SIZE)
+    const key = originalKey(workspace, createHash('sha256').update(png).digest('hex'))
+    if (!(await storage.exists(key))) await storage.put(key, png, 'image/png')
+    return key
+  } catch {
+    return undefined
+  }
 }

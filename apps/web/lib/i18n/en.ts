@@ -221,6 +221,9 @@ export const en = {
         showAll: 'Show all',
         showFewer: 'Show fewer',
         open: 'Open the ad',
+        rebuild: 'Rebuild kit',
+        rebuilding: 'Rebuilding…',
+        rebuildHint: 'Read the look of your ads again from the ones left here',
       },
       /** The brand's accounts the scan found from its website, each correctable. */
       accounts: {
@@ -2854,6 +2857,7 @@ export const en = {
       calls: 'Bill checks and trials',
       'deploy-warm-up': 'Deploy warm-up',
       'brand-scan': 'Brand scan',
+      'kit-rebuild': 'Kit rebuild',
     },
     /** Each AI function by what it does. */
     functions: {
@@ -2875,6 +2879,7 @@ export const en = {
       'ad-read': 'Ad read',
       shop: 'Shop',
       'post-pick': 'Post pick',
+      'brand-style': 'Brand style',
     },
     units: {
       'input-token': 'Input tokens',

@@ -44,7 +44,15 @@ export interface BrandScan {
   removePastAd: (id: string, removed: boolean) => Promise<string | null>
   /** Stores a correction of an account (null: the brand has none) and starts a Refresh; the reason when it couldn't. */
   correctAccount: (kind: BrandAccountKind, link: string | null) => Promise<string | null>
+  /** Whether a kit rebuild is on its way, until its style is written or it gives up waiting. */
+  rebuilding: boolean
+  /** Starts a kit rebuild and waits for its style; the reason when it couldn't start. */
+  rebuildKit: () => Promise<string | null>
 }
+
+/** How often a kit rebuild's profile is read, and for how long, waiting for its style. */
+const REBUILD_POLL_MS = 3_000
+const REBUILD_WAIT_MS = 4 * 60_000
 
 /** How often a running scan is asked how it goes. */
 const POLL_MS = 2_000
@@ -73,6 +81,7 @@ export function useBrandScan(
   const [view, setView] = useState(first.view)
   const [refused, setRefused] = useState<ScanRefusal | null>(null)
   const [starting, setStarting] = useState(false)
+  const [rebuilding, setRebuilding] = useState(false)
   // The status last shown, to tell when a stage has finished since.
   const shown = useRef(first.status)
 
@@ -229,5 +238,27 @@ export function useBrandScan(
     [path, showStatus],
   )
 
-  return { status, view, refused, starting, scan, edit, removePastAd, correctAccount }
+  const rebuildKit = useCallback(async () => {
+    const before = view.profile?.style?.readAt
+    try {
+      await readJson(await fetch(path('rebuild'), { method: 'POST' }))
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e)
+    }
+    setRebuilding(true)
+    const until = Date.now() + REBUILD_WAIT_MS
+    while (Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, REBUILD_POLL_MS))
+      const response = await fetch(path('profile')).catch(() => null)
+      const read = BrandProfileView.safeParse(response?.ok ? await response.json().catch(() => null) : null)
+      if (read.success && read.data.profile?.style?.readAt !== before) {
+        setView(read.data)
+        break
+      }
+    }
+    setRebuilding(false)
+    return null
+  }, [path, view.profile?.style?.readAt])
+
+  return { status, view, refused, starting, scan, edit, removePastAd, correctAccount, rebuilding, rebuildKit }
 }

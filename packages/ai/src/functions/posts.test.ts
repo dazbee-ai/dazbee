@@ -86,16 +86,36 @@ describe('rankedPosts', () => {
       postOf('second-launch', { like_count: 200 }),
     ]
     const looks = new Map<string, PostLook>([
-      ['statement', { sells: false, shows: 'text' }],
-      ['sells-in-words', { sells: true, shows: 'text' }],
-      ['shows-product', { sells: false, shows: 'product' }],
-      ['launch', { sells: true, shows: 'product' }],
-      ['removed', { sells: true, shows: 'product' }],
-      ['second-launch', { sells: true, shows: 'product' }],
+      ['statement', { sells: false, shows: 'text', kind: 'other' }],
+      ['sells-in-words', { sells: true, shows: 'text', kind: 'own_ad' }],
+      ['shows-product', { sells: false, shows: 'product', kind: 'photo' }],
+      ['launch', { sells: true, shows: 'product', kind: 'own_ad' }],
+      ['removed', { sells: true, shows: 'product', kind: 'own_ad' }],
+      ['second-launch', { sells: true, shows: 'product', kind: 'own_ad' }],
     ])
     const { passed, others } = rankedPosts(answerOf(items), looks, (ad) => ad.sourceId === 'removed')
     expect(codes(passed)).toEqual(['launch', 'second-launch'])
     expect(codes(others)).toEqual(['shows-product', 'sells-in-words', 'statement', 'reel'])
+  })
+
+  it("leaves out screenshots, co-branded posts and imitations, and passes only the brand's own ads", () => {
+    const items = [
+      postOf('tweet', { like_count: 900 }),
+      postOf('collab', { like_count: 800 }),
+      postOf('parody', { like_count: 700 }),
+      postOf('pack-shot', { like_count: 600 }),
+      postOf('ad', { like_count: 500 }),
+    ]
+    const looks = new Map<string, PostLook>([
+      ['tweet', { sells: true, shows: 'product', kind: 'screenshot' }],
+      ['collab', { sells: true, shows: 'product', kind: 'co_branded' }],
+      ['parody', { sells: true, shows: 'product', kind: 'imitation' }],
+      ['pack-shot', { sells: true, shows: 'product', kind: 'photo' }],
+      ['ad', { sells: true, shows: 'product', kind: 'own_ad' }],
+    ])
+    const { passed, others } = rankedPosts(answerOf(items), looks)
+    expect(codes(passed)).toEqual(['ad'])
+    expect(codes(others)).toEqual(['pack-shot'])
   })
 
   it('passes none when the pick told nothing, so the most liked photos come first', () => {

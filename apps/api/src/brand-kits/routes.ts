@@ -26,7 +26,7 @@ import {
   type ProfileEditRefusal,
   setPastAdRemoved,
 } from './brand-profile.ts'
-import { scanStatus, startBrandScan, websiteLink } from './brand-scan.ts'
+import { scanStatus, startBrandScan, startKitRebuild, websiteLink } from './brand-scan.ts'
 
 /** What each refusal to start a scan answers. */
 const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 503]> = {
@@ -141,6 +141,21 @@ export function brandKitRoutes({
     const started = await startBrandScan({ db, ...scans }, starter, input.website)
     if (started.ok) return c.json(started.status, 201)
     const [message, status] = SCAN_REFUSED[started.refusal]
+    return c.json(
+      { ...error(message), refusal: started.refusal, nextAt: started.nextAt } satisfies BrandScanRefused,
+      status,
+    )
+  })
+
+  // A kit rebuild: the brand style read again from the past ads left in; 201 with its job, or why it wasn't started.
+  app.post('/brands/:brandId/kit/rebuild', requireWriter, async (c) => {
+    const starter = { workspace: c.var.membership.workspaceId, brand: c.var.brand, member: c.var.session.userId }
+    const started = await startKitRebuild({ db, ...scans }, starter)
+    if (started.ok) return c.json({ job: started.job }, 201)
+    const [message, status] =
+      started.refusal === 'brand-limit' || started.refusal === 'workspace-limit'
+        ? (['This kit was rebuilt as often as it may today; rebuild it again tomorrow', 429] as const)
+        : SCAN_REFUSED[started.refusal]
     return c.json(
       { ...error(message), refusal: started.refusal, nextAt: started.nextAt } satisfies BrandScanRefused,
       status,

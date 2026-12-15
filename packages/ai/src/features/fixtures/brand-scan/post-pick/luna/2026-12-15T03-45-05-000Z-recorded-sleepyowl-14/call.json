@@ -21,23 +21,26 @@
   "requestId": null,
   "output": {
     "kind": "text",
-    "text": "{\"posts\":[{\"number\":1,\"sells\":true,\"shows\":\"product\"},{\"number\":2,\"sells\":true,\"shows\":\"text\"},{\"number\":3,\"sells\":false,\"shows\":\"people\"}]}",
+    "text": "{\"posts\":[{\"number\":1,\"sells\":true,\"shows\":\"product\",\"kind\":\"own_ad\"},{\"number\":2,\"sells\":true,\"shows\":\"text\",\"kind\":\"photo\"},{\"number\":3,\"sells\":false,\"shows\":\"people\",\"kind\":\"photo\"}]}",
     "json": {
       "posts": [
         {
           "number": 1,
           "sells": true,
-          "shows": "product"
+          "shows": "product",
+          "kind": "own_ad"
         },
         {
           "number": 2,
           "sells": true,
-          "shows": "text"
+          "shows": "text",
+          "kind": "photo"
         },
         {
           "number": 3,
           "sells": false,
-          "shows": "people"
+          "shows": "people",
+          "kind": "photo"
         }
       ]
     }

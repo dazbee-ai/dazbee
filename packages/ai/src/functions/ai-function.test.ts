@@ -28,7 +28,7 @@ const PRESETS: Record<
     model: 'gpt-6.1-terra',
     settings: { effort: 'low', tier: 'standard' },
     ceiling: 24_000,
-    prompt: 'fd57162c246ee6fbf77233a9deb7e432f1bb8d915e285bd7fc5ecc8bb96c45be',
+    prompt: '8ac4c06bbf807ffd96db6659b0e291552fc1333ba702db2fb7936ec9d8830c3b',
   },
   'draft/gpt-image-medium': {
     model: 'gpt-image-2.5-sunburst',
@@ -112,7 +112,7 @@ const PRESETS: Record<
     model: 'gpt-6-luna',
     settings: { effort: 'low', tier: 'standard' },
     ceiling: 6000,
-    prompt: '0923915016c4ccbb02b427ea24d8a396b3dca5b87eba5b967927f3c0bc74b892',
+    prompt: '75f6e9ed6c872a8bef972c587c9d29f2b30320ffdfdd033f9c8c666e2bfe0799',
   },
   'linkedin-ads/scrapecreators': {
     model: 'scrapecreators-api',
@@ -172,6 +172,12 @@ const PRESETS: Record<
     },
     ceiling: null,
     prompt: null,
+  },
+  'brand-style/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'medium', tier: 'standard' },
+    ceiling: 12000,
+    prompt: 'fcdf21dd254f6c0d4180b092a5ee714ca3c223a86933ac1a36a6afcc65302e31',
   },
   'chat-router/luna': {
     model: 'gpt-6-luna',

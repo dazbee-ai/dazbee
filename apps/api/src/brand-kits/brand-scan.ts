@@ -101,6 +101,42 @@ export async function startBrandScan(
   }
 }
 
+/** How many kit rebuilds a day a brand may have, and a workspace. */
+export const REBUILDS_A_DAY = { brand: 3, workspace: 10 } as const
+
+/** A started kit rebuild's job, or why it wasn't started and when the next may start. */
+export type RebuildStart = { ok: true; job: string } | { ok: false; refusal: BrandScanRefusal; nextAt: string | null }
+
+/**
+ * Starts a kit rebuild: the brand style read again from the brand's past ads as they stand. Refused while scanning is
+ * off, past the day's limits, and when saving its AI job is refused; a refused start writes nothing.
+ */
+export async function startKitRebuild(
+  { db, boss, queue, on }: BrandScans,
+  starter: ScanStarter,
+): Promise<RebuildStart> {
+  if (!on || !boss) return { ok: false, refusal: 'off', nextAt: null }
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`kit-rebuild:${starter.workspace}`}))`)
+      const limit = await dayLimit(tx, starter.workspace, starter.brand.id, 'kit-rebuild', REBUILDS_A_DAY)
+      if (limit) throw new Refused(limit.refusal, limit.nextAt)
+      const job = await saveJob(tx, boss, {
+        workspace: starter.workspace,
+        member: starter.member,
+        queue,
+        kind: 'kit-rebuild',
+        input: { brandId: starter.brand.id },
+      })
+      if (!job.ok) throw new Refused(job.refusal)
+      return { ok: true as const, job: job.job }
+    })
+  } catch (error) {
+    if (error instanceof Refused) return { ok: false, refusal: error.refusal, nextAt: error.nextAt }
+    throw error
+  }
+}
+
 /**
  * Starts a scan of a brand just made with a website, while scanning is on. Onboarding never waits for it: a refused
  * scan is left for the kit page to start, and an error is logged, never answered.
@@ -192,10 +228,16 @@ export function websiteLink(text: string): string | null {
 }
 
 /** Which of the day's limits a new scan of the brand would pass, and when the next scan may start; null for none. */
-async function dayLimit(db: Db | Tx, workspace: string, brand: string) {
+async function dayLimit(
+  db: Db | Tx,
+  workspace: string,
+  brand: string,
+  kind: typeof KIND | 'kit-rebuild' = KIND,
+  limits: { brand: number; workspace: number } = SCANS_A_DAY,
+) {
   const counted = and(
     eq(aiJobs.workspaceId, workspace),
-    eq(aiJobs.kind, KIND),
+    eq(aiJobs.kind, kind),
     notInArray(aiJobs.state, ['failed', 'cancelled']),
     sql`${aiJobs.createdAt} >= ${INDIA_DAY}`,
   )
@@ -208,8 +250,8 @@ async function dayLimit(db: Db | Tx, workspace: string, brand: string) {
     .from(aiJobs)
     .where(counted)
   if (!today) return null
-  if (today.brand >= SCANS_A_DAY.brand) return { refusal: 'brand-limit' as const, nextAt: today.nextAt }
-  if (today.workspace >= SCANS_A_DAY.workspace) return { refusal: 'workspace-limit' as const, nextAt: today.nextAt }
+  if (today.brand >= limits.brand) return { refusal: 'brand-limit' as const, nextAt: today.nextAt }
+  if (today.workspace >= limits.workspace) return { refusal: 'workspace-limit' as const, nextAt: today.nextAt }
   return null
 }
 

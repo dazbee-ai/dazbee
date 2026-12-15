@@ -322,6 +322,23 @@ describe('brand scans', () => {
     expect(kept?.website).toBeNull()
   })
 
+  it('starts a free kit rebuild three times a day a brand, and refuses a Reviewer', async () => {
+    const team = await addTeam({ allowance: 0n })
+    const rebuild = `/brands/${team.brand}/kit/rebuild`
+    for (let i = 0; i < 3; i++) {
+      const started = await scanAsk(team, team.editor, 'POST', rebuild)
+      expect(started.status).toBe(201)
+      const job = await jobRow((started.json as { job: string }).job)
+      expect(job).toMatchObject({ kind: 'kit-rebuild', input: { brandId: team.brand } })
+      expect(await db.select().from(aiLedger).where(eq(aiLedger.jobId, job.id))).toEqual([])
+    }
+    expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
+      status: 429,
+      json: { refusal: 'brand-limit', nextAt: nextIndiaMidnight() },
+    })
+    expect((await scanAsk(team, team.reviewer, 'POST', rebuild)).status).toBe(403)
+  })
+
   it('scans a brand once a day and a workspace three brands a day, saying when the next may start', async () => {
     const team = await addTeam()
     expect((await scanAsk(team, team.editor, 'POST', scanPath(team), { website: 'harbour.example' })).status).toBe(201)

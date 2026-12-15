@@ -65,6 +65,63 @@ describe('brandText', () => {
     expect(brandText({ name: '', colors: [], fonts: [], voice: '' }, null)).toBe('')
   })
 
+  it("writes the brand style in place of the scanned look, kinds of ad, devices, dos and don'ts, keeping edits", () => {
+    const profile = fullProfile()
+    profile.dos = { scanned: ['Show the pack'], edited: ['Name the flavour'] }
+    profile.style = {
+      answer: {
+        summary: 'One pack on a flat colour, a short bold headline.',
+        fixed_colours: [{ hex: '#F2C94C', name: 'Owl yellow', role: 'logo' }],
+        colour_sets: [
+          {
+            name: 'Yellow',
+            backdrop: '#F2C94C',
+            second_tone: '#E0B43A',
+            headline: '#1B1B1B',
+            small_text: '#1B1B1B',
+            accent: '#FFFFFF',
+            ads: [1, 3],
+          },
+        ],
+        colour_rule: 'One flat colour a pack.',
+        type_roles: [
+          {
+            role: 'headline',
+            looks: 'bold condensed sans',
+            case: 'upper',
+            alignment: 'left',
+            colour: 'black',
+            size: '8% of the height',
+            closest_font: 'Barlow Condensed',
+          },
+        ],
+        text_styles: [],
+        layouts: [
+          { name: 'Pack hero', ads: [1, 2, 3], recipe: 'Headline on top.', product: 'cut out', when: 'launches' },
+        ],
+        devices: [],
+        photography: '',
+        copy: 'A headline and the logo.',
+        always: ['Logo at the foot'],
+        never: ['People'],
+      },
+      pastAds: ['a', 'b', 'c'],
+      readAt: '2026-12-15T00:00:00.000Z',
+    }
+    const text = brandText(FACTS, profile)
+    expect(text).toContain('- Look: One pack on a flat colour, a short bold headline.')
+    expect(text).toContain(
+      '- Colour sets its ads use: Yellow (2 of its ads): backdrop #F2C94C, second tone #E0B43A, headline #1B1B1B',
+    )
+    expect(text).toContain('(closest font Barlow Condensed)')
+    expect(text).toContain(
+      '- Kinds of ad it runs: Pack hero (3 of its ads): Headline on top. Product: cut out: launches',
+    )
+    expect(text).toContain('- Do: Name the flavour')
+    expect(text).toContain('- Never: People')
+    expect(text).not.toMatch(/Bold owl illustrations|Owl mascot|Stock photos|Product hero/)
+  })
+
   it('stays within its bound, dropping whole lines from the end', () => {
     const profile = fullProfile()
     profile.look = { scanned: 'x'.repeat(900) }

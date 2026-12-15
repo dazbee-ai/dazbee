@@ -7,7 +7,7 @@
 // what it really cost.
 import { z } from 'zod'
 
-import type { CallInput, CallOutput, PostPickAnswer } from '@dazbee/schema'
+import { type CallInput, type CallOutput, POST_KINDS_LEFT_OUT, type PostPickAnswer } from '@dazbee/schema'
 
 import type { AiFunctionDef, ScrapedAd } from './types.ts'
 
@@ -198,10 +198,10 @@ export function postsToPick(posts: readonly PostCandidate[]): PostCandidate[] {
 
 /**
  * The answer's posts as a scan ranks them, by what the post pick told of each in `looks` (by its code): `passed`, the
- * photos and carousels that sell with the product in the picture; then `others`, those that show the product, then
+ * photos and carousels that are the brand's own ads selling with the product in the picture; then `others`, those that show the product, then
  * those that sell, then the rest, the reels last; each by how much its followers liked and commented on it, most
  * first (posts whose counts are hidden after those with counts, newest first). Paid partnerships and giveaways are
- * left out, and those `leftOut` says. None for any other output.
+ * left out, and those `leftOut` says, and so are screenshots, co-branded creatives and imitations. None for any other output.
  */
 export function rankedPosts(
   output: CallOutput | undefined,
@@ -212,10 +212,10 @@ export function rankedPosts(
     const look = looks.get(post.code)
     if (post.reel) return 4
     const product = look?.shows === 'product'
-    return look?.sells && product ? 0 : product ? 1 : look?.sells ? 2 : 3
+    return look?.sells && product && look.kind === 'own_ad' ? 0 : product ? 1 : look?.sells ? 2 : 3
   }
   const ranked = postCandidates(output)
-    .filter((post) => !leftOut(post.ad))
+    .filter((post) => !leftOut(post.ad) && !POST_KINDS_LEFT_OUT.includes(looks.get(post.code)?.kind ?? 'other'))
     .map((post, rank) => ({ post, rank, tier: tier(post) }))
     .sort((a, b) => a.tier - b.tier || a.rank - b.rank)
   return {

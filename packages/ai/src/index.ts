@@ -12,6 +12,7 @@ export {
   type PictureFiles,
   TIMEOUTS,
 } from './call.ts'
+export { BRAND_TEXT_MAX, brandText } from './brand-text.ts'
 export { CUT_OFF } from './call-log.ts'
 export { CALL_PIXELS, callSize, type PictureLimits, pictureLimits, shapeOf } from './call-size.ts'
 export { pictureAssets, PictureRefused } from './features/assets.ts'

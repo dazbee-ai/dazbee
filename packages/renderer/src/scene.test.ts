@@ -253,5 +253,26 @@ describe('render', () => {
         0.25,
       )
     })
+
+    it('evaluates bound visibility and frame background bindings from variables', () => {
+      const base = input()
+      Object.assign(base.frames['p1-sq'] as object, { bindings: { fill: 'var:bg' } })
+      Object.assign(base.nodes.box as object, { bindings: { visible: 'var:sale' } })
+      Object.assign(base.nodes.hidden as object, { bindings: { visible: 'var:sale' } })
+      const parsed = parseDesign(base)
+      if (!parsed.success) throw new Error(parsed.errors.join('\n'))
+
+      const off = render(parsed.design, 'p1-sq', undefined, undefined, { 'var:bg': '#0E1A16FF', 'var:sale': false })
+      expect(off.fills).toEqual([{ type: 'solid', color: '#0E1A16FF' }])
+      const offIds = off.layers.flatMap((l) => [l.id, ...l.children.map((c) => c.id)])
+      expect(offIds).not.toContain('box')
+      expect(offIds).not.toContain('hidden')
+
+      const on = render(parsed.design, 'p1-sq', undefined, undefined, { 'var:bg': '#181A17FF', 'var:sale': true })
+      expect(on.fills).toEqual([{ type: 'solid', color: '#181A17FF' }])
+      const onIds = on.layers.flatMap((l) => [l.id, ...l.children.map((c) => c.id)])
+      expect(onIds).toContain('box')
+      expect(onIds).toContain('hidden')
+    })
   })
 })

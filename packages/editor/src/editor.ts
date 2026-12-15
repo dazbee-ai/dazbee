@@ -171,6 +171,7 @@ function live(
   videoSync = editorVideoSync({
     ck,
     design: core.session.design,
+    changes: core.session.changes,
     playback: core.playback,
     assetBytes: options.assetBytes,
     onFrameReady: view.redraw,
@@ -178,6 +179,7 @@ function live(
   })
   const audioMixer = editorAudioMixer({
     design: core.session.design,
+    changes: core.session.changes,
     playback: core.playback,
     assetBytes: options.assetBytes,
     signal,
@@ -289,8 +291,8 @@ function live(
   })
   // A read of the design's AI frames can start or end a frame's wait: the overlay draws its sheen again; and its
   // pieces lifting, as the matchers start and end.
-  arrivals?.onRead(overlay.draw)
-  layeringFinish?.onLifting(overlay.draw)
+  arrivals?.onRead(scheduleOverlay)
+  layeringFinish?.onLifting(scheduleOverlay)
   const stageField = editorStageField({
     overlay: options.overlay,
     input: core.input,
@@ -319,9 +321,35 @@ function live(
     signal,
   })
 
+  /** Whether a redraw pass is currently running: overlay updates run synchronously inside it to stay frame-locked with WebGL. */
+  let inRedraw = false
+  /** Coalesced animation frame for overlay/stageField updates triggered outside a redraw pass. */
+  let overlayFrame = 0
+  function drawOverlayNow() {
+    if (overlayFrame) {
+      cancelAnimationFrame(overlayFrame)
+      overlayFrame = 0
+    }
+    overlay.draw()
+    stageField.place()
+  }
+  function scheduleOverlay() {
+    if (inRedraw || typeof requestAnimationFrame !== 'function') return drawOverlayNow()
+    if (overlayFrame) return
+    overlayFrame = requestAnimationFrame(() => {
+      overlayFrame = 0
+      overlay.draw()
+      stageField.place()
+    })
+  }
   /** The frame callback: runs the redraw pass and puts its pictures on the stage's surface. */
   function draw() {
-    core.redraw(surface.paint)
+    inRedraw = true
+    try {
+      core.redraw(surface.paint)
+    } finally {
+      inRedraw = false
+    }
   }
   /** Pans, at the same zoom, so a frame of the shown page shows clear of the chrome, and out from under `panel` when it lies under it. */
   function showFrame(frameId: string, panel?: Rect) {
@@ -350,19 +378,12 @@ function live(
   function placeOnStage(where: Point | Spot | undefined) {
     return where && ('frameId' in where ? where : surface.onStage(where))
   }
-  redrawing.onShown(overlay.draw)
-  redrawing.onShown(stageField.place)
+  redrawing.onShown(scheduleOverlay)
   // Another person's presence changed: only the overlay draws again, once at the next animation frame.
-  let presenceFrame = 0
-  const offPresence = presence.onChange(() => {
-    presenceFrame ||= requestAnimationFrame(() => {
-      presenceFrame = 0
-      overlay.draw()
-    })
-  })
+  const offPresence = presence.onChange(scheduleOverlay)
   signal.addEventListener('abort', () => {
     offPresence()
-    cancelAnimationFrame(presenceFrame)
+    cancelAnimationFrame(overlayFrame)
   })
 
   surface.resize()
@@ -393,6 +414,7 @@ function live(
     screenPoint: surface.screenPoint,
     drawn: () => (surface.scheduled() ? nextDraw() : Promise.resolve()),
     exportFiles: exportingFiles.files,
+    exportVariantBatch: exportingFiles.batch,
     supportedVideoFormats: exportingFiles.supportedVideoFormats,
     media: {
       waveform: audioMixer.waveform,

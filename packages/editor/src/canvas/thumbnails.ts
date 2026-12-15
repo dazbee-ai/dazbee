@@ -44,19 +44,38 @@ export interface ThumbnailCache {
 export function thumbnailCache({ ck, scenes, resources, current, drawn }: ThumbnailsDeps): ThumbnailCache {
   /**
    * Each layer's preview for the effect tiles, with what it was drawn from: its scene layer, the
-   * size of the frame that cut it, and the fonts and images there were then, so one that arrives
-   * later draws it again.
+   * size of the frame that cut it, and the fonts and decoded image presence there were then, so one
+   * that arrives later draws it again while zoom resolution upgrades leave thumbnails intact.
    */
   const thumbnails = new Map<
     string,
-    { id: string; layer: SceneLayer; width: number; height: number; resources: Resources; url: string }
+    {
+      id: string
+      layer: SceneLayer
+      width: number
+      height: number
+      fonts: Resources['fonts']
+      imagesSig: string
+      url: string
+    }
   >()
-  const pageThumbnails = new Map<string, { pageId: string; scene: Scene; resources: Resources; url: string }>()
+  const pageThumbnails = new Map<
+    string,
+    { pageId: string; scene: Scene; fonts: Resources['fonts']; imagesSig: string; url: string }
+  >()
   /**
    * Each image as a URL for the crop's faint whole image, by asset id: made once, from whichever
    * display copy is drawn then, and kept as that copy grows, since it shows the same picture.
    */
   const ghosts = new Map<string, string>()
+
+  /** Signature of which images in `drawWith` are decoded vs placeholder, invariant across display-copy resolution upgrades. */
+  function imagesSignature(drawWith: Resources): string {
+    const decoded = resources.resources().images
+    const parts: string[] = []
+    for (const id of drawWith.images.keys()) parts.push(decoded.has(id) ? `${id}:1` : `${id}:0`)
+    return parts.join('\n')
+  }
 
   /**
    * Text's preview: "Aa" in the layer's font, weight and colour, as wide as it is; `outlined` draws
@@ -107,8 +126,9 @@ export function thumbnailCache({ ck, scenes, resources, current, drawn }: Thumbn
     const kept = thumbnails.get(key)
     // Drawn with what the stage draws with: an image whose bytes are still coming is a placeholder.
     const drawWith = resources.screen(current(), [frame.id])
+    const imagesSig = imagesSignature(drawWith)
     const same = kept?.layer === found && kept.width === frame.width && kept.height === frame.height
-    if (same && kept.resources === drawWith) return kept.url
+    if (same && kept.fonts === drawWith.fonts && kept.imagesSig === imagesSig) return kept.url
     const layer = found.type === 'text' ? textSample(found, outlined) : found
     const bounds = boundsOf([layer.props])
     if (bounds.width <= 0 && bounds.height <= 0) return null
@@ -136,7 +156,15 @@ export function thumbnailCache({ ck, scenes, resources, current, drawn }: Thumbn
       image.delete()
       if (!url) return null
       if (kept) URL.revokeObjectURL(kept.url)
-      thumbnails.set(key, { id, layer: found, width: frame.width, height: frame.height, resources: drawWith, url })
+      thumbnails.set(key, {
+        id,
+        layer: found,
+        width: frame.width,
+        height: frame.height,
+        fonts: drawWith.fonts,
+        imagesSig,
+        url,
+      })
       // Deleted layers' pictures go, once there are more pictures than the design could show.
       if (thumbnails.size > 4 * Object.keys(drawn().nodes).length + 16) {
         for (const [other, { id: was, url: old }] of thumbnails) {
@@ -160,9 +188,10 @@ export function thumbnailCache({ ck, scenes, resources, current, drawn }: Thumbn
     const scene = scenes.scene(frame)
     // Another page's images are fetched for it, and copied at the smallest step.
     const drawWith = resources.screen(current(), [frame.id])
+    const imagesSig = imagesSignature(drawWith)
     const key = `${frame.pageId}@${size}`
     const kept = pageThumbnails.get(key)
-    if (kept?.scene === scene && kept.resources === drawWith) return kept.url
+    if (kept?.scene === scene && kept.fonts === drawWith.fonts && kept.imagesSig === imagesSig) return kept.url
     const scale = size / Math.max(frame.width, frame.height, 1)
     const surface = ck.MakeSurface(
       Math.max(1, Math.round(frame.width * scale)),
@@ -179,7 +208,7 @@ export function thumbnailCache({ ck, scenes, resources, current, drawn }: Thumbn
       image.delete()
       if (!url) return null
       if (kept) URL.revokeObjectURL(kept.url)
-      pageThumbnails.set(key, { pageId: frame.pageId, scene, resources: drawWith, url })
+      pageThumbnails.set(key, { pageId: frame.pageId, scene, fonts: drawWith.fonts, imagesSig, url })
       // A deleted page's pictures go with it.
       for (const [other, { pageId, url: old }] of pageThumbnails) {
         if (drawn().pages[pageId]) continue

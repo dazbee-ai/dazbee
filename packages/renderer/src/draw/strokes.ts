@@ -12,6 +12,11 @@ export interface StrokeTrim {
   end: number
 }
 
+/** Optional per-layer slot for reusing the outside-stroke clip path across repeated content passes. */
+export interface OutsideClipCache {
+  path: Path | null
+}
+
 type LineShape = Extract<Shape, { kind: 'line' }>
 
 /** How long a line's end is, in widths of the stroke it ends. */
@@ -26,9 +31,10 @@ export function drawShape(
   resources: Resources,
   line: LineShape | null,
   strokeTrim?: StrokeTrim,
+  outsideCache?: OutsideClipCache,
 ) {
   if (!line) for (const fill of props.fills) fillPath(ck, canvas, path, fill, props, resources)
-  strokePath(ck, canvas, path, props, resources, line, strokeTrim)
+  strokePath(ck, canvas, path, props, resources, line, strokeTrim, outsideCache)
 }
 
 /**
@@ -44,6 +50,7 @@ export function strokePath(
   resources: Resources,
   line: LineShape | null,
   strokeTrim?: StrokeTrim,
+  outsideCache?: OutsideClipCache,
 ) {
   const isTrimmed = strokeTrim !== undefined && (strokeTrim.start > 1e-4 || strokeTrim.end < 1 - 1e-4)
   if (isTrimmed && strokeTrim.end - strokeTrim.start <= 1e-4) return
@@ -54,7 +61,7 @@ export function strokePath(
     markVolatile(trimmedPath)
   }
   const activePath = trimmedPath ?? path
-  let outside: Path | null = null
+  let ownedOutside: Path | null = null
   try {
     for (const stroke of props.strokes) {
       const paint = paintFor(ck, stroke.paint, props, resources)
@@ -94,6 +101,7 @@ export function strokePath(
             paint.setStrokeWidth(stroke.width * 2)
             if (stroke.align === 'inside') canvas.clipPath(path, ck.ClipOp.Intersect, true)
             else {
+              let outside: Path | null = outsideCache ? outsideCache.path : ownedOutside
               if (!outside) {
                 const everywhere = new ck.PathBuilder().addRect(EVERYWHERE).detachAndDelete()
                 try {
@@ -101,6 +109,8 @@ export function strokePath(
                 } finally {
                   everywhere.delete()
                 }
+                if (outsideCache) outsideCache.path = outside
+                else ownedOutside = outside
               }
               if (outside) canvas.clipPath(outside, ck.ClipOp.Intersect, true)
             }
@@ -114,7 +124,7 @@ export function strokePath(
       }
     }
   } finally {
-    outside?.delete()
+    ownedOutside?.delete()
     trimmedPath?.delete()
   }
 }

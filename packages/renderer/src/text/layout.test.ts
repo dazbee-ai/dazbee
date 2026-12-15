@@ -174,26 +174,43 @@ describe('layoutText', () => {
       return out
     }
 
-    it('sets each paragraph on one line, with no list, justify, shrink to fit or most lines, placed on its curve', () => {
-      const curved = placedOf(badge())
-      expect(curved.lineCounts).toEqual([1, 1])
-      expect(curved.markers).toBe(0)
-      expect(curved.xforms.length).toBe(4 * 'Fresh and local produceEvery day'.length)
+    it('sets each paragraph on one line, with no list, justify or most lines, and shrinks to fit its width', () => {
+      const unshrunk = placedOf(badge({ shrinkToFit: undefined }))
+      expect(unshrunk.lineCounts).toEqual([1, 1])
+      expect(unshrunk.markers).toBe(0)
+      expect(unshrunk.xforms.length).toBe(4 * 'Fresh and local produceEvery day'.length)
       // At 40 px, unshrunk: its first line alone is wider than the box it was given.
-      expect(curved.width).toBeGreaterThan(300)
+      expect(unshrunk.width).toBeGreaterThan(300)
+
+      // With shrink to fit enabled on a fixed/autoHeight box, curved text shrinks to fit its width.
+      const shrunk = placedOf(badge({ width: 220, shrinkToFit: { min: 8, max: 40 } }))
+      expect(shrunk.width).toBeLessThanOrEqual(220.5)
+      expect(shrunk.width).toBeLessThan(unshrunk.width)
+
+      // Once straightBox is stored, curved shrink-to-fit still targets the original box width even if props.width changed.
+      const withStraight = placedOf(
+        badge({
+          width: 900,
+          straightBox: { width: 220 / 40, height: 1 },
+          shrinkToFit: { min: 8, max: 40 },
+        }),
+      )
+      expect(withStraight.width).toBeCloseTo(shrunk.width, 1)
+
       const straight = placedOf(badge({ curve: undefined }))
       expect(straight.xforms).toEqual([])
     })
 
-    it('reads the same however its box is set: its size is its curve’s', () => {
-      const fixed = placedOf(badge())
+    it('reads the same however its box is set when unshrunk: its size is its curve’s', () => {
+      const fixed = placedOf(badge({ shrinkToFit: undefined }))
       for (const boxMode of ['autoWidth', 'autoHeight'])
-        for (const width of [60, 900]) expect(placedOf(badge({ boxMode, width }))).toEqual(fixed)
+        for (const width of [60, 900])
+          expect(placedOf(badge({ shrinkToFit: undefined, boxMode, width }))).toEqual(fixed)
     })
 
     it('doubles its box and its curve when its style is scaled by 2, as a corner drag scales it', () => {
       for (const shape of ['arcUp', 'arcDown', 'circle', 'wave']) {
-        const props = badge({ curve: { shape, amount: 70 }, list: undefined })
+        const props = badge({ curve: { shape, amount: 70 }, list: undefined, shrinkToFit: undefined })
         const once = placedOf(props)
         const twice = placedOf({ ...props, ...scaleText(props, 2) })
         expect(Math.abs(twice.width - 2 * once.width)).toBeLessThanOrEqual(2)

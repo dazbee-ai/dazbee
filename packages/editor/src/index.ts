@@ -32,6 +32,15 @@ export { type PlaceImageOptions, type PlacedAsset, type Tool, VIEW_TOOLS } from 
 export { type Camera, type Insets, zoomPercent } from './canvas/camera.ts'
 export { SHAPE_MENU_TOOLS, withImage, type DrawTool, type ShapeMenuTool } from './gestures/drawing/draw-tools.ts'
 export { type Frame } from './canvas/frames.ts'
+export {
+  fitFrameSize,
+  framePainter,
+  type FramePainter,
+  type FramePainterDeps,
+  type FramePixels,
+  MAX_PAINT_SIDE,
+  type PaintFrameRequest,
+} from './canvas/frame-painter.ts'
 export { visibleIn } from './layers/boxes.ts'
 export { radiiAsDrawn } from './layers/radius.ts'
 export { hitTest } from './canvas/hit-test.ts'

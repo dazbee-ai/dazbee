@@ -126,7 +126,7 @@ describe('the undo walk on one tab', () => {
           return { ...tab, session: { ...session, undo } }
         },
       }
-      await expect(walk(skipping, 1, walkSteps(200))).rejects.toThrow('did not land on the design before')
+      await expect(walk(skipping, 2, walkSteps(200))).rejects.toThrow('did not land on the design before')
     },
     WALK_TIMEOUT,
   )

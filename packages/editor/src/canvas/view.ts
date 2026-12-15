@@ -205,6 +205,14 @@ export function editorView({ session, previews, composition, onZoom, motion }: V
   let shown = firstPageOf(design)
   /** The shown page's frames as last drawn, and the box round them. */
   let laid = pageFrames(design, shown)
+  /** The shown page's frames by id, for O(1) lookup in `frameOf`. */
+  let framesById = indexFrames(laid.frames)
+  /** When `laid` was last built: while design, change count and shown page match, `update` skips rebuilding it. */
+  let laidAt: { design: Design; changes: number | null; shown: string } = {
+    design,
+    changes: session.changes(),
+    shown,
+  }
   /** Where the canvas is on the stage, and its zoom. */
   let camera: Camera = { x: 0, y: 0, zoom: 1 }
   /** The rulers are off until asked for (Shift+R or the View card): the stage is for the ads. */
@@ -248,7 +256,7 @@ export function editorView({ session, previews, composition, onZoom, motion }: V
     return laid.frames
   }
   function frameOf(id: string | undefined) {
-    return laid.frames.find((f) => f.id === id)
+    return id === undefined ? undefined : framesById.get(id)
   }
   function shownPage() {
     return shown
@@ -290,7 +298,12 @@ export function editorView({ session, previews, composition, onZoom, motion }: V
   function update() {
     design = session.design()
     if (!Object.hasOwn(design.pages, shown)) shown = firstPageOf(design)
-    laid = pageFrames(design, shown)
+    const changes = session.changes()
+    if (changes === null || changes !== laidAt.changes || shown !== laidAt.shown || design !== laidAt.design) {
+      laid = pageFrames(design, shown)
+      framesById = indexFrames(laid.frames)
+      laidAt = { design, changes, shown }
+    }
     readPreviews()
   }
   /**
@@ -529,4 +542,11 @@ function framesOf(ids: Iterable<string>, ...designs: Design[]): ReadonlySet<stri
 /** The design's first page by order, or '' with none. */
 function firstPageOf(design: Design) {
   return inOrder(design.pages)[0]?.[0] ?? ''
+}
+
+/** Indexes frames by id for O(1) lookup. */
+function indexFrames(list: readonly Frame[]): Map<string, Frame> {
+  const byId = new Map<string, Frame>()
+  for (const frame of list) byId.set(frame.id, frame)
+  return byId
 }

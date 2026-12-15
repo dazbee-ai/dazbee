@@ -14,6 +14,7 @@ import { type Case, casesOf, COMMAND_INPUTS, sweepWorld, type World } from '../t
 import { kindsDesign, linkedDesign, sectionedDesign, testDesign } from '../test-design.ts'
 import { brokenDocument, brokenInvariants, tiedIndexes } from '../test-invariants.ts'
 import { forkTestStore, openTestStore } from '../test-store.ts'
+import { variantsDesign } from '../test-variants-inputs.ts'
 import { seeded } from '../test-walk.ts'
 import { CommandError } from './define.ts'
 import { COMMANDS } from './index.ts'
@@ -31,6 +32,7 @@ const DESIGNS: Record<string, () => DesignInput> = {
   'two pages': linkedDesign,
   'sections and connectors': sectionedDesign,
   'animated frame': animatedDesign,
+  'variants design': variantsDesign,
 }
 
 /** The most problems one command's test lists; the rest are counted. */
@@ -146,6 +148,7 @@ describe('every command', () => {
       'frame.applyChoreography',
       'frame.upsertAudioClip',
       'frame.deleteAudioClip',
+      'frame.bind',
     ])
   })
 

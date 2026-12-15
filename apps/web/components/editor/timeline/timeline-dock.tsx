@@ -6,6 +6,7 @@
 // GPU-composited `transform: translate3d` transition begins — zero downward flicker, zero frame-0
 // mount jank, and seamless mid-flight interruption.
 import { useReducedMotion } from 'motion/react'
+import dynamic from 'next/dynamic'
 import { type ReactNode, type TransitionEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
@@ -14,11 +15,17 @@ import { EDIT_PANEL_WIDTH } from '@/components/editor/stage-insets.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-import { TimelineDrawerContent, type TimelineZoomApi } from './timeline-drawer.tsx'
+import type { TimelineZoomApi } from './timeline-drawer.tsx'
 import { DEFAULT_PX_PER_SEC } from './timeline-snap.ts'
 import { ReturnToEditChip, TimelineControlsTab } from './transport-bar.tsx'
 
 type Phase = 'closed' | 'pre-open' | 'open' | 'closing'
+
+export const DEFAULT_DRAWER_HEIGHT = 248
+
+const TimelineDrawerContent = dynamic(() => import('./timeline-drawer.tsx').then((m) => m.TimelineDrawerContent), {
+  ssr: false,
+})
 
 /** Distance in CSS pixels the floating collapsed pill sits above the stage bottom edge. */
 const FLOAT_GAP = 18
@@ -33,6 +40,7 @@ export function TimelineDock({
   height,
   onHeightChange,
   onSettled,
+  start,
   dock,
 }: {
   editor: Editor | null
@@ -42,6 +50,7 @@ export function TimelineDock({
   onHeightChange: (next: number) => void
   /** Called once expand/collapse settles so EditorShell re-measures stage chrome insets. */
   onSettled?: () => void
+  start?: ReactNode
   /** Renders ToolDock with the synchronized visual expanded state. */
   dock: (expanded: boolean) => ReactNode
 }) {
@@ -53,6 +62,7 @@ export function TimelineDock({
   const [resizing, setResizing] = useState(false)
   const [pxPerSec, setPxPerSec] = useState(DEFAULT_PX_PER_SEC)
   const zoomApiRef = useRef<TimelineZoomApi | null>(null)
+  const drawerRef = useRef<HTMLElement>(null)
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const onSettledRef = useRef(onSettled)
   onSettledRef.current = onSettled
@@ -158,11 +168,21 @@ export function TimelineDock({
           drawerMounted && '-mb-px @min-[49rem]/timeline:gap-10',
         )}
       >
-        <div
-          style={{ opacity: expanded ? 1 : 0, transition: drawerOpacityTransition }}
-          className="flex min-w-0 flex-1 items-end justify-start @max-[49rem]/timeline:absolute @max-[49rem]/timeline:bottom-full @max-[49rem]/timeline:start-0"
-        >
-          {drawerMounted && editor && <ReturnToEditChip editor={editor} expanded={expanded} />}
+        <div className="flex min-w-0 flex-1 flex-col items-start @max-[49rem]/timeline:w-full @max-[49rem]/timeline:absolute @max-[49rem]/timeline:bottom-full @max-[49rem]/timeline:start-0">
+          {/* Only lift the switcher above the tools when there isn't room beside them. */}
+          <div
+            className={cn(
+              'flex max-w-full empty:hidden @max-[62rem]/timeline:absolute @max-[62rem]/timeline:start-0 @max-[62rem]/timeline:bottom-full @max-[62rem]/timeline:mb-2',
+              drawerMounted && 'mb-2 @max-[49rem]/timeline:mb-12',
+            )}
+          >
+            {start}
+          </div>
+          {drawerMounted && editor && (
+            <div style={{ opacity: expanded ? 1 : 0, transition: drawerOpacityTransition }}>
+              <ReturnToEditChip editor={editor} expanded={expanded} />
+            </div>
+          )}
         </div>
 
         <div className="shrink-0 @max-[49rem]/timeline:mx-auto">{dock(expanded)}</div>
@@ -185,6 +205,7 @@ export function TimelineDock({
 
       {drawerMounted && editor && (
         <section
+          ref={drawerRef}
           data-timeline-chrome={phase === 'open' ? '' : undefined}
           data-testid="timeline-drawer"
           aria-label={t.label}
@@ -205,6 +226,7 @@ export function TimelineDock({
           <TimelineDrawerContent
             editor={editor}
             height={height}
+            drawerRef={drawerRef}
             pxPerSec={pxPerSec}
             onPxPerSecChange={setPxPerSec}
             zoomApiRef={zoomApiRef}

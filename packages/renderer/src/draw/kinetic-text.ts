@@ -21,6 +21,7 @@ import { placedBounds, type PlacedLine, placedPoint, type PlacedRun } from '../t
 import { drawsLines, gradientKey, imageKey, linesColour, passPaint, type TextPass } from '../text/text-paint.ts'
 import { flipMatrix } from './flip.ts'
 import { fillPath, imagePlacement, paintFor } from './paint.ts'
+import { markVolatile } from './paths.ts'
 
 type TextLayer = Extract<SceneLayer, { type: 'text' }>
 
@@ -61,7 +62,9 @@ export function drawKineticText(
       if (drawnSides) {
         const avgAlpha =
           glyphPoses.length > 0 ? glyphPoses.reduce((sum, g) => sum + g.opacity, 0) / glyphPoses.length : 1
-        if (avgAlpha > 0.05) {
+        if (avgAlpha >= 0.999) {
+          drawKineticSides(ck, canvas, props, drawnSides, box, resources)
+        } else if (avgAlpha > 0.05) {
           const fadePaint = new ck.Paint()
           try {
             fadePaint.setAlphaf(avgAlpha)
@@ -77,14 +80,15 @@ export function drawKineticText(
         }
       }
 
-      const runsOf = (block: number) => placement.runs.filter((r) => r.block === block)
+      const runsByBlock: PlacedRun[][] = blocks.map(() => [])
+      for (const run of placement.runs) runsByBlock[run.block]?.push(run)
       for (const [i, b] of blocks.entries()) {
         if (b.outlineUnder) {
-          drawKineticPass(ck, canvas, runsOf(i), { kind: 'outline', under: true }, box, pose)
+          drawKineticPass(ck, canvas, runsByBlock[i] ?? [], { kind: 'outline', under: true }, box, pose)
         }
       }
       for (const [i, b] of blocks.entries()) {
-        const runs = runsOf(i)
+        const runs = runsByBlock[i] ?? []
         drawKineticPass(ck, canvas, runs, { kind: 'fill' }, box, pose)
         for (const { gradient } of b.gradientLines) {
           const pass: TextPass = { kind: 'lines', gradient: gradientKey(gradient) }
@@ -341,21 +345,27 @@ function drawKineticRunGlyphs(
     batch.xforms.push(xf[0], xf[1], xf[2], xf[3])
   }
 
-  for (const [key, batch] of batches) {
-    const paint = key === 255 ? basePaint : basePaint.copy()
-    let blob: TextBlob | null = null
-    try {
-      if (key !== 255) paint.setAlphaf(baseAlpha * (key / 255))
-      blob = ck.TextBlob.MakeFromRSXformGlyphs(
-        Uint16Array.from(batch.glyphs),
-        Float32Array.from(batch.xforms),
-        run.font,
-      )
-      if (blob) canvas.drawTextBlob(blob, 0, 0, paint)
-    } finally {
-      blob?.delete()
-      if (paint !== basePaint) paint.delete()
+  let mutatedAlpha = false
+  try {
+    for (const [key, batch] of batches) {
+      if (key !== 255 || mutatedAlpha) {
+        basePaint.setAlphaf(key === 255 ? baseAlpha : baseAlpha * (key / 255))
+        mutatedAlpha = true
+      }
+      let blob: TextBlob | null = null
+      try {
+        blob = ck.TextBlob.MakeFromRSXformGlyphs(
+          Uint16Array.from(batch.glyphs),
+          Float32Array.from(batch.xforms),
+          run.font,
+        )
+        if (blob) canvas.drawTextBlob(blob, 0, 0, basePaint)
+      } finally {
+        blob?.delete()
+      }
     }
+  } finally {
+    if (mutatedAlpha) basePaint.setAlphaf(baseAlpha)
   }
 }
 
@@ -382,36 +392,50 @@ function drawKineticRunLines(
   }
 
   const baseAlpha = basePaint.getColor()[3] ?? 1
-  for (let i = 0; i < run.glyphs.length; i++) {
-    const advance = run.advances[i] ?? 0
-    if (advance <= 0) continue
-    const offset = run.offsets[i] ?? 0
-    const unitIdx = unitIndexForOffset(ranges, offset)
-    const gPose = unitIdx >= 0 ? poses[unitIdx] : undefined
-    const alpha = gPose ? gPose.opacity : whitespaceAlpha(ranges, poses, offset)
-    if (alpha <= ALPHA_EPSILON) continue
-    const xf = composeGlyphXform(run, i, gPose)
-    let builder: PathBuilder | null = new ck.PathBuilder()
-    let path: Path | null = null
-    let paint: Paint | null = null
-    try {
+  const builders = new Map<number, PathBuilder>()
+  let mutatedAlpha = false
+  try {
+    for (let i = 0; i < run.glyphs.length; i++) {
+      const advance = run.advances[i] ?? 0
+      if (advance <= 0) continue
+      const offset = run.offsets[i] ?? 0
+      const unitIdx = unitIndexForOffset(ranges, offset)
+      const gPose = unitIdx >= 0 ? poses[unitIdx] : undefined
+      const alpha = gPose ? gPose.opacity : whitespaceAlpha(ranges, poses, offset)
+      if (alpha <= ALPHA_EPSILON) continue
+      const key = Math.round(alpha * 255)
+      let builder = builders.get(key)
+      if (!builder) {
+        builder = new ck.PathBuilder()
+        builders.set(key, builder)
+      }
+      const xf = composeGlyphXform(run, i, gPose)
       for (const { at, thickness } of lines) {
         const [top, bottom] = [at - thickness / 2, at + thickness / 2]
-        const corners = [0, top, advance, top, advance, bottom, 0, bottom]
-        const points: number[] = []
-        for (let c = 0; c < 8; c += 2) points.push(...placedPoint(xf, corners[c] ?? 0, corners[c + 1] ?? 0))
-        builder.addPolygon(points, true)
+        const [x0, y0] = placedPoint(xf, 0, top)
+        const [x1, y1] = placedPoint(xf, advance, top)
+        const [x2, y2] = placedPoint(xf, advance, bottom)
+        const [x3, y3] = placedPoint(xf, 0, bottom)
+        builder.addPolygon([x0, y0, x1, y1, x2, y2, x3, y3], true)
       }
-      path = builder.detachAndDelete()
-      builder = null
-      paint = alpha >= 0.999 ? basePaint : basePaint.copy()
-      if (paint !== basePaint) paint.setAlphaf(baseAlpha * alpha)
-      canvas.drawPath(path, paint)
-    } finally {
-      builder?.delete()
-      path?.delete()
-      if (paint && paint !== basePaint) paint.delete()
     }
+    for (const [key, builder] of builders) {
+      builders.delete(key)
+      const path = builder.detachAndDelete()
+      try {
+        markVolatile(path)
+        if (key !== 255 || mutatedAlpha) {
+          basePaint.setAlphaf(key === 255 ? baseAlpha : baseAlpha * (key / 255))
+          mutatedAlpha = true
+        }
+        canvas.drawPath(path, basePaint)
+      } finally {
+        path.delete()
+      }
+    }
+  } finally {
+    for (const builder of builders.values()) builder.delete()
+    if (mutatedAlpha) basePaint.setAlphaf(baseAlpha)
   }
 }
 

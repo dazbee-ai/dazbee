@@ -92,6 +92,9 @@ export const SNAP_DISTANCE = 6
 
 const EXACT = 0.01
 
+/** Sorted views of target lines built by `snapTargets`, enabling O(log N) range queries without reordering callers' arrays. */
+const sortedLines = new WeakMap<Line[], Line[]>()
+
 const lines = (boxes: WithinBox[], axis: 'x' | 'y'): Line[] =>
   boxes.flatMap((b, box) => {
     if (b.follows?.[axis === 'x' ? 'width' : 'height']) return []
@@ -122,6 +125,14 @@ export function snapTargets(beside: Rect[], within: WithinBox[], parent: string,
   const xs = lines(boxes, 'x')
   const ys = lines(boxes, 'y')
   for (const { axis, at, from, to } of guides) (axis === 'x' ? xs : ys).push({ at, box: -1, span: { from, to } })
+  sortedLines.set(
+    xs,
+    [...xs].sort((a, b) => a.at - b.at),
+  )
+  sortedLines.set(
+    ys,
+    [...ys].sort((a, b) => a.at - b.at),
+  )
   return { parent, boxes, beside, xs, ys }
 }
 
@@ -201,6 +212,21 @@ export function snapResize(box: Rect, handle: Handle, targets: Targets, reach: n
 /** The nearest snap of some of the moving box's lines to the targets' lines, as the offset it needs; null with none within `reach`. */
 export function nearestLine(moving: number[], targets: Line[], reach: number) {
   let best: number | null = null
+  const sorted = sortedLines.get(targets)
+  if (sorted) {
+    for (const m of moving) {
+      let i = lowerBound(sorted, m - reach)
+      const limit = m + reach
+      while (i < sorted.length) {
+        const t = sorted[i]
+        if (!t || t.at > limit) break
+        const d = t.at - m
+        if (Math.abs(d) <= reach && (best === null || Math.abs(d) < Math.abs(best))) best = d
+        i++
+      }
+    }
+    return best
+  }
   for (const t of targets) {
     for (const m of moving) {
       const d = t.at - m
@@ -219,9 +245,16 @@ function nearestGap(moving: Rect, boxes: Rect[], axis: Axis, reach: number) {
   const row = boxes
     .filter((b) => overlaps(b, moving, across(axis)) && !overlaps(b, moving, axis))
     .sort((a, b) => startOf(a, axis) - startOf(b, axis))
-  const before = row
-    .filter((b) => endOf(b, axis) <= startOf(moving, axis))
-    .sort((a, b) => endOf(b, axis) - endOf(a, axis))[0]
+  const movingStart = startOf(moving, axis)
+  let before: Rect | undefined
+  let beforeEnd = -Infinity
+  for (const b of row) {
+    const end = endOf(b, axis)
+    if (end <= movingStart && end > beforeEnd) {
+      before = b
+      beforeEnd = end
+    }
+  }
   const after = row.find((b) => startOf(b, axis) >= endOf(moving, axis))
   const gaps: number[] = []
   for (let i = 1; i < row.length; i++) {
@@ -256,11 +289,37 @@ function snapLinesFor(box: Rect, targets: Targets, axis: Axis): SnapLine[] {
     points: pointsOn(b, at, axis),
   })
   const found = new Map<number, { from: number; to: number; points: number[] }[]>()
-  for (const t of axis === 'x' ? targets.xs : targets.ys) {
-    if (!mine.some((m) => Math.abs(m - t.at) < EXACT)) continue
+  const addLine = (t: Line) => {
     const key = Math.round(t.at * 100) / 100
     const met = t.span ? { ...t.span, points: [] } : meet(targets.boxes[t.box] as Rect, t.at)
-    found.set(key, [...(found.get(key) ?? []), met])
+    let list = found.get(key)
+    if (!list) {
+      list = []
+      found.set(key, list)
+    }
+    list.push(met)
+  }
+  const axisLines = axis === 'x' ? targets.xs : targets.ys
+  const sorted = sortedLines.get(axisLines)
+  if (sorted) {
+    const seen = new Set<Line>()
+    for (const m of mine) {
+      let i = lowerBound(sorted, m - EXACT)
+      const limit = m + EXACT
+      while (i < sorted.length) {
+        const t = sorted[i]
+        if (!t || t.at >= limit) break
+        if (Math.abs(m - t.at) < EXACT && !seen.has(t)) {
+          seen.add(t)
+          addLine(t)
+        }
+        i++
+      }
+    }
+  } else {
+    for (const t of axisLines) {
+      if (mine.some((m) => Math.abs(m - t.at) < EXACT)) addLine(t)
+    }
   }
   return [...found].map(([at, lined]) => {
     const met = [...lined, meet(box, at)]
@@ -304,4 +363,16 @@ function gapsFor(box: Rect, boxes: Rect[], axis: Axis): Gap[] {
     const bottom = Math.min(endOf(a, other), endOf(b, other))
     return { axis, from: endOf(a, axis), to: startOf(b, axis), at: (top + bottom) / 2 }
   })
+}
+
+/** First index in sorted `lines` whose `at` is >= `value`. */
+function lowerBound(sorted: readonly Line[], value: number): number {
+  let lo = 0
+  let hi = sorted.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if ((sorted[mid]?.at ?? 0) < value) lo = mid + 1
+    else hi = mid
+  }
+  return lo
 }

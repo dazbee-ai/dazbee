@@ -8,6 +8,7 @@ import {
   type MotionClip,
   type MotionPath,
   resolveFrameTimeline,
+  type StaggerSpec,
   type TextSplitUnit,
   type TransformClip,
 } from '@dazbee/schema'
@@ -42,6 +43,10 @@ import { splitTextUnits, staggerOffsets, unitIndexForOffset } from './stagger.ts
 export type TextSplitCache = Map<string, { text: string; splits: Partial<Record<TextSplitUnit, TextUnitRange[]>> }>
 
 const SPLIT_RANK: Record<TextSplitUnit, number> = { none: 0, lines: 1, words: 2, chars: 3 }
+const DEFAULT_CHAR_STAGGER: StaggerSpec = { each: 0.03, from: 'start', seed: 1 }
+const DEFAULT_WORD_STAGGER: StaggerSpec = { each: 0.06, from: 'start', seed: 1 }
+
+const staggerCache = new WeakMap<StaggerSpec, Map<number, { delays: readonly number[]; maxDelay: number }>>()
 
 /**
  * Evaluates every layer in `scene` at `timeSec` in `'edit'` or `'live'` mode.
@@ -309,9 +314,8 @@ function applyKineticClip(
   if (kind === 'exit' && timeSec < clip.start) return
   if (kind === 'exit' && timeSec >= clip.start + dur && !(clip as ExitClip).holdAfter) return
 
-  const stagger = clip.stagger ?? { each: unit === 'chars' ? 0.03 : 0.06, from: 'start' as const, seed: 1 }
-  const delays = staggerOffsets(ranges.length, stagger)
-  const maxDelay = Math.max(0, ...delays)
+  const stagger = clip.stagger ?? (unit === 'chars' ? DEFAULT_CHAR_STAGGER : DEFAULT_WORD_STAGGER)
+  const { delays, maxDelay } = cachedStaggerOffsets(ranges.length, stagger)
   // Keep `scaledMaxDelay + unitDuration <= dur` even for short clips (`dur < 0.133s`) so the last
   // unit finishes smoothly at `clip.start + dur` without snapping.
   const minUnitDuration = Math.min(dur, 0.04)
@@ -392,6 +396,25 @@ function composeKineticDeltas(
       mergeGlyphPose(pose.glyphPoses[j] as GlyphPose, deltas[coarseIdx] as Partial<GlyphPose>)
     }
   }
+}
+
+function cachedStaggerOffsets(count: number, spec: StaggerSpec): { delays: readonly number[]; maxDelay: number } {
+  let byCount = staggerCache.get(spec)
+  const hit = byCount?.get(count)
+  if (hit) return hit
+  const delays = staggerOffsets(count, spec)
+  let maxDelay = 0
+  for (let i = 0; i < delays.length; i++) {
+    const d = delays[i] ?? 0
+    if (d > maxDelay) maxDelay = d
+  }
+  const entry = { delays, maxDelay }
+  if (!byCount) {
+    byCount = new Map()
+    staggerCache.set(spec, byCount)
+  }
+  byCount.set(count, entry)
+  return entry
 }
 
 function cachedSplit(

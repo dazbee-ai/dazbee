@@ -160,25 +160,28 @@ export function editorFrameResize({
     const guides = stay ? stayedGuides(startFrame?.guides, from, to) : startFrame?.guides
     // The design is live: the widths are kept as they are before the move changes them.
     const now = session.design()
-    const widths = new Map(g.texts.map((id) => [id, now.nodes[id]?.props.width]))
-    const written = transformDrag.writeStoredBoxes(start, boxes, () => writeFrame(g, to, guides))
+    const widths = g.texts.length > 0 ? new Map(g.texts.map((id) => [id, now.nodes[id]?.props.width])) : null
+    const written = transformDrag.writeStoredBoxes(start, boxes, () => writeFrame(now, g, to, guides))
     work.moves++
     work.written += written
-    fitResizedTexts(session.design(), frameId, (id) => widths.get(id), typing.fitText)
+    if (widths) fitResizedTexts(session.design(), frameId, (id) => widths.get(id), typing.fitText)
   }
   /**
    * Writes the frame's box and guides: each value that differs from the frame's as the drag began,
    * or that the drag wrote before, where it differs from the frame's own.
    */
-  function writeFrame(g: FrameResizeDrag, to: Rect, guides: Guide[] | undefined) {
-    const frame = session.design().frames[g.frameId]
+  function writeFrame(now: Design, g: FrameResizeDrag, to: Rect, guides: Guide[] | undefined) {
+    const frame = now.frames[g.frameId]
     if (!frame) return
     const change: Partial<Rect> & { guides?: Guide[] } = {}
     for (const key of ['x', 'y', 'width', 'height'] as const)
       if ((to[key] !== g.from[key] || g.wrote.has(key)) && frame[key] !== to[key]) change[key] = to[key]
-    const startGuides = JSON.stringify(g.start.frames[g.frameId]?.guides)
-    const moved = JSON.stringify(guides) !== startGuides || g.wrote.has('guides')
-    if (guides && moved && JSON.stringify(guides) !== JSON.stringify(frame.guides)) change.guides = guides
+    if (
+      guides &&
+      (g.wrote.has('guides') || !sameGuides(guides, g.start.frames[g.frameId]?.guides)) &&
+      !sameGuides(guides, frame.guides)
+    )
+      change.guides = guides
     for (const key of Object.keys(change)) g.wrote.add(key)
     // Another tab may delete the frame mid-drag; the drag then just leaves it be.
     if (Object.keys(change).length > 0) runQuietly(() => session.run('frame.update', { frameId: g.frameId, ...change }))
@@ -280,4 +283,16 @@ function resizedFrame(from: Rect, handle: Handle, p: Point, keepRatio: boolean, 
 /** A frame's own box, in its space: 0, 0, its width and height. */
 function sizeOf({ width, height }: Rect): Rect {
   return { x: 0, y: 0, width, height }
+}
+
+/** Whether two guide lists hold the same guides in the same order. */
+function sameGuides(a: readonly Guide[] | undefined, b: readonly Guide[] | undefined): boolean {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) {
+    const ga = a[i]
+    const gb = b[i]
+    if (!ga || !gb || ga.axis !== gb.axis || ga.at !== gb.at) return false
+  }
+  return true
 }

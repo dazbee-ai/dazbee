@@ -8,6 +8,7 @@ import {
   DesignMeta,
   type DesignRecords,
   Frame,
+  FrameBindableProperty,
   type HeldPart,
   isRecord,
   Layer,
@@ -63,8 +64,10 @@ const WRITE_ONCE: ReadonlySet<string> = new Set(['layer/type', 'meta/designId'])
 /** The keys of a layer that hold values set one by one, each under its own name: its props and its bindings. */
 const ONE_BY_ONE: ReadonlySet<string> = new Set(['props', BINDINGS_KEY])
 
-/** The names a binding may have: the bindable properties. */
+/** The names a layer binding may have: the bindable properties. */
 const BINDABLE: ReadonlySet<string> = new Set(BindableProperty.options)
+/** The names a frame binding may have: the frame-bindable properties. */
+const FRAME_BINDABLE: ReadonlySet<string> = new Set(FrameBindableProperty.options)
 
 /** The key of a record that orders it among its siblings. */
 export const ORDER_KEY: Readonly<Record<HeldPart, 'order' | 'index'>> = {
@@ -159,6 +162,11 @@ export function describe(part: Part, id: string): string {
 export function targetIssue(record: Rec, t: Target): string | undefined {
   if (!RECORD_KEYS[t.part].has(t.key)) return `${describe(t.part, t.id)} has no "${t.key}"`
   if (WRITE_ONCE.has(`${t.part}/${t.key}`)) return `${describe(t.part, t.id)}'s "${t.key}" is set only when it is made`
+  if (t.part === 'frame' && t.key === BINDINGS_KEY) {
+    return t.prop === undefined || FRAME_BINDABLE.has(t.prop)
+      ? undefined
+      : `there is no frame-bindable property "${t.prop}"`
+  }
   if (t.part !== 'layer' || !ONE_BY_ONE.has(t.key)) {
     return t.prop === undefined ? undefined : `${describe(t.part, t.id)}'s "${t.key}" is one value`
   }
@@ -203,10 +211,18 @@ export function withValue(record: Rec, t: Target, to: unknown, owned: ReadonlySe
   return write(record, t.key, empty ? undefined : next, owned)
 }
 
-/** Every target `record` holds a value at: a layer's props and bindings one by one. */
+/** Every target `record` holds a value at: a layer's props and bindings, and a frame's bindings, one by one. */
 export function targetsOf(part: Part, id: string, record: Rec): Target[] {
   const out: Target[] = []
-  for (const key of Object.keys(record)) if (part !== 'layer' || !ONE_BY_ONE.has(key)) out.push({ part, id, key })
+  for (const key of Object.keys(record)) {
+    if (part === 'layer' && ONE_BY_ONE.has(key)) continue
+    if (part === 'frame' && key === BINDINGS_KEY) continue
+    out.push({ part, id, key })
+  }
+  if (part === 'frame') {
+    for (const prop of Object.keys(mapOf(record, BINDINGS_KEY))) out.push({ part, id, key: BINDINGS_KEY, prop })
+    return out
+  }
   if (part !== 'layer') return out
   for (const prop of Object.keys(mapOf(record, BINDINGS_KEY))) out.push({ part, id, key: BINDINGS_KEY, prop })
   const props = mapOf(record, 'props')

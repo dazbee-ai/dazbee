@@ -99,11 +99,13 @@ function drawPlaced(
   box: Rect,
   resources: Resources,
 ) {
-  const runsOf = (block: number) => placed.runs.filter((r) => r.block === block)
+  const runsByBlock: PlacedRun[][] = blocks.map(() => [])
+  for (const run of placed.runs) runsByBlock[run.block]?.push(run)
   for (const [i, b] of blocks.entries())
-    if (b.outlineUnder) drawPlacedPass(ck, canvas, runsOf(i), { kind: 'outline', under: true }, box, resources)
+    if (b.outlineUnder)
+      drawPlacedPass(ck, canvas, runsByBlock[i] ?? [], { kind: 'outline', under: true }, box, resources)
   for (const [i, b] of blocks.entries()) {
-    const runs = runsOf(i)
+    const runs = runsByBlock[i] ?? []
     drawPlacedPass(ck, canvas, runs, { kind: 'fill' }, box, resources)
     for (const { gradient } of b.gradientLines) {
       const pass: TextPass = { kind: 'lines', gradient: gradientKey(gradient) }

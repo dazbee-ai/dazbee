@@ -2,8 +2,11 @@
 // a new one, where something goes below everything on a page, and the frame a layer is in; and what a new frame and a blank design start as.
 import type { DesignInput, DesignMeta } from './design.ts'
 import type { Paint } from './paint.ts'
-import { inOrder } from './primitives.ts'
+import { byCodeUnits, inOrder } from './primitives.ts'
 import type { PageBox } from './sections.ts'
+
+/** Fast lookup for the frame holding a layer, registered by stores that already track it. */
+export type FrameIndex = (id: string) => string | undefined
 
 /** The gap the frame rule leaves between a page's rightmost frame and a new one. */
 export const FRAME_GAP = 200
@@ -11,12 +14,44 @@ export const FRAME_GAP = 200
 /** A new frame's background: transparent (no fills), showing the stage checkerboard until filled. */
 export const NEW_FRAME_FILLS: Paint[] = []
 
+/** Registered frame-id lookups keyed by `design.nodes`. */
+const frameIndexes = new WeakMap<object, FrameIndex>()
+
+/** Cached per-page sorted frames for frozen `design.frames` records. */
+const pageFramesCache = new WeakMap<object, Map<string, [string, unknown][]>>()
+
+/** Registers a frame lookup for a design's `nodes` record so `frameIdOf` avoids walking parents. */
+export function registerFrameIndex(nodes: object, index: FrameIndex) {
+  frameIndexes.set(nodes, index)
+}
+
 /** A page's frames as `[id, frame]` pairs, by order, ties broken by id. */
 export function framesOf<F extends { readonly pageId: string; readonly order: string }>(
   design: { readonly frames: Readonly<Record<string, F>> },
   pageId: string,
 ): [string, F][] {
-  return inOrder(design.frames).filter(([, frame]) => frame.pageId === pageId)
+  if (Object.isFrozen(design.frames)) {
+    let byPage = pageFramesCache.get(design.frames)
+    if (!byPage) {
+      byPage = new Map()
+      for (const entry of Object.entries(design.frames)) {
+        const list = byPage.get(entry[1].pageId)
+        if (list) list.push(entry)
+        else byPage.set(entry[1].pageId, [entry])
+      }
+      for (const list of byPage.values()) {
+        list.sort(([a, x], [b, y]) => byCodeUnits((x as F).order, (y as F).order) || byCodeUnits(a, b))
+      }
+      pageFramesCache.set(design.frames, byPage)
+    }
+    const found = byPage.get(pageId)
+    return found ? (found.slice() as [string, F][]) : []
+  }
+  const out: [string, F][] = []
+  for (const [id, frame] of Object.entries(design.frames)) {
+    if (frame.pageId === pageId) out.push([id, frame])
+  }
+  return out.sort(([a, x], [b, y]) => byCodeUnits(x.order, y.order) || byCodeUnits(a, b))
 }
 
 /**
@@ -115,11 +150,26 @@ export function frameIdOf(
   },
   id: string,
 ): string | undefined {
-  const seen = new Set<string>()
-  for (let up: string | undefined = id; up !== undefined && !seen.has(up); up = design.nodes[up]?.parentId) {
+  if (Object.hasOwn(design.frames, id)) return id
+  const indexed = frameIndexes.get(design.nodes)
+  if (indexed) return indexed(id)
+  let seen: Set<string> | undefined
+  let steps = 0
+  let up: string | undefined = id
+  while (up !== undefined) {
     if (Object.hasOwn(design.frames, up)) return up
     if (!Object.hasOwn(design.nodes, up)) return undefined
-    seen.add(up)
+    const parentId: string | undefined = design.nodes[up]?.parentId
+    if (parentId === undefined) return undefined
+    if (seen) {
+      if (seen.has(up)) return undefined
+      seen.add(up)
+    } else if (++steps > 8) {
+      seen = new Set([up])
+    } else if (parentId === up || parentId === id) {
+      return undefined
+    }
+    up = parentId
   }
   return undefined
 }

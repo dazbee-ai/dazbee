@@ -99,8 +99,10 @@ export function editorDrawnPlaces({ session, scenes }: DrawnPlacesDeps) {
     return { parentOf, of }
   }
   function drawnProps(id: string, from: Design = session.design()) {
-    const own = from.nodes[id]?.props ?? {}
-    const laid = laidOut(id, from) ? laidOutBoxIn(id, from) : null
+    const node = from.nodes[id]
+    const own = node?.props ?? {}
+    const boundText = node?.type === 'text' && node.bindings?.text !== undefined && node.props.boxMode !== 'fixed'
+    const laid = laidOut(id, from) || boundText ? laidOutBoxIn(id, from) : null
     return laid ? { ...own, ...sized(laid) } : own
   }
   /** A shown layer's box as its frame is laid out, before its containers turn it; null for a hidden one. */

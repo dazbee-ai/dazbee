@@ -29,13 +29,13 @@ function endName(design: Design, id: string) {
 }
 
 export function ConnectorPanel({ editor, connectorId }: { editor: Editor; connectorId: string }) {
-  const { open } = useEditState()
+  const visible = useEditState((s) => selectionPanelShows(s.open, true))
   const c = useMessages().editor.connectors
   const { design } = useLiveDesign(editor)
   const connector = Object.hasOwn(design.connectors, connectorId) ? design.connectors[connectorId] : undefined
   const from = connector && endName(design, connector.from)
   const to = connector && endName(design, connector.to)
-  if (from === undefined || to === undefined || !selectionPanelShows(open, true)) return null
+  if (from === undefined || to === undefined || !visible) return null
   return (
     <SelectionPanel
       editor={editor}

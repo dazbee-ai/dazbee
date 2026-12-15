@@ -78,6 +78,8 @@ export interface MoveDragDeps {
   snapMoved: () => void
   /** Writes new boxes: what changed from `start`, and what the drag changed and put back. */
   writeBoxes: (frame: Frame, start: Map<string, Box>, next: Map<string, Box>) => void
+  /** Writes new boxes for multiple frames in one batch when dragging across frames. */
+  writeManyBoxes?: (parts: readonly { frame: Frame; start: Map<string, Box>; next: Map<string, Box> }[]) => void
   /** The shown page's frames as last drawn. */
   frames: () => readonly Frame[]
 }
@@ -123,6 +125,7 @@ export function editorMoveDrag({
   showSnap,
   snapMoved,
   writeBoxes,
+  writeManyBoxes,
   frames,
 }: MoveDragDeps): EditorMoveDrag {
   /** A press that moves the selection: a drag of the layers no flow places, one undo step. */
@@ -256,12 +259,24 @@ export function editorMoveDrag({
       showSnap({ frame: g.frame, parent: g.targets.parent, layers: g.roots, snapLines: s.snapLines, gaps: s.gaps })
     }
     const next = new Map([...g.boxes].map(([id, b]) => [id, moveBy(b, { x: dx, y: dy }, toX, toY)]))
-    writeBoxes(g.frame, g.boxes, next)
-    // The other frames' layers go the same way across their frames, inside whatever turns them there.
-    for (const other of g.others) {
-      const step = localStep(frameStep({ x: dx, y: dy }, g.around), other.around)
-      writeBoxes(other.frame, other.boxes, new Map([...other.boxes].map(([id, b]) => [id, moveBy(b, step, toX, toY)])))
+    if (g.others.length === 0) {
+      writeBoxes(g.frame, g.boxes, next)
+      return
     }
+    // The other frames' layers go the same way across their frames, inside whatever turns them there.
+    const parts = [
+      { frame: g.frame, start: g.boxes, next },
+      ...g.others.map((other) => {
+        const step = localStep(frameStep({ x: dx, y: dy }, g.around), other.around)
+        return {
+          frame: other.frame,
+          start: other.boxes,
+          next: new Map([...other.boxes].map(([id, b]) => [id, moveBy(b, step, toX, toY)])),
+        }
+      }),
+    ]
+    if (writeManyBoxes) writeManyBoxes(parts)
+    else for (const part of parts) writeBoxes(part.frame, part.start, part.next)
   }
 
   return { pressMove, moveTo, setAlt, carries, copiesUnmoved }

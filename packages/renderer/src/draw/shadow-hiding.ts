@@ -36,6 +36,8 @@ type Hide = { by: 'pixels' } | ({ by: 'cover'; filled: boolean; strokes: Stroke[
 /** A colour matrix that keeps a pixel as far as it is clear: its alpha turned to 1 − alpha. */
 const INVERT_ALPHA = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, 1]
 
+const blendsBehindCache = new WeakMap<SceneLayer, boolean>()
+
 /**
  * Draws a layer's drop shadows and glows in their order, cast from what `content` draws, then the
  * layer as `drawn` draws it, its layer blur included: over them, and over each hidden one only
@@ -106,13 +108,17 @@ function hideBy(ck: CanvasKit, layer: SceneLayer, blurred: boolean, resources: R
  * Whether a layer inside `layer`, at any depth, blends with what is behind it: by a blend mode, or
  * by a background blur.
  */
-function blendsBehind(layer: SceneLayer): boolean {
-  return layer.children.some(
+export function blendsBehind(layer: SceneLayer): boolean {
+  const cached = blendsBehindCache.get(layer)
+  if (cached !== undefined) return cached
+  const result = layer.children.some(
     (child) =>
       (child.props.blendMode !== 'normal' && child.props.blendMode !== 'pass-through') ||
       child.props.effects.some((e) => e.type === 'backgroundBlur' && e.radius > 0) ||
       blendsBehind(child),
   )
+  blendsBehindCache.set(layer, result)
+  return result
 }
 
 /**

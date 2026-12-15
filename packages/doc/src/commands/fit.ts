@@ -337,7 +337,7 @@ function scaledDashes(dashes: number[], s: number): number[] {
 
 /** The smallest letters of a text as it draws them at the least its shrink to fit allows; a curved text draws none. */
 function drawnSmallest(props: TextProps): number | undefined {
-  const fit = props.curve ? undefined : props.shrinkToFit
+  const fit = props.curve && props.boxMode === 'autoWidth' ? undefined : props.shrinkToFit
   return smallestLetters(props, fit ? fit.min / props.style.fontSize : 1)?.size
 }
 

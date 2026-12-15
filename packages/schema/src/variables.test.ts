@@ -5,18 +5,24 @@ import { fontUses } from './font-uses.ts'
 import {
   BINDABLE_PROPERTIES,
   bindablePropertyOf,
+  bindFrameFills,
   Bindings,
   bindProps,
   boundValueOf,
   BrandToken,
   canBind,
   fitsProperty,
+  FrameBindings,
+  isBrandRef,
+  isVariantRef,
   overlappingBindings,
   type TextLook,
   VALUE_KINDS,
   valueKindOf,
   VariableRef,
   type Variables,
+  variantVariableIdOf,
+  varRef,
 } from './variables.ts'
 
 const red = '#E0262BFF'
@@ -57,12 +63,23 @@ const lookProps = {
 }
 
 describe('BrandToken', () => {
-  it('names tokens as lowercase words and refs as brand:<token>', () => {
+  it('names tokens as lowercase words and refs as brand:<token> or var:<id>', () => {
     expect(BrandToken.safeParse('sale-red').success).toBe(true)
     expect(BrandToken.safeParse('Sale Red').success).toBe(false)
     expect(VariableRef.safeParse('brand:primary').success).toBe(true)
     expect(VariableRef.safeParse('brand:').success).toBe(false)
     expect(VariableRef.safeParse('theme:primary').success).toBe(false)
+    expect(VariableRef.safeParse('var:product_name').success).toBe(true)
+    expect(VariableRef.safeParse('var:v1').success).toBe(true)
+    expect(VariableRef.safeParse('var:').success).toBe(false)
+    expect(VariableRef.safeParse('var:bad space').success).toBe(false)
+    expect(varRef('price')).toBe('var:price')
+    expect(isBrandRef('brand:primary')).toBe(true)
+    expect(isBrandRef('var:price')).toBe(false)
+    expect(isVariantRef('var:price')).toBe(true)
+    expect(isVariantRef('brand:primary')).toBe(false)
+    expect(variantVariableIdOf('var:price')).toBe('price')
+    expect(variantVariableIdOf('brand:primary')).toBeUndefined()
   })
 })
 
@@ -255,8 +272,22 @@ describe('BINDABLE_PROPERTIES', () => {
 describe('Bindings', () => {
   it('holds a binding for each bindable property, and no other', () => {
     expect(Object.keys(Bindings.shape)).toEqual(Object.keys(BINDABLE_PROPERTIES))
-    expect(Object.keys(Bindings.shape)).toEqual(['fill', 'textColor', 'fontFamily', 'image', 'textStyle'])
-    expect(Bindings.parse({ fill: 'brand:primary', stroke: 'brand:accent' })).toEqual({ fill: 'brand:primary' })
+    expect(Object.keys(Bindings.shape)).toEqual([
+      'fill',
+      'textColor',
+      'fontFamily',
+      'image',
+      'textStyle',
+      'text',
+      'visible',
+    ])
+    expect(
+      Bindings.parse({ fill: 'brand:primary', text: 'var:name', visible: 'var:sale', stroke: 'brand:accent' }),
+    ).toEqual({
+      fill: 'brand:primary',
+      text: 'var:name',
+      visible: 'var:sale',
+    })
   })
 
   it('stores bindings on a layer, and fontUses gives the bound brand family', () => {
@@ -458,4 +489,50 @@ describe('bindProps', () => {
     )
     expect(bound.style.fontFamily).toBe('Playfair Display')
   })
+
+  it('sets text content and clears stale runs when changed, and keeps props unchanged when equal', () => {
+    const props = {
+      text: 'Matcha Latte',
+      runs: [{ start: 0, end: 6, style: { fontWeight: 700 } }],
+      style: { fontFamily: 'Inter', color: navy, fontSize: 32 },
+    }
+    const bound = bindProps('text', props, { text: 'var:product_name' }, { 'var:product_name': 'Yuzu' })
+    expect(bound.text).toBe('Yuzu')
+    expect(bound.runs).toEqual([])
+    expect(bindProps('text', props, { text: 'var:product_name' }, { 'var:product_name': 'Matcha Latte' })).toBe(props)
+    expect(bindProps('text', props, { text: 'var:product_name' }, { 'var:product_name': true })).toBe(props)
+  })
+
+  it('sets layer visibility from a boolean variable on any layer type', () => {
+    for (const type of TYPES) {
+      expect(canBind(type, 'visible')).toBe(true)
+      const props = { visible: true, opacity: 1 }
+      const hidden = bindProps(type, props, { visible: 'var:sale_badge' }, { 'var:sale_badge': false })
+      expect(hidden.visible).toBe(false)
+      expect(bindProps(type, props, { visible: 'var:sale_badge' }, { 'var:sale_badge': true })).toBe(props)
+      expect(bindProps(type, props, { visible: 'var:sale_badge' }, { 'var:sale_badge': 'false' })).toBe(props)
+    }
+  })
+})
+
+describe('FrameBindings', () => {
+  it('binds frame background fill colour and image fill from variables', () => {
+    expect(FrameBindings.parse({ fill: 'var:bg', image: 'var:hero' })).toEqual({ fill: 'var:bg', image: 'var:hero' })
+    const fills = [{ type: 'solid' as const, color: navy }]
+    expect(bindFrameFills(fills, { fill: 'var:bg' }, { 'var:bg': red })).toEqual([{ type: 'solid', color: red }])
+    expect(bindFrameFills(fills, { fill: 'var:bg' }, {})).toBe(fills)
+    const imgFills = [{ type: 'image' as const, assetId: 'old', fit: 'fill' as const, opacity: 1 }]
+    expect(bindFrameFills(imgFills, { image: 'var:hero' }, { 'var:hero': 'new-img' })).toEqual([
+      { type: 'image', assetId: 'new-img', fit: 'fill', opacity: 1 },
+    ])
+  })
+})
+
+it('draws a variable on an empty background once its value arrives without changing the fallback', () => {
+  const fills: never[] = []
+  expect(bindFrameFills(fills, { fill: 'var:bg' }, { 'var:bg': red })).toEqual([{ type: 'solid', color: red }])
+  expect(bindProps('box', { fills }, { image: 'var:photo' }, { 'var:photo': 'latte' }).fills).toEqual([
+    { type: 'image', assetId: 'latte', opacity: 1, fit: 'fit' },
+  ])
+  expect(fills).toEqual([])
 })

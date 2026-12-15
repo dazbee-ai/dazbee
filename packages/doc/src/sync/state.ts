@@ -42,6 +42,7 @@ export interface ReadState {
   valueOf(target: Target): unknown
   subtree(id: string): string[]
   toRecords(): DesignRecords
+  toHeadRecords(): Omit<DesignRecords, 'nodes'>
 }
 
 /** A change set rejected: why, as a code for the tab, and in words for the log. */
@@ -290,6 +291,20 @@ export class DesignState implements ReadState {
       sections: held('section'),
       connectors: held('connector'),
     })
+  }
+
+  /** The head records as plain JSON (meta, pages, frames, sections, connectors), without materializing layers. */
+  toHeadRecords(): Omit<DesignRecords, 'nodes'> {
+    const held = (part: HeldPart) => Object.fromEntries(this.ids(part).map((id) => [id, this.get(part, id)]))
+    const sections = this.#counts.section > 0 ? held('section') : undefined
+    const connectors = this.#counts.connector > 0 ? held('connector') : undefined
+    return {
+      meta: this.get('meta', META_ID) ?? {},
+      pages: held('page'),
+      frames: held('frame'),
+      ...(sections ? { sections } : {}),
+      ...(connectors ? { connectors } : {}),
+    }
   }
 
   /** Notes in `placed` the records this overlay created or moved to another holder, as placed `by`, and drops the deleted. */

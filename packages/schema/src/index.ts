@@ -36,9 +36,11 @@ export {
   MAX_GUIDES,
   type MediaAssetIds,
   mediaAssetIds,
+  type NodeChildrenIndex,
   Page,
   parseDesign,
   type ParseResult,
+  registerNodeChildrenIndex,
   SCHEMA_VERSION,
   type StructureInput,
   type StructureLookup,
@@ -48,14 +50,17 @@ export {
   blankDesign,
   coverFrame,
   FRAME_GAP,
+  type FrameIndex,
   frameIdOf,
   framesOf,
   freeSpot,
   NEW_FRAME_FILLS,
   newFramePosition,
+  registerFrameIndex,
 } from './frames.ts'
 export * from './effects.ts'
 export * from './export.ts'
+export * from './feeds-api.ts'
 export * from './figma-import.ts'
 export * from './font-uses.ts'
 export * from './image-header.ts'
@@ -80,4 +85,5 @@ export * from './style.ts'
 export * from './sync.ts'
 export * from './typography.ts'
 export * from './variables.ts'
+export * from './variants.ts'
 export * from './versions.ts'

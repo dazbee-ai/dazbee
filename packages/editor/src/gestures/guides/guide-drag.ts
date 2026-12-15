@@ -92,7 +92,7 @@ export interface EditorGuideDrag {
    */
   release(g: GuideDrag): void
   /** Follows the pointer hovering at a stage point, or off the stage with null; returns whether the guide under it changed. */
-  hover(at: Point | null): boolean
+  hover(at: Point | null, onHandle?: boolean): boolean
   /** The cursor a press at a stage point would drag a guide with, as CSS names it; empty where it would drag none. */
   cursorAt(at: Point, overHandle: boolean): string
   /**
@@ -271,8 +271,8 @@ export function editorGuideDrag({
     runQuietly(() => session.run('guide.remove', { frameId, index }))
     if (picked?.frameId === frameId && picked.index === index) selection.selectGuide(null)
   }
-  function hover(at: Point | null) {
-    const next = at && takes() && !overHandle(at, false, true) ? under(at) : null
+  function hover(at: Point | null, onHandle?: boolean) {
+    const next = at && takes() && !(onHandle ?? overHandle(at, false, true)) ? under(at) : null
     const changed = next?.frameId !== hovered?.frameId || next?.index !== hovered?.index || next?.at !== hovered?.at
     hovered = next
     return changed

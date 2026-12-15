@@ -199,15 +199,24 @@ export async function openTab(options: OpenTabOptions): Promise<OpenTab> {
   }
   const opened = store as unknown as ClientStore
   const ended = () => link.ended() !== null
+  const readOnly = () => link.viewOnly() || ended()
 
   return {
     store: opened,
     link,
     kept: saved !== undefined,
     access: {
-      readOnly: () => link.viewOnly() || ended(),
+      readOnly,
       quiet: ended,
-      onChange: (listener) => link.onStatus(listener),
+      onChange(listener) {
+        let was = readOnly()
+        return link.onStatus(() => {
+          const now = readOnly()
+          if (now === was) return
+          was = now
+          listener()
+        })
+      },
     },
     linkNotices: {
       on(listener) {

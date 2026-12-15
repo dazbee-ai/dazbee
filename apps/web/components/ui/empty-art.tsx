@@ -9,6 +9,7 @@ export const PAGE_ARTS = [
   'cards',
   'folder',
   'board',
+  'feeds',
   'template',
   'media',
   'kit',

@@ -76,6 +76,10 @@ export function makeResources(ck: CanvasKit, bytes: ResourceBytes): Resources & 
 export function resourceCache(ck: CanvasKit) {
   // Decoded images by asset id, each with the bytes it was decoded from.
   const images = new Map<string, { bytes: Uint8Array; image: Image }>()
+  // Stable view of decoded images, rebuilt only when entries change so downstream caches stay warm.
+  let cachedImages: Map<string, Image> | null = null
+  // Stable copy of fallbackFamilies, rebuilt only when the list changes.
+  let cachedFallbacks: string[] | null = null
   // The registered fonts, with the list they were registered from.
   let fonts:
     | {
@@ -91,11 +95,17 @@ export function resourceCache(ck: CanvasKit) {
     const registered = fontsFor(bytes.fonts)
     return {
       fonts: registered.collection,
-      fallbackFamilies: [...bytes.fallbackFamilies],
+      fallbackFamilies: fallbacksFor(bytes.fallbackFamilies),
       familyFeatures: registered.features,
       familySuperSubs: registered.scripts,
       images: imagesFor(bytes.images),
     }
+  }
+
+  function fallbacksFor(list: string[]) {
+    if (cachedFallbacks && sameStrings(cachedFallbacks, list)) return cachedFallbacks
+    cachedFallbacks = [...list]
+    return cachedFallbacks
   }
 
   function fontsFor(list: ResourceBytes['fonts']) {
@@ -118,10 +128,12 @@ export function resourceCache(ck: CanvasKit) {
   }
 
   function imagesFor(wanted: ResourceBytes['images']) {
+    let changed = cachedImages === null
     for (const [id, entry] of images) {
       if (wanted[id] !== entry.bytes) {
         entry.image.delete()
         images.delete(id)
+        changed = true
       }
     }
     for (const [id, encoded] of Object.entries(wanted)) {
@@ -129,13 +141,19 @@ export function resourceCache(ck: CanvasKit) {
       const image = ck.MakeImageFromEncoded(encoded)
       if (!image) throw new Error(`CanvasKit can't decode the image for asset "${id}"`)
       images.set(id, { bytes: encoded, image })
+      changed = true
     }
-    return new Map([...images].map(([id, { image }]) => [id, image]))
+    if (changed || !cachedImages) {
+      cachedImages = new Map([...images].map(([id, { image }]) => [id, image]))
+    }
+    return cachedImages
   }
 
   function destroy() {
     for (const { image } of images.values()) image.delete()
     images.clear()
+    cachedImages = null
+    cachedFallbacks = null
     freeFonts()
   }
 
@@ -144,6 +162,10 @@ export function resourceCache(ck: CanvasKit) {
 
 function sameFonts(a: ResourceBytes['fonts'], b: ResourceBytes['fonts']) {
   return a.length === b.length && a.every((f, i) => f.family === b[i]?.family && f.bytes === b[i]?.bytes)
+}
+
+function sameStrings(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((s, i) => s === b[i])
 }
 
 /** An image's own size: the size it was drawn from when `image` is a display copy, else its own. */

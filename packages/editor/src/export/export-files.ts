@@ -4,8 +4,10 @@ import type { Session } from '@dazbee/doc'
 import { collectFrameAudioSources, type ExportedFile, type StereoPcm, type SupportedVideoFormats } from '@dazbee/export'
 import {
   type Design,
+  type ExportBatchRequestInput,
   ExportRequest,
   type ExportRequestInput,
+  imageAssetIds,
   isAnimatedExport,
   mediaAssetIds,
   resolveFrameTimeline,
@@ -17,11 +19,11 @@ import type { EditorPngCopy, PngChoice } from './png-copy.ts'
 
 export interface ExportFilesDeps {
   session: Pick<Session, 'design'>
-  resources: Pick<EditorResources, 'bytesFor' | 'load' | 'loaded'>
+  resources: Pick<EditorResources, 'bytesFor' | 'load' | 'loaded' | 'prepareImages'>
   /** Raw byte fetcher for video & audio assets used during animated exports. */
   assetBytes?: ((assetId: string) => Promise<Uint8Array>) | undefined
   /** The export worker's client: exports are drawn in a worker of their own, started at the first one. */
-  exporter: Pick<ExportClient, 'run' | 'supportedVideoFormats'>
+  exporter: Pick<ExportClient, 'run' | 'runBatch' | 'supportedVideoFormats'>
   /** What Copy as PNG takes and draws. */
   pngCopy: Pick<EditorPngCopy, 'chosen' | 'designOf' | 'pngToCopy'>
 }
@@ -30,6 +32,11 @@ export interface ExportFilesDeps {
 export interface EditorExportFiles {
   files(
     request: ExportRequestInput,
+    progress?: (done: number, total: number) => void,
+    signal?: AbortSignal,
+  ): Promise<ExportedFile>
+  batch(
+    request: ExportBatchRequestInput,
     progress?: (done: number, total: number) => void,
     signal?: AbortSignal,
   ): Promise<ExportedFile>
@@ -64,6 +71,35 @@ export function editorExportFiles({
     return exporter.run(design, request, resources.bytesFor(design), progress, signal, mediaPayload)
   }
 
+  async function exportBatch(
+    request: ExportBatchRequestInput,
+    progress?: (done: number, total: number) => void,
+    signal?: AbortSignal,
+  ) {
+    const design = session.design()
+    const neededImages = new Set<string>()
+    for (const variant of request.variants) {
+      for (const frameId of request.frameIds) {
+        const vars = variant.frameVariables[frameId]
+        for (const id of imageAssetIds(design, [frameId], vars)) neededImages.add(id)
+      }
+    }
+    resources.load(design, request.frameIds)
+    if (neededImages.size > 0) await resources.prepareImages([...neededImages])
+    await resources.loaded()
+    const mediaPayload = await prepareAnimatedMedia(
+      design,
+      {
+        frameIds: request.frameIds,
+        type: request.type,
+        ...(request.duration !== undefined ? { duration: request.duration } : {}),
+      },
+      assetBytes,
+      signal,
+    )
+    return exporter.runBatch(design, request, resources.bytesFor(design), progress, signal, mediaPayload)
+  }
+
   function png() {
     const choice = pngCopy.chosen()
     return choice && drawPng(choice)
@@ -82,6 +118,7 @@ export function editorExportFiles({
 
   return {
     files: exportFiles,
+    batch: exportBatch,
     supportedVideoFormats: () => exporter.supportedVideoFormats(),
     png,
   }

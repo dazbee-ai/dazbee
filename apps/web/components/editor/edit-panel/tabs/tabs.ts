@@ -183,7 +183,7 @@ function designKindSectionsOf({ kind, facts, several }: Selected): Section[] {
     return [
       {
         id: 'typography',
-        controls: ['font', 'size', 'text-style', 'align', 'list', 'case', 'curve', 'spacing', 'features'],
+        controls: ['font', 'size', 'text-style', 'align', 'list', 'case', 'spacing', 'features'],
       },
     ]
   }
@@ -229,7 +229,7 @@ function styleSectionsOf({ kind, facts }: Selected): Section[] {
   if (facts.masks) sections.push(oneControl('mask', 'mask'))
   if (kind === 'text' || (shapesOrBoxes && !facts.lines && !facts.videos)) sections.push(oneControl('colour', 'colour'))
   if (kind === 'text' || kind === 'photo' || shapesOrBoxes) sections.push(oneControl('outline', 'outline'))
-  sections.push(oneControl('effects', 'effects'))
+  sections.push({ id: 'effects', controls: kind === 'text' ? ['effects', 'curve'] : ['effects'] })
   return sections
 }
 

@@ -133,7 +133,7 @@ export function StageMenu({
 }) {
   const t = useMessages().editor
   const rtl = dirOf(useLocale()) === 'rtl'
-  const { islandsBottom } = useEditState()
+  const islandsBottom = useEditState((s) => s.islandsBottom)
   const start = useStartInset(menu?.at ?? null, rtl)
   const kind = menu?.on ?? 'layer'
   return (

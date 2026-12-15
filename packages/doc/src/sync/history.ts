@@ -7,6 +7,7 @@ import {
   BindableProperty,
   type Change,
   type ChangeSetKind,
+  FrameBindableProperty,
   frameOfLayer,
   type HeldPart,
   type Target,
@@ -91,9 +92,10 @@ export class Touches {
    */
   hits(target: Target): boolean {
     if (this.targets.has(targetKey(target)) || this.records.has(recordKey(target.part, target.id))) return true
-    if (target.part !== 'layer' || target.key !== BINDINGS_KEY) return false
+    if ((target.part !== 'layer' && target.part !== 'frame') || target.key !== BINDINGS_KEY) return false
     if (target.prop !== undefined) return this.targets.has(targetKey({ ...target, prop: undefined }))
-    return BindableProperty.options.some((prop) => this.targets.has(targetKey({ ...target, prop })))
+    const props = target.part === 'frame' ? FrameBindableProperty.options : BindableProperty.options
+    return props.some((prop) => this.targets.has(targetKey({ ...target, prop })))
   }
 }
 

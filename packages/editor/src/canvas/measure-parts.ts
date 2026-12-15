@@ -17,7 +17,9 @@ import { px } from './rulers.ts'
 export interface MeasureParts {
   lines: HTMLElement[]
   pills: HTMLElement[]
-  place(avoid: readonly Rect[]): void
+  /** Reads the laid-out sizes of the gap pills before any style writes on the overlay. */
+  measure(): { width: number; height: number }[]
+  place(avoid: readonly Rect[], sizes?: readonly { width: number; height: number }[]): void
 }
 
 /** The parts of what Alt measures, at the camera; none when nothing is measured. */
@@ -26,7 +28,7 @@ export function measureParts(
   camera: Camera,
   outline: (className: string, frame: Frame, box: Box) => HTMLElement,
 ): MeasureParts {
-  if (!measured) return { lines: [], pills: [], place: () => {} }
+  if (!measured) return { lines: [], pills: [], measure: () => [], place: () => {} }
   const { frame, from, to } = measured
   const lines: HTMLElement[] = [outline('measure-box', frame, { ...to, rotation: 0 })]
   const pills: { el: HTMLElement; from: { x: number; y: number }; to: { x: number; y: number } }[] = []
@@ -51,12 +53,21 @@ export function measureParts(
     pill.textContent = line.value
     pills.push({ el: pill, from: a, to: b })
   }
-  function place(avoid: readonly Rect[]) {
-    const sized = pills.map((p) => ({ from: p.from, to: p.to, width: p.el.offsetWidth, height: p.el.offsetHeight }))
+  function measure() {
+    return pills.map((p) => ({ width: p.el.offsetWidth, height: p.el.offsetHeight }))
+  }
+  function place(avoid: readonly Rect[], sizes?: readonly { width: number; height: number }[]) {
+    const measuredSizes = sizes ?? measure()
+    const sized = pills.map((p, i) => ({
+      from: p.from,
+      to: p.to,
+      width: measuredSizes[i]?.width ?? 0,
+      height: measuredSizes[i]?.height ?? 0,
+    }))
     placePills(sized, avoid).forEach((box, i) => {
       const el = pills[i]?.el
       if (el) Object.assign(el.style, { left: px(box.x), top: px(box.y) })
     })
   }
-  return { lines, pills: pills.map((p) => p.el), place }
+  return { lines, pills: pills.map((p) => p.el), measure, place }
 }

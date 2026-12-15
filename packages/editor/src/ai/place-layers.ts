@@ -18,9 +18,9 @@ import {
   MAX_SPLIT_PIECES,
   pictureLayerOf,
   textFontUses,
-  type TextLook,
   type UnplacedLayer,
   type VariableRef,
+  type VariableValue,
 } from '@dazbee/schema'
 
 import { layeringJobOf, type PieceBox, pieceId } from './layer-pieces.ts'
@@ -155,7 +155,7 @@ export function placeLayers({ session, fitText }: PlaceLayersDeps): PlaceLayers 
   }
 
   /** Binds `property` of layer `id` to the brand kit's `ref`, whose value now is `value`; a binding the design refuses is left out. */
-  function bind(id: string, property: BindableProperty, ref: VariableRef, value: string | TextLook) {
+  function bind(id: string, property: BindableProperty, ref: VariableRef, value: VariableValue) {
     try {
       session.run('node.bind', { ids: [id], property, ref, value })
     } catch (e) {

@@ -14,6 +14,8 @@ import { strokePath, strokeReach } from './strokes.ts'
 /** The vector file a frame is drawn into. */
 export type VectorTarget = 'pdf' | 'svg'
 
+const svgSafeCache = new WeakMap<SceneLayer, boolean>()
+
 /**
  * Draws a frame into a PDF page or an SVG with the same drawing code as the pixels. What the file
  * can't hold as vectors is drawn as an image, by the CPU renderer, at `scale` pixels to a unit:
@@ -187,17 +189,24 @@ function drawUnit(
 
 /** Whether Skia's SVG writer draws a layer and everything in it exactly as the CPU does. */
 function svgSafe(layer: SceneLayer): boolean {
+  const cached = svgSafeCache.get(layer)
+  if (cached !== undefined) return cached
   const { props } = layer
-  if (props.mask || props.opacity !== 1 || props.effects.length > 0) return false
-  if (props.blendMode !== 'normal' && props.blendMode !== 'pass-through') return false
-  // A group or box in normal mode draws its children into a layer of its own, which SVG drops.
-  if ((layer.type === 'group' || layer.type === 'box') && props.blendMode === 'normal') return false
-  if ('fills' in props && !props.fills.every(svgPaint)) return false
-  if ('strokes' in props && !props.strokes.every((s) => svgPaint(s.paint))) return false
-  // Colour emoji are pictures in the font, and Skia's SVG writer draws a glyph by its path alone.
-  if (layer.type === 'text' && scriptFamilies(layer.props.text).includes(EMOJI_FAMILY)) return false
-  if (layer.type === 'text' && !svgTextPaints(layer.props)) return false
-  return layer.children.every(svgSafe)
+  const safe =
+    !props.mask &&
+    props.opacity === 1 &&
+    props.effects.length === 0 &&
+    (props.blendMode === 'normal' || props.blendMode === 'pass-through') &&
+    // A group or box in normal mode draws its children into a layer of its own, which SVG drops.
+    !((layer.type === 'group' || layer.type === 'box') && props.blendMode === 'normal') &&
+    (!('fills' in props) || props.fills.every(svgPaint)) &&
+    (!('strokes' in props) || props.strokes.every((s) => svgPaint(s.paint))) &&
+    // Colour emoji are pictures in the font, and Skia's SVG writer draws a glyph by its path alone.
+    !(layer.type === 'text' && scriptFamilies(layer.props.text).includes(EMOJI_FAMILY)) &&
+    !(layer.type === 'text' && !svgTextPaints(layer.props)) &&
+    layer.children.every(svgSafe)
+  svgSafeCache.set(layer, safe)
+  return safe
 }
 
 /**

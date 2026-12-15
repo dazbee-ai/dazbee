@@ -47,6 +47,7 @@ export function Select({
   disabled = false,
   why = null,
   caretOnly = false,
+  container,
   className,
   testId,
 }: {
@@ -64,6 +65,8 @@ export function Select({
   why?: string | null
   /** The field shows its caret alone, the options named in the list only, as a number field's menu beside it. */
   caretOnly?: boolean
+  /** Portal container when rendered inside a top-layer modal `<dialog>` or Radix Popover. */
+  container?: HTMLElement | null
   /** The field's size and look; it comes with a border, the label and a caret, and is 44 px tall on a touch screen. */
   className?: string
   testId?: string | undefined
@@ -284,7 +287,7 @@ export function Select({
               </li>
             ))}
           </ul>,
-          document.body,
+          container ?? document.body,
         )}
     </>
   )

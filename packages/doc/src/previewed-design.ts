@@ -5,14 +5,15 @@
 // came or moved: a layer the schema refuses, or one whose parent can't hold it or that a move puts
 // round a cycle, is drawn as the working design has it, and so is a layer deleted while one it held
 // stays. Commands, panels and selection never read it.
-import { canHold, deepFreeze, type Design, type Layer, parseLayer } from '@dazbee/schema'
+import { canHold, deepFreeze, type Design, type Layer, parseLayer, registerNodeChildrenIndex } from '@dazbee/schema'
 
-import { type ChildIndex, childrenOf, registerChildIndex, siblingOrder } from './children.ts'
+import { childIdsOf, type ChildIndex, registerChildIndex, siblingOrder } from './children.ts'
 import { idIssue } from './repair.ts'
 
 /** A previewed layer as last read, by the record it was read from, so an unchanged preview reads as the same layer. */
 export interface PreviewRead {
   raw: string
+  rawObj?: unknown
   layer: Layer | undefined
 }
 
@@ -46,9 +47,8 @@ export function previewedDesign(
   const next = (id: string): Layer | undefined => staged.get(id) ?? (removed.has(id) ? undefined : design.nodes[id])
   /** Whether a layer the previews delete still holds one: a child that stays in it, or one that moves in. */
   const holdsOne = (id: string) =>
-    childrenOf(design, id).some(([child]) => next(child)?.parentId === id) ||
+    childIdsOf(design, id).some((child) => next(child)?.parentId === id) ||
     [...staged.values()].some((layer) => layer.parentId === id)
-  const most = Object.keys(design.nodes).length + staged.size
   // A deleted layer that still holds one is drawn as the working design has it. A layer that came or
   // moved must sit in a frame or a layer that holds it, under a frame without a cycle, else it is
   // drawn as the working design has it. Each can undo the other, so check both until nothing changes.
@@ -62,7 +62,7 @@ export function previewedDesign(
     for (const [id, layer] of staged) {
       const was = design.nodes[id]
       if (was && was.parentId === layer.parentId) continue
-      if (!sitsInAFrame(id, layer, next, design, most)) {
+      if (!sitsInAFrame(id, layer, next, design)) {
         staged.delete(id)
         changed = true
       }
@@ -70,35 +70,87 @@ export function previewedDesign(
   }
   if (staged.size === 0 && removed.size === 0) return design
 
-  const nodes: Record<string, Layer> = Object.fromEntries(
-    Object.entries(design.nodes).filter(([id]) => !removed.has(id)),
-  )
-  for (const [id, layer] of staged) nodes[id] = layer
-  registerChildIndex(nodes, patchedIndex(design, nodes, staged, removed))
-  return Object.freeze({ ...design, nodes: Object.freeze(nodes) })
+  const nodes = previewNodes(design.nodes, staged, removed)
+  const index = patchedIndex(design, nodes, staged, removed)
+  registerChildIndex(nodes, index)
+  registerNodeChildrenIndex(nodes, index)
+  return Object.freeze({ ...design, nodes })
 }
 
 /** A previewed layer's record read, frozen, or undefined where the schema refuses it; the last read when the record is unchanged. */
 function readLayer(id: string, raw: unknown, memo: Map<string, PreviewRead> | undefined): Layer | undefined {
-  const key = memo ? JSON.stringify(raw) : ''
   const kept = memo?.get(id)
-  if (kept && kept.raw === key) return kept.layer
+  if (kept && kept.rawObj === raw) return kept.layer
+  const key = memo ? JSON.stringify(raw) : ''
+  if (kept && kept.raw === key) {
+    kept.rawObj = raw
+    return kept.layer
+  }
   const parsed = parseLayer(raw)
   const layer = parsed.success ? deepFreeze(parsed.layer) : undefined
-  memo?.set(id, { raw: key, layer })
+  memo?.set(id, { raw: key, rawObj: raw, layer })
   return layer
 }
 
+/** Read-only overlay proxy over `base` applying `staged` and `removed` in O(staged + removed) without cloning all nodes. */
+function previewNodes(
+  base: Readonly<Record<string, Layer>>,
+  staged: ReadonlyMap<string, Layer>,
+  removed: ReadonlySet<string>,
+): Record<string, Layer> {
+  return new Proxy({} as Record<string, Layer>, {
+    get: (target, key) => {
+      if (typeof key === 'string') {
+        const hit = staged.get(key)
+        if (hit !== undefined) return hit
+        if (removed.has(key)) return Reflect.get(target, key) as unknown
+        if (Object.hasOwn(base, key)) return base[key]
+      }
+      return Reflect.get(target, key) as unknown
+    },
+    has: (_, key) => {
+      if (typeof key !== 'string') return false
+      if (staged.has(key)) return true
+      if (removed.has(key)) return false
+      return Object.hasOwn(base, key)
+    },
+    ownKeys: () => {
+      const keys: string[] = []
+      for (const key of Object.keys(base)) if (!removed.has(key)) keys.push(key)
+      for (const key of staged.keys()) if (!Object.hasOwn(base, key)) keys.push(key)
+      return keys
+    },
+    getOwnPropertyDescriptor: (_, key) => {
+      if (typeof key !== 'string') return undefined
+      const hit = staged.get(key)
+      if (hit !== undefined) return { value: hit, writable: false, enumerable: true, configurable: true }
+      if (removed.has(key) || !Object.hasOwn(base, key)) return undefined
+      return { value: base[key], writable: false, enumerable: true, configurable: true }
+    },
+    set: () => false,
+    defineProperty: () => false,
+    deleteProperty: () => false,
+    setPrototypeOf: () => false,
+  })
+}
+
 /** Whether a layer that came or moved sits in a parent that holds it, under a frame, round no cycle. */
-function sitsInAFrame(id: string, layer: Layer, next: (id: string) => Layer | undefined, design: Design, most: number) {
+function sitsInAFrame(id: string, layer: Layer, next: (id: string) => Layer | undefined, design: Design) {
   if (!Object.hasOwn(design.frames, layer.parentId)) {
     const parent = next(layer.parentId)
     if (!parent || !canHold(parent.type, layer.type)) return false
   }
+  let seen: Set<string> | undefined
   let up = layer.parentId
   for (let steps = 0; !Object.hasOwn(design.frames, up); steps++) {
     const above = next(up)
-    if (up === id || !above || steps > most) return false
+    if (up === id || !above) return false
+    if (seen) {
+      if (seen.has(up)) return false
+      seen.add(up)
+    } else if (steps > 8) {
+      seen = new Set([up])
+    }
     up = above.parentId
   }
   return true
@@ -124,9 +176,9 @@ function patchedIndex(
   const order = siblingOrder(nodes)
   const lists = new Map<string, string[]>()
   for (const parentId of touched) {
-    const ids = new Set(childrenOf(design, parentId).map(([id]) => id))
+    const ids = new Set(childIdsOf(design, parentId))
     for (const [id, layer] of staged) if (layer.parentId === parentId) ids.add(id)
     lists.set(parentId, [...ids].filter((id) => nodes[id]?.parentId === parentId).sort(order))
   }
-  return (parentId) => lists.get(parentId) ?? childrenOf(design, parentId).map(([id]) => id)
+  return (parentId) => lists.get(parentId) ?? childIdsOf(design, parentId)
 }

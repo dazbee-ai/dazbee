@@ -51,7 +51,13 @@ export function sectionsOn(design: Design, frames: readonly Frame[]): SectionFra
   const held = new Map<string, Frame[]>()
   for (const frame of frames) {
     const sectionId = design.frames[frame.id]?.sectionId
-    if (sectionId !== undefined) held.set(sectionId, [...(held.get(sectionId) ?? []), frame])
+    if (sectionId === undefined) continue
+    let list = held.get(sectionId)
+    if (!list) {
+      list = []
+      held.set(sectionId, list)
+    }
+    list.push(frame)
   }
   return sectionsOf(design, first.pageId).flatMap(([id, { title }]) => {
     const inside = held.get(id)

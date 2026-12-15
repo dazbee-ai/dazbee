@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 import type { LayerType } from './layers.ts'
 import { boundFillIndex, boundImageIndex, type Paint } from './paint.ts'
-import { AssetId, Color } from './primitives.ts'
+import { Id } from './primitives.ts'
 import { inColour, type LetterSpacing, shownGradient, shownImage, textStyleFields } from './typography.ts'
 
 /** A brand kit token's name: lowercase words joined by hyphens, such as `primary` or `sale-red`. */
@@ -16,8 +16,8 @@ export const BrandToken = z
   .max(40)
 export type BrandToken = z.infer<typeof BrandToken>
 
-/** What a bound property follows: a brand kit token, `brand:<token>`. */
-export const VariableRef = z.templateLiteral(['brand:', BrandToken])
+/** What a bound property follows: a brand kit token (`brand:<token>`) or a variant variable (`var:<id>`). */
+export const VariableRef = z.union([z.templateLiteral(['brand:', BrandToken]), z.templateLiteral(['var:', Id])])
 export type VariableRef = z.infer<typeof VariableRef>
 
 /**
@@ -35,11 +35,48 @@ export const TextLook = z.object({
 })
 export type TextLook = z.infer<typeof TextLook>
 
-/** A variable's value: a colour (#RRGGBBAA), a font family, an image asset's id or a text's look. */
-export type VariableValue = string | TextLook
+/** A variable's value: a colour (#RRGGBBAA), font family, image asset id, text string, boolean toggle or text look. */
+export type VariableValue = string | boolean | TextLook
 
 /** The keys of a text's base style a look sets. */
 const LOOK_KEYS = ['fontFamily', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textCase'] as const
+
+const COLOR_RE = /^#[0-9a-fA-F]{8}$/
+const ID_RE = /^[\w-]+$/
+
+/** Allocation-free check matching `TextLook` plus a non-blank optional font family. */
+function fitsTextLook(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  const look = value as Record<string, unknown>
+  if (look.fontFamily !== undefined && (typeof look.fontFamily !== 'string' || look.fontFamily.trim().length === 0))
+    return false
+  if (
+    typeof look.fontWeight !== 'number' ||
+    !Number.isInteger(look.fontWeight) ||
+    look.fontWeight < 100 ||
+    look.fontWeight > 900
+  )
+    return false
+  if (look.fontStyle !== 'normal' && look.fontStyle !== 'italic') return false
+  if (
+    look.lineHeight !== undefined &&
+    (typeof look.lineHeight !== 'number' || !Number.isFinite(look.lineHeight) || look.lineHeight <= 0)
+  )
+    return false
+  const ls = look.letterSpacing
+  if (typeof ls !== 'object' || ls === null) return false
+  const { unit, value: lsValue } = ls as Record<string, unknown>
+  if ((unit !== 'px' && unit !== 'percent') || typeof lsValue !== 'number' || !Number.isFinite(lsValue)) return false
+  if (
+    look.textCase !== undefined &&
+    look.textCase !== 'none' &&
+    look.textCase !== 'upper' &&
+    look.textCase !== 'lower' &&
+    look.textCase !== 'title'
+  )
+    return false
+  return true
+}
 
 /** Whether two looks are one, compared whole: a case of none is none at all, and a family counts where both name one. */
 function sameLook(a: unknown, b: unknown): boolean {
@@ -66,7 +103,7 @@ function sameLook(a: unknown, b: unknown): boolean {
 export const VALUE_KINDS = {
   /** A colour as the schema takes it; hex digits in either case are one colour. */
   color: {
-    fits: (value: unknown) => Color.safeParse(value).success,
+    fits: (value: unknown) => typeof value === 'string' && COLOR_RE.test(value),
     unfit: 'colours are #RRGGBBAA',
     same: (a: unknown, b: unknown) =>
       typeof a === 'string' && typeof b === 'string' ? a.toUpperCase() === b.toUpperCase() : a === b,
@@ -79,19 +116,33 @@ export const VALUE_KINDS = {
   },
   /** A picture: the id of an image asset. */
   image: {
-    fits: (value: unknown) => AssetId.safeParse(value).success,
+    fits: (value: unknown) =>
+      typeof value === 'string' &&
+      value.length >= 1 &&
+      value.length <= 64 &&
+      value !== '__proto__' &&
+      ID_RE.test(value),
     unfit: 'a picture is an asset’s id',
     same: (a: unknown, b: unknown) => a === b,
   },
   /** A text's look, compared whole: a case of none is none at all, and a family counts where both name one. */
   textLook: {
-    fits: (value: unknown) => {
-      const look = TextLook.safeParse(value)
-      return look.success && (look.data.fontFamily === undefined || look.data.fontFamily.trim().length > 0)
-    },
+    fits: fitsTextLook,
     unfit:
       'a text style’s look is a weight, a slant and a letter spacing, with a family, line height and case where it sets them',
     same: sameLook,
+  },
+  /** Plain text content of a text layer. */
+  text: {
+    fits: (value: unknown) => typeof value === 'string',
+    unfit: 'text is a string',
+    same: (a: unknown, b: unknown) => a === b,
+  },
+  /** Visibility toggle (true = shown, false = hidden). */
+  boolean: {
+    fits: (value: unknown) => typeof value === 'boolean',
+    unfit: 'a toggle is true or false',
+    same: (a: unknown, b: unknown) => a === b,
   },
 } as const
 export type ValueKind = keyof typeof VALUE_KINDS
@@ -106,9 +157,9 @@ export interface BindableEntry {
   /** The kind of value it takes, from `VALUE_KINDS`. */
   kind: ValueKind
   /** The prop of a layer that holds it. */
-  prop: 'fills' | 'style'
-  /** The key a copied style (`LayerStyle`) holds it under. */
-  styleKey: 'fills' | 'text'
+  prop: 'fills' | 'style' | 'text' | 'visible'
+  /** The key a copied style (`LayerStyle`) holds it under; omitted for non-style bindings like content or visibility. */
+  styleKey?: 'fills' | 'text' | undefined
   /** The keys of the text's base style it writes, for a property held there. */
   keys?: readonly string[]
   /** Its value in a layer's props; undefined when they hold none. */
@@ -216,7 +267,7 @@ function readLook(props: Props): TextLook | undefined {
  */
 function writeLook<P extends Props>(props: P, value: VariableValue): P {
   const style = props.style as Record<string, unknown> | undefined
-  if (!style || typeof value === 'string' || sameLook(readLook(props), value)) return props
+  if (!style || typeof value !== 'object' || sameLook(readLook(props), value)) return props
   const next: Record<string, unknown> = { ...style, ...value }
   if (value.fontFamily === undefined) next.fontFamily = style.fontFamily
   if (value.lineHeight === undefined) delete next.lineHeight
@@ -224,12 +275,24 @@ function writeLook<P extends Props>(props: P, value: VariableValue): P {
   return { ...props, style: next }
 }
 
+/** Writes plain text content onto a text layer, clearing stale character-offset runs when text changes. */
+function writeText<P extends Props>(props: P, value: VariableValue): P {
+  if (typeof value !== 'string' || props.text === value) return props
+  return { ...props, text: value, runs: [] }
+}
+
+/** Writes visibility onto any layer; returns the same props when already equal. */
+function writeVisible<P extends Props>(props: P, value: VariableValue): P {
+  if (typeof value !== 'boolean' || props.visible === value) return props
+  return { ...props, visible: value }
+}
+
 /**
  * The bindable properties, each with the layer types that have it, the kind of value it takes, the
  * prop that holds it and how its value is read and written: the colour of the topmost solid fill that
  * shows (a graphic, box or boolean), a text's base colour and font family, the asset of the topmost
- * image fill that shows (a graphic or box), or a text's look in its base style. Runs that set their
- * own colour, font or look keep it.
+ * image fill that shows (a graphic or box), a text's look in its base style, a text's content, or
+ * any layer's visibility toggle. Runs that set their own colour, font or look keep it.
  */
 export const BINDABLE_PROPERTIES = {
   fill: {
@@ -261,6 +324,20 @@ export const BINDABLE_PROPERTIES = {
     read: readLook,
     write: writeLook,
   },
+  text: {
+    types: ['text'],
+    kind: 'text',
+    prop: 'text',
+    read: (props: Props) => (typeof props.text === 'string' ? props.text : undefined),
+    write: writeText,
+  },
+  visible: {
+    types: ['graphic', 'box', 'group', 'text', 'boolean'],
+    kind: 'boolean',
+    prop: 'visible',
+    read: (props: Props) => (typeof props.visible === 'boolean' ? props.visible : undefined),
+    write: writeVisible,
+  },
 } as const satisfies Record<string, BindableEntry>
 
 export const BindableProperty = z.enum(
@@ -277,10 +354,30 @@ export const Bindings = z.object(
 )
 export type Bindings = z.infer<typeof Bindings>
 
+/** The properties a frame's background can bind: its topmost solid fill colour or image fill. */
+export const FrameBindableProperty = z.enum(['fill', 'image'])
+export type FrameBindableProperty = z.infer<typeof FrameBindableProperty>
+
+/** A frame's bound background properties, each to the variable it follows. */
+export const FrameBindings = z.object({
+  fill: VariableRef.optional(),
+  image: VariableRef.optional(),
+})
+export type FrameBindings = z.infer<typeof FrameBindings>
+
 /** The values variables have where a design is drawn, by ref. */
 export type Variables = Readonly<Record<string, VariableValue>>
 
 export const brandRef = (token: string): VariableRef => `brand:${token}` as VariableRef
+
+export const varRef = (variableId: string): VariableRef => `var:${variableId}` as VariableRef
+
+export const isBrandRef = (ref: VariableRef): boolean => ref.startsWith('brand:')
+
+export const isVariantRef = (ref: VariableRef): boolean => ref.startsWith('var:')
+
+export const variantVariableIdOf = (ref: VariableRef): string | undefined =>
+  ref.startsWith('var:') ? ref.slice(4) : undefined
 
 /** What the list says of a bindable property, as one shape whatever the property. */
 export const bindableEntry = (property: BindableProperty): BindableEntry => BINDABLE_PROPERTIES[property]
@@ -337,7 +434,46 @@ export function bindProps<P extends Record<string, unknown>>(
     const ref = bindings[property]
     const value = ref === undefined ? undefined : variables[ref]
     if (value === undefined || !canBind(type, property) || !fitsProperty(property, value)) continue
-    out = bindableEntry(property).write(out, value)
+    out = applyBoundValue(out, property, ref, value)
   }
   return out
+}
+
+// A variant may be bound while its current cell is empty. A later row still needs
+// a paint to draw into, even if the stored layer or frame was transparent.
+function applyBoundValue<P extends Props>(
+  props: P,
+  property: BindableProperty,
+  ref: VariableRef | undefined,
+  value: VariableValue,
+): P {
+  const entry = bindableEntry(property)
+  if (
+    ref &&
+    isVariantRef(ref) &&
+    entry.added &&
+    typeof value === 'string' &&
+    Array.isArray(props.fills) &&
+    entry.read(props) === undefined
+  ) {
+    return { ...props, fills: [...props.fills, entry.added(value)] }
+  }
+  return entry.write(props, value)
+}
+
+/** A frame's background fills with its bound colour or image fill resolved from `variables`. */
+export function bindFrameFills(
+  fills: Paint[],
+  bindings: FrameBindings | undefined,
+  variables: Variables | undefined,
+): Paint[] {
+  if (!bindings || !variables) return fills
+  let out: { fills: Paint[] } = { fills }
+  for (const property of FrameBindableProperty.options) {
+    const ref = bindings[property]
+    const value = ref === undefined ? undefined : variables[ref]
+    if (value === undefined || !fitsProperty(property, value)) continue
+    out = applyBoundValue(out, property, ref, value)
+  }
+  return out.fills
 }

@@ -13,10 +13,9 @@ import {
   replaceRangeOps,
   type Session,
   type TextAnchor,
-  type TextOp,
 } from '@dazbee/doc'
 import { caretAt, type CaretLine, caretPosition, selectionBoxes, type TurnedRect } from '@dazbee/renderer'
-import type { Design, Layer, Point, TextStyle } from '@dazbee/schema'
+import { type Design, type Layer, type Point, type TextStyle, variantVariableIdOf, varRef } from '@dazbee/schema'
 
 import type { Frame } from '../canvas/frames.ts'
 import { findLayer, type FrameScenes } from '../canvas/scenes.ts'
@@ -63,7 +62,7 @@ export interface TypingDeps {
   ck: CanvasKit
   store: DesignStore
   session: Session
-  resources: Pick<EditorResources, 'bytes'>
+  resources: Pick<EditorResources, 'bytes'> & Partial<Pick<EditorResources, 'frameVariables'>>
   scenes: Pick<FrameScenes, 'shownScene' | 'measure' | 'layout' | 'laidOutLayer'>
   boxes: Pick<EditorBoxes, 'drawnHolders'>
   /** The shown page's frame with an id, as last drawn, if there is one. */
@@ -92,6 +91,10 @@ export interface TypingDeps {
   fit?: FitText
   /** Owes a text fitted while a font it is drawn in was coming a fit once that load settles. */
   owe?: (id: string, keep?: KeptPoint) => void
+  /** Active variant row id when editing in Variants mode; enables quiet on-canvas Frame overrides. */
+  activeVariantId?: () => string | null
+  /** Synchronously reflects a quiet on-canvas text override into resolved frame variables before the next redraw. */
+  onVariantTextOverride?: (frameId: string, variableId: string, value: string) => void
 }
 
 export interface EditorTyping {
@@ -203,6 +206,9 @@ interface Editing extends Picked {
   field?: HeldField | undefined
   /** What an input method composes, drawn and never written; none when nothing is composed. */
   composing?: HeldComposition | undefined
+  /** Caret/anchor offsets when editing a var:*-bound text layer whose resolved text differs from `node.props.text`. */
+  boundCaret?: number | undefined
+  boundAnchor?: number | undefined
 }
 
 /** How long typing waits with no key before it ends its step (C47), in milliseconds. */
@@ -225,6 +231,8 @@ export function editorTyping({
   editingElsewhere = () => {},
   fit,
   owe = () => {},
+  activeVariantId,
+  onVariantTextOverride,
 }: TypingDeps): EditorTyping {
   /** The text layer being typed into, with the caret and the other end of its range. */
   let editing: Editing | null = null
@@ -251,9 +259,47 @@ export function editorTyping({
     if (found?.layer.type !== 'text') return null
     return { ...found, layer: found.layer, laid: scenes.layout(found.layer.props) }
   }
+  /** Target `(variantId, frameId, variableId)` when editing a `var:*`-bound text layer with an active variant. */
+  function variantTextTarget(picked: Picked | null): { variantId: string; frameId: string; variableId: string } | null {
+    if (!picked) return null
+    const variantId = activeVariantId?.() ?? null
+    if (!variantId) return null
+    const node = session.design().nodes[picked.id]
+    if (node?.type !== 'text') return null
+    const ref = node.bindings?.text
+    const variableId = ref ? variantVariableIdOf(ref) : null
+    return variableId ? { variantId, frameId: picked.frameId, variableId } : null
+  }
+  /** The text string being edited: resolved variant/override text when `var:*`-bound, else `node.props.text`. */
+  function textOf(picked: Picked | null, node: Extract<Layer, { type: 'text' }>): string {
+    const target = variantTextTarget(picked)
+    if (!target) return node.props.text
+    const override =
+      session.design().meta.variants?.frameOverrides?.[target.variantId]?.[target.frameId]?.[target.variableId]
+    if (typeof override === 'string') return override
+    const resolved = resources.frameVariables?.[target.frameId]?.[varRef(target.variableId)]
+    if (typeof resolved === 'string') return resolved
+    return node.props.text
+  }
+  /** Current caret offset in `textOf(editing, node)`. */
+  function caretOffsetOf(state: Editing): number | null {
+    if (state.boundCaret !== undefined) {
+      const node = session.design().nodes[state.id]
+      const len = node?.type === 'text' ? textOf(state, node).length : 0
+      return Math.min(Math.max(0, state.boundCaret), len)
+    }
+    return store.anchorOffset(state.caret)
+  }
   /** The selected range of the text being edited; empty at the caret when nothing is selected. */
   function textRange(): TextRange | null {
     if (!editing) return null
+    if (editing.boundCaret !== undefined) {
+      const node = session.design().nodes[editing.id]
+      const len = node?.type === 'text' ? textOf(editing, node).length : 0
+      const caret = Math.min(Math.max(0, editing.boundCaret), len)
+      const other = Math.min(Math.max(0, editing.boundAnchor ?? caret), len)
+      return { start: Math.min(caret, other), end: Math.max(caret, other) }
+    }
     const caret = store.anchorOffset(editing.caret)
     const anchor = store.anchorOffset(editing.anchor)
     if (caret === null || caret === undefined) return null
@@ -284,7 +330,7 @@ export function editorTyping({
   function clipboardText() {
     const node = editing && session.design().nodes[editing.id]
     const range = textRange()
-    return node?.type === 'text' && range ? { text: node.props.text, range } : null
+    return node?.type === 'text' && range ? { text: textOf(editing, node), range } : null
   }
   /**
    * The selected range, one box per run of one direction on one line (#47), or else the caret,
@@ -293,7 +339,7 @@ export function editorTyping({
   function shown(): ShownText | null {
     if (editing?.composing) return shownComposing()
     const text = editingText()
-    const offset = editing && store.anchorOffset(editing.caret)
+    const offset = editing ? caretOffsetOf(editing) : null
     const range = textRange()
     if (!text) return null
     const { props } = text.layer
@@ -361,7 +407,14 @@ export function editorTyping({
   ) {
     const at = store.textAnchor(id, offset)
     if (editing?.composing) compositionChanged()
-    editing = { id, frameId: frame, caret: at, anchor: at, drawnAfter: false, endGesture, created }
+    const nextEditing: Editing = { id, frameId: frame, caret: at, anchor: at, drawnAfter: false, endGesture, created }
+    if (variantTextTarget(nextEditing)) {
+      const node = session.design().nodes[id]
+      const clamped = node?.type === 'text' ? Math.min(Math.max(0, offset), textOf(nextEditing, node).length) : 0
+      nextEditing.boundCaret = clamped
+      nextEditing.boundAnchor = clamped
+    }
+    editing = nextEditing
     textSelectionChanged()
     // Another tab typing in the same text: the version finished last is kept (C47).
     const [other] = typingIn(id)
@@ -391,9 +444,21 @@ export function editorTyping({
     if (editing.created && node?.type === 'text' && node.props.text === '') return
     endStep()
   }
-  /** Runs text edits on a text layer, in order. */
-  function editText(id: string, ops: readonly TextOp[]) {
-    for (const op of ops) session.run('text.edit', { id, op })
+  /** Runs text edits on a text layer, or writes a quiet Frame override when `var:*`-bound with an active variant. */
+  function writeRange(id: string, text: string, start: number, end: number, inserted: string) {
+    const target = variantTextTarget(editing)
+    if (target) {
+      const nextText = text.slice(0, start) + inserted + text.slice(end)
+      session.run('variants.setOverride', {
+        variantId: target.variantId,
+        frameId: target.frameId,
+        variableId: target.variableId,
+        value: nextText,
+      })
+      onVariantTextOverride?.(target.frameId, target.variableId, nextText)
+      return
+    }
+    for (const op of replaceRangeOps(text, start, end, inserted)) session.run('text.edit', { id, op })
   }
   /** Ends typing, closing its undo step. */
   function stopEditing() {
@@ -420,17 +485,33 @@ export function editorTyping({
    */
   function caretTo(offset: number, extend = false, drawnAfter = false) {
     if (!editing) return
-    editing.caret = store.textAnchor(editing.id, offset)
+    if (editing.boundCaret !== undefined) {
+      const node = session.design().nodes[editing.id]
+      const clamped = node?.type === 'text' ? Math.min(Math.max(0, offset), textOf(editing, node).length) : 0
+      editing.boundCaret = clamped
+      if (!extend) editing.boundAnchor = clamped
+    } else {
+      editing.caret = store.textAnchor(editing.id, offset)
+      if (!extend) editing.anchor = editing.caret
+    }
     editing.drawnAfter = drawnAfter
-    if (!extend) editing.anchor = editing.caret
     fieldFollows()
     textSelectionChanged()
   }
   /** Selects a range, the caret at its end, or at its start with `backward`. */
   function selectText(range: TextRange, backward = false) {
     if (!editing) return
-    editing.anchor = store.textAnchor(editing.id, backward ? range.end : range.start)
-    editing.caret = store.textAnchor(editing.id, backward ? range.start : range.end)
+    if (editing.boundCaret !== undefined) {
+      const node = session.design().nodes[editing.id]
+      const len = node?.type === 'text' ? textOf(editing, node).length : 0
+      const start = Math.min(Math.max(0, range.start), len)
+      const end = Math.min(Math.max(0, range.end), len)
+      editing.boundAnchor = backward ? end : start
+      editing.boundCaret = backward ? start : end
+    } else {
+      editing.anchor = store.textAnchor(editing.id, backward ? range.end : range.start)
+      editing.caret = store.textAnchor(editing.id, backward ? range.start : range.end)
+    }
     editing.drawnAfter = false
     fieldFollows()
     textSelectionChanged()
@@ -493,12 +574,12 @@ export function editorTyping({
     const range = textRange()
     if (!editing || node?.type !== 'text' || !range) return false
     const { id } = editing
-    const text = node.props.text
+    const text = textOf(editing, node)
     const end = Math.min(range.end, text.length)
     const caret = Math.min(range.start, text.length)
     const start = end > caret ? caret : byWord ? wordStep(text, caret, false) : backspaceStep(text, caret)
     if (start === end) return false
-    const ok = write(() => session.run('text.edit', { id, op: { kind: 'delete', at: start, length: end - start } }))
+    const ok = write(() => writeRange(id, text, start, end, ''))
     if (ok) caretTo(start)
     return ok
   }
@@ -520,9 +601,9 @@ export function editorTyping({
     // The document, not the last drawn scene: keys can come faster than redraws.
     const node = session.design().nodes[editing.id]
     if (node?.type !== 'text') return false
-    const text = node.props.text
+    const text = textOf(editing, node)
     const range = textRange() ?? { start: 0, end: 0 }
-    const caret = Math.min(store.anchorOffset(editing.caret) ?? 0, text.length)
+    const caret = Math.min(caretOffsetOf(editing) ?? 0, text.length)
     const selected = range.end > range.start
     const { id, drawnAfter } = editing
     const key = e.key.toLowerCase()
@@ -530,7 +611,7 @@ export function editorTyping({
     const byWord = e.ctrlKey || e.altKey
     /** Replaces the selected range with text, or with nothing; the caret ends after what went in. */
     const replace = (inserted: string) => {
-      const ok = write(() => editText(id, replaceRangeOps(text, range.start, range.end, inserted)))
+      const ok = write(() => writeRange(id, text, range.start, range.end, inserted))
       // The anchor sits after the character before the caret, so inserting at the caret leaves it
       // before the new text; it is moved past it.
       if (ok) caretTo(range.start + inserted.length)
@@ -560,13 +641,10 @@ export function editorTyping({
       deleteBack(byWord)
     } else if (e.key === 'Delete' && (selected || caret < text.length)) {
       if (selected) replace('')
-      else
-        write(() =>
-          session.run('text.edit', {
-            id,
-            op: { kind: 'delete', at: caret, length: (byWord ? wordStep : step)(text, caret, true) - caret },
-          }),
-        )
+      else {
+        const endAt = (byWord ? wordStep : step)(text, caret, true)
+        write(() => writeRange(id, text, caret, endAt, ''))
+      }
     } else if (e.key === 'Enter') {
       replace('\n')
     } else if (oneGrapheme(e.key) && !mod) {
@@ -590,15 +668,7 @@ export function editorTyping({
     const at = clipboardText()
     if (!at || !editing || at.range.end === at.range.start) return null
     const { id } = editing
-    if (
-      write(() =>
-        session.run('text.edit', {
-          id,
-          op: { kind: 'delete', at: at.range.start, length: at.range.end - at.range.start },
-        }),
-      )
-    )
-      caretTo(at.range.start)
+    if (write(() => writeRange(id, at.text, at.range.start, at.range.end, ''))) caretTo(at.range.start)
     fitText(id)
     shownChanged()
     return { text: at.text.slice(at.range.start, at.range.end) }
@@ -613,7 +683,7 @@ export function editorTyping({
     const pasted = paragraphsOf(payload.text)
     const { id } = editing
     const { start, end } = at.range
-    const ok = write(() => editText(id, replaceRangeOps(at.text, start, end, pasted)))
+    const ok = write(() => writeRange(id, at.text, start, end, pasted))
     if (ok) caretTo(start + pasted.length)
     fitText(id)
     shownChanged()
@@ -652,8 +722,9 @@ export function editorTyping({
     const node = editing && session.design().nodes[editing.id]
     if (!editing || !held || node?.type !== 'text') return false
     const { id } = editing
+    const currentText = textOf(editing, node)
     const composed = editing.composing
-    const edit = readField(store, held, composed, state, node.props.text, composing ?? undefined)
+    const edit = readField(store, held, composed, state, currentText, composing ?? undefined)
     if (composing !== null) {
       // A composition emptied at a caret draws nothing.
       if (!edit) {
@@ -667,8 +738,8 @@ export function editorTyping({
     dropComposition()
     // A cancelled composition leaves the text and the range as they were.
     if (!edit || (composed && cancels(held.given, edit))) return true
-    const ops = replaceRangeOps(node.props.text, edit.range.start, edit.range.end, edit.typed)
-    if (ops.length > 0 && write(() => editText(id, ops))) fitText(id)
+    const changed = edit.range.end > edit.range.start || edit.typed.length > 0
+    if (changed && write(() => writeRange(id, currentText, edit.range.start, edit.range.end, edit.typed))) fitText(id)
     selectText(edit.selection, edit.backward)
     editing.field = heldField(store, id, state, edit.selection)
     shownChanged()

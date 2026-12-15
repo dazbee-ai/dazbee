@@ -100,6 +100,7 @@ function asEditor({ core }: TestEditor): Editor {
     screenPoint: (x, y, frameId) => core.stagePoint(x, y, frameId),
     drawn: async () => void core.redraw(),
     exportFiles: unused,
+    exportVariantBatch: unused,
     supportedVideoFormats: unused,
     synced: () => true,
     keptOnDevice: () => Promise.resolve(),

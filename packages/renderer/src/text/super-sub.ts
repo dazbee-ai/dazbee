@@ -88,12 +88,22 @@ export function paragraphShape(
     builder.addText(text)
     const paragraph = builder.build()
     builder.delete()
-    paragraph.layout(Number.POSITIVE_INFINITY)
-    const runs = paragraph
-      .getShapedLines()
-      .flatMap((line) => line.runs.map((run) => ({ glyphs: [...run.glyphs], offsets: [...run.offsets] })))
-    paragraph.delete()
-    return runs
+    try {
+      paragraph.layout(Number.POSITIVE_INFINITY)
+      const runs: ShapedRun[] = []
+      for (const line of paragraph.getShapedLines()) {
+        for (const run of line.runs) {
+          try {
+            runs.push({ glyphs: [...run.glyphs], offsets: [...run.offsets] })
+          } finally {
+            run.typeface.delete()
+          }
+        }
+      }
+      return runs
+    } finally {
+      paragraph.delete()
+    }
   }
 }
 

@@ -8,7 +8,7 @@
 // a Reviewer only looks. A click on a version views it on the canvas, and its row shows selected
 // while it does. The list is read as the card opens, after each change it makes, after a restore and
 // when another member restores a version.
-import { Fragment, type ReactNode, useCallback, useEffect, useState } from 'react'
+import { Fragment, memo, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
 import { VERSION_LIMITS, type VersionSummary } from '@dazbee/schema'
@@ -34,7 +34,6 @@ import {
   saveBlocked,
   versionClock,
   versionDays,
-  type VersionItems,
   versionItems,
   versionTitle,
   versionWho,
@@ -60,6 +59,121 @@ const ROW =
 const DAY_HEADING = 'px-1 pt-1 text-tiny text-muted'
 /** A version's time, under who kept it. */
 const TIME = 'font-mono text-micro text-muted'
+
+/** One version: its picture, title, byline (wrapping, so the time always shows) and description; its ⋯ renames it in the row or deletes it once asked. */
+const VersionRow = memo(function VersionRow({
+  version,
+  canRename,
+  canRemove,
+  viewed,
+  onView,
+  picture,
+  onRename,
+  onRemove,
+}: {
+  version: VersionSummary
+  canRename: boolean
+  canRemove: boolean
+  /** Whether the canvas shows this version now. */
+  viewed: boolean
+  onView: (version: VersionSummary) => void
+  picture: string
+  onRename: (versionId: string, name: string) => Promise<void>
+  onRemove: (versionId: string) => Promise<void>
+}) {
+  const locale = useLocale()
+  const words = useMessages().editor.versions
+  const [renaming, setRenaming] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  // A version with no frame has no picture: its tile stays empty.
+  const [pictureShown, setPictureShown] = useState(true)
+  const title = versionTitle(version, words)
+  const menu = [
+    ...(canRename ? [{ label: words.rename, run: () => setRenaming(true) }] : []),
+    ...(canRemove ? [{ label: words.remove, danger: true, run: () => setRemoving(true) }] : []),
+  ]
+  return (
+    <li data-version={version.id} className="flex flex-col">
+      <div className={ROW} aria-current={viewed ? 'true' : undefined}>
+        <span
+          aria-hidden
+          data-testid="version-thumbnail"
+          className="grid size-13 shrink-0 place-items-center overflow-hidden rounded-[0.375rem] bg-well"
+        >
+          {pictureShown && (
+            <img
+              src={picture}
+              alt=""
+              draggable={false}
+              onError={() => setPictureShown(false)}
+              className="size-full object-cover"
+            />
+          )}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
+          {renaming ? (
+            <RenameField
+              name={title}
+              label={words.rename}
+              inputName="version-name"
+              maxLength={VERSION_LIMITS.nameChars}
+              className={RENAME_IN_ROW}
+              onDone={(name) => {
+                setRenaming(false)
+                const next = name === null ? null : renamedTo(version, name, words)
+                if (next) void onRename(version.id, next)
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => onView(version)}
+              aria-label={format(words.view, { name: title })}
+              aria-pressed={viewed}
+              data-testid="version-view"
+              className={cn(
+                'cursor-pointer truncate rounded-[0.25rem] text-start text-small font-medium text-text',
+                FOCUS_RING,
+              )}
+            >
+              {title}
+            </button>
+          )}
+          {version.kind === 'named' && (
+            <span className="truncate text-tiny text-muted">{versionWho(version, words)}</span>
+          )}
+          <span className={TIME}>{versionClock(locale, version.takenAt)}</span>
+          {version.description && (
+            <span title={version.description} className="truncate text-caption text-muted">
+              {version.description}
+            </span>
+          )}
+        </span>
+        {menu.length > 0 && <CardMenu label={format(words.more, { name: title })} items={menu} />}
+      </div>
+      {removing && (
+        <div role="alertdialog" aria-label={words.remove} className="flex flex-col gap-2 px-1.5 pt-1 pb-2">
+          <p className="text-label text-text">{format(words.confirmRemove, { name: title })}</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setRemoving(false)}>
+              {words.cancel}
+            </Button>
+            <Button
+              variant="danger"
+              data-testid="version-remove"
+              onClick={() => {
+                setRemoving(false)
+                void onRemove(version.id)
+              }}
+            >
+              {words.confirm}
+            </Button>
+          </div>
+        </div>
+      )}
+    </li>
+  )
+})
 
 /**
  * The design's versions, read as the card opens, again on `reload`, after a restore and when another
@@ -153,59 +267,61 @@ function VersionList({
   // What viewing a version said: it couldn't be fetched (for no version), or how many layers the read
   // left out (for the version, said while it shows).
   const [viewNote, setViewNote] = useState<{ text: string; forId: string | null } | null>(null)
-  const view = async (version: VersionSummary) => {
-    setViewNote(null)
-    const outcome = await viewVersion(editor, version)
-    if (outcome === 'stale') return
-    if (outcome === 'failed') setViewNote({ text: words.notOpened, forId: null })
-    else if (outcome.leftOut > 0)
-      setViewNote({ text: counted(locale, t.notices.layersLeftOut, outcome.leftOut), forId: version.id })
-  }
+  const view = useCallback(
+    async (version: VersionSummary) => {
+      setViewNote(null)
+      const outcome = await viewVersion(editor, version)
+      if (outcome === 'stale') return
+      if (outcome === 'failed') setViewNote({ text: words.notOpened, forId: null })
+      else if (outcome.leftOut > 0)
+        setViewNote({ text: counted(locale, t.notices.layersLeftOut, outcome.leftOut), forId: version.id })
+    },
+    [editor, locale, t.notices.layersLeftOut, words.notOpened],
+  )
   // A Reviewer's tab, or one whose link ended, only looks.
   const items = versionItems(!useViewOnly())
-  const saveState = useValue(status)
-  const blocked = versions ? saveBlocked(saveState, versions) : null
   /** Runs a change the card makes, then reads the list again; a failure says so. */
-  const change = async (run: () => Promise<unknown>) => {
-    setFailed(false)
-    try {
-      await run()
-    } catch {
-      setFailed(true)
-    }
-    await reload()
-  }
+  const change = useCallback(
+    async (run: () => Promise<unknown>) => {
+      setFailed(false)
+      try {
+        await run()
+      } catch {
+        setFailed(true)
+      }
+      await reload()
+    },
+    [reload, setFailed],
+  )
+  const handleView = useCallback((version: VersionSummary) => void view(version), [view])
+  const handleRename = useCallback(
+    (versionId: string, name: string) =>
+      change(() => renameVersionFromEditor(workspaceId, brandId, designId, versionId, name)),
+    [change, workspaceId, brandId, designId],
+  )
+  const handleRemove = useCallback(
+    (versionId: string) => change(() => deleteVersionFromEditor(workspaceId, brandId, designId, versionId)),
+    [change, workspaceId, brandId, designId],
+  )
+  const handleSaveDone = useCallback(
+    (saved: boolean) => {
+      saveAsked.set(0)
+      if (saved) void reload()
+    },
+    [reload],
+  )
 
   return (
     <>
-      {items.save && versions && asked === 0 && (
-        <div className="flex flex-col gap-1.5">
-          <button
-            type="button"
-            disabled={blocked !== null}
-            onClick={() => saveAsked.set(1)}
-            data-testid="save-version-open"
-            className={cn(DASHED_BUTTON, 'h-10 rounded-xl bg-bg text-small text-text')}
-          >
-            <PlusIcon size={16} aria-hidden className="shrink-0" />
-            <span>{words.save}</span>
-          </button>
-          {blocked && <p className="text-caption text-subtle">{words[blocked]}</p>}
-        </div>
-      )}
-      {items.save && versions && asked > 0 && (
-        <SaveVersionForm
+      {items.save && versions && (
+        <VersionSaveAction
           workspaceId={workspaceId}
           brandId={brandId}
           designId={designId}
           versions={versions}
           status={status}
-          blocked={blocked}
           asked={asked}
-          onDone={(saved) => {
-            saveAsked.set(0)
-            if (saved) void reload()
-          }}
+          onDone={handleSaveDone}
         />
       )}
       {failed && (
@@ -227,19 +343,69 @@ function VersionList({
             <VersionRow
               key={version.id}
               version={version}
-              items={items}
+              canRename={items.rename}
+              canRemove={items.remove}
               viewed={viewed === version.id}
-              onView={() => void view(version)}
+              onView={handleView}
               picture={brandPath(workspaceId, brandId, 'designs', designId, 'versions', version.id, 'thumbnail')}
-              onRename={(name) =>
-                change(() => renameVersionFromEditor(workspaceId, brandId, designId, version.id, name))
-              }
-              onRemove={() => change(() => deleteVersionFromEditor(workspaceId, brandId, designId, version.id))}
+              onRename={handleRename}
+              onRemove={handleRemove}
             />
           )}
         />
       )}
     </>
+  )
+}
+
+/** Isolates save-status subscription so the version list skips re-rendering on Saving/Saved transitions. */
+function VersionSaveAction({
+  workspaceId,
+  brandId,
+  designId,
+  versions,
+  status,
+  asked,
+  onDone,
+}: {
+  workspaceId: string
+  brandId: string
+  designId: string
+  versions: VersionSummary[]
+  status: ValueStore<string>
+  asked: number
+  onDone: (saved: boolean) => void
+}) {
+  const words = useMessages().editor.versions
+  const saveState = useValue(status)
+  const blocked = saveBlocked(saveState, versions)
+  if (asked > 0)
+    return (
+      <SaveVersionForm
+        workspaceId={workspaceId}
+        brandId={brandId}
+        designId={designId}
+        versions={versions}
+        status={status}
+        blocked={blocked}
+        asked={asked}
+        onDone={onDone}
+      />
+    )
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        disabled={blocked !== null}
+        onClick={() => saveAsked.set(1)}
+        data-testid="save-version-open"
+        className={cn(DASHED_BUTTON, 'h-10 rounded-xl bg-bg text-small text-text')}
+      >
+        <PlusIcon size={16} aria-hidden className="shrink-0" />
+        <span>{words.save}</span>
+      </button>
+      {blocked && <p className="text-caption text-subtle">{words[blocked]}</p>}
+    </div>
   )
 }
 
@@ -253,7 +419,7 @@ function VersionDays({
 }) {
   const locale = useLocale()
   const words = useMessages().editor.versions
-  const days = versionDays(locale, versions, new Date(), words)
+  const days = useMemo(() => versionDays(locale, versions, new Date(), words), [locale, versions, words])
   const today = days[0]?.heading === words.today ? days[0] : null
   const earlier = today ? days.slice(1) : days
   return (
@@ -288,119 +454,6 @@ function NowRow() {
         <span className="text-small font-medium text-text">{words.now}</span>
         <span className={TIME}>{words.editing}</span>
       </span>
-    </li>
-  )
-}
-
-/** One version: its picture, title, byline (wrapping, so the time always shows) and description; its ⋯ renames it in the row or deletes it once asked. */
-function VersionRow({
-  version,
-  items,
-  viewed,
-  onView,
-  picture,
-  onRename,
-  onRemove,
-}: {
-  version: VersionSummary
-  items: VersionItems
-  /** Whether the canvas shows this version now. */
-  viewed: boolean
-  onView: () => void
-  picture: string
-  onRename: (name: string) => Promise<void>
-  onRemove: () => Promise<void>
-}) {
-  const locale = useLocale()
-  const words = useMessages().editor.versions
-  const [renaming, setRenaming] = useState(false)
-  const [removing, setRemoving] = useState(false)
-  // A version with no frame has no picture: its tile stays empty.
-  const [pictureShown, setPictureShown] = useState(true)
-  const title = versionTitle(version, words)
-  const menu = [
-    ...(items.rename ? [{ label: words.rename, run: () => setRenaming(true) }] : []),
-    ...(items.remove ? [{ label: words.remove, danger: true, run: () => setRemoving(true) }] : []),
-  ]
-  return (
-    <li data-version={version.id} className="flex flex-col">
-      <div className={ROW} aria-current={viewed ? 'true' : undefined}>
-        <span
-          aria-hidden
-          data-testid="version-thumbnail"
-          className="grid size-13 shrink-0 place-items-center overflow-hidden rounded-[0.375rem] bg-well"
-        >
-          {pictureShown && (
-            <img
-              src={picture}
-              alt=""
-              draggable={false}
-              onError={() => setPictureShown(false)}
-              className="size-full object-cover"
-            />
-          )}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col leading-[1.3]">
-          {renaming ? (
-            <RenameField
-              name={title}
-              label={words.rename}
-              inputName="version-name"
-              maxLength={VERSION_LIMITS.nameChars}
-              className={RENAME_IN_ROW}
-              onDone={(name) => {
-                setRenaming(false)
-                const next = name === null ? null : renamedTo(version, name, words)
-                if (next) void onRename(next)
-              }}
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={onView}
-              aria-label={format(words.view, { name: title })}
-              aria-pressed={viewed}
-              data-testid="version-view"
-              className={cn(
-                'cursor-pointer truncate rounded-[0.25rem] text-start text-small font-medium text-text',
-                FOCUS_RING,
-              )}
-            >
-              {title}
-            </button>
-          )}
-          {version.kind === 'named' && (
-            <span className="truncate text-tiny text-muted">{versionWho(version, words)}</span>
-          )}
-          <span className={TIME}>{versionClock(locale, version.takenAt)}</span>
-          {version.description && (
-            <span title={version.description} className="truncate text-caption text-muted">
-              {version.description}
-            </span>
-          )}
-        </span>
-        {menu.length > 0 && <CardMenu label={format(words.more, { name: title })} items={menu} />}
-      </div>
-      {removing && (
-        <div role="alertdialog" aria-label={words.remove} className="flex flex-col gap-2 px-1.5 pt-1 pb-2">
-          <p className="text-label text-text">{format(words.confirmRemove, { name: title })}</p>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setRemoving(false)}>
-              {words.cancel}
-            </Button>
-            <Button
-              variant="danger"
-              data-testid="version-remove"
-              onClick={() => {
-                setRemoving(false)
-                void onRemove()
-              }}
-            >
-              {words.confirm}
-            </Button>
-          </div>
-        </div>
-      )}
     </li>
   )
 }

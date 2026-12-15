@@ -36,6 +36,7 @@ import type { Skipped } from '@dazbee/svg'
 
 import type { EditorPlayback } from './animation/playback.ts'
 import type { Camera, Insets, Viewport } from './canvas/camera.ts'
+import type { FramePixels, PaintFrameRequest } from './canvas/frame-painter.ts'
 import type { Frame } from './canvas/frames.ts'
 import type { Paint } from './canvas/redraw.ts'
 import type { Motion, Spot } from './canvas/view.ts'
@@ -519,6 +520,11 @@ export interface EditorBase {
    */
   textStyles(): TextStyleState | null
   /**
+   * Rendered layout metrics of a text layer (including active variant text and shrink-to-fit scale):
+   * actual drawn `fontSize`, rendered `lines` count, and laid-out `width`/`height`; null for non-text layers.
+   */
+  textMetrics(id: string): { fontSize: number; lines: number; width: number; height: number } | null
+  /**
    * The OpenType features a family has, each of its files having them, as its font files say; null
    * until the editor has its files.
    */
@@ -528,6 +534,8 @@ export interface EditorBase {
    * features (`fontFeatures`) can read again.
    */
   onFontsArrive(listener: () => void): () => boolean
+  /** Calls back when either fonts (`fonts = true`) or decoded images (`fonts = false`) arrive. */
+  onResourcesArrive(listener: (fonts: boolean) => void): () => boolean
   /** Calls back with the selected layers whenever the selection changes. */
   onSelection(listener: (ids: string[]) => void): () => boolean
   /**
@@ -761,6 +769,20 @@ export interface EditorBase {
    * promise settles then.
    */
   setVariables(variables: Variables): Promise<void>
+  /** Sets per-frame resolved variant variables (Brand Kit + Feed + Design/Frame overrides) without mutating the design. */
+  setVariantVariables(
+    byFrame: Readonly<Record<string, Variables>> | null,
+    imageIds?: readonly string[],
+    activeVariantId?: string | null,
+  ): Promise<void>
+  /** Preloads image assets needed by variant previews or batch export. */
+  prepareVariantImages(imageIds: readonly string[]): Promise<void>
+  /**
+   * Renders a frame on the shared CPU CanvasKit surface fitted inside `request.width × request.height`
+   * device pixels, returning unpremultiplied RGBA_8888 pixels ready for a 2D `<canvas>` (0 WebGL
+   * contexts, 0 blob URLs, 0-pixel export parity per ADR-0005).
+   */
+  renderFramePixels(request: PaintFrameRequest): FramePixels | null
   /**
    * Binds the selected layers to a brand colour, font or logo, or unbinds them with null, in one
    * undo step. A colour binds a text layer's colour and any other layer's fill; a font binds

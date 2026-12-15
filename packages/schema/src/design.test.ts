@@ -45,7 +45,7 @@ describe('parseDesign', () => {
   })
 
   it('keeps no schema version in a design’s meta, which the API’s record of the design holds', () => {
-    expect(Object.keys(DesignMeta.shape)).toEqual(['designId', 'name'])
+    expect(Object.keys(DesignMeta.shape)).toEqual(['designId', 'name', 'variants'])
   })
 
   it('gives a frame without fills an empty background', () => {

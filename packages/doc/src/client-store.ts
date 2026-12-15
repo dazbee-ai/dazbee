@@ -5,6 +5,7 @@
 import {
   type BindableProperty,
   type Change,
+  type FrameBindableProperty,
   HeldPart,
   isRecord,
   type Part as SyncPart,
@@ -151,9 +152,12 @@ export function clientStore(
     return valueAt({ part: 'layer', id, key: BINDINGS_KEY, prop: property }) as VariableRef | undefined
   }
 
+  function frameBinding(frameId: string, property: FrameBindableProperty): VariableRef | undefined {
+    return valueAt({ part: 'frame', id: frameId, key: BINDINGS_KEY, prop: property }) as VariableRef | undefined
+  }
+
   function head() {
-    const { meta, pages, frames, sections, connectors } = working().toRecords()
-    return { meta, pages, frames, ...(sections && { sections }), ...(connectors && { connectors }) }
+    return working().toHeadRecords()
   }
 
   /** A layer's props as the working design holds them. */
@@ -398,6 +402,14 @@ export function clientStore(
     })
   }
 
+  function setFrameBinding(frameId: string, property: FrameBindableProperty, to?: VariableRef) {
+    write({
+      op: 'set',
+      value: { part: 'frame', id: frameId, key: BINDINGS_KEY, prop: property },
+      ...(to === undefined ? {} : { to }),
+    })
+  }
+
   function remove(part: Part, id: string) {
     write({ op: 'delete', part, id })
   }
@@ -557,8 +569,11 @@ export function clientStore(
     setProp,
     unsetProp: setProp,
     binding,
+    frameBinding,
     setBinding,
     unsetBinding: setBinding,
+    setFrameBinding,
+    unsetFrameBinding: setFrameBinding,
     remove,
     editText,
     setMeta,

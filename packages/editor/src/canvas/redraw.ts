@@ -9,7 +9,7 @@
 import type { Design, Rect } from '@dazbee/schema'
 
 import type { DrawInfo } from '../core-interface.ts'
-import { imageUses } from '../display-copies.ts'
+import { type ImageUse, imageUses } from '../display-copies.ts'
 import type { EditorPointer } from '../gestures/pointer.ts'
 import { carried } from '../gestures/select/transform-drag.ts'
 import { listenerSet } from '../listener-set.ts'
@@ -18,6 +18,7 @@ import type { EditorSelection } from '../selection.ts'
 import type { EditorTyping } from '../text/typing.ts'
 import { type ConnectorCurve, connectorsShown } from './connectors.ts'
 import type { FramePicture } from './frames.ts'
+import type { Scene } from './scene-types.ts'
 import type { FrameScenes } from './scenes.ts'
 import type { ShownSections } from './sections.ts'
 import type { EditorView } from './view.ts'
@@ -96,6 +97,20 @@ export function editorRedraw({
   const shown = listenerSet<[]>()
   /** The sections' outlines and the picked connector the last redraw drew, as `drawnKey` gives them. */
   let drawnOutlines = ''
+  /** Cached shown scenes and their image uses, reused across pan/zoom/playback when scenes are unchanged. */
+  let lastShownScenes: readonly Scene[] = []
+  let lastImageUses: ReadonlyMap<string, readonly ImageUse[]> = new Map()
+
+  function cachedImageUses(currentScenes: readonly Scene[]) {
+    if (
+      currentScenes.length === lastShownScenes.length &&
+      currentScenes.every((scene, i) => scene === lastShownScenes[i])
+    )
+      return lastImageUses
+    lastShownScenes = currentScenes
+    lastImageUses = imageUses(currentScenes)
+    return lastImageUses
+  }
 
   function redraw(paint?: Paint): DrawInfo | null {
     const started = performance.now()
@@ -104,19 +119,21 @@ export function editorRedraw({
     typing.stopWhenGone()
     const design = view.design()
     const inView = view.findInView()
+    const pageFrames = view.frames()
     // The images of the page, hidden ones too while they show, and the size they are shown at, which their display copies follow.
-    resources.show(imageUses(view.frames().map(scenes.shownScene)), view.camera().zoom * view.dpr())
+    resources.show(cachedImageUses(pageFrames.map(scenes.shownScene)), view.camera().zoom * view.dpr())
     // The resources of what the pictures show: a layer another tab previews can bring an image or a font.
     const screen = resources.screen(
       view.previewed(),
-      view.frames().map((frame) => frame.id),
+      pageFrames.map((frame) => frame.id),
     )
     // What a drag carries, drawn faintly past its frame's edge. It is recorded before the frames'
     // pictures: recording it checks its frame's scene, and a scene made again lets go of the
     // picture the frame had.
     const drag = carried(pointer.gesture())
-    const ghost = drag && { frame: drag.frame, picture: scenes.ghost(drag.frame, drag.roots, screen) }
-    const made = scenes.pictures(view.frames(), inView, screen)
+    const ghostPicture = drag ? scenes.ghost(drag.frame, drag.roots, screen) : null
+    const ghost = drag && ghostPicture ? { frame: drag.frame, picture: ghostPicture } : null
+    const made = scenes.pictures(pageFrames, inView, screen)
     // The sections are measured once for the outlines and the connectors' ends.
     const shownSections = sections()
     const outlines = outlinesNow(shownSections)
@@ -124,12 +141,12 @@ export function editorRedraw({
     drawnOutlines = drawnKey(outlines)
     pointer.rehover()
     const outlinedBefore = scenes.outlinePaths()
-    shownChanged()
+    emitShown()
     const info = {
       outlined: scenes.outlinePaths() - outlinedBefore,
       ms: performance.now() - started,
       drawn: view.inView().length,
-      frames: view.frames().length,
+      frames: pageFrames.length,
       recorded: made.recorded,
     }
     report(design, performance.timeOrigin + performance.now(), info)
@@ -154,10 +171,13 @@ export function editorRedraw({
     const picked = selection.pickedConnector()
     return picked === null ? outlineKey(outlines) : `${outlineKey(outlines)}|${picked}`
   }
-  function shownChanged() {
-    if (drawnKey(outlinesNow()) !== drawnOutlines) view.redraw()
+  function emitShown() {
     shown.emit()
     selection.tellListeners()
+  }
+  function shownChanged() {
+    if (drawnKey(outlinesNow()) !== drawnOutlines) view.redraw()
+    emitShown()
   }
 
   return { redraw, shownChanged, onShown: shown.on }

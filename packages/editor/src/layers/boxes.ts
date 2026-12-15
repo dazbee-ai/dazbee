@@ -100,7 +100,7 @@ export interface SnapBoxes {
 export interface BoxesDeps {
   session: Session
   scenes: Pick<FrameScenes, 'scene' | 'hit' | 'under' | 'laidOut' | 'laidOutLayer'>
-  resources: Pick<EditorResources, 'resources' | 'bytes'>
+  resources: Pick<EditorResources, 'resources' | 'bytes'> & Partial<Pick<EditorResources, 'frameVariables'>>
   selection: Pick<EditorSelection, 'current' | 'entered'>
   /** The design as last drawn. */
   drawn: () => Design
@@ -230,6 +230,15 @@ export const shownIn = (now: Design, id: string) => andHolders(now, id).every((o
 
 export function editorBoxes({ session, scenes, resources, selection, drawn, frameOf, zoom }: BoxesDeps): EditorBoxes {
   const places = editorDrawnPlaces({ session, scenes })
+  /** Memoized `selectionBoxes()` result, reused while design changes, selection, variables and frames stay unchanged. */
+  let cachedSelection: {
+    changes: number
+    design: Design
+    current: ReturnType<BoxesDeps['selection']['current']>
+    variables: unknown
+    frameVariables: unknown
+    boxes: SelectionBox[]
+  } | null = null
 
   /**
    * A layer's box in its frame, read from the document. Hidden layers have one too, so they move
@@ -238,8 +247,9 @@ export function editorBoxes({ session, scenes, resources, selection, drawn, fram
   function boxIn(id: string, from: Design = session.design()): Box | null {
     const node = from.nodes[id]
     if (!node) return null
-    // Auto layout places and sizes a layer as the scene is built: its box is the laid-out one.
-    return (laidOut(id, from) ? places.laidOutBoxIn(id, from) : null) ?? storedBox(from, id)
+    // Auto layout and auto-sized text bound to a text variable size in the scene: their box is the laid-out one.
+    const boundText = node.type === 'text' && node.bindings?.text !== undefined && node.props.boxMode !== 'fixed'
+    return (laidOut(id, from) || boundText ? places.laidOutBoxIn(id, from) : null) ?? storedBox(from, id)
   }
 
   /**
@@ -301,14 +311,16 @@ export function editorBoxes({ session, scenes, resources, selection, drawn, fram
   /** Selected layers that aren't inside another selected layer: the ones a transform moves. */
   function roots(from: Design = session.design()) {
     const ids = idsOf(selection.current())
-    const inside = (id: string) => ancestorsOf(from, from.nodes[id]?.parentId ?? '').some((up) => ids.includes(up))
+    if (ids.length === 0) return []
+    const idSet = new Set(ids)
+    const inside = (id: string) => ancestorsOf(from, from.nodes[id]?.parentId ?? '').some((up) => idSet.has(up))
     return ids.filter((id) => from.nodes[id] && !inside(id))
   }
   function rootsByFrame(from: Design = session.design()) {
-    const all = roots(from)
+    const all = new Set(roots(from))
     return byFrame(selection.current()).flatMap(({ frameId, ids }) => {
       const frame = frameOf(frameId)
-      const inFrame = ids.filter((id) => all.includes(id))
+      const inFrame = ids.filter((id) => all.has(id))
       return frame && isNonEmpty(inFrame) ? [{ frame, ids: inFrame }] : []
     })
   }
@@ -344,8 +356,25 @@ export function editorBoxes({ session, scenes, resources, selection, drawn, fram
     return selectionBoxes()[0] ?? null
   }
   function selectionBoxes(): SelectionBox[] {
+    const current = selection.current()
+    if (!current || current.length === 0) return []
     const now = session.design()
-    return byFrame(selection.current()).flatMap(({ frameId, ids }) => {
+    const c = session.changes()
+    const variables = resources.bytes().variables
+    const frameVariables = resources.frameVariables
+    if (
+      c !== null &&
+      cachedSelection &&
+      cachedSelection.changes === c &&
+      cachedSelection.design === now &&
+      cachedSelection.current === current &&
+      cachedSelection.variables === variables &&
+      cachedSelection.frameVariables === frameVariables &&
+      cachedSelection.boxes.every((entry) => frameOf(entry.frame.id) === entry.frame)
+    ) {
+      return cachedSelection.boxes
+    }
+    const result = byFrame(current).flatMap(({ frameId, ids }) => {
       const frame = frameOf(frameId)
       const boxes = frame ? ids.map((id) => boxIn(id, now)).filter((b): b is Box => b !== null) : []
       if (!frame || boxes.length === 0) return []
@@ -353,6 +382,10 @@ export function editorBoxes({ session, scenes, resources, selection, drawn, fram
       const around = containersOf(frame, now.nodes[ids[0] ?? '']?.parentId, now)
       return [{ frame, box, drawn: drawnFrom(box, around), around }]
     })
+    if (c !== null && result.length > 0) {
+      cachedSelection = { changes: c, design: now, current, variables, frameVariables, boxes: result }
+    }
+    return result
   }
 
   /**
@@ -371,18 +404,22 @@ export function editorBoxes({ session, scenes, resources, selection, drawn, fram
     const spaces = parents.map((parent) => containersOf(frame, parent, now))
     const upright = [around, ...spaces].every(uprightOnPage)
     if (!upright && (parents.length !== 1 || !sameBoxes(spaces[0] ?? [], around))) return null
-    const holds = (id: string) => ids.some((selected) => ancestorsOf(now, selected).includes(id))
+    const idSet = new Set(ids)
+    const heldBySelected = new Set<string>()
+    for (const selected of ids) {
+      for (const anc of ancestorsOf(now, selected)) heldBySelected.add(anc)
+    }
     const beside: Rect[] = upright
       ? scenes
           .scene(frame)
-          .layers.filter((layer) => !holds(layer.id))
+          .layers.filter((layer) => !heldBySelected.has(layer.id))
           .map((layer) => boundsOf([layer.props]))
       : []
     const within: WithinBox[] = []
     const parent = parents[0] ?? frame.id
     if (now.nodes[parent]) {
       for (const [id] of childrenOf(now, parent)) {
-        const sibling = !ids.includes(id) && visibleIn(now, id) && boxIn(id, now)
+        const sibling = !idSet.has(id) && visibleIn(now, id) && boxIn(id, now)
         if (sibling) beside.push(boundsOf([sibling]))
       }
       const left = boxWithout(now, parent, (id) => boxIn(id, now), ids)

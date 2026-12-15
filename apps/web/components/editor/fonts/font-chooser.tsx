@@ -227,13 +227,16 @@ function FontList({
       el.scrollTop = scrollToShowWeights(rows, layout, at.key, scrollTop, el.clientHeight) ?? scrollTop
   }, [rows, layout])
 
-  const pick = (row: FontRow) => {
-    opening.current = false
-    if (viewOnly) return
-    const at = rows.indexOf(row)
-    anchor.current = list.current ? { key: row.key, offset: (layout.tops[at] ?? 0) - list.current.scrollTop } : null
-    onPick(row)
-  }
+  const pick = useCallback(
+    (row: FontRow) => {
+      opening.current = false
+      if (viewOnly) return
+      const at = rows.indexOf(row)
+      anchor.current = list.current ? { key: row.key, offset: (layout.tops[at] ?? 0) - list.current.scrollTop } : null
+      onPick(row)
+    },
+    [viewOnly, rows, layout, onPick],
+  )
 
   /** A new search, chip or script lists from the top. */
   const narrow = (next: { query?: string; category?: FontCategory | null; script?: string | null }) => {
@@ -389,11 +392,12 @@ function FontList({
                   heading={heading[row.group]}
                   workspaceId={workspaceId}
                   brandId={brandId}
-                  current={current}
+                  currentFamily={current.family}
+                  currentWeight={current.weight}
                   active={row.key === active}
                   viewOnly={viewOnly}
-                  onHover={() => setActive(row.key)}
-                  onPick={() => pick(row)}
+                  onHover={setActive}
+                  onPick={pick}
                 />
               )
             })}

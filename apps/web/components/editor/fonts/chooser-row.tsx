@@ -1,5 +1,7 @@
 'use client'
 
+import { memo } from 'react'
+
 import { weightName } from '@/components/brand-kit/font-catalog.ts'
 import { FontPreview } from '@/components/brand-kit/font-preview.tsx'
 import { PANEL_HEADING } from '@/components/editor/styles.ts'
@@ -7,17 +9,18 @@ import { CheckIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-import type { ChosenFont, FontRow } from './font-rows.ts'
+import type { FontRow } from './font-rows.ts'
 
 /** One drawn row, placed down the list: a group's heading, a family, or a weight of the chosen family. */
-export function ChooserRow({
+export const ChooserRow = memo(function ChooserRow({
   id,
   row,
   top,
   heading,
   workspaceId,
   brandId,
-  current,
+  currentFamily,
+  currentWeight,
   active,
   viewOnly,
   onHover,
@@ -29,11 +32,12 @@ export function ChooserRow({
   heading: string
   workspaceId: string
   brandId: string
-  current: ChosenFont
+  currentFamily: string | null
+  currentWeight: number | null
   active: boolean
   viewOnly: boolean
-  onHover: () => void
-  onPick: () => void
+  onHover: (key: string) => void
+  onPick: (row: FontRow) => void
 }) {
   const t = useMessages()
   if (row.kind === 'heading')
@@ -46,7 +50,7 @@ export function ChooserRow({
         {heading}
       </div>
     )
-  const chosen = row.family.family === current.family && (row.kind === 'family' || row.weight === current.weight)
+  const chosen = row.family.family === currentFamily && (row.kind === 'family' || row.weight === currentWeight)
   const label = row.kind === 'family' ? row.family.family : weightName(t.editor.fonts.weights, row.weight)
   return (
     <div
@@ -58,10 +62,10 @@ export function ChooserRow({
       data-weight={row.kind === 'weight' ? row.weight : undefined}
       data-active={active ? '' : undefined}
       style={{ top }}
-      onPointerEnter={onHover}
+      onPointerEnter={() => onHover(row.key)}
       // A click leaves the focus in the search, where the arrow keys move through the list.
       onMouseDown={(event) => event.preventDefault()}
-      onClick={() => !viewOnly && onPick()}
+      onClick={() => !viewOnly && onPick(row)}
       className={cn(
         'absolute inset-x-1 flex items-center justify-between gap-2 rounded-[0.625rem] px-2.5 data-[active]:not-aria-selected:bg-hover aria-selected:bg-surface',
         row.kind === 'family' ? 'h-9' : 'h-7 ps-6 text-label text-muted',
@@ -78,4 +82,4 @@ export function ChooserRow({
       {chosen && <CheckIcon size={14} aria-hidden className="shrink-0 text-text" />}
     </div>
   )
-}
+})

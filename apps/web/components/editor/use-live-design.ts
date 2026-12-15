@@ -142,23 +142,38 @@ function partsOf(design: Design): Parts {
  * a page, a frame, a section or a connector gives the part it changed a new object, so it never is.
  */
 function onlyPlaces(was: Parts, now: Design) {
-  const head = ['meta', 'pages', 'frames', 'sections', 'connectors'] as const
-  if (head.some((part) => was[part] !== now[part])) return false
-  const ids = Object.keys(now.nodes)
-  if (ids.length !== was.nodes.size) return false
-  return ids.every((id) => {
+  if (
+    was.meta !== now.meta ||
+    was.pages !== now.pages ||
+    was.frames !== now.frames ||
+    was.sections !== now.sections ||
+    was.connectors !== now.connectors
+  )
+    return false
+  let count = 0
+  for (const id in now.nodes) {
+    if (!Object.hasOwn(now.nodes, id)) continue
+    count++
     const before = was.nodes.get(id)
     const after = now.nodes[id]
-    if (before === after) return true
+    if (before === after) continue
     if (!before || !after) return false
     const { props: propsBefore, ...restBefore } = before
     const { props: propsAfter, ...restAfter } = after
-    return sameValue(restBefore, restAfter) && samePropsApartFromPlace(propsBefore, propsAfter)
-  })
+    if (!sameValue(restBefore, restAfter) || !samePropsApartFromPlace(propsBefore, propsAfter)) return false
+  }
+  return count === was.nodes.size
 }
 
 /** Whether two layers' props hold the same values as plain data, apart from x, y, width and height. */
 function samePropsApartFromPlace(a: Record<string, unknown>, b: Record<string, unknown>) {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)])
-  return [...keys].every((key) => PLACE.has(key) || sameValue(a[key], b[key]))
+  for (const key in a) {
+    if (!Object.hasOwn(a, key) || PLACE.has(key)) continue
+    if (!sameValue(a[key], b[key])) return false
+  }
+  for (const key in b) {
+    if (!Object.hasOwn(b, key) || Object.hasOwn(a, key) || PLACE.has(key)) continue
+    if (!sameValue(undefined, b[key])) return false
+  }
+  return true
 }

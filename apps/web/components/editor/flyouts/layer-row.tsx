@@ -48,6 +48,25 @@ type Toggle = 'hide' | 'lock'
 /** Each toggle's slot at the row's end, counted from the end. */
 type Slots = Record<Toggle, number>
 
+interface LayerRowProps {
+  row: Row
+  i: number
+  selected: boolean
+  focusable: boolean
+  renaming: boolean
+  open: boolean
+  hidden: boolean
+  drop: Where | null
+  picture: string | null
+  /** The rows' height on this screen; roomier on a touch screen, with targets a finger can hit. */
+  pitch: number
+  /** The screen is one a finger works without hover: both toggles always show. */
+  touch: boolean
+  /** Whether the frame has any expandable row, so leaf rows align with its caret column. */
+  reserveCaret: boolean
+  api: RowApi
+}
+
 const DRAG_TYPE = 'application/x-dazbee-layer'
 /** A row's hide and lock toggles: their size and the gap between them; on a touch screen, a finger's. */
 const TOGGLE = { size: 22, gap: 2 }
@@ -68,6 +87,32 @@ function slotsOf(hidden: boolean, locked: boolean, touch: boolean): Slots {
   return { hide: order.length - 1 - order.indexOf('hide'), lock: order.length - 1 - order.indexOf('lock') }
 }
 
+/** Compares row props by value so unchanged rows skip re-rendering when `treeRows` allocates fresh Row wrappers. */
+function sameLayerRowProps(a: LayerRowProps, b: LayerRowProps): boolean {
+  return (
+    a.i === b.i &&
+    a.selected === b.selected &&
+    a.focusable === b.focusable &&
+    a.renaming === b.renaming &&
+    a.open === b.open &&
+    a.hidden === b.hidden &&
+    a.drop === b.drop &&
+    a.picture === b.picture &&
+    a.pitch === b.pitch &&
+    a.touch === b.touch &&
+    a.reserveCaret === b.reserveCaret &&
+    a.api === b.api &&
+    a.row.id === b.row.id &&
+    a.row.node === b.row.node &&
+    a.row.depth === b.row.depth &&
+    a.row.hasChildren === b.row.hasChildren &&
+    a.row.siblings === b.row.siblings &&
+    a.row.position === b.row.position &&
+    a.row.frameId === b.row.frameId &&
+    a.row.parentId === b.row.parentId
+  )
+}
+
 /** A layer's row. Rendered again only when something it shows changes. */
 export const LayerRow = memo(function LayerRow({
   row,
@@ -83,24 +128,7 @@ export const LayerRow = memo(function LayerRow({
   touch: touchScreen,
   reserveCaret,
   api,
-}: {
-  row: Row
-  i: number
-  selected: boolean
-  focusable: boolean
-  renaming: boolean
-  open: boolean
-  hidden: boolean
-  drop: Where | null
-  picture: string | null
-  /** The rows' height on this screen; roomier on a touch screen, with targets a finger can hit. */
-  pitch: number
-  /** The screen is one a finger works without hover: both toggles always show. */
-  touch: boolean
-  /** Whether the frame has any expandable row, so leaf rows align with its caret column. */
-  reserveCaret: boolean
-  api: RowApi
-}) {
+}: LayerRowProps) {
   const t = useMessages()
   // A tab that may only view drags no row, and shows only the toggles that are on, turned off.
   const viewOnly = useViewOnly()
@@ -260,7 +288,7 @@ export const LayerRow = memo(function LayerRow({
       )}
     </div>
   )
-})
+}, sameLayerRowProps)
 
 /**
  * Lock or hide on a row: takes no room at rest when off, shows while hovered or focused,

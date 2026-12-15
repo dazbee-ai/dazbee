@@ -58,75 +58,53 @@ export function paintFor(
   resources: Pick<Resources, 'images' | 'imageSizes' | 'videoFrames'>,
 ): CkPaint | null {
   if (fill.visible === false) return null
+  if (fill.type === 'image' && !resources.images.get(fill.assetId))
+    throw new Error(`no image for asset "${fill.assetId}"`)
   const paint = new ck.Paint()
-  paint.setAntiAlias(true)
-  let shader: Shader | null = null
-  const flip = flipMatrix(ck, box)
-  const flipped = (matrix: number[]) => (flip ? ck.Matrix.multiply(flip, matrix) : matrix)
-  const unitBox = flipped(
-    ck.Matrix.multiply(ck.Matrix.translated(box.x, box.y), ck.Matrix.scaled(box.width, box.height)),
-  )
-  switch (fill.type) {
-    case 'solid':
-      paint.setColor(color(ck, fill.color))
-      break
-    case 'linear':
-      shader = ck.Shader.MakeLinearGradient(
-        [fill.from.x, fill.from.y],
-        [fill.to.x, fill.to.y],
-        fill.stops.map((s) => color(ck, s.color)),
-        fill.stops.map((s) => s.offset),
-        ck.TileMode.Clamp,
-        unitBox,
-      )
-      break
-    case 'radial':
-      shader = ck.Shader.MakeRadialGradient(
-        [box.x + fill.center.x * box.width, box.y + fill.center.y * box.height],
-        radialRadius(fill, box),
-        fill.stops.map((s) => color(ck, s.color)),
-        fill.stops.map((s) => s.offset),
-        ck.TileMode.Clamp,
-        flip ?? undefined,
-      )
-      break
-    case 'angular': {
-      // Turned about its centre in the unit box, so offset 0 starts at the angle.
-      const turn = ck.Matrix.rotated((fill.angle * Math.PI) / 180, fill.center.x, fill.center.y)
-      shader = ck.Shader.MakeSweepGradient(
-        fill.center.x,
-        fill.center.y,
-        fill.stops.map((s) => color(ck, s.color)),
-        fill.stops.map((s) => s.offset),
-        ck.TileMode.Clamp,
-        ck.Matrix.multiply(unitBox, turn),
-      )
-      break
-    }
-    case 'image': {
-      const image = resources.images.get(fill.assetId)
-      if (!image) throw new Error(`no image for asset "${fill.assetId}"`)
-      shader = imageShader(ck, image, imageSizeOf(resources, fill.assetId, image), fill, box, flip)
-      paint.setAlphaf(fill.opacity)
-      const matrix = imageColorMatrix(fill.adjust, fill.filter)
-      if (matrix) {
-        const filter = ck.ColorFilter.MakeMatrix(matrix)
-        paint.setColorFilter(filter)
-        filter.delete()
+  try {
+    paint.setAntiAlias(true)
+    let shader: Shader | null = null
+    switch (fill.type) {
+      case 'solid':
+        paint.setColor(color(ck, fill.color))
+        break
+      case 'linear':
+        shader = ck.Shader.MakeLinearGradient(
+          [fill.from.x, fill.from.y],
+          [fill.to.x, fill.to.y],
+          fill.stops.map((s) => color(ck, s.color)),
+          fill.stops.map((s) => s.offset),
+          ck.TileMode.Clamp,
+          unitBoxMatrix(ck, box, flipMatrix(ck, box)),
+        )
+        break
+      case 'radial':
+        shader = ck.Shader.MakeRadialGradient(
+          [box.x + fill.center.x * box.width, box.y + fill.center.y * box.height],
+          radialRadius(fill, box),
+          fill.stops.map((s) => color(ck, s.color)),
+          fill.stops.map((s) => s.offset),
+          ck.TileMode.Clamp,
+          flipMatrix(ck, box) ?? undefined,
+        )
+        break
+      case 'angular': {
+        // Turned about its centre in the unit box, so offset 0 starts at the angle.
+        const turn = ck.Matrix.rotated((fill.angle * Math.PI) / 180, fill.center.x, fill.center.y)
+        shader = ck.Shader.MakeSweepGradient(
+          fill.center.x,
+          fill.center.y,
+          fill.stops.map((s) => color(ck, s.color)),
+          fill.stops.map((s) => s.offset),
+          ck.TileMode.Clamp,
+          ck.Matrix.multiply(unitBoxMatrix(ck, box, flipMatrix(ck, box)), turn),
+        )
+        break
       }
-      break
-    }
-    case 'video': {
-      const videoFrame = resources.videoFrames?.get(fill.assetId)
-      const validVideo = videoFrame && videoFrame.width() > 0 && videoFrame.height() > 0 ? videoFrame : undefined
-      const poster = fill.posterAssetId ? resources.images.get(fill.posterAssetId) : undefined
-      const validPoster = poster && poster.width() > 0 && poster.height() > 0 ? poster : undefined
-      const frame = validVideo ?? validPoster
-      if (frame) {
-        const size = validVideo
-          ? { width: frame.width(), height: frame.height() }
-          : imageSizeOf(resources, fill.posterAssetId ?? fill.assetId, frame)
-        shader = imageShader(ck, frame, size, fill, box, flip)
+      case 'image': {
+        const image = resources.images.get(fill.assetId)
+        if (!image) throw new Error(`no image for asset "${fill.assetId}"`)
+        shader = imageShader(ck, image, imageSizeOf(resources, fill.assetId, image), fill, box, flipMatrix(ck, box))
         paint.setAlphaf(fill.opacity)
         const matrix = imageColorMatrix(fill.adjust, fill.filter)
         if (matrix) {
@@ -134,22 +112,46 @@ export function paintFor(
           paint.setColorFilter(filter)
           filter.delete()
         }
-      } else {
-        // Fallback neutral slate while video frame or poster decodes so first paint never throws.
-        paint.setColor(color(ck, '#181A1FFF'))
-        paint.setAlphaf(fill.opacity)
+        break
       }
-      break
+      case 'video': {
+        const videoFrame = resources.videoFrames?.get(fill.assetId)
+        const validVideo = videoFrame && videoFrame.width() > 0 && videoFrame.height() > 0 ? videoFrame : undefined
+        const poster = fill.posterAssetId ? resources.images.get(fill.posterAssetId) : undefined
+        const validPoster = poster && poster.width() > 0 && poster.height() > 0 ? poster : undefined
+        const frame = validVideo ?? validPoster
+        if (frame) {
+          const size = validVideo
+            ? { width: frame.width(), height: frame.height() }
+            : imageSizeOf(resources, fill.posterAssetId ?? fill.assetId, frame)
+          shader = imageShader(ck, frame, size, fill, box, flipMatrix(ck, box))
+          paint.setAlphaf(fill.opacity)
+          const matrix = imageColorMatrix(fill.adjust, fill.filter)
+          if (matrix) {
+            const filter = ck.ColorFilter.MakeMatrix(matrix)
+            paint.setColorFilter(filter)
+            filter.delete()
+          }
+        } else {
+          // Fallback neutral slate while video frame or poster decodes so first paint never throws.
+          paint.setColor(color(ck, '#181A1FFF'))
+          paint.setAlphaf(fill.opacity)
+        }
+        break
+      }
     }
+    const opacity = fill.opacity ?? 1
+    if (fill.type !== 'image' && fill.type !== 'video' && opacity < 1)
+      paint.setAlphaf((paint.getColor()[3] ?? 1) * opacity)
+    if (shader) {
+      paint.setShader(shader)
+      shader.delete()
+    }
+    return paint
+  } catch (error) {
+    paint.delete()
+    throw error
   }
-  const opacity = fill.opacity ?? 1
-  if (fill.type !== 'image' && fill.type !== 'video' && opacity < 1)
-    paint.setAlphaf((paint.getColor()[3] ?? 1) * opacity)
-  if (shader) {
-    paint.setShader(shader)
-    shader.delete()
-  }
-  return paint
 }
 
 /**
@@ -197,6 +199,12 @@ export function imageBeyond(image: Size, fill: Pick<ImagePaint, 'fit' | 'crop'>)
     x: fill.fit === 'crop' && crop && past(crop.x, crop.width, image.width) ? 'clear' : 'edge',
     y: fill.fit === 'crop' && crop && past(crop.y, crop.height, image.height) ? 'clear' : 'edge',
   }
+}
+
+/** Maps the unit square [0, 1]×[0, 1] onto `box`, then applies `flip` when set. */
+function unitBoxMatrix(ck: CanvasKit, box: Rect, flip: number[] | null): number[] {
+  const matrix = ck.Matrix.multiply(ck.Matrix.translated(box.x, box.y), ck.Matrix.scaled(box.width, box.height))
+  return flip ? ck.Matrix.multiply(flip, matrix) : matrix
 }
 
 /**

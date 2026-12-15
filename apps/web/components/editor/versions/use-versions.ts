@@ -244,6 +244,7 @@ export function viewedEditor(viewer: Viewer, live: Editor): Editor {
     readSvg: () => Promise.resolve(null),
     imageTarget: () => null,
     exportFiles: live.exportFiles,
+    exportVariantBatch: live.exportVariantBatch,
     supportedVideoFormats: live.supportedVideoFormats,
     synced: live.synced,
     keptOnDevice: live.keptOnDevice,

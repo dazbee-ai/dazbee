@@ -1,12 +1,15 @@
 // The main thread's side of the export worker (#55). It sends the design as the tab holds it, and
 // fonts and images only the first time the worker needs them. It also asks the worker for a frame
 // drawn whole at 1x, which picking a colour reads: only the latest of those waits.
+import { descendants } from '@dazbee/doc'
 import type { ExportedFile, StereoPcm, SupportedVideoFormats } from '@dazbee/export'
 import { probeVideoFormats } from '@dazbee/export'
 import type { ResourceBytes } from '@dazbee/renderer'
 import {
   animatedExportFits,
   type Design,
+  ExportBatchRequest,
+  type ExportBatchRequestInput,
   exportedSize,
   exportFits,
   ExportRequest,
@@ -38,6 +41,10 @@ export interface ExportJob {
 export interface ExportMediaPayload {
   media?: Record<string, Uint8Array>
   decodedAudio?: Record<string, StereoPcm>
+}
+export interface ExportBatchJob extends Omit<ExportJob, 'kind' | 'request'> {
+  kind: 'exportBatch'
+  request: ExportBatchRequestInput
 }
 /** A frame to draw whole at 1x, as the 1x export draws it, for picking a colour; fonts and images as an export's. */
 export interface SampleJob extends Omit<ExportJob, 'kind' | 'request'> {
@@ -97,7 +104,8 @@ export function exportClient(
   /** Set by a big job: the worker is ended once no job is waiting on it. */
   let endWhenIdle = false
   let next = 0
-  let fontsSent: ResourceBytes['fonts'] | undefined
+  let fontsSent = new WeakSet<Uint8Array>()
+  let fallbackSent: string[] | undefined
   const imagesSent = new Map<string, Uint8Array>()
   /** The jobs posted to the worker and not yet answered: exports, and at most one sample. */
   const waiting = new Map<
@@ -124,7 +132,8 @@ export function exportClient(
     if (worker !== ended) return
     worker = undefined
     endWhenIdle = false
-    fontsSent = undefined
+    fontsSent = new WeakSet()
+    fallbackSent = undefined
     imagesSent.clear()
   }
 
@@ -152,19 +161,26 @@ export function exportClient(
 
   /** Posts a job to the worker, started if there is none, with the fonts and images it lacks; gives its answer. */
   function post<T>(
-    job: (sent: Pick<ExportJob, 'fonts' | 'fallbackFamilies' | 'images' | 'variables'>) => ExportJob | SampleJob,
+    job: (
+      sent: Pick<ExportJob, 'fonts' | 'fallbackFamilies' | 'images' | 'variables'>,
+    ) => ExportJob | ExportBatchJob | SampleJob,
     bytes: ResourceBytes,
     progress?: (done: number, total: number) => void,
   ) {
     worker ??= start()
-    const fresh = fontsSent !== bytes.fonts
+    const unsentFonts = bytes.fonts.filter((font) => !fontsSent.has(font.bytes))
+    const fonts =
+      unsentFonts.length === 0 ? undefined : unsentFonts.length === bytes.fonts.length ? bytes.fonts : unsentFonts
+    const fallbackFamilies =
+      bytes.fallbackFamilies && bytes.fallbackFamilies !== fallbackSent ? bytes.fallbackFamilies : undefined
     const images = Object.fromEntries(
       Object.entries(bytes.images).filter(([assetId, data]) => imagesSent.get(assetId) !== data),
     )
     const posted = job({
       images,
       ...(bytes.variables ? { variables: bytes.variables } : {}),
-      ...(fresh ? { fonts: bytes.fonts, fallbackFamilies: bytes.fallbackFamilies } : {}),
+      ...(fonts ? { fonts } : {}),
+      ...(fallbackFamilies ? { fallbackFamilies } : {}),
     })
     const answer = new Promise<T>((resolve, reject) =>
       waiting.set(posted.id, {
@@ -174,7 +190,8 @@ export function exportClient(
       }),
     )
     worker.postMessage(posted)
-    fontsSent = bytes.fonts
+    for (const font of unsentFonts) fontsSent.add(font.bytes)
+    if (fallbackFamilies) fallbackSent = fallbackFamilies
     for (const [assetId, data] of Object.entries(images)) imagesSent.set(assetId, data)
     return answer
   }
@@ -189,7 +206,13 @@ export function exportClient(
     if (!frame) return ask.resolve(null)
     const size = exportedSize(frame, 1)
     post<SampledFrame>(
-      (sent) => ({ kind: 'sample', id: ask.id, design: JSON.stringify(ask.design), frameId: ask.frameId, ...sent }),
+      (sent) => ({
+        kind: 'sample',
+        id: ask.id,
+        design: JSON.stringify(frameSlice(ask.design, ask.frameId)),
+        frameId: ask.frameId,
+        ...sent,
+      }),
       ask.bytes,
     ).then(ask.resolve, ask.reject)
     if (size.width * size.height > BIG_EXPORT_PIXELS) endWhenIdle = true
@@ -231,6 +254,51 @@ export function exportClient(
       if (biggestFramePixels(design, request) > BIG_EXPORT_PIXELS) endWhenIdle = true
       return result
     },
+    /** Exports a Sizes × Variants batch from `design` in the worker; `progress` hears each file as it is made. */
+    runBatch(
+      design: Design,
+      request: ExportBatchRequestInput,
+      bytes: ResourceBytes,
+      progress?: (done: number, total: number) => void,
+      signal?: AbortSignal,
+      mediaPayload?: ExportMediaPayload,
+    ) {
+      const id = next++
+      if (signal?.aborted) return Promise.reject(new Error('export cancelled'))
+      const result = post<ExportedFile>(
+        (sent) => ({
+          kind: 'exportBatch',
+          id,
+          design: JSON.stringify(design),
+          request,
+          ...sent,
+          ...(mediaPayload?.media ? { media: mediaPayload.media } : {}),
+          ...(mediaPayload?.decodedAudio ? { decodedAudio: mediaPayload.decodedAudio } : {}),
+        }),
+        bytes,
+        progress,
+      )
+      if (signal) {
+        const onAbort = () => {
+          worker?.postMessage({ kind: 'cancel', id } satisfies CancelExportJob)
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+        const cleanup = () => signal.removeEventListener('abort', onAbort)
+        result.then(cleanup, cleanup)
+      }
+      const parsed = ExportBatchRequest.safeParse(request)
+      if (
+        parsed.success &&
+        biggestFramePixels(design, {
+          frameIds: parsed.data.frameIds,
+          type: parsed.data.type,
+          scale: parsed.data.scale,
+        }) > BIG_EXPORT_PIXELS
+      ) {
+        endWhenIdle = true
+      }
+      return result
+    },
     /** Probes WebCodecs capabilities for MP4, WebM, GIF, AAC, and Opus. */
     supportedVideoFormats(): Promise<SupportedVideoFormats> {
       return probeVideoFormats()
@@ -260,5 +328,23 @@ export function exportClient(
       nextSample?.reject(new Error('the editor closed'))
       nextSample = null
     },
+  }
+}
+
+/** Minimal design slice holding only `frameId`, its page, and its descendant nodes for worker sampling. */
+function frameSlice(design: Design, frameId: string): Design {
+  const frame = design.frames[frameId]
+  if (!frame) return design
+  const page = design.pages[frame.pageId]
+  const nodes: Design['nodes'] = {}
+  for (const id of descendants(design, frameId)) {
+    const node = design.nodes[id]
+    if (node) nodes[id] = node
+  }
+  return {
+    ...design,
+    pages: page ? { [frame.pageId]: page } : {},
+    frames: { [frameId]: frame },
+    nodes,
   }
 }

@@ -6,10 +6,11 @@ import { evaluateFrame, type TextSplitCache } from './animation/evaluator.ts'
 import type { EvaluationMode } from './animation/pose.ts'
 import { drawFrame, drawScene } from './draw/draw.ts'
 import { drawVectorFrame, type VectorTarget } from './draw/vector.ts'
-import { type ResourceBytes, type ResourceCache, resourceCache } from './resources.ts'
+import { layerPictures } from './pictures.ts'
+import { type ResourceBytes, type ResourceCache, resourceCache, type Resources } from './resources.ts'
 import { render } from './scene.ts'
 import type { EncodeOptions, Pixels, VectorOptions } from './seam.ts'
-import { textMeasure } from './text/cache.ts'
+import { paragraphCache, textMeasure } from './text/cache.ts'
 
 /** Options for timestamped static snapshot rendering (`renderFrameAt`, `renderEncodedAt`, `renderVectorAt`). */
 export interface SnapshotAtOptions {
@@ -105,8 +106,9 @@ export function renderVectorAt(
   const frame = Object.hasOwn(parsed.design.frames, frameId) ? parsed.design.frames[frameId] : undefined
   if (!frame) throw new Error(`no frame "${frameId}"`)
   const owned = cache ?? resourceCache(ck)
+  const paragraphs = paragraphCache()
   try {
-    const baseResources = owned.resources(bytes)
+    const baseResources: Resources = { ...owned.resources(bytes), paragraphs }
     const resources = at.videoFrames ? { ...baseResources, videoFrames: at.videoFrames } : baseResources
     const scene = render(parsed.design, frameId, undefined, textMeasure(ck, resources), bytes.variables)
     const pose = evaluateFrame(scene, frame.timeline, at.timeSec, at.mode ?? 'live')
@@ -144,6 +146,7 @@ export function renderVectorAt(
       svg.delete()
     }
   } finally {
+    paragraphs.delete()
     if (!cache) owned.delete()
   }
 }
@@ -184,11 +187,13 @@ export async function renderFrameSequence(
 
   let owned: ResourceCache | null = null
   let surface: ReturnType<CanvasKit['MakeSurface']> = null
+  const paragraphs = paragraphCache()
+  const layers = layerPictures()
   try {
     owned = cache ?? resourceCache(ck)
     surface = ck.MakeSurface(width, height)
     if (!surface) throw new Error(`CanvasKit could not make a ${width}×${height} CPU surface`)
-    const baseResources = owned.resources(bytes)
+    const baseResources: Resources = { ...owned.resources(bytes), paragraphs, layers }
     const scene = render(design, frameId, undefined, textMeasure(ck, baseResources), bytes.variables)
     const splits: TextSplitCache = new Map()
     const canvas = surface.getCanvas()
@@ -221,6 +226,8 @@ export async function renderFrameSequence(
     }
     return { width, height, fps, duration, totalFrames }
   } finally {
+    layers.delete()
+    paragraphs.delete()
     surface?.dispose()
     if (!cache) owned?.delete()
   }
@@ -246,11 +253,12 @@ function onSurfaceAt<T>(
   const height = Math.ceil(frame.height * scale)
   let owned: ResourceCache | null = null
   let surface: ReturnType<CanvasKit['MakeSurface']> = null
+  const paragraphs = paragraphCache()
   try {
     owned = cache ?? resourceCache(ck)
     surface = ck.MakeSurface(width, height)
     if (!surface) throw new Error(`CanvasKit could not make a ${width}×${height} CPU surface`)
-    const baseResources = owned.resources(bytes)
+    const baseResources: Resources = { ...owned.resources(bytes), paragraphs }
     const resources = videoFrames ? { ...baseResources, videoFrames } : baseResources
     const scene = render(parsed.design, frameId, undefined, textMeasure(ck, resources), bytes.variables)
     const pose = evaluateFrame(scene, frame.timeline, timeSec, mode)
@@ -270,6 +278,7 @@ function onSurfaceAt<T>(
       image.delete()
     }
   } finally {
+    paragraphs.delete()
     surface?.dispose()
     if (!cache) owned?.delete()
   }

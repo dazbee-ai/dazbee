@@ -98,21 +98,24 @@ export function CurveRows({ target }: { target: Target }) {
   )
 }
 
-export function BounceRows({ target }: { target: Target }) {
+export function BounceRows({ target, inCard = false }: { target: Target; inCard?: boolean }) {
   const p = useMessages().editor.props
   const labelId = useId()
   const { choice, amount } = sharedBounce(target.props)
+  const options = inCard ? (['wavy', 'random'] as const) : BOUNCE_CHOICES
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-col gap-1.5">
-        <span id={labelId} className={FIELD_LABEL}>
-          {p.bounce}
-        </span>
+        {!inCard && (
+          <span id={labelId} className={FIELD_LABEL}>
+            {p.bounce}
+          </span>
+        )}
         <Segments
-          labelledBy={labelId}
+          {...(inCard ? { name: p.bounce } : { labelledBy: labelId })}
           testId="text-bounce"
           value={choice}
-          options={BOUNCE_CHOICES}
+          options={options}
           labels={p.bounceStyles}
           onSet={(to) => set(target, (now) => pickBounce(now, to))}
         />

@@ -76,7 +76,7 @@ const KEY_MAP: Record<Control, string> = {
   align: 'design › typography',
   list: 'design › typography',
   case: 'design › typography',
-  curve: 'design › typography',
+  curve: 'design › effects',
   spacing: 'design › typography',
   features: 'design › typography',
   replace: 'design › image',

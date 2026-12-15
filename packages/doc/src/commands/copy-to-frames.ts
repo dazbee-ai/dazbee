@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { canHold, frameIdOf, type Layer as LayerT, NodeId } from '@dazbee/schema'
 
-import { ancestorsOf, childrenOf } from '../children.ts'
+import { ancestorsOf, childIdsOf, childrenOf } from '../children.ts'
 import { round } from '../geometry.ts'
 import { copyIn, framesWithout, linkedFrames } from '../links.ts'
 import { missingLayer } from './checks.ts'
@@ -48,6 +48,19 @@ export const nodeCopyToFrames = defineCommand({
 function copyToFrames({ w, design, newId }: CommandContext, ids: string[]): string[] {
   /** Layers this command wrote or moved, as they now are; read before the design's own. */
   const placed = new Map<string, LayerT>()
+  /** Placed layer ids grouped by their current parent id, so `childrenNow` stays local to one parent. */
+  const placedByParent = new Map<string, Set<string>>()
+  const putPlaced = (id: string, layer: LayerT) => {
+    const prev = placed.get(id)
+    if (prev && prev.parentId !== layer.parentId) placedByParent.get(prev.parentId)?.delete(id)
+    placed.set(id, layer)
+    let kids = placedByParent.get(layer.parentId)
+    if (!kids) {
+      kids = new Set<string>()
+      placedByParent.set(layer.parentId, kids)
+    }
+    kids.add(id)
+  }
   /** The link ids each frame has taken in this command, with the layer holding each. */
   const taken = new Map<string, Map<string, string>>()
   const nodeOf = (id: string) => placed.get(id) ?? design.nodes[id]
@@ -58,13 +71,16 @@ function copyToFrames({ w, design, newId }: CommandContext, ids: string[]): stri
     links.set(link, id)
   }
   /** What a frame or layer holds now, back to front. */
-  const childrenNow = (parentId: string) =>
-    [...new Set([...childrenOf(design, parentId).map(([id]) => id), ...placed.keys()])]
-      .filter((id) => nodeOf(id)?.parentId === parentId)
-      .sort((a, b) => {
-        const [x, y] = [nodeOf(a)?.index ?? '', nodeOf(b)?.index ?? '']
-        return x < y ? -1 : x > y ? 1 : a < b ? -1 : 1
-      })
+  const childrenNow = (parentId: string) => {
+    const set = new Set<string>()
+    for (const id of childIdsOf(design, parentId)) if (nodeOf(id)?.parentId === parentId) set.add(id)
+    const added = placedByParent.get(parentId)
+    if (added) for (const id of added) if (nodeOf(id)?.parentId === parentId) set.add(id)
+    return [...set].sort((a, b) => {
+      const [x, y] = [nodeOf(a)?.index ?? '', nodeOf(b)?.index ?? '']
+      return x < y ? -1 : x > y ? 1 : a < b ? -1 : 1
+    })
+  }
   /** Whether `id` is `outer` or sits inside it, as placed now. */
   const within = (id: string, outer: string) => {
     for (let up: string | undefined = id; up; up = nodeOf(up)?.parentId) if (up === outer) return true
@@ -96,7 +112,7 @@ function copyToFrames({ w, design, newId }: CommandContext, ids: string[]): stri
    */
   function indexIn(id: string, copy: string, frameId: string, target: Target) {
     const now = childrenNow(target.parentId)
-    const own = childrenOf(design, design.nodes[id]?.parentId ?? '').map(([sibling]) => sibling)
+    const own = childIdsOf(design, design.nodes[id]?.parentId ?? '')
     const above = target.sameParent
       ? own
           .slice(own.indexOf(id) + 1)
@@ -108,7 +124,7 @@ function copyToFrames({ w, design, newId }: CommandContext, ids: string[]): stri
     const indexOf = writeOrder(w, 'layer', slots.toSpliced(at, 0, [copy, null]), new Set([copy]))
     for (const layer of now) {
       const was = nodeOf(layer) as LayerT
-      if (indexOf(layer) !== was.index) placed.set(layer, { ...was, index: indexOf(layer) })
+      if (indexOf(layer) !== was.index) putPlaced(layer, { ...was, index: indexOf(layer) })
     }
     return indexOf(copy)
   }
@@ -125,7 +141,7 @@ function copyToFrames({ w, design, newId }: CommandContext, ids: string[]): stri
     const node = design.nodes[old] as LayerT
     const copy = { ...node, ...at, props: fittedIn(node.props, root.props, target) } as LayerT
     w.create('layer', id, copy)
-    placed.set(id, copy)
+    putPlaced(id, copy)
     hold(frameId, node.link, id)
     const indexOf = copyIndexes(design, old)
     for (const [child, inner] of childrenOf(design, old)) {
@@ -139,13 +155,16 @@ function copyToFrames({ w, design, newId }: CommandContext, ids: string[]): stri
       if (within(id, own) || !canHold(node.type, held.type)) continue
       w.set('layer', own, 'parentId', id)
       w.set('layer', own, 'index', indexOf(child))
-      placed.set(own, { ...held, parentId: id, index: indexOf(child) })
+      putPlaced(own, { ...held, parentId: id, index: indexOf(child) })
     }
     return id
   }
 
-  const depth = (id: string) => ancestorsOf(design, design.nodes[id]?.parentId ?? '').length
-  const roots = [...new Set(ids)].sort((a, b) => depth(a) - depth(b))
+  const depths = new Map<string, number>()
+  for (const id of ids) {
+    if (!depths.has(id)) depths.set(id, ancestorsOf(design, design.nodes[id]?.parentId ?? '').length)
+  }
+  const roots = [...depths.keys()].sort((a, b) => (depths.get(a) as number) - (depths.get(b) as number))
   const copies: string[] = []
   for (const root of roots) {
     const node = design.nodes[root] as LayerT

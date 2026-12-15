@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { type Editor, SHAPE_MENU_TOOLS, type ShapeMenuTool, startEditor, TabStopped, type Tool } from '@dazbee/editor'
 import { labelTextAt, sectionTitleAt } from '@dazbee/editor/dom-input'
@@ -10,28 +10,24 @@ import { isMediaAsset, isVectorAsset, type Member } from '@dazbee/schema'
 import { defaultUploadOwner } from '@/components/assets/asset-context.ts'
 import { AssetScopeProvider } from '@/components/assets/asset-scope-context.tsx'
 import { ASSET_DRAG_TYPE, draggedAsset, VECTOR_DRAG_TYPE } from '@/components/editor/asset-drag.ts'
-import { useFrameToolCard } from '@/components/editor/edit-panel/add-frame-panel.tsx'
-import { setOpen } from '@/components/editor/edit-store.ts'
+import { FrameToolSync } from '@/components/editor/edit-panel/add-frame-panel.tsx'
+import { type Flyout, setOpen } from '@/components/editor/edit-store.ts'
 import { useReadOnly } from '@/components/editor/editor-hooks.ts'
-import { AssetLibrary } from '@/components/editor/flyouts/asset-library.tsx'
-import { BrandKitPanel } from '@/components/editor/flyouts/brand-kit-panel.tsx'
 import { KitVariables } from '@/components/editor/flyouts/kit-variables.tsx'
-import { LayersPanel } from '@/components/editor/flyouts/layers-panel.tsx'
 import { FrameRename } from '@/components/editor/frame-rename.tsx'
-import { FromBoardBanner, useAutoLayerFromBoard } from '@/components/editor/from-board-banner.tsx'
+import { useAutoLayerFromBoard } from '@/components/editor/from-board-banner.tsx'
 import { EditorHeaderActions } from '@/components/editor/header-actions.tsx'
 import type { SelectTool } from '@/components/editor/menus/select-menu.tsx'
 import { StageMenu } from '@/components/editor/menus/stage-menu.tsx'
 import { rightClickAt, type StageMenuOpen } from '@/components/editor/menus/stage-menu-at.ts'
 import { noticePose, noticeWords } from '@/components/editor/notice-words.ts'
-import { LayersSkeleton, OpeningSkeleton } from '@/components/editor/opening-state.tsx'
-import { PagesPanel } from '@/components/editor/pages-panel.tsx'
+import { OpeningSkeleton } from '@/components/editor/opening-state.tsx'
 import { SectionRename } from '@/components/editor/section-rename.tsx'
 import { EditorShell } from '@/components/editor/shell.tsx'
 import type { ChromeInsets } from '@/components/editor/stage-insets.ts'
 import { NoticeToast, UndoToast } from '@/components/editor/toasts.tsx'
+import { VariantsStage } from '@/components/editor/variants/variants-stage.tsx'
 import { restoreNoticeAction, useShownEditor } from '@/components/editor/versions/use-versions.ts'
-import { VersionsPanel } from '@/components/editor/versions/versions-panel.tsx'
 import { ViewOnlyProvider } from '@/components/editor/view-only.tsx'
 import type { MascotPose } from '@/components/ui/mascot.tsx'
 import { boardPath } from '@/lib/brand-routes.ts'
@@ -47,7 +43,7 @@ import { layerName } from '@/lib/layer-name.ts'
 
 import { fetchSyncToken, renameFromEditor } from './actions.ts'
 import { editorSources, keepForOffline, startStageEditor } from './editor-io.ts'
-import { StageOverlays, Zoom } from './stage-overlays.tsx'
+import { StageFlyout, StageOverlays, Zoom } from './stage-overlays.tsx'
 
 declare global {
   interface Window {
@@ -211,8 +207,6 @@ export function EditorStage({
   }, [editor])
   // An image armed from Assets has no button of its own: the dock lights Select, which disarms it.
   const dockTool = isShapeMenuTool(tool) ? 'shape' : tool === 'image' ? 'select' : tool
-  // The Frame tool opens Add a frame, and closing the card puts the tool down.
-  useFrameToolCard(editor, tool)
   const dismissRemoved = useCallback(() => setRemoved(null), [])
   // A frame Delete deleted, by its key or its ⋯ menu, says so with its undo, as a deleted page does.
   const frameRemoved = t.editor.frames.removed
@@ -284,7 +278,6 @@ export function EditorStage({
   }, [editor, chrome, fittedTo])
 
   useAutoLayerFromBoard(editor, editor !== null && fittedTo === editor, viewOnly)
-
   // Lets this page open again without a connection (#37): the worker keeps the page and what it
   // loaded, and the design itself is in IndexedDB.
   useEffect(() => {
@@ -354,8 +347,34 @@ export function EditorStage({
     }
   }, [brandId, designId, syncUrl, status, zoom, userId, workspaceId])
 
+  const assetScope = useMemo(
+    () => ({ workspaceId, brandId, projectId, designId }),
+    [workspaceId, brandId, projectId, designId],
+  )
+  const renderFlyout = useCallback(
+    (id: Flyout) => (
+      <StageFlyout
+        id={id}
+        editor={editor}
+        shown={shown}
+        shownKey={shownKey}
+        workspaceId={workspaceId}
+        brandId={brandId}
+        brandName={brandName}
+        projectId={projectId}
+        designId={designId}
+        sourceBoardId={sourceBoardId}
+        sourceTakeCount={sourceTakeCount}
+        uploaded={uploaded}
+        status={status}
+        onRemoved={setRemoved}
+      />
+    ),
+    [editor, shown, shownKey, assetScope, brandName, sourceBoardId, sourceTakeCount, uploaded, status],
+  )
+
   return (
-    <AssetScopeProvider value={{ workspaceId, brandId, projectId, designId }}>
+    <AssetScopeProvider value={assetScope}>
       <ViewOnlyProvider value={viewOnly || viewingVersion}>
         <EditorShell
           workspaceId={workspaceId}
@@ -424,36 +443,11 @@ export function EditorStage({
               />
             ) : null
           }
-          flyouts={
-            editor && shown
-              ? {
-                  layers: (
-                    <LayersPanel
-                      key={shownKey}
-                      editor={shown}
-                      header={
-                        sourceBoardId ? (
-                          <FromBoardBanner
-                            workspaceId={workspaceId}
-                            brandId={brandId}
-                            boardId={sourceBoardId}
-                            takeCount={sourceTakeCount}
-                          />
-                        ) : undefined
-                      }
-                    />
-                  ),
-                  assets: (
-                    <AssetLibrary {...{ editor, workspaceId, brandId, projectId, designId }} changed={uploaded} />
-                  ),
-                  brand: <BrandKitPanel {...{ editor, workspaceId, brandId }} />,
-                  pages: <PagesPanel key={shownKey} editor={shown} onRemoved={setRemoved} />,
-                  versions: <VersionsPanel {...{ editor, workspaceId, brandId, designId, status }} />,
-                }
-              : { layers: <LayersSkeleton /> }
-          }
+          flyouts={renderFlyout}
         >
+          <FrameToolSync editor={editor} tool={tool} />
           {editor && <KitVariables editor={editor} workspaceId={workspaceId} brandId={brandId} tell={tellKit} />}
+          {shown && <VariantsStage {...{ editor: shown, workspaceId, brandId, designId, designName: name }} />}
           {/* The design is a picture, so it never mirrors: the stage stays left to right in Arabic too. */}
           {/* An asset dragged from the library lands where it is dropped (#52): into the shape it is
           dropped on, lit while it is over it, or as a new layer. Image files dropped from the

@@ -1,4 +1,4 @@
-import type { Canvas, CanvasKit } from '@dazbee/canvaskit'
+import type { Canvas, CanvasKit, Path } from '@dazbee/canvaskit'
 import type { BackgroundBlur, LayerBlur } from '@dazbee/schema'
 
 import { type FramePose, isIdentityPose, type LayerPose, requiresContentRedraw } from '../animation/pose.ts'
@@ -9,10 +9,12 @@ import { applyClipReveals, applyPoseTransform, expandedPoseBounds } from './anim
 import { fillPath } from './paint.ts'
 import { booleanPath, boxPath, EVERYWHERE, outlineOf, rectPath, shapePath } from './paths.ts'
 import { layerReach, sigma, unturnedReach } from './reach.ts'
-import { type Cast, drawShadowed } from './shadow-hiding.ts'
+import { blendsBehind, type Cast, drawShadowed } from './shadow-hiding.ts'
 import { drawInnerShadow, withFilter } from './shadows.ts'
-import { drawShape, strokePath, type StrokeTrim } from './strokes.ts'
+import { drawShape, type OutsideClipCache, strokePath, type StrokeTrim } from './strokes.ts'
 import { drawText } from './text.ts'
+
+const videoFillCache = new WeakMap<SceneLayer, boolean>()
 
 /**
  * Draws a scene. The one drawing path for every surface: the same calls run on the CPU surface for
@@ -192,62 +194,84 @@ function drawLayerBody(
   layerPose?: LayerPose,
 ) {
   const { props } = layer
-  canvas.save()
-  if (props.rotation !== 0) canvas.rotate(props.rotation, props.x + props.width / 2, props.y + props.height / 2)
-
   // Frosted glass first: what is already drawn behind the layer, blurred inside its outline.
   const glass = props.effects.find((e): e is BackgroundBlur => e.type === 'backgroundBlur' && e.radius > 0)
-  if (glass) blurBehind(ck, canvas, layer, glass.radius)
+  if (props.opacity <= 0 && !glass) return
 
-  const content = () => drawContent(ck, canvas, layer, resources, pose, layerPose)
-  const own = props.effects.filter((e) => e.type !== 'backgroundBlur')
-  // A group or box is drawn by itself first unless it passes through; other layers only for a mode that isn't normal.
-  const container = layer.type === 'group' || layer.type === 'box'
-  const together = props.blendMode !== 'pass-through' && (props.blendMode !== 'normal' || container)
-  const needsLayer = props.opacity < 1 || together || own.length > 0
-  if (!needsLayer) {
-    content()
-  } else {
-    // An offscreen layer only as big as what the layer draws, effects included; a frame-sized one
-    // for every translucent layer made the 300-layer stress fixture take 15 s (#18).
-    // One pixel more for anti-aliased edges.
-    const reach = unturnedReach(ck, layer, resources)
-    const bounds = ck.XYWHRect(reach.x - 1, reach.y - 1, reach.width + 2, reach.height + 2)
-    const layerPaint = new ck.Paint()
-    layerPaint.setAlphaf(props.opacity)
-    layerPaint.setBlendMode(blendMode(ck, props.blendMode))
-    canvas.saveLayer(layerPaint, bounds)
-    layerPaint.delete()
-    // Changes no pixel, but keeps a recorded picture from folding the layer's opacity into its one
-    // draw (Skia's SkRecordOptimize), which rounds differently: the editor draws through pictures
-    // and must match exports exactly (#36).
-    canvas.clipRect(EVERYWHERE, ck.ClipOp.Intersect, false)
-    // The first blur that blurs; a zero-radius one before it no longer hides it.
-    const blur = props.effects.find((e): e is LayerBlur => e.type === 'layerBlur' && e.radius > 0)
-    const drawn = blur
-      ? () =>
-          withFilter(
-            ck,
-            canvas,
-            ck.ImageFilter.MakeBlur(sigma(blur.radius), sigma(blur.radius), ck.TileMode.Decal, null),
-            bounds,
-            content,
-          )
-      : content
-    // Shadows and glows behind the content, in their order, hidden behind the layer; a drop shadow
-    // only unless it shows behind it.
-    const casts = own.flatMap((effect): Cast[] => {
-      if (effect.type === 'dropShadow') return [{ effect, hidden: !effect.showBehind }]
-      return effect.type === 'glow' ? [{ effect: { ...effect, x: 0, y: 0 }, hidden: true }] : []
-    })
-    drawShadowed(ck, canvas, layer, casts, bounds, content, drawn, blur !== undefined, resources)
-    // Inner shadows over the content, each kept inside it.
-    for (const effect of own) {
-      if (effect.type === 'innerShadow') drawInnerShadow(ck, canvas, layer, effect, bounds, content, resources)
-    }
-    canvas.restore()
+  const rotated = props.rotation !== 0
+  if (rotated) {
+    canvas.save()
+    canvas.rotate(props.rotation, props.x + props.width / 2, props.y + props.height / 2)
   }
-  canvas.restore()
+
+  const shared: { path: Path | null } = { path: null }
+  const outsideClip: OutsideClipCache = { path: null }
+  const getLayerPath = (): Path | null => {
+    if (shared.path) return shared.path
+    if (layer.type === 'graphic') shared.path = shapePath(ck, layer)
+    else if (layer.type === 'boolean') shared.path = booleanPath(ck, layer)
+    else if (layer.type === 'box') shared.path = boxPath(ck, layer.props)
+    return shared.path
+  }
+
+  try {
+    if (glass) blurBehind(ck, canvas, layer, glass.radius, getLayerPath())
+    if (props.opacity <= 0) return
+
+    const content = () => drawContent(ck, canvas, layer, resources, pose, layerPose, getLayerPath, outsideClip)
+    const own = props.effects.filter((e) => e.type !== 'backgroundBlur' && (e.type !== 'layerBlur' || e.radius > 0))
+    // A group or box in normal mode isolates children only when a descendant blends with what lies behind it.
+    const container = layer.type === 'group' || layer.type === 'box'
+    const together =
+      props.blendMode !== 'pass-through' && (props.blendMode !== 'normal' || (container && blendsBehind(layer)))
+    const needsLayer = props.opacity < 1 || together || own.length > 0
+    if (!needsLayer) {
+      content()
+    } else {
+      // An offscreen layer only as big as what the layer draws, effects included; a frame-sized one
+      // for every translucent layer made the 300-layer stress fixture take 15 s (#18).
+      // One pixel more for anti-aliased edges.
+      const reach = unturnedReach(ck, layer, resources)
+      const bounds = ck.XYWHRect(reach.x - 1, reach.y - 1, reach.width + 2, reach.height + 2)
+      const layerPaint = new ck.Paint()
+      layerPaint.setAlphaf(props.opacity)
+      layerPaint.setBlendMode(blendMode(ck, props.blendMode))
+      canvas.saveLayer(layerPaint, bounds)
+      layerPaint.delete()
+      // Changes no pixel, but keeps a recorded picture from folding the layer's opacity into its one
+      // draw (Skia's SkRecordOptimize), which rounds differently: the editor draws through pictures
+      // and must match exports exactly (#36).
+      canvas.clipRect(EVERYWHERE, ck.ClipOp.Intersect, false)
+      // The first blur that blurs; a zero-radius one before it no longer hides it.
+      const blur = props.effects.find((e): e is LayerBlur => e.type === 'layerBlur' && e.radius > 0)
+      const drawn = blur
+        ? () =>
+            withFilter(
+              ck,
+              canvas,
+              ck.ImageFilter.MakeBlur(sigma(blur.radius), sigma(blur.radius), ck.TileMode.Decal, null),
+              bounds,
+              content,
+            )
+        : content
+      // Shadows and glows behind the content, in their order, hidden behind the layer; a drop shadow
+      // only unless it shows behind it.
+      const casts = own.flatMap((effect): Cast[] => {
+        if (effect.type === 'dropShadow') return [{ effect, hidden: !effect.showBehind }]
+        return effect.type === 'glow' ? [{ effect: { ...effect, x: 0, y: 0 }, hidden: true }] : []
+      })
+      drawShadowed(ck, canvas, layer, casts, bounds, content, drawn, blur !== undefined, resources)
+      // Inner shadows over the content, each kept inside it.
+      for (const effect of own) {
+        if (effect.type === 'innerShadow') drawInnerShadow(ck, canvas, layer, effect, bounds, content, resources)
+      }
+      canvas.restore()
+    }
+  } finally {
+    outsideClip.path?.delete()
+    shared.path?.delete()
+    if (rotated) canvas.restore()
+  }
 }
 
 /**
@@ -255,12 +279,12 @@ function drawLayerBody(
  * backdrop is the blurred canvas, clipped to the outline. Edges clamp, so the blur doesn't
  * fade in from outside what it reads.
  */
-function blurBehind(ck: CanvasKit, canvas: Canvas, layer: SceneLayer, radius: number) {
-  const outline = outlineOf(ck, layer)
+function blurBehind(ck: CanvasKit, canvas: Canvas, layer: SceneLayer, radius: number, shared: Path | null) {
+  const outline = shared ?? outlineOf(ck, layer)
   const [left = 0, top = 0, right = 0, bottom = 0] = outline.computeTightBounds()
   canvas.save()
   canvas.clipPath(outline, ck.ClipOp.Intersect, true)
-  outline.delete()
+  if (!shared) outline.delete()
   const blur = ck.ImageFilter.MakeBlur(sigma(radius), sigma(radius), ck.TileMode.Clamp, null)
   canvas.saveLayer(undefined, ck.LTRBRect(left, top, right, bottom), blur, 0, ck.TileMode.Clamp)
   canvas.restore()
@@ -275,6 +299,8 @@ function drawContent(
   resources: Resources,
   pose?: FramePose,
   layerPose?: LayerPose,
+  getLayerPath?: () => Path | null,
+  outsideClip?: OutsideClipCache,
 ) {
   const strokeTrim: StrokeTrim | undefined =
     layerPose && (layerPose.strokeStart > 1e-4 || layerPose.strokeEnd < 1 - 1e-4)
@@ -282,7 +308,7 @@ function drawContent(
       : undefined
   switch (layer.type) {
     case 'graphic': {
-      const path = shapePath(ck, layer)
+      const path = getLayerPath?.() ?? shapePath(ck, layer)
       drawShape(
         ck,
         canvas,
@@ -291,29 +317,34 @@ function drawContent(
         resources,
         layer.props.shape.kind === 'line' ? layer.props.shape : null,
         strokeTrim,
+        outsideClip,
       )
-      path.delete()
+      if (!getLayerPath) path.delete()
       return
     }
     case 'boolean': {
-      const path = booleanPath(ck, layer)
-      drawShape(ck, canvas, path, layer.props, resources, null, strokeTrim)
-      path.delete()
+      const path = getLayerPath?.() ?? booleanPath(ck, layer)
+      drawShape(ck, canvas, path, layer.props, resources, null, strokeTrim, outsideClip)
+      if (!getLayerPath) path.delete()
       return
     }
     case 'text':
       return drawText(ck, canvas, layer, resources, layerPose)
     case 'box': {
       const { props } = layer
-      const path = boxPath(ck, props)
+      const path = getLayerPath?.() ?? boxPath(ck, props)
       for (const fill of props.fills) fillPath(ck, canvas, path, fill, props, resources)
-      canvas.save()
-      if (props.clip) canvas.clipPath(path, ck.ClipOp.Intersect, true)
-      drawLayers(ck, canvas, layer.children, resources, undefined, pose)
-      canvas.restore()
+      if (props.clip) {
+        canvas.save()
+        canvas.clipPath(path, ck.ClipOp.Intersect, true)
+        drawLayers(ck, canvas, layer.children, resources, undefined, pose)
+        canvas.restore()
+      } else {
+        drawLayers(ck, canvas, layer.children, resources, undefined, pose)
+      }
       // Over what is inside, and never cut by the clip, so an outside stroke shows whole.
-      strokePath(ck, canvas, path, props, resources, null, strokeTrim)
-      path.delete()
+      strokePath(ck, canvas, path, props, resources, null, strokeTrim, outsideClip)
+      if (!getLayerPath) path.delete()
       return
     }
     case 'group':
@@ -330,13 +361,15 @@ function hasDescendantPose(layer: SceneLayer, pose: FramePose): boolean {
 }
 
 function hasVideoFill(layer: SceneLayer): boolean {
-  if ('fills' in layer.props && layer.props.fills.some((f) => f.type === 'video' && f.visible !== false)) return true
-  if (
-    'strokes' in layer.props &&
-    layer.props.strokes.some((s) => s.paint.type === 'video' && s.paint.visible !== false)
-  )
-    return true
-  return layer.children.some(hasVideoFill)
+  const cached = videoFillCache.get(layer)
+  if (cached !== undefined) return cached
+  const result =
+    ('fills' in layer.props && layer.props.fills.some((f) => f.type === 'video' && f.visible !== false)) ||
+    ('strokes' in layer.props &&
+      layer.props.strokes.some((s) => s.paint.type === 'video' && s.paint.visible !== false)) ||
+    layer.children.some(hasVideoFill)
+  videoFillCache.set(layer, result)
+  return result
 }
 
 function blendMode(ck: CanvasKit, mode: SceneLayer['props']['blendMode']) {

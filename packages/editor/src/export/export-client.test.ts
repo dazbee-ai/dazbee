@@ -160,7 +160,7 @@ describe('exportClient sample', () => {
     // Fonts and images go once to a worker.
     expect(posted.fonts).toBeUndefined()
     expect((made[0]?.jobs[0] as SampleJob).images.photo).toBe(withImage.images.photo)
-    expect(JSON.parse(posted.design)).toEqual(design)
+    expect(JSON.parse(posted.design)).toEqual({ ...design, frames: { post: design.frames.post } })
     made[0]?.reply({ id: 2, kind: 'sampled', sample: pixels })
     expect(await latest).toBe(pixels)
     expect(made).toHaveLength(1)

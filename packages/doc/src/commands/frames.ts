@@ -60,6 +60,9 @@ export const FrameName = z.string().trim().min(1).max(120)
 /** The keys of frame.update's input that a star alone gives, which name its step for the star. */
 const STAR_KEYS = new Set(['frameId', 'starred'])
 
+/** Single-entry handoff of the resize plan computed in `frameResize.check` to `frameResize.apply`. */
+let pendingResize: { design: Design; input: object; plan: ResizePlan } | undefined
+
 /**
  * Adds an empty white frame to a page, after its last frame: at `x`, `y` when given, else where
  * the frame rule puts it (newFramePosition). Returns the frame's id.
@@ -211,11 +214,15 @@ export const frameResize = defineCommand({
     if (far) return `"${far[0]}" would be moved past where a layer can be`
     if (plan.guides?.some((guide) => !Number.isSafeInteger(guide.at)))
       return `the guides of frame "${frameId}" would be moved past where a guide can be`
+    pendingResize = { design, input, plan }
     return undefined
   },
   apply: ({ w, design }, input) => {
     const { frameId } = input
-    const { to, boxes, guides } = resizePlan(design, input)
+    const cached =
+      pendingResize && pendingResize.design === design && pendingResize.input === input ? pendingResize.plan : undefined
+    pendingResize = undefined
+    const { to, boxes, guides } = cached ?? resizePlan(design, input)
     writeBoxes(w, design, boxes)
     if (guides) w.set('frame', frameId, 'guides', guides)
     // Each is written as given, also when the frame has it, so a batch that changed it before keeps this one.

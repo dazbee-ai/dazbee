@@ -244,8 +244,8 @@ describe('AudioClip and FrameTimeline', () => {
 })
 
 describe('VideoPaint and design v24 compatibility', () => {
-  it('parses VideoPaint inside Paint union and bumps SCHEMA_VERSION to 24', () => {
-    expect(SCHEMA_VERSION).toBe(24)
+  it('parses VideoPaint inside Paint union and bumps SCHEMA_VERSION to at least 24', () => {
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(24)
     const video = VideoPaint.parse({ type: 'video', assetId: 'vid_1', posterAssetId: 'img_poster' })
     expect(video).toMatchObject({
       type: 'video',

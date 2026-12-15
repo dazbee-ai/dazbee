@@ -158,6 +158,7 @@ export function StudioSidebar({
       page('templates', t.library.templates, 'templates', 'templates'),
       page('assets', t.library.assets, 'assets', 'assets'),
       page('kit', t.home.brandKit, 'brand', 'kit'),
+      page('feeds', t.home.feeds, 'feeds', 'feeds'),
     ]
   }, [brandId, activeProjectId, workspace.id, t])
 

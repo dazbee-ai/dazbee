@@ -9,7 +9,7 @@ import { type PointerEvent as ReactPointerEvent, type RefObject, useLayoutEffect
 
 import { pastSlop } from '@dazbee/editor/press'
 
-import { setSheetHeight, type SheetHeight, useEditState } from '@/components/editor/edit-store.ts'
+import { editState, setSheetHeight, type SheetHeight } from '@/components/editor/edit-store.ts'
 import { EDIT_SHEET_WIDTH } from '@/components/editor/stage-insets.ts'
 
 /** A drag of the handle under way: where it started, the sheet's heights, and its last moves. */
@@ -84,7 +84,6 @@ export function useEditSheet() {
  * `top` how far down the stage the full sheet may reach.
  */
 export function useSheetDrag(card: RefObject<HTMLElement | null>, body: RefObject<HTMLElement | null>, top: number) {
-  const { sheetHeight } = useEditState()
   const [dragged, setDragged] = useState<number | null>(null)
   const drag = useRef<Drag | null>(null)
   // Whether the click that follows a drag's end is the drag's own, which changes nothing more.
@@ -141,7 +140,7 @@ export function useSheetDrag(card: RefObject<HTMLElement | null>, body: RefObjec
       dragEnded.current = false
       return
     }
-    setSheetHeight(sheetHeight === 'low' ? 'full' : 'low')
+    setSheetHeight(editState().sheetHeight === 'low' ? 'full' : 'low')
   }
   return {
     dragged,

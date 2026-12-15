@@ -496,6 +496,7 @@ export function openClient(start: ServerMessage | SavedClient, options: ClientOp
     },
   ): boolean {
     if (capIssue(changes)) return true
+    if (head.restore === undefined && changes.length < 100 && fitsUnderLimit(changes, messageBytes)) return false
     const json = JSON.stringify({ type: 'changes', ...head, changes })
     // A character is 1 to 3 bytes in UTF-8: count them only when it could matter.
     return json.length * 3 > messageBytes && utf8Length(json) > messageBytes
@@ -1307,4 +1308,31 @@ function designOf(message: ServerMessage): [Welcome, DesignState] {
 function listen<L>(set: Set<L>, listener: L): () => void {
   set.add(listener)
   return () => set.delete(listener)
+}
+
+/**
+ * Conservative upper-bound byte check for small primitive/delete change sets, skipping
+ * `JSON.stringify` when the serialized message is guaranteed to stay within `limit` UTF-8 bytes.
+ */
+function fitsUnderLimit(changes: readonly Change[], limit: number): boolean {
+  let bytes = 128
+  if (bytes > limit) return false
+  for (let i = 0; i < changes.length; i++) {
+    const change = changes[i] as Change
+    if (change.op === 'delete') {
+      bytes += 64 + change.id.length * 6
+    } else if (change.op === 'set') {
+      const t = change.value
+      bytes += 96 + (t.id.length + t.key.length + (t.prop?.length ?? 0)) * 6
+      const to = 'to' in change ? change.to : undefined
+      if (to === undefined || to === null || typeof to === 'boolean') bytes += 8
+      else if (typeof to === 'number') bytes += 32
+      else if (typeof to === 'string' && to.length <= 256) bytes += 2 + to.length * 6
+      else return false
+    } else {
+      return false
+    }
+    if (bytes > limit) return false
+  }
+  return true
 }

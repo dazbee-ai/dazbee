@@ -29,15 +29,15 @@ export function checkerPainter(ck: CanvasKit): CheckerPainter {
   const effect = ck.RuntimeEffect?.Make(CHECKER_SKSL) ?? null
   const paint = new ck.Paint()
   let shader: Shader | null = null
-  let shaderKey = ''
+  let lastA: Color | null = null
+  let lastB: Color | null = null
 
   function prepare(colourA: Color, colourB: Color) {
     if (!effect) {
       paint.setColor(colourA)
       return
     }
-    const key = `${colourA.join()} ${colourB.join()}`
-    if (key === shaderKey && shader) return
+    if (shader && sameColour(colourA, lastA) && sameColour(colourB, lastB)) return
     shader?.delete()
     const aA = colourA[3] ?? 1
     const aB = colourB[3] ?? 1
@@ -52,7 +52,8 @@ export function checkerPainter(ck: CanvasKit): CheckerPainter {
       (colourB[2] ?? 0) * aB,
       aB,
     ])
-    shaderKey = key
+    lastA = colourA
+    lastB = colourB
     paint.setShader(shader)
     if (!shader) paint.setColor(colourA)
   }
@@ -73,4 +74,10 @@ export function checkerPainter(ck: CanvasKit): CheckerPainter {
       effect?.delete()
     },
   }
+}
+
+function sameColour(a: Color, b: Color | null): boolean {
+  if (a === b) return true
+  if (!b) return false
+  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] && a[3] === b[3]
 }

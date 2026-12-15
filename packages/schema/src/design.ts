@@ -7,7 +7,8 @@ import { canHold, Layer } from './layers.ts'
 import { Paint } from './paint.ts'
 import { FractionalIndex, FrameId, NodeId, PageId } from './primitives.ts'
 import { Connector, ConnectorId, Section, SectionId } from './sections.ts'
-import { bindProps, type Variables } from './variables.ts'
+import { bindFrameFills, bindProps, FrameBindings, type Variables } from './variables.ts'
+import { DesignVariants } from './variants.ts'
 
 export const Page = z.object({
   name: z.string(),
@@ -50,6 +51,8 @@ export const Frame = z.object({
   starred: z.literal(true).optional(),
   /** Timeline duration, fps, loop flag, and audio clips; left out on static frames (ADR-0027). */
   timeline: FrameTimeline.optional(),
+  /** Bound background properties (solid fill colour or image fill); left out when unbound. */
+  bindings: FrameBindings.optional(),
 })
 export type Frame = z.infer<typeof Frame>
 
@@ -60,13 +63,17 @@ export type Frame = z.infer<typeof Frame>
  * and `starred` (ADR-0024). 23 adds their commands: a copy of a frame or a page made in the design
  * is never starred and takes its section as the commands place it, where a tab built at 22 copies
  * both keys as they are. 24 adds layer `motion`, frame `timeline` (including `audio`), and
- * `VideoPaint` fills (ADR-0006, ADR-0027).
+ * `VideoPaint` fills (ADR-0006, ADR-0027). 25 adds `DesignMeta.variants` (feed link, design-local
+ * variables/rows, sparse Design & Frame overrides), `var:*` variable bindings (`text`, `visible`),
+ * and `Frame.bindings`.
  */
-export const SCHEMA_VERSION = 24
+export const SCHEMA_VERSION = 25
 
 export const DesignMeta = z.object({
   designId: z.string().min(1),
   name: z.string(),
+  /** Feed link, design-local rows/variables, and sparse Design/Frame overrides; omitted when unused. */
+  variants: DesignVariants.optional(),
 })
 export type DesignMeta = z.infer<typeof DesignMeta>
 
@@ -122,6 +129,17 @@ export interface StructureLookup {
   linkTakenBy(frameId: string, link: string, id: string): string | undefined
 }
 
+/** Fast lookup of a parent's child layer ids, registered by stores that maintain a child index. */
+export type NodeChildrenIndex = (parentId: string) => readonly string[]
+
+/** Registered child-id lookups keyed by `design.nodes`. */
+const nodeChildrenIndexes = new WeakMap<object, NodeChildrenIndex>()
+
+/** Registers a child-id lookup for `design.nodes` so subtree scans avoid walking the whole design. */
+export function registerNodeChildrenIndex(nodes: object, index: NodeChildrenIndex) {
+  nodeChildrenIndexes.set(nodes, index)
+}
+
 /** Validates untrusted JSON as a design, its layers carried over first (`carryOverLayers`). Errors read `path: message`. */
 export function parseDesign(input: unknown): ParseResult {
   const nodes = isRecord(input) && isRecord(input.nodes) ? carryOverLayers(input.nodes) : undefined
@@ -164,26 +182,20 @@ export function mediaAssetIds(design: Design, frameIds?: Iterable<string>, varia
   const images = new Set<string>()
   const videos = new Set<string>()
   const audio = new Set<string>()
-  const addPaints = (fills: unknown) => {
-    if (!Array.isArray(fills)) return
-    for (const fill of fills) {
-      if (!fill || typeof fill !== 'object') continue
-      const paint = fill as { type?: unknown; assetId?: unknown; posterAssetId?: unknown }
-      if (paint.type === 'image' && typeof paint.assetId === 'string') images.add(paint.assetId)
-      if (paint.type === 'video') {
-        if (typeof paint.assetId === 'string') videos.add(paint.assetId)
-        if (typeof paint.posterAssetId === 'string') images.add(paint.posterAssetId)
-      }
+  const addPaint = (fill: unknown) => {
+    if (!fill || typeof fill !== 'object') return
+    const paint = fill as { type?: unknown; assetId?: unknown; posterAssetId?: unknown }
+    if (paint.type === 'image' && typeof paint.assetId === 'string') images.add(paint.assetId)
+    if (paint.type === 'video') {
+      if (typeof paint.assetId === 'string') videos.add(paint.assetId)
+      if (typeof paint.posterAssetId === 'string') images.add(paint.posterAssetId)
     }
   }
-  for (const [id, frame] of Object.entries(design.frames)) {
-    if (within && !within.has(id)) continue
-    addPaints(frame.fills)
-    for (const clip of frame.timeline?.audio ?? []) audio.add(clip.assetId)
+  const addPaints = (fills: unknown) => {
+    if (!Array.isArray(fills)) return
+    for (const fill of fills) addPaint(fill)
   }
-  const frameOf = frameFinder(design)
-  for (const [id, node] of Object.entries(design.nodes)) {
-    if (within && !within.has(frameOf(id) ?? '')) continue
+  const addNode = (node: Layer) => {
     const { fills, strokes, style, runs } = bindProps(node.type, node.props, node.bindings, variables) as {
       fills?: unknown
       strokes?: unknown
@@ -191,9 +203,40 @@ export function mediaAssetIds(design: Design, frameIds?: Iterable<string>, varia
       runs?: unknown
     }
     addPaints(fills)
-    if (Array.isArray(strokes)) addPaints(strokes.map((stroke) => (stroke as { paint?: unknown } | null)?.paint))
-    addPaints([style?.image])
-    if (Array.isArray(runs)) addPaints(runs.map((run) => (run as { style?: { image?: unknown } } | null)?.style?.image))
+    if (Array.isArray(strokes)) {
+      for (const stroke of strokes) addPaint((stroke as { paint?: unknown } | null)?.paint)
+    }
+    if (style?.image) addPaint(style.image)
+    if (Array.isArray(runs)) {
+      for (const run of runs) addPaint((run as { style?: { image?: unknown } } | null)?.style?.image)
+    }
+  }
+  for (const [id, frame] of Object.entries(design.frames)) {
+    if (within && !within.has(id)) continue
+    addPaints(bindFrameFills(frame.fills, frame.bindings, variables))
+    for (const clip of frame.timeline?.audio ?? []) audio.add(clip.assetId)
+  }
+  const childIds = within ? nodeChildrenIndexes.get(design.nodes) : undefined
+  if (within && childIds) {
+    const stack: string[] = []
+    for (const fid of within) {
+      if (!Object.hasOwn(design.frames, fid)) continue
+      for (const kid of childIds(fid)) stack.push(kid)
+    }
+    while (stack.length > 0) {
+      const id = stack.pop()
+      if (id === undefined) continue
+      const node = design.nodes[id]
+      if (!node) continue
+      addNode(node)
+      for (const kid of childIds(id)) stack.push(kid)
+    }
+  } else {
+    const frameOf = within ? frameFinder(design) : undefined
+    for (const [id, node] of Object.entries(design.nodes)) {
+      if (within && frameOf && !within.has(frameOf(id) ?? '')) continue
+      addNode(node)
+    }
   }
   return { images: [...images].sort(), videos: [...videos].sort(), audio: [...audio].sort() }
 }
@@ -210,6 +253,23 @@ export function isFrameAnimated(design: Pick<Design, 'frames' | 'nodes'>, frameI
   if (!frame) return false
   if ((frame.timeline?.audio?.length ?? 0) > 0) return true
   if (frame.fills.some((fill) => fill.type === 'video' && fill.visible !== false)) return true
+  const childIds = nodeChildrenIndexes.get(design.nodes)
+  if (childIds) {
+    const stack = [...childIds(frameId)]
+    while (stack.length > 0) {
+      const id = stack.pop()
+      if (id === undefined) continue
+      const node = design.nodes[id]
+      if (!node) continue
+      if (
+        hasLayerMotion(node.props.motion) ||
+        ('fills' in node.props && node.props.fills.some((fill) => fill.type === 'video' && fill.visible !== false))
+      )
+        return true
+      for (const kid of childIds(id)) stack.push(kid)
+    }
+    return false
+  }
   let frameOf: ((id: string) => string | undefined) | undefined
   for (const [id, node] of Object.entries(design.nodes)) {
     const animated =

@@ -10,7 +10,7 @@
 // measure, a pop-up or the right-click menu is open, or the selection is off the stage. ⋯ opens the
 // full menu beside it, clear of the open flyout. The wheel over it pans and zooms the stage, as
 // over the canvas.
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { type Editor, type ShortcutAction, viewAction } from '@dazbee/editor'
 import { isActiveAt } from '@dazbee/renderer'
@@ -88,20 +88,41 @@ function obstacles(stage: HTMLElement): Box[] {
     })
 }
 
+function placeStyle(place: Place | null): CSSProperties {
+  return place
+    ? { left: 0, top: 0, transform: `translate3d(${place.left}px, ${place.top}px, 0)`, visibility: 'visible' }
+    : { left: 0, top: 0, visibility: 'hidden' }
+}
+
 /**
- * Where the menu goes, or null while it keeps out of the way. Above the selection, else below it,
- * else under the top islands; each place moves sideways off what it would cover, and the first that
- * covers nothing wins.
+ * Places the menu imperatively via `translate3d` and `visibility` on every `onShown` frame so
+ * pan/zoom never triggers React re-renders. Only notifies `onMovedWhileMore` when the full menu is
+ * open so its collision placement stays aligned.
  */
-function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean): Place | null {
-  const [place, setPlace] = useState<Place | null>(null)
-  const { open, islandsBottom, fullSheet } = useEditState()
-  const playback = usePlayback(editor)
+function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean, onMovedWhileMore: () => void) {
+  const placeRef = useRef<Place | null>(null)
+  const open = useEditState((s) => s.open)
+  const islandsBottom = useEditState((s) => s.islandsBottom)
+  const fullSheet = useEditState((s) => s.fullSheet)
+  const isLive = usePlayback(editor, (p) => p.isLive)
   const sheetTop = useSheetTop()
   const popup = open !== null && open !== 'more' && !isPanel(open)
   useEffect(() => {
-    if (!menu || playback.isLive) {
-      setPlace(null)
+    const apply = (at: Place | null) => {
+      const prev = placeRef.current
+      if (prev === at || (prev && at && prev.left === at.left && prev.top === at.top)) return
+      placeRef.current = at
+      if (!menu) return
+      if (at) {
+        menu.style.transform = `translate3d(${at.left}px, ${at.top}px, 0)`
+        menu.style.visibility = 'visible'
+      } else {
+        menu.style.visibility = 'hidden'
+      }
+      if (editState().open === 'more') onMovedWhileMore()
+    }
+    if (!menu || isLive) {
+      apply(null)
       return
     }
     let frame = 0
@@ -122,10 +143,10 @@ function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean)
           return !isActiveAt(node.props.motion, t, dur)
         })
       // The edit panel's full sheet covers the selection, so the menu keeps away with it.
-      if (!rect || editor.busy() || !stage || popup || rightClick || fullSheet || allOffSpan) return setPlace(null)
+      if (!rect || editor.busy() || !stage || popup || rightClick || fullSheet || allOffSpan) return apply(null)
       const room = { width: stage.clientWidth, height: stage.clientHeight }
       if (rect.x + rect.width < 0 || rect.x > room.width || rect.y + rect.height < 0 || rect.y > room.height)
-        return setPlace(null)
+        return apply(null)
       const width = menu.offsetWidth
       const height = menu.offsetHeight
       const blocked = obstacles(stage)
@@ -134,7 +155,7 @@ function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean)
       // Under the top islands.
       const under = editState().islandsBottom + CLEAR
       const at = smallMenuPlace({ rect, width, height, room, blocked, floor, under })
-      setPlace((now) => (now === at || (now && at && now.left === at.left && now.top === at.top) ? now : at))
+      apply(at)
     }
     // On the next frame, once the menu shows the buttons for the new selection.
     const later = () => {
@@ -162,8 +183,8 @@ function usePlace(editor: Editor, menu: HTMLElement | null, rightClick: boolean)
       window.removeEventListener('pointerup', later)
       window.removeEventListener('keyup', later)
     }
-  }, [editor, menu, popup, rightClick, islandsBottom, sheetTop, open, fullSheet, playback.isLive])
-  return place
+  }, [editor, menu, popup, rightClick, islandsBottom, sheetTop, open, fullSheet, isLive, onMovedWhileMore])
+  return placeRef
 }
 
 /**
@@ -178,11 +199,11 @@ function useFullMenuPlace(
   menu: HTMLElement | null,
   more: HTMLElement | null,
   shown: boolean,
-  place: Place | null,
+  movedTick: number,
   rtl: boolean,
 ): MenuPlace {
   const [at, setAt] = useState<FullMenuPlace>({ side: 'end', startInset: MENU_EDGE, beside: 0, along: 0 })
-  const { islandsBottom } = useEditState()
+  const islandsBottom = useEditState((s) => s.islandsBottom)
   // Bumped while the full menu is shown but not yet in the page: its portal puts it there a render later.
   const [looked, setLooked] = useState(0)
   useLayoutEffect(() => {
@@ -221,7 +242,7 @@ function useFullMenuPlace(
     update()
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
-  }, [menu, more, shown, place, rtl, looked])
+  }, [menu, more, shown, movedTick, rtl, looked])
   const under = at.side === 'under'
   // Wholly inside the room between the top islands, the bottom controls and the open flyout,
   // even moving off ⋯.
@@ -244,15 +265,17 @@ export function SmallMenu({ editor, rightClick }: { editor: Editor; rightClick: 
   const t = useMessages()
   const b = t.editor.bar
   const ids = useSelection(editor)
-  const selected = useTarget(editor, ids)
+  const selected = useTarget(editor, ids, 'held places')
   const [menu, setMenu] = useState<HTMLDivElement | null>(null)
-  const place = usePlace(editor, menu, rightClick)
+  const [movedTick, setMovedTick] = useState(0)
+  const onMovedWhileMore = useCallback(() => setMovedTick((n) => n + 1), [])
+  const placeRef = usePlace(editor, menu, rightClick, onMovedWhileMore)
   useWheelThrough(menu)
-  const { open } = useEditState()
+  const moreOpen = useEditState((s) => s.open === 'more')
   const [more, setMore] = useState<HTMLButtonElement | null>(null)
   const rtl = dirOf(useLocale()) === 'rtl'
   const focused = useRovingTab(menu)
-  const fullMenu = useFullMenuPlace(menu, more, open === 'more', place, rtl)
+  const fullMenu = useFullMenuPlace(menu, more, moreOpen, movedTick, rtl)
   const [toldWhy, setToldWhy] = useState(false)
   // A tab that may only view keeps the buttons whose action only looks (`viewAction`, C35): ⋯ alone.
   const viewOnly = useViewOnly()
@@ -276,11 +299,8 @@ export function SmallMenu({ editor, rightClick }: { editor: Editor; rightClick: 
       data-testid="small-menu"
       onKeyDown={arrowAlong}
       onFocus={focused}
-      style={place ? { left: place.left, top: place.top } : undefined}
-      className={cn(
-        'absolute z-20 flex items-center gap-0.5 rounded-full surface-frost p-1',
-        place ? 'visible' : 'invisible',
-      )}
+      style={placeStyle(placeRef.current)}
+      className="absolute z-20 flex items-center gap-0.5 rounded-full surface-frost p-1"
     >
       {shows('lock') && (
         <button
@@ -373,7 +393,7 @@ export function SmallMenu({ editor, rightClick }: { editor: Editor; rightClick: 
             <DotsThreeIcon size={18} weight="bold" aria-hidden />
           </button>
         }
-        open={open === 'more'}
+        open={moreOpen}
         onOpenChange={(to) => {
           // A row that opened something else keeps it open.
           if (to) setOpen('more')

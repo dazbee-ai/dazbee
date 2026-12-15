@@ -3,6 +3,7 @@
 // Which card the edit panel shows, and the cards for the selection: the picked frame's, the picked
 // section's (`section/section-panel.tsx`), the picked connector's (`section/connector-panel.tsx`), the
 // selected layers', and the font chooser in the panel's place.
+import dynamic from 'next/dynamic'
 import type { ReactNode } from 'react'
 
 import type { Editor } from '@dazbee/editor'
@@ -30,13 +31,13 @@ import {
 import { TypographySection } from '@/components/editor/edit-panel/text-tab/text-tab.tsx'
 import {
   FONT_CHOOSER,
+  isPanel,
   panelFor,
   selectionPanelShows,
   useEditState,
   useSelectionFollower,
 } from '@/components/editor/edit-store.ts'
 import { usePickedConnector, usePickedFrame, usePickedSection, useSelection } from '@/components/editor/editor-hooks.ts'
-import { FontChooser } from '@/components/editor/fonts/font-chooser.tsx'
 import { ICON_BUTTON } from '@/components/editor/styles.ts'
 import { useLiveDesign } from '@/components/editor/use-live-design.ts'
 import { useViewOnly, ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
@@ -52,6 +53,10 @@ import { usePressWatch, useSheetClear } from './sheet-clear.ts'
 import { useEditSheet } from './sheet-heights.ts'
 import { factsOf, kindOf, type PanelProps, type Target, useTarget } from './target.ts'
 import { VideoSection } from './video-panel.tsx'
+
+const FontChooser = dynamic(() => import('@/components/editor/fonts/font-chooser.tsx').then((m) => m.FontChooser), {
+  ssr: false,
+})
 
 /** What each section holds for the selection, by the section's id. */
 const SECTIONS: Record<Section['id'], (props: SectionProps) => ReactNode> = {
@@ -88,7 +93,7 @@ const layersName = (target: Target, p: Messages['editor']['props']) =>
  * unless the font chooser or a design card takes its place, which a change of selection closes.
  */
 export function EditPanel({ editor, workspaceId, brandId }: { editor: Editor; workspaceId: string; brandId: string }) {
-  const { open } = useEditState()
+  const open = useEditState((s) => (isPanel(s.open) ? s.open : null))
   const viewOnly = useViewOnly()
   const ids = useSelection(editor)
   const picked = usePickedFrame(editor)
@@ -119,11 +124,11 @@ export function EditPanel({ editor, workspaceId, brandId }: { editor: Editor; wo
  * compact view under a crisp FigCraft frame header.
  */
 function FramePanel({ editor, frameId, workspaceId, brandId }: Omit<FrameSectionProps, 'design'>) {
-  const { open } = useEditState()
+  const visible = useEditState((s) => selectionPanelShows(s.open, true))
   const viewOnly = useViewOnly()
   const { design } = useLiveDesign(editor)
   const frame = design.frames[frameId]
-  if (!frame || !selectionPanelShows(open, true)) return null
+  if (!frame || !visible) return null
   const layout = framePanelOf({ viewOnly })
   const frameDims = `${Math.round(frame.width)} × ${Math.round(frame.height)}`
   return (

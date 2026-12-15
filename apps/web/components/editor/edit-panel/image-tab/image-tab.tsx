@@ -6,21 +6,27 @@
 import { useState } from 'react'
 
 import { withImage } from '@dazbee/editor'
-import { type Paint } from '@dazbee/schema'
+import { frameIdOf, isVariantRef, type Paint, type VariableRef } from '@dazbee/schema'
 
 import { FillsCard } from '@/components/editor/edit-panel/colour-panel.tsx'
 import { PanelPart } from '@/components/editor/edit-panel/fields.tsx'
 import type { SectionProps } from '@/components/editor/edit-panel/tabs/tabs.ts'
-import { factsOf, imageFillOf, num, set, setImage, type Target } from '@/components/editor/edit-panel/target.ts'
+import { factsOf, imageFillOf, num, set, setImage, shared, type Target } from '@/components/editor/edit-panel/target.ts'
 import { ImagePickerButton } from '@/components/editor/image-picker.tsx'
 import { ImageAdjustments } from '@/components/editor/paint/image-adjustments.tsx'
 import { assetThumbnail } from '@/components/editor/paint/paint-stack.tsx'
 import { SizeText } from '@/components/editor/size-text.tsx'
-import { PANEL_BUTTON } from '@/components/editor/styles.ts'
+import { ICON_BUTTON, PANEL_BUTTON } from '@/components/editor/styles.ts'
+import {
+  runNodeBind,
+  useBoundVariableInfo,
+  VariableBindButton,
+} from '@/components/editor/variants/variable-binding.tsx'
 import { ViewOnlyFieldset } from '@/components/editor/view-only.tsx'
 import { GreyedButton } from '@/components/ui/greyed.tsx'
-import { FrameCornersIcon, MagicWandIcon } from '@/components/ui/icons.tsx'
+import { ArrowsClockwiseIcon, FrameCornersIcon, MagicWandIcon, XIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
+import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
@@ -66,6 +72,16 @@ export function ImageSection({ target, design, workspaceId, brandId, controls }:
   const [adjustOpen, setAdjustOpen] = useState(adjustCount > 0)
   const canCrop = controls.includes('crop') && target.ids.length === 1
   const canEdit = controls.includes('edit')
+  const firstId = target.ids[0]
+  const frameId = firstId ? frameIdOf(design, firstId) : undefined
+  const imgRefShared = shared(target.ids.map((id) => design.nodes[id]?.bindings?.image))
+  const imgRef = imgRefShared && imgRefShared !== 'mixed' ? (imgRefShared as VariableRef) : undefined
+  const boundInfo = useBoundVariableInfo({ workspaceId, brandId, design, ref: imgRef, frameId })
+  const resolvedAssetId =
+    boundInfo && typeof boundInfo.resolvedValue === 'string' && boundInfo.resolvedValue.length > 0
+      ? boundInfo.resolvedValue
+      : photo?.paint.assetId
+  const shownThumb = resolvedAssetId ? assetThumbnail(workspaceId, brandId, resolvedAssetId) : thumb
 
   const replace = why ? (
     <GreyedButton why={why} data-testid="image-replace" className={cn(REPLACE_BUTTON, 'opacity-40')}>
@@ -78,31 +94,107 @@ export function ImageSection({ target, design, workspaceId, brandId, controls }:
       title={p.replaceImageTitle}
       testId="image-replace"
       className={REPLACE_BUTTON}
-      onPick={(asset) => set(target, (now) => ({ fills: withImage((now.fills ?? []) as Paint[], asset.id) }))}
+      onPick={(asset) => {
+        // Mock 05: replacing a var:*-bound image creates a quiet Frame override without breaking the binding.
+        if (imgRef && isVariantRef(imgRef) && boundInfo?.variantId && boundInfo.variableId && frameId) {
+          target.editor.session.run('variants.setOverride', {
+            variantId: boundInfo.variantId,
+            frameId,
+            variableId: boundInfo.variableId,
+            value: asset.id,
+          })
+          return
+        }
+        set(target, (now) => ({ fills: withImage((now.fills ?? []) as Paint[], asset.id) }))
+      }}
     >
       <span aria-hidden>{p.replaceImage}</span>
     </ImagePickerButton>
   )
 
   return (
-    <PanelPart id="image-section" title={p.image}>
+    <PanelPart
+      id="image-section"
+      title={p.image}
+      action={
+        !locked ? (
+          <div className="flex items-center gap-0.5">
+            {boundInfo?.isFrameOverride && boundInfo.variantId && boundInfo.variableId && frameId && (
+              <Tooltip label={t.editor.variantsUi.resetToDesignValue}>
+                <button
+                  type="button"
+                  aria-label={t.editor.variantsUi.resetToDesignValue}
+                  onClick={() =>
+                    target.editor.session.run('variants.resetOverride', {
+                      variantId: boundInfo.variantId as string,
+                      frameId,
+                      variableId: boundInfo.variableId as string,
+                    })
+                  }
+                  className={cn(ICON_BUTTON, 'text-warning hover:bg-warning/15 hover:text-warning')}
+                >
+                  <ArrowsClockwiseIcon size={13} aria-hidden />
+                </button>
+              </Tooltip>
+            )}
+            <VariableBindButton
+              design={design}
+              workspaceId={workspaceId}
+              brandId={brandId}
+              type="image"
+              currentRef={imgRef}
+              label={t.editor.variantsUi.bindImage}
+              onSelect={(ref, val) =>
+                runNodeBind(target.editor, target.ids, 'image', ref, typeof val === 'string' ? val : undefined)
+              }
+            />
+          </div>
+        ) : undefined
+      }
+    >
       <div className="flex flex-col gap-2" data-testid="photo-section">
-        <div className="flex items-center gap-2 rounded-md bg-field p-1.5">
-          {thumb && (
+        <div
+          className={cn(
+            'flex items-center gap-2 rounded-md border p-1.5 transition-colors duration-150',
+            boundInfo?.isFrameOverride
+              ? 'border-warning/50 bg-warning/8'
+              : imgRef
+                ? 'border-accent/40 bg-accent/10'
+                : 'border-transparent bg-field',
+          )}
+        >
+          {shownThumb && (
             <img
-              src={thumb}
+              src={shownThumb}
               alt=""
               draggable={false}
               className="size-9 shrink-0 rounded border border-line/60 bg-bg object-cover"
             />
           )}
           <div className="min-w-0 flex-1">
-            <div className="truncate text-caption font-medium text-text">{name}</div>
-            {width > 0 && height > 0 && (
+            <div className="truncate text-caption font-medium text-text">{boundInfo ? boundInfo.name : name}</div>
+            {boundInfo?.isFrameOverride ? (
+              <div className="truncate font-mono text-micro text-warning">{t.editor.variantsUi.frameOverride}</div>
+            ) : width > 0 && height > 0 ? (
               <SizeText size={{ width, height }} className="font-mono text-micro text-muted tabular-nums" />
-            )}
+            ) : null}
           </div>
           {controls.includes('replace') && replace}
+          {imgRef && !locked && (
+            <Tooltip label={`Unbind ${boundInfo?.name ?? 'variable'}`}>
+              <button
+                type="button"
+                aria-label={`Unbind ${boundInfo?.name ?? 'variable'}`}
+                onClick={() => runNodeBind(target.editor, target.ids, 'image', null)}
+                className={cn(
+                  'grid size-6 shrink-0 cursor-pointer place-items-center rounded text-muted hover:bg-hover hover:text-text',
+                  FOCUS_RING,
+                )}
+              >
+                <XIcon size={12} aria-hidden />
+              </button>
+            </Tooltip>
+          )}
         </div>
         {photo && (
           <ViewOnlyFieldset off={locked}>

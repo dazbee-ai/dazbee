@@ -239,7 +239,7 @@ function circleAlong(longest: CurveLine, amount: number): Along {
   const fromTop = (x: number) =>
     gaps.length === 0
       ? ((x - centre) * circumference) / longest.width
-      : x - centre + extra * (gaps.filter((gap) => gap < x).length - gaps.length / 2)
+      : x - centre + extra * (countLess(gaps, x) - gaps.length / 2)
   return (line, x) => {
     if (line === longest) return onCircle(centre, 0, radius, fromTop(x) / radius, true)
     const { r, edge } = lineCircle(radius, line, true)
@@ -287,4 +287,16 @@ function waveAlong(ck: CanvasKit, longest: CurveLine, amount: number, fontSize: 
       sine.delete()
     },
   }
+}
+
+/** How many values in ascending `sorted` are strictly less than `x`. */
+function countLess(sorted: readonly number[], x: number): number {
+  let lo = 0
+  let hi = sorted.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if ((sorted[mid] ?? 0) < x) lo = mid + 1
+    else hi = mid
+  }
+  return lo
 }

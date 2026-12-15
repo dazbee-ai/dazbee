@@ -106,8 +106,8 @@ export function usePickedFrame(editor: Editor) {
  * at the redraw after each change, but once for a drag's moves, as the drag ends.
  */
 export function useEditorDesign(editor: Editor) {
-  const { design } = useLiveDesign(editor, 'held places')
-  return { design }
+  const { design, version } = useLiveDesign(editor, 'held places')
+  return { design, version }
 }
 
 /** The page the canvas shows, kept current: it changes when another page is shown or the shown one is deleted. */

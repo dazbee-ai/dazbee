@@ -5,7 +5,7 @@
 import type { CanvasKit, Image } from '@dazbee/canvaskit'
 import type { FontUse } from '@dazbee/fonts'
 import type { ResourceBytes, ResourceCache, Resources } from '@dazbee/renderer'
-import { type Design, fontUses, imageAssetIds, type Variables } from '@dazbee/schema'
+import { type Design, fontUses, imageAssetIds, type VariableRef, type Variables } from '@dazbee/schema'
 
 import { type AlphaMap, alphaMap } from './canvas/alpha-map.ts'
 import { type CopyMaker, displayCopies, type ImageUse } from './display-copies.ts'
@@ -37,6 +37,8 @@ export interface ResourcesDeps {
   status: (status: string) => void
   /** Aborted when the editor is destroyed: what arrives after that is dropped. */
   signal: AbortSignal
+  /** How many times the design has changed (`Session.changes`): lets `screen()` skip full scans when unchanged. */
+  changes?: (() => number | null) | undefined
   /** Runs `run` after `ms`, and gives what cancels it: the wait before a bigger display copy. */
   after?: ((ms: number, run: () => void) => () => void) | undefined
   /** Makes display copies away from the main thread; without it they are made at once. */
@@ -52,7 +54,7 @@ export interface EditorResources {
    * What the screen draws a design with: asks for its families, and for the images of these frames
    * (all the design's without them) not asked for yet, and draws an image still coming clear.
    */
-  screen(current: Design, frameIds?: readonly string[]): Resources
+  screen(current: Design, frameIds?: readonly string[], extraVariables?: Variables): Resources
   /**
    * Asks for the design's families and the bytes of these frames' images not here yet, decoding
    * none: what an export or the font check needs; `loaded` settles when they are here.
@@ -110,6 +112,14 @@ export interface EditorResources {
   alpha(assetId: string): AlphaMap | undefined
   /** Gives bound properties new values: the brand kit's, from the next scene on. */
   setVariables(variables: Variables): void
+  /** Per-frame resolved variables (Brand Kit + active variant + Design/Frame overrides), or null to use Brand Kit only. */
+  setFrameVariables(byFrame: Readonly<Record<string, Variables>> | null, activeVariantId?: string | null): void
+  /** Updates one resolved variable value for a single frame immediately (used by quiet on-canvas overrides). */
+  setFrameVariableValue(frameId: string, ref: VariableRef, value: string | boolean): void
+  /** The active variant, indexed by frame. Null leaves the brand kit in effect. */
+  readonly frameVariables: Readonly<Record<string, Variables>> | null
+  /** Active variant row id synced from the UI, or null when no variant is active. */
+  readonly activeVariantId: string | null
   /** Calls back when fonts or images arrive: `fonts` when they were fonts. */
   onArrive(listener: (fonts: boolean) => void): () => boolean
   /** Calls back when `bytes` changes: fonts or images arrived, or the brand kit's values were set. It is a new object then. */
@@ -133,6 +143,7 @@ export function editorResources({
   connected,
   status,
   signal,
+  changes,
   after,
   copyMaker,
 }: ResourcesDeps): EditorResources {
@@ -153,6 +164,9 @@ export function editorResources({
   })
   /** The bytes the editor has, which grow as fonts and images arrive. */
   let resourceBytes: ResourceBytes = { ...first, fonts: fonts.fonts() }
+  /** Optional per-frame resolved variables for the active variant (Brand Kit + Feed + Design/Frame overrides). */
+  let frameVariables: Readonly<Record<string, Variables>> | null = null
+  let activeVariantId: string | null = null
   /** The fonts decoded, from the cache; images are the display copies'. */
   let resources = cache.resources(fontsOf(resourceBytes))
   /** Told when fonts or images arrive. */
@@ -183,8 +197,21 @@ export function editorResources({
   const loading = new Set<string>()
   /** Images a design named after it opened (one placed from the asset library, #52); exports wait for them too. */
   let imagesLoading: Promise<void> = Promise.resolve()
-  /** Each decoded image's alpha map, by asset id, with the image it was drawn from. */
+  /** Each decoded image's alpha map, by asset id, with the image it was drawn from, built lazily on first hit-test. */
   const alphaMaps = new Map<string, { image: Image; map: AlphaMap }>()
+  /** Last `screen()` scan result, reused while design change count, frame list and variables stay unchanged. */
+  let lastScreenScan: {
+    current: Design
+    changes: number
+    frameKey: string | null
+    variables: Variables | undefined
+    frameVariables: Readonly<Record<string, Variables>> | null
+    uses: FontUse[]
+    ids: string[]
+  } | null = null
+  /** Fonts and images map last checked when pruning `drawnWith` in `show()`. */
+  let prunedFonts = drawable.fonts
+  let prunedImages = drawable.images
 
   // Images that arrive after the design (another tab added them) load in the background; until
   // then the screen draws them clear. Exports never do: they throw until every image is loaded.
@@ -202,9 +229,42 @@ export function editorResources({
   if (!maybeClear) throw new Error('could not make the image placeholder')
   const clear: Image = maybeClear
 
-  function screen(current: Design, frameIds?: readonly string[]): Resources {
-    fonts.ask(fontUses(current, resourceBytes.variables))
-    const ids = imageAssetIds(current, frameIds, resourceBytes.variables)
+  function screen(current: Design, frameIds?: readonly string[], extraVariables?: Variables): Resources {
+    const vars = extraVariables ?? resourceBytes.variables
+    const fVars = extraVariables ? null : frameVariables
+    const frameKey = frameIds ? frameIds.join('\n') : null
+    const c = changes?.() ?? null
+    let uses: FontUse[]
+    let ids: string[]
+    if (
+      c !== null &&
+      lastScreenScan &&
+      lastScreenScan.changes === c &&
+      lastScreenScan.current === current &&
+      lastScreenScan.frameKey === frameKey &&
+      lastScreenScan.variables === vars &&
+      lastScreenScan.frameVariables === fVars
+    ) {
+      uses = lastScreenScan.uses
+      ids = lastScreenScan.ids
+    } else {
+      uses = fontUses(current, vars)
+      if (extraVariables) {
+        ids = imageAssetIds(current, frameIds, extraVariables)
+      } else if (frameVariables) {
+        const targetFrames = frameIds ?? Object.keys(current.frames)
+        const collected = new Set<string>()
+        for (const frameId of targetFrames) {
+          for (const id of imageAssetIds(current, [frameId], variablesFor(frameId))) collected.add(id)
+        }
+        ids = [...collected].sort()
+      } else {
+        ids = imageAssetIds(current, frameIds, resourceBytes.variables)
+      }
+      if (c !== null)
+        lastScreenScan = { current, changes: c, frameKey, variables: vars, frameVariables: fVars, uses, ids }
+    }
+    fonts.ask(uses)
     copies.make(ids)
     const shown = decoded()
     const missing = ids.filter((id) => !shown.images.has(id))
@@ -288,6 +348,9 @@ export function editorResources({
   function show(uses: ReadonlyMap<string, readonly ImageUse[]>, pixelsPerUnit: number) {
     copies.show(uses, pixelsPerUnit)
     const shown = decoded()
+    if (shown.fonts === prunedFonts && shown.images === prunedImages) return
+    prunedFonts = shown.fonts
+    prunedImages = shown.images
     for (const [key, { ids, resources }] of drawnWith) if (!matches(resources, ids, shown)) drawnWith.delete(key)
   }
   function bytes() {
@@ -296,11 +359,11 @@ export function editorResources({
   function bytesFor(current: Design): ResourceBytes {
     return { ...resourceBytes, fonts: fonts.fontsFor(fontUses(current, resourceBytes.variables)) }
   }
-  /** The fonts and the copies as they are now, with the alpha map of each copy made since. */
+  /** The fonts and the copies as they are now; evicted images drop their cached alpha maps. */
   function decoded() {
     if (drawable.fonts === resources.fonts && drawable.images === copies.images()) return drawable
     drawable = withCopies()
-    mapImages()
+    for (const id of alphaMaps.keys()) if (!drawable.images.has(id)) alphaMaps.delete(id)
     return drawable
   }
   function withCopies(): Resources {
@@ -310,17 +373,15 @@ export function editorResources({
     return Promise.all([fonts.loaded(), imagesLoading]).then(() => undefined)
   }
   function alpha(assetId: string) {
-    decoded()
-    return alphaMaps.get(assetId)?.map
-  }
-
-  /** Draws the alpha map of each image copied since the last call, and lets go of those no longer held. */
-  function mapImages() {
-    const images = drawable.images
-    for (const [id, entry] of alphaMaps) if (images.get(id) !== entry.image) alphaMaps.delete(id)
-    for (const [id, image] of images) {
-      if (!alphaMaps.has(id)) alphaMaps.set(id, { image, map: alphaMap(ck, image, copies.sizes().get(id)) })
-    }
+    const shown = decoded()
+    const image = shown.images.get(assetId)
+    if (!image) return undefined
+    if (image.getImageInfo().alphaType === ck.AlphaType.Opaque) return undefined
+    const entry = alphaMaps.get(assetId)
+    if (entry && entry.image === image) return entry.map
+    const map = alphaMap(ck, image, copies.sizes().get(assetId))
+    alphaMaps.set(assetId, { image, map })
+    return map
   }
 
   /** The files that came are registered: the cache decodes them, and the screen draws with them. */
@@ -333,6 +394,20 @@ export function editorResources({
   function setVariables(variables: Variables) {
     resourceBytes = { ...resourceBytes, variables }
     tellBytes()
+  }
+  function setFrameVariables(byFrame: Readonly<Record<string, Variables>> | null, variantId?: string | null) {
+    frameVariables = byFrame
+    activeVariantId = byFrame ? (variantId ?? activeVariantId) : null
+  }
+  function setFrameVariableValue(frameId: string, ref: VariableRef, value: string | boolean) {
+    const existing = frameVariables?.[frameId] ?? resourceBytes.variables ?? {}
+    frameVariables = {
+      ...(frameVariables ?? {}),
+      [frameId]: { ...existing, [ref]: value },
+    }
+  }
+  function variablesFor(frameId: string): Variables | undefined {
+    return frameVariables?.[frameId] ?? resourceBytes.variables
   }
   /** Tells that the bytes changed. */
   function tellBytes() {
@@ -377,6 +452,14 @@ export function editorResources({
     lacking: fonts.lacking,
     alpha,
     setVariables,
+    setFrameVariables,
+    setFrameVariableValue,
+    get frameVariables() {
+      return frameVariables
+    },
+    get activeVariantId() {
+      return activeVariantId
+    },
     onArrive,
     onBytes,
     pending: fonts.pending,

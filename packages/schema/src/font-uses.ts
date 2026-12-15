@@ -34,13 +34,15 @@ export function textFontUses(layer: Extract<Layer, { type: 'text' }>, variables?
   if (kept && kept.variables === variables) return kept.uses
   const { style, runs, text } = bindProps(layer.type, layer.props, layer.bindings, variables)
   const styles = [style]
-  const edges = [...new Set([0, text.length, ...runs.flatMap((run) => [run.start, run.end])])].sort((a, b) => a - b)
-  for (let i = 0; i + 1 < edges.length; i++) {
-    const start = edges[i] ?? 0
-    const end = edges[i + 1] ?? 0
-    let piece = style
-    for (const run of runs) if (run.start <= start && run.end >= end) piece = withRunStyle(piece, run.style)
-    styles.push(piece)
+  if (runs.length > 0) {
+    const edges = [...new Set([0, text.length, ...runs.flatMap((run) => [run.start, run.end])])].sort((a, b) => a - b)
+    for (let i = 0; i + 1 < edges.length; i++) {
+      const start = edges[i] ?? 0
+      const end = edges[i + 1] ?? 0
+      let piece = style
+      for (const run of runs) if (run.start <= start && run.end >= end) piece = withRunStyle(piece, run.style)
+      styles.push(piece)
+    }
   }
   const scripts = scriptFamilies(text)
   const uses = new Map<string, FontUse>()

@@ -105,8 +105,35 @@ export function SolidPicker({
   const [draft, setDraft, typedNow] = useDraft()
 
   const gesture = useRef<(() => void) | null>(null)
-  useEffect(() => () => gesture.current?.(), [])
+  const dragBox = useRef<DOMRect | null>(null)
+  const pendingMove = useRef<{ raf: number; run: (() => void) | null }>({ raf: 0, run: null })
+  const flushMove = () => {
+    const p = pendingMove.current
+    if (p.raf) {
+      cancelAnimationFrame(p.raf)
+      p.raf = 0
+    }
+    if (p.run) {
+      const fn = p.run
+      p.run = null
+      fn()
+    }
+  }
+  const scheduleMove = (run: () => void) => {
+    const p = pendingMove.current
+    p.run = run
+    if (!p.raf) p.raf = requestAnimationFrame(flushMove)
+  }
+  useEffect(
+    () => () => {
+      if (pendingMove.current.raf) cancelAnimationFrame(pendingMove.current.raf)
+      gesture.current?.()
+    },
+    [],
+  )
   const endGesture = () => {
+    flushMove()
+    dragBox.current = null
     gesture.current?.()
     gesture.current = null
   }
@@ -175,18 +202,23 @@ export function SolidPicker({
           event.currentTarget.setPointerCapture(event.pointerId)
           gesture.current = editor.beginGesture()
           const box = event.currentTarget.getBoundingClientRect()
+          dragBox.current = box
           const s = clamp((event.clientX - box.left) / box.width, 0, 1)
           const v = clamp(1 - (event.clientY - box.top) / box.height, 0, 1)
           writeHex(hsvToHex({ h: hue, s, v }))
         }}
         onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-          const box = event.currentTarget.getBoundingClientRect()
-          const s = clamp((event.clientX - box.left) / box.width, 0, 1)
-          const v = clamp(1 - (event.clientY - box.top) / box.height, 0, 1)
-          writeHex(hsvToHex({ h: hue, s, v }))
+          const box = dragBox.current
+          if (!event.currentTarget.hasPointerCapture(event.pointerId) || !box) return
+          const { clientX, clientY } = event
+          scheduleMove(() => {
+            const s = clamp((clientX - box.left) / box.width, 0, 1)
+            const v = clamp(1 - (clientY - box.top) / box.height, 0, 1)
+            writeHex(hsvToHex({ h: hue, s, v }))
+          })
         }}
         onPointerUp={() => {
+          flushMove()
           rememberColour(brandId, hex)
           endGesture()
         }}
@@ -223,16 +255,20 @@ export function SolidPicker({
               event.currentTarget.setPointerCapture(event.pointerId)
               gesture.current = editor.beginGesture()
               const box = event.currentTarget.getBoundingClientRect()
+              dragBox.current = box
               const nextHue = clamp((event.clientX - box.left) / box.width, 0, 1) * 360
               setHue(nextHue)
               writeHex(hsvToHex({ h: nextHue, s: hsv.s, v: hsv.v }))
             }}
             onPointerMove={(event) => {
-              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-              const box = event.currentTarget.getBoundingClientRect()
-              const nextHue = clamp((event.clientX - box.left) / box.width, 0, 1) * 360
-              setHue(nextHue)
-              writeHex(hsvToHex({ h: nextHue, s: hsv.s, v: hsv.v }))
+              const box = dragBox.current
+              if (!event.currentTarget.hasPointerCapture(event.pointerId) || !box) return
+              const { clientX } = event
+              scheduleMove(() => {
+                const nextHue = clamp((clientX - box.left) / box.width, 0, 1) * 360
+                setHue(nextHue)
+                writeHex(hsvToHex({ h: nextHue, s: hsv.s, v: hsv.v }))
+              })
             }}
             onPointerUp={endGesture}
             onPointerCancel={endGesture}
@@ -269,12 +305,14 @@ export function SolidPicker({
               event.currentTarget.setPointerCapture(event.pointerId)
               gesture.current = editor.beginGesture()
               const box = event.currentTarget.getBoundingClientRect()
+              dragBox.current = box
               writeAlpha((event.clientX - box.left) / box.width)
             }}
             onPointerMove={(event) => {
-              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-              const box = event.currentTarget.getBoundingClientRect()
-              writeAlpha((event.clientX - box.left) / box.width)
+              const box = dragBox.current
+              if (!event.currentTarget.hasPointerCapture(event.pointerId) || !box) return
+              const { clientX } = event
+              scheduleMove(() => writeAlpha((clientX - box.left) / box.width))
             }}
             onPointerUp={endGesture}
             onPointerCancel={endGesture}

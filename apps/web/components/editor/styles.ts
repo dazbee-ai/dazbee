@@ -118,10 +118,10 @@ export const FIELD_LABEL = 'text-micro font-medium text-muted'
 export const SELECT =
   'h-8 w-full rounded-[0.375rem] border border-transparent bg-field px-2.5 text-caption transition-colors duration-[var(--chrome-fast)] hover:border-line-strong focus:border-accent'
 /**
- * A number you drag sideways, FigCraft-style: exact 24–27 px height at 0.76–0.85 density,
+ * A compact numeric input field, FigCraft-style: exact 24–27 px height at 0.76–0.85 density,
  * borderless at rest on field surface, edged on hover and accent-edged while typed in (`data-typing`).
  */
-export const KNOB = `relative flex h-8 min-w-0 cursor-ew-resize touch-pan-y select-none items-center gap-2 overflow-hidden rounded-[0.375rem] border border-transparent bg-field px-2.5 text-caption font-normal text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent ${TOUCH_FIELD} data-scrubbing:before:transition-none before:pointer-events-none before:absolute before:inset-y-0 before:start-[var(--fill-from,0%)] before:w-[var(--fill,0%)] before:bg-accent-soft before:transition-[width] before:duration-75 data-ranged:after:pointer-events-none data-ranged:after:absolute data-ranged:after:inset-y-1.5 data-ranged:after:start-[clamp(3px,var(--fill-at),calc(100%-3px))] data-ranged:after:w-0.5 data-ranged:after:-translate-x-1/2 data-ranged:after:rounded-full data-ranged:after:bg-accent data-ranged:after:shadow-[0_0_8px_rgb(51_85_255/0.45)] rtl:data-ranged:after:translate-x-1/2`
+export const KNOB = `relative flex h-8 min-w-0 cursor-text items-center gap-2 overflow-hidden rounded-[0.375rem] border border-transparent bg-field px-2.5 text-caption font-normal text-muted transition-colors duration-[var(--chrome-fast)] hover:border-line-strong data-typing:border-accent ${TOUCH_FIELD}`
 /** Knobs two to a row, airy 8 px gutter; a lone last one takes the whole row. */
 export const KNOBS = `grid grid-cols-2 gap-2 ${TOUCH_GAP} [&>:last-child:nth-child(odd)]:col-span-2`
 /** FigCraft's rigid 3-column inspector row: two equal field columns + 26 px trailing action column. */

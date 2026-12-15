@@ -50,7 +50,16 @@ export function SliderField({
   const viewOnly = useViewOnly()
   const track = useRef<HTMLDivElement>(null)
   const gesture = useRef<(() => void) | null>(null)
-  useEffect(() => () => gesture.current?.(), [])
+  const drag = useRef<{
+    left: number
+    right: number
+    width: number
+    rtl: boolean
+    raf: number
+    pending: number | null
+  } | null>(null)
+  const onSetRef = useRef(onSet)
+  onSetRef.current = onSet
 
   const numeric = typeof value === 'number' ? clamp(value, min, max) : centered ? 0 : min
   const span = max - min || 1
@@ -64,18 +73,41 @@ export function SliderField({
     return tidy(clamp(Math.round(raw / scaledStep) * scaledStep, min, max))
   }
 
-  const fromClientX = (clientX: number) => {
-    const box = track.current?.getBoundingClientRect()
-    if (!box || box.width <= 0) return numeric
-    const rtl = getComputedStyle(track.current as Element).direction === 'rtl'
-    const ratio = clamp(rtl ? (box.right - clientX) / box.width : (clientX - box.left) / box.width, 0, 1)
+  const fromBox = (box: { left: number; right: number; width: number; rtl: boolean }, clientX: number) => {
+    if (box.width <= 0) return numeric
+    const ratio = clamp(box.rtl ? (box.right - clientX) / box.width : (clientX - box.left) / box.width, 0, 1)
     return snap(min + ratio * span)
   }
 
+  const flushPending = () => {
+    const state = drag.current
+    if (!state) return
+    if (state.raf) {
+      cancelAnimationFrame(state.raf)
+      state.raf = 0
+    }
+    if (state.pending !== null) {
+      const next = state.pending
+      state.pending = null
+      onSetRef.current(next)
+    }
+  }
+
   const endGesture = () => {
+    flushPending()
+    drag.current = null
     gesture.current?.()
     gesture.current = null
   }
+
+  useEffect(
+    () => () => {
+      if (drag.current?.raf) cancelAnimationFrame(drag.current.raf)
+      drag.current = null
+      gesture.current?.()
+    },
+    [],
+  )
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (viewOnly) return
@@ -102,14 +134,20 @@ export function SliderField({
         aria-valuenow={typeof value === 'number' ? tidy(value * scale) : undefined}
         onKeyDown={onKeyDown}
         onPointerDown={(event) => {
-          if (viewOnly || event.button !== 0) return
+          if (viewOnly || event.button !== 0 || !track.current) return
           event.currentTarget.setPointerCapture(event.pointerId)
+          const box = track.current.getBoundingClientRect()
+          const rtl = getComputedStyle(track.current).direction === 'rtl'
+          const cached = { left: box.left, right: box.right, width: box.width, rtl, raf: 0, pending: null }
+          drag.current = cached
           gesture.current = editor?.beginGesture() ?? null
-          onSet(fromClientX(event.clientX))
+          onSet(fromBox(cached, event.clientX))
         }}
         onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
-          onSet(fromClientX(event.clientX))
+          if (!event.currentTarget.hasPointerCapture(event.pointerId) || !drag.current) return
+          const cached = drag.current
+          cached.pending = fromBox(cached, event.clientX)
+          if (!cached.raf) cached.raf = requestAnimationFrame(flushPending)
         }}
         onPointerUp={endGesture}
         onPointerCancel={endGesture}

@@ -7,9 +7,12 @@ import {
   BindableProperty,
   canBind,
   carryOverLayer,
+  carryOverTextStyle,
   fitsProperty,
   FrameId,
   frameIdOf,
+  isBrandRef,
+  isVariantRef,
   type Layer as LayerT,
   LAYER_PROPS,
   LayerLock,
@@ -27,6 +30,7 @@ import {
 import { childrenOf, descendants } from '../children.ts'
 import { sizeEndsStraightBox } from '../fitted-text.ts'
 import { flows } from '../flow.ts'
+import { copiesOf, copyIn } from '../links.ts'
 import { sameValue } from '../same-value.ts'
 import { droppedIssue } from '../sync/checks.ts'
 import { boxPlan, DrawnBoxes, keepEmptied, writeDrawn } from './box-plan.ts'
@@ -122,12 +126,12 @@ export const nodeCreate = defineCommand({
     if (problem || link === undefined) return problem
     const frameId = frameIdOf(design, parentId)
     const pageId = frameId === undefined ? undefined : design.frames[frameId]?.pageId
-    for (const node of Object.values(design.nodes)) {
-      if (node.link !== link) continue
-      const other = frameIdOf(design, node.parentId)
-      if (other === frameId) return `frame "${frameId}" holds link "${link}" already`
-      // Link ids never cross pages (ADR-0014).
-      if (other !== undefined && design.frames[other]?.pageId !== pageId) return `link "${link}" is on another page`
+    if (frameId !== undefined && copyIn(design, frameId, link) !== undefined)
+      return `frame "${frameId}" holds link "${link}" already`
+    // Link ids never cross pages (ADR-0014).
+    for (const [other, frame] of Object.entries(design.frames)) {
+      if (frame.pageId === pageId) continue
+      if (copyIn(design, other, link) !== undefined) return `link "${link}" is on another page`
     }
     return undefined
   },
@@ -167,23 +171,58 @@ export const nodeUpdate = defineCommand({
     ),
   }),
   check: ({ design }, { ids, patch }) => {
-    // Only the patched layers are checked: nothing else changes (#29).
+    const patchEntries = Object.entries(patch)
+    // Only the patched layers and patched keys are checked: nothing else changes (#29).
     for (const id of ids) {
       const node = design.nodes[id]
       if (!node) return missingLayer(design, [id])
-      for (const path of Object.keys(patch)) {
-        if (!Object.hasOwn(LAYER_PROPS[node.type].shape, path)) return `a ${node.type} has no property "${path}"`
+      const shape = LAYER_PROPS[node.type].shape as Record<string, z.ZodType>
+      for (const [path] of patchEntries) {
+        if (!Object.hasOwn(shape, path)) return `a ${node.type} has no property "${path}"`
         const locked = lockProblem(id, node, lockFor(path))
         if (locked) return locked
         if (node.type === 'text' && TEXT_EDIT_PROPS.includes(path)) return 'change text with text.edit'
       }
-      const props = Object.entries({ ...node.props, ...patch }).filter(([key, value]) => !takenOff(key, value))
-      const patched = { ...node, props: Object.fromEntries(props) }
-      const layer = parseLayer(patched)
-      if (!layer.success) return layer.errors.map((e) => `${id}.${e.replace(/^props\./, '')}`).join('; ')
+      const errors: string[] = []
+      const toCheckDropped: [string, unknown, unknown][] = []
+      let fallbackFull = false
+      let parsedTextStyle: { gradient?: unknown; image?: unknown } | undefined
+      for (const [key, rawValue] of patchEntries) {
+        if (takenOff(key, rawValue)) continue
+        const value = node.type === 'text' && key === 'style' ? carryOverTextStyle(rawValue) : rawValue
+        const parsed = (shape[key] as z.ZodType).safeParse(value)
+        if (!parsed.success) {
+          for (const issue of parsed.error.issues) {
+            const sub = issue.path.length > 0 ? `.${issue.path.join('.')}` : ''
+            errors.push(`${id}.${key}${sub}: ${issue.message}`)
+          }
+          continue
+        }
+        if (value === undefined && parsed.data === undefined) {
+          fallbackFull = true
+          continue
+        }
+        if (node.type === 'text' && key === 'style')
+          parsedTextStyle = parsed.data as { gradient?: unknown; image?: unknown }
+        if (typeof value === 'object' && value !== null) toCheckDropped.push([key, value, parsed.data])
+      }
+      if (errors.length > 0) return errors.join('; ')
+      if (parsedTextStyle && parsedTextStyle.gradient !== undefined && parsedTextStyle.image !== undefined)
+        return `${id}.style: a style holds a gradient or an image, not both`
+      if (fallbackFull) {
+        const props = Object.entries({ ...node.props, ...patch }).filter(([key, value]) => !takenOff(key, value))
+        const patched = { ...node, props: Object.fromEntries(props) }
+        const layer = parseLayer(patched)
+        if (!layer.success) return layer.errors.map((e) => `${id}.${e.replace(/^props\./, '')}`).join('; ')
+        const dropped = droppedIssue(carryOverLayer(patched), layer.layer)
+        if (dropped) return `${id}: ${dropped}`
+        continue
+      }
       // A key the parse drops would be stored as sent, which the server refuses.
-      const dropped = droppedIssue(carryOverLayer(patched), layer.layer)
-      if (dropped) return `${id}: ${dropped}`
+      for (const [key, value, data] of toCheckDropped) {
+        const dropped = droppedIssue(value, data, `props.${key}`)
+        if (dropped) return `${id}: ${dropped}`
+      }
     }
     return undefined
   },
@@ -328,35 +367,53 @@ export const nodeBind = defineCommand({
   input: z.strictObject({
     ids: NodeId.array().min(1).describe('The layers to bind or unbind.'),
     property: BindableProperty.describe('The property to bind.'),
-    ref: VariableRef.nullable().describe('The brand kit token to bind to, or null to unbind.'),
+    ref: VariableRef.nullable().describe('The brand kit token or variant variable to bind to, or null to unbind.'),
     value: z
-      .union([z.string(), strict(TextLook)])
+      .union([z.string(), z.boolean(), strict(TextLook)])
       .optional()
       .describe(
-        'The token’s value now: a colour as #RRGGBBAA, a font family’s name, an image asset’s id, or a text style’s look as read_design gives it. Needed to bind.',
+        'The token’s value now: a colour as #RRGGBBAA, a font family’s name, an image asset’s id, text content, a visibility boolean, or a text style’s look as read_design gives it. Needed to bind a brand kit token; optional for var:* bindings.',
       ),
   }),
   check: ({ design }, { ids, property, ref, value }) => {
-    if (ref && value === undefined) return 'binding needs the value the token has now'
+    if (ref && isBrandRef(ref) && value === undefined) return 'binding needs the value the token has now'
     if (value !== undefined && !fitsProperty(property, value)) return valueKindOf(property).unfit
+    const lock = lockFor(bindableEntry(property).prop)
     for (const id of ids) {
       const node = design.nodes[id]
       if (!node) return missingLayer(design, [id])
       if (!canBind(node.type, property)) return `a ${node.type} has no ${property} to bind`
-      const locked = lockProblem(id, node, 'style')
+      const locked = lockProblem(id, node, lock)
       if (locked) return locked
     }
     return undefined
   },
   apply: ({ w, design }, { ids, property, ref, value }) => {
     const entry = bindableEntry(property)
-    for (const id of ids) {
+    const lock = lockFor(entry.prop)
+    const targets = new Set<string>(ids)
+    // Binding a var:* variable automatically binds unlocked linked copies across sizes in one undo step;
+    // unbinding (ref === null) affects only the explicitly passed ids for clean single-size exceptions.
+    if (ref && isVariantRef(ref)) {
+      for (const id of ids) {
+        for (const copyId of copiesOf(design, id)) {
+          const copy = design.nodes[copyId]
+          if (!copy || !canBind(copy.type, property) || lockProblem(copyId, copy, lock)) continue
+          targets.add(copyId)
+        }
+      }
+    }
+    for (const id of targets) {
       if (!design.nodes[id]) continue
       if (ref) {
         w.setBinding(id, property, ref)
         for (const other of overlappingBindings(property)) if (w.binding(id, other)) w.unsetBinding(id, other)
       } else w.unsetBinding(id, property)
       if (value === undefined) continue
+      if (property === 'text' && typeof value === 'string') {
+        if (w.prop(id, 'text') !== value) w.setProp(id, 'text', { text: value, runs: [] })
+        continue
+      }
       // Read as written so far: a batch binding a layer twice keeps both.
       let props: Record<string, unknown> = { [entry.prop]: w.prop(id, entry.prop) }
       // A fill or picture bound with no fill that shows to take the value gets one on top; unbound, it keeps what it has.

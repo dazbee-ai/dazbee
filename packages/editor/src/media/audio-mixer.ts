@@ -1,11 +1,14 @@
 // Browser-only Web Audio API live mixer: decodes audio & video soundtracks, schedules synced playback
 // with trims/volume/fades/speed, and computes downsampled peak waveforms for timeline audio lanes (ADR-0027).
-import { type AudioClip, type Design, frameIdOf, resolveFrameTimeline, type VideoPaint } from '@dazbee/schema'
+import { descendants } from '@dazbee/doc'
+import { type AudioClip, type Design, resolveFrameTimeline, type VideoPaint } from '@dazbee/schema'
 
 import type { EditorPlayback } from '../animation/playback.ts'
 
 export interface AudioMixerDeps {
   design: () => Design
+  /** Design change count (`Session.changes`) so ticks/syncs reuse active audio track scans. */
+  changes?: (() => number | null) | undefined
   playback: Pick<EditorPlayback, 'mode' | 'time' | 'speed' | 'activeFrameId' | 'onChange' | 'onTick'>
   assetBytes?: ((assetId: string) => Promise<Uint8Array>) | undefined
   signal: AbortSignal
@@ -66,7 +69,7 @@ export function computeWaveformPeaks(buffer: AudioBuffer, bins = WAVEFORM_BINS):
   return out
 }
 
-export function editorAudioMixer({ design, playback, assetBytes, signal }: AudioMixerDeps): EditorAudioMixer {
+export function editorAudioMixer({ design, changes, playback, assetBytes, signal }: AudioMixerDeps): EditorAudioMixer {
   let ctx: AudioContext | null = null
   const buffers = new Map<string, AudioBuffer>()
   const pending = new Map<string, Promise<AudioBuffer | null>>()
@@ -77,7 +80,9 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
   let lastPlayTime = 0
   let wasPlaying = false
   let scheduleGen = 0
+  let lastTracksRef: readonly PlayableTrack[] | null = null
   let lastTracksKey: string | null = null
+  let cachedTracks: { design: Design; changes: number; frameId: string; tracks: PlayableTrack[] } | null = null
   let destroyed = false
   const isDead = () => destroyed || signal.aborted
 
@@ -122,6 +127,16 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
     const frameId = playback.activeFrameId()
     if (!frameId) return []
     const d = design()
+    const c = changes?.() ?? null
+    if (
+      c !== null &&
+      cachedTracks &&
+      cachedTracks.changes === c &&
+      cachedTracks.design === d &&
+      cachedTracks.frameId === frameId
+    ) {
+      return cachedTracks.tracks
+    }
     const frame = d.frames[frameId]
     if (!frame) return []
     const tl = resolveFrameTimeline(frame.timeline)
@@ -160,9 +175,9 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
       })
     }
 
-    for (const [nodeId, node] of Object.entries(d.nodes)) {
-      if (frameIdOf(d, nodeId) !== frameId) continue
-      if (node.props.visible === false || !('fills' in node.props) || !node.props.fills) continue
+    for (const nodeId of descendants(d, frameId)) {
+      const node = d.nodes[nodeId]
+      if (!node || node.props.visible === false || !('fills' in node.props) || !node.props.fills) continue
       const trimStart = node.props.motion?.trimStart ?? 0
       const trimEnd = node.props.motion?.trimEnd ?? tl.duration
       if (trimEnd <= trimStart) continue
@@ -184,11 +199,13 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
         })
       }
     }
+    if (c !== null) cachedTracks = { design: d, changes: c, frameId, tracks }
     return tracks
   }
 
   function stopAll() {
     scheduleGen++
+    lastTracksRef = null
     lastTracksKey = null
     for (const item of activeSources) {
       try {
@@ -305,6 +322,7 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
     const gen = ++scheduleGen
     if (isDead() || playback.mode() !== 'playing') return
     const tracks = collectTracks()
+    lastTracksRef = tracks
     lastTracksKey = JSON.stringify(tracks)
     if (tracks.length === 0) return
     const audioCtx = getContext()
@@ -315,6 +333,7 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
         .then(() => {
           if (gen !== scheduleGen || isDead() || playback.mode() !== 'playing') return
           const latest = collectTracks()
+          lastTracksRef = latest
           lastTracksKey = JSON.stringify(latest)
           if (latest.length === 0) return
           scheduleSources(audioCtx, latest)
@@ -328,7 +347,12 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
   function sync() {
     if (isDead() || playback.mode() !== 'playing') return
     const tracks = collectTracks()
-    if (JSON.stringify(tracks) === lastTracksKey) return
+    if (tracks === lastTracksRef) return
+    const key = JSON.stringify(tracks)
+    if (key === lastTracksKey) {
+      lastTracksRef = tracks
+      return
+    }
     schedulePlayback()
   }
 
@@ -364,6 +388,7 @@ export function editorAudioMixer({ design, playback, assetBytes, signal }: Audio
     offChange()
     offTick()
     stopAll()
+    cachedTracks = null
     rescheduleOnDecode.clear()
     buffers.clear()
     pending.clear()

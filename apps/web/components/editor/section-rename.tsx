@@ -51,28 +51,33 @@ function useTitleRect(editor: Editor, sectionId: string | null) {
 }
 
 export function SectionRename({ editor }: { editor: Editor }) {
-  const t = useMessages()
   const [renaming, setRenaming] = useState<Renaming | null>(null)
-  const { design } = useLiveDesign(editor)
-  const rect = useTitleRect(editor, renaming?.sectionId ?? null)
   useEffect(() => {
     const stop = editor.onSectionRename((sectionId) => setRenaming({ sectionId, opener: takeRenameOpener() }))
     return () => {
       stop()
     }
   }, [editor])
-  const section = renaming ? design.sections[renaming.sectionId] : undefined
+  if (!renaming) return null
+  return <ActiveSectionRename editor={editor} renaming={renaming} onEnd={() => setRenaming(null)} />
+}
+
+function ActiveSectionRename({ editor, renaming, onEnd }: { editor: Editor; renaming: Renaming; onEnd: () => void }) {
+  const t = useMessages()
+  const { design } = useLiveDesign(editor, 'held places')
+  const rect = useTitleRect(editor, renaming.sectionId)
+  const section = design.sections[renaming.sectionId]
   // A section another tab deleted ends its rename, and so does the tab turning view-only.
   const viewOnly = useViewOnly()
   useEffect(() => {
-    if (!renaming || (section && !viewOnly)) return
-    setRenaming(null)
+    if (section && !viewOnly) return
+    onEnd()
     editor.renamed()
-  }, [editor, renaming, section, viewOnly])
-  if (!renaming || !section || !rect) return null
+  }, [editor, section, viewOnly, onEnd])
+  if (!section || !rect) return null
   const box = renameFieldBox(rect)
   const done = (title: string | null, byKey: boolean) => {
-    setRenaming(null)
+    onEnd()
     editor.renamed()
     saveSectionTitle(editor, renaming.sectionId, title)
     if (byKey) renaming.opener?.focus()

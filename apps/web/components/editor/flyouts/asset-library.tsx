@@ -31,7 +31,7 @@ export function AssetLibrary({
   designId?: string | undefined
   changed?: number
 }) {
-  const { design } = useEditorDesign(editor)
+  const { design, version } = useEditorDesign(editor)
   const viewOnly = useViewOnly()
   const [addedCount, setAddedCount] = useState(0)
   const [armed, setArmed] = useState<string | null>(null)
@@ -46,7 +46,7 @@ export function AssetLibrary({
     }
   }, [editor])
 
-  const shown = useEditState().flyout === 'assets'
+  const shown = useEditState((s) => s.flyout === 'assets')
   useEffect(() => {
     if (!shown && editor.imageArmed()) editor.armImage(null)
     return () => {
@@ -59,7 +59,10 @@ export function AssetLibrary({
     [workspaceId, brandId, projectId, designId, design.meta.designId],
   )
   const defaultOwner = useMemo(() => defaultUploadOwner(context), [context])
-  const usedIds = useMemo(() => new Set(designAssetIds(design)), [design])
+  const usedIds = useMemo(() => {
+    void version
+    return new Set(designAssetIds(design))
+  }, [design, version])
 
   const pick = useCallback(
     (asset: AssetSummary, detail: number, pointerType: string) => {

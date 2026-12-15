@@ -37,6 +37,15 @@ const VERTICAL_MARKS = {
   bottom: <VerticalPlaceIcon place="bottom" />,
 }
 
+const CASE_GLYPHS = { none: '—', upper: 'AA', lower: 'aa', title: 'Aa' } as const
+
+const CASE_MARKS = {
+  none: <span className="text-caption font-medium">{CASE_GLYPHS.none}</span>,
+  upper: <span className="text-caption font-medium">{CASE_GLYPHS.upper}</span>,
+  lower: <span className="text-caption font-medium">{CASE_GLYPHS.lower}</span>,
+  title: <span className="text-caption font-medium">{CASE_GLYPHS.title}</span>,
+}
+
 const LIST_MARKS = {
   none: <TextLinesIcon size={14} />,
   bullet: <ListBulletsIcon size={14} className="rtl:-scale-x-100" />,
@@ -153,45 +162,35 @@ export function ListBar({ target }: { target: Target }) {
   )
 }
 
-/** Compact Text case selector row on bg-field. */
-export function TextCaseRow({ target }: { target: Target }) {
+/** Compact 4-way FigCraft-style text case bar on bg-field. */
+export function TextCaseSegments({ target }: { target: Target }) {
   const p = useMessages().editor.props
   const { style, setStyle } = textStyle(target)
   const textCase = (style('textCase') ?? 'none') as 'none' | 'upper' | 'lower' | 'title' | 'mixed'
   return (
-    <LabelledSelect
-      name="text-case"
-      label={p.textCase}
+    <IconSegments
+      name={p.textCase}
       testId="text-case"
-      value={textCase === 'mixed' ? '' : textCase}
-      placeholder={p.mixed}
-      options={(['none', 'upper', 'lower', 'title'] as const).map((id) => ({ value: id, label: p.textCases[id] }))}
-      onChange={(v) => setStyle('textCase', v as 'none' | 'upper' | 'lower' | 'title')}
+      value={textCase}
+      options={['none', 'upper', 'lower', 'title'] as const}
+      labels={p.textCases}
+      marks={CASE_MARKS}
+      onSet={(v) => setStyle('textCase', v)}
     />
   )
 }
 
-/** Primary alignment row: 4-way horizontal + 3-way vertical alignment. */
+/** Primary alignment row: 4-way horizontal + 3-way vertical alignment grouped together. */
 export function TextAlignRow({ target }: { target: Target }) {
   return (
-    <div className="grid grid-cols-[minmax(0,4fr)_minmax(0,3fr)] gap-1.5 [&>*]:min-w-0">
+    <div className="grid grid-cols-[minmax(0,4fr)_minmax(0,3fr)] gap-2 [&>*]:min-w-0">
       <HorizontalAlignBar target={target} />
       <VerticalAlignBar target={target} />
     </div>
   )
 }
 
-/** Everyday List + Case row, directly accessible in Typography. */
-export function ListAndCaseRow({ target }: { target: Target }) {
-  return (
-    <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,4fr)] items-center gap-1.5">
-      <ListBar target={target} />
-      <TextCaseRow target={target} />
-    </div>
-  )
-}
-
-/** Secondary text direction row inside the options drawer. */
+/** Secondary text direction row inside Type settings. */
 export function DirectionRow({ target }: { target: Target }) {
   const t = useMessages()
   const p = t.editor.props

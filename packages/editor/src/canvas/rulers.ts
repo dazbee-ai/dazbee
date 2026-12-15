@@ -85,6 +85,7 @@ export function rulerParts(camera: Camera, viewport: Viewport, frame: Frame, ban
     const length = across ? viewport.width : viewport.height
     const world = (screen: number) =>
       across ? toWorld(camera, { x: screen, y: 0 }).x - frame.x : toWorld(camera, { x: 0, y: screen }).y - frame.y
+    const ticks: HTMLElement[] = []
     for (let value = Math.ceil(world(RULER_SIZE) / step) * step; value <= world(length); value += step) {
       const where = zero + value * camera.zoom
       if (ends.some((end) => Math.abs(end - where) < MIN_SPACING * 0.6)) continue
@@ -92,8 +93,9 @@ export function rulerParts(camera: Camera, viewport: Viewport, frame: Frame, ban
       tick.className = 'ruler-tick'
       tick.textContent = label(value)
       tick.style[across ? 'left' : 'top'] = px(where)
-      el.prepend(tick)
+      ticks.push(tick)
     }
+    if (ticks.length > 0) el.prepend(...ticks.reverse())
     return el
   })
   const corner = document.createElement('div')

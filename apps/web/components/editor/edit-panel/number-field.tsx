@@ -1,9 +1,9 @@
 'use client'
 
-// A number field of the edit panels: a knob that types, nudges and scrubs, with a menu at its end
-// where it needs one, greyed with the reason while it can't be changed; and what typing into one
-// keeps, a draft, so Esc throws away what was typed before it closes the menu or panel around it.
-import { type CSSProperties, type ReactNode, useRef, useState } from 'react'
+// A number field of the edit panels: click to type or nudge with arrow keys, with a menu at its
+// end where it needs one, greyed with the reason while it can't be changed; and what typing into
+// one keeps, a draft, so Esc throws away what was typed before it closes the menu or panel around it.
+import { type ReactNode, useRef, useState } from 'react'
 
 import type { Editor } from '@dazbee/editor'
 
@@ -13,12 +13,9 @@ import { useWhyTip } from '@/components/ui/greyed.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
 import { Tooltip } from '@/components/ui/tooltip.tsx'
 import { cn } from '@/lib/cn.ts'
-import { fillOf } from '@/lib/editor/fill.ts'
 import { fieldStops } from '@/lib/editor/limits.ts'
-import { scrubOf } from '@/lib/editor/scrub.ts'
 import { type FieldEdit, fieldEdit, parseTyped, tidy } from '@/lib/editor/size.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
-import { format } from '@/lib/i18n/index.ts'
 
 /**
  * What a screen reader is told of a number field's stops (`fieldStops`), as shown after `scale`:
@@ -80,9 +77,6 @@ export function NumberField({
   step = 1,
   min: least,
   max: most,
-  fillRange,
-  line = true,
-  showFill = true,
   scale = 1,
   unit = '',
   placeholder,
@@ -160,17 +154,7 @@ export function NumberField({
   /** Whether Home and End have a lowest and a highest value to go to. */
   const hasEnds =
     least !== undefined && most !== undefined && Number.isFinite(least) && Number.isFinite(most) && most > least
-  const range = fillRange ?? (least !== undefined && most !== undefined ? ([least, most] as const) : undefined)
-  const fill = showFill ? fillOf(value, range) : { from: 0, width: 0, at: null }
-  const entry = useNumberInput({
-    editor,
-    scrub: {
-      value: typeof value === 'number' ? value * scale : null,
-      field: (width) => scrubOf({ step, min, max, scale, range, width }),
-      onStart: () => setDraft(null),
-      onScrub: (by) => write(fieldEdit({ shift: by }, limits), false),
-    },
-  })
+  const entry = useNumberInput({ editor })
   /** One step, or ten with Shift, or a tenth with Alt where the steps are fractions. */
   const stepOf = (event: { shiftKey: boolean; altKey: boolean }) =>
     step * (event.shiftKey ? 10 : event.altKey && step < 1 ? 0.1 : 1)
@@ -202,22 +186,13 @@ export function NumberField({
       />
     )
   return (
-    <div
-      data-scrub={name}
-      title={format(t.editor.props.scrub, { name })}
-      data-ranged={fill.at === null || !line ? undefined : ''}
-      style={
-        { '--fill-from': `${fill.from}%`, '--fill': `${fill.width}%`, '--fill-at': `${fill.at ?? 0}%` } as CSSProperties
-      }
-      {...entry.knob}
-      className={cn(KNOB, className)}
-    >
+    <div data-scrub={name} {...entry.knob} className={cn(KNOB, className)}>
       {label ? <span className="relative min-w-0 shrink truncate text-subtle">{label}</span> : null}
       <NumberInput
         entry={entry}
         text={text}
         hint={hint}
-        strong={fill.at !== null}
+        strong={false}
         name={name}
         role="spinbutton"
         aria-label={name}

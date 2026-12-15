@@ -41,11 +41,11 @@ const ORDERED_ACTIONS: readonly SectionAction[] = ['rename', 'duplicate', 'ungro
 ) as SectionAction[]
 
 export function SectionPanel({ editor, sectionId }: { editor: Editor; sectionId: string }) {
-  const { open } = useEditState()
+  const visible = useEditState((s) => selectionPanelShows(s.open, true))
   const { design } = useLiveDesign(editor)
   const s = useMessages().editor.sections
   const section = design.sections[sectionId]
-  if (!section || !selectionPanelShows(open, true)) return null
+  if (!section || !visible) return null
   const frameTotal = Object.values(design.frames).filter(
     (f) => f.pageId === section.pageId && f.sectionId === sectionId,
   ).length

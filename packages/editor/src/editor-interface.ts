@@ -2,7 +2,17 @@
 // it tells the page of; and what `startViewer` is given and resolves to: a version shown read-only.
 import type { ReadVersion } from '@dazbee/doc'
 import type { ExportedFile, SupportedVideoFormats } from '@dazbee/export'
-import type { Design, DesignAi, ExportRequestInput, Member, Point, Rect, SyncToken, Variables } from '@dazbee/schema'
+import type {
+  Design,
+  DesignAi,
+  ExportBatchRequestInput,
+  ExportRequestInput,
+  Member,
+  Point,
+  Rect,
+  SyncToken,
+  Variables,
+} from '@dazbee/schema'
 
 import type { AiStart, EditorAi } from './ai/arrivals.ts'
 import type { MatchSources } from './ai/piece-matcher.ts'
@@ -153,6 +163,12 @@ export interface Editor extends EditorBase {
    */
   exportFiles(
     request: ExportRequestInput,
+    progress?: (done: number, total: number) => void,
+    signal?: AbortSignal,
+  ): Promise<ExportedFile>
+  /** Exports a Sizes × Variants batch in the export worker, returning one `.zip` archive. */
+  exportVariantBatch(
+    request: ExportBatchRequestInput,
     progress?: (done: number, total: number) => void,
     signal?: AbortSignal,
   ): Promise<ExportedFile>

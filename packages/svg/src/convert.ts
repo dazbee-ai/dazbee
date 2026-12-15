@@ -12,7 +12,7 @@ import { type BlendMode, LayerTree, MAX_SVG_BYTES, type Rect } from '@dazbee/sch
 import { clipMask } from './clips.ts'
 import { filterEffects } from './filters.ts'
 import { imageLayer, newPictures, type SvgImage } from './images.ts'
-import { clamp01, length, numbers } from './lengths.ts'
+import { clamp01, length, rootSize } from './lengths.ts'
 import { type Counted, counted, layersPast, MAX_LAYERS, MAX_NESTING, MAX_WORK, tally } from './limits.ts'
 import { nameOf } from './names.ts'
 import { shape, SHAPES } from './shapes.ts'
@@ -121,11 +121,7 @@ export function svgToLayers(ck: CanvasKit, text: string, options: ConvertOptions
   const skipped = new Set<Skipped>()
   if (/@font-face/i.test(styleText(root))) skipped.add('embedded-font')
 
-  const [, , vbWidth = 0, vbHeight = 0] = numbers(root.attrs.viewBox)
-  let width = length(root.attrs.width, vbWidth, vbWidth || 300)
-  let height = length(root.attrs.height, vbHeight, vbHeight || 150)
-  if (root.attrs.width?.trim().endsWith('%')) width = vbWidth || 300
-  if (root.attrs.height?.trim().endsWith('%')) height = vbHeight || 150
+  const { width, height, vbWidth, vbHeight } = rootSize(root.attrs)
   if (!(width > 0 && height > 0)) throw new SvgError('empty', 'the drawing has no size')
   const fitScale = options.fit ? options.fit / Math.max(width, height) : 1
   const top = multiply(
@@ -411,4 +407,21 @@ export function svgToLayers(ck: CanvasKit, text: string, options: ConvertOptions
     skipped: [...skipped],
     images: pictures.list,
   }
+}
+
+/**
+ * An SVG file's own size, as `svgToLayers` reads it, without reading its layers; null for a file it refuses as too
+ * big, unreadable or not SVG, and for a drawing with no size.
+ */
+export function svgSize(text: string): { width: number; height: number } | null {
+  if (text.length > MAX_SVG_BYTES) return null
+  let root: XmlElement
+  try {
+    root = parseXml(text)
+  } catch {
+    return null
+  }
+  if (root.name !== 'svg') return null
+  const { width, height } = rootSize(root.attrs)
+  return width > 0 && height > 0 ? { width, height } : null
 }

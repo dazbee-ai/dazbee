@@ -14,7 +14,7 @@ export {
 } from './call.ts'
 export { CUT_OFF } from './call-log.ts'
 export { CALL_PIXELS, callSize, type PictureLimits, pictureLimits, shapeOf } from './call-size.ts'
-export { pictureAssets } from './features/assets.ts'
+export { pictureAssets, PictureRefused } from './features/assets.ts'
 export { actionHold, estimateAction, featureSeconds } from './features/estimate.ts'
 export { FEATURES } from './features/features.ts'
 export { featureCalls, flowCalls, type HeldCall, holdOf } from './features/holds.ts'

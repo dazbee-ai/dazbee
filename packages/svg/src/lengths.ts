@@ -1,5 +1,5 @@
-// Numbers as SVG attributes write them: lengths with their units, lists of numbers, and fractions
-// held between 0 and 1.
+// Numbers as SVG attributes write them: lengths with their units, lists of numbers, fractions held
+// between 0 and 1, and the size an <svg> element gives its drawing.
 
 const UNITS: Record<string, number> = {
   px: 1,
@@ -26,3 +26,16 @@ export const numbers = (raw: string | undefined) =>
   (raw ?? '').match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi)?.map(Number) ?? []
 
 export const clamp01 = (n: number) => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 1)
+
+/**
+ * The size an `<svg>` element gives its drawing: its width and height, a percentage taking its viewBox's whole,
+ * else its viewBox's, else 300 × 150 as a browser draws it; and its viewBox's size, 0 when it has none.
+ */
+export function rootSize(attrs: Readonly<Record<string, string>>) {
+  const [, , vbWidth = 0, vbHeight = 0] = numbers(attrs.viewBox)
+  let width = length(attrs.width, vbWidth, vbWidth || 300)
+  let height = length(attrs.height, vbHeight, vbHeight || 150)
+  if (attrs.width?.trim().endsWith('%')) width = vbWidth || 300
+  if (attrs.height?.trim().endsWith('%')) height = vbHeight || 150
+  return { width, height, vbWidth, vbHeight }
+}

@@ -28,7 +28,7 @@ export function pictureTypeOf(bytes: Uint8Array): ImageType | null {
  * sentence for anything else, saying what the site sent when that is a media type.
  */
 export function outsidePictureType(
-  { bytes, contentType }: FetchedFile,
+  { bytes, contentType }: Pick<FetchedFile, 'bytes' | 'contentType'>,
   refused: (message: string) => Error,
 ): ImageType {
   const header = readImageHeader(bytes)

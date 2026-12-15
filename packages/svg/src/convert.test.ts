@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { loadCanvasKit } from '@dazbee/renderer/node'
 
-import { SvgError, svgToLayers } from './convert.ts'
+import { SvgError, svgSize, svgToLayers } from './convert.ts'
 import { growth, MAX_GROWTH } from './test-growth.ts'
 
 const ck = await loadCanvasKit()
@@ -414,5 +414,23 @@ describe('svgToLayers with hostile files', () => {
     expect(problem('not xml at all')).toBe('unreadable')
     expect(problem(svg('<rect width="0" height="10"/>'))).toBe('empty')
     expect(problem(`<svg>${'<g>'.repeat(300)}${'</g>'.repeat(300)}</svg>`)).toBe('unreadable')
+  })
+})
+
+describe('svgSize', () => {
+  it('reads the size the root gives, else its viewBox, else 300 × 150', () => {
+    expect(svgSize(svg('<rect width="10" height="10"/>', 'width="120" height="30pt"'))).toEqual({
+      width: 120,
+      height: 40,
+    })
+    expect(svgSize(svg('', 'viewBox="0 0 64 32" width="100%"'))).toEqual({ width: 64, height: 32 })
+    expect(svgSize(svg(''))).toEqual({ width: 100, height: 100 })
+    expect(svgSize(svg('', ''))).toEqual({ width: 300, height: 150 })
+  })
+
+  it('gives null for a file svgToLayers refuses before its layers, and for no size', () => {
+    expect(svgSize('<html><body/></html>')).toBeNull()
+    expect(svgSize('<svg')).toBeNull()
+    expect(svgSize(svg('', 'width="0" height="10"'))).toBeNull()
   })
 })

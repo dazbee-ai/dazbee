@@ -1,10 +1,11 @@
 'use client'
 
-// Interactive Refine mask canvas (`mocks/05-refine`): vertical Brush/Eraser/3-size/Undo rail on
-// the start side and an aspect-locked image frame with translucent cobalt strokes + numbered badges.
+// Canvas-only Refine brush surface (pen.dev C3): aspect-locked take image with translucent cobalt
+// brush strokes and a compact horizontal floating toolbar below the take (brush, eraser, 3 sizes,
+// clear, undo). Words are typed in the Board chat panel beside the canvas.
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 
-import { ArrowArcLeftIcon, MagicWandIcon, MinusIcon } from '@/components/ui/icons.tsx'
+import { ArrowArcLeftIcon, MagicWandIcon, MinusIcon, TrashIcon } from '@/components/ui/icons.tsx'
 import { drawRefineMarks, markBadgePositions, type RefineStroke } from '@/lib/board/refine-marks.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -109,66 +110,7 @@ export function RefineCanvas({
   const sizeLabels = [r.sizeSmall, r.sizeMedium, r.sizeLarge]
 
   return (
-    <div className="relative flex items-center justify-center gap-4">
-      {/* Vertical floating Brush / Eraser / 3 sizes / Undo pill */}
-      <div className="flex flex-col items-center gap-0.5 rounded-full border border-line bg-bg p-1">
-        <button
-          type="button"
-          aria-label={r.brush}
-          aria-pressed={mode === 'brush'}
-          onClick={() => setMode('brush')}
-          className={cn(
-            'grid size-10 cursor-pointer place-items-center rounded-full',
-            mode === 'brush' ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted',
-          )}
-        >
-          <MagicWandIcon size={18} aria-hidden />
-        </button>
-
-        <button
-          type="button"
-          aria-label={r.eraser}
-          aria-pressed={mode === 'eraser'}
-          onClick={() => setMode('eraser')}
-          className={cn(
-            'grid size-10 cursor-pointer place-items-center rounded-full',
-            mode === 'eraser' ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted',
-          )}
-        >
-          <MinusIcon size={18} aria-hidden />
-        </button>
-
-        <span aria-hidden className="my-1 h-px w-5.5 bg-line" />
-
-        {BRUSH_SIZES.map((spec, idx) => (
-          <button
-            key={spec.id}
-            type="button"
-            aria-label={sizeLabels[idx]}
-            aria-pressed={brushIdx === idx}
-            onClick={() => setBrushIdx(idx)}
-            className={cn(
-              'studio-ghost grid h-8 w-10 cursor-pointer place-items-center rounded-full text-text',
-              brushIdx === idx ? 'bg-surface' : 'bg-transparent',
-            )}
-          >
-            <span aria-hidden className="rounded-full bg-current" style={{ width: spec.dotPx, height: spec.dotPx }} />
-          </button>
-        ))}
-
-        <span aria-hidden className="my-1 h-px w-5.5 bg-line" />
-
-        <button
-          type="button"
-          aria-label={r.undoMark}
-          disabled={strokes.length === 0}
-          onClick={() => onStrokesChange(strokes.slice(0, -1))}
-          className="studio-ghost grid size-10 cursor-pointer place-items-center rounded-full text-muted disabled:opacity-35"
-        >
-          <ArrowArcLeftIcon size={18} aria-hidden />
-        </button>
-      </div>
-
+    <div className="relative flex flex-col items-center gap-3">
       {/* Aspect-locked image + mask drawing surface */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2 px-0.5 font-mono text-caption">
@@ -180,8 +122,8 @@ export function RefineCanvas({
           className="relative overflow-hidden rounded-[0.875rem] border-[1.5px] border-accent bg-raised"
           style={{
             aspectRatio: `${width} / ${height}`,
-            height: 'min(56vh, 550px)',
-            maxWidth: 'min(52vw, 560px)',
+            height: 'min(62vh, 560px)',
+            maxWidth: 'min(56vw, 560px)',
           }}
         >
           <img src={imageUrl} alt="" draggable={false} className="size-full select-none object-cover" />
@@ -195,7 +137,6 @@ export function RefineCanvas({
             className="absolute inset-0 size-full cursor-crosshair touch-none"
           />
 
-          {/* Auto-numbered cobalt mark badges */}
           {badges.map((badge) => (
             <span
               key={badge.number}
@@ -210,6 +151,85 @@ export function RefineCanvas({
             </span>
           ))}
         </div>
+      </div>
+
+      {/* Compact horizontal floating toolbar below the take (pen.dev C3) */}
+      <div
+        role="toolbar"
+        aria-label={r.title}
+        data-testid="refine-paint-toolbar"
+        className="flex items-center gap-1 rounded-full border border-line-strong bg-bg px-2 py-1 shadow-panel"
+      >
+        <button
+          type="button"
+          aria-label={r.brush}
+          title={r.brush}
+          aria-pressed={mode === 'brush'}
+          onClick={() => setMode('brush')}
+          className={cn(
+            'grid size-8 cursor-pointer place-items-center rounded-full transition-colors',
+            mode === 'brush' ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted hover:text-text',
+          )}
+        >
+          <MagicWandIcon size={15} aria-hidden />
+        </button>
+
+        <button
+          type="button"
+          aria-label={r.eraser}
+          title={r.eraser}
+          aria-pressed={mode === 'eraser'}
+          onClick={() => setMode('eraser')}
+          className={cn(
+            'grid size-8 cursor-pointer place-items-center rounded-full transition-colors',
+            mode === 'eraser' ? 'bg-accent-soft text-accent-text' : 'studio-ghost text-muted hover:text-text',
+          )}
+        >
+          <MinusIcon size={15} aria-hidden />
+        </button>
+
+        <span role="separator" aria-orientation="vertical" className="mx-1 h-4 w-px bg-line" />
+
+        {BRUSH_SIZES.map((spec, idx) => (
+          <button
+            key={spec.id}
+            type="button"
+            aria-label={sizeLabels[idx]}
+            title={sizeLabels[idx]}
+            aria-pressed={brushIdx === idx}
+            onClick={() => setBrushIdx(idx)}
+            className={cn(
+              'studio-ghost grid size-8 cursor-pointer place-items-center rounded-full text-text',
+              brushIdx === idx ? 'bg-surface ring-1 ring-line-strong' : 'bg-transparent',
+            )}
+          >
+            <span aria-hidden className="rounded-full bg-current" style={{ width: spec.dotPx, height: spec.dotPx }} />
+          </button>
+        ))}
+
+        <span role="separator" aria-orientation="vertical" className="mx-1 h-4 w-px bg-line" />
+
+        <button
+          type="button"
+          aria-label={r.undoMark}
+          title={r.undoMark}
+          disabled={strokes.length === 0}
+          onClick={() => onStrokesChange(strokes.slice(0, -1))}
+          className="studio-ghost grid size-8 cursor-pointer place-items-center rounded-full text-muted hover:text-text disabled:opacity-35"
+        >
+          <ArrowArcLeftIcon size={15} aria-hidden />
+        </button>
+
+        <button
+          type="button"
+          aria-label={r.clearMarks}
+          title={r.clearMarks}
+          disabled={strokes.length === 0}
+          onClick={() => onStrokesChange([])}
+          className="studio-ghost grid size-8 cursor-pointer place-items-center rounded-full text-muted hover:text-text disabled:opacity-35"
+        >
+          <TrashIcon size={14} aria-hidden />
+        </button>
       </div>
     </div>
   )

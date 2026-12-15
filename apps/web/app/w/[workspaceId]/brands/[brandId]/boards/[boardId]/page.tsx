@@ -24,7 +24,7 @@ export default async function BoardPage({
   params: Promise<{ workspaceId: string; brandId: string; boardId: string }>
   searchParams: Promise<{ section?: string; from?: string }>
 }) {
-  const [{ workspaceId, brandId, boardId }, { section, from }] = await Promise.all([params, searchParams])
+  const [{ workspaceId, brandId, boardId }, { section }] = await Promise.all([params, searchParams])
 
   if (
     workspaceId !== workspaceId.toLowerCase() ||
@@ -56,16 +56,17 @@ export default async function BoardPage({
     <BoardStage
       workspaceId={workspaceId}
       brandId={brand.id}
+      brandName={brand.name}
       boardId={board.id}
       boardName={board.name}
       projectId={project?.id ?? board.projectId}
       projectName={project?.name ?? null}
+      projectHasBrief={Boolean(project?.brief.trim())}
       initialContent={board.content}
       initialAccess={canChange(access.role) ? 'edit' : 'view'}
       syncUrl={process.env.SYNC_URL ?? 'ws://localhost:1234'}
       userName={me.name || me.email}
       initialSectionId={section}
-      fromHome={from === 'home'}
       rail={
         <StudioSidebar
           workspace={workspace}

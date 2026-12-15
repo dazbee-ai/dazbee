@@ -1,8 +1,8 @@
 'use client'
 
-// Full-screen Board stage (`mocks/04-board`): mounts `@dazbee/editor/board` CanvasKit WebGL
-// canvas and `openBoardLink` real-time sync via `useBoardController`, rendering the top bar,
-// 7-tool rail, the panels that stay HTML, bottom-end Board Pages pill/panel, and drag-drop upload zone.
+// Full-screen Board stage (`mocks/04-board`, Spec B #491): mounts `@dazbee/editor/board` CanvasKit
+// WebGL canvas beside the right-docked `360px` Board Chat panel (or centred chat on an empty board),
+// with canvas-only Refine painting and full action logging into the chat thread.
 import { useRouter } from 'next/navigation'
 import { type DragEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -17,9 +17,10 @@ import {
 import { toWorld } from '@dazbee/editor/camera'
 import { type Access, type BoardContent, type BoardPageId, defaultBoardPageId, type Point } from '@dazbee/schema'
 
+import { BoardChatEmpty } from '@/components/board/chat/board-chat-empty.tsx'
+import { BoardChatCollapsedPill, BoardChatPanel } from '@/components/board/chat/board-chat-panel.tsx'
+import { useBoardStageChat } from '@/components/board/chat/use-board-stage-chat.ts'
 import { AiNote } from '@/components/ui/ai-note.tsx'
-import { Button } from '@/components/ui/button.tsx'
-import { CameraIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { takeArrivalPercent } from '@/lib/board/board-ai-poll.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -27,69 +28,63 @@ import { format } from '@/lib/i18n/index.ts'
 
 import { AddPicturePanel } from './add-picture-panel.tsx'
 import { BoardContextMenu } from './board-context-menu.tsx'
-import { BoardEmptyPage } from './board-empty-page.tsx'
 import { BoardOverlays } from './board-overlays.tsx'
 import { BoardPagesPill } from './board-pages-panel.tsx'
 import { pictureFiles } from './board-paste.ts'
-import { BoardProgressPill } from './board-progress-pill.tsx'
 import { BoardShortcutsList } from './board-shortcuts-list.tsx'
+import { BoardStatusBanners } from './board-status-banners.tsx'
 import { BoardToolRail } from './board-tool-rail.tsx'
 import { BoardTopBar } from './board-top-bar.tsx'
 import { MakeEditableDialog } from './make-editable-dialog.tsx'
-import { NewRoundBar } from './new-round-bar.tsx'
 import { RefineOverlay } from './refine-overlay.tsx'
-import { ResizePanel } from './resize-panel.tsx'
 import { useBoardAi } from './use-board-ai.ts'
 import { useBoardController, withRemotePreviews } from './use-board-controller.ts'
 
 export function BoardStage({
   workspaceId,
   brandId,
+  brandName,
   boardId,
   boardName,
   projectId,
   projectName,
+  projectHasBrief = false,
   initialContent,
   initialAccess,
   syncUrl,
   userName,
   initialSectionId,
-  fromHome = false,
   rail,
 }: {
   workspaceId: string
   brandId: string
+  brandName: string
   boardId: string
   boardName: string
   projectId: string | null
   projectName: string | null
+  projectHasBrief?: boolean
   initialContent: BoardContent
   initialAccess: Access
   syncUrl: string
   userName: string
   initialSectionId?: string | undefined
-  /** Whether it was opened by sending a round from Home, which its progress pill says. */
-  fromHome?: boolean
   rail: ReactNode
 }) {
-  const t = useMessages()
-  const b = t.board
+  const b = useMessages().board
   const router = useRouter()
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const [addPictureOpen, setAddPictureOpen] = useState(false)
-
   const [dragOver, setDragOver] = useState(false)
   const [aiNotice, setAiNotice] = useState<string | null>(null)
-  const [refineTakeId, setRefineTakeId] = useState<string | null>(null)
-  const [resizeTakeId, setResizeTakeId] = useState<string | null>(null)
   const [makeEditableIds, setMakeEditableIds] = useState<string[] | null>(null)
   const [arrivedSnapshot, setArrivedSnapshot] = useState<{ takeId: string; pageId: string } | null>(null)
   const seenSnapshotsRef = useRef<Set<string>>(new Set(Object.keys(initialContent.pictures)))
   const snapshotTimerRef = useRef<number | null>(null)
   const aiNoticeTimerRef = useRef<number | null>(null)
+  const tryAgainRef = useRef<(takeId: string) => void>(() => {})
 
-  const aiRef = useRef<ReturnType<typeof useBoardAi> | null>(null)
   const boardScope = { workspaceId, brandId, boardId }
 
   const ctrl = useBoardController({
@@ -101,7 +96,7 @@ export function BoardStage({
     userName,
     initialSectionId,
     canvasRef,
-    onTryAgain: (takeId) => void aiRef.current?.handleTryAgain(takeId),
+    onTryAgain: (takeId) => tryAgainRef.current(takeId),
     onOpenDesign: (designId) => router.push(brandPath(workspaceId, brandId, 'designs', designId)),
   })
 
@@ -111,11 +106,32 @@ export function BoardStage({
     [linkState.content, linkState.remotePreviews],
   )
   const ai = useBoardAi({ ...boardScope, content: activeContent, activePageId: engineSnap.pageId, linkRef, engineRef })
-  aiRef.current = ai
+
+  const viewMiddle = (): Point => {
+    const shown = engineRef.current?.snapshot()
+    return shown
+      ? toWorld(shown.camera, { x: shown.viewport.width / 2, y: shown.viewport.height / 2 })
+      : { x: 160, y: 160 }
+  }
+
+  const stageChat = useBoardStageChat({
+    ...boardScope,
+    projectHasBrief,
+    activePageId: engineSnap.pageId,
+    activeContent,
+    viewMiddle,
+    addStickyNoteAt: actions.addStickyNoteAt,
+    onJobStarted: (sectionId) => ai.kick(sectionId),
+    onMoreLikeThisStart: ai.handleMoreLikeThis,
+    onTryAgainStart: ai.handleTryAgain,
+  })
+  tryAgainRef.current = stageChat.handleTryAgain
+
   const activePageItems = useMemo(
     () => itemsOnPage(activeContent, engineSnap.pageId),
     [activeContent, engineSnap.pageId],
   )
+
   const tellAiNotice = useCallback((message: string) => {
     setAiNotice(message)
     if (aiNoticeTimerRef.current !== null) window.clearTimeout(aiNoticeTimerRef.current)
@@ -132,10 +148,7 @@ export function BoardStage({
     },
     [],
   )
-  const onlyPicked = engineSnap.selectedIds.length === 1 ? engineSnap.selectedIds[0] : undefined
-  const pickedSectionId = onlyPicked && activeContent.sections[onlyPicked] ? onlyPicked : null
 
-  // What the canvas shows beside the board's content: other people, each take's progress, what is open, and its words.
   useEffect(() => {
     const arrivals = new Map<string, number>()
     for (const id of Object.keys(linkState.content.pictures)) {
@@ -171,10 +184,7 @@ export function BoardStage({
     canEdit,
     b,
   ])
-  const refineTake = refineTakeId ? activeContent.pictures[refineTakeId] : undefined
-  const resizeTake = resizeTakeId ? activeContent.pictures[resizeTakeId] : undefined
 
-  // Detect live snapshots arriving from the Editor while this board is open (new ready takes linked to a design).
   useEffect(() => {
     for (const [id, tk] of Object.entries(linkState.content.pictures)) {
       if (seenSnapshotsRef.current.has(id)) continue
@@ -190,17 +200,34 @@ export function BoardStage({
       break
     }
   }, [linkState.content])
+
+  useEffect(() => {
+    if (engineSnap.tool !== 'picture') return
+    setAddPictureOpen(true)
+    engineRef.current?.setTool('select')
+  }, [engineSnap.tool, engineRef])
+
   const refiningActive = Boolean(
-    refineTakeId &&
+    stageChat.refineTakeId &&
     ai.boardAi?.refines.some(
-      (ref) => ref.takeId === refineTakeId && !ref.resultAssetId && ai.activeJobs.some((j) => j.jobId === ref.jobId),
+      (ref) =>
+        ref.takeId === stageChat.refineTakeId && !ref.resultAssetId && ai.activeJobs.some((j) => j.jobId === ref.jobId),
     ),
   )
+
   const pageEmpty =
     activePageItems.pictures.length === 0 &&
     activePageItems.notes.length === 0 &&
     activePageItems.sections.length === 0 &&
     !activePageItems.comments.some(([, c]) => !c.parentId && !c.resolved)
+
+  const showCentredChat =
+    pageEmpty &&
+    stageChat.chat.loaded &&
+    stageChat.chat.messages.length === 0 &&
+    !addPictureOpen &&
+    !linkState.endReason
+  const showDockedChat = !showCentredChat && stageChat.chatOpen
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -211,22 +238,6 @@ export function BoardStage({
     void actions.uploadPicturesAt(files, world)
   }
 
-  /** The middle of the view, in world units: where the Add picture panel puts a picture. */
-  const viewMiddle = (): Point => {
-    const shown = engineRef.current?.snapshot()
-    return shown
-      ? toWorld(shown.camera, { x: shown.viewport.width / 2, y: shown.viewport.height / 2 })
-      : { x: 160, y: 160 }
-  }
-
-  // The picture tool, by the toolbar or I, opens the Add picture panel; the canvas goes back to Select.
-  useEffect(() => {
-    if (engineSnap.tool !== 'picture') return
-    setAddPictureOpen(true)
-    engineRef.current?.setTool('select')
-  }, [engineSnap.tool, engineRef])
-
-  /** Pans to a comment's pin (switching page if needed) and opens its anchored thread popover. */
   const handleSelectComment = (commentId: string, pageId: BoardPageId) => {
     const comment = activeContent.comments[commentId]
     const engine = engineRef.current
@@ -245,7 +256,6 @@ export function BoardStage({
     ctrl.setOpenCommentId(commentId)
   }
 
-  /** Toggles resolve on a comment, closing its open thread popover when resolving so the pin clears. */
   const handleToggleResolveComment = (commentId: string, resolved: boolean) => {
     actions.toggleResolve(commentId, resolved)
     if (resolved && ctrl.openCommentId === commentId) ctrl.setOpenCommentId(null)
@@ -267,7 +277,6 @@ export function BoardStage({
         }}
         onDrop={handleDrop}
       >
-        {/* The canvas alone in its box: a note's typing field goes beside it, and a press here keeps that field's focus. */}
         <div className="size-full">
           <BoardContextMenu
             engineRef={engineRef}
@@ -329,19 +338,12 @@ export function BoardStage({
           freshSwatchId={ctrl.freshSwatchId}
           onFreshSwatchShown={ctrl.clearFreshSwatch}
           aiBusy={ai.aiBusy}
-          onMoreLikeThis={(id) => void ai.handleMoreLikeThis(id)}
-          onOpenRefine={(id) => {
-            setResizeTakeId(null)
-            setRefineTakeId(id)
-          }}
-          onOpenResize={(id) => {
-            setRefineTakeId(null)
-            setResizeTakeId(id)
-          }}
+          onMoreLikeThis={(id) => void stageChat.handleMoreLikeThis(id)}
+          onOpenRefine={stageChat.handleOpenRefine}
           onMakeEditable={(ids) => {
-            setRefineTakeId(null)
-            setResizeTakeId(null)
+            stageChat.closeRefine()
             setMakeEditableIds(ids)
+            stageChat.logMakeEditable(ids)
           }}
           onSelectVersion={ai.handleSelectVersion}
           dragging={engineSnap.dragOffset !== null}
@@ -352,13 +354,26 @@ export function BoardStage({
           onConnectorSettings={actions.connectorSettings}
         />
 
-        {pageEmpty && engineSnap.tool === 'select' && !addPictureOpen && !linkState.endReason && (
-          <BoardEmptyPage
+        {showCentredChat && (
+          <BoardChatEmpty
+            workspaceId={workspaceId}
+            brandId={brandId}
+            brandName={brandName}
+            boardId={boardId}
+            projectName={projectName}
+            projectHasBrief={projectHasBrief}
             canEdit={canEdit}
-            onPicture={() => setAddPictureOpen(true)}
-            onNote={() => engineRef.current?.setTool('note')}
+            content={activeContent}
+            sending={stageChat.chat.sending}
+            error={stageChat.chat.error}
+            onSendMessage={stageChat.handleChatSend}
+            onIdeasFromBrief={stageChat.handleIdeasFromBrief}
+            onAddPicture={() => setAddPictureOpen(true)}
+            onAddNote={() => engineRef.current?.setTool('note')}
           />
         )}
+
+        {!showCentredChat && !showDockedChat && <BoardChatCollapsedPill onOpen={() => stageChat.setChatOpen(true)} />}
 
         {dragOver && (
           <div className="pointer-events-none absolute inset-4 z-30 grid place-items-center rounded-[1.25rem] border-2 border-dashed border-accent bg-accent-soft/60 backdrop-blur-[2px]">
@@ -400,45 +415,20 @@ export function BoardStage({
           onPick={(next) => engineRef.current?.setTool(next)}
         />
 
-        <BoardProgressPill jobs={ai.activeJobs} canEdit={canEdit} fromHome={fromHome} onStop={ai.handleStopJob} />
-
-        {canEdit && (engineSnap.selectedIds.length === 0 || pickedSectionId) && !refineTakeId && !resizeTakeId && (
-          <NewRoundBar
-            {...boardScope}
-            activePageId={engineSnap.pageId}
-            pickedSection={
-              pickedSectionId
-                ? { id: pickedSectionId, title: activeContent.sections[pickedSectionId]?.title ?? '' }
-                : null
-            }
-            onRoundStarted={(sectionId) => ai.kick(sectionId)}
-          />
-        )}
-
-        {canEdit && refineTakeId && refineTake && (
+        {canEdit && stageChat.refineTakeId && stageChat.refineTake && (
           <RefineOverlay
-            {...boardScope}
-            takeId={refineTakeId}
-            take={refineTake}
+            workspaceId={workspaceId}
+            brandId={brandId}
+            take={stageChat.refineTake}
+            strokes={stageChat.refineStrokes}
             generating={refiningActive}
-            onSelectVersion={(assetId) => ai.handleSelectVersion(refineTakeId, assetId)}
+            onStrokesChange={stageChat.setRefineStrokes}
+            onSelectVersion={(assetId) => ai.handleSelectVersion(stageChat.refineTakeId ?? '', assetId)}
             onMakeNewTake={(assetId, versionNumber) => {
-              actions.makeNewTakeFromVersion(refineTakeId, assetId, versionNumber)
-              setRefineTakeId(null)
+              if (stageChat.refineTakeId) actions.makeNewTakeFromVersion(stageChat.refineTakeId, assetId, versionNumber)
+              stageChat.closeRefine()
             }}
-            onRefineStarted={() => ai.kick()}
-            onClose={() => setRefineTakeId(null)}
-          />
-        )}
-
-        {canEdit && resizeTakeId && resizeTake && (
-          <ResizePanel
-            {...boardScope}
-            activePageId={engineSnap.pageId}
-            takeId={resizeTakeId}
-            take={resizeTake}
-            onResizeStarted={(sectionId) => ai.kick(sectionId)}
-            onClose={() => setResizeTakeId(null)}
+            onClose={stageChat.closeRefine}
           />
         )}
 
@@ -452,29 +442,20 @@ export function BoardStage({
           />
         )}
 
-        {arrivedSnapshot && (
-          <div
-            role="status"
-            data-testid="board-snapshot-arrived"
-            className="toast-in absolute inset-x-0 top-17 z-30 mx-auto flex w-fit items-center gap-2.5 rounded-full border border-line-strong bg-bg py-1.5 ps-3 pe-1.5 text-small text-text"
-          >
-            <CameraIcon size={14} aria-hidden className="text-accent-text" />
-            <span>{b.makeEditable.snapshotArrived}</span>
-            <button
-              type="button"
-              onClick={() => {
-                const tk = activeContent.pictures[arrivedSnapshot.takeId]
-                engineRef.current?.setPage(arrivedSnapshot.pageId)
-                engineRef.current?.setSelected([arrivedSnapshot.takeId])
-                if (tk?.sectionId) engineRef.current?.fitSection(tk.sectionId)
-                setArrivedSnapshot(null)
-              }}
-              className="studio-btn inline-flex h-6.5 cursor-pointer items-center rounded-full bg-accent-solid px-2.5 text-caption font-semibold text-on-accent hover:bg-accent-solid-hover"
-            >
-              {b.makeEditable.showSnapshot}
-            </button>
-          </div>
-        )}
+        <BoardStatusBanners
+          arrivedSnapshot={arrivedSnapshot}
+          onShowSnapshot={() => {
+            if (!arrivedSnapshot) return
+            const tk = activeContent.pictures[arrivedSnapshot.takeId]
+            engineRef.current?.setPage(arrivedSnapshot.pageId)
+            engineRef.current?.setSelected([arrivedSnapshot.takeId])
+            if (tk?.sectionId) engineRef.current?.fitSection(tk.sectionId)
+            setArrivedSnapshot(null)
+          }}
+          endReason={linkState.endReason}
+          error={ctrl.toastError ?? ai.aiError}
+          aiNotice={aiNotice}
+        />
 
         <BoardPagesPill
           workspaceId={workspaceId}
@@ -497,46 +478,42 @@ export function BoardStage({
           onZoomHundred={() => engineRef.current?.zoomTo(1)}
         />
 
-        {linkState.endReason && (
-          <div
-            role="alert"
-            className="absolute inset-x-0 top-16 z-30 mx-auto flex w-fit items-center gap-3 rounded-full border border-danger/40 bg-bg px-4 py-2 text-small text-text"
-          >
-            <WarningCircleIcon size={16} aria-hidden className="text-danger" />
-            <span>{b.ended[linkState.endReason]}</span>
-            <Button
-              variant="secondary"
-              size="md"
-              className="h-7 rounded-full px-3 text-caption"
-              onClick={() => window.location.reload()}
-            >
-              {b.ended.reload}
-            </Button>
-          </div>
-        )}
-
-        {(ctrl.toastError || ai.aiError) && (
-          <div
-            role="alert"
-            className="absolute inset-x-0 bottom-20 z-30 mx-auto w-fit rounded-full border border-danger/40 bg-bg px-4 py-1.5 text-small text-danger"
-          >
-            {ctrl.toastError ?? ai.aiError}
-          </div>
-        )}
-
-        {aiNotice && (
-          <div
-            role="status"
-            className="absolute inset-x-0 top-16 z-30 mx-auto w-fit rounded-full border border-line-strong bg-bg px-4 py-1.5 text-small text-text"
-          >
-            {aiNotice}
-          </div>
-        )}
-
         <BoardShortcutsList open={ctrl.shortcutsOpen} onClose={() => ctrl.setShortcutsOpen(false)} canEdit={canEdit} />
 
         <AiNote openBoardId={boardId} tell={tellAiNotice} />
       </div>
+
+      {showDockedChat && (
+        <BoardChatPanel
+          workspaceId={workspaceId}
+          brandId={brandId}
+          brandName={brandName}
+          boardId={boardId}
+          projectName={projectName}
+          canEdit={canEdit}
+          content={activeContent}
+          boardAi={ai.boardAi}
+          selectedIds={engineSnap.selectedIds}
+          chats={stageChat.chat.chats}
+          activeChatId={stageChat.chat.activeChatId}
+          messages={stageChat.chat.messages}
+          sending={stageChat.chat.sending}
+          error={stageChat.chat.error}
+          retryingTakeId={ai.retryingTakeId}
+          refineChip={stageChat.refineChip}
+          onCollapse={() => stageChat.setChatOpen(false)}
+          onNewChat={() => void stageChat.chat.createNewChat()}
+          onSelectChat={(id) => void stageChat.chat.selectChat(id)}
+          onSendMessage={stageChat.handleChatSend}
+          onMakeFromIdea={(angle) => void stageChat.handleMakeFromIdea(angle)}
+          onPutIdeaOnBoard={stageChat.handlePutIdeaOnBoard}
+          onQuickPrompt={stageChat.handleQuickPrompt}
+          onTryAgain={stageChat.handleTryAgain}
+          onStopJob={(jobId) => void ai.handleStopJob(jobId)}
+          onClearRefine={stageChat.closeRefine}
+          onFocusSection={(sectionId) => engineRef.current?.fitSection(sectionId)}
+        />
+      )}
     </div>
   )
 }

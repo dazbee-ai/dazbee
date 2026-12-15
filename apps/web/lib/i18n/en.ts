@@ -176,6 +176,8 @@ export const en = {
         failedSite: 'Couldn’t open the website',
         failedOther: 'The scan stopped before it finished',
         retry: 'Retry',
+        productsFeed: 'Products feed: {products}',
+        products: { one: '{n} product', other: '{n} products' } as Counted,
         stages: {
           site: { name: 'Website', line: 'Logo, colours and fonts' },
           ads: { name: 'Ads and posts', line: 'Meta ads, Instagram posts and LinkedIn ads' },

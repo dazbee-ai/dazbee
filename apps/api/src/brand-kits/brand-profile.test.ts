@@ -3,7 +3,7 @@
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { brandKits, brands, newId, pastAds } from '@dazbee/db'
+import { brandKits, brands, feedRows, feeds, newId, pastAds } from '@dazbee/db'
 import {
   AccountCorrected,
   type BrandProfile,
@@ -62,6 +62,7 @@ describe('the brand profile', () => {
       unmatchedFonts: [],
       accounts: null,
       pastAds: [],
+      productsFeed: null,
     })
     expect(await ask(team, team.editor, 'PUT', '/kit/profile/audience', { value: 'Anyone' })).toEqual({
       status: 404,
@@ -225,5 +226,30 @@ describe('account corrections', () => {
       400,
     )
     expect((await view(team)).accounts).toBeNull()
+  })
+})
+
+describe('the Products feed', () => {
+  it('names the feed a scan made and how many products it holds, leaving out feeds people made', async () => {
+    const team = await addTeam({ allowance: 0n })
+    const made = newId()
+    const scanned = newId()
+    await db.insert(feeds).values([
+      { id: made, workspaceId: team.workspace, brandId: team.brand, name: 'Prices', variables: [] },
+      {
+        id: scanned,
+        workspaceId: team.workspace,
+        brandId: team.brand,
+        name: 'Products',
+        variables: [],
+        fromScan: true,
+      },
+    ])
+    await db.insert(feedRows).values([
+      { id: newId(), feedId: made, position: 0, values: {} },
+      { id: newId(), feedId: scanned, position: 0, values: {} },
+      { id: newId(), feedId: scanned, position: 1, values: {} },
+    ])
+    expect((await view(team)).productsFeed).toEqual({ id: scanned, products: 2 })
   })
 })

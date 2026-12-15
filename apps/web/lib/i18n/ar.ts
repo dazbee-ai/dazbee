@@ -165,6 +165,8 @@ export const ar: Messages = {
         failedSite: 'تعذّر فتح الموقع',
         failedOther: 'توقف الفحص قبل أن ينتهي',
         retry: 'أعد المحاولة',
+        productsFeed: 'جدول المنتجات: {products}',
+        products: { one: 'منتج واحد', two: 'منتجان', few: '{n} منتجات', many: '{n} منتجًا', other: '{n} منتج' },
         stages: {
           site: { name: 'الموقع', line: 'الشعار والألوان والخطوط' },
           ads: { name: 'الإعلانات والمنشورات', line: 'إعلانات Meta ومنشورات Instagram وإعلانات LinkedIn' },

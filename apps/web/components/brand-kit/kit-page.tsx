@@ -8,6 +8,8 @@ import { useEffect } from 'react'
 
 import type { BrandProfileView, BrandScanStatus, StoredBrandKit } from '@dazbee/schema'
 
+import { brandPath } from '@/lib/brand-routes.ts'
+
 import { BrandProfileCard } from './brand-profile.tsx'
 import { KitEditor, useKitSaver } from './kit-editor.tsx'
 import { KitTroubleNotice } from './kit-trouble-notice.tsx'
@@ -44,7 +46,7 @@ export function KitPage({
   return (
     <div data-testid="home-kit" className="flex flex-col gap-4">
       <KitTroubleNotice brandId={brandId} card />
-      <ScanStatus scan={scan} />
+      <ScanStatus scan={scan} feedsHref={brandPath(workspaceId, brandId, 'feeds')} />
       <KitEditor
         workspaceId={workspaceId}
         brandId={brandId}

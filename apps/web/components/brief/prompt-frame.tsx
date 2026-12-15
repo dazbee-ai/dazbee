@@ -271,32 +271,35 @@ export function PromptFrame({
             aria-hidden
           />
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
-            <HomeAttachMenu
-              workspaceId={workspaceId}
-              brandId={brandId}
-              references={references}
-              onUploadClick={() => fileInputRef.current?.click()}
-              onPickReference={setReference}
-            />
-            <HomeProductPicker
-              workspaceId={workspaceId}
-              brandId={brandId}
-              products={products}
-              picked={product}
-              onPick={setProduct}
-            />
-            <HomeTargetMenu
-              brandName={brandName}
-              projects={projects}
-              selectedProjectId={activeProject?.id ?? null}
-              onSelectProject={onSelectProject}
-              onRequestNewProject={onRequestNewProject}
-            />
-            <RoundSizePopover {...roundSize} />
-            <HomeKitPopover workspaceId={workspaceId} brandId={brandId} brandName={brandName} state={kitState} />
+          <div className="flex items-center gap-2 border-t border-line pt-4">
+            {/* One row: the tools shrink, the project's name cut short first, so Plan / Generate and send stay on its end. */}
+            <div className="flex min-w-0 flex-1 items-center gap-1 [&>*]:min-w-0">
+              <HomeAttachMenu
+                workspaceId={workspaceId}
+                brandId={brandId}
+                references={references}
+                onUploadClick={() => fileInputRef.current?.click()}
+                onPickReference={setReference}
+              />
+              <HomeProductPicker
+                workspaceId={workspaceId}
+                brandId={brandId}
+                products={products}
+                picked={product}
+                onPick={setProduct}
+              />
+              <HomeTargetMenu
+                brandName={brandName}
+                projects={projects}
+                selectedProjectId={activeProject?.id ?? null}
+                onSelectProject={onSelectProject}
+                onRequestNewProject={onRequestNewProject}
+              />
+              <RoundSizePopover {...roundSize} />
+              <HomeKitPopover workspaceId={workspaceId} brandId={brandId} brandName={brandName} state={kitState} />
+            </div>
 
-            <div className="ms-auto flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <SegmentedControl
                 look="track"
                 label={s.start.label}

@@ -118,38 +118,12 @@ function drawState(kit: DrawKit, id: string, take: PictureAi, rect: Rect, input:
     fillRound(kit, { x: rect.x, y: rect.y + filled - 1, width: rect.width, height: 1 }, 0, colours.accent, 0.5)
     c.restore()
   }
-  drawSpinner(kit, middle.x, middle.y - 12)
-  const label = arrival !== undefined ? `${input.words.waiting} · ${arrival}%` : input.words.waiting
-  const words = text.layout({ text: label, size: STATE_TEXT, colour: muted })
-  if (words) text.draw(c, words, middle.x - words.width / 2, middle.y + 8)
 }
 
-/** Minimal centred spinner or warning icon for zoomed-out takes (`48px..119px` wide). */
+/** Minimal centred warning icon for zoomed-out failed takes (`48px..119px` wide). */
 function drawCompactState(kit: DrawKit, take: PictureAi, rect: Rect) {
-  const middle = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
-  if (take.state === 'failed') {
-    drawWarning(kit, middle.x, middle.y)
-    return
-  }
-  if (take.state === 'waiting' || take.state === 'running') {
-    drawSpinner(kit, middle.x, middle.y, 8.5)
-  }
-}
-
-/** Modern thin animated ring spinner matching pen.dev C2 (static calm ring under reduced motion). */
-function drawSpinner(kit: DrawKit, x: number, y: number, r = 10) {
-  const { ck, c, stroke, colours, motion } = kit
-  stroke.setColor(colours.line)
-  stroke.setAlphaf(0.45)
-  stroke.setStrokeWidth(1.75)
-  c.drawCircle(x, y, r, stroke)
-  const angle = motion && !motion.reducedMotion ? ((motion.now % 1050) / 1050) * 360 : -90
-  stroke.setColor(colours.accentText)
-  stroke.setAlphaf(0.9)
-  stroke.setStrokeCap(ck.StrokeCap.Round)
-  c.drawArc(ck.XYWHRect(x - r, y - r, r * 2, r * 2), angle, 220, false, stroke)
-  stroke.setStrokeCap(ck.StrokeCap.Butt)
-  stroke.setAlphaf(1)
+  if (take.state !== 'failed') return
+  drawWarning(kit, rect.x + rect.width / 2, rect.y + rect.height / 2)
 }
 
 function drawBadges(kit: DrawKit, picture: BoardPicture, take: PictureAi, rect: Rect, words: TakeWords, star: Path) {

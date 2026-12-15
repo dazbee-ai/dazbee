@@ -63,6 +63,12 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
   let failure: string | null = null
   const failed = (why?: string): JobEnd => ({ state: 'failed', error: why ?? failure ?? 'no call was made' })
 
+  /** Writes what the feature writes once its calls end, unless the attempt was stopped. */
+  async function finish(): Promise<void> {
+    signal.throwIfAborted()
+    await feature.finished?.(on, input, answers)
+  }
+
   /** The preset the job saved for `fn`. */
   const presetFor = (fn: AiFunction) => {
     const named = attempt.presets[fn]
@@ -127,12 +133,15 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
     )
     for (const each of made) {
       if (!each?.call.standsOn) continue
-      if (!each.output) return failed()
-      const why = each.call.unusable?.(each.output)
-      if (why) return failed(why)
+      const why = each.output ? each.call.unusable?.(each.output) : failure
+      if (!each.output || why) {
+        await finish()
+        return failed(why ?? undefined)
+      }
     }
   }
   signal.throwIfAborted()
+  await finish()
   return delivered > 0 ? { state: 'done', output: null } : failed()
 }
 

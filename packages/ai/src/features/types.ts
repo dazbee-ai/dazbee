@@ -72,4 +72,9 @@ export interface AiFeatureDef<Input, Loaded = undefined> {
   name(on: FeatureRun, input: Input, loaded: Loaded): Promise<string> | string
   /** What it writes once a call's output is kept. */
   kept?(on: FeatureRun, input: Input, index: number, output: CallOutput): Promise<void>
+  /**
+   * What it writes once its calls end, from every output kept: when the job is done, and when it fails on a call it
+   * stands on; never when the attempt is stopped.
+   */
+  finished?(on: FeatureRun, input: Input, answers: ReadonlyMap<number, CallOutput>): Promise<void>
 }

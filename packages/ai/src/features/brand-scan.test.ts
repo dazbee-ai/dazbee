@@ -10,6 +10,7 @@ import { aiCalls, assets, brandKits, fontFaces, newId } from '@dazbee/db'
 import { BrandProfile, type BrandScanInput, LOGO_TAG, type SaveBrandKit, type UsageUnit } from '@dazbee/schema'
 
 import { getBrandKit, saveBrandKit } from '../brand-kit/save.ts'
+import type { PictureFiles } from '../call.ts'
 import { PUBLIC_ADDRESS, type TestSites, testSites } from '../outside/test-sites.ts'
 import type { RecordedCall } from '../sellers/recording.ts'
 import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest, useSeller } from '../sellers/seller.ts'
@@ -51,6 +52,9 @@ const PRICES = (
     'output-token',
   ] satisfies UsageUnit[]
 ).map((unit) => ({ unit, pricePerMillion: 1_000_000n }))
+
+/** A recorded Firecrawl page, as a test changes it. */
+type Page = { branding: Record<string, unknown>; metadata: Record<string, unknown> } & Record<string, unknown>
 
 /** Each AI function's recorded output, for a seller to answer with in its place. */
 type Answers = Partial<Record<string, SellerOutput | 'fail'>>
@@ -230,6 +234,65 @@ describe('the brand scan', () => {
     expect(types).toEqual(['image/png', 'image/svg+xml'])
   })
 
+  it('saves the kit once, after its last call', async () => {
+    const who = await flowWorkspace()
+    const seen: (string | null)[] = []
+    const onCall = async (fn: string) => {
+      if (fn === 'brand-profile') seen.push((await getBrandKit(db, who.workspace, who.brand)).updatedAt)
+    }
+    const { ended } = await scan(who, 'sleepyowl', {}, { onCall })
+    expect(ended.state).toBe('done')
+    expect(seen).toEqual([null])
+    const kit = await getBrandKit(db, who.workspace, who.brand)
+    expect([kit.colors.length, kit.voice !== '']).toEqual([5, true])
+  })
+
+  it('fills the kit without its logo when adding the logo fails', async () => {
+    const who = await flowWorkspace()
+    const files = { ...memoryFiles(), save: () => Promise.reject(new Error('storage is down')) }
+    const { ended } = await scan(who, 'sleepyowl', {}, { files })
+    expect(ended.state).toBe('done')
+    const kit = await getBrandKit(db, who.workspace, who.brand)
+    expect([kit.logoAssetId, kit.colors.length]).toEqual([null, 5])
+  })
+
+  it('takes no colour more than half see-through, and names only a site font that is no generic family', async () => {
+    const who = await flowWorkspace()
+    const answers = siteWith('sleepyowl', (page) => ({
+      ...page,
+      branding: {
+        ...page.branding,
+        colors: {
+          primary: 'rgba(0, 0, 0, 0.2)',
+          secondary: '#1122337f',
+          accent: '#11223380',
+          background: '#fff',
+          textPrimary: 'rgb(1 2 3 / 60%)',
+        },
+        fonts: [
+          { family: 'system-ui, "Brand Sans", sans-serif', role: 'heading' },
+          { family: 'sans-serif', role: 'body' },
+        ],
+        typography: null,
+      },
+    }))
+    expect((await scan(who, 'sleepyowl', answers)).ended.state).toBe('done')
+    const kit = await getBrandKit(db, who.workspace, who.brand)
+    expect(kit.colors.map(({ token, value }) => [token, value])).toEqual([
+      ['accent', '#112233FF'],
+      ['background', '#FFFFFFFF'],
+      ['text', '#010203FF'],
+    ])
+    expect((await besideKit(who)).unmatchedFonts).toEqual(['Brand Sans'])
+  })
+
+  it('fails as unreadable when the site answered its page with an error', async () => {
+    const who = await flowWorkspace()
+    const answers = siteWith('sleepyowl', (page) => ({ ...page, metadata: { ...page.metadata, statusCode: 404 } }))
+    const { ended } = await scan(who, 'sleepyowl', answers)
+    expect(ended).toMatchObject({ state: 'failed', error: 'the website gave no page to read' })
+  })
+
   it('leaves a kit no one saved open to the first save of a tab that read it empty', async () => {
     const who = await flowWorkspace()
     const noVoice = recordedOutput('rocketlane', 'brand-profile')
@@ -254,24 +317,41 @@ describe('the brand scan', () => {
 })
 
 /** Runs a scan of `brand`'s website for `who`, answered from its recording, each function in `answers` as it says. */
-async function scan(who: FlowWorkspace, brand: Brand, answers: Answers = {}) {
-  const seller = await recordedSeller(brand, answers)
+async function scan(
+  who: FlowWorkspace,
+  brand: Brand,
+  answers: Answers = {},
+  { files = memoryFiles(), onCall }: { files?: PictureFiles; onCall?: (fn: string) => Promise<void> } = {},
+) {
+  const seller = await recordedSeller(brand, answers, onCall)
   const input: BrandScanInput = { brandId: who.brand, name: BRANDS[brand].name, website: BRANDS[brand].website }
   const job = await saveFlow(who, { kind: 'brand-scan', input })
-  const ended = await runFlow(job, { db, files: memoryFiles(), sellers: [seller.seller], outside: sites.settings })
+  const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside: sites.settings })
   return { job, ended }
+}
+
+/** The recorded site of `brand`, its page changed by `change`, as the site scrape's answer. */
+function siteWith(brand: Brand, change: (page: Page) => Page): Answers {
+  const site = recordedOutput(brand, 'site-scrape')
+  if (site.kind !== 'text') throw new Error('the site is text')
+  return { 'site-scrape': { ...site, json: change(site.json as Page) } }
 }
 
 /**
  * A seller that answers each call as the recorded scan of `brand` did, or as `answers` says, as a seller making it
  * would: priced, never marked replayed.
  */
-async function recordedSeller(brand: Brand, answers: Answers): Promise<SellerAdapter> {
+async function recordedSeller(
+  brand: Brand,
+  answers: Answers,
+  onCall?: (fn: string) => Promise<void>,
+): Promise<SellerAdapter> {
   const seller = newSeller(brand)
   const adapter: SellerAdapter = {
     seller,
     async call(request: SellerRequest) {
       const { function: fn } = request.call
+      await onCall?.(fn)
       const answer = answers[fn] ?? recordedOutput(brand, fn)
       if (answer === 'fail') throw new SellerError('refused', { status: 400 })
       return { output: answer, usage: recordedCall(brand, fn).usage }

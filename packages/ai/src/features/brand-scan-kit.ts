@@ -1,5 +1,5 @@
 // What a brand scan writes into the brand kit: the kit's empty logo, colour roles and Heading and Body fonts from the
-// site's branding, its empty voice from the profile, saved through the kit's optimistic save; and the profile and the
+// site's branding, its empty voice from the profile, in one optimistic save once the scan's calls end; and the profile and the
 // site's fonts Dazbee doesn't have, written beside the kit without changing when it was last saved.
 import { and, eq } from 'drizzle-orm'
 
@@ -20,7 +20,7 @@ import {
   withBrandRole,
 } from '@dazbee/schema'
 
-import { matchFont } from '../brand-kit/font-match.ts'
+import { matchFont, namedFamily } from '../brand-kit/font-match.ts'
 import { listFonts } from '../brand-kit/fonts.ts'
 import { fillBrandKit, getBrandKit, NEVER_SAVED } from '../brand-kit/save.ts'
 import type { SiteRead } from '../functions/site-scrape.ts'
@@ -54,42 +54,43 @@ const FONT_ROLES: readonly [BrandRole, readonly string[]][] = [
 const LOGO_TIMEOUT_MS = 20_000
 
 /**
- * Fills the brand's kit from what its site gave: its logo when the kit has none, each colour and font role it hasn't
- * set, a font only when Dazbee's catalog has the site's own family or one its stack names. The site's fonts for empty
- * roles that the catalog doesn't have are kept as the kit's unmatched fonts. A logo that can't be fetched or isn't a
- * picture is left out.
+ * Writes what a scan found into the brand's kit in one save: from the site, its logo when the kit has none and each
+ * colour and font role it hasn't set, a font only when Dazbee's catalog has the site's own family or one its stack
+ * names; from the profile, the voice when the kit has none. The profile, keeping each field the person edited, and the
+ * site's fonts for empty roles that the catalog doesn't have are written beside the kit. A logo that can't be added is
+ * left out.
  */
-export async function fillKitFromSite(on: FeatureRun, brand: ScannedBrand, site: SiteRead): Promise<void> {
+export async function fillKitFromScan(
+  on: FeatureRun,
+  brand: ScannedBrand,
+  { site, answer }: { site: SiteRead | null; answer: BrandProfileAnswer | null },
+): Promise<void> {
   const before = await getBrandKit(on.db, on.workspace, brand.id)
-  const catalog = FONT_ROLES.some(([role]) => !roleSet(before, 'font', role))
-    ? await listFonts(on.db, on.workspace, brand.id)
-    : []
-  const fonts = siteFonts(before, site, catalog)
-  const logoLink = site.logo ? pictureLink(site.logo, site.url) : null
+  const profile = answer ? scannedProfile(answer, await storedProfile(on, brand.id), new Date()) : null
+  const voice = profile ? (profile.voice.edited ?? profile.voice.scanned) : ''
+  const catalog =
+    site && FONT_ROLES.some(([role]) => !roleSet(before, 'font', role))
+      ? await listFonts(on.db, on.workspace, brand.id)
+      : []
+  const fonts = site ? siteFonts(before, site, catalog) : null
+  const logoLink = site?.logo ? pictureLink(site.logo, site.url) : null
   const logo = before.logoAssetId || !logoLink ? null : await addLogo(on, brand, logoLink)
   await fillBrandKit(on.db, on.workspace, brand.id, before, (kit) => ({
-    kit: filledKit(kit, { logo, colors: siteColors(site), fonts: fonts.matched }),
+    kit: filledKit(kit, { logo, colors: site ? siteColors(site) : {}, fonts: fonts?.matched ?? {}, voice }),
   }))
-  await writeBesideKit(on, brand.id, { unmatchedFonts: fonts.unmatched })
+  await writeBesideKit(on, brand.id, {
+    ...(profile ? { profile } : {}),
+    ...(fonts ? { unmatchedFonts: fonts.unmatched } : {}),
+  })
 }
 
-/**
- * Writes the profile the scan's answer makes, keeping each field the person edited, and fills the kit's voice from
- * it when the kit has none.
- */
-export async function writeProfile(on: FeatureRun, brand: ScannedBrand, answer: BrandProfileAnswer): Promise<void> {
+/** The profile the brand's kit row holds, if any. */
+async function storedProfile(on: FeatureRun, brand: string): Promise<BrandProfile | null> {
   const [row] = await on.db
     .select({ profile: brandKits.profile })
     .from(brandKits)
-    .where(and(eq(brandKits.brandId, brand.id), eq(brandKits.workspaceId, on.workspace)))
-  const profile = scannedProfile(answer, row?.profile ?? null, new Date())
-  await writeBesideKit(on, brand.id, { profile })
-  const voice = profile.voice.edited ?? profile.voice.scanned
-  if (!voice) return
-  const before = await getBrandKit(on.db, on.workspace, brand.id)
-  await fillBrandKit(on.db, on.workspace, brand.id, before, (kit) => ({
-    kit: kit.voice ? null : { ...kitOf(kit), voice, basedOn: kit.updatedAt },
-  }))
+    .where(and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, on.workspace)))
+  return row?.profile ?? null
 }
 
 /** The logo's link as one to fetch: a relative path made absolute against the page it was found on. */
@@ -127,8 +128,9 @@ function siteFonts(
       .map((name) => name.trim().replace(/^['"]|['"]$/g, ''))
       .filter(Boolean)
     const match = matchFont(stack, [], catalog)
+    const named = namedFamily(stack)
     if (match && match.match !== 'closest') matched[role] = match.family
-    else if (stack[0]) unmatched.add(stack[0])
+    else if (named) unmatched.add(named)
   }
   return { matched, unmatched: [...unmatched] }
 }
@@ -147,11 +149,10 @@ async function addLogo(on: FeatureRun, brand: ScannedBrand, link: string): Promi
     const assets = pictureAssets({ workspace: on.workspace, brand: brand.id, name: `${brand.name} logo` })
     return await on.db.transaction((tx) => assets.record(tx, { key, bytes: file.bytes }, LOGO_TAG))
   } catch (error) {
-    if (error instanceof FetchRefused || error instanceof PictureRefused) {
-      console.warn(JSON.stringify({ msg: 'brand scan logo left out', error: error.message }))
-      return null
-    }
-    throw error
+    const expected = error instanceof FetchRefused || error instanceof PictureRefused
+    const log = expected ? console.warn : console.error
+    log(JSON.stringify({ msg: 'brand scan logo left out', brand: brand.id, error: String(error) }))
+    return null
   }
 }
 
@@ -170,22 +171,32 @@ function dataPicture(link: string): Pick<FetchedFile, 'bytes' | 'contentType'> |
   return { bytes: new Uint8Array(bytes), contentType: type }
 }
 
-/** The kit with its empty logo, colour roles and font roles filled, or null when it fills none. */
+/** The kit with its empty logo, colour roles, font roles and voice filled, or null when it fills none. */
 function filledKit(
   kit: StoredBrandKit,
-  site: { logo: string | null; colors: Partial<Record<BrandRole, Color>>; fonts: Partial<Record<BrandRole, string>> },
+  found: {
+    logo: string | null
+    colors: Partial<Record<BrandRole, Color>>
+    fonts: Partial<Record<BrandRole, string>>
+    voice: string
+  },
 ): SaveBrandKit | null {
   let next: BrandKit = kitOf(kit)
-  if (site.logo && !next.logoAssetId) next = { ...next, logoAssetId: site.logo }
+  if (found.logo && !next.logoAssetId) next = { ...next, logoAssetId: found.logo }
+  if (found.voice && !next.voice) next = { ...next, voice: found.voice }
   for (const [kind, values] of [
-    ['color', site.colors],
-    ['font', site.fonts],
+    ['color', found.colors],
+    ['font', found.fonts],
   ] as const) {
     for (const [role, value] of Object.entries(values) as [BrandRole, string][]) {
       if (!roleSet(next, kind, role)) next = withBrandRole(next, kind, role, value)
     }
   }
-  const same = next.logoAssetId === kit.logoAssetId && next.colors === kit.colors && next.fonts === kit.fonts
+  const same =
+    next.logoAssetId === kit.logoAssetId &&
+    next.colors === kit.colors &&
+    next.fonts === kit.fonts &&
+    next.voice === kit.voice
   return same ? null : { ...next, basedOn: kit.updatedAt }
 }
 
@@ -210,13 +221,17 @@ function siteColors(site: SiteRead): Partial<Record<BrandRole, Color>> {
   return colors
 }
 
-/** A CSS colour as `#RRGGBBAA`, from `#rgb`, `#rrggbb`, `#rrggbbaa` or `rgb()`/`rgba()`; null for anything else. */
+/**
+ * A CSS colour as an opaque `#RRGGBBFF`, from `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` or `rgb()`/`rgba()`; null for
+ * anything else, and for a colour more than half see-through, which no brand colour is.
+ */
 function parseColor(text: string | undefined): Color | null {
   const value = text?.trim().toLowerCase() ?? ''
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(value)?.[1]
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(value)?.[1]
   if (hex) {
-    const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex
-    return `#${full.length === 6 ? `${full}ff` : full}`.toUpperCase()
+    const full = hex.length <= 4 ? [...hex].map((c) => c + c).join('') : hex
+    if (full.length === 8 && parseInt(full.slice(6), 16) / 255 < 0.5) return null
+    return `#${full.slice(0, 6)}ff`.toUpperCase()
   }
   const call = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/.exec(value)
   if (!call) return null
@@ -224,19 +239,21 @@ function parseColor(text: string | undefined): Color | null {
   const alphaText = call[4]
   const alpha =
     alphaText === undefined ? 1 : alphaText.endsWith('%') ? Number(alphaText.slice(0, -1)) / 100 : Number(alphaText)
+  if (!(alpha >= 0.5)) return null
   const two = (v: number) =>
     Math.round(Math.min(255, Math.max(0, v)))
       .toString(16)
       .padStart(2, '0')
-  return `#${two(r ?? 0)}${two(g ?? 0)}${two(b ?? 0)}${two(alpha * 255)}`.toUpperCase()
+  return `#${two(r ?? 0)}${two(g ?? 0)}${two(b ?? 0)}ff`.toUpperCase()
 }
 
-/** Writes the profile or the unmatched fonts on the brand's kit row, made when missing, as never saved. */
+/** Writes the profile and the unmatched fonts on the brand's kit row, made when missing, as never saved. */
 async function writeBesideKit(
   on: FeatureRun,
   brand: string,
-  change: { profile: BrandProfile } | { unmatchedFonts: string[] },
+  change: { profile?: BrandProfile; unmatchedFonts?: string[] },
 ): Promise<void> {
+  if (Object.keys(change).length === 0) return
   await on.db
     .insert(brandKits)
     .values({ brandId: brand, workspaceId: on.workspace, updatedAt: NEVER_SAVED, ...change })

@@ -89,4 +89,14 @@ describe('scrapecreatorsSeller', () => {
     const spent = seller(402).call(requestOf(input, { path: '/v1/x', param: 'q' }))
     expect(await spent.catch((error: unknown) => sellerFailure(error))).toBe('next-seller')
   })
+
+  it('fails a call whose answer says it found nothing, without trying again', async () => {
+    const seller = scrapecreatorsSeller('test-key', {
+      fetch: fakeFetch([['scrapecreators', { body: JSON.stringify({ success: false, message: 'No such account' }) }]])
+        .fetch,
+    })
+    const answer = seller.call(requestOf({ kind: 'scrape', target: 'x' }, { path: '/v1/x', param: 'q' }))
+    const error = await answer.catch((caught: unknown) => caught)
+    expect([(error as Error).message, sellerFailure(error)]).toEqual(['No such account', 'fail'])
+  })
 })

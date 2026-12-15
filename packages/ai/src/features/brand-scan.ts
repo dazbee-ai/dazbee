@@ -1,12 +1,12 @@
-// The brand scan: the brand's website scraped, then its brand profile written from what the site gave. The site's
-// branding fills the kit's empty logo, colours and fonts as soon as it is read, and the profile's voice the kit's
-// empty voice. The scan stands on both calls: without its site or its profile the scan fails, keeping what the site
-// filled. Every call is free to the workspace.
+// The brand scan: the brand's website scraped, then its brand profile written from what the site gave. Once its calls
+// end, the site's branding fills the kit's empty logo, colours and fonts, and the profile's voice the kit's empty
+// voice, in one save. The scan stands on both calls: without its site or its profile the scan fails, and what the
+// site gave is still filled in. Every call is free to the workspace.
 import { BRAND_SCAN_CALL, BrandProfileAnswer, type BrandScanInput, type CallOutput } from '@dazbee/schema'
 
 import { profileCall } from '../functions/brand-profile.ts'
 import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts'
-import { fillKitFromSite, writeProfile } from './brand-scan-kit.ts'
+import { fillKitFromScan } from './brand-scan-kit.ts'
 import type { AiFeatureDef } from './types.ts'
 
 /** Why a scan fails when its site's scrape gave no page to read. */
@@ -44,16 +44,15 @@ export const brandScan: AiFeatureDef<BrandScanInput> = {
     ],
   ],
   name: (_on, input) => input.name,
-  async kept(on, input, index, output) {
-    const brand = { id: input.brandId, name: input.name }
+  async finished(on, input, answers) {
+    const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
+    const answer = profileOf(answers.get(BRAND_SCAN_CALL.profile))
+    if (!site && !answer) return
     try {
-      const site = index === BRAND_SCAN_CALL.site ? siteOf(output) : null
-      const profile = index === BRAND_SCAN_CALL.profile ? profileOf(output) : null
-      if (site) await fillKitFromSite(on, brand, site)
-      if (profile) await writeProfile(on, brand, profile)
+      await fillKitFromScan(on, { id: input.brandId, name: input.name }, { site, answer })
     } catch (error) {
-      // A made call stays made: its write into the kit is left out, and the scan goes on.
-      console.error(JSON.stringify({ msg: 'brand scan write left out', brand: brand.id, index, error: String(error) }))
+      // The calls made stay made: the write into the kit is left out, and the scan still ends as its calls did.
+      console.error(JSON.stringify({ msg: 'brand scan write left out', brand: input.brandId, error: String(error) }))
     }
   },
 }
@@ -71,8 +70,9 @@ function siteOf(output: CallOutput | undefined): SiteRead | null {
   return site && readable(site) ? site : null
 }
 
-/** Whether the site gave a page with words or branding to read. */
+/** Whether the site answered with its page, and the page has words or branding to read. */
 function readable(output: CallOutput | SiteRead): boolean {
   const site = 'kind' in output ? siteReadOf(output) : output
-  return Boolean(site && (site.markdown.trim() || site.brandName || Object.keys(site.colors).length > 0))
+  if (!site || (site.status !== null && (site.status < 200 || site.status > 299))) return false
+  return Boolean(site.markdown.trim() || site.brandName || Object.keys(site.colors).length > 0)
 }

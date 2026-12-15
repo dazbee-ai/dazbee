@@ -44,6 +44,8 @@ async function read(fetchOf: typeof fetch, apiKey: string, request: SellerReques
       status: response.ok ? 502 : response.status,
     })
   }
+  // An answer that says it found nothing, such as an account that doesn't exist, fails the call for good.
+  if (body.success === false) throw new SellerError(body.message ?? 'ScrapeCreators found nothing', { status: 422 })
   return { output: { kind: 'text', text: '', json: body }, usage: { 'seller-credit': 1 } }
 }
 

@@ -10,6 +10,8 @@ import type { AiFunctionDef } from './types.ts'
 export interface SiteRead {
   /** The page's address after its redirects. */
   url: string | null
+  /** The HTTP status the site answered the page with, when Firecrawl says. */
+  status: number | null
   title: string | null
   description: string | null
   language: string | null
@@ -51,6 +53,7 @@ const FirecrawlPage = z.object({
         .catch(null),
       url: Text,
       sourceURL: Text,
+      statusCode: z.number().nullish().catch(null),
     })
     .nullish()
     .catch(null),
@@ -112,6 +115,7 @@ export function siteReadOf(output: CallOutput): SiteRead | null {
   )
   return {
     url: metadata?.url ?? metadata?.sourceURL ?? null,
+    status: metadata?.statusCode ?? null,
     title: first(metadata?.title),
     description: first(metadata?.description),
     language: first(metadata?.language),

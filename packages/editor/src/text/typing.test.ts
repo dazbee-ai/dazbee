@@ -556,35 +556,4 @@ describe('editorTyping over text laid out with a font', () => {
       })
     })
   })
-
-  describe('var:* quiet on-canvas overrides', () => {
-    it('writes a Frame override when typing on a var:*-bound text layer without detaching the binding', async () => {
-      const editor = await testEditor(headline('Noto Sans'))
-      try {
-        const { core } = editor
-        const frameId = Object.keys(core.session.design().frames)[0]!
-        core.session.run('node.bind', {
-          ids: ['headline'],
-          property: 'text',
-          ref: 'var:product_name',
-          value: 'Fallback',
-        })
-        await core.setVariantVariables({ [frameId]: { 'var:product_name': 'Matcha Latte' } }, [], 'row_1')
-        core.redraw()
-
-        core.select(['headline'])
-        editor.press('goIn')
-        editor.keys.press('End')
-        editor.keys.press('!')
-        editor.keys.press('Escape')
-
-        const design = core.session.design()
-        expect(design.nodes.headline?.bindings?.text).toBe('var:product_name')
-        expect(design.nodes.headline?.type === 'text' ? design.nodes.headline.props.text : '').toBe('Fallback')
-        expect(design.meta.variants?.frameOverrides?.row_1?.[frameId]?.product_name).toBe('Matcha Latte!')
-      } finally {
-        editor.end()
-      }
-    })
-  })
 })

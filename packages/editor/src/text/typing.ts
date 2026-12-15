@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- one deep module: typing keeps its caret, range and composition in one closure that every key handler shares */
 // Typing into a text layer on the stage: the text being edited with its caret and selected
 // range, the keys that type, delete and move the caret, the text copied, cut and pasted, an input
 // method's composition and what the stage field changed, and where the caret or the range is shown.

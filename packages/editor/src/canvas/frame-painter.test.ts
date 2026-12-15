@@ -106,9 +106,9 @@ describe('framePainter', () => {
         height: 120,
         variables: { 'var:accent': '#00FF00FF' },
       })
-      expect(green).not.toBeNull()
-      expect([green!.width, green!.height]).toEqual([120, 120])
-      expect(centerPixel(green!)).toEqual([0, 255, 0, 255])
+      if (!green) throw new Error('no pixels for green')
+      expect([green.width, green.height]).toEqual([120, 120])
+      expect(centerPixel(green)).toEqual([0, 255, 0, 255])
 
       // Identical request returns the exact cached pixel buffer.
       const again = painter.renderPixels({
@@ -126,8 +126,8 @@ describe('framePainter', () => {
         height: 120,
         variables: { 'var:accent': '#0000FFFF' },
       })
-      expect(blue).not.toBeNull()
-      expect(centerPixel(blue!)).toEqual([0, 0, 255, 255])
+      if (!blue) throw new Error('no pixels for blue')
+      expect(centerPixel(blue)).toEqual([0, 0, 255, 255])
     } finally {
       cleanup()
     }
@@ -137,9 +137,9 @@ describe('framePainter', () => {
     const { session, painter, cleanup } = opened()
     try {
       const story = painter.renderPixels({ frameId: 'story', width: 200, height: 200 })
-      expect(story).not.toBeNull()
-      expect([story!.width, story!.height]).toEqual([113, 200])
-      expect(centerPixel(story!)).toEqual([0, 170, 85, 255])
+      if (!story) throw new Error('no pixels for story')
+      expect([story.width, story.height]).toEqual([113, 200])
+      expect(centerPixel(story)).toEqual([0, 170, 85, 255])
 
       // Mutate the layer colour; cache must invalidate and reflect the new fill.
       session.run('node.update', {
@@ -147,9 +147,9 @@ describe('framePainter', () => {
         patch: { fills: [{ type: 'solid', color: '#334455FF' }] },
       })
       const updated = painter.renderPixels({ frameId: 'story', width: 200, height: 200 })
-      expect(updated).not.toBeNull()
+      if (!updated) throw new Error('no pixels for updated')
       expect(updated).not.toBe(story)
-      expect(centerPixel(updated!)).toEqual([51, 68, 85, 255])
+      expect(centerPixel(updated)).toEqual([51, 68, 85, 255])
     } finally {
       cleanup()
     }

@@ -34,6 +34,7 @@ import type { Storage } from '@dazbee/storage'
 import { findBoard, writeBoard } from '../boards/boards.ts'
 import { boardAiTake, readyTakeForFlow, refuseTakenTakes } from './board-ai.ts'
 import { drawReference, kitParts, pictureKeys } from './flow.ts'
+import { resolvePickedProduct } from './picked-product.ts'
 import { type Started, type Starter, StartRefused } from './start-job.ts'
 
 /** A job to save on a Board and the tracking rows saved beside it once held. */
@@ -99,6 +100,7 @@ export async function startBoardFlowJob(
               pictureKeys: input.pictures,
               referenceKey: input.referenceKey ?? null,
               logoKey: input.logoKey ?? null,
+              productPhotoKey: input.product?.photoKey ?? null,
               likedKey: liked ?? null,
               width: input.size.width,
               height: input.size.height,
@@ -368,6 +370,7 @@ async function boardRoundInput(
     .from(brandKits)
     .where(and(eq(brandKits.brandId, brand.id), eq(brandKits.workspaceId, workspace)))
   const profile = kitRow?.profile ?? undefined
+  const product = request.product ? await resolvePickedProduct(db, workspace, brand.id, request.product) : undefined
   const reference = request.kind === 'round' && request.reference ? request.reference : null
   const drawn =
     reference && 'designId' in reference ? await drawReference(db, storage, workspace, brand, reference) : null
@@ -380,6 +383,8 @@ async function boardRoundInput(
     sectionId: request.sectionId,
     frames: request.takeIds.map((takeId) => ({ frameId: takeId, pictureLayerId: pictureLayerOf(takeId) })),
     words: request.words,
+    ...(request.idea ? { idea: request.idea } : {}),
+    ...(product ? { product } : {}),
     pictures,
     size: request.size,
     brand: facts,

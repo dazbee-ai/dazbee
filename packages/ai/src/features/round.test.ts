@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { aiCalls, aiJobs, newId } from '@dazbee/db'
+import { aiBriefs, aiCalls, aiJobs, newId } from '@dazbee/db'
 import { type MadePicture, readImageHeader } from '@dazbee/schema'
 
 import { readJob } from '../jobs.ts'
@@ -70,6 +70,61 @@ describe('a round', () => {
     })
     expect(await chargedCalls(job)).toEqual([0, 1, 2, 3, 4])
     expect(await planOf(round.briefId)).toEqual(PLAN)
+  })
+
+  it('sends a picked product photo only to drafts whose plan says shows_product is true (and keeps that on try-again)', async () => {
+    const who = await flowWorkspace()
+    const seller = await flowSeller(newSeller('product-photo'))
+    const productKey = `workspaces/${who.workspace}/originals/picked-product`
+    const round = await roundOf(who, {
+      pictures: [],
+      product: { name: 'Festive Pack', facts: ['Product: Festive Pack'], photoKey: productKey },
+    })
+    // Record productPhotoKey on the brief row as the API does so try-again reads it.
+    await db.update(aiBriefs).set({ productPhotoKey: productKey }).where(eq(aiBriefs.id, round.briefId))
+    const job = await saveFlow(who, { kind: 'round', input: round })
+    expect((await runFlow(job, flowDeps(seller))).state).toBe('done')
+
+    const [planReq, ...draftReqs] = seller.requests
+    expect(planReq && picturesOf(planReq)).toContain(productKey)
+    const byNum = new Map(draftReqs.map((req) => [Number(/number (\d+)/.exec(promptOf(req))?.[1]), picturesOf(req)]))
+    // PLAN has shows_product: true for drafts 1, 2, 3 and false for draft 4.
+    expect(byNum.get(1)).toEqual([productKey])
+    expect(byNum.get(2)).toEqual([productKey])
+    expect(byNum.get(3)).toEqual([productKey])
+    expect(byNum.get(4)).toEqual([])
+
+    const firstFrame = round.frames[0]
+    const fourthFrame = round.frames[3]
+    if (!firstFrame || !fourthFrame) throw new Error('expected 4 frames')
+    // Try again on draft index 3 (number 4, shows_product: false) omits productKey; draft index 0 includes it.
+    const retryHidden = await saveFlow(who, {
+      kind: 'try-again',
+      input: {
+        brandId: who.brand,
+        designId: round.designId,
+        briefId: round.briefId,
+        draft: 3,
+        frame: fourthFrame,
+      },
+    })
+    const retryShown = await saveFlow(who, {
+      kind: 'try-again',
+      input: {
+        brandId: who.brand,
+        designId: round.designId,
+        briefId: round.briefId,
+        draft: 0,
+        frame: firstFrame,
+      },
+    })
+    const before = seller.requests.length
+    expect((await runFlow(retryHidden, flowDeps(seller))).state).toBe('done')
+    expect((await runFlow(retryShown, flowDeps(seller))).state).toBe('done')
+    const hiddenReq = seller.requests[before]
+    const shownReq = seller.requests[before + 1]
+    expect(hiddenReq && picturesOf(hiddenReq)).toEqual([])
+    expect(shownReq && picturesOf(shownReq)).toEqual([productKey])
   })
 
   it('records each picture as an asset of the brand, tagged ai and named from the brief, in calls[]', async () => {

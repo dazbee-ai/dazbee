@@ -102,4 +102,22 @@ describe('planCall', () => {
     expect(call.prompt.indexOf('Project brief:')).toBeLessThan(call.prompt.indexOf('Creative angle'))
     expect(call.prompt.indexOf('Creative angle')).toBeLessThan(call.prompt.indexOf('What the advertiser asks for:'))
   })
+
+  it('includes a picked feed product’s facts and real photo when provided', () => {
+    const call = planCall(
+      roundOf({
+        product: {
+          name: 'Festive Pack',
+          facts: ['Product: Festive Pack', 'Price: ₹899'],
+          photoKey: 'workspaces/w/originals/prod',
+        },
+      }),
+      null,
+      ROUND_DIRECTOR,
+    )
+    if (call.kind !== 'text') throw new Error('the round plan is a text call')
+    expect(call.prompt).toContain("Picked product from the brand's feed:\n- Product: Festive Pack\n- Price: ₹899")
+    expect(call.prompt).toContain("the picked product's real photo")
+    expect(call.pictures).toEqual(['workspaces/w/originals/prod'])
+  })
 })

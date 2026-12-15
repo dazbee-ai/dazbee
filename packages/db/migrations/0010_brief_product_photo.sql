@@ -1,0 +1,1 @@
+ALTER TABLE "ai_briefs" ADD COLUMN "product_photo_key" text;

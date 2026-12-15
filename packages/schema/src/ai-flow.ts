@@ -87,10 +87,18 @@ export type BrandFacts = z.infer<typeof BrandFacts>
 /** What every flow job is given: the brand its pictures become assets of, and the design or board it fills. */
 const FlowJob = z.object({ brandId: Id, designId: Id.optional(), boardId: Id.optional() })
 
+/** A picked feed product passed to a round: its label, text facts from the row, and optional real photo key. */
+export const RoundProduct = z.object({
+  name: z.string().trim().min(1).max(300),
+  facts: z.array(z.string().max(1000)).max(20).default([]),
+  photoKey: PictureKey.optional(),
+})
+export type RoundProduct = z.infer<typeof RoundProduct>
+
 /**
- * A round: the brief (its words, its pictures, an optional reference ad, one size and a mode), the brand's
- * facts and kit logo, and the ids of its section and of the four frames it fills, one per draft, in the order
- * of the plan's ads.
+ * A round: the brief (its words, its pictures, an optional reference ad, one size), the brand's
+ * facts and kit logo, optional picked feed product, and the ids of its section and of the four
+ * frames it fills, one per draft, in the order of the plan's ads.
  */
 export const RoundInput = FlowJob.extend({
   briefId: Id,
@@ -101,6 +109,8 @@ export const RoundInput = FlowJob.extend({
   idea: z.string().trim().min(1).max(2000).optional(),
   /** Optional project brief text (included automatically on project boards; never attachments). */
   projectBrief: z.string().trim().min(1).max(4000).optional(),
+  /** Optional feed product picked by the user; its real photo goes only to `shows_product: true` drafts. */
+  product: RoundProduct.optional(),
   pictures: z.array(PictureKey).max(MAX_REFERENCES),
   referenceKey: PictureKey.optional(),
   size: AiSize,

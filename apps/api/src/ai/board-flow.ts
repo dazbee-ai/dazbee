@@ -16,34 +16,26 @@ import {
   projects,
   type Tx,
 } from '@dazbee/db'
-import { boardOrderBetween } from '@dazbee/doc/board-sync'
 import {
   AI_PART_TAG,
   type AiFeatureInput,
   type AiFrameState,
   type AiJobRefusal,
-  type BoardContent,
-  type BoardPicture,
   type BrandFacts,
   briefTitle,
-  defaultBoardPageId,
-  grownToFit,
   type Member,
   parseFeatureJob,
   pictureLayerOf,
-  type Rect,
   type RoundInput,
-  rowInEmptySpace,
-  rowInSection,
   type StartBoardAiJob,
   type StartBoardMoreLikeThis,
   type StartBoardRound,
-  wholeBox,
 } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
 
 import { findBoard, writeBoard } from '../boards/boards.ts'
 import { boardAiTake, readyTakeForFlow, refuseTakenTakes } from './board-ai.ts'
+import { formatSizesConnectorLabel, seedWaitingTakes } from './board-flow-seed.ts'
 import { drawReference, kitParts, pictureKeys } from './flow.ts'
 import { resolvePickedProduct } from './picked-product.ts'
 import { type Started, type Starter, StartRefused } from './start-job.ts'
@@ -137,7 +129,13 @@ export async function startBoardFlowJob(
                 sectionId: input.sectionId,
                 sectionTitle: briefTitle(input.words),
                 prompt: input.words,
-                ...(request.kind === 'more-like-this' && request.besideId ? { besideId: request.besideId } : {}),
+                ...(request.kind === 'more-like-this' && request.besideId
+                  ? {
+                      besideId: request.besideId,
+                      parentTakeId: request.besideId,
+                      connectorLabel: 'More like this',
+                    }
+                  : {}),
                 takes: request.takeIds.map((takeId, n) => ({
                   takeId,
                   name: `Take ${n + 1}`,
@@ -248,6 +246,8 @@ export async function startBoardFlowJob(
                 ...(targetPageId ? { pageId: targetPageId } : {}),
                 sectionId: request.sectionId,
                 sectionTitle: 'Other sizes',
+                parentTakeId: request.takeId,
+                connectorLabel: formatSizesConnectorLabel(request.sizes),
                 takes: request.sizes.map((size) => ({
                   takeId: size.takeId,
                   name: `${size.width}×${size.height}`,
@@ -434,90 +434,4 @@ async function pointBoardTakes(tx: Tx, boardId: string, member: Member, job: str
     }
     return changed ? { ...content, pictures } : null
   })
-}
-
-/**
- * Puts a job's waiting AI pictures on the Board. Into section `sectionId` when the Board has it:
- * right of picture `besideId` when that sits in it, otherwise in a row below what it holds, the
- * section growing to fit. Without it, as a new section of that id in empty space right of
- * everything on the page, so it covers nothing. Pictures already on the Board are left alone.
- */
-async function seedWaitingTakes(
-  tx: Tx,
-  boardId: string,
-  member: Member,
-  seed: {
-    pageId?: string
-    sectionId: string
-    sectionTitle: string
-    prompt?: string
-    besideId?: string
-    takes: { takeId: string; name: string; width: number; height: number }[]
-  },
-) {
-  await writeBoard(tx, boardId, member, (content) => {
-    // A picture with no AI part under one of the round's ids is someone's upload or copy: the round
-    // would draw over it, so it is refused.
-    if (seed.takes.some((t) => content.pictures[t.takeId] && !content.pictures[t.takeId]?.ai))
-      throw new StartRefused('Those ids are pictures already', 409)
-    const missing = seed.takes.filter((t) => !content.pictures[t.takeId])
-    if (missing.length === 0) return null
-
-    const fallbackPageId = defaultBoardPageId(content)
-    const existing = content.sections[seed.sectionId]
-    const sections = { ...content.sections }
-    let pageId: string
-    let rects: Rect[]
-    if (existing) {
-      pageId = existing.pageId ?? fallbackPageId
-      const beside = seed.besideId === undefined ? undefined : content.pictures[seed.besideId]
-      const besideInSection = beside?.sectionId === seed.sectionId ? beside : undefined
-      rects = rowInSection(content, existing, seed.sectionId, missing, besideInSection)
-      sections[seed.sectionId] = { ...existing, ...wholeBox(grownToFit(existing, rects)) }
-    } else {
-      pageId = seed.pageId && content.pages[seed.pageId] ? seed.pageId : fallbackPageId
-      const placed = rowInEmptySpace(content, pageId, missing)
-      rects = placed.items
-      sections[seed.sectionId] = {
-        title: seed.sectionTitle,
-        ...wholeBox(placed.section),
-        order: nextOrder(Object.values(sections).map((s) => s.order)),
-        pageId,
-      }
-    }
-
-    const pictures: Record<string, BoardPicture> = { ...content.pictures }
-    let order = nextOrder(stackOrders(content))
-    missing.forEach((item, n) => {
-      const at = rects[n] ?? { x: 0, y: 0 }
-      pictures[item.takeId] = {
-        name: item.name,
-        x: Math.round(at.x),
-        y: Math.round(at.y),
-        width: item.width,
-        height: item.height,
-        order,
-        pageId,
-        sectionId: seed.sectionId,
-        ai: { state: 'waiting', versions: [], ...(seed.prompt ? { prompt: seed.prompt } : {}) },
-      }
-      order = boardOrderBetween(order, null)
-    })
-    return { ...content, sections, pictures }
-  })
-}
-
-/** Every picture's and note's order: they stack together, so a new one goes after all of them. */
-function stackOrders(content: Pick<BoardContent, 'pictures' | 'notes'>): string[] {
-  return [content.pictures, content.notes].flatMap((kind) => Object.values(kind).map((item) => item.order))
-}
-
-function nextOrder(existing: string[]): string {
-  if (existing.length === 0) return boardOrderBetween(null, null)
-  let last = existing[0] as string
-  for (let i = 1; i < existing.length; i += 1) {
-    const item = existing[i] as string
-    if (item > last) last = item
-  }
-  return boardOrderBetween(last, null)
 }

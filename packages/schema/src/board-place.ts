@@ -10,6 +10,16 @@ export const SECTION_PAD = { side: 32, top: 64, bottom: 56 } as const
 export const BOARD_ITEM_GAP = 48
 /** The room between a new section and the items left of it, in world units. */
 export const BOARD_SECTION_GAP = 160
+/** Vertical gap below the lowest occupied item for a new root brief tree (`ROWGAP` in prototype). */
+export const TREE_ROW_GAP = 220
+/** Horizontal gap to the right of a parent section for a child branch (`COLGAP` in prototype). */
+export const TREE_COL_GAP = 200
+/** Minimum clearance around existing items when placing a tree child branch. */
+export const TREE_COLLISION_PAD = 56
+/** Vertical step when sliding a colliding child branch downward. */
+export const TREE_COLLISION_STEP = 24
+/** Vertical room reserved above a section box for its title when checking overlaps. */
+export const TREE_HEADER_ROOM = 40
 
 /** The smallest box holding every rect; null for none. */
 export function boxAround(rects: readonly Rect[]): Rect | null {
@@ -101,27 +111,71 @@ export function rowInSection(
 }
 
 /**
- * Where a new section holding items of `sizes` in one row goes on page `pageId`: right of every
- * section, picture and note on the page, level with the topmost of them, so it covers none; at the
- * origin on an empty page. Gives the section's box and each item's rect.
+ * Where a new root tree section holding items of `sizes` in one row goes on page `pageId`
+ * (Spec B, #493): stacked downward below the lowest section, picture, or note on the page at
+ * `x = 0` (`TREE_ROW_GAP`), or at the origin on an empty page. Never moves existing items.
  */
 export function rowInEmptySpace(
   content: Pick<BoardContent, 'pages' | 'pictures' | 'notes' | 'sections'>,
   pageId: BoardPageId,
   sizes: readonly { width: number; height: number }[],
 ): { section: Rect; items: Rect[] } {
-  const fallback = defaultBoardPageId(content)
-  const onPage = (item: { pageId?: BoardPageId | undefined }) => (item.pageId ?? fallback) === pageId
-  const occupied = boxAround(
-    [...Object.values(content.sections), ...Object.values(content.pictures), ...Object.values(content.notes)].filter(
-      onPage,
-    ),
-  )
-  const left = occupied ? occupied.x + occupied.width + BOARD_SECTION_GAP : 0
-  const top = occupied ? occupied.y : 0
+  const occupied = occupiedOnPage(content, pageId)
+  const bottom = occupied.length > 0 ? Math.max(...occupied.map((r) => r.y + r.height)) : null
+  const left = 0
+  const top = bottom !== null ? bottom + TREE_ROW_GAP : 0
   const items = laidInRow(left + SECTION_PAD.side, top + SECTION_PAD.top, sizes)
   const section = sectionBoxAround(items) ?? { x: left, y: top, width: 1, height: 1 }
   return { section, items }
+}
+
+/**
+ * Where a child branch section (`More like this` or `Other sizes`) goes on page `pageId`
+ * (Spec B, #493): placed to the right of `parentBox` (`TREE_COL_GAP`), sliding downward in
+ * `TREE_COLLISION_STEP` increments until free of any overlap (`TREE_COLLISION_PAD`) with
+ * existing sections, pictures, or notes on the page. Never moves existing items.
+ */
+export function rowAsTreeChild(
+  content: Pick<BoardContent, 'pages' | 'pictures' | 'notes' | 'sections'>,
+  pageId: BoardPageId,
+  parentBox: Rect,
+  sizes: readonly { width: number; height: number }[],
+): { section: Rect; items: Rect[] } {
+  const occupied = occupiedOnPage(content, pageId)
+  const left = parentBox.x + parentBox.width + TREE_COL_GAP
+  let top = parentBox.y
+  let items = laidInRow(left + SECTION_PAD.side, top + SECTION_PAD.top, sizes)
+  let section = sectionBoxAround(items) ?? { x: left, y: top, width: 1, height: 1 }
+
+  const collides = (candidate: Rect) =>
+    occupied.some(
+      (other) =>
+        candidate.x < other.x + other.width + TREE_COLLISION_PAD &&
+        candidate.x + candidate.width + TREE_COLLISION_PAD > other.x &&
+        candidate.y - TREE_HEADER_ROOM < other.y + other.height + TREE_COLLISION_PAD &&
+        candidate.y + candidate.height + TREE_COLLISION_PAD > other.y - TREE_HEADER_ROOM,
+    )
+
+  // Guard against infinite loops on pathological coordinates; 2000 steps covers 48,000 world units.
+  for (let steps = 0; steps < 2000 && collides(section); steps += 1) {
+    top += TREE_COLLISION_STEP
+    items = laidInRow(left + SECTION_PAD.side, top + SECTION_PAD.top, sizes)
+    section = sectionBoxAround(items) ?? { x: left, y: top, width: 1, height: 1 }
+  }
+  return { section, items }
+}
+
+function occupiedOnPage(
+  content: Pick<BoardContent, 'pages' | 'pictures' | 'notes' | 'sections'>,
+  pageId: BoardPageId,
+): Rect[] {
+  const fallback = defaultBoardPageId(content)
+  const onPage = (item: { pageId?: BoardPageId | undefined }) => (item.pageId ?? fallback) === pageId
+  return [
+    ...Object.values(content.sections),
+    ...Object.values(content.pictures),
+    ...Object.values(content.notes),
+  ].filter(onPage)
 }
 
 /** A box with its place and size rounded to whole board units, as a section stores them. */
@@ -136,9 +190,11 @@ function overlaps(a: Rect, b: Rect): boolean {
 
 function laidInRow(x: number, y: number, sizes: readonly { width: number; height: number }[]): Rect[] {
   const rects: Rect[] = []
+  const maxHeight = sizes.reduce((best, s) => Math.max(best, s.height), 0)
   let cursor = x
   for (const size of sizes) {
-    rects.push({ x: cursor, y, width: size.width, height: size.height })
+    // Bottom-align mixed aspect ratios (e.g. Other sizes) onto one clean baseline inside the row.
+    rects.push({ x: cursor, y: y + (maxHeight - size.height), width: size.width, height: size.height })
     cursor += size.width + BOARD_ITEM_GAP
   }
   return rects

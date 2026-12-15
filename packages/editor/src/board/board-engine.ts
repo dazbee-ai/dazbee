@@ -7,7 +7,6 @@ import {
   type BoardNote,
   type BoardPageId,
   defaultBoardPageId,
-  orderedBoardPages,
   type Point,
   type Rect,
 } from '@dazbee/schema'
@@ -16,11 +15,18 @@ import { type Camera, fit, type Insets, toScreen, toWorld, type Viewport, zoomAt
 import { isStageField } from '../gestures/dom-input.ts'
 import { editorStageField } from '../gestures/stage-field.ts'
 import { loadCanvasKit } from '../vendor.ts'
+import {
+  canEditBoardNote,
+  createBoardCameraMotion,
+  hoveredSectionAt,
+  reconcileContentUpdate,
+} from './board-camera-glide.ts'
 import { type BoardShown, createBoardPainter, NOTHING_SHOWN } from './board-draw.ts'
 import type { BoardEngine, BoardEngineBaseOptions, BoardEngineSnapshot } from './board-engine-types.ts'
 import { boardFonts } from './board-fonts.ts'
 import { createBoardGestures, type GestureMode } from './board-gestures.ts'
-import { type BoardTool, boardWorldBounds, idsOnBoard, itemsOnPage, pageOfItem, sectionBoxes } from './board-layout.ts'
+import { type BoardTool, boardWorldBounds, itemsOnPage, sectionBoxes } from './board-layout.ts'
+import { createBoardMotion } from './board-motion.ts'
 import { movableTargets } from './board-moves.ts'
 import { type BoardNoteField, boardNoteField } from './board-note-field.ts'
 import { noteFitHeight, noteWords } from './board-text.ts'
@@ -58,6 +64,14 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   let destroyed = false
   let hasFittedInitial = false
   let shown: BoardShown = NOTHING_SHOWN
+  const motion = createBoardMotion(content)
+  const camMotion = createBoardCameraMotion()
+  let hoveredSectionId: string | null = null
+  const reducedMq =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null
+  let reducedMotion = reducedMq?.matches ?? false
 
   const pageCameras = new Map<BoardPageId, Camera>()
   const listeners = new Set<() => void>()
@@ -79,11 +93,38 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
 
   let currentGestureMode: () => GestureMode = () => ({ kind: 'idle' })
 
+  function applyCamera(next: Camera, userMove = false) {
+    if (userMove) camMotion.markUserMove(performance.now())
+    camera = next
+    pageCameras.set(activePageId, camera)
+    scheduleDraw()
+    emit()
+  }
+
+  reducedMq?.addEventListener(
+    'change',
+    () => {
+      reducedMotion = reducedMq.matches
+      const snap = reducedMotion ? camMotion.snapIfGliding() : null
+      if (snap) applyCamera(snap)
+      else scheduleDraw()
+    },
+    { signal: fontsLoad.signal },
+  )
+
   function scheduleDraw() {
     if (destroyed || rafId !== 0) return
     rafId = requestAnimationFrame(() => {
       rafId = 0
       if (destroyed || !painter) return
+      const now = performance.now()
+      const glided = camMotion.step(now)
+      if (glided) {
+        camera = glided
+        pageCameras.set(activePageId, camera)
+        emit()
+      }
+      const motionFrame = motion.step(content, activePageId, now, reducedMotion)
       painter.paint({
         content,
         pageId: activePageId,
@@ -97,35 +138,46 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         gesture: currentGestureMode(),
         shown,
         typing: noteField?.typing() ?? null,
+        motion: motionFrame,
       })
       if (noteField?.typing()) noteField.place()
+      if (camMotion.isGliding() || motionFrame.active) scheduleDraw()
     })
   }
 
   function fitRect(rect: Rect) {
     hasFittedInitial = true
-    camera = fit(rect, viewport, 56, insets)
-    pageCameras.set(activePageId, camera)
-    scheduleDraw()
-    emit()
+    camMotion.cancelGlide()
+    applyCamera(fit(rect, viewport, 56, insets))
   }
 
-  function fitPage() {
-    const page = itemsOnPage(content, activePageId)
-    fitRect(boardWorldBounds(page))
-  }
-
-  function fitSection(sectionId: string): boolean {
-    const page = itemsOnPage(content, activePageId)
-    const sec = sectionBoxes(page).find((s) => s.id === sectionId)
+  const fitPage = () => fitRect(boardWorldBounds(itemsOnPage(content, activePageId)))
+  const fitSection = (sectionId: string): boolean => {
+    const sec = sectionBoxes(itemsOnPage(content, activePageId)).find((s) => s.id === sectionId)
     if (!sec) return false
     fitRect(sec.rect)
     return true
   }
-
-  function fitInitial() {
-    if (options.initialSectionId && fitSection(options.initialSectionId)) return
-    fitPage()
+  const focusSection = (sectionId: string, opts?: { reason?: 'arrival' | 'user' }) => {
+    const res = camMotion.focusSection(
+      content,
+      activePageId,
+      sectionId,
+      camera,
+      viewport,
+      insets,
+      opts?.reason ?? 'user',
+      performance.now(),
+      reducedMotion,
+    )
+    if (res.status !== 'glided') return res.status
+    hasFittedInitial = true
+    if (res.snap) applyCamera(res.snap)
+    else scheduleDraw()
+    return 'glided' as const
+  }
+  const fitInitial = () => {
+    if (!options.initialSectionId || !fitSection(options.initialSectionId)) fitPage()
   }
 
   const gestures = createBoardGestures({
@@ -136,12 +188,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     tool: () => tool,
     selected: () => selectedIds,
     canEdit: options.canEdit,
-    setCamera: (next) => {
-      camera = next
-      pageCameras.set(activePageId, camera)
-      scheduleDraw()
-      emit()
-    },
+    setCamera: (next) => applyCamera(next, true),
     setSelected: (next) => {
       selectedIds = [...next]
       options.onSelectionChange?.(selectedIds)
@@ -184,9 +231,16 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   })
   currentGestureMode = () => gestures.mode()
 
-  function screenFromEvent(clientX: number, clientY: number): Point {
+  const screenFromEvent = (clientX: number, clientY: number): Point => {
     const rect = canvasRect()
     return { x: clientX - rect.left, y: clientY - rect.top }
+  }
+  const updateHover = (next: string | null) => {
+    if (next === hoveredSectionId) return
+    hoveredSectionId = next
+    motion.setHighlight(next, 'board')
+    options.onHoverSection?.(next)
+    scheduleDraw()
   }
 
   function updateCursor(screen: Point | null = lastScreen) {
@@ -228,10 +282,12 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   const onPointerMove = (event: PointerEvent) => {
     const screen = screenFromEvent(event.clientX, event.clientY)
     lastScreen = screen
-    if (selectingWords) noteField?.dragTo(toWorld(camera, screen))
+    const world = toWorld(camera, screen)
+    if (selectingWords) noteField?.dragTo(world)
     else gestures.pointerMove(screen, event)
     updateCursor(screen)
-    options.onPointerWorld?.(toWorld(camera, screen))
+    options.onPointerWorld?.(world)
+    updateHover(gestures.mode().kind === 'idle' ? hoveredSectionAt(content, activePageId, world) : null)
   }
 
   const onPointerUp = (event: PointerEvent) => {
@@ -256,6 +312,7 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
   const onPointerLeave = () => {
     lastScreen = null
     options.onPointerWorld?.(null)
+    updateHover(null)
   }
 
   const onWheel = (event: WheelEvent) => {
@@ -268,41 +325,43 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
     )
   }
 
-  canvas.addEventListener('pointerdown', onPointerDown, { signal: fontsLoad.signal })
-  canvas.addEventListener('pointermove', onPointerMove, { signal: fontsLoad.signal })
-  canvas.addEventListener('pointerup', onPointerUp, { signal: fontsLoad.signal })
-  canvas.addEventListener('pointercancel', onPointerCancel, { signal: fontsLoad.signal })
-  canvas.addEventListener('pointerleave', onPointerLeave, { signal: fontsLoad.signal })
+  for (const [ev, fn] of [
+    ['pointerdown', onPointerDown],
+    ['pointermove', onPointerMove],
+    ['pointerup', onPointerUp],
+    ['pointercancel', onPointerCancel],
+    ['pointerleave', onPointerLeave],
+  ] as const) {
+    canvas.addEventListener(ev, fn as EventListener, { signal: fontsLoad.signal })
+  }
   canvas.addEventListener('wheel', onWheel, { passive: false, signal: fontsLoad.signal })
-  // A key typed in a note's field that its typing takes: Escape, Up and Down.
   window.addEventListener(
     'keydown',
-    (event) => {
-      if (isStageField(event.target) && noteField?.key(event)) event.preventDefault()
+    (e) => {
+      if (isStageField(e.target) && noteField?.key(e)) e.preventDefault()
     },
     { capture: true, signal: fontsLoad.signal },
   )
   window.addEventListener('resize', invalidateRect, { passive: true, signal: fontsLoad.signal })
   window.addEventListener('scroll', invalidateRect, { passive: true, capture: true, signal: fontsLoad.signal })
 
-  const resizeObserver = new ResizeObserver(() => {
-    invalidateRect()
-    const width = Math.max(1, canvas.clientWidth)
-    const height = Math.max(1, canvas.clientHeight)
-    dpr = window.devicePixelRatio || 1
-    viewport = { width, height }
-    painter?.resize(width, height, dpr)
-    if (!hasFittedInitial && width > 10 && height > 10) {
-      fitInitial()
-    } else {
+  const syncViewport = () => {
+    viewport = { width: Math.max(1, canvas.clientWidth), height: Math.max(1, canvas.clientHeight) }
+    painter?.resize(viewport.width, viewport.height, dpr)
+    if (!hasFittedInitial && viewport.width > 10 && viewport.height > 10) fitInitial()
+    else {
       scheduleDraw()
       emit()
     }
+  }
+
+  const resizeObserver = new ResizeObserver(() => {
+    invalidateRect()
+    dpr = window.devicePixelRatio || 1
+    syncViewport()
   })
   resizeObserver.observe(canvas)
-
-  // Observe theme changes (`data-theme` on <html>) so CanvasKit re-reads CSS tokens immediately
-  const themeObserver = new MutationObserver(() => scheduleDraw())
+  const themeObserver = new MutationObserver(scheduleDraw)
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 
   void loadCanvasKit()
@@ -317,10 +376,9 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         fonts: loaded.resources,
         onNeedsRedraw: scheduleDraw,
       })
-      const drawn = painter
       noteField = boardNoteField({
         ck,
-        layout: drawn.layout,
+        layout: painter.layout,
         note: (id) => content.notes[id],
         openField: (field) =>
           editorStageField({
@@ -338,17 +396,8 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         changed: scheduleDraw,
         ended: (noteId, text, left) => options.onNoteTyped?.(noteId, text, left),
       })
-      const width = Math.max(1, canvas.clientWidth)
-      const height = Math.max(1, canvas.clientHeight)
-      viewport = { width, height }
-      painter.resize(width, height, dpr)
       ready = true
-      if (!hasFittedInitial && width > 10 && height > 10) {
-        fitInitial()
-      } else {
-        scheduleDraw()
-        emit()
-      }
+      syncViewport()
     })
     .catch((err: unknown) => {
       if (destroyed) return
@@ -356,89 +405,49 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       emit()
     })
 
-  function zoomTo(zoom: number) {
-    camera = zoomAt(camera, { x: viewport.width / 2, y: viewport.height / 2 }, zoom)
-    pageCameras.set(activePageId, camera)
-    scheduleDraw()
-    emit()
-  }
+  const zoomTo = (zoom: number) =>
+    applyCamera(zoomAt(camera, { x: viewport.width / 2, y: viewport.height / 2 }, zoom), true)
 
   return {
-    snapshot() {
-      cachedSnapshot ??= {
-        pageId: activePageId,
-        camera,
-        viewport,
-        tool,
-        selectedIds,
-        ready,
-        error,
-        dragOffset,
-      }
-      return cachedSnapshot
-    },
-
+    snapshot: () =>
+      (cachedSnapshot ??= { pageId: activePageId, camera, viewport, tool, selectedIds, ready, error, dragOffset }),
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
-
     setContent(next: BoardContent) {
       content = next
-      const pages = orderedBoardPages(content)
-      const pageGone = !pages.some((p) => p.id === activePageId)
-      const fallback = defaultBoardPageId(content)
-      const onPage = (item: { pageId?: BoardPageId | undefined } | undefined) =>
-        item !== undefined && pageOfItem(item.pageId, fallback) === activePageId
-      const recordOf = (id: string) => content.pictures[id] ?? content.notes[id] ?? content.sections[id]
-      const typed = noteField?.typing()
-      if (typed) {
-        const note = content.notes[typed.noteId]
-        if (pageGone || !onPage(note) || note?.locked) noteField?.stop()
-      }
-      if (pageGone) {
+      motion.syncContent(next, performance.now())
+      const r = reconcileContentUpdate(
+        content,
+        activePageId,
+        selectedIds,
+        noteField?.typing()?.noteId ?? null,
+        gestures.mode(),
+        dragOffset?.ids,
+      )
+      if (r.stopTyping) noteField?.stop()
+      if (r.cancelGesture) gestures.cancel()
+      if (r.pageGone) {
         pageCameras.delete(activePageId)
-        gestures.cancel()
-        dragOffset = null
-        resizing = null
-        rotating = null
-        activePageId = pages[0]?.id ?? fallback
-        const remembered = pageCameras.get(activePageId)
-        if (remembered) {
-          camera = remembered
-        } else {
-          camera = fit(boardWorldBounds(itemsOnPage(content, activePageId)), viewport, 56, insets)
-          pageCameras.set(activePageId, camera)
-        }
+        dragOffset = resizing = rotating = null
+        activePageId = r.nextPageId
+        camera =
+          pageCameras.get(activePageId) ??
+          fit(boardWorldBounds(itemsOnPage(content, activePageId)), viewport, 56, insets)
+        pageCameras.set(activePageId, camera)
         options.onPageChange?.(activePageId)
-      } else {
-        const active = gestures.mode()
-        const badTarget = (id: string) => {
-          const rec = recordOf(id)
-          return !onPage(rec) || Boolean(rec?.locked)
-        }
-        const cancelGesture =
-          (active.kind === 'resize' && badTarget(active.id)) ||
-          (active.kind === 'rotate' && badTarget(active.id)) ||
-          (active.kind === 'connect' && !onPage(recordOf(active.fromId))) ||
-          (active.kind === 'drag' &&
-            (movableTargets(content, active.ids).every((t) => !onPage(recordOf(t.id))) ||
-              Boolean(dragOffset?.ids.some((id) => badTarget(id)))))
-        if (cancelGesture) gestures.cancel()
       }
-      const kept = pageGone ? [] : idsOnBoard(content, selectedIds)
-      if (kept.length !== selectedIds.length || pageGone) options.onSelectionChange?.((selectedIds = kept))
+      if (r.selectionChanged) options.onSelectionChange?.((selectedIds = r.nextSelectedIds))
       scheduleDraw()
       emit()
     },
-
     setTool(next: BoardTool) {
       noteField?.stop()
       tool = next
       updateCursor()
       emit()
     },
-
     setSelected(ids: readonly string[]) {
       selectedIds = [...ids]
       options.onSelectionChange?.(selectedIds)
@@ -446,42 +455,35 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       scheduleDraw()
       emit()
     },
-
     setShown(next: Partial<BoardShown>) {
       shown = { ...shown, ...next }
       scheduleDraw()
     },
-
     setPage(pageId: BoardPageId) {
       if (pageId === activePageId) return
       noteField?.stop()
+      camMotion.cancelGlide()
       pageCameras.set(activePageId, camera)
       activePageId = pageId
       selectedIds = []
-      const remembered = pageCameras.get(pageId)
-      if (remembered) {
-        camera = remembered
-      } else {
-        const page = itemsOnPage(content, pageId)
-        camera = fit(boardWorldBounds(page), viewport, 56, insets)
-        pageCameras.set(pageId, camera)
-      }
+      camera = pageCameras.get(pageId) ?? fit(boardWorldBounds(itemsOnPage(content, pageId)), viewport, 56, insets)
+      pageCameras.set(pageId, camera)
       options.onSelectionChange?.([])
       options.onPageChange?.(activePageId)
       scheduleDraw()
       emit()
     },
-
     setCamera(next: Camera) {
       hasFittedInitial = true
-      camera = next
-      pageCameras.set(activePageId, camera)
-      scheduleDraw()
-      emit()
+      applyCamera(next, true)
     },
-
     fitPage,
     fitSection,
+    focusSection,
+    setHighlightedSection(sectionId: string | null) {
+      motion.setHighlight(sectionId, 'chat')
+      scheduleDraw()
+    },
     fitRect,
     noteFit(note: BoardNote): number | null {
       if (note.kind === 'swatch') return note.width
@@ -489,35 +491,19 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
       const laid = fonts?.has(words.family ?? '') ? painter?.layout(words) : null
       return laid ? noteFitHeight(note, laid.height) : null
     },
-
     zoomIn() {
       const next = zoomStep(camera.zoom, 'in')
       if (next !== null) zoomTo(next)
     },
-
     zoomOut() {
       const next = zoomStep(camera.zoom, 'out')
       if (next !== null) zoomTo(next)
     },
-
     zoomTo,
-
-    worldFromClient(clientX: number, clientY: number) {
-      return toWorld(camera, screenFromEvent(clientX, clientY))
-    },
-
+    worldFromClient: (clientX: number, clientY: number) => toWorld(camera, screenFromEvent(clientX, clientY)),
     editNote(noteId: string | null, client?: Point) {
       const note = noteId !== null ? content.notes[noteId] : undefined
-      if (
-        !noteField ||
-        noteId === null ||
-        !note ||
-        !options.canEdit() ||
-        note.locked ||
-        note.kind === 'swatch' ||
-        note.kind === 'link' ||
-        pageOfItem(note.pageId, defaultBoardPageId(content)) !== activePageId
-      ) {
+      if (!noteField || noteId === null || !canEditBoardNote(content, activePageId, note, options.canEdit())) {
         noteField?.stop()
         return
       }
@@ -526,27 +512,23 @@ export function createBoardEngine(options: BoardEngineOptions): BoardEngine {
         if (world) noteField.selectWord(world)
       } else noteField.start(noteId, world)
     },
-
     pauseNote: () => noteField?.pause(),
-
     setSpaceHeld(held: boolean) {
       spaceHeld = held
       updateCursor()
     },
-
     destroy() {
       destroyed = true
       cancelAnimationFrame(rafId)
       rafId = 0
+      camMotion.cancelGlide()
       noteField?.stop()
-      noteField = null
       fontsLoad.abort()
       resizeObserver.disconnect()
       themeObserver.disconnect()
       painter?.destroy()
-      painter = null
       fonts?.destroy()
-      fonts = null
+      noteField = painter = fonts = null
       listeners.clear()
     },
   }

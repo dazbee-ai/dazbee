@@ -55,6 +55,7 @@ export function BoardChatPanel({
   refineChip,
   products = [],
   extraMentionOptions = [],
+  highlightedSectionId = null,
   onCollapse,
   onNewChat,
   onSelectChat,
@@ -86,6 +87,7 @@ export function BoardChatPanel({
   refineChip: RefineChipInfo | null
   products?: readonly BrandFeedProduct[] | undefined
   extraMentionOptions?: readonly MentionOption[] | undefined
+  highlightedSectionId?: string | null | undefined
   onCollapse: () => void
   onNewChat: () => void
   onSelectChat: (chatId: string) => void
@@ -251,6 +253,7 @@ export function BoardChatPanel({
                     boardAi={boardAi}
                     content={content}
                     retryingTakeId={retryingTakeId}
+                    highlighted={Boolean(highlightedSectionId && msg.payload.job.sectionId === highlightedSectionId)}
                     onTryAgain={onTryAgain}
                     onStopJob={onStopJob}
                     onFocusSection={onFocusSection}
@@ -291,6 +294,7 @@ export function BoardChatPanel({
                   boardAi={boardAi}
                   content={content}
                   retryingTakeId={retryingTakeId}
+                  highlighted={Boolean(highlightedSectionId && msg.payload.job.sectionId === highlightedSectionId)}
                   onTryAgain={onTryAgain}
                   onStopJob={onStopJob}
                   onFocusSection={onFocusSection}

@@ -29,6 +29,7 @@ import { format } from '@/lib/i18n/index.ts'
 
 import { AddPicturePanel } from './add-picture-panel.tsx'
 import { BoardContextMenu } from './board-context-menu.tsx'
+import { BoardOffscreenMarkers } from './board-offscreen-markers.tsx'
 import { BoardOverlays } from './board-overlays.tsx'
 import { BoardPagesPill } from './board-pages-panel.tsx'
 import { pictureFiles } from './board-paste.ts'
@@ -81,6 +82,7 @@ export function BoardStage({
   const [aiNotice, setAiNotice] = useState<string | null>(null)
   const [makeEditableIds, setMakeEditableIds] = useState<string[] | null>(null)
   const [arrivedSnapshot, setArrivedSnapshot] = useState<{ takeId: string; pageId: string } | null>(null)
+  const [boardHoveredSectionId, setBoardHoveredSectionId] = useState<string | null>(null)
   const seenSnapshotsRef = useRef<Set<string>>(new Set(Object.keys(initialContent.pictures)))
   const snapshotTimerRef = useRef<number | null>(null)
   const aiNoticeTimerRef = useRef<number | null>(null)
@@ -99,6 +101,7 @@ export function BoardStage({
     canvasRef,
     onTryAgain: (takeId) => tryAgainRef.current(takeId),
     onOpenDesign: (designId) => router.push(brandPath(workspaceId, brandId, 'designs', designId)),
+    onHoverSection: setBoardHoveredSectionId,
   })
 
   const { linkState, engineSnap, engineRef, linkRef, canEdit, actions } = ctrl
@@ -380,6 +383,19 @@ export function BoardStage({
 
         {!showCentredChat && !showDockedChat && <BoardChatCollapsedPill onOpen={() => stageChat.setChatOpen(true)} />}
 
+        <BoardOffscreenMarkers
+          content={activeContent}
+          pageId={engineSnap.pageId}
+          cameraStore={ctrl.cameraStore}
+          viewport={engineRef.current?.snapshot().viewport ?? { width: 1200, height: 800 }}
+          sectionIds={ai.offscreenSectionIds}
+          onFocusSection={(sectionId) => {
+            ai.dismissOffscreenSection(sectionId)
+            engineRef.current?.focusSection(sectionId, { reason: 'user' })
+          }}
+          onDismiss={ai.dismissOffscreenSection}
+        />
+
         {dragOver && (
           <div className="pointer-events-none absolute inset-4 z-30 grid place-items-center rounded-[1.25rem] border-2 border-dashed border-accent bg-accent-soft/60 backdrop-blur-[2px]">
             <p className="rounded-full bg-bg px-4 py-2 text-small font-semibold text-accent-text shadow-panel">
@@ -508,6 +524,7 @@ export function BoardStage({
           refineChip={stageChat.refineChip}
           products={brandProducts.products}
           extraMentionOptions={brandProducts.mentionOptions}
+          highlightedSectionId={boardHoveredSectionId}
           onCollapse={() => stageChat.setChatOpen(false)}
           onNewChat={() => void stageChat.chat.createNewChat()}
           onSelectChat={(id) => void stageChat.chat.selectChat(id)}
@@ -518,7 +535,11 @@ export function BoardStage({
           onTryAgain={stageChat.handleTryAgain}
           onStopJob={(jobId) => void ai.handleStopJob(jobId)}
           onClearRefine={stageChat.closeRefine}
-          onFocusSection={(sectionId) => engineRef.current?.fitSection(sectionId)}
+          onFocusSection={(sectionId) => {
+            ai.dismissOffscreenSection(sectionId)
+            engineRef.current?.focusSection(sectionId, { reason: 'user' })
+          }}
+          onHoverSection={(sectionId) => engineRef.current?.setHighlightedSection(sectionId)}
         />
       )}
     </div>

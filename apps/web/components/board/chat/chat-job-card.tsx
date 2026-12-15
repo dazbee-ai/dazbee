@@ -3,7 +3,7 @@
 // Live Board AI job card inside Board chat (pen.dev C2, C3 & C4): tracks per-take progress
 // against live `BoardAi` polling, shows inline failures + `Try again`, and collapses to a
 // single `✓ N takes · <title> · done` bar once finished.
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { BoardAi, BoardChatJobRef, BoardContent } from '@dazbee/schema'
 
@@ -15,6 +15,7 @@ import {
   CircleNotchIcon,
   XIcon,
 } from '@/components/ui/icons.tsx'
+import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
@@ -29,6 +30,7 @@ export function ChatJobCard({
   boardAi,
   content,
   retryingTakeId,
+  highlighted = false,
   onTryAgain,
   onStopJob,
   onFocusSection,
@@ -38,6 +40,7 @@ export function ChatJobCard({
   boardAi: BoardAi | null
   content: BoardContent
   retryingTakeId: string | null
+  highlighted?: boolean | undefined
   onTryAgain: (takeId: string) => void
   onStopJob: (jobId: string) => void
   onFocusSection?: ((sectionId: string) => void) | undefined
@@ -46,6 +49,19 @@ export function ChatJobCard({
   const t = useMessages()
   const c = t.board.chat
   const [expandedDone, setExpandedDone] = useState(false)
+  const cardRef = useRef<HTMLElement | null>(null)
+
+  // Scroll the matching job card into view when the user hovers its section/take on the board (#493).
+  useEffect(() => {
+    if (!highlighted) return
+    const el = cardRef.current
+    if (!el) return
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+  }, [highlighted])
 
   const liveJob = boardAi?.jobs.find((j) => j.id === job.jobId)
   const rows = resolveTakeRows(job, boardAi, content)
@@ -59,15 +75,24 @@ export function ChatJobCard({
   if (allDone && !expandedDone) {
     return (
       <button
+        ref={(node) => {
+          cardRef.current = node
+        }}
         type="button"
         data-testid={`chat-job-done-${job.jobId}`}
+        data-highlighted={highlighted ? 'true' : undefined}
         onClick={() => {
           setExpandedDone(true)
           if (job.sectionId) onFocusSection?.(job.sectionId)
         }}
         onMouseEnter={() => job.sectionId && onHoverSection?.(job.sectionId)}
         onMouseLeave={() => onHoverSection?.(null)}
-        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[0.75rem] border border-line bg-surface/65 px-3 py-2 text-start text-caption text-muted transition-colors hover:border-line-strong hover:text-text"
+        className={cn(
+          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-[0.75rem] border px-3 py-2 text-start text-caption transition-colors',
+          highlighted
+            ? 'border-accent bg-accent-soft/20 text-text'
+            : 'border-line bg-surface/65 text-muted hover:border-line-strong hover:text-text',
+        )}
       >
         <span className="flex min-w-0 items-center gap-2">
           <CheckIcon size={13} aria-hidden className="shrink-0 text-ok" />
@@ -82,10 +107,17 @@ export function ChatJobCard({
 
   return (
     <div
+      ref={(node) => {
+        cardRef.current = node
+      }}
       data-testid={`chat-job-card-${job.jobId}`}
+      data-highlighted={highlighted ? 'true' : undefined}
       onMouseEnter={() => job.sectionId && onHoverSection?.(job.sectionId)}
       onMouseLeave={() => onHoverSection?.(null)}
-      className="flex flex-col gap-2.5 rounded-[0.875rem] border border-line-strong bg-surface/75 p-3"
+      className={cn(
+        'flex flex-col gap-2.5 rounded-[0.875rem] border p-3 transition-colors',
+        highlighted ? 'border-accent bg-accent-soft/20' : 'border-line-strong bg-surface/75',
+      )}
     >
       <div className="flex items-center justify-between gap-2">
         <button

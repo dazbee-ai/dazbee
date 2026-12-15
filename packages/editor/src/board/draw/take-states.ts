@@ -66,6 +66,8 @@ export function drawTakeStates(kit: DrawKit, input: TakeStatesInput): TakeChip[]
     const take = picture.ai
     if (!take) continue
     if (!intersects(picture, kit.view)) continue
+    const entrance = kit.motion?.takeEntranceAlpha(id) ?? 1
+    if (entrance <= 0.05) continue
     const rect = screenRect(kit.camera, picture)
     if (!takeRoomy(rect)) continue
     drawState(kit, id, take, rect, input)

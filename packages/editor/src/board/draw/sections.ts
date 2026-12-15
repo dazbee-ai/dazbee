@@ -5,6 +5,7 @@ import { intersects } from '@dazbee/doc'
 import type { Rect } from '@dazbee/schema'
 
 import { type BoardSectionBox, nameScreenSize, SECTION_NAME_SIZE, sectionNameBox } from '../board-layout.ts'
+import { easeInOutCubic, easeOutCubic } from '../board-motion.ts'
 import { hexColour } from '../board-text.ts'
 import { type DrawKit, fillRound, screenRect, strokeRound } from './kit.ts'
 
@@ -12,17 +13,56 @@ const SECTION_RADIUS = 14
 /** The narrowest a picked section's name wraps at, in screen pixels, so it shows in full on a section drawn small. */
 const PICKED_NAME_MIN_WIDTH = 160
 
-/** Draws each visible section's box on screen, in its colour faintly or else the surface colour. */
+/** Draws each visible section's box on screen, with outline draw-in, hover highlight/dim, and done pulse (#493). */
 export function drawSections(kit: DrawKit, sections: readonly BoardSectionBox[]) {
-  const { colours, camera, viewport, dark } = kit
+  const { ck, c, stroke, colours, camera, viewport, dark, motion } = kit
   const screen = { x: -2, y: -2, width: viewport.width + 4, height: viewport.height + 4 }
   for (const sec of sections) {
     const rect = screenRect(camera, sec.rect)
     if (!intersects(rect, screen)) continue
+    const dim = motion?.dimOf(sec.id) ?? 1
+    const po = motion?.sectionOutlineProgress(sec.id) ?? 1
+    const reduced = motion?.reducedMotion ?? false
+    const fillFade = reduced ? po : easeOutCubic(po)
+
     const colour = sec.section.colour
-    if (colour) fillRound(kit, rect, SECTION_RADIUS, colours.board[colour], dark ? 0.55 : 0.45)
-    else fillRound(kit, rect, SECTION_RADIUS, colours.surface, dark ? 0.48 : 0.55)
-    strokeRound(kit, rect, SECTION_RADIUS, colours.line, 1)
+    if (colour) fillRound(kit, rect, SECTION_RADIUS, colours.board[colour], (dark ? 0.55 : 0.45) * dim * fillFade)
+    else fillRound(kit, rect, SECTION_RADIUS, colours.surface, (dark ? 0.48 : 0.55) * dim * fillFade)
+
+    const highlighted = Boolean(motion && motion.highlightId === sec.id && motion.highlightAmount > 0.01)
+    const borderColour = highlighted ? colours.accent : colours.line
+    const borderWidth = highlighted ? 2 : 1
+    const borderAlpha = highlighted
+      ? (0.4 + 0.6 * (motion?.highlightAmount ?? 1)) * (reduced ? po : 1)
+      : dim * (reduced ? po : 1)
+
+    if (!reduced && po < 1) {
+      const perimeter = 2 * (rect.width + rect.height)
+      const dash = ck.PathEffect.MakeDash([Math.max(1, perimeter * easeInOutCubic(po)), perimeter + 20], 0)
+      try {
+        stroke.setPathEffect(dash)
+        strokeRound(kit, rect, SECTION_RADIUS, borderColour, borderWidth, borderAlpha)
+      } finally {
+        stroke.setPathEffect(null)
+        dash.delete()
+      }
+    } else {
+      strokeRound(kit, rect, SECTION_RADIUS, borderColour, borderWidth, borderAlpha)
+    }
+
+    // Done pulse ring expanding outward when all takes in this section settle (700ms easeOut).
+    const pulse = motion?.sectionDonePulse(sec.id) ?? null
+    if (pulse !== null && !reduced) {
+      const grow = 10 * easeOutCubic(pulse)
+      const pulseRect: Rect = {
+        x: rect.x - grow,
+        y: rect.y - grow,
+        width: rect.width + grow * 2,
+        height: rect.height + grow * 2,
+      }
+      strokeRound(kit, pulseRect, SECTION_RADIUS + grow, colours.accent, 2, dim * (1 - pulse) * 0.8)
+    }
+    void c
   }
 }
 
@@ -36,7 +76,7 @@ export function drawSectionNames(
   picked: ReadonlySet<string>,
   covered: Rect | null,
 ) {
-  const { c, colours, camera, viewport, text } = kit
+  const { c, colours, camera, viewport, text, motion } = kit
   const size = nameScreenSize(SECTION_NAME_SIZE, camera.zoom)
   const ink = hexColour(colours.text)
   const accent = hexColour(colours.accentText)
@@ -44,6 +84,9 @@ export function drawSectionNames(
   for (const sec of sections) {
     const box = sectionNameBox(sec.rect, camera)
     const isPicked = picked.has(sec.id)
+    const isHighlighted = Boolean(motion && motion.highlightId === sec.id && motion.highlightAmount > 0.01)
+    const alpha = (motion?.dimOf(sec.id) ?? 1) * (motion?.sectionOutlineProgress(sec.id) ?? 1)
+    if (alpha <= 0.01) continue
     const maxWidth = isPicked ? Math.max(box.width, PICKED_NAME_MIN_WIDTH) : Math.max(1, box.width)
     const area = isPicked
       ? { x: box.x, y: box.y - box.height, width: maxWidth, height: box.height * 2 }
@@ -52,7 +95,7 @@ export function drawSectionNames(
     const name = text.name({
       text: sec.section.title,
       size,
-      colour: isPicked ? accent : ink,
+      colour: withHexAlpha(isPicked || isHighlighted ? accent : ink, alpha),
       weight: 600,
       width: maxWidth,
       lines: isPicked ? 2 : 1,
@@ -68,4 +111,10 @@ export function drawSectionNames(
     text.draw(c, name.laid, 0, 0)
     c.restore()
   }
+}
+
+function withHexAlpha(hex: string, alpha: number): string {
+  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255)
+  const base = hex.length === 9 ? hex.slice(0, 7) : hex
+  return `${base}${a.toString(16).padStart(2, '0').toUpperCase()}`
 }

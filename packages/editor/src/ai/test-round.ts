@@ -4,7 +4,6 @@
 // one arrival.
 import type { Session } from '@dazbee/doc'
 import {
-  type AiMode,
   type AiSize,
   belowAll,
   briefTitle,
@@ -21,13 +20,12 @@ import type { AiStart } from './arrivals.ts'
 import type { FakeAi } from './test-ai.ts'
 import type { Tab } from './test-arrivals.ts'
 
-/** A round a test starts on a page: its words, the brand's pictures it names, one size and a mode. */
+/** A round a test starts on a page: its words, the brand's pictures it names, and one size. */
 export interface RoundRequest {
   pageId: string
   words: string
   pictures: string[]
   size: AiSize
-  mode: AiMode
   /** Each draft's name, by its place from 0. */
   draftName: (n: number) => string
 }
@@ -40,7 +38,6 @@ export const BRIEF: RoundRequest = {
   words: '  Diwali serum sale\nwarm lights, gold tones',
   pictures: [],
   size: { width: 1080, height: 1080 },
-  mode: 'fast',
   draftName: (n) => `Draft ${n + 1}`,
 }
 
@@ -53,7 +50,6 @@ export async function startRound(tab: Tab, ai: FakeAi, request: RoundRequest = B
     words: request.words,
     pictures: request.pictures,
     size: request.size,
-    mode: request.mode,
   })
   if (!started.ok) return started
   const session = tab.editor.session

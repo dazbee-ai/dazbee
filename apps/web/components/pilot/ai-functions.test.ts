@@ -15,7 +15,7 @@ vi.mock('@/app/pilot/ai/actions.ts', () => ({ pickPreset: vi.fn() }))
 
 const AT = '2026-11-27T06:30:00.000Z'
 
-/** The round plan: Fast on the code's choice, Precise picked over to the light preset, which has no done call. */
+/** The round plan: picked over to the light preset, which has no done call. */
 const ROUND_PLAN: AiFunctionView = {
   function: 'round-plan',
   kind: 'text',
@@ -35,10 +35,7 @@ const ROUND_PLAN: AiFunctionView = {
       measured: { done: 37, cost: 1.9125, seconds: 31, cutOffs: 2, failures: 5, firstGuess: false },
     },
   ],
-  modes: [
-    { mode: 'fast', preset: 'light-luna', source: 'code', lacking: null, pickedAt: null },
-    { mode: 'precise', preset: 'light-luna', source: 'pick', lacking: null, pickedAt: AT },
-  ],
+  modes: [{ mode: '', preset: 'light-luna', source: 'pick', lacking: null, pickedAt: AT }],
 }
 
 /** The draft: one preset, under no mode. */
@@ -156,8 +153,7 @@ describe('AiFunctions', () => {
   it('names the modes that use a preset, with whether a pick or the code chose it', () => {
     const markup = html([ROUND_PLAN, DRAFT])
     const light = usesOf(markup, 'light-luna')
-    expect(light).toMatch(/<span data-uses="fast" data-source="code"[^>]*>Fast, the code’s choice<\/span>/)
-    expect(light).toMatch(/<span data-uses="precise" data-source="pick"[^>]*>Precise, picked<\/span>/)
+    expect(light).toMatch(/<span data-uses="" data-source="pick"[^>]*>Every mode, picked<\/span>/)
     expect(light).not.toContain('<button')
     expect(usesOf(markup, 'gpt-image-medium')).toMatch(
       /data-uses="" data-source="code"[^>]*>Every mode, the code’s choice</,
@@ -180,10 +176,7 @@ describe('AiFunctions', () => {
   it('offers one button for each mode that could use a preset, and none for the modes that use it', () => {
     const terra = usesOf(html([ROUND_PLAN]), 'full-terra')
     expect(terra).toMatch(
-      /<button type="button" data-use="fast" aria-label="Use full-terra for Round plan, Fast"[^>]*>Use for Fast<\/button>/,
-    )
-    expect(terra).toMatch(
-      /<button type="button" data-use="precise" aria-label="Use full-terra for Round plan, Precise"[^>]*>Use for Precise<\/button>/,
+      /<button type="button" data-use="" aria-label="Use full-terra for Round plan, Every mode"[^>]*>Use for Every mode<\/button>/,
     )
     expect(terra).not.toContain('data-uses=')
   })
@@ -191,16 +184,13 @@ describe('AiFunctions', () => {
   it('says beside its function that the newest pick names a preset the running code doesn’t have', () => {
     const lacking: AiFunctionView = {
       ...ROUND_PLAN,
-      modes: [
-        { mode: 'fast', preset: 'light-luna', source: 'code', lacking: null, pickedAt: null },
-        { mode: 'precise', preset: 'full-terra', source: 'code', lacking: 'gone-preset', pickedAt: AT },
-      ],
+      modes: [{ mode: '', preset: 'full-terra', source: 'code', lacking: 'gone-preset', pickedAt: AT }],
     }
     const markup = html([lacking, DRAFT])
     const roundPlan = /<li data-function="round-plan".*?<\/li>/s.exec(markup)?.[0] ?? ''
-    expect(roundPlan).toMatch(/<div data-lacking="precise"><p role="alert"/)
+    expect(roundPlan).toMatch(/<div data-lacking=""><p role="alert"/)
     expect(roundPlan).toContain(
-      'Precise: the newest pick names gone-preset, which the running code doesn’t have, so the code’s own choice, full-terra, runs.',
+      'Every mode: the newest pick names gone-preset, which the running code doesn’t have, so the code’s own choice, full-terra, runs.',
     )
     expect(markup.match(/data-lacking/g)).toHaveLength(1)
     expect(html([ROUND_PLAN])).not.toContain('data-lacking')

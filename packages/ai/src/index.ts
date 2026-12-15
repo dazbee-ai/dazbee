@@ -37,7 +37,6 @@ export { RESIZE_PROMPT } from './functions/resize.ts'
 export type { ShopItem } from './functions/shop.ts'
 export type { AiFunctionDef, Preset } from './functions/types.ts'
 export { type PresetMeasured, presetMeasured, type PresetNumbers, presetNumbers } from './measured.ts'
-export { MODE_PRESETS, modeChanges } from './modes.ts'
 export {
   addPick,
   type KeptPick,

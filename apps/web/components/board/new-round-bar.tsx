@@ -1,15 +1,14 @@
 'use client'
 
 // Floating bottom `# New round` prompt bar on the Board (`mocks/04-board`): paperclip reference
-// uploads, single Size picker, Fast/Precise segmented toggle, and send button starting
+// uploads, single Size picker, and send button starting
 // `POST .../boards/[boardId]/ai/jobs` (`kind: 'round'`) on the active Board page.
 import { type FormEvent, useRef, useState } from 'react'
 
-import { AiJobRefused, type AiMode, type AssetSummary, type BoardPageId, MAX_REFERENCES } from '@dazbee/schema'
+import { AiJobRefused, type AssetSummary, type BoardPageId, MAX_REFERENCES } from '@dazbee/schema'
 
 import { ArrowUpIcon, AttachmentIcon, CircleNotchIcon, XIcon } from '@/components/ui/icons.tsx'
 import { FOCUS_RING } from '@/components/ui/looks.ts'
-import { SegmentedControl } from '@/components/ui/radio-group.tsx'
 import { RoundSizePopover, useRoundSize } from '@/components/ui/round-size-popover.tsx'
 import { aiJobStarted } from '@/lib/ai-jobs.ts'
 import { boardPath, brandPath } from '@/lib/brand-routes.ts'
@@ -41,7 +40,6 @@ export function NewRoundBar({
   const fileRef = useRef<HTMLInputElement>(null)
   const [words, setWords] = useState('')
   const roundSize = useRoundSize()
-  const [mode, setMode] = useState<AiMode>('fast')
   const [uploads, setUploads] = useState<AssetSummary[]>([])
   const [uploading, setUploading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -86,7 +84,6 @@ export function NewRoundBar({
           words: trimmed,
           pictures: uploads.map((u) => u.id),
           size: roundSize.size,
-          mode,
         }),
       })
       if (!res.ok) {
@@ -197,16 +194,6 @@ export function NewRoundBar({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <SegmentedControl
-              label={s.mode.label}
-              options={['fast', 'precise'] as const}
-              value={mode}
-              onPick={setMode}
-              labels={{ fast: s.mode.fast, precise: s.mode.precise }}
-              look="track"
-              className="h-7 items-center rounded-md border-transparent bg-surface p-0.5 [&_[role=radio]]:h-6 [&_[role=radio]]:rounded-[0.3125rem] [&_[role=radio]]:px-2 [&_[role=radio]]:text-caption"
-            />
-
             <button
               type="submit"
               disabled={submitting || uploading || !words.trim()}

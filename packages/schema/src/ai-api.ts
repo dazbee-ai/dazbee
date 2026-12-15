@@ -4,7 +4,7 @@
 // API turns them into the storage keys the jobs read.
 import { z } from 'zod'
 
-import { AiFeature, AiJobKind, AiJobRefusal, AiJobState, AiJobView, AiMode, MadePicture, MAX_REFERENCES } from './ai.ts'
+import { AiFeature, AiJobKind, AiJobRefusal, AiJobState, AiJobView, MadePicture, MAX_REFERENCES } from './ai.ts'
 import { AiFrameKind, AiFrameState, AiSize, FinishHolderId } from './ai-flow.ts'
 import { ApiError } from './api.ts'
 import { AssetId, Id } from './primitives.ts'
@@ -83,7 +83,7 @@ export const AiBriefView = z.object({
   pictureAssetIds: z.array(AssetId),
   referenceAssetId: AssetId.nullable(),
   size: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }),
-  mode: AiMode,
+  mode: z.string().nullable().optional(),
   planned: z.boolean(),
   createdAt: z.iso.datetime(),
 })
@@ -166,7 +166,7 @@ export type AiFinishLease = z.infer<typeof AiFinishLease>
  */
 export const AiEstimateQuery = z.object({
   action: AiFeature,
-  mode: AiMode.default('fast'),
+  mode: z.string().nullish().optional(),
   sizes: z
     .array(AiSize)
     .min(1)
@@ -245,7 +245,7 @@ const BoardBriefFields = {
   words: z.string().trim().min(1).max(4000),
   pictures: z.array(AssetId).max(MAX_REFERENCES),
   size: AiSize,
-  mode: AiMode,
+  mode: z.string().nullish().optional(),
   kit: KitPicks.nullable().optional(),
 }
 
@@ -285,7 +285,7 @@ export const StartBoardRefine = z.object({
   message: z.string().trim().min(1).max(4000),
   marksAssetId: AssetId.optional(),
   size: AiSize,
-  mode: AiMode.optional(),
+  mode: z.string().nullish().optional(),
 })
 export type StartBoardRefine = z.infer<typeof StartBoardRefine>
 

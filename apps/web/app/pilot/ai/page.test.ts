@@ -90,13 +90,10 @@ const PAGE: AiPage = {
           measured: { done: 12, cost: 1.9, seconds: 31, cutOffs: 1, failures: 2, firstGuess: false },
         },
       ],
-      modes: [
-        { mode: 'fast', preset: 'light-luna', source: 'code', lacking: null, pickedAt: null },
-        { mode: 'precise', preset: 'light-luna', source: 'pick', lacking: null, pickedAt: AT },
-      ],
+      modes: [{ mode: '', preset: 'light-luna', source: 'pick', lacking: null, pickedAt: AT }],
     },
   ],
-  picks: { 'round-plan': [{ id: 1, mode: 'precise', preset: 'light-luna', setBy: 'ada@example.com', setAt: AT }] },
+  picks: { 'round-plan': [{ id: 1, mode: '', preset: 'light-luna', setBy: 'ada@example.com', setAt: AT }] },
   costs: [
     {
       day: '2026-11-20',
@@ -219,10 +216,10 @@ describe('PilotAiPage', () => {
     expect(page).toMatch(
       /<tr data-day-cost="2026-11-20\/layering\/layer-split\/ming"><td[^>]*>2026-11-20<\/td><td[^>]*>Make editable<\/td><td[^>]*>Layer split<\/td>/,
     )
-    // The round plan's presets, the mode a pick moved, the button that moves it back, and the pick.
+    // The round plan's presets, the picked preset, the button that switches it, and the pick.
     expect(page).toContain('data-function="round-plan"')
-    expect(page).toContain('data-uses="precise" data-source="pick"')
-    expect(page).toContain('aria-label="Use full-terra for Round plan, Precise"')
+    expect(page).toContain('data-uses="" data-source="pick"')
+    expect(page).toContain('aria-label="Use full-terra for Round plan, Every mode"')
     expect(page).toContain('data-pick="1"')
     expect(findAiWorkspaces).not.toHaveBeenCalled()
     expect(findAllowance).not.toHaveBeenCalled()

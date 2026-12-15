@@ -33,14 +33,8 @@ export type AiFunction = z.infer<typeof AiFunction>
 /** The AI function of layering that splits a draft into picture layers, at a fixed amount. */
 export const LAYER_SPLIT = 'layer-split' satisfies AiFunction
 
-/** The modes a person picks a round by, each a list of the presets its AI functions run. */
-export const AI_MODES = ['fast', 'precise'] as const
-
-export const AiMode = z.enum(AI_MODES)
-export type AiMode = z.infer<typeof AiMode>
-
-/** The mode a pick is for: a mode, or none (empty) for an AI function no mode changes. */
-export const PickMode = z.union([AiMode, z.literal('')])
+/** The mode a pick is kept under: empty string (all AI functions run a single pipeline). */
+export const PickMode = z.literal('')
 export type PickMode = z.infer<typeof PickMode>
 
 /** The sellers an AI call can go to, the scrapers among them. */

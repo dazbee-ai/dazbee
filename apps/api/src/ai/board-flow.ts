@@ -102,7 +102,7 @@ export async function startBoardFlowJob(
               likedKey: liked ?? null,
               width: input.size.width,
               height: input.size.height,
-              mode: input.mode,
+              mode: null,
               createdBy: starter.member,
             })
             await tx.insert(aiBoardTakes).values(
@@ -159,7 +159,6 @@ export async function startBoardFlowJob(
         message: request.message,
         ...(marksKey ? { marksKey } : {}),
         size: request.size,
-        ...(request.mode ? { mode: request.mode } : {}),
       }
       return saveBoardFlow(
         deps,
@@ -383,7 +382,6 @@ async function boardRoundInput(
     words: request.words,
     pictures,
     size: request.size,
-    mode: request.mode,
     brand: facts,
     ...(profile ? { profile } : {}),
     ...(logoKey ? { logoKey } : {}),

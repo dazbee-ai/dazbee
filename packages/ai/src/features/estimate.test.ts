@@ -16,27 +16,27 @@ async function workspaceWith(amount: bigint | null): Promise<string> {
   return workspace
 }
 
-const fastRound = AiEstimateQuery.parse({ action: 'round' })
+const roundQuery = AiEstimateQuery.parse({ action: 'round' })
 
 describe('estimateAction', () => {
-  it('gives a Fast round on a fresh gift its hold over the grant, as a whole percent', async () => {
-    const hold = await actionHold(db, await workspaceWith(null), fastRound)
+  it('gives a round on a fresh gift its hold over the grant, as a whole percent', async () => {
+    const hold = await actionHold(db, await workspaceWith(null), roundQuery)
     const workspace = await workspaceWith(hold * 25n)
-    expect(await estimateAction(db, workspace, fastRound)).toEqual({ share: 4, seconds: 10 + 28 })
+    expect(await estimateAction(db, workspace, roundQuery)).toEqual({ share: 4, seconds: 10 + 28 })
   })
 
   it('says under 1% for a hold below a hundredth of the allowance, and gives no share with none', async () => {
-    const hold = await actionHold(db, await workspaceWith(null), fastRound)
-    expect((await estimateAction(db, await workspaceWith(hold * 1000n), fastRound)).share).toBe('under-1')
-    expect((await estimateAction(db, await workspaceWith(null), fastRound)).share).toBeNull()
+    const hold = await actionHold(db, await workspaceWith(null), roundQuery)
+    expect((await estimateAction(db, await workspaceWith(hold * 1000n), roundQuery)).share).toBe('under-1')
+    expect((await estimateAction(db, await workspaceWith(null), roundQuery)).share).toBeNull()
   })
 
   it('sums each job kind’s longest path, the calls side by side 4 at a time', async () => {
     const workspace = await workspaceWith(null)
     const seconds = async (query: unknown) =>
       (await estimateAction(db, workspace, AiEstimateQuery.parse(query))).seconds
-    expect(await seconds({ action: 'round', mode: 'precise' })).toBe(33 + 28)
-    expect(await seconds({ action: 'try-again', mode: 'fast' })).toBe(28)
+    expect(await seconds({ action: 'round' })).toBe(10 + 28)
+    expect(await seconds({ action: 'try-again' })).toBe(28)
     expect(await seconds({ action: 'refine' })).toBe(2 + 117)
     expect(
       await seconds({
@@ -54,7 +54,7 @@ describe('estimateAction', () => {
     expect(await seconds({ action: 'layering', sizes: [story, story, story, story, story] })).toBe(2 * 48 + 3 * 46)
   })
 
-  it('holds more for more sizes, and for a Precise round', async () => {
+  it('holds more for more sizes', async () => {
     const workspace = await workspaceWith(null)
     const hold = (query: unknown) => actionHold(db, workspace, AiEstimateQuery.parse(query))
     const one = await hold({ action: 'resize', sizes: [{ width: 1080, height: 1920 }] })
@@ -66,15 +66,13 @@ describe('estimateAction', () => {
       ],
     })
     expect(two).toBeGreaterThan(one)
-    // A Precise round's plan runs a dearer preset than a Fast round's.
-    expect(await hold({ action: 'round', mode: 'precise' })).toBeGreaterThan(await hold({ action: 'round' }))
   })
 
   it('adds the reference read to a round with a reference ad: its cost to the hold, its seconds to the wait', async () => {
     const workspace = await workspaceWith(null)
     const withOne = AiEstimateQuery.parse({ action: 'round', reference: 'true' })
     // The reference read's first guess, with the hold's margin.
-    expect((await actionHold(db, workspace, withOne)) - (await actionHold(db, workspace, fastRound))).toBe(87_500n)
+    expect((await actionHold(db, workspace, withOne)) - (await actionHold(db, workspace, roundQuery))).toBe(87_500n)
     expect((await estimateAction(db, workspace, withOne)).seconds).toBe(6 + 10 + 28)
   })
 })

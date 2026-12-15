@@ -157,7 +157,6 @@ export async function roundOf(
     words: 'Harbour Coffee, fresh every morning\nShow the cup.',
     pictures: [`workspaces/${who.workspace}/originals/product`],
     size: { width: 1080, height: 1080 },
-    mode: 'fast',
     brand: { name: 'Harbour Coffee', colors: ['#14213D', '#FCA311'], fonts: ['Lora'], voice: 'Warm and plain.' },
     ...change,
     designId: change.designId ?? designId,
@@ -174,7 +173,7 @@ export async function roundOf(
     logoKey: round.logoKey ?? null,
     width: round.size.width,
     height: round.size.height,
-    mode: round.mode,
+    mode: null,
     createdBy: who.member,
   })
   return round

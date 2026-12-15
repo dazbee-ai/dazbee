@@ -64,6 +64,13 @@
       "when": 1797311213408,
       "tag": "0008_products-feed",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797317990271,
+      "tag": "0009_drop_brief_mode_not_null",
+      "breakpoints": true
     }
   ]
 }

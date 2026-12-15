@@ -1,5 +1,5 @@
 // The draft: one ad drawn from a round plan's prompt, with the brief's pictures.
-import { type AiMode, type AiSize, type CallInput, MAX_REFERENCES, type RoundPlanAnswer } from '@dazbee/schema'
+import { type AiSize, type CallInput, MAX_REFERENCES, type RoundPlanAnswer } from '@dazbee/schema'
 
 import { callSize, pictureLimits, shapeOf } from '../call-size.ts'
 import { DRAFT_PROMPT, PICTURES_SENTENCE } from '../prompts/ads/draft.ts'
@@ -20,13 +20,12 @@ export const draft: AiFunctionDef = {
   },
 }
 
-/** What a draft is made from: the brief's words, its pictures and kit logo, its size and its mode. */
+/** What a draft is made from: the brief's words, its pictures and kit logo, and its size. */
 export interface DraftBrief {
   words: string
   pictures: string[]
   logoKey?: string | undefined
   size: AiSize
-  mode: AiMode
 }
 
 /** The brief's own pictures and its kit logo, each once, as many as a call sends. */

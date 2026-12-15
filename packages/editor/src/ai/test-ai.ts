@@ -12,7 +12,6 @@ import {
   type AiFrameWritten,
   type AiJobRefusal,
   type AiJobView,
-  type AiMode,
   type AiRefineLink,
   type AiSize,
   type AiSizeTarget,
@@ -31,7 +30,6 @@ export interface SeedRound {
   words: string
   pictures: string[]
   size: AiSize
-  mode: AiMode
 }
 
 export interface SeedResize {
@@ -158,7 +156,7 @@ export function fakeAi(): FakeAi {
       pictureAssetIds: job.pictures,
       referenceAssetId: null,
       size: job.size,
-      mode: job.mode,
+      mode: null,
       planned: true,
       createdAt: AT,
     })

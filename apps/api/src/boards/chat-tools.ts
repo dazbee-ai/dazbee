@@ -2,16 +2,19 @@
 // immediately (Q29 = NO: picture tools run straight away via `startBoardFlowJob`).
 import type { PgBoss } from 'pg-boss'
 
-import type { ChatRouterTake } from '@dazbee/ai'
+import { type ChatRouterTake, formatIdeaAngle, ideasCall } from '@dazbee/ai'
 import { type Db, newId } from '@dazbee/db'
 import {
   type AiSize,
   type BoardChatDirectAction,
   type BoardChatMessagePayload,
   type BoardContent,
+  type BrandFacts,
+  type BrandProfile,
   briefTitle,
   type ChatContextItem,
   type ChatRouterAnswer,
+  IdeasAnswer,
   isAiSize,
   MAX_REFERENCES,
   type PickedFeedProduct,
@@ -20,20 +23,22 @@ import {
 import type { Storage } from '@dazbee/storage'
 
 import { startBoardFlowJob } from '../ai/board-flow.ts'
+import { resolvePickedProduct } from '../ai/picked-product.ts'
 import type { Starter } from '../ai/start-job.ts'
-import { ChatCallRefused, chatRefusal } from './chat-runner.ts'
+import { ChatCallRefused, chatRefusal, type ChatTextRunner } from './chat-runner.ts'
 
 /** A ready take on the board with its resolved asset id. */
 export interface ReadyTake extends ChatRouterTake {
   assetId: string
 }
 
-/** Dependencies for executing picture tools from board chat. */
+/** Dependencies for executing picture and ideas tools from board chat. */
 export interface ChatToolDeps {
   db: Db
   storage: Storage
   boss: PgBoss | null
   flowQueue: string
+  chatCall: ChatTextRunner | null
 }
 
 const DEFAULT_SIZE: AiSize = { width: 1080, height: 1080 }
@@ -62,21 +67,23 @@ export function readyTakesOnBoard(content: BoardContent): ReadyTake[] {
 /** Builds a deterministic `ChatRouterAnswer` for direct button clicks without an LLM router call. */
 export function directActionAnswer(action: BoardChatDirectAction, userText: string): ChatRouterAnswer {
   switch (action.kind) {
-    case 'make_takes':
+    case 'make_takes': {
+      const title = action.angle?.title ?? action.ideaTitle
       return {
         tool: 'make_takes',
-        reply: action.ideaTitle ? `Making 4 takes for "${action.ideaTitle}".` : 'Making 4 takes now.',
+        reply: title ? `Making 4 takes for "${title}".` : 'Making 4 takes now.',
         brief: action.words,
         targetTakeId: '',
         sizes: [],
         clarificationOptions: [],
         nextSteps: [],
       }
+    }
     case 'write_ideas':
       return {
         tool: 'write_ideas',
         reply: 'Writing 6 ad angles.',
-        brief: action.words || userText,
+        brief: action.words ?? userText,
         targetTakeId: '',
         sizes: [],
         clarificationOptions: [],
@@ -105,9 +112,12 @@ export async function executeChatTool(
     answer: ChatRouterAnswer
     takes: ReadyTake[]
     readSources: string[]
+    facts: BrandFacts
+    profile: BrandProfile | null
+    projectBrief: string | null
   },
 ): Promise<{ reply: string; payload: BoardChatMessagePayload }> {
-  const { answer, boardId, input, takes, readSources } = ctx
+  const { answer, boardId, input, takes, readSources, facts, profile, projectBrief } = ctx
   const basePayload: BoardChatMessagePayload = {
     tool: answer.tool,
     ...(readSources.length > 0 ? { readSources } : {}),
@@ -116,8 +126,63 @@ export async function executeChatTool(
 
   switch (answer.tool) {
     case 'answer_brand':
-    case 'write_ideas':
       return { reply: answer.reply || 'Here is what I found.', payload: basePayload }
+
+    case 'write_ideas': {
+      if (!deps.chatCall) throw new ChatCallRefused(503, 'Chat AI is not available here')
+      const productRef = resolveProduct(input)
+      const product = productRef
+        ? await resolvePickedProduct(deps.db, starter.workspace, starter.brand.id, productRef)
+        : undefined
+      const requestText =
+        input.directAction?.kind === 'write_ideas'
+          ? (input.directAction.words?.trim() ?? '')
+          : answer.brief.trim() || input.text
+      const callInput = ideasCall({
+        request: requestText || undefined,
+        brand: facts,
+        profile,
+        projectBrief,
+        product,
+      })
+      if (callInput.kind !== 'text') throw new Error('ideas must build a text call')
+      const result = await deps.chatCall({
+        workspace: starter.workspace,
+        member: starter.member,
+        fn: 'ideas',
+        input: callInput,
+      })
+      const parsed = IdeasAnswer.safeParse(result.json)
+      if (!parsed.success) throw new ChatCallRefused(503, 'Ideas came back in an unreadable shape. Try again.')
+      const first = parsed.data.angles[0]
+      const nextSteps =
+        answer.nextSteps.length > 0
+          ? answer.nextSteps.slice(0, 3)
+          : [
+              ...(first
+                ? [
+                    {
+                      label: `Make 4 · ${first.title}`,
+                      tool: 'make_takes' as const,
+                      prompt: `Make 4 takes for "${first.title}"`,
+                    },
+                  ]
+                : []),
+              {
+                label: 'Try fresh angles',
+                tool: 'write_ideas' as const,
+                prompt: 'Give me 6 different ad angles',
+              },
+            ]
+      return {
+        reply: parsed.data.note.trim() || `Here are ${parsed.data.angles.length} ad angles to pick from.`,
+        payload: {
+          ...basePayload,
+          ideas: parsed.data.angles,
+          nextSteps,
+        },
+      }
+    }
 
     case 'ask_clarification':
       return {
@@ -133,9 +198,9 @@ export async function executeChatTool(
       const words = clipWords(answer.brief.trim() || input.text)
       const sectionId = newId()
       const takeIds = [newId(), newId(), newId(), newId()]
-      const idea = input.directAction?.kind === 'make_takes' ? input.directAction.idea : undefined
-      const title =
-        (input.directAction?.kind === 'make_takes' ? input.directAction.ideaTitle : undefined) ?? briefTitle(words)
+      const directMake = input.directAction?.kind === 'make_takes' ? input.directAction : null
+      const idea = directMake?.angle ? formatIdeaAngle(directMake.angle) : directMake?.idea
+      const title = directMake?.angle?.title ?? directMake?.ideaTitle ?? briefTitle(words)
       const product = resolveProduct(input)
       const started = await startBoardFlowJob(
         { db: deps.db, storage: deps.storage, boss, queue: deps.flowQueue },

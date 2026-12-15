@@ -87,13 +87,21 @@ export type ChatContextItem = z.infer<typeof ChatContextItem>
 
 /** One structured ad idea angle (strict schema compatible with LLM JSON outputs). */
 export const IdeaAngle = z.object({
+  id: z.string(),
   title: z.string(),
-  forWho: z.string(),
+  audience: z.string(),
   pain: z.string(),
   hook: z.string(),
   offer: z.string(),
 })
 export type IdeaAngle = z.infer<typeof IdeaAngle>
+
+/** Strict JSON answer returned by the `ideas` AI function (~6 distinct ad angles). */
+export const IdeasAnswer = z.object({
+  angles: z.array(IdeaAngle).min(4).max(8),
+  note: z.string(),
+})
+export type IdeasAnswer = z.infer<typeof IdeasAnswer>
 
 /** One suggested follow-up chip in chat, restricted to the live tool list. */
 export const ChatNextStep = z.object({
@@ -213,10 +221,11 @@ export const BoardChatDirectAction = z.discriminatedUnion('kind', [
     words: z.string().trim().min(1).max(4000),
     idea: z.string().trim().min(1).max(2000).optional(),
     ideaTitle: z.string().trim().min(1).max(200).optional(),
+    angle: IdeaAngle.optional(),
   }),
   z.object({
     kind: z.literal('write_ideas'),
-    words: z.string().trim().min(1).max(4000),
+    words: z.string().trim().max(4000).optional(),
   }),
   z.object({
     kind: z.literal('other_sizes'),

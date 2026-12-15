@@ -169,6 +169,12 @@ const PRESETS: Record<
     ceiling: 2000,
     prompt: '18b8318a74c99af347927bd5044f68d5a6204c82440685b336d71f55bfdfcd26',
   },
+  'ideas/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'fast' },
+    ceiling: 4000,
+    prompt: '582b4ed2ee7ac2f3b6d2e9b1e3e1f21a00ee7a7bd2f7499b016fed4cddfde354',
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */

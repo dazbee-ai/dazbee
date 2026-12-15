@@ -48,3 +48,22 @@ describe('instagramPostsOf', () => {
     expect(kept[0]).toBe('p19')
   })
 })
+
+describe('instagramPostsOf with the pick', () => {
+  it('keeps the posts that sell first, reels after photos among each, and leaves out what it is told to', () => {
+    const items = [
+      postOf('statement', { like_count: 9000 }),
+      postOf('selling-reel', { media_type: 2, like_count: 50 }),
+      postOf('selling', { like_count: 10 }),
+      postOf('removed', { like_count: 8000 }),
+      postOf('other-reel', { media_type: 2, like_count: 7000 }),
+    ]
+    const json = { items }
+    const kept = instagramPostsOf(
+      { kind: 'text', text: '', json },
+      new Set(['selling', 'selling-reel', 'removed']),
+      (ad) => ad.sourceId === 'removed',
+    )
+    expect(kept.map((post) => post.sourceId)).toEqual(['selling', 'selling-reel', 'statement', 'other-reel'])
+  })
+})

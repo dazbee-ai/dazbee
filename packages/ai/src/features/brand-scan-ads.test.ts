@@ -6,8 +6,16 @@ import { and, asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { aiJobs, assets, brandKits, newId, pastAds } from '@dazbee/db'
-import { AdReadAnswer, adReadOf, type BrandAccounts, NO_ACCOUNTS, PAST_AD_TAG } from '@dazbee/schema'
+import {
+  AD_READ_CALL_INDEXES,
+  AdReadAnswer,
+  adReadOf,
+  type BrandAccounts,
+  NO_ACCOUNTS,
+  PAST_AD_TAG,
+} from '@dazbee/schema'
 
+import { postCandidates } from '../functions/posts.ts'
 import { db } from '../test-ai.ts'
 import { besideKit, type Brand, recordedOutput, scan } from './test-brand-scan.ts'
 import { type FlowWorkspace, flowWorkspace } from './test-features.ts'
@@ -72,7 +80,7 @@ describe('the brand scan’s ads', () => {
     // The profile is written from the reads of the ads and posts, and the accounts.
     const prompt = profilePrompt(requests)
     expect(prompt).toContain('Ads running now on Meta (notes of 10, longest-running first)')
-    expect(prompt).toContain('Instagram posts (notes of its 12 best-liked, designed posts first)')
+    expect(prompt).toContain('Instagram posts (notes of 12, those that sell first, most liked first)')
     expect(prompt).toContain(`"headline":${JSON.stringify(meta[0]?.read?.headline)}`)
     expect((await besideKit(who)).accounts).toEqual({
       found: {
@@ -108,6 +116,25 @@ describe('the brand scan’s ads', () => {
     const prompt = profilePrompt(requests)
     expect(prompt).toContain('Ads running now on LinkedIn (notes of 10)')
     expect(prompt).not.toContain('Ads running now on Meta')
+  })
+
+  it('reads the posts the pick says sell before the others, and leaves the posts out when the pick fails', async () => {
+    const posts = postCandidates(recordedOutput('sleepyowl', 'posts'))
+    const json = { selling: [posts.length] }
+    const who = await flowWorkspace()
+    const { ended, requests } = await scan(who, 'sleepyowl', { 'post-pick': { kind: 'text', text: '', json } })
+    expect(ended.state).toBe('done')
+    const pick = requests.find((request) => request.call.function === 'post-pick')
+    expect(pick?.input.kind === 'text' && pick.input.prompt.split('\n')).toHaveLength(posts.length + 1)
+    const firstRead = requests.find(
+      (request) => request.call.function === 'ad-read' && request.call.index === AD_READ_CALL_INDEXES.instagram[0],
+    )
+    const lastPost = posts[posts.length - 1]?.caption.slice(0, 40) ?? ''
+    expect(firstRead?.input.kind === 'text' && firstRead.input.prompt.split('\n')[1]).toContain(lastPost)
+
+    const failed = await flowWorkspace()
+    expect((await scan(failed, 'sleepyowl', { 'post-pick': 'fail' })).ended.state).toBe('done')
+    expect(await pastAdsOf(failed, 'instagram')).toEqual([])
   })
 
   it('skips a video ad, however long it has run', async () => {

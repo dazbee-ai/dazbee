@@ -25,6 +25,7 @@ export const AI_FUNCTIONS = [
   'linkedin-ads',
   'ad-read',
   'shop',
+  'post-pick',
 ] as const
 
 export const AiFunction = z.enum(AI_FUNCTIONS)

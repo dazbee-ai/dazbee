@@ -135,3 +135,9 @@ export function adReadOf(answer: AdReadAnswer['reads'][number]): AdRead {
     sellsSomething: answer.sells_something,
   })
 }
+
+/** The post pick call's answer: the numbers, from 1, of a brand's posts that sell something. */
+export const PostPickAnswer = z.object({
+  selling: z.array(z.number().int()).describe('the numbers of the posts that sell something'),
+})
+export type PostPickAnswer = z.infer<typeof PostPickAnswer>

@@ -2,7 +2,7 @@
 // names several, the one the call names), the call's target sent as the parameter they name beside their fixed
 // parameters, its answer given back as JSON and billed the credits it says it charged, one when it doesn't say. An
 // endpoint whose settings name pages is read page after page by its cursor, its items joined into the first answer's
-// and its credits added up; a later page that fails ends the reading with the pages read. Written from ScrapeCreators' docs (docs.scrapecreators.com) as read on 15 Dec 2026: the key in the
+// and its credits added up, for up to a minute; a later page that fails ends the reading with the pages read. Written from ScrapeCreators' docs (docs.scrapecreators.com) as read on 15 Dec 2026: the key in the
 // `x-api-key` header, a 402 when the credits are used up, no rate limit, and a failed request costs nothing.
 import { type SellerAdapter, type SellerAnswer, SellerError, type SellerRequest } from './seller.ts'
 
@@ -34,6 +34,9 @@ const BASE_URL = 'https://api.scrapecreators.com'
 
 /** How long a request may take: an ad library read can take a minute. */
 const SCRAPE_TIMEOUT_MS = 120_000
+
+/** How long an endpoint read in pages goes on asking for more, so the call ends well within its time. */
+const PAGES_MS = 60_000
 
 /** ScrapeCreators' adapter on `apiKey`; `fetchOf` is for tests. */
 export function scrapecreatorsSeller(
@@ -74,7 +77,8 @@ async function read(fetchOf: typeof fetch, apiKey: string, request: SellerReques
   if (!pages) return { output: { kind: 'text', text: '', json: first }, usage: { 'seller-credit': credits } }
   const items = Array.isArray(first[pages.items]) ? [...(first[pages.items] as unknown[])] : []
   let last = first
-  for (let read = 1; read < pages.most; read++) {
+  const until = Date.now() + PAGES_MS
+  for (let read = 1; read < pages.most && Date.now() < until; read++) {
     const cursor = last[pages.cursor]
     if (last[pages.more] !== true || typeof cursor !== 'string' || cursor === '') break
     try {

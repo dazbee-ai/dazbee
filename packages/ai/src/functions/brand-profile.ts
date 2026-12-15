@@ -81,7 +81,7 @@ export function profileCall(
       `Website:\n${JSON.stringify(read)}`,
       ...(ads.length > 0 ? ads : ['Ads running now: none read.']),
       posts.length > 0
-        ? `Instagram posts (notes of its ${posts.length} best-liked, designed posts first):\n${JSON.stringify(posts)}`
+        ? `Instagram posts (notes of ${posts.length}, those that sell first, most liked first):\n${JSON.stringify(posts)}`
         : 'Social posts: none read.',
       `Accounts: ${accountsLine(accounts)}`,
     ].join('\n\n'),

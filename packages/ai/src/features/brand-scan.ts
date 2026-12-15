@@ -1,5 +1,6 @@
 // The brand scan: the brand's website scraped; its accounts found from the site's own links; its Facebook page's
-// active image ads, its LinkedIn ads and its last Instagram posts kept as past ads and each read; then its brand
+// active image ads, its LinkedIn ads and its best Instagram posts (those that sell first, as the post pick tells from
+// their captions) kept as past ads and each read; then its brand
 // profile written from the site, those reads and the accounts. Once its calls end, the site's branding fills the kit's
 // empty logo, colours and fonts, and the profile's voice the kit's empty voice, in one save, and the accounts found are
 // written beside the kit. The scan stands on its site and its profile: without either it fails, and what the site gave
@@ -26,7 +27,8 @@ import { keptMetaAds, metaAdsOf, pageAdsCall, pageResultsOf, pageSearchCall } fr
 import { adReadCall, READS_A_CALL } from '../functions/ad-read.ts'
 import { profileCall } from '../functions/brand-profile.ts'
 import { keptLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
-import { instagramPostsOf, postsCall } from '../functions/posts.ts'
+import { postPickCall, sellingOf } from '../functions/post-pick.ts'
+import { instagramPostsOf, postCandidates, postsCall } from '../functions/posts.ts'
 import { shopCall, shopItemsOf } from '../functions/shop.ts'
 import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts'
 import type { ScrapedAd } from '../functions/types.ts'
@@ -62,11 +64,14 @@ export const SITE_UNREADABLE = 'the website gave no page to read'
 /** Why a scan fails when its profile call's answer isn't a profile. */
 const PROFILE_UNREADABLE = 'the brand profile answer could not be read'
 
-/** The call that lists each place's ads. */
+/**
+ * The call each place's ads are kept on: the call that lists them, or for posts, the pick of those that sell, which a
+ * scan whose posts list has none to pick goes without.
+ */
 const LIST_CALLS: Readonly<Record<number, PastAdSource>> = {
   [BRAND_SCAN_CALL.pageAds]: 'meta',
   [BRAND_SCAN_CALL.linkedinAds]: 'linkedin',
-  [BRAND_SCAN_CALL.posts]: 'instagram',
+  [BRAND_SCAN_CALL.postPick]: 'instagram',
 }
 
 /** The input a scraping call's hold is worked out from: free, so any target. */
@@ -113,6 +118,17 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       scrape(BRAND_SCAN_CALL.posts, 'posts', (_input, accounts) =>
         accounts.instagram ? postsCall(accounts.instagram) : null,
       ),
+    ],
+    [
+      {
+        index: BRAND_SCAN_CALL.postPick,
+        fn: 'post-pick',
+        build({ answers, prompt }) {
+          const posts = postCandidates(answers.get(BRAND_SCAN_CALL.posts))
+          return posts.length > 0 ? postPickCall(posts, prompt) : null
+        },
+        held: () => HELD_TEXT,
+      },
     ],
     PAST_AD_SOURCES.flatMap((source) =>
       AD_READ_CALL_INDEXES[source].map((index): FeatureCall<BrandScanInput, ScanState> => ({
@@ -172,7 +188,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     const source = LIST_CALLS[index]
     if (source) {
       const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
-      const ads = site ? scrapedAds(source, output, input, site, loaded) : []
+      const ads = site ? scrapedAds(source, output, input, site, loaded, answers) : []
       const kept = await keepPastAds(on, { id: input.brandId, name: input.name }, ads, loaded.stored)
       loaded.kept[source] = kept
       const plan = await planReads(on, kept, AD_READ_CALL_INDEXES[source], READS_A_CALL)
@@ -253,17 +269,25 @@ function inUse(found: FoundAccounts, corrected: BrandAccounts['corrected']): Fou
   }
 }
 
-/** The ads a list call of `source` found that the scan keeps, none the person removed. */
+/**
+ * The ads the call `source`'s ads are kept on found that the scan keeps, none the person removed: for posts, those of
+ * the posts list the pick's `output` puts first.
+ */
 function scrapedAds(
   source: PastAdSource,
   output: CallOutput,
   input: BrandScanInput,
   site: SiteRead,
   loaded: ScanState,
+  answers: ReadonlyMap<number, CallOutput>,
 ): ScrapedAd[] {
   const removed = (ad: ScrapedAd) => loaded.stored.get(pastAdKey(ad))?.removed === true
   if (source === 'meta') return keptMetaAds(metaAdsOf(output), removed)
-  if (source === 'instagram') return instagramPostsOf(output).filter((ad) => !removed(ad))
+  if (source === 'instagram') {
+    // The pick numbers the posts as the list gave them, removed ones too.
+    const posts = answers.get(BRAND_SCAN_CALL.posts)
+    return instagramPostsOf(posts, sellingOf(output, postCandidates(posts)), removed)
+  }
   const company = scanAccounts({ links: site.links, names: [], pages: null, corrected: loaded.corrected }).linkedin
   // A company read by its own number runs only its own ads; one read by name is checked against the brand's names.
   const names = new Set(

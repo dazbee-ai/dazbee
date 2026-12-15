@@ -162,6 +162,7 @@ export const BRAND_SCAN_CALL = {
   linkedinReads: 8,
   postReads: 10,
   shop: 13,
+  postPick: 14,
 } as const
 
 /**
@@ -177,7 +178,13 @@ export const AD_READ_CALL_INDEXES: Readonly<Record<'meta' | 'linkedin' | 'instag
 /** The calls each stage of a brand scan may make, by their place in the job. */
 export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly number[]>> = {
   site: [BRAND_SCAN_CALL.site],
-  ads: [BRAND_SCAN_CALL.pageSearch, BRAND_SCAN_CALL.linkedinAds, BRAND_SCAN_CALL.pageAds, BRAND_SCAN_CALL.posts],
+  ads: [
+    BRAND_SCAN_CALL.pageSearch,
+    BRAND_SCAN_CALL.linkedinAds,
+    BRAND_SCAN_CALL.pageAds,
+    BRAND_SCAN_CALL.posts,
+    BRAND_SCAN_CALL.postPick,
+  ],
   reads: [...AD_READ_CALL_INDEXES.meta, ...AD_READ_CALL_INDEXES.linkedin, ...AD_READ_CALL_INDEXES.instagram],
   profile: [BRAND_SCAN_CALL.profile],
 }

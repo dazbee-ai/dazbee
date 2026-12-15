@@ -12,7 +12,7 @@ export const READS_A_CALL = 5
 const SOURCE_LINES: Record<PastAdSource, string> = {
   meta: 'Ads the brand runs now on Meta, longest-running first:',
   linkedin: 'Ads the brand runs now on LinkedIn:',
-  instagram: 'The brand’s best-liked Instagram posts, its designed posts first:',
+  instagram: 'The brand’s Instagram posts that sell, most liked first:',
 }
 
 export const adRead: AiFunctionDef = {

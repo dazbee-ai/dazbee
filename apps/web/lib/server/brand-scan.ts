@@ -2,7 +2,9 @@
 // brand profile, its website, and its scan, read and started.
 import 'server-only'
 
-import { BrandProfile, BrandProfileView, BrandScanStatus, BrandWebsite } from '@dazbee/schema'
+import { z } from 'zod'
+
+import { AccountCorrected, BrandProfile, BrandProfileView, BrandScanStatus, BrandWebsite } from '@dazbee/schema'
 
 import { brandRoot, call, type CallOptions } from './api.ts'
 
@@ -37,3 +39,21 @@ export const getBrandScan = (workspaceId: string, brandId: string, options?: Cal
 /** Starts a scan of the brand's website; refused with the API's refusal and when the next may start. */
 export const startBrandScan = (workspaceId: string, brandId: string) =>
   call(BrandScanStatus, `${brandRoot(workspaceId, brandId)}/scan`, { method: 'POST' }, { signIn: false })
+
+/** Removes a past ad from every later profile, or puts it back. */
+export const setPastAdRemoved = (workspaceId: string, brandId: string, pastAdId: string, removed: boolean) =>
+  call(
+    z.null(),
+    `${brandRoot(workspaceId, brandId)}/kit/past-ads/${encodeURIComponent(pastAdId)}`,
+    { method: 'PATCH', body: { removed } },
+    { signIn: false },
+  )
+
+/** Stores the person's correction of an account and starts a Refresh under the day's limits. */
+export const correctAccount = (workspaceId: string, brandId: string, kind: string, link: string | null) =>
+  call(
+    AccountCorrected,
+    `${brandRoot(workspaceId, brandId)}/kit/accounts/${encodeURIComponent(kind)}`,
+    { method: 'PUT', body: { link } },
+    { signIn: false },
+  )

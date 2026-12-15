@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
+  AccountCorrected,
+  type BrandAccountKind,
   BrandProfile,
   BrandProfileView,
   BrandScanRefused,
@@ -38,6 +40,10 @@ export interface BrandScan {
   scan: (website?: string) => Promise<void>
   /** Stores the person's edit of a field, or drops it with `value` undefined; the reason when it wasn't stored. */
   edit: (field: ProfileFieldName, value: unknown) => Promise<string | null>
+  /** Removes a past ad, or puts it back; the reason when it couldn't. */
+  removePastAd: (id: string, removed: boolean) => Promise<string | null>
+  /** Stores a correction of an account (null: the brand has none) and starts a Refresh; the reason when it couldn't. */
+  correctAccount: (kind: BrandAccountKind, link: string | null) => Promise<string | null>
 }
 
 /** How often a running scan is asked how it goes. */
@@ -174,5 +180,46 @@ export function useBrandScan(
     [path, view.profile],
   )
 
-  return { status, view, refused, starting, scan, edit }
+  const removePastAd = useCallback(
+    async (id: string, removed: boolean) => {
+      try {
+        await readJson(
+          await fetch(path('past-ads', id), {
+            method: 'PATCH',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ removed }),
+          }),
+        )
+        return null
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e)
+      }
+    },
+    [path],
+  )
+
+  const correctAccount = useCallback(
+    async (kind: BrandAccountKind, link: string | null) => {
+      try {
+        const corrected = AccountCorrected.parse(
+          await readJson(
+            await fetch(path('accounts', kind), {
+              method: 'PUT',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ link }),
+            }),
+          ),
+        )
+        setView((v) => ({ ...v, accounts: corrected.accounts }))
+        if (corrected.scan) showStatus(corrected.scan)
+        setRefused(corrected.refused && { error: corrected.refused.error, nextAt: corrected.refused.nextAt })
+        return null
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e)
+      }
+    },
+    [path, showStatus],
+  )
+
+  return { status, view, refused, starting, scan, edit, removePastAd, correctAccount }
 }

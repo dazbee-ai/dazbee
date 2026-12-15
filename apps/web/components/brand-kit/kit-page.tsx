@@ -2,7 +2,7 @@
 
 // The Brand kit page's form: the scan of the brand's website at the top, then the kit's whole form laid out wide
 // (logo, colours, fonts, voice and text styles, each change saved as it is made), then the brand profile the scan
-// wrote. As a scan's stages finish, the kit and the profile fill in. A kit that can't be read shows an error and a
+// wrote and the past ads it kept. As a scan's stages finish, the kit and the profile fill in. A kit that can't be read shows an error and a
 // reload instead.
 import { useEffect } from 'react'
 
@@ -12,6 +12,7 @@ import { BrandProfileCard } from './brand-profile.tsx'
 import { KitEditor, useKitSaver } from './kit-editor.tsx'
 import { KitTroubleNotice } from './kit-trouble-notice.tsx'
 import { KitUnreadable } from './kit-unreadable.tsx'
+import { PastAds } from './past-ads.tsx'
 import { ScanStatus } from './scan-status.tsx'
 import { loadKit, useBrandKit, useKitTrouble } from './use-brand-kit.ts'
 import { useBrandScan } from './use-brand-scan.ts'
@@ -53,6 +54,7 @@ export function KitPage({
         unmatchedFonts={scan.view.unmatchedFonts}
       />
       <BrandProfileCard profile={scan.view.profile} edit={scan.edit} scanning={scanning} />
+      <PastAds workspaceId={workspaceId} brandId={brandId} ads={scan.view.pastAds} remove={scan.removePastAd} />
     </div>
   )
 }

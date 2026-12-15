@@ -232,17 +232,6 @@ export const BrandScanRefused = z.object({
 })
 export type BrandScanRefused = z.infer<typeof BrandScanRefused>
 
-/**
- * The brand's website and what its scans learned, as the kit page reads it beside the kit: the brand profile, null
- * before a scan wrote one, and the site's fonts Dazbee's font catalog doesn't have, for the person to upload.
- */
-export const BrandProfileView = z.object({
-  website: z.string().nullable(),
-  profile: BrandProfile.nullable(),
-  unmatchedFonts: z.array(z.string()),
-})
-export type BrandProfileView = z.infer<typeof BrandProfileView>
-
 /** Sets the brand's website, such as example.com, without scanning it. */
 export const SetBrandWebsite = z.object({ website: z.string().trim().min(1).max(MAX_URL_LENGTH) })
 export type SetBrandWebsite = z.infer<typeof SetBrandWebsite>

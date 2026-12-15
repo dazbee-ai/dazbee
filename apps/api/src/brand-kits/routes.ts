@@ -6,17 +6,27 @@ import type { PgBoss } from 'pg-boss'
 import { getBrandKit, saveBrandKit } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import {
+  type AccountCorrected,
+  BrandAccountKind,
   type BrandScanRefusal,
   type BrandScanRefused,
+  CorrectAccount,
   EditProfileField,
   ProfileFieldName,
   SaveBrandKit,
+  SetPastAdRemoved,
   StartBrandScan,
 } from '@dazbee/schema'
 
 import { body, type Env, error, requireWriter } from '../http.ts'
-import { brandProfileView, editProfile, type ProfileEditRefusal } from './brand-profile.ts'
-import { scanStatus, startBrandScan } from './brand-scan.ts'
+import {
+  brandProfileView,
+  correctAccount,
+  editProfile,
+  type ProfileEditRefusal,
+  setPastAdRemoved,
+} from './brand-profile.ts'
+import { scanStatus, startBrandScan, websiteLink } from './brand-scan.ts'
 
 /** What each refusal to start a scan answers. */
 const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 503]> = {
@@ -84,6 +94,37 @@ export function brandKitRoutes({
     const reset = await editProfile(db, c.var.membership.workspaceId, c.var.brand.id, field.data, undefined)
     if (typeof reset === 'string') return c.json(error(EDIT_REFUSED[reset][0]), EDIT_REFUSED[reset][1])
     return c.json(reset)
+  })
+
+  // A past ad removed from every later profile, or put back.
+  app.patch('/brands/:brandId/kit/past-ads/:pastAdId', requireWriter, async (c) => {
+    const input = await body(c.req.raw, SetPastAdRemoved)
+    if (input instanceof Response) return input
+    const { workspaceId } = c.var.membership
+    const done = await setPastAdRemoved(db, workspaceId, c.var.brand.id, c.req.param('pastAdId'), input.removed)
+    return done ? c.body(null, 204) : c.json(error('No such past ad'), 404)
+  })
+
+  // The person's correction of an account, kept above what scans find, then a Refresh started under the day's limits.
+  app.put('/brands/:brandId/kit/accounts/:kind', requireWriter, async (c) => {
+    const kind = BrandAccountKind.safeParse(c.req.param('kind'))
+    if (!kind.success) return c.json(error('No such account'), 404)
+    const input = await body(c.req.raw, CorrectAccount)
+    if (input instanceof Response) return input
+    const link = input.link === null ? null : websiteLink(input.link)
+    if (link === null && input.link !== null) return c.json(error('Give the account’s link'), 400)
+    const workspace = c.var.membership.workspaceId
+    const accounts = await correctAccount(db, workspace, c.var.brand.id, kind.data, link ? { link } : null)
+    const starter = { workspace, brand: c.var.brand, member: c.var.session.userId }
+    const started = await startBrandScan({ db, ...scans }, starter)
+    const answer: AccountCorrected = started.ok
+      ? { accounts, scan: started.status, refused: null }
+      : {
+          accounts,
+          scan: null,
+          refused: { error: SCAN_REFUSED[started.refusal][0], refusal: started.refusal, nextAt: started.nextAt },
+        }
+    return c.json(answer)
   })
 
   // The brand's latest scan, stage by stage, and when the next may start.

@@ -16,6 +16,7 @@ import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { format, type Locale } from '@/lib/i18n/index.ts'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
 
+import { BrandAccounts } from './brand-accounts.tsx'
 import type { BrandScan } from './use-brand-scan.ts'
 
 /** The look of the page's cards. */
@@ -112,6 +113,7 @@ export function ScanStatus({ scan }: { scan: BrandScan }) {
         {action}
       </div>
       {running && <Stages status={status} />}
+      {status.state !== 'none' && <BrandAccounts accounts={view.accounts} correct={scan.correctAccount} />}
     </section>
   )
 }

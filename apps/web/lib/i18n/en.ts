@@ -178,6 +178,8 @@ export const en = {
         retry: 'Retry',
         stages: {
           site: { name: 'Website', line: 'Logo, colours and fonts' },
+          ads: { name: 'Ads and posts', line: 'Meta ads, Instagram posts and LinkedIn ads' },
+          reads: { name: 'Reading the ads', line: 'What each past ad does' },
           profile: { name: 'Brand profile', line: 'Who buys, the look and the ads it runs' },
         },
       },
@@ -206,6 +208,28 @@ export const en = {
         remove: 'Remove {item}',
         reset: 'Back to what the scan found',
         saveFailed: 'Couldn’t save it: {reason}',
+      },
+      /** The brand's own ads and posts the scan kept. */
+      pastAds: {
+        title: 'Past ads',
+        sources: { meta: 'Meta', instagram: 'Instagram', linkedin: 'LinkedIn' },
+        remove: 'Remove from the profile',
+        removed: 'Removed',
+        undo: 'Undo',
+        showAll: 'Show all',
+        showFewer: 'Show fewer',
+        open: 'Open the ad',
+      },
+      /** The brand's accounts the scan found from its website, each correctable. */
+      accounts: {
+        label: 'Accounts',
+        kinds: { instagram: 'Instagram', facebook: 'Facebook page', linkedin: 'LinkedIn' },
+        add: 'Add {kind}',
+        edit: 'Correct {kind}',
+        none: 'Not ours',
+        linkLabel: '{kind} link',
+        save: 'Save and refresh',
+        cancel: 'Cancel',
       },
       /** A font the brand's site uses that Dazbee doesn't have, in the Fonts card. */
       fonts: {

@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic'
 /** What the page shows when the brand's scan can't be read: scanning off, nothing learned. */
 const NO_SCAN: { status: BrandScanStatus; view: BrandProfileView } = {
   status: { state: 'off', job: null, stages: [], failure: null, createdAt: null, endedAt: null, nextAt: null },
-  view: { website: null, profile: null, unmatchedFonts: [] },
+  view: { website: null, profile: null, unmatchedFonts: [], accounts: null, pastAds: [] },
 }
 
 export default async function BrandKitPage({ params }: { params: Promise<{ workspaceId: string; brandId: string }> }) {
@@ -45,10 +45,18 @@ export default async function BrandKitPage({ params }: { params: Promise<{ works
           <KitPage workspaceId={workspaceId} brandId={brand.id} kit={kit} scan={{ status, view }} />
         ) : !kit ? (
           <KitUnreadable brandId={brand.id} />
-        ) : kitIsEmpty(kit) && !view.profile ? (
+        ) : kitIsEmpty(kit) && !view.profile && view.pastAds.length === 0 ? (
           <EmptyState art="kit" title={t.library.emptyKit.title} line={t.library.review.emptyKit} />
         ) : (
-          <KitView t={t} workspaceId={workspaceId} brandId={brand.id} kit={kit} profile={view.profile} />
+          <KitView
+            t={t}
+            workspaceId={workspaceId}
+            brandId={brand.id}
+            kit={kit}
+            profile={view.profile}
+            accounts={view.accounts}
+            pastAds={view.pastAds}
+          />
         )}
       </div>
     </LibraryShell>

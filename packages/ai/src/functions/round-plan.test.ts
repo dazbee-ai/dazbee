@@ -12,7 +12,6 @@ function roundOf(changes: Partial<RoundInput>): RoundInput {
     words: 'A spring sale for a coffee shop',
     pictures: [],
     size: { width: 1080, height: 1080 },
-    mode: 'precise',
     brand: { name: 'Harbour Coffee', colors: ['#103b2a'], fonts: ['Fraunces'], voice: 'Warm and plain' },
     ...changes,
   } as RoundInput
@@ -86,5 +85,39 @@ describe('planCall', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b))
     expect(call.prompt.endsWith('What the advertiser asks for:\nA spring sale for a coffee shop')).toBe(true)
     expect(call.pictures).toEqual(['liked', 'a', 'logo'])
+  })
+
+  it('includes optional project brief text and creative angle before the advertiser’s words', () => {
+    const call = planCall(
+      roundOf({
+        projectBrief: 'Diwali gifting push for corporate teams',
+        idea: 'Swap the sweets — Less sugar. More fizz.',
+      }),
+      null,
+      ROUND_DIRECTOR,
+    )
+    if (call.kind !== 'text') throw new Error('the round plan is a text call')
+    expect(call.prompt).toContain('Project brief:\nDiwali gifting push for corporate teams')
+    expect(call.prompt).toContain('Creative angle for all four ads:\nSwap the sweets — Less sugar. More fizz.')
+    expect(call.prompt.indexOf('Project brief:')).toBeLessThan(call.prompt.indexOf('Creative angle'))
+    expect(call.prompt.indexOf('Creative angle')).toBeLessThan(call.prompt.indexOf('What the advertiser asks for:'))
+  })
+
+  it('includes a picked feed product’s facts and real photo when provided', () => {
+    const call = planCall(
+      roundOf({
+        product: {
+          name: 'Festive Pack',
+          facts: ['Product: Festive Pack', 'Price: ₹899'],
+          photoKey: 'workspaces/w/originals/prod',
+        },
+      }),
+      null,
+      ROUND_DIRECTOR,
+    )
+    if (call.kind !== 'text') throw new Error('the round plan is a text call')
+    expect(call.prompt).toContain("Picked product from the brand's feed:\n- Product: Festive Pack\n- Price: ₹899")
+    expect(call.prompt).toContain("the picked product's real photo")
+    expect(call.pictures).toEqual(['workspaces/w/originals/prod'])
   })
 })

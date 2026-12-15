@@ -20,23 +20,33 @@ export const draft: AiFunctionDef = {
   },
 }
 
-/** What a draft is made from: the brief's words, its pictures and kit logo, and its size. */
+/** What a draft is made from: the brief's words, its pictures, kit logo, optional picked product photo, and size. */
 export interface DraftBrief {
   words: string
   pictures: string[]
   logoKey?: string | undefined
+  productPhotoKey?: string | undefined
   size: AiSize
 }
 
-/** The brief's own pictures and its kit logo, each once, as many as a call sends. */
-export function briefPictures(brief: DraftBrief): string[] {
-  return [...new Set([...brief.pictures, ...(brief.logoKey ? [brief.logoKey] : [])])].slice(0, MAX_REFERENCES)
+/**
+ * The brief's own pictures, optional picked product photo (when `includeProduct` is true), and kit
+ * logo, each once, as many as a call sends.
+ */
+export function briefPictures(brief: DraftBrief, includeProduct = true): string[] {
+  return [
+    ...new Set([
+      ...(includeProduct && brief.productPhotoKey ? [brief.productPhotoKey] : []),
+      ...brief.pictures,
+      ...(brief.logoKey ? [brief.logoKey] : []),
+    ]),
+  ].slice(0, MAX_REFERENCES)
 }
 
 /**
- * Draft `n`'s picture call: the plan's prompt for it with the pictures sentence when the brief has pictures, or
- * `plain`, the draft preset's own prompt, filled in when the plan gave none; with the brief's pictures, at the draft
- * model's call size.
+ * Draft `n`'s picture call: the plan's prompt for it with the pictures sentence when the call
+ * sends pictures, or `plain`, the draft preset's own prompt, filled in when the plan gave none;
+ * the picked product photo is included only when `plan.ads[n].shows_product` is true.
  */
 export function draftCall(
   brief: DraftBrief,
@@ -45,7 +55,8 @@ export function draftCall(
   model: string,
   plain: string,
 ): CallInput {
-  const pictures = briefPictures(brief)
+  const showsProduct = plan?.ads[n]?.shows_product ?? true
+  const pictures = briefPictures(brief, showsProduct)
   const planned = plan?.ads[n]?.prompt.trim()
   const prompt = planned
     ? [planned, ...(pictures.length > 0 ? [PICTURES_SENTENCE] : [])].join('\n\n')

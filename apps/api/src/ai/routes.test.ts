@@ -174,7 +174,7 @@ describe('GET /brands/:b/ai/designs & /ai/estimate', () => {
 
     const est = await ask(team, team.editor, 'GET', '/ai/estimate?action=round&mode=fast&sizes=1080x1080')
     expect(est.status).toBe(200)
-    expect(AiEstimate.parse(est.json).seconds).toBe(38)
+    expect(AiEstimate.parse(est.json).seconds).toBe(61)
     for (const q of ['action=image', 'action=dance', 'action=resize&sizes=wide'])
       expect((await ask(team, team.editor, 'GET', `/ai/estimate?${q}`)).status).toBe(400)
   })

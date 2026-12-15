@@ -34,6 +34,15 @@ export {
   promptOf,
 } from './functions/ai-function.ts'
 export { RESIZE_PROMPT } from './functions/resize.ts'
+export {
+  chatRouterCall,
+  type ChatRouterInput,
+  type ChatRouterTake,
+  type ChatRouterTurn,
+} from './functions/chat-router.ts'
+export { CHAT_ROUTER_PROMPT } from './prompts/ads/chat-router.ts'
+export { formatIdeaAngle, ideasCall, type IdeasInput } from './functions/ideas.ts'
+export { IDEAS_PROMPT } from './prompts/ads/ideas.ts'
 export type { ShopItem } from './functions/shop.ts'
 export type { AiFunctionDef, Preset } from './functions/types.ts'
 export { type PresetMeasured, presetMeasured, type PresetNumbers, presetNumbers } from './measured.ts'

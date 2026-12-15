@@ -87,16 +87,30 @@ export type BrandFacts = z.infer<typeof BrandFacts>
 /** What every flow job is given: the brand its pictures become assets of, and the design or board it fills. */
 const FlowJob = z.object({ brandId: Id, designId: Id.optional(), boardId: Id.optional() })
 
+/** A picked feed product passed to a round: its label, text facts from the row, and optional real photo key. */
+export const RoundProduct = z.object({
+  name: z.string().trim().min(1).max(300),
+  facts: z.array(z.string().max(1000)).max(20).default([]),
+  photoKey: PictureKey.optional(),
+})
+export type RoundProduct = z.infer<typeof RoundProduct>
+
 /**
- * A round: the brief (its words, its pictures, an optional reference ad, one size and a mode), the brand's
- * facts and kit logo, and the ids of its section and of the four frames it fills, one per draft, in the order
- * of the plan's ads.
+ * A round: the brief (its words, its pictures, an optional reference ad, one size), the brand's
+ * facts and kit logo, optional picked feed product, and the ids of its section and of the four
+ * frames it fills, one per draft, in the order of the plan's ads.
  */
 export const RoundInput = FlowJob.extend({
   briefId: Id,
   sectionId: Id,
   frames: z.array(AiFrameTarget).length(4),
   words: z.string().trim().min(1).max(4000),
+  /** Optional single creative angle (from Ideas) carried by all four executions. */
+  idea: z.string().trim().min(1).max(2000).optional(),
+  /** Optional project brief text (included automatically on project boards; never attachments). */
+  projectBrief: z.string().trim().min(1).max(4000).optional(),
+  /** Optional feed product picked by the user; its real photo goes only to `shows_product: true` drafts. */
+  product: RoundProduct.optional(),
   pictures: z.array(PictureKey).max(MAX_REFERENCES),
   referenceKey: PictureKey.optional(),
   size: AiSize,
@@ -210,9 +224,10 @@ export const AD_KINDS = ['photographic', 'graphical', 'composite', 'free'] as co
 export const AdKind = z.enum(AD_KINDS)
 export type AdKind = z.infer<typeof AdKind>
 
-/** One ad of a round plan: its kind, its idea, its arrangement, what its picture shows, and its prompt. */
+/** One ad of a round plan: its brand-native kind, whether it shows the product, its idea, arrangement, picture, and prompt. */
 const PlannedAd = z.object({
-  kind: AdKind,
+  kind: z.string().min(1),
+  shows_product: z.boolean(),
   idea: z.string(),
   arrangement: z.string(),
   picture: z.string(),
@@ -222,6 +237,25 @@ const PlannedAd = z.object({
 /** The round planner's answer: its reading of the brand, ending with the advertiser's facts, and four ads in order. */
 export const RoundPlanAnswer = z.object({ brand: z.string(), ads: z.array(PlannedAd).length(4) })
 export type RoundPlanAnswer = z.infer<typeof RoundPlanAnswer>
+
+/**
+ * Parses a stored round plan (e.g. from `ai_briefs.plan`), filling in `shows_product: true` on
+ * legacy rows saved before Spec B so `try-again` keeps working on older briefs.
+ */
+export function parseStoredRoundPlan(raw: unknown): RoundPlanAnswer | null {
+  const direct = RoundPlanAnswer.safeParse(raw)
+  if (direct.success) return direct.data
+  if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { ads?: unknown }).ads)) return null
+  const legacy = raw as { brand?: unknown; ads: unknown[] }
+  const normalized = {
+    ...legacy,
+    ads: legacy.ads.map((ad) =>
+      ad && typeof ad === 'object' && !('shows_product' in ad) ? { ...ad, shows_product: true } : ad,
+    ),
+  }
+  const parsed = RoundPlanAnswer.safeParse(normalized)
+  return parsed.success ? parsed.data : null
+}
 
 /** The refine editor's answer: the instruction for the image editing model, the summary, and pinned only. */
 export const RefinePlanAnswer = z.object({ instruction: z.string(), summary: z.string(), pinned_only: z.boolean() })

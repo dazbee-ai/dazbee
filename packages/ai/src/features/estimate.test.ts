@@ -22,7 +22,7 @@ describe('estimateAction', () => {
   it('gives a round on a fresh gift its hold over the grant, as a whole percent', async () => {
     const hold = await actionHold(db, await workspaceWith(null), roundQuery)
     const workspace = await workspaceWith(hold * 25n)
-    expect(await estimateAction(db, workspace, roundQuery)).toEqual({ share: 4, seconds: 10 + 28 })
+    expect(await estimateAction(db, workspace, roundQuery)).toEqual({ share: 4, seconds: 33 + 28 })
   })
 
   it('says under 1% for a hold below a hundredth of the allowance, and gives no share with none', async () => {
@@ -35,7 +35,7 @@ describe('estimateAction', () => {
     const workspace = await workspaceWith(null)
     const seconds = async (query: unknown) =>
       (await estimateAction(db, workspace, AiEstimateQuery.parse(query))).seconds
-    expect(await seconds({ action: 'round' })).toBe(10 + 28)
+    expect(await seconds({ action: 'round' })).toBe(33 + 28)
     expect(await seconds({ action: 'try-again' })).toBe(28)
     expect(await seconds({ action: 'refine' })).toBe(2 + 117)
     expect(
@@ -73,6 +73,6 @@ describe('estimateAction', () => {
     const withOne = AiEstimateQuery.parse({ action: 'round', reference: 'true' })
     // The reference read's first guess, with the hold's margin.
     expect((await actionHold(db, workspace, withOne)) - (await actionHold(db, workspace, roundQuery))).toBe(87_500n)
-    expect((await estimateAction(db, workspace, withOne)).seconds).toBe(6 + 10 + 28)
+    expect((await estimateAction(db, workspace, withOne)).seconds).toBe(6 + 33 + 28)
   })
 })

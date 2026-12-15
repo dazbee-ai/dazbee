@@ -63,26 +63,26 @@ async function functionsOf(routes: Hono<Env>): Promise<AiFunctionView[]> {
   return AiFunctionView.array().parse(read.json)
 }
 
-/** The round plan as the admin reads it, and the preset it uses. */
-async function roundPlanOf(routes: Hono<Env>) {
-  const roundPlan = (await functionsOf(routes)).find((each) => each.function === 'round-plan')
-  const use = roundPlan?.modes.find((each) => each.mode === '')
-  if (!roundPlan || !use) throw new Error('no round plan')
-  return { roundPlan, use }
+/** The layer plan as the admin reads it, and the preset it uses. */
+async function layerPlanOf(routes: Hono<Env>) {
+  const layerPlan = (await functionsOf(routes)).find((each) => each.function === 'layer-plan')
+  const use = layerPlan?.modes.find((each) => each.mode === '')
+  if (!layerPlan || !use) throw new Error('no layer plan')
+  return { layerPlan, use }
 }
 
 /** Asks `routes` to add a pick as the admin whose token is given. */
 const pick = (routes: Hono<Env>, token: string, input: Record<string, unknown>) =>
   ask(token, 'POST', '/admin/ai/picks', input, routes)
 
-/** The round plan's picks as its history gives them. */
+/** The layer plan's picks as its history gives them. */
 async function historyOf(routes: Hono<Env>): Promise<AiPickView[]> {
-  const read = await ask(ada.token, 'GET', '/admin/ai/functions/round-plan/picks', undefined, routes)
+  const read = await ask(ada.token, 'GET', '/admin/ai/functions/layer-plan/picks', undefined, routes)
   expect(read.status).toBe(200)
   return AiPickView.array().parse(read.json)
 }
 
-/** Logs calls of the round plan's full preset in `tx`, three days ago, a minute apart. */
+/** Logs calls of the round plan's preset in `tx`, three days ago, a minute apart. */
 async function logCalls(tx: Tx, calls: Logged[]): Promise<void> {
   const first = Date.now() - 3 * 86_400_000
   await tx.insert(aiCalls).values(
@@ -97,7 +97,7 @@ async function logCalls(tx: Tx, calls: Logged[]): Promise<void> {
         attempt: 1,
         feature: 'round',
         function: 'round-plan',
-        preset: 'full-terra',
+        preset: 'brand-terra',
         kind: 'text' as const,
         model: 'gpt-6.1-terra',
         seller,
@@ -115,7 +115,7 @@ async function logCalls(tx: Tx, calls: Logged[]): Promise<void> {
 describe('/admin/ai/functions and /admin/ai/picks', () => {
   it('answer anyone who isn’t an admin 404, as if they didn’t exist, and add no pick', async () => {
     const person = await addPerson([[workspace.id, 'editor']])
-    const input = { function: 'round-plan', mode: '', preset: 'full-terra' }
+    const input = { function: 'round-plan', mode: '', preset: 'brand-terra' }
     for (const [method, path, sent] of [
       ['GET', '/admin/ai/functions', undefined],
       ['POST', '/admin/ai/picks', input],
@@ -138,21 +138,14 @@ describe('/admin/ai/functions and /admin/ai/picks', () => {
       kind: 'text',
       presets: [
         {
-          name: 'light-luna',
-          model: 'gpt-6-luna',
-          settings: { effort: 'low', tier: 'fast' },
-          ownPrompt: true,
-          measured: { ...none, cost: 0.54, seconds: 10 },
-        },
-        {
-          name: 'full-terra',
+          name: 'brand-terra',
           model: 'gpt-6.1-terra',
           settings: { effort: 'low', tier: 'standard' },
           ownPrompt: true,
           measured: { ...none, cost: 1.54, seconds: 33 },
         },
       ],
-      modes: [{ mode: '', preset: 'light-luna', ...code }],
+      modes: [{ mode: '', preset: 'brand-terra', ...code }],
     })
     // A function no mode changes uses one preset, under no mode.
     expect(functions.find((each) => each.function === 'draft')).toEqual({
@@ -185,12 +178,13 @@ describe('/admin/ai/functions and /admin/ai/picks', () => {
         { state: 'done', requestId: 'replayed:round-plan/call-0' },
         { state: 'done', cost: 9_000_000n, seconds: 90, seller: 'test-seller' },
       ])
-      const preset = presetOf('round-plan', 'full-terra')
+      const preset = presetOf('round-plan', 'brand-terra')
       if (!preset) throw new Error('no preset')
+      const roundPlan = (await functionsOf(routes)).find((each) => each.function === 'round-plan')
       return {
-        measured: (await roundPlanOf(routes)).roundPlan.presets.find((each) => each.name === 'full-terra')?.measured,
-        numbers: await presetNumbers(tx, 'round-plan', 'full-terra', preset),
-        held: await holdOf(tx, [{ fn: 'round-plan', preset: 'full-terra' }]),
+        measured: roundPlan?.presets.find((each) => each.name === 'brand-terra')?.measured,
+        numbers: await presetNumbers(tx, 'round-plan', 'brand-terra', preset),
+        held: await holdOf(tx, [{ fn: 'round-plan', preset: 'brand-terra' }]),
       }
     })
     expect(read.measured).toEqual({ done: 3, cost: 1.9, seconds: 31, cutOffs: 1, failures: 2, firstGuess: false })
@@ -201,15 +195,15 @@ describe('/admin/ai/functions and /admin/ai/picks', () => {
 
   it('add a pick that the next job runs, and keep every pick: the earlier preset picked again is a third row, and the history lists all three with who and when', async () => {
     const read = await rolledBack(async (routes, tx) => {
-      const current = async () => (await presetsFor(tx))['round-plan']
-      const uses = async () => (await roundPlanOf(routes)).use
-      const input = { function: 'round-plan', mode: '' }
+      const current = async () => (await presetsFor(tx))['layer-plan']
+      const uses = async () => (await layerPlanOf(routes)).use
+      const input = { function: 'layer-plan', mode: '' }
       const before = { use: await uses(), runs: await current() }
-      const first = await pick(routes, ada.token, { ...input, preset: 'full-terra', since: before.use.pickedAt })
+      const first = await pick(routes, ada.token, { ...input, preset: 'sol', since: before.use.pickedAt })
       const picked = { use: await uses(), runs: await current() }
-      const second = await pick(routes, bo.token, { ...input, preset: 'light-luna', since: picked.use.pickedAt })
+      const second = await pick(routes, bo.token, { ...input, preset: 'terra', since: picked.use.pickedAt })
       const back = { use: await uses(), runs: await current() }
-      const third = await pick(routes, ada.token, { ...input, preset: 'full-terra', since: back.use.pickedAt })
+      const third = await pick(routes, ada.token, { ...input, preset: 'sol', since: back.use.pickedAt })
       return {
         statuses: [first.status, second.status, third.status],
         before,
@@ -217,23 +211,23 @@ describe('/admin/ai/functions and /admin/ai/picks', () => {
         back,
         again: await current(),
         history: await historyOf(routes),
-        rows: await tx.select().from(aiPicks).where(eq(aiPicks.function, 'round-plan')),
+        rows: await tx.select().from(aiPicks).where(eq(aiPicks.function, 'layer-plan')),
       }
     })
     expect(read.statuses).toEqual([204, 204, 204])
     expect(read.before).toEqual({
-      use: { mode: '', preset: 'light-luna', source: 'code', lacking: null, pickedAt: null },
-      runs: 'light-luna',
+      use: { mode: '', preset: 'terra', source: 'code', lacking: null, pickedAt: null },
+      runs: 'terra',
     })
-    expect(read.picked.use).toMatchObject({ mode: '', preset: 'full-terra', source: 'pick', lacking: null })
-    expect(read.picked.runs).toBe('full-terra')
-    expect(read.back).toMatchObject({ use: { preset: 'light-luna', source: 'pick' }, runs: 'light-luna' })
-    expect(read.again).toBe('full-terra')
+    expect(read.picked.use).toMatchObject({ mode: '', preset: 'sol', source: 'pick', lacking: null })
+    expect(read.picked.runs).toBe('sol')
+    expect(read.back).toMatchObject({ use: { preset: 'terra', source: 'pick' }, runs: 'terra' })
+    expect(read.again).toBe('sol')
     expect(read.rows).toHaveLength(3)
     expect(read.history.map(({ mode, preset, setBy }) => ({ mode, preset, setBy }))).toEqual([
-      { mode: '', preset: 'full-terra', setBy: ada.email },
-      { mode: '', preset: 'light-luna', setBy: bo.email },
-      { mode: '', preset: 'full-terra', setBy: ada.email },
+      { mode: '', preset: 'sol', setBy: ada.email },
+      { mode: '', preset: 'terra', setBy: bo.email },
+      { mode: '', preset: 'sol', setBy: ada.email },
     ])
     const times = read.history.map((each) => Date.parse(each.setAt))
     expect(times).toEqual([...new Set(times)].sort((a, b) => b - a))
@@ -245,70 +239,70 @@ describe('/admin/ai/functions and /admin/ai/picks', () => {
       const before = await tx.select().from(aiPicks)
       const answers = []
       for (const input of [
-        { function: 'round-plan', mode: '', preset: 'gone-preset' },
-        { function: 'round-plan', mode: 'precise', preset: 'light-luna' },
+        { function: 'layer-plan', mode: '', preset: 'gone-preset' },
+        { function: 'layer-plan', mode: 'precise', preset: 'terra' },
         { function: 'draft', mode: 'fast', preset: 'gpt-image-medium' },
-        { function: 'round-plan', mode: 'careful', preset: 'light-luna' },
-        { function: 'no-function', mode: '', preset: 'light-luna' },
-        { function: 'round-plan', mode: '' },
+        { function: 'layer-plan', mode: 'careful', preset: 'terra' },
+        { function: 'no-function', mode: '', preset: 'terra' },
+        { function: 'layer-plan', mode: '' },
       ]) {
         answers.push(await pick(routes, ada.token, input))
       }
-      return { answers, before, after: await tx.select().from(aiPicks), use: (await roundPlanOf(routes)).use }
+      return { answers, before, after: await tx.select().from(aiPicks), use: (await layerPlanOf(routes)).use }
     })
     expect(read.answers.map((answer) => answer.status)).toEqual([400, 400, 400, 400, 400, 400])
-    expect(read.answers[0]?.json).toEqual({ error: 'round-plan has no preset gone-preset' })
+    expect(read.answers[0]?.json).toEqual({ error: 'layer-plan has no preset gone-preset' })
     expect(read.after).toEqual(read.before)
-    expect(read.use).toMatchObject({ preset: 'light-luna', source: 'code', pickedAt: null })
+    expect(read.use).toMatchObject({ preset: 'terra', source: 'code', pickedAt: null })
   })
 
   it('tell the second of two admins picking at once that it changed meanwhile, and keep the first’s pick', async () => {
     const read = await rolledBack(async (routes, tx) => {
-      const input = { function: 'round-plan', mode: '' }
+      const input = { function: 'layer-plan', mode: '' }
       // Both admins opened the page before either picked.
-      const opened = (await roundPlanOf(routes)).use.pickedAt
-      const first = await pick(routes, ada.token, { ...input, preset: 'full-terra', since: opened })
-      const second = await pick(routes, bo.token, { ...input, preset: 'light-luna', since: opened })
-      const kept = await tx.select().from(aiPicks).where(eq(aiPicks.function, 'round-plan'))
-      const reloaded = (await roundPlanOf(routes)).use.pickedAt
-      const third = await pick(routes, bo.token, { ...input, preset: 'light-luna', since: reloaded })
-      return { first, second, kept, third, runs: (await presetsFor(tx))['round-plan'] }
+      const opened = (await layerPlanOf(routes)).use.pickedAt
+      const first = await pick(routes, ada.token, { ...input, preset: 'sol', since: opened })
+      const second = await pick(routes, bo.token, { ...input, preset: 'terra', since: opened })
+      const kept = await tx.select().from(aiPicks).where(eq(aiPicks.function, 'layer-plan'))
+      const reloaded = (await layerPlanOf(routes)).use.pickedAt
+      const third = await pick(routes, bo.token, { ...input, preset: 'terra', since: reloaded })
+      return { first, second, kept, third, runs: (await presetsFor(tx))['layer-plan'] }
     })
     expect(read.first.status).toBe(204)
     expect(read.second).toMatchObject(STALE)
-    expect(read.kept.map((row) => [row.preset, row.setBy])).toEqual([['full-terra', ada.id]])
+    expect(read.kept.map((row) => [row.preset, row.setBy])).toEqual([['sol', ada.id]])
     expect(read.third.status).toBe(204)
-    expect(read.runs).toBe('light-luna')
+    expect(read.runs).toBe('terra')
   })
 
   it('say so when the newest pick names a preset the running code lacks, and run the code’s own choice', async () => {
     const read = await rolledBack(async (routes, tx) => {
-      await pick(routes, ada.token, { function: 'round-plan', mode: '', preset: 'full-terra' })
+      await pick(routes, ada.token, { function: 'layer-plan', mode: '', preset: 'sol' })
       // A pick made by a build whose code had the preset.
       await tx
         .insert(aiPicks)
-        .values({ function: 'round-plan', mode: '', preset: 'gone-preset', setBy: ada.id, setAt: new Date() })
-      const lacking = (await roundPlanOf(routes)).use
-      const runs = (await presetsFor(tx))['round-plan']
+        .values({ function: 'layer-plan', mode: '', preset: 'gone-preset', setBy: ada.id, setAt: new Date() })
+      const lacking = (await layerPlanOf(routes)).use
+      const runs = (await presetsFor(tx))['layer-plan']
       const again = await pick(routes, ada.token, {
-        function: 'round-plan',
+        function: 'layer-plan',
         mode: '',
-        preset: 'full-terra',
+        preset: 'sol',
         since: lacking.pickedAt,
       })
       return {
         lacking,
         runs,
         again: again.status,
-        after: (await roundPlanOf(routes)).use,
+        after: (await layerPlanOf(routes)).use,
         history: await historyOf(routes),
       }
     })
-    expect(read.lacking).toMatchObject({ preset: 'light-luna', source: 'code', lacking: 'gone-preset' })
-    expect(read.runs).toBe('light-luna')
+    expect(read.lacking).toMatchObject({ preset: 'terra', source: 'code', lacking: 'gone-preset' })
+    expect(read.runs).toBe('terra')
     expect(read.again).toBe(204)
-    expect(read.after).toMatchObject({ preset: 'full-terra', source: 'pick', lacking: null })
-    expect(read.history.map((each) => each.preset)).toEqual(['full-terra', 'gone-preset', 'full-terra'])
+    expect(read.after).toMatchObject({ preset: 'sol', source: 'pick', lacking: null })
+    expect(read.history.map((each) => each.preset)).toEqual(['sol', 'gone-preset', 'sol'])
   })
 
   it('have no history for a name that is no AI function', async () => {

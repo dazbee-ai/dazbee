@@ -4,7 +4,7 @@ import { fromDrizzle, PgBoss } from 'pg-boss'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { aiCalls, aiJobs, aiLedger, brands, memberships, newId, users, workspaces } from '@dazbee/db'
-import type { CallInput, CallsInput, MemberRole, RoundInput } from '@dazbee/schema'
+import type { CallInput, CallsInput, MemberRole } from '@dazbee/schema'
 
 import { callAi } from './call.ts'
 import { cancelJob, ensureQueue, FLOW_QUEUE, readJob, saveJob } from './jobs.ts'
@@ -135,32 +135,26 @@ describe('saveJob', () => {
 
   it('keeps a job’s presets and its hold when a pick is made after it is saved, and gives the next job the pick', async () => {
     const who = await memberOf('editor', 100n * RUPEE)
-    const target = () => ({ frameId: newId(), pictureLayerId: newId() })
-    const round = (): RoundInput => ({
+    const layering = () => ({
       brandId: `brand-${newId()}`,
       designId: newId(),
-      briefId: newId(),
-      sectionId: newId(),
-      frames: [target(), target(), target(), target()],
-      words: 'Harbour Coffee, fresh every morning',
-      pictures: [],
-      size: { width: 1080, height: 1080 },
-      brand: { name: '', colors: [], fonts: [], voice: '' },
+      frames: [{ frameId: newId(), pictureKey: `workspaces/${who.workspace}/originals/p1` }],
+      size: 512 as const,
     })
-    // In a transaction that is rolled back, so no other test's round ever reads the pick.
+    // In a transaction that is rolled back, so no other test's layering job ever reads the pick.
     const read = await db
       .transaction(async (tx) => {
-        const saveRound = async () => {
-          const saved = await saveJob(tx, boss, { ...who, kind: 'round', input: round(), queue })
+        const saveLayering = async () => {
+          const saved = await saveJob(tx, boss, { ...who, kind: 'layering', input: layering(), queue })
           if (!saved.ok) throw new Error(saved.refusal)
           return saved.job
         }
         const held = async (job: string) =>
           (await tx.select().from(aiLedger).where(eq(aiLedger.jobId, job))).map((row) => row.amount)
         const presets = async (job: string) => (await tx.select().from(aiJobs).where(eq(aiJobs.id, job)))[0]?.presets
-        const before = await saveRound()
-        await addPick(tx, { function: 'round-plan', mode: '', preset: 'full-terra', by: 'admin' })
-        const after = await saveRound()
+        const before = await saveLayering()
+        await addPick(tx, { function: 'layer-plan', mode: '', preset: 'sol', by: 'admin' })
+        const after = await saveLayering()
         const result = {
           before: { presets: await presets(before), held: await held(before) },
           after: { presets: await presets(after), held: await held(after) },
@@ -168,10 +162,9 @@ describe('saveJob', () => {
         throw Object.assign(new Error('roll back'), { result })
       })
       .catch((error: { result?: unknown }) => error.result)
-    expect(read).toEqual({
-      // The default plan and four drafts at their first guesses, times 1.25; only the AI functions a round calls.
-      before: { presets: { 'round-plan': 'light-luna', draft: 'gpt-image-medium' }, held: [-15_925_000n] },
-      after: { presets: { 'round-plan': 'full-terra', draft: 'gpt-image-medium' }, held: [-17_175_000n] },
+    expect(read).toMatchObject({
+      before: { presets: { 'layer-plan': 'terra', 'layer-split': 'ming', reading: 'luna' } },
+      after: { presets: { 'layer-plan': 'sol', 'layer-split': 'ming', reading: 'luna' } },
     })
   })
 

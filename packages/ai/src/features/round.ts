@@ -8,6 +8,7 @@ import {
   briefTitle,
   type CallOutput,
   type MoreLikeThisInput,
+  parseStoredRoundPlan,
   ROUND_DRAFTS,
   type RoundInput,
   RoundPlanAnswer,
@@ -52,7 +53,8 @@ export const round: AiFeatureDef<RoundInput | MoreLikeThisInput> = {
     Array.from({ length: ROUND_DRAFTS }, (_, n): FeatureCall<RoundInput | MoreLikeThisInput, undefined> => ({
       index: ROUND_CALL.draft(n),
       fn: 'draft',
-      build: ({ input, answers, model, prompt }) => draftCall(input, planOf(answers), n, model, prompt),
+      build: ({ input, answers, model, prompt }) =>
+        draftCall({ ...input, productPhotoKey: input.product?.photoKey }, planOf(answers), n, model, prompt),
     })),
   ],
   name: (_on, input) => briefTitle(input.words),
@@ -126,12 +128,12 @@ async function storedBrief(db: Db | Tx, workspace: string, id: string): Promise<
     .from(aiBriefs)
     .where(and(eq(aiBriefs.id, id), eq(aiBriefs.workspaceId, workspace)))
   if (!row) return null
-  const plan = RoundPlanAnswer.safeParse(row.plan)
   return {
     words: row.words,
     pictures: row.pictureKeys,
     logoKey: row.logoKey ?? undefined,
+    productPhotoKey: row.productPhotoKey ?? undefined,
     size: { width: row.width, height: row.height },
-    plan: plan.success ? plan.data : null,
+    plan: parseStoredRoundPlan(row.plan),
   }
 }

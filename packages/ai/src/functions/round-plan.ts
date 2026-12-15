@@ -5,28 +5,17 @@ import { brandText } from '../brand-text.ts'
 import { shapeOf } from '../call-size.ts'
 import { REFERENCE_AD, REFERENCE_KIND, REFERENCE_KIND_UNKNOWN } from '../prompts/ads/reference.ts'
 import { LIKED_DRAFT, ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
-import { ROUND_DIRECTOR_LIGHT } from '../prompts/ads/round-director-light.ts'
 import { briefPictures } from './draft.ts'
 import type { AiFunctionDef } from './types.ts'
 
 export const roundPlan: AiFunctionDef = {
   kind: 'text',
   answer: RoundPlanAnswer,
-  // The planners reason before they write four long prompts, past the 60 s a text call usually gets.
+  // The planner reasons before writing four detailed prompts, past the 60 s a text call usually gets.
   timeoutMs: 240_000,
   presets: {
-    // 7.5–10.0 s over six rounds of real briefs; the dearer of two paid rounds, a brief with one picture
-    // (`docs/research/ai-flow-image-models.md`, the runs of 26 Nov 2026).
-    'light-luna': {
-      model: 'gpt-6-luna',
-      settings: { effort: 'low', tier: 'fast' },
-      prompt: ROUND_DIRECTOR_LIGHT,
-      ceiling: 12_000,
-      guess: { cost: 540_000n, seconds: 10 },
-    },
-    // 22.6–32.9 s over five rounds of real briefs; one paid round, a brief with one picture: 6,934 tokens in and
-    // 1,321 out (`docs/research/ai-flow-image-models.md`, the runs of 26 Nov 2026).
-    'full-terra': {
+    // Brand-first creative director (Spec B, #485): single pipeline on gpt-6.1-terra.
+    'brand-terra': {
       model: 'gpt-6.1-terra',
       settings: { effort: 'low', tier: 'standard' },
       prompt: ROUND_DIRECTOR,
@@ -46,12 +35,15 @@ export type Lead = { kind: 'reference'; key: string; adKind: string | null } | {
  * logo.
  */
 export function planCall(input: RoundInput, lead: Lead | null, director: string): CallInput {
-  const own = briefPictures(input)
+  const own = briefPictures({ ...input, productPhotoKey: input.product?.photoKey }, true)
   const pictures = [...(lead ? [lead.key] : []), ...own].slice(0, MAX_REFERENCES)
   const parts = [
     `The canvas: ${shapeOf(input.size)}, ${input.size.width} × ${input.size.height} px.`,
     brandText(input.brand, input.profile ?? null),
-    picturesNote(lead, input.pictures.length, Boolean(input.logoKey)),
+    input.product ? productNote(input.product) : '',
+    input.projectBrief ? `Project brief:\n${input.projectBrief}` : '',
+    input.idea ? `Creative angle for all four ads:\n${input.idea}` : '',
+    picturesNote(lead, Boolean(input.product?.photoKey), input.pictures.length, Boolean(input.logoKey)),
     lead ? leadWords(lead) : '',
     `What the advertiser asks for:\n${input.words}`,
   ]
@@ -64,11 +56,18 @@ export function planCall(input: RoundInput, lead: Lead | null, director: string)
   }
 }
 
+/** Picked product facts as the planner reads them. */
+function productNote(product: NonNullable<RoundInput['product']>): string {
+  const lines = product.facts.length > 0 ? product.facts.map((line) => `- ${line}`) : [`- Product: ${product.name}`]
+  return `Picked product from the brand's feed:\n${lines.join('\n')}`
+}
+
 /** What each attached picture is, in order; nothing when there are none. */
-function picturesNote(lead: Lead | null, own: number, logo: boolean): string {
+function picturesNote(lead: Lead | null, hasProductPhoto: boolean, own: number, logo: boolean): string {
   const which = [
     lead?.kind === 'reference' && 'the reference ad',
     lead?.kind === 'liked' && 'the draft the advertiser liked',
+    hasProductPhoto && "the picked product's real photo",
     own === 1 && "the advertiser's own picture",
     own > 1 && `${own} of the advertiser's own pictures`,
     logo && "the brand's logo",

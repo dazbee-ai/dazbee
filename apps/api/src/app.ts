@@ -15,7 +15,7 @@
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 
-import { FetchRefused, FLOW_QUEUE, InvalidKit, type SafeFetchSettings } from '@dazbee/ai'
+import { CALLS_QUEUE, FetchRefused, FLOW_QUEUE, InvalidKit, type SafeFetchSettings } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import { readSessionToken } from '@dazbee/session-token'
 import type { Storage } from '@dazbee/storage'
@@ -37,6 +37,8 @@ import { assetRoutes, uploadRoutes } from './assets/routes.ts'
 import { SvgBusy } from './assets/svg-assets.ts'
 import { UploadLinkRefused } from './assets/upload-links.ts'
 import { BoardRefusal } from './boards/boards.ts'
+import { boardChatRoutes } from './boards/chat-routes.ts'
+import type { ChatTextRunner } from './boards/chat-runner.ts'
 import { boardRoutes } from './boards/routes.ts'
 import { brandKitRoutes } from './brand-kits/routes.ts'
 import { InvalidFeed } from './feeds/feeds.ts'
@@ -84,6 +86,8 @@ export function createApp({
   stock = null,
   boss = null,
   flowQueue = FLOW_QUEUE,
+  callsQueue = CALLS_QUEUE,
+  chatCall,
   brandScans = false,
 }: {
   db: Db
@@ -113,6 +117,10 @@ export function createApp({
   boss?: PgBoss | null
   /** The pg-boss queue flow jobs are sent to, `FLOW_QUEUE` unless given. */
   flowQueue?: string
+  /** The pg-boss queue single AI calls are sent to, `CALLS_QUEUE` unless given. */
+  callsQueue?: string
+  /** Optional override for board chat text calls (tests); defaults to metered `calls` jobs. */
+  chatCall?: ChatTextRunner | null
   /** Whether brand scans are on, as they are once both scrapers' keys are set; off unless given. */
   brandScans?: boolean
 }) {
@@ -138,6 +146,7 @@ export function createApp({
     .route('/', brandRoutes({ db, storage, syncSecret, scans }))
     .route('/', projectRoutes({ db }))
     .route('/', boardRoutes({ db, storage, syncSecret, outsideFetch, linksPerHour: fromUrlPerHour }))
+    .route('/', boardChatRoutes({ db, storage, boss, flowQueue, callsQueue, chatCall }))
     .route('/', versionRoutes({ db, storage }))
     .route('/', assetRoutes({ db, storage, outsideFetch, fromUrlPerHour }))
     .route('/', templateRoutes({ db, storage }))

@@ -24,17 +24,11 @@ const PRESETS: Record<
     ceiling: 2000,
     prompt: '42dac42b6d07034ecfeae2ed53800dc4dac484a722a93f0711c03d5f2f9becb6',
   },
-  'round-plan/light-luna': {
-    model: 'gpt-6-luna',
-    settings: { effort: 'low', tier: 'fast' },
-    ceiling: 12_000,
-    prompt: '4dd90b29bf52ca59146c22618780ad424f4ab70588ad8eb0c82c658fe611da3c',
-  },
-  'round-plan/full-terra': {
+  'round-plan/brand-terra': {
     model: 'gpt-6.1-terra',
     settings: { effort: 'low', tier: 'standard' },
     ceiling: 24_000,
-    prompt: 'f5fe8eb09b7951e281f08d3bdbe3554dd48f1c10c4f07a26ce823b0fa4f8b4ab',
+    prompt: '22f4509fc8d42de2b3d10529ba5bf36d87bb516ba7edc3b218303a2936701ae1',
   },
   'draft/gpt-image-medium': {
     model: 'gpt-image-2.5-sunburst',
@@ -179,6 +173,18 @@ const PRESETS: Record<
     ceiling: null,
     prompt: null,
   },
+  'chat-router/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'fast' },
+    ceiling: 2000,
+    prompt: '18b8318a74c99af347927bd5044f68d5a6204c82440685b336d71f55bfdfcd26',
+  },
+  'ideas/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'fast' },
+    ceiling: 4000,
+    prompt: '582b4ed2ee7ac2f3b6d2e9b1e3e1f21a00ee7a7bd2f7499b016fed4cddfde354',
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */
@@ -238,14 +244,14 @@ describe('aiFunctionDef', () => {
 describe('defaultPreset', () => {
   it('is the first preset a function declares', () => {
     const defaults = Object.fromEntries(AI_FUNCTIONS.map((fn): [AiFunction, string] => [fn, defaultPreset(fn)]))
-    expect(defaults['round-plan']).toBe('light-luna')
+    expect(defaults['round-plan']).toBe('brand-terra')
     expect(defaults.draft).toBe('gpt-image-medium')
   })
 })
 
 describe('presetOf', () => {
   it('gives a preset the code has, and null for one it doesn’t', () => {
-    expect(presetOf('round-plan', 'full-terra')?.model).toBe('gpt-6.1-terra')
+    expect(presetOf('round-plan', 'brand-terra')?.model).toBe('gpt-6.1-terra')
     expect(presetOf('round-plan', 'full-sol')).toBeNull()
     expect(presetOf('round-plan', 'toString')).toBeNull()
     expect(presetOf('no-such-function', 'luna')).toBeNull()
@@ -254,10 +260,10 @@ describe('presetOf', () => {
 
 describe('promptOf', () => {
   it('is the preset’s own prompt, or else its function’s, and none for a function with no words', () => {
-    const full = presetOf('round-plan', 'full-terra')
+    const brand = presetOf('round-plan', 'brand-terra')
     const luna = presetOf('reference-read', 'luna')
     const ming = presetOf('layer-split', 'ming')
-    expect(full && promptOf('round-plan', full)).toBe(ROUND_DIRECTOR)
+    expect(brand && promptOf('round-plan', brand)).toBe(ROUND_DIRECTOR)
     expect(luna && promptOf('reference-read', luna)).toBe(REFERENCE_READER)
     expect(ming && promptOf('layer-split', ming)).toBeUndefined()
   })
@@ -272,11 +278,8 @@ describe('promptHash', () => {
 
 describe('ceilingOf', () => {
   it('is the preset’s own ceiling, or else its function’s, and none for a call that isn’t text', () => {
-    const ceilings = (['light-luna', 'full-terra'] as const).map((name) => {
-      const preset = presetOf('round-plan', name)
-      return preset && ceilingOf('round-plan', preset)
-    })
-    expect(ceilings).toEqual([12_000, 24_000])
+    const brand = presetOf('round-plan', 'brand-terra')
+    expect(brand && ceilingOf('round-plan', brand)).toBe(24_000)
     const luna = presetOf('reading', 'luna')
     const draft = presetOf('draft', 'gpt-image-medium')
     expect(luna && ceilingOf('reading', luna)).toBe(8000)

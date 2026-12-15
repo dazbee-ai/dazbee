@@ -7,7 +7,7 @@
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useRef, useState } from 'react'
 
-import { AiJobRefused, OpenedBoard, type ProjectSummary, type StoredBrandKit } from '@dazbee/schema'
+import { AiJobRefused, AiJobStarted, OpenedBoard, type ProjectSummary, type StoredBrandKit } from '@dazbee/schema'
 
 import { SpaceMark } from '@/components/library/canvas-rulers.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
@@ -107,6 +107,21 @@ export function PromptFrame({
         setErrorText(refusedWords(refusalKey(refusal), t))
         setSubmitting(false)
         return
+      }
+
+      const started = AiJobStarted.safeParse(await jobRes.json().catch(() => null))
+      if (started.success) {
+        await fetch(boardPath(workspaceId, brandId, board.id, 'chats', 'seed-home'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            words: trimmed,
+            jobId: started.data.job,
+            sectionId,
+            takeIds,
+            pictureAssetIds: uploads.pictureIds,
+          }),
+        }).catch(() => null)
       }
 
       aiJobStarted()

@@ -29,6 +29,7 @@ import {
   SparksIcon,
 } from '@/components/ui/icons.tsx'
 import { overlayScroll, useOverlayScroll } from '@/components/ui/overlay-scroll.ts'
+import type { BrandFeedProduct } from '@/lib/brand-products.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
@@ -36,7 +37,6 @@ import { format } from '@/lib/i18n/index.ts'
 import { ChatComposer, type ChatComposerSubmit, type MentionOption, type RefineChipInfo } from './chat-composer.tsx'
 import { ChatIdeaCards } from './chat-idea-cards.tsx'
 import { ChatJobCard } from './chat-job-card.tsx'
-import type { BrandFeedProduct } from './use-brand-products.ts'
 
 export function BoardChatPanel({
   workspaceId,

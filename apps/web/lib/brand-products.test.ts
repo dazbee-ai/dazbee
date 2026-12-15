@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { FeedDetail } from '@dazbee/schema'
 
-import { extractFeedProducts } from './use-brand-products.ts'
+import { extractFeedProducts } from './brand-products.ts'
 
 describe('extractFeedProducts', () => {
   it('reads product name, option, price/currency, and photo asset id keyed by variable id', () => {

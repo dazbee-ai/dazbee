@@ -6,9 +6,9 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { FeedDetail, FeedSummary } from '@dazbee/schema'
 
-import { brandPath, readJson } from '@/lib/brand-routes.ts'
+import type { MentionOption } from '@/components/board/chat/chat-composer.tsx'
 
-import type { MentionOption } from './chat-composer.tsx'
+import { brandPath, readJson } from './brand-routes.ts'
 
 export interface BrandFeedProduct {
   feedId: string

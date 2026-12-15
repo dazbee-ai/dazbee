@@ -14,20 +14,16 @@ import {
 } from '@dazbee/schema'
 
 import { ArrowUpIcon, AttachmentIcon, CircleNotchIcon, HashIcon, RowsIcon } from '@/components/ui/icons.tsx'
+import { ChatProductPickerPopover } from '@/components/ui/product-picker.tsx'
 import { RoundSizePopover, useRoundSize } from '@/components/ui/round-size-popover.tsx'
+import type { BrandFeedProduct } from '@/lib/brand-products.ts'
 import { brandPath, readJson } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 import { IMAGE_ACCEPT, sendAsset } from '@/lib/upload-asset.ts'
 
-import {
-  ChatComposerChips,
-  ChatMentionPickerPopover,
-  ChatProductPickerPopover,
-  chipKey,
-} from './chat-composer-popovers.tsx'
-import type { BrandFeedProduct } from './use-brand-products.ts'
+import { ChatComposerChips, ChatMentionPickerPopover, chipKey } from './chat-composer-popovers.tsx'
 
 export interface RefineChipInfo {
   takeId: string

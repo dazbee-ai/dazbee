@@ -28,7 +28,7 @@ const PRESETS: Record<
     model: 'gpt-6.1-terra',
     settings: { effort: 'low', tier: 'standard' },
     ceiling: 24_000,
-    prompt: '22f4509fc8d42de2b3d10529ba5bf36d87bb516ba7edc3b218303a2936701ae1',
+    prompt: 'fd57162c246ee6fbf77233a9deb7e432f1bb8d915e285bd7fc5ecc8bb96c45be',
   },
   'draft/gpt-image-medium': {
     model: 'gpt-image-2.5-sunburst',

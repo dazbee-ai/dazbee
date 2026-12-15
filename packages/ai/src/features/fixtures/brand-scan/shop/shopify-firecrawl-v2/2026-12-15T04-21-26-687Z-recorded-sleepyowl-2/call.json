@@ -1,0 +1,294 @@
+{
+  "function": "shop",
+  "preset": "shopify-firecrawl-v2",
+  "callIndex": 2,
+  "job": "recorded-sleepyowl",
+  "seller": "firecrawl",
+  "model": "firecrawl-scrape-v2",
+  "request": {
+    "input": {
+      "kind": "scrape",
+      "target": "https://sleepyowl.co/",
+      "pages": ["https://sleepyowl.co/collections/all", "https://sleepyowl.co/collections/premium-instant-coffee"]
+    },
+    "options": {
+      "shopify": true,
+      "formats": [
+        {
+          "type": "json",
+          "prompt": "List what this shop page sells: one item for each size, flavour, colour or pack you can buy, each with its own price. Give the price as a number and the currency as its ISO 4217 code. Give the photo of that variant when the page shows one, otherwise the product photo, and the link to the product page. Mark items that are sold out. Leave out anything that is not for sale.",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "products": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "product": {
+                      "type": "string"
+                    },
+                    "option": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "number"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "photo": {
+                      "type": "string"
+                    },
+                    "link": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "sold_out": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["product"]
+                }
+              }
+            },
+            "required": ["products"]
+          }
+        }
+      ],
+      "onlyMainContent": true
+    }
+  },
+  "ms": 480,
+  "usage": {
+    "seller-credit": 0
+  },
+  "output": {
+    "kind": "text",
+    "text": "",
+    "json": {
+      "source": "shopify",
+      "url": "https://sleepyowl.co",
+      "currency": "INR",
+      "products": [
+        {
+          "id": 6549295300655,
+          "title": "Tumbler",
+          "handle": "tumbler",
+          "body_html": "<p>Made to go wherever you do. The Tumbler has a double-walled construction. It’s made from a durable, food-grade, BPA-free polymer. Plus, it’ll keep your Cold ",
+          "images": [
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/files/TumblerFOP.jpg?v=1743402770",
+              "variant_ids": []
+            },
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/files/3-Tumbler.jpg?v=1743402770",
+              "variant_ids": []
+            }
+          ],
+          "variants": [
+            {
+              "id": 39291457994799,
+              "title": "Default Title",
+              "price": "999.00",
+              "available": true,
+              "featured_image": null
+            }
+          ]
+        },
+        {
+          "id": 10296081056043,
+          "title": "Assorted Iced Matcha Premix",
+          "handle": "assorted-iced-matcha-premix-pack-of-2",
+          "body_html": "<p><meta charset=\"utf-8\">Meet Matcha. Born in Japan, Matcha has been a ritual of calm for centuries—whole leaves, finely ground, rich in energy and antioxidants",
+          "images": [
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/files/AssortedIcedMatchaFOp.jpg?v=1772711266",
+              "variant_ids": []
+            },
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/files/Artboard1_1_3.jpg?v=1772711266",
+              "variant_ids": []
+            }
+          ],
+          "variants": [
+            {
+              "id": 52502055649579,
+              "title": "Default Title",
+              "price": "649.00",
+              "available": false,
+              "featured_image": null
+            }
+          ]
+        },
+        {
+          "id": 10296080662827,
+          "title": "Strawberry Iced Matcha Premix",
+          "handle": "strawberry-iced-matcha-premix-pack-of-2",
+          "body_html": "<p><meta charset=\"utf-8\">Meet Matcha. Born in Japan, Matcha has been a ritual of calm for centuries—whole leaves, finely ground, rich in energy and antioxidants",
+          "images": [
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/files/StrawberryIcedMatchaFOp.jpg?v=1772698318",
+              "variant_ids": []
+            },
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/files/Artboard1copy2_2.jpg?v=1772698318",
+              "variant_ids": []
+            }
+          ],
+          "variants": [
+            {
+              "id": 52502053454123,
+              "title": "Default Title",
+              "price": "649.00",
+              "available": true,
+              "featured_image": null
+            }
+          ]
+        },
+        {
+          "id": 4667312406575,
+          "title": "Enamel Mug",
+          "handle": "enamel-mug",
+          "body_html": "<p><span style=\"font-weight: 400;\">With an aesthetic inspired by the military and a design built to survive WW2, our Enamel Mug is made exclusively for hot coff",
+          "images": [
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/products/Maskgroup.jpg?v=1646247591",
+              "variant_ids": [32402339168303]
+            },
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/products/ABH_98331.jpg?v=1646247591",
+              "variant_ids": [32402339069999]
+            }
+          ],
+          "variants": [
+            {
+              "id": 32402339168303,
+              "title": "Classic Blue / 1 Mug",
+              "price": "564.00",
+              "available": false,
+              "featured_image": {
+                "src": "https://cdn.shopify.com/s/files/1/1308/0907/products/Maskgroup.jpg?v=1646247591"
+              }
+            },
+            {
+              "id": 32402339069999,
+              "title": "Forest Green / 1 Mug",
+              "price": "564.00",
+              "available": false,
+              "featured_image": {
+                "src": "https://cdn.shopify.com/s/files/1/1308/0907/products/ABH_98331.jpg?v=1646247591"
+              }
+            }
+          ]
+        },
+        {
+          "id": 6772817264687,
+          "title": "Hot Brew Bags / Dark Roast",
+          "handle": "hot-brew-coffee-bags-dark-roast",
+          "body_html": "<div class=\"hot-brew-content\">\n<p><span data-sheets-userformat='{\"2\":961,\"3\":{\"1\":0},\"9\":1,\"10\":1,\"11\":4,\"12\":0}' data-sheets-value='{\"1\":2,\"2\":\"If you like you",
+          "images": [
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/products/DarkRoast_1.jpg?v=1662562512",
+              "variant_ids": []
+            },
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/products/100perarabic_27d1eade-ca25-4f77-a16a-4ee024d7577f.png?v=1662562512",
+              "variant_ids": []
+            }
+          ],
+          "variants": [
+            {
+              "id": 40107825659951,
+              "title": "10 Bags",
+              "price": "449.00",
+              "available": true,
+              "featured_image": null
+            },
+            {
+              "id": 40107825692719,
+              "title": "20 Bags",
+              "price": "779.00",
+              "available": true,
+              "featured_image": null
+            },
+            {
+              "id": 40107825725487,
+              "title": "30 Bags",
+              "price": "1169.00",
+              "available": true,
+              "featured_image": null
+            }
+          ]
+        },
+        {
+          "id": 9623327572267,
+          "title": "Hazelnut Instant Coffee",
+          "handle": "hazelnut-instant-coffee",
+          "body_html": "<p><meta charset=\"utf-8\"><meta charset=\"utf-8\"><span></span><span></span><span>Hazelnut is a universally loved flavour of coffee. This chocolatey-nutty flavour ",
+          "images": [
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/files/Revised_Hazelnut.jpg?v=1781864341",
+              "variant_ids": []
+            },
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/files/2._Freeze_Dried_HZ.jpg?v=1758953839",
+              "variant_ids": []
+            }
+          ],
+          "variants": [
+            {
+              "id": 49420507906347,
+              "title": "Default Title",
+              "price": "629.00",
+              "available": true,
+              "featured_image": null
+            }
+          ]
+        },
+        {
+          "id": 6772817461295,
+          "title": "Cold Brew Packs / Assorted",
+          "handle": "cold-brew-coffee-packs-assorted",
+          "body_html": "<p>Assorted Cold Brew Coffee Pack is filled with the authentic, delicious taste of real good coffee. It includes a collection of our most loved flavours in one ",
+          "images": [
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/products/Assorted_1.jpg?v=1662561801",
+              "variant_ids": []
+            },
+            {
+              "src": "https://cdn.shopify.com/s/files/1/1308/0907/products/geartwith-milk_a0207106-e596-40fd-a854-cecf553c328f.png?v=1662561801",
+              "variant_ids": []
+            }
+          ],
+          "variants": [
+            {
+              "id": 40107826249775,
+              "title": "5 Packs",
+              "price": "749.00",
+              "available": true,
+              "featured_image": null
+            },
+            {
+              "id": 40107826282543,
+              "title": "10 Packs",
+              "price": "1279.00",
+              "available": true,
+              "featured_image": null
+            },
+            {
+              "id": 40107826315311,
+              "title": "15 Packs",
+              "price": "1919.00",
+              "available": true,
+              "featured_image": null
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T04:21:26.687Z"
+}

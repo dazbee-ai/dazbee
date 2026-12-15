@@ -3,7 +3,8 @@
 // profile written from the site, those reads and the accounts. Once its calls end, the site's branding fills the kit's
 // empty logo, colours and fonts, and the profile's voice the kit's empty voice, in one save, and the accounts found are
 // written beside the kit. The scan stands on its site and its profile: without either it fails, and what the site gave
-// is still filled in. A stage of ads that fails is left out. Every call is free to the workspace.
+// is still filled in. A stage of ads that fails is left out. Beside the ads, its shop is read into the Products feed;
+// a shop that can't be read is left out too. Every call is free to the workspace.
 import { and, eq } from 'drizzle-orm'
 
 import { brandKits } from '@dazbee/db'
@@ -26,6 +27,7 @@ import { adReadCall, READS_A_CALL } from '../functions/ad-read.ts'
 import { profileCall } from '../functions/brand-profile.ts'
 import { keptLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
 import { instagramPostsOf, postsCall } from '../functions/posts.ts'
+import { shopCall, shopItemsOf } from '../functions/shop.ts'
 import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts'
 import type { ScrapedAd } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
@@ -39,7 +41,8 @@ import {
   storedPastAds,
   writeReads,
 } from './past-ads.ts'
-import type { AiFeatureDef, FeatureCall } from './types.ts'
+import { writeProductsFeed } from './products-feed.ts'
+import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
 
 /**
  * What a scan loads before its first call, and adds to as it goes: the person's corrections of the brand's accounts,
@@ -93,6 +96,15 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       scrape(BRAND_SCAN_CALL.linkedinAds, 'linkedin-ads', (_input, accounts) =>
         accounts.linkedin ? linkedinAdsCall(accounts.linkedin) : null,
       ),
+      {
+        index: BRAND_SCAN_CALL.shop,
+        fn: 'shop',
+        build({ input, answers }) {
+          const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
+          return site ? shopCall(site.url ?? input.website, site.links) : null
+        },
+        held: () => HELD_SCRAPE,
+      },
     ],
     [
       scrape(BRAND_SCAN_CALL.pageAds, 'ad-library', (_input, accounts) =>
@@ -153,6 +165,10 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
   },
   name: (_on, input) => input.name,
   async kept(on, input, index, output, { loaded, answers }) {
+    if (index === BRAND_SCAN_CALL.shop) {
+      await writeShop(on, input, output)
+      return
+    }
     const source = LIST_CALLS[index]
     if (source) {
       const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
@@ -197,6 +213,16 @@ function scrape(
       return site ? call(input, accountsOf(input, site, loaded, answers)) : null
     },
     held: () => HELD_SCRAPE,
+  }
+}
+
+/** Writes the shop's items into the brand's Products feed; a write that fails is logged and left out. */
+async function writeShop(on: FeatureRun, input: BrandScanInput, output: CallOutput): Promise<void> {
+  try {
+    await writeProductsFeed(on, { id: input.brandId, name: input.name }, shopItemsOf(output))
+  } catch (error) {
+    // The shop read stays made: the feed's write is left out, and the scan goes on.
+    console.error(JSON.stringify({ msg: 'brand scan products feed left out', brand: input.brandId, error: String(error) }))
   }
 }
 

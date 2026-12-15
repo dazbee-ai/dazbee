@@ -17,6 +17,7 @@ import { refineEdit } from './refine-edit.ts'
 import { refinePlan } from './refine-plan.ts'
 import { resize } from './resize.ts'
 import { roundPlan } from './round-plan.ts'
+import { shop } from './shop.ts'
 import { siteScrape } from './site-scrape.ts'
 import type { AiFunctionDef, Preset } from './types.ts'
 
@@ -37,6 +38,7 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   posts,
   'linkedin-ads': linkedinAds,
   'ad-read': adRead,
+  shop,
 } satisfies Record<AiFunction, AiFunctionDef>
 
 /** Whether `name` is one of the AI functions, not a test's own. */

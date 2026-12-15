@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
+  boolean,
   check,
   foreignKey,
   index,
@@ -182,8 +183,10 @@ export const brandKits = pgTable(
     unmatchedFonts: text('unmatched_fonts').array().notNull().default([]),
     // The brand's accounts its latest scan found from its website, and the person's corrections; null before both.
     accounts: jsonb().$type<BrandAccounts>(),
+    // Whether the person deleted the Products feed a scan made, so that no scan makes it again.
+    productsFeedDeleted: boolean('products_feed_deleted').notNull().default(false),
     // When the kit was last saved; a row a scan made before any save holds the epoch. Writing the profile, the
-    // unmatched fonts or the accounts never changes it.
+    // unmatched fonts, the accounts or the Products feed's deletion never changes it.
     updatedAt: updatedAt(),
   },
   (t) => [

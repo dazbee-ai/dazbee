@@ -44,10 +44,15 @@ export const CreateFeed = z.object({
 })
 export type CreateFeed = z.infer<typeof CreateFeed>
 
+/**
+ * A save of a feed. `basedOn` is the `updatedAt` of the feed the rows were edited from: a row added since, such as one
+ * a brand scan added, is kept after the rows sent rather than taken as removed.
+ */
 export const UpdateFeed = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   variables: FeedVariable.array().max(MAX_FEED_VARIABLES).optional(),
   rows: FeedRow.array().max(MAX_FEED_ROWS).optional(),
+  basedOn: z.iso.datetime().optional(),
 })
 export type UpdateFeed = z.infer<typeof UpdateFeed>
 

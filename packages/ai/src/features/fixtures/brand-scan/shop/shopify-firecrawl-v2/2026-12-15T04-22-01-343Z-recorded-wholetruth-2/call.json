@@ -1,0 +1,145 @@
+{
+  "function": "shop",
+  "preset": "shopify-firecrawl-v2",
+  "callIndex": 2,
+  "job": "recorded-wholetruth",
+  "seller": "firecrawl",
+  "model": "firecrawl-scrape-v2",
+  "request": {
+    "input": {
+      "kind": "scrape",
+      "target": "https://thewholetruthfoods.com/",
+      "pages": ["https://thewholetruthfoods.com/categories/all", "https://thewholetruthfoods.com/categories/next-gen"]
+    },
+    "options": {
+      "shopify": true,
+      "formats": [
+        {
+          "type": "json",
+          "prompt": "List what this shop page sells: one item for each size, flavour, colour or pack you can buy, each with its own price. Give the price as a number and the currency as its ISO 4217 code. Give the photo of that variant when the page shows one, otherwise the product photo, and the link to the product page. Mark items that are sold out. Leave out anything that is not for sale.",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "products": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "product": {
+                      "type": "string"
+                    },
+                    "option": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": "number"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "photo": {
+                      "type": "string"
+                    },
+                    "link": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "sold_out": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["product"]
+                }
+              }
+            },
+            "required": ["products"]
+          }
+        }
+      ],
+      "onlyMainContent": true
+    }
+  },
+  "ms": 24739,
+  "usage": {
+    "seller-credit": 5
+  },
+  "output": {
+    "kind": "text",
+    "text": "",
+    "json": {
+      "source": "pages",
+      "pages": [
+        {
+          "url": "https://thewholetruthfoods.com/categories/all",
+          "json": {
+            "products": [
+              {
+                "product": "Food Drink Jr | Milk-mix for 2-6 yr olds Pack of 350 G",
+                "option": "",
+                "price": 679,
+                "currency": "INR",
+                "photo": "https://media.thewholetruthfoods.com/public/backend-assets/01M48BW262418CJCZHM4S81ERA.jpeg?w=640&q=60&f=webp",
+                "link": "https://thewholetruthfoods.com/products/food-drink-jr?sku_id=variant_01M488MXPBC9XDZPTH5Q8943WF&category=all",
+                "description": "Milk-mix for kids",
+                "sold_out": false
+              },
+              {
+                "product": "Food Drink Pre-Teen | Milk-mix for 7-12 yr olds Pack of 350 G",
+                "option": "",
+                "price": 849,
+                "currency": "INR",
+                "photo": "https://media.thewholetruthfoods.com/public/backend-assets/01M5EY9CR7X8YBJTPFNSEQK3NW.jpeg?w=640&q=60&f=webp",
+                "link": "https://thewholetruthfoods.com/products/food-drink-pre-teen?sku_id=variant_01M5EV80E5E1TEFFSRPTQV4XM0&category=all",
+                "description": "Milk-mix for pre-teens",
+                "sold_out": false
+              },
+              {
+                "product": "Food Drink Jr | Milk-mix for 2-6 yr olds | 7 Sachets",
+                "option": "",
+                "price": 299,
+                "currency": "INR",
+                "photo": "https://media.thewholetruthfoods.com/public/backend-assets/01KTTPCAKF3Z39ZY0NCR6VJNPB.jpeg?w=640&q=60&f=webp",
+                "link": "https://thewholetruthfoods.com/products/food-drink-sachets?sku_id=variant_01KHN5GGB4GJXT1BCCWCA1KTJ4&category=all",
+                "description": "7 sachets of milk-mix for kids",
+                "sold_out": false
+              },
+              {
+                "product": "Personalised Box - Pack of 15 Snackbars",
+                "option": "",
+                "price": 1084,
+                "currency": "INR",
+                "photo": "https://media.thewholetruthfoods.com/public/backend-assets/01KWH79NVV5XZN6BWM2HPE3DTH.jpeg?w=640&q=60&f=webp",
+                "link": "https://thewholetruthfoods.com/products/personalised-box-pack-of-15-snackbars?sku_id=variant_01KTKB30NRKPVQCNWX0FWBEDQX&category=all",
+                "description": "Customisable box of snackbars",
+                "sold_out": false
+              },
+              {
+                "product": "Personalised Box - Pack of 15 Protein Blocks",
+                "option": "",
+                "price": 1020,
+                "currency": "INR",
+                "photo": "https://media.thewholetruthfoods.com/public/backend-assets/01KTZSYTM5F6E3BXVJBFC2EAGA.jpeg?w=640&q=60&f=webp",
+                "link": "https://thewholetruthfoods.com/products/personalised-box-pack-of-15-protein-blocks?sku_id=variant_01KTXZY5SS6B5KDVX2DNKKG4JA&category=all",
+                "description": "Customisable box of protein blocks",
+                "sold_out": false
+              },
+              {
+                "product": "Hazelnut Cocoa for 5+ yr old | Pack of 15",
+                "option": "",
+                "price": 975,
+                "currency": "INR",
+                "photo": "https://media.thewholetruthfoods.com/public/backend-assets/01KTZWE1G7MSJRWZV0BYYPQJYR.jpeg?w=640&q=60&f=webp",
+                "link": "https://thewholetruthfoods.com/products/hazelnut-cocoa-for-5-yr-old?sku_id=variant_01KTXXZXFJBVW900GSERJZTX29&category=all",
+                "description": "Cocoa for kids",
+                "sold_out": false
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T04:22:01.343Z"
+}

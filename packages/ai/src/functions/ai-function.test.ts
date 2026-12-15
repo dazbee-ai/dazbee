@@ -127,6 +127,48 @@ const PRESETS: Record<
     ceiling: 8000,
     prompt: 'ea4d32881a63376e8f74797c51d2485119d061b5075d13327e3661da92bb02ca',
   },
+  'shop/shopify-firecrawl-v2': {
+    model: 'firecrawl-scrape-v2',
+    settings: {
+      shopify: true,
+      formats: [
+        {
+          type: 'json',
+          prompt:
+            'List what this shop page sells: one item for each size, flavour, colour or pack you can buy, each with ' +
+            'its own price. Give the price as a number and the currency as its ISO 4217 code. Give the photo of that ' +
+            'variant when the page shows one, otherwise the product photo, and the link to the product page. Mark ' +
+            'items that are sold out. Leave out anything that is not for sale.',
+          schema: {
+            type: 'object',
+            properties: {
+              products: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  properties: {
+                    product: { type: 'string' },
+                    option: { type: 'string' },
+                    price: { type: 'number' },
+                    currency: { type: 'string' },
+                    photo: { type: 'string' },
+                    link: { type: 'string' },
+                    description: { type: 'string' },
+                    sold_out: { type: 'boolean' },
+                  },
+                  required: ['product'],
+                },
+              },
+            },
+            required: ['products'],
+          },
+        },
+      ],
+      onlyMainContent: true,
+    },
+    ceiling: null,
+    prompt: null,
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */

@@ -162,22 +162,41 @@ export const BRAND_SCAN_CALL = {
   linkedinReads: 8,
   postReads: 10,
   shop: 13,
+  postPicks: 14,
+  morePostReads: 20,
 } as const
+
+/** The places of the post pick calls, up to 48 posts a call: the first 288 posts a scan picks among. */
+export const POST_PICK_CALL_INDEXES: readonly number[] = Array.from(
+  { length: 6 },
+  (_, i) => BRAND_SCAN_CALL.postPicks + i,
+)
 
 /**
  * The places of the ad read calls of each place past ads come from, five pictures a call: up to two calls for the
- * Meta ads, two for the LinkedIn ads and three for the Instagram posts.
+ * Meta ads, two for the LinkedIn ads and twelve for the Instagram posts.
  */
 export const AD_READ_CALL_INDEXES: Readonly<Record<'meta' | 'linkedin' | 'instagram', readonly number[]>> = {
   meta: [BRAND_SCAN_CALL.metaReads, BRAND_SCAN_CALL.metaReads + 1],
   linkedin: [BRAND_SCAN_CALL.linkedinReads, BRAND_SCAN_CALL.linkedinReads + 1],
-  instagram: [BRAND_SCAN_CALL.postReads, BRAND_SCAN_CALL.postReads + 1, BRAND_SCAN_CALL.postReads + 2],
+  instagram: [
+    BRAND_SCAN_CALL.postReads,
+    BRAND_SCAN_CALL.postReads + 1,
+    BRAND_SCAN_CALL.postReads + 2,
+    ...Array.from({ length: 9 }, (_, i) => BRAND_SCAN_CALL.morePostReads + i),
+  ],
 }
 
 /** The calls each stage of a brand scan may make, by their place in the job. */
 export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly number[]>> = {
   site: [BRAND_SCAN_CALL.site],
-  ads: [BRAND_SCAN_CALL.pageSearch, BRAND_SCAN_CALL.linkedinAds, BRAND_SCAN_CALL.pageAds, BRAND_SCAN_CALL.posts],
+  ads: [
+    BRAND_SCAN_CALL.pageSearch,
+    BRAND_SCAN_CALL.linkedinAds,
+    BRAND_SCAN_CALL.pageAds,
+    BRAND_SCAN_CALL.posts,
+    ...POST_PICK_CALL_INDEXES,
+  ],
   reads: [...AD_READ_CALL_INDEXES.meta, ...AD_READ_CALL_INDEXES.linkedin, ...AD_READ_CALL_INDEXES.instagram],
   profile: [BRAND_SCAN_CALL.profile],
 }

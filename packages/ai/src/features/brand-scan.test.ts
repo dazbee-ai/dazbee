@@ -76,6 +76,7 @@ describe('the brand scan', () => {
         'ad-read',
         'ad-read',
         'shop',
+        'post-pick',
       ].map((fn) => [fn, 'done', 0n]),
     )
     // A Shopify shop's product list is read for nothing.

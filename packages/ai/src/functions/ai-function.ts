@@ -12,6 +12,7 @@ import { ideas } from './ideas.ts'
 import { layerPlan } from './layer-plan.ts'
 import { layerSplit } from './layer-split.ts'
 import { linkedinAds } from './linkedin-ads.ts'
+import { postPick } from './post-pick.ts'
 import { posts } from './posts.ts'
 import { reading } from './reading.ts'
 import { referenceRead } from './reference-read.ts'
@@ -41,6 +42,7 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'linkedin-ads': linkedinAds,
   'ad-read': adRead,
   shop,
+  'post-pick': postPick,
   'chat-router': chatRouter,
   ideas,
 } satisfies Record<AiFunction, AiFunctionDef>

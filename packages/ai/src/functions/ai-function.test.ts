@@ -100,9 +100,19 @@ const PRESETS: Record<
   },
   'posts/scrapecreators': {
     model: 'scrapecreators-api',
-    settings: { path: '/v2/instagram/user/posts', param: 'handle' },
+    settings: {
+      path: '/v2/instagram/user/posts',
+      param: 'handle',
+      pages: { most: 40, items: 'items', cursor: 'next_max_id', more: 'more_available', time: 'taken_at' },
+    },
     ceiling: null,
     prompt: null,
+  },
+  'post-pick/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 6000,
+    prompt: '0923915016c4ccbb02b427ea24d8a396b3dca5b87eba5b967927f3c0bc74b892',
   },
   'linkedin-ads/scrapecreators': {
     model: 'scrapecreators-api',

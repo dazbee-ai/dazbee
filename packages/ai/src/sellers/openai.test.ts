@@ -134,6 +134,20 @@ describe('openaiSeller', () => {
     })
   })
 
+  it('sends each picture after the prompt, just after its label when the call labels them', async () => {
+    const { seller, seen } = answering(200, fixture('openai-responses-text.json'))
+    const pictures = ['workspaces/w/originals/a', 'workspaces/w/originals/b']
+    await seller.call(requestOf({ ...TEXT, pictures, labels: ['Post 1', 'Post 2'] }))
+    const content = JSON.parse(String(seen[0]?.body)).input[1].content as { type: string; text?: string }[]
+    expect(content.map((part) => part.text ?? part.type)).toEqual([
+      TEXT.prompt,
+      'Post 1',
+      'input_image',
+      'Post 2',
+      'input_image',
+    ])
+  })
+
   it('sends a call with no instructions as its message alone, with nothing for the cache to keep', async () => {
     const { seller, seen } = answering(200, fixture('openai-responses-text.json'))
     await seller.call(requestOf({ ...TEXT, instructions: '' } as CallInput))

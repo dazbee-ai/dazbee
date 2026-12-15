@@ -89,6 +89,14 @@ describe('zenmuxSeller', () => {
     expectDeclared('zenmux', 'text', 'openai/gpt-6-luna', answer.usage)
   })
 
+  it('sends each picture of a text call after the prompt, just after its label when the call labels them', async () => {
+    const { fetch, sent } = fakeFetch([['/chat/completions', { body: CHAT }]])
+    const labelled: CallInput = { ...TEXT, pictures: ['workspaces/w/originals/a'], labels: ['Post 1'] }
+    await zenmuxSeller('test-key', { fetch }).call(requestOf(labelled, 'openai/gpt-6-luna'))
+    const content = JSON.parse(String(sent[0]?.body)).messages[1].content as { type: string; text?: string }[]
+    expect(content.map((part) => part.text ?? part.type)).toEqual(['A coffee ad.', 'Post 1', 'image_url'])
+  })
+
   it('sends a text call’s reasoning effort as ZenMux takes it, and never a speed tier', async () => {
     const { fetch, sent } = fakeFetch([['/chat/completions', { body: CHAT }]])
     await zenmuxSeller('test-key', { fetch }).call({

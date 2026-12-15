@@ -3,10 +3,21 @@
 // nor read again, one stored without its read is read again from the picture stored, and one the person removed, or
 // whose picture they deleted from the library, is never added back. Each unread past ad is given to one read call of
 // the scan's job, kept on its row, so a retried scan reads it in the same call; each ad read is written on its past ad.
-import { and, eq, inArray, isNull, ne, notExists, sql } from 'drizzle-orm'
+// Pictures a scan's calls only look at, such as the posts the post pick sorts, are stored as the job's temporary
+// files, apart from the library. A place's past ads a scan no longer keeps are dropped, their pictures with them when nothing else
+// shows them; those the person removed stay, so they are never added back.
+import { and, eq, inArray, isNotNull, isNull, ne, notExists, notInArray, sql } from 'drizzle-orm'
 
 import { assets, newId, pastAds } from '@dazbee/db'
-import { type AdRead, AdReadAnswer, adReadOf, type CallOutput, MAX_UPLOAD_BYTES, PAST_AD_TAG } from '@dazbee/schema'
+import {
+  type AdRead,
+  AdReadAnswer,
+  adReadOf,
+  type CallOutput,
+  MAX_UPLOAD_BYTES,
+  PAST_AD_TAG,
+  type PastAdSource,
+} from '@dazbee/schema'
 
 import type { ScrapedAd } from '../functions/types.ts'
 import { outsidePictureType } from '../outside/outside-picture.ts'
@@ -15,11 +26,16 @@ import { pictureAssets, PictureRefused } from './assets.ts'
 import type { FeatureRun } from './types.ts'
 
 /**
- * A past ad as the brand had it before the scan: its id, its picture's asset and stored original, its read, the job
- * and read call it was given to, and whether the person removed it or deleted its picture.
+ * A past ad as the brand had it before the scan: its id, where it came from and its id there, its link and when it
+ * started, its picture's asset and stored original, its read, the job and read call it was given to, and whether the
+ * person removed it or deleted its picture.
  */
 export interface StoredPastAd {
   id: string
+  source: PastAdSource
+  sourceId: string
+  link: string | null
+  startedAt: Date | null
   assetId: string
   pictureKey: string | null
   read: AdRead | null
@@ -42,8 +58,17 @@ export interface KeptPastAd extends ScrapedAd {
 /** How long fetching one ad's picture may take. */
 const PICTURE_TIMEOUT_MS = 20_000
 
-/** How many pictures a scan fetches at once. */
+/** How many past ads' pictures a scan fetches at once. */
 const FETCHES_AT_ONCE = 4
+
+/** How many pictures for its calls to look at a scan fetches at once. */
+const PICTURES_AT_ONCE = 8
+
+/** A blank grey picture, one pixel, in place of a picture that can't be fetched. */
+const BLANK_PNG = Uint8Array.from(
+  atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGM4AQAAygDJmcpdfgAAAABJRU5ErkJggg=='),
+  (char) => char.charCodeAt(0),
+)
 
 /** The key a past ad is known by in a brand: where it came from and its id there. */
 export function pastAdKey(ad: Pick<ScrapedAd, 'source' | 'sourceId'>): string {
@@ -59,6 +84,8 @@ export async function storedPastAds(on: FeatureRun, brand: string): Promise<Map<
       pictureKey: pastAds.pictureKey,
       source: pastAds.source,
       sourceId: pastAds.sourceId,
+      link: pastAds.link,
+      startedAt: pastAds.startedAt,
       read: pastAds.read,
       readJob: pastAds.readJob,
       readCall: pastAds.readCall,
@@ -69,8 +96,8 @@ export async function storedPastAds(on: FeatureRun, brand: string): Promise<Map<
     .innerJoin(assets, eq(assets.id, pastAds.assetId))
     .where(and(eq(pastAds.brandId, brand), eq(pastAds.workspaceId, on.workspace)))
   return new Map(
-    rows.map(({ source, sourceId, removedAt, deletedAt, ...row }) => [
-      pastAdKey({ source, sourceId }),
+    rows.map(({ removedAt, deletedAt, ...row }) => [
+      pastAdKey(row),
       { ...row, removed: removedAt !== null || deletedAt !== null },
     ]),
   )
@@ -160,6 +187,85 @@ export async function writeReads(on: FeatureRun, ads: readonly KeptPastAd[], out
       .where(and(eq(pastAds.id, ad.pastAdId), eq(pastAds.workspaceId, on.workspace)))
     ad.read = read
   }
+}
+
+/**
+ * Drops the brand's past ads from `source` the scan no longer keeps, those in `kept` (by their ids) staying, and those
+ * the person removed or whose picture they deleted too, so none is ever added back; each picture of one dropped goes
+ * when only past ads showed it and none still does.
+ */
+export async function dropPastAds(
+  on: FeatureRun,
+  brand: string,
+  source: PastAdSource,
+  kept: ReadonlySet<string>,
+): Promise<void> {
+  await on.db.transaction(async (tx) => {
+    const dropped = await tx
+      .delete(pastAds)
+      .where(
+        and(
+          eq(pastAds.brandId, brand),
+          eq(pastAds.workspaceId, on.workspace),
+          eq(pastAds.source, source),
+          isNull(pastAds.removedAt),
+          notExists(
+            tx
+              .select({ id: assets.id })
+              .from(assets)
+              .where(and(eq(assets.id, pastAds.assetId), isNotNull(assets.deletedAt))),
+          ),
+          ...(kept.size > 0 ? [notInArray(pastAds.id, [...kept])] : []),
+        ),
+      )
+      .returning({ assetId: pastAds.assetId })
+    if (dropped.length === 0) return
+    const shown = tx.select({ id: pastAds.id }).from(pastAds).where(eq(pastAds.assetId, assets.id))
+    await tx
+      .update(assets)
+      .set({ deletedAt: new Date() })
+      .where(
+        and(
+          inArray(
+            assets.id,
+            dropped.map(({ assetId }) => assetId),
+          ),
+          eq(assets.workspaceId, on.workspace),
+          isNull(assets.deletedAt),
+          sql`${assets.tags} = array[${PAST_AD_TAG}]::text[]`,
+          notExists(shown),
+        ),
+      )
+  })
+}
+
+/** Deletes the job's temporary files; when they can't be deleted, that is logged and they are left. */
+export async function removeTemporary(on: FeatureRun): Promise<void> {
+  try {
+    await on.files.removeTemporary(on.job)
+  } catch (error) {
+    console.error(JSON.stringify({ msg: 'temporary files left', job: on.job, error: String(error) }))
+  }
+}
+
+/**
+ * Stores each picture of `urls`, fetched with the safe fetch, as a temporary file of the job's that calls look at:
+ * their keys, in their order, a blank picture in place of one that can't be fetched or isn't a picture the library
+ * takes, so a retried attempt numbers the same pictures alike.
+ */
+export async function temporaryPictures(on: FeatureRun, urls: readonly string[]): Promise<string[]> {
+  return inTurns(urls, PICTURES_AT_ONCE, async (url) => {
+    try {
+      const file = await safeFetch(url, { maxBytes: MAX_UPLOAD_BYTES, timeoutMs: PICTURE_TIMEOUT_MS }, on.outside)
+      const type = outsidePictureType(file, (message) => new PictureRefused(message))
+      return await on.files.saveTemporary(on.job, file.bytes, type)
+    } catch (error) {
+      const expected = error instanceof FetchRefused || error instanceof PictureRefused
+      const log = expected ? console.warn : console.error
+      log(JSON.stringify({ msg: 'picture left blank', job: on.job, error: String(error) }))
+      return on.files.saveTemporary(on.job, BLANK_PNG, 'image/png')
+    }
+  })
 }
 
 /**

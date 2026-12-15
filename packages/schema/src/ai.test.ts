@@ -74,6 +74,16 @@ describe('CallsInput', () => {
     expect(parse(picture)).toBe(true)
   })
 
+  it('takes a text call of up to 48 pictures, labelled each or none', () => {
+    const text = { kind: 'text', instructions: 'Read.', prompt: 'Posts.' }
+    const parse = (input: object) =>
+      CallsInput.safeParse({ calls: [{ function: 'post-pick', preset: 'luna', input }] }).success
+    const pictures = (n: number) => Array.from({ length: n }, (_, i) => `k${i}`)
+    expect(parse({ ...text, pictures: pictures(48), labels: pictures(48) })).toBe(true)
+    expect(parse({ ...text, pictures: pictures(49) })).toBe(false)
+    expect(parse({ ...text, pictures: pictures(2), labels: ['Post 1'] })).toBe(false)
+  })
+
   it('refuses a call that names no AI function or no preset', () => {
     const input = { kind: 'text', instructions: 'Read.', prompt: 'An ad.' }
     expect(CallsInput.safeParse({ calls: [{ function: 'reading', preset: 'luna', input }] }).success).toBe(true)

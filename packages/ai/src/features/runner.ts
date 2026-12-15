@@ -142,6 +142,13 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
         return failed(why ?? undefined)
       }
     }
+    signal.throwIfAborted()
+    await feature.staged?.(
+      on,
+      input,
+      stage.map((call) => call.index),
+      { loaded, answers },
+    )
   }
   signal.throwIfAborted()
   await finish()

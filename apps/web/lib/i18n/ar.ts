@@ -2722,6 +2722,7 @@ export const ar: Messages = {
       'linkedin-ads': 'إعلانات LinkedIn',
       'ad-read': 'قراءة الإعلان',
       shop: 'المتجر',
+      'post-pick': 'اختيار المنشورات',
     },
     units: {
       'input-token': 'رموز الإدخال',

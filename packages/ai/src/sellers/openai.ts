@@ -133,7 +133,8 @@ export function effortOf(options: Record<string, unknown>): OpenAI.ReasoningEffo
  * A text call through the Responses API, with a JSON schema when the call gives one and the reasoning effort its
  * preset's settings ask for, and, with `tiers`, the speed tier they ask for: its text (and JSON), its usage by
  * kind of token at the tier the answer says it ran on, the request id from `requestIdHeader`, and the seller's
- * own cost where its usage holds one (OpenRouter's `usage.cost`).
+ * own cost where its usage holds one (OpenRouter's `usage.cost`). Each picture is sent after the prompt, just after
+ * its label when the call labels them.
  *
  * With `cache`, the call's instructions are the one part the seller's prompt cache keeps: they go first, as a
  * developer message that ends in the call's only cache breakpoint, so every call with the same instructions reads
@@ -154,13 +155,16 @@ export async function responsesText(
   const effort = effortOf(request.options)
   const asked = tierOf(request.options)
   const pictures = await Promise.all(
-    input.pictures.map(async (key) => ({
-      type: 'input_image' as const,
-      detail: 'auto' as const,
-      image_url: await dataUrl(request, key),
-    })),
+    input.pictures.map(async (key, i) => {
+      const label = input.labels?.[i]
+      const picture = { type: 'input_image' as const, detail: 'auto' as const, image_url: await dataUrl(request, key) }
+      return label === undefined ? [picture] : [{ type: 'input_text' as const, text: label }, picture]
+    }),
   )
-  const user = { role: 'user' as const, content: [{ type: 'input_text' as const, text: input.prompt }, ...pictures] }
+  const user = {
+    role: 'user' as const,
+    content: [{ type: 'input_text' as const, text: input.prompt }, ...pictures.flat()],
+  }
   const { data, response } = await client.responses
     .create(
       {

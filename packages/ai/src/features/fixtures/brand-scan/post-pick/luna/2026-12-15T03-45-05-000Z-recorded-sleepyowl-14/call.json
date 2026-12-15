@@ -1,0 +1,46 @@
+{
+  "function": "post-pick",
+  "preset": "luna",
+  "callIndex": 14,
+  "job": "recorded-sleepyowl",
+  "seller": "openai",
+  "model": "gpt-6-luna",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "made by hand",
+      "prompt": "3 posts",
+      "pictures": []
+    }
+  },
+  "ms": 0,
+  "usage": {
+    "input-token": 1500,
+    "output-token": 60
+  },
+  "requestId": null,
+  "output": {
+    "kind": "text",
+    "text": "{\"posts\":[{\"number\":1,\"sells\":true,\"shows\":\"product\"},{\"number\":2,\"sells\":true,\"shows\":\"text\"},{\"number\":3,\"sells\":false,\"shows\":\"people\"}]}",
+    "json": {
+      "posts": [
+        {
+          "number": 1,
+          "sells": true,
+          "shows": "product"
+        },
+        {
+          "number": 2,
+          "sells": true,
+          "shows": "text"
+        },
+        {
+          "number": 3,
+          "sells": false,
+          "shows": "people"
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T00:00:00.000Z"
+}

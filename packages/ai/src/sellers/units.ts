@@ -45,6 +45,8 @@ const DECLARED: Declared[] = [
   { seller: 'zenmux', kind: 'picture', units: GPT_IMAGE },
   { seller: 'pixazo', kind: 'picture', units: PER_PICTURE },
   { seller: 'modal', kind: 'layer-split', units: ['gpu-second', 'cpu-core-second', 'memory-gib-second'] },
+  { seller: 'firecrawl', kind: 'scrape', units: ['seller-credit'] },
+  { seller: 'scrapecreators', kind: 'scrape', units: ['seller-credit'] },
 ]
 
 /**

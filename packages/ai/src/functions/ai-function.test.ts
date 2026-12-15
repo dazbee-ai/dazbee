@@ -74,6 +74,21 @@ const PRESETS: Record<
     ceiling: 8000,
     prompt: '1b160606f459f65cd7fb27d45b5d21e7aa31dd6137d0681fa190cf63755ac504',
   },
+  'site-scrape/firecrawl-v2': {
+    model: 'firecrawl-scrape-v2',
+    settings: {
+      formats: ['markdown', 'links', 'branding', { type: 'screenshot', fullPage: false }],
+      onlyMainContent: false,
+    },
+    ceiling: null,
+    prompt: null,
+  },
+  'brand-profile/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 8000,
+    prompt: '62e3054f85ecccf236933186124305b5aea6b020684f72048c06f14c0a0536c3',
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */

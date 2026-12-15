@@ -99,6 +99,7 @@ export const TIMEOUTS: Record<CallKind, number> = {
   text: 60_000,
   picture: 150_000,
   'layer-split': 600_000,
+  scrape: 120_000,
 }
 
 /** How many times a call is tried on one seller before the next. */

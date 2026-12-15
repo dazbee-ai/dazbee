@@ -2,6 +2,7 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { type TestServer, testServer, textOf } from '../test-client.ts'
+import { TEST_NEXT_SCAN_AT, TEST_WAITING_SCAN } from '../test-scans-api.ts'
 
 let server: TestServer
 
@@ -21,59 +22,92 @@ function notesOf(result: CallToolResult): string[] {
 }
 
 describe('brand_from_website', () => {
-  it('fills the brand kit from the site, answering what it set and kept, and naming a font matched to another', async () => {
+  it('saves the link and starts a scan, answering how it goes and when to look again', async () => {
     const agent = await agentOf()
-    const result = await agent.call('brand_from_website', { brand: 'brand-winter', link: 'northwind.example' })
+    const result = await agent.call('brand_from_website', { brand: 'brand-summer', link: 'summer.example' })
     expect(result.isError).toBeFalsy()
     expect(JSON.parse(textOf(result))).toEqual({
-      site: 'https://northwind.example/',
-      filled: ['logo', 'primary', 'secondary', 'background', 'text', 'body'],
-      kept: ['heading'],
-      colors: { primary: '#4338CAFF', secondary: '#F59E0BFF', background: '#FFFFFFFF', text: '#111827FF' },
-      fonts: [
-        { role: 'heading', site: 'Meridian Display', family: 'Playfair Display', match: 'closest' },
-        { role: 'body', site: 'Inter', family: 'Inter', match: 'same' },
-      ],
-      logo: { id: 'asset-site-logo', name: 'Northwind Studio logo' },
-      otherLogo: 'https://northwind.example/apple-touch-icon.png',
-      shareImage: null,
+      state: 'waiting',
+      stages: { site: 'waiting', profile: 'waiting' },
+      failure: null,
+      startedAt: '2026-11-22T10:00:00.000Z',
+      endedAt: null,
+      nextScanAt: TEST_NEXT_SCAN_AT,
     })
     expect(notesOf(result)).toEqual([
-      'The site’s heading font, Meridian Display, isn’t one Dazbee has; the closest in its catalog is Playfair Display. Tell the person, as they may want to upload their own font.',
-      'The kit already sets heading, so it was kept; call again with replace: true only if the person asks to replace it.',
-      'Dazbee couldn’t read 1 of the site’s 2 style sheets, so some of its colours and fonts may be missing.',
+      'The scan reads the site, then writes the brand’s profile, filling the kit’s empty roles as it goes. Call brand_from_website again for this brand, without the link, in about a minute to see how it went.',
     ])
-    expect(server.api.fromWebsite()).toEqual([{ brandId: 'brand-winter', url: 'northwind.example' }])
+    expect(server.api.scans.started).toEqual([{ brandId: 'brand-summer', website: 'summer.example' }])
   })
 
-  it('sends replace when asked', async () => {
+  it('scans the website the brand has when no link is given and it was never scanned', async () => {
     const agent = await agentOf()
-    await agent.call('brand_from_website', { brand: 'brand-winter', link: 'https://northwind.example', replace: true })
-    expect(server.api.fromWebsite()).toEqual([
-      { brandId: 'brand-winter', url: 'https://northwind.example', replace: true },
+    expect((await agent.call('brand_from_website', { brand: 'brand-winter' })).isError).toBeFalsy()
+    expect(server.api.scans.started).toEqual([{ brandId: 'brand-winter' }])
+  })
+
+  it('answers the latest scan without a link, and the scan made today when given one again', async () => {
+    const agent = await agentOf()
+    await agent.call('brand_from_website', { brand: 'brand-winter' })
+    server.api.scans.latest.set('brand-winter', {
+      ...TEST_WAITING_SCAN,
+      state: 'done',
+      stages: [
+        { stage: 'site', state: 'done' },
+        { stage: 'profile', state: 'done' },
+      ],
+      endedAt: '2026-11-22T10:01:00.000Z',
+    })
+    const done =
+      'The scan is done: the brand kit’s empty roles were filled from the site, and the brand’s profile was written.'
+    const read = await agent.call('brand_from_website', { brand: 'brand-winter' })
+    expect(JSON.parse(textOf(read))).toMatchObject({ state: 'done', stages: { site: 'done', profile: 'done' } })
+    expect(notesOf(read)).toEqual([done])
+    const again = await agent.call('brand_from_website', { brand: 'brand-winter', link: 'winter.example' })
+    expect(again.isError).toBeFalsy()
+    expect(JSON.parse(textOf(again))).toMatchObject({ state: 'done' })
+    expect(notesOf(again)).toEqual(['This brand was scanned today; scan it again tomorrow.', done])
+    expect(server.api.scans.started).toHaveLength(1)
+  })
+
+  it('tells a site that could not be read, starts a failed scan again only with its link, and needs a website', async () => {
+    const agent = await agentOf()
+    await agent.call('brand_from_website', { brand: 'brand-winter' })
+    server.api.scans.latest.set('brand-winter', {
+      ...TEST_WAITING_SCAN,
+      state: 'failed',
+      stages: [
+        { stage: 'site', state: 'failed' },
+        { stage: 'profile', state: 'failed' },
+      ],
+      failure: 'site',
+    })
+    const failed = await agent.call('brand_from_website', { brand: 'brand-winter' })
+    expect(JSON.parse(textOf(failed))).toMatchObject({ state: 'failed', failure: 'site' })
+    expect(notesOf(failed)).toEqual([
+      'Dazbee couldn’t read the site; ask the person for their logo, brand colours and fonts instead.',
     ])
+    expect(server.api.scans.started).toHaveLength(1)
+    const again = await agent.call('brand_from_website', { brand: 'brand-winter', link: 'winter.example' })
+    expect(JSON.parse(textOf(again))).toMatchObject({ state: 'waiting' })
+    expect(server.api.scans.started).toHaveLength(2)
+    const none = await agent.call('brand_from_website', { brand: 'brand-summer' })
+    expect(none.isError).toBe(true)
+    expect(textOf(none)).toBe('Give the brand’s website, such as example.com.')
+    expect(server.api.scans.started).toHaveLength(2)
   })
 
-  it('tells a site that turns Dazbee away as the API’s sentence', async () => {
-    const agent = await agentOf()
-    const result = await agent.call('brand_from_website', { brand: 'brand-winter', link: 'https://walled.example' })
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toBe(
-      'walled.example turned Dazbee away (403): it lets only people in a browser read it, so Dazbee can’t; ask the person for their logo, brand colours and fonts instead.',
-    )
-  })
-
-  it('tells an access that only views that it can’t change the kit, changing nothing', async () => {
+  it('tells an access that only views that it can’t scan, starting nothing', async () => {
     const agent = await agentOf({ writes: false })
     const result = await agent.call('brand_from_website', { brand: 'brand-winter', link: 'northwind.example' })
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toMatch(/^This agent may only view designs, so it can’t change the brand kit/)
-    expect(server.api.fromWebsite()).toEqual([])
+    expect(textOf(result)).toMatch(/^This agent may only view designs, so it can’t scan the brand’s website/)
+    expect(server.api.scans.started).toEqual([])
   })
 
   it('refuses an unknown argument, naming the ones it takes', async () => {
     const agent = await agentOf()
     const result = await agent.call('brand_from_website', { brand: 'brand-winter', url: 'northwind.example' })
-    expect(textOf(result)).toBe('Unknown argument `url` (brand_from_website takes brand, link, replace).')
+    expect(textOf(result)).toBe('Unknown argument `url` (brand_from_website takes brand, link).')
   })
 })

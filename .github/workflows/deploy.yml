@@ -163,6 +163,8 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY || vars.OPENROUTER_API_KEY }}
           ZENMUX_API_KEY: ${{ secrets.ZENMUX_API_KEY || vars.ZENMUX_API_KEY }}
           PIXAZO_API_KEY: ${{ secrets.PIXAZO_API_KEY || vars.PIXAZO_API_KEY }}
+          FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY || vars.FIRECRAWL_API_KEY }}
+          SCRAPECREATORS_API_KEY: ${{ secrets.SCRAPECREATORS_API_KEY || vars.SCRAPECREATORS_API_KEY }}
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID || vars.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET || vars.MODAL_TOKEN_SECRET }}
           MODAL_ENVIRONMENT: ${{ secrets.MODAL_ENVIRONMENT || vars.MODAL_ENVIRONMENT }}

@@ -105,10 +105,12 @@ export const LAYER_PLAN: LayerPlanAnswer = {
 }
 
 /** A price for every unit the flow seller reports, US$1 a million each. */
-const PRICES = (['input-token', 'output-token', 'picture', 'gpu-second'] satisfies UsageUnit[]).map((unit) => ({
-  unit,
-  pricePerMillion: 1_000_000n,
-}))
+const PRICES = (['input-token', 'output-token', 'picture', 'gpu-second', 'seller-credit'] satisfies UsageUnit[]).map(
+  (unit) => ({
+    unit,
+    pricePerMillion: 1_000_000n,
+  }),
+)
 
 const boss = new PgBoss({ connectionString: DATABASE_URL, max: 2, supervise: false, schedule: false })
 await boss.start()
@@ -328,6 +330,7 @@ export async function assetRow(id: string) {
 function plainAnswer(input: CallInput, picture: { bytes: Uint8Array; type: string; width: number; height: number }) {
   if (input.kind === 'picture') return { kind: 'pictures' as const, pictures: [picture] }
   if (input.kind === 'layer-split') return { kind: 'layers' as const, layers: [picture, picture], gpuSeconds: 17.5 }
+  if (input.kind === 'scrape') return { kind: 'text' as const, text: '', json: { markdown: `# ${input.target}` } }
   const json = textAnswer(input.instructions)
   return { kind: 'text' as const, text: JSON.stringify(json), json }
 }
@@ -346,5 +349,6 @@ function textAnswer(instructions: string): unknown {
 function usageOf(input: CallInput): Partial<Record<UsageUnit, number>> {
   if (input.kind === 'picture') return { picture: 1 }
   if (input.kind === 'layer-split') return { 'gpu-second': 17.5 }
+  if (input.kind === 'scrape') return { 'seller-credit': 1 }
   return { 'input-token': 1000, 'output-token': 500 }
 }

@@ -24,7 +24,16 @@ describe('useSellersOf', () => {
   it('replays under every seller’s name, reading no seller key, and calls no seller', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'dazbee-recording-'))
     const { env, read } = watchedEnv({ AI_REPLAY_DIR: dir, OPENAI_API_KEY: 'a key', MUSE_API_KEY: 'a key' })
-    expect(useSellersOf(env)).toEqual(['openai', 'meta', 'openrouter', 'zenmux', 'pixazo', 'modal'])
+    expect(useSellersOf(env)).toEqual([
+      'openai',
+      'meta',
+      'openrouter',
+      'zenmux',
+      'pixazo',
+      'modal',
+      'firecrawl',
+      'scrapecreators',
+    ])
     expect([...read].filter((key) => !key.startsWith('AI_') && key !== 'NODE_ENV')).toEqual([])
 
     const call = sellerAdapter('openai')?.call({

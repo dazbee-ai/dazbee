@@ -13,6 +13,7 @@ import {
   PartShadow,
   PictureKey,
 } from './ai.ts'
+import { MAX_URL_LENGTH } from './api.ts'
 import type { Design, DesignInput, DesignMeta } from './design.ts'
 import { FRAME_GAP, NEW_FRAME_FILLS } from './frames.ts'
 import type { Layer } from './layers.ts'
@@ -34,8 +35,11 @@ export const PAST_AD_TAG = 'past-ad'
 /** The tag of a product's photo, which the brand scan brings in from the brand's shop. */
 export const PRODUCT_TAG = 'product'
 
+/** The tag of a brand's logo, which the brand scan brings in from the brand's website. */
+export const LOGO_TAG = 'logo'
+
 /** The tags of the pictures the AI makes, and of the ones it brings in from outside. */
-export type AiAssetTag = typeof AI_TAG | typeof AI_PART_TAG | typeof PAST_AD_TAG | typeof PRODUCT_TAG
+export type AiAssetTag = typeof AI_TAG | typeof AI_PART_TAG | typeof PAST_AD_TAG | typeof PRODUCT_TAG | typeof LOGO_TAG
 
 /** The most characters of a brief's title. */
 export const BRIEF_TITLE_LENGTH = 120
@@ -166,6 +170,13 @@ export const LayeringInput = FlowJob.extend({
 })
 export type LayeringInput = z.infer<typeof LayeringInput>
 
+/** A brand scan: the brand's name and the website it reads, an https or http link. */
+export const BrandScanInput = FlowJob.extend({
+  name: z.string().max(200),
+  website: z.url({ protocol: /^https?$/ }).max(MAX_URL_LENGTH),
+})
+export type BrandScanInput = z.infer<typeof BrandScanInput>
+
 /** Each AI feature's input contract. */
 export const AI_FEATURE_INPUTS = {
   round: RoundInput,
@@ -174,6 +185,7 @@ export const AI_FEATURE_INPUTS = {
   refine: RefineInput,
   resize: ResizeInput,
   layering: LayeringInput,
+  'brand-scan': BrandScanInput,
 } satisfies Record<AiFeature, z.ZodType>
 
 /** A job of each AI feature with its input. */

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 
 import { AI_FUNCTIONS, type AiFunction } from '@dazbee/schema'
 
+import { brandProfile } from './brand-profile.ts'
 import { draft } from './draft.ts'
 import { layerPlan } from './layer-plan.ts'
 import { layerSplit } from './layer-split.ts'
@@ -12,6 +13,7 @@ import { refineEdit } from './refine-edit.ts'
 import { refinePlan } from './refine-plan.ts'
 import { resize } from './resize.ts'
 import { roundPlan } from './round-plan.ts'
+import { siteScrape } from './site-scrape.ts'
 import type { AiFunctionDef, Preset } from './types.ts'
 
 /** Every AI function's declaration, by name; a test adds functions of its own. */
@@ -25,6 +27,8 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'layer-plan': layerPlan,
   'layer-split': layerSplit,
   reading,
+  'site-scrape': siteScrape,
+  'brand-profile': brandProfile,
 } satisfies Record<AiFunction, AiFunctionDef>
 
 /** Whether `name` is one of the AI functions, not a test's own. */

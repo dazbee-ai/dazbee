@@ -104,6 +104,22 @@ _Avoid_: Brand guide, theme, style
 One of the places every brand kit has: the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body, and the Logo, each a reserved token (`brand:primary`, `brand:heading`, `brand:logo`). A layer bound to a role follows whichever brand it is in, so a workspace template started in another brand takes that brand's colours, fonts and logo. The Logo role is the kit's logo when it is an image; an SVG logo is placed as layers, which don't follow. A role is set or not; its name is fixed.
 _Avoid_: Role (a layer's meaning in the ad), slot, theme colour
 
+**Brand profile**:
+What the AI knows about a brand in words, kept with its brand kit: the brand in one line, its audience and their pains, its positioning, product lines, offers seen, voice, look, the kinds of ad it runs, do's and don'ts, how loud its ads are, its recurring devices and the words for its finish. Written in English whatever the site's language; words it quotes keep theirs. Each field holds what the brand scan wrote and the person's edit, if any: a later scan rewrites only what it wrote, so the edit stays.
+_Avoid_: Brand brief, persona, brand DNA
+
+**Past ad**:
+One of the brand's own ads or posts the brand scan kept: an asset in its library, with its ad read.
+_Avoid_: Reference ad, example, inspiration
+
+**Ad read**:
+What one past ad does, in fields: its kind, layout, headline, hook, call to action, offer, look, mood and the like.
+_Avoid_: Ad analysis, breakdown
+
+**Products feed**:
+The brand feed the brand scan fills from the brand's shop, one row per thing it sells, each with its own price and photo.
+_Avoid_: Catalog (that is the font catalog), product list
+
 **Brand text style**:
 A named text look in a brand kit, such as Headline, Subhead or Body: a font, a weight and slant, a line height, a letter spacing and a case, with a curve, a bounce and an extrusion where it sets them, and no size or paint, so one style fits every ad size and each text keeps its own size. Its font is a kit font it follows, such as the Heading role, or a family of its own. A kit holds up to twelve, each with a token of its own (`headline`) that is never a brand role's. A text bound to one follows it: changing the style in the kit restyles every text that follows it, each keeping its own size. Editing one of the style's settings on the text by hand ends that; a size or a range's own style doesn't. Binding a style ends the text's own font binding, and binding a font ends its style's.
 _Avoid_: Typography preset, type style, paragraph style
@@ -778,16 +794,20 @@ The name a person picks a round by, **Fast** or **Precise**, never a model's nam
 _Avoid_: Model, quality, engine
 
 **Kind (of AI call)**:
-The shape of an AI call: text, picture (from 0 to 16 reference pictures) or layer split. Every AI function is of one kind, and a seller's adapter makes the calls of a kind.
+The shape of an AI call: text, picture (from 0 to 16 reference pictures), layer split or scrape (an outside page or account read by a scraping seller, answered as what it found). Every AI function is of one kind, and a seller's adapter makes the calls of a kind.
 _Avoid_: Block (that is the renderer's laid-out paragraph), type, modality
 
 **AI feature**:
-What a person asks the AI for in one go: a round, more like this, try again, a refine or other sizes on a board, or layering on a design. Each is a short list of AI functions run in stages, and an AI job is one run of one.
+What a person asks the AI for in one go: a round, more like this, try again, a refine or other sizes on a board, layering on a design, or a brand scan. Each is a short list of AI functions run in stages, and an AI job is one run of one.
 _Avoid_: Job kind, action, feature alone (that is what a plan unlocks)
 
 **AI function**:
-One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split and the reading are the AI functions.
+One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split, the reading, the site scrape and the brand profile are the AI functions.
 _Avoid_: Task, skill, endpoint, action
+
+**Brand scan**:
+The AI feature that reads a brand's website, ads and posts, and writes the brand profile, the brand kit's empty fields, the past ads and the Products feed. It never changes what the person set or edited. It is free to the workspace: nothing is held or charged, while each call's real cost goes to the call log. A brand is scanned at most once a day and a workspace three brands a day; a failed scan isn't counted.
+_Avoid_: Crawl, import, onboarding scan
 
 **Preset**:
 A model, its settings and the prompt tested with it, under one name, for one AI function, such as the round plan's `light-luna`. It lives in the code and is never edited once merged: new words, another model or another setting is a new preset. It starts with a first guess of what a call costs and how long it takes, replaced by what its own calls measure from its first one: the highest seen while it has fewer than 20 done calls, then what 19 of 20 of its latest 200 stayed under.
@@ -838,8 +858,12 @@ An AI call that got no clear answer, such as one that timed out, so we can't tel
 _Avoid_: Lost call, orphan
 
 **Seller**:
-A company we buy a model's calls from: OpenAI, Meta, OpenRouter, ZenMux, Pixazo, or Modal for our own GPU. A model can be bought from several sellers, tried in the order an admin sets, the next one standing in when one fails.
+A company we buy a model's calls from: OpenAI, Meta, OpenRouter, ZenMux, Pixazo, Modal for our own GPU, or the scrapers Firecrawl (websites) and ScrapeCreators (ad libraries and social accounts), which bill in seller credits. A model can be bought from several sellers, tried in the order an admin sets, the next one standing in when one fails.
 _Avoid_: Provider (too broad), vendor, supplier
+
+**Seller credit**:
+The unit a scraping seller bills a call in, bought from it in packs; the price list turns it into rupees. Never shown to a workspace's people.
+_Avoid_: Credit (the allowance is never counted in credits)
 
 **Price list**:
 What each seller charges for each model, in the currency it bills in, with any GST or fee it adds and the rate that turns its currency into rupees with the bank's forex fee. It gives an AI call's real cost.

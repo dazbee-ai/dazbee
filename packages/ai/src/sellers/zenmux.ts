@@ -64,7 +64,8 @@ export function nearestAspect(width: number, height: number): string {
 async function callOpenaiProtocol(client: OpenAI, request: SellerRequest): Promise<SellerAnswer> {
   const { input } = request
   if (input.kind === 'text') return chatText(client, request, input)
-  if (input.kind === 'layer-split') throw new SellerError('ZenMux makes no layer split', { status: 400 })
+  if (input.kind === 'layer-split' || input.kind === 'scrape')
+    throw new SellerError(`ZenMux makes no ${input.kind} call`, { status: 400 })
   const common = {
     model: request.model,
     prompt: input.prompt,

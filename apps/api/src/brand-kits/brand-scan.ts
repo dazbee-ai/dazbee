@@ -1,0 +1,219 @@
+// Brand scans as the kit page, brand creation and agents start them: the brand's website saved when one is given,
+// the day's limits checked (one scan a brand and three a workspace, on the India day, failed and cancelled scans not
+// counted), and the scan's AI job saved; and the brand's latest scan, stage by stage, as they read it. Scanning is off
+// without the scrapers' keys, and then no scan is saved.
+import { and, desc, eq, notInArray, sql } from 'drizzle-orm'
+import type { PgBoss } from 'pg-boss'
+
+import { saveJob, SITE_UNREADABLE } from '@dazbee/ai'
+import { aiCalls, aiJobs, brands, type Db, type Tx } from '@dazbee/db'
+import {
+  BRAND_SCAN_CALL,
+  BRAND_SCAN_STAGE_CALLS,
+  BRAND_SCAN_STAGES,
+  type BrandScanRefusal,
+  type BrandScanStageState,
+  type BrandScanStatus,
+  type CallState,
+} from '@dazbee/schema'
+
+import { logError } from '../log.ts'
+
+/** What starting a scan runs on: the database, the pg-boss jobs are sent to, its queue, and whether scanning is on. */
+export interface BrandScans {
+  db: Db
+  boss: PgBoss | null
+  queue: string
+  /** Whether Dazbee has both scrapers' keys. */
+  on: boolean
+}
+
+/** Who starts a scan, of which brand. */
+export interface ScanStarter {
+  workspace: string
+  brand: { id: string; name: string }
+  member: string
+}
+
+/** A started scan's status, or why it wasn't started and when the next may start. */
+export type ScanStart =
+  { ok: true; status: BrandScanStatus } | { ok: false; refusal: BrandScanRefusal; nextAt: string | null }
+
+/** How many scans a day a brand may have, and a workspace. */
+export const SCANS_A_DAY = { brand: 1, workspace: 3 } as const
+
+/** The job kind of a brand scan. */
+const KIND = 'brand-scan'
+
+/** The start of today in India, where the day's limits and the spending stop count from. */
+const INDIA_DAY = sql`date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata'`
+
+/** A refused save, which rolls its transaction back. */
+class Refused extends Error {
+  readonly refusal: BrandScanRefusal
+  readonly nextAt: string | null
+
+  constructor(refusal: BrandScanRefusal, nextAt: string | null = null) {
+    super(refusal)
+    this.refusal = refusal
+    this.nextAt = nextAt
+  }
+}
+
+/**
+ * Starts a scan of the brand's website, saving `website` as it first when given, as an https link when it names no
+ * scheme. Refused while scanning is off, for a brand with no website, past the day's limits, and when saving its AI
+ * job is refused; a refused start writes nothing. Runs in `db`'s transaction, or one of its own.
+ */
+export async function startBrandScan(
+  { db, boss, queue, on }: BrandScans,
+  starter: ScanStarter,
+  website?: string,
+  tx: Db | Tx = db,
+): Promise<ScanStart> {
+  if (!on || !boss) return { ok: false, refusal: 'off', nextAt: null }
+  try {
+    return await tx.transaction(async (inner) => {
+      await inner.execute(sql`select pg_advisory_xact_lock(hashtext(${`brand-scan:${starter.workspace}`}))`)
+      const link = website === undefined ? undefined : websiteLink(website)
+      if (link === null) throw new Refused('no-website')
+      const mine = and(eq(brands.id, starter.brand.id), eq(brands.workspaceId, starter.workspace))
+      if (link) await inner.update(brands).set({ website: link }).where(mine)
+      const [brand] = await inner.select({ website: brands.website }).from(brands).where(mine)
+      const saved = brand?.website ? websiteLink(brand.website) : null
+      if (!saved) throw new Refused('no-website')
+      const limit = await dayLimit(inner, starter.workspace, starter.brand.id)
+      if (limit) throw new Refused(limit.refusal, limit.nextAt)
+      const job = await saveJob(inner, boss, {
+        workspace: starter.workspace,
+        member: starter.member,
+        queue,
+        kind: KIND,
+        input: { brandId: starter.brand.id, name: starter.brand.name, website: saved },
+      })
+      if (!job.ok) throw new Refused(job.refusal)
+      return { ok: true as const, status: await scanStatus(inner, starter.workspace, starter.brand.id, true) }
+    })
+  } catch (error) {
+    if (error instanceof Refused) return { ok: false, refusal: error.refusal, nextAt: error.nextAt }
+    throw error
+  }
+}
+
+/**
+ * Starts a scan of a brand just made with a website, while scanning is on. Onboarding never waits for it: a refused
+ * scan is left for the kit page to start, and an error is logged, never answered.
+ */
+export async function scanNewBrand(db: Db, scans: Omit<BrandScans, 'db'>, starter: ScanStarter): Promise<void> {
+  if (!scans.on) return
+  try {
+    await startBrandScan({ db, ...scans }, starter)
+  } catch (error) {
+    logError('brand-scan-not-started', error, { brand: starter.brand.id })
+  }
+}
+
+/** The brand's latest scan as the kit page and agents read it; `on` says whether scanning is on. */
+export async function scanStatus(db: Db | Tx, workspace: string, brand: string, on: boolean): Promise<BrandScanStatus> {
+  const none: BrandScanStatus = {
+    state: on ? 'none' : 'off',
+    job: null,
+    stages: [],
+    failure: null,
+    createdAt: null,
+    endedAt: null,
+    nextAt: null,
+  }
+  if (!on) return none
+  const nextAt = (await dayLimit(db, workspace, brand))?.nextAt ?? null
+  const [job] = await db
+    .select({
+      id: aiJobs.id,
+      state: aiJobs.state,
+      error: aiJobs.error,
+      createdAt: aiJobs.createdAt,
+      endedAt: aiJobs.endedAt,
+    })
+    .from(aiJobs)
+    .where(ofBrand(workspace, brand))
+    .orderBy(desc(aiJobs.createdAt))
+    .limit(1)
+  if (!job) return { ...none, nextAt }
+  const tries = await db
+    .select({ index: aiCalls.callIndex, state: aiCalls.state })
+    .from(aiCalls)
+    .where(eq(aiCalls.jobId, job.id))
+    .orderBy(aiCalls.callIndex, aiCalls.try)
+  const latest = new Map(tries.map((t) => [t.index, t.state]))
+  const ended = job.endedAt !== null
+  const stages = BRAND_SCAN_STAGES.map((stage) => ({
+    stage,
+    state: stageState(
+      BRAND_SCAN_STAGE_CALLS[stage].map((index) => latest.get(index)),
+      job.state === 'waiting',
+      ended,
+    ),
+  }))
+  const failed = job.state === 'failed' || job.state === 'cancelled'
+  const siteRead = latest.get(BRAND_SCAN_CALL.site) === 'done' && job.error !== SITE_UNREADABLE
+  return {
+    state: job.state === 'cancelled' ? 'failed' : job.state,
+    job: job.id,
+    stages,
+    failure: failed ? (siteRead ? 'other' : 'site') : null,
+    createdAt: job.createdAt.toISOString(),
+    endedAt: job.endedAt?.toISOString() ?? null,
+    nextAt,
+  }
+}
+
+/** A website's address as a link to scan: https added when it names no scheme; null for one that is no web address. */
+function websiteLink(text: string): string | null {
+  const trimmed = text.trim()
+  const link = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const url = new URL(link)
+    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.')) return null
+    return url.href
+  } catch {
+    return null
+  }
+}
+
+/** Which of the day's limits a new scan of the brand would pass, and when the next scan may start; null for none. */
+async function dayLimit(db: Db | Tx, workspace: string, brand: string) {
+  const counted = and(
+    eq(aiJobs.workspaceId, workspace),
+    eq(aiJobs.kind, KIND),
+    notInArray(aiJobs.state, ['failed', 'cancelled']),
+    sql`${aiJobs.createdAt} >= ${INDIA_DAY}`,
+  )
+  const [today] = await db
+    .select({
+      brand: sql<number>`count(*) filter (where ${aiJobs.input}->>'brandId' = ${brand})::int`,
+      workspace: sql<number>`count(*)::int`,
+      nextAt: sql<string>`to_char((${INDIA_DAY} + interval '1 day') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+    })
+    .from(aiJobs)
+    .where(counted)
+  if (!today) return null
+  if (today.brand >= SCANS_A_DAY.brand) return { refusal: 'brand-limit' as const, nextAt: today.nextAt }
+  if (today.workspace >= SCANS_A_DAY.workspace) return { refusal: 'workspace-limit' as const, nextAt: today.nextAt }
+  return null
+}
+
+/** The brand's scans, of every state. */
+function ofBrand(workspace: string, brand: string) {
+  return and(eq(aiJobs.workspaceId, workspace), eq(aiJobs.kind, KIND), sql`${aiJobs.input}->>'brandId' = ${brand}`)
+}
+
+/**
+ * Where a stage is from its calls' latest tries: done once every call is done, failed once one failed for good or the
+ * scan ended without them, running while any is being made, and otherwise waiting.
+ */
+function stageState(calls: (CallState | undefined)[], waiting: boolean, ended: boolean): BrandScanStageState {
+  if (waiting) return 'waiting'
+  if (calls.every((state) => state === 'done')) return 'done'
+  if (ended) return 'failed'
+  return calls.some((state) => state !== undefined) ? 'running' : 'waiting'
+}

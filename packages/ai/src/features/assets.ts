@@ -13,6 +13,7 @@ import {
   briefTitle,
   imageFits,
   type ImageHeader,
+  LOGO_TAG,
   MAX_ASSET_TAGS,
   PAST_AD_TAG,
   PRODUCT_TAG,
@@ -27,7 +28,7 @@ import { outsidePictureType } from '../outside/outside-picture.ts'
 export class PictureRefused extends Error {}
 
 /** The tags of the pictures the AI brings in from outside. */
-const OUTSIDE_TAGS: ReadonlySet<AiAssetTag> = new Set([PAST_AD_TAG, PRODUCT_TAG])
+const OUTSIDE_TAGS: ReadonlySet<AiAssetTag> = new Set([PAST_AD_TAG, PRODUCT_TAG, LOGO_TAG])
 /** The longest side an SVG file's asset may say it has, as the assets table stores a side: a whole 32-bit number. */
 const MAX_STORED_SIDE = 2 ** 31 - 1
 

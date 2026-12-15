@@ -15,7 +15,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
-import type { BrandTextStyle } from '@dazbee/schema'
+import type { BrandProfile, BrandTextStyle } from '@dazbee/schema'
 
 import { boards, brands, designs, projects, workspaces } from './tables.ts'
 
@@ -176,6 +176,12 @@ export const brandKits = pgTable(
     logoAssetId: text('logo_asset_id').references(() => assets.id, { onDelete: 'set null' }),
     voice: text().notNull().default(''),
     textStyles: jsonb('text_styles').$type<BrandTextStyle[]>().notNull().default([]),
+    // The brand profile its latest brand scan wrote, with the person's edits; null before the first scan.
+    profile: jsonb().$type<BrandProfile>(),
+    // The site's fonts the latest scan found and Dazbee's font catalog doesn't have, for the person to upload.
+    unmatchedFonts: text('unmatched_fonts').array().notNull().default([]),
+    // When the kit was last saved; a row a scan made before any save holds the epoch. Writing the profile or the
+    // unmatched fonts never changes it.
     updatedAt: updatedAt(),
   },
   (t) => [

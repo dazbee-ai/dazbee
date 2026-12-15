@@ -9,6 +9,9 @@ export class InvalidKit extends Error {}
 /** A save made from a kit saved since; thrown inside the save so it writes nothing, not even a new row. */
 class KitChanged extends Error {}
 
+/** The `updated_at` of a kit row a brand scan made before anyone saved the kit: the epoch, read as never saved. */
+export const NEVER_SAVED = new Date(0)
+
 /** How many times a save is tried again when the kit was saved by someone else meanwhile. */
 const SAVE_ATTEMPTS = 3
 
@@ -50,8 +53,8 @@ export async function saveBrandKit(
         .from(brandKits)
         .where(mine)
         .for('update')
-      // A row this save made holds no kit yet: the brand never saved one.
-      const stored = made.length > 0 || !held ? null : held.updatedAt.getTime()
+      // A row this save made, or one a scan made, holds no kit yet: the brand never saved one.
+      const stored = made.length > 0 || !held || neverSaved(held.updatedAt) ? null : held.updatedAt.getTime()
       if (basedOn !== undefined && (basedOn === null ? null : Date.parse(basedOn)) !== stored) throw new KitChanged()
       if (!textStyles) {
         const merged = BrandKit.safeParse({ ...rest, textStyles: held?.textStyles ?? [] })
@@ -90,8 +93,7 @@ export async function fillBrandKit<Fill extends { kit: SaveBrandKit | null }>(
     const filled = fill(kit)
     const saved = filled.kit === null ? kit : await saveBrandKit(db, workspaceId, brandId, filled.kit)
     if (saved !== 'changed') return { kit: saved, fill: filled }
-    if (attempt === SAVE_ATTEMPTS)
-      throw new InvalidKit('The brand kit kept changing while Dazbee read the site; ask again')
+    if (attempt === SAVE_ATTEMPTS) throw new InvalidKit('The brand kit kept changing while Dazbee filled it; ask again')
     kit = await getBrandKit(db, workspaceId, brandId)
   }
 }
@@ -105,6 +107,11 @@ async function isBrandAsset(db: Db, workspaceId: string, brandId: string, assetI
   return Boolean(row)
 }
 
+/** Whether a kit row's `updated_at` says no one has saved the kit. */
+function neverSaved(updatedAt: Date): boolean {
+  return updatedAt.getTime() === NEVER_SAVED.getTime()
+}
+
 function storedKit(row: typeof brandKits.$inferSelect): StoredBrandKit {
   return {
     colors: row.colors,
@@ -112,6 +119,6 @@ function storedKit(row: typeof brandKits.$inferSelect): StoredBrandKit {
     logoAssetId: row.logoAssetId,
     voice: row.voice,
     textStyles: row.textStyles,
-    updatedAt: row.updatedAt.toISOString(),
+    updatedAt: neverSaved(row.updatedAt) ? null : row.updatedAt.toISOString(),
   }
 }

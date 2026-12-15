@@ -112,6 +112,12 @@ const SAMPLES: Record<AiFeature, (who: FlowWorkspace) => Promise<Sample>> = {
       },
     }
   },
+  'brand-scan': async (who) => ({
+    flow: {
+      kind: 'brand-scan',
+      input: { brandId: who.brand, name: 'Harbour Coffee', website: 'https://harbour.example' },
+    },
+  }),
 }
 
 describe('FEATURES', () => {
@@ -147,15 +153,16 @@ describe('FEATURES', () => {
           .map((call) => [call.index, feature, call.fn, presets[call.fn], 'done'])
           .sort((a, b) => Number(a[0]) - Number(b[0])),
       )
-      // It held its calls' presets' costs with the margin, charged each call it made once, and gave the rest back.
+      // It held its calls' presets' costs with the margin, charged each call it made once, and gave the rest back; a
+      // free feature holds and charges nothing.
       const hold = await holdOf(db, featureCalls(feature, shape, presets))
       const ledger = await ledgerOf(job)
-      expect(ledger[0]).toEqual({ kind: 'hold', amount: -hold, call: null })
+      expect(ledger[0]).toEqual(hold === 0n ? undefined : { kind: 'hold', amount: -hold, call: null })
       expect(await chargedCalls(job)).toEqual(declared.map((call) => call.index).sort((a, b) => a - b))
       const sum = (kinds: string[]) =>
         ledger.filter((row) => kinds.includes(row.kind)).reduce((total, row) => total + row.amount, 0n)
       expect(sum(['hold', 'give-back'])).toBe(0n)
-      expect(sum(['charge'])).toBeLessThan(0n)
+      expect(sum(['charge']) < 0n).toBe(hold > 0n)
 
       // The estimate before the click is the hold and the wait of a job of this shape.
       const mode = 'mode' in flow.input ? flow.input.mode : 'fast'

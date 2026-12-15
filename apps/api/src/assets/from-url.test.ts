@@ -216,7 +216,7 @@ describe('addAssetFromUrl, through POST /brands/:brandId/assets/from-url', { tim
     serve('/poster.png', big)
     expect(await addFromUrl({ url: 'https://shop.test/poster.png' })).toEqual({
       status: 400,
-      json: { error: 'A picture from a link is at most 25 megapixels; ask for a smaller one' },
+      json: { error: 'A picture is at most 25 megapixels here; ask for a smaller one' },
     })
   })
 

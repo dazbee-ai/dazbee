@@ -34,9 +34,7 @@ export function outsidePictureType(
   const header = readImageHeader(bytes)
   if (header) {
     if (header.width * header.height > MAX_OUTSIDE_PIXELS)
-      throw refused(
-        `A picture from a link is at most ${MAX_OUTSIDE_PIXELS / 1_000_000} megapixels; ask for a smaller one`,
-      )
+      throw refused(`A picture is at most ${MAX_OUTSIDE_PIXELS / 1_000_000} megapixels here; ask for a smaller one`)
     return header.contentType
   }
   if (pictureTypeOf(bytes) === SVG_TYPE) {

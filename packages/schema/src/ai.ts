@@ -18,6 +18,8 @@ export const AI_FUNCTIONS = [
   'layer-plan',
   'layer-split',
   'reading',
+  'site-scrape',
+  'brand-profile',
 ] as const
 
 export const AiFunction = z.enum(AI_FUNCTIONS)
@@ -36,14 +38,23 @@ export type AiMode = z.infer<typeof AiMode>
 export const PickMode = z.union([AiMode, z.literal('')])
 export type PickMode = z.infer<typeof PickMode>
 
-/** The sellers an AI call can go to. */
-export const SELLERS = ['openai', 'meta', 'openrouter', 'zenmux', 'pixazo', 'modal'] as const
+/** The sellers an AI call can go to, the scrapers among them. */
+export const SELLERS = [
+  'openai',
+  'meta',
+  'openrouter',
+  'zenmux',
+  'pixazo',
+  'modal',
+  'firecrawl',
+  'scrapecreators',
+] as const
 
 export const Seller = z.enum(SELLERS)
 export type Seller = z.infer<typeof Seller>
 
 /** The kinds of AI call a seller's adapter makes. */
-export const CALL_KINDS = ['text', 'picture', 'layer-split'] as const
+export const CALL_KINDS = ['text', 'picture', 'layer-split', 'scrape'] as const
 
 export const CallKind = z.enum(CALL_KINDS)
 export type CallKind = z.infer<typeof CallKind>
@@ -51,7 +62,8 @@ export type CallKind = z.infer<typeof CallKind>
 /**
  * The units usage is counted and priced in. A seller that bills its fast tier at a price of its own reports a
  * call that ran on that tier in the fast token units. Input tokens a call wrote to the seller's prompt cache are
- * counted apart from the tokens it read from the cache and from its other input tokens.
+ * counted apart from the tokens it read from the cache and from its other input tokens. A scraper bills in its own
+ * credits, bought in packs (`seller-credit`).
  */
 export const USAGE_UNITS = [
   'input-token',
@@ -69,6 +81,7 @@ export const USAGE_UNITS = [
   'gpu-second',
   'cpu-core-second',
   'memory-gib-second',
+  'seller-credit',
 ] as const
 
 export const UsageUnit = z.enum(USAGE_UNITS)
@@ -324,8 +337,18 @@ export const LayerSplitResult = z.object({
 })
 export type LayerSplitResult = z.infer<typeof LayerSplitResult>
 
+/**
+ * A scrape call: what a scraper reads, a website's address, a page's id, a handle or words to search for; the
+ * preset's settings say which of its endpoints reads it and how.
+ */
+export const ScrapeCall = z.object({
+  kind: z.literal('scrape'),
+  target: z.string().trim().min(1).max(2000),
+})
+export type ScrapeCall = z.infer<typeof ScrapeCall>
+
 /** What an AI call is asked to do. */
-export const CallInput = z.discriminatedUnion('kind', [TextCall, PictureCall, LayerSplitCall])
+export const CallInput = z.discriminatedUnion('kind', [TextCall, PictureCall, LayerSplitCall, ScrapeCall])
 export type CallInput = z.infer<typeof CallInput>
 
 /** A stored picture an AI call made, with its size, and the brand asset recorded on its key when there is one. */
@@ -357,7 +380,7 @@ export const MadePieces = z.object({
 export type MadePieces = z.infer<typeof MadePieces>
 
 /**
- * What an AI call gave back: text (and its JSON when a schema was asked for), stored pictures, or a layer split's
+ * What an AI call gave back: text (and its JSON when a schema was asked for, or a scrape's answer), stored pictures, or a layer split's
  * layers, with its split pieces when it cut any.
  */
 export const CallOutput = z.discriminatedUnion('kind', [
@@ -373,7 +396,15 @@ export const CallOutput = z.discriminatedUnion('kind', [
 export type CallOutput = z.infer<typeof CallOutput>
 
 /** The AI features, each what a person asks the AI for in one go (input contracts in `ai-flow.ts`). */
-export const AI_FEATURES = ['round', 'more-like-this', 'try-again', 'refine', 'resize', 'layering'] as const
+export const AI_FEATURES = [
+  'round',
+  'more-like-this',
+  'try-again',
+  'refine',
+  'resize',
+  'layering',
+  'brand-scan',
+] as const
 
 export const AiFeature = z.enum(AI_FEATURES)
 export type AiFeature = z.infer<typeof AiFeature>

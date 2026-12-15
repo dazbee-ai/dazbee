@@ -2785,6 +2785,7 @@ export const en = {
       image: 'Make an image',
       calls: 'Bill checks and trials',
       'deploy-warm-up': 'Deploy warm-up',
+      'brand-scan': 'Brand scan',
     },
     /** Each AI function by what it does. */
     functions: {
@@ -2798,6 +2799,8 @@ export const en = {
       'layer-split': 'Layer split',
       reading: 'Reading',
       image: 'Image',
+      'site-scrape': 'Site scrape',
+      'brand-profile': 'Brand profile',
     },
     units: {
       'input-token': 'Input tokens',
@@ -2815,6 +2818,7 @@ export const en = {
       'gpu-second': 'GPU seconds',
       'cpu-core-second': 'CPU core seconds',
       'memory-gib-second': 'Memory GiB seconds',
+      'seller-credit': 'Seller credits',
     },
     sellers: {
       openai: 'OpenAI',
@@ -2823,6 +2827,8 @@ export const en = {
       zenmux: 'ZenMux',
       pixazo: 'Pixazo',
       modal: 'Modal',
+      firecrawl: 'Firecrawl',
+      scrapecreators: 'ScrapeCreators',
     },
     /** The days the costs, the daily check and the unknown calls cover. */
     range: {
@@ -2900,7 +2906,7 @@ export const en = {
       title: 'AI functions',
       hint: 'Each AI function’s presets, as the code has them, with what each preset’s own calls measured; calls answered from a recording are not counted. The cost and the time of a call are the ones a job’s hold and its wait are worked out from. First guess marks the cost and the time of a preset with no done call yet: they are the guess the code gives it, not measured. Use points a mode at a preset from the next job on; a job already asked for keeps its own. The layer split is held at its fixed amount in Settings.',
       /** The kind of model each kind of AI call runs on. */
-      kinds: { text: 'Text model', picture: 'Picture model', 'layer-split': 'GPU model' },
+      kinds: { text: 'Text model', picture: 'Picture model', 'layer-split': 'GPU model', scrape: 'Scraper' },
       /** The modes a pick is for; an AI function no mode changes is picked for every mode at once. */
       modes: { fast: 'Fast', precise: 'Precise', every: 'Every mode' },
       presetsOf: 'Presets of {function}',

@@ -26,6 +26,7 @@ import type { Storage } from '@dazbee/storage'
 import { signSyncToken } from '@dazbee/sync-token'
 
 import { listBoards } from '../boards/boards.ts'
+import { type BrandScans, scanNewBrand } from '../brand-kits/brand-scan.ts'
 import { designCover, ensureDesignThumbnail } from '../drawing/design-thumbnails.ts'
 import { body, type Env, error, requireManager, requireUnlimited, requireWriter } from '../http.ts'
 import { userName } from '../sign-in/session.ts'
@@ -117,7 +118,18 @@ function usageActionOf(kind: string): UsageAction | null {
 }
 
 /** The workspace's brands and their designs, below the path the workspace is mounted at. */
-export function brandRoutes({ db, storage, syncSecret }: { db: Db; storage: Storage; syncSecret: string }): Hono<Env> {
+export function brandRoutes({
+  db,
+  storage,
+  syncSecret,
+  scans,
+}: {
+  db: Db
+  storage: Storage
+  syncSecret: string
+  /** Where scans' AI jobs are sent, and whether scanning is on: a brand made with a website is scanned. */
+  scans: Omit<BrandScans, 'db'>
+}): Hono<Env> {
   const app = new Hono<Env>()
 
   app.get('/brands', async (c) => {
@@ -128,7 +140,10 @@ export function brandRoutes({ db, storage, syncSecret }: { db: Db; storage: Stor
   app.post('/brands', requireWriter, requireUnlimited, async (c) => {
     const input = await body(c.req.raw, CreateBrand)
     if (input instanceof Response) return input
-    return c.json(await createBrand(db, c.var.membership.workspaceId, input.name, input.website), 201)
+    const { workspaceId } = c.var.membership
+    const brand = await createBrand(db, workspaceId, input.name, input.website)
+    if (input.website) await scanNewBrand(db, scans, { workspace: workspaceId, brand, member: c.var.session.userId })
+    return c.json(brand, 201)
   })
 
   app.get('/brands/:brandId/designs', async (c) => {

@@ -5,6 +5,7 @@ import type { AiFunction, AiMode, CallInput, CallOutput, LayerSplitSize } from '
 
 import type { PictureFiles } from '../call.ts'
 import type { JobEnd } from '../jobs.ts'
+import type { SafeFetchSettings } from '../outside/safe-fetch.ts'
 
 /**
  * What decides which calls a job makes, known from its input and, before it is asked for, from what the screen
@@ -17,11 +18,15 @@ export interface Shape {
   layerSize?: LayerSplitSize
 }
 
-/** What a feature's own pieces run on: the database, the workspace's originals and the workspace. */
+/**
+ * What a feature's own pieces run on: the database, the workspace's originals, the workspace, and how the safe fetch
+ * reaches outside sites.
+ */
 export interface FeatureRun {
   db: Db
   files: PictureFiles
   workspace: string
+  outside: SafeFetchSettings
 }
 
 /** What a call is built from. */

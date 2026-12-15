@@ -15,13 +15,16 @@ import {
   PAST_AD_TAG,
 } from '@dazbee/schema'
 
-import { postCandidates } from '../functions/posts.ts'
-import { db } from '../test-ai.ts'
+import { postCandidates, postsToPick } from '../functions/posts.ts'
+import { db, memoryFiles } from '../test-ai.ts'
 import { besideKit, type Brand, recordedOutput, scan } from './test-brand-scan.ts'
 import { type FlowWorkspace, flowWorkspace } from './test-features.ts'
 
 /** The Sleepy Owl page the scan must find among the search's namesakes. */
 const SLEEPY_OWL_PAGE = '631432006996993'
+
+/** A new post's picture, which no test site serves, so the post is left out. */
+const FRESH = 'https://cdn.example/fresh.jpg'
 
 /** The recorded Sleepy Owl page ads, each as the ad library gave it. */
 type LibraryAd = {
@@ -80,7 +83,7 @@ describe('the brand scan’s ads', () => {
     // The profile is written from the reads of the ads and posts, and the accounts.
     const prompt = profilePrompt(requests)
     expect(prompt).toContain('Ads running now on Meta (notes of 10, longest-running first)')
-    expect(prompt).toContain('Instagram posts (notes of 12, those that sell first, most liked first)')
+    expect(prompt).toContain('Instagram posts (notes of 12, those that sell with the product in the picture first)')
     expect(prompt).toContain(`"headline":${JSON.stringify(meta[0]?.read?.headline)}`)
     expect((await besideKit(who)).accounts).toEqual({
       found: {
@@ -118,23 +121,83 @@ describe('the brand scan’s ads', () => {
     expect(prompt).not.toContain('Ads running now on Meta')
   })
 
-  it('reads the posts the pick says sell before the others, and leaves the posts out when the pick fails', async () => {
-    const posts = postCandidates(recordedOutput('sleepyowl', 'posts'))
-    const json = { selling: [posts.length] }
+  it('shows the pick each photo’s thumbnail, reads those it passes first, and deletes the thumbnails', async () => {
+    const photos = postsToPick(postCandidates(recordedOutput('sleepyowl', 'posts')))
+    const last = photos.length
+    const json = { posts: [{ number: last, sells: true, shows: 'product' }] }
     const who = await flowWorkspace()
-    const { ended, requests } = await scan(who, 'sleepyowl', { 'post-pick': { kind: 'text', text: '', json } })
+    const files = memoryFiles()
+    const { ended, requests } = await scan(
+      who,
+      'sleepyowl',
+      { 'post-pick': { kind: 'text', text: '', json } },
+      { files },
+    )
     expect(ended.state).toBe('done')
-    const pick = requests.find((request) => request.call.function === 'post-pick')
-    expect(pick?.input.kind === 'text' && pick.input.prompt.split('\n')).toHaveLength(posts.length + 1)
+    const picks = requests.filter((request) => request.call.function === 'post-pick')
+    expect(picks).toHaveLength(1)
+    const pick = picks[0]?.input
+    expect(pick?.kind === 'text' && [pick.pictures.length, pick.labels?.length]).toEqual([last, last])
     const firstRead = requests.find(
       (request) => request.call.function === 'ad-read' && request.call.index === AD_READ_CALL_INDEXES.instagram[0],
     )
-    const lastPost = posts[posts.length - 1]?.caption.slice(0, 40) ?? ''
-    expect(firstRead?.input.kind === 'text' && firstRead.input.prompt.split('\n')[1]).toContain(lastPost)
+    const passed = photos[last - 1]?.caption.slice(0, 40) ?? ''
+    expect(firstRead?.input.kind === 'text' && firstRead.input.prompt.split('\n')[1]).toContain(passed)
+    expect([...files.saved.keys()].filter((key) => key.startsWith('test/temporary/'))).toEqual([])
+  })
 
-    const failed = await flowWorkspace()
-    expect((await scan(failed, 'sleepyowl', { 'post-pick': 'fail' })).ended.state).toBe('done')
-    expect(await pastAdsOf(failed, 'instagram')).toEqual([])
+  it('still keeps the most liked posts when the pick fails', async () => {
+    const who = await flowWorkspace()
+    expect((await scan(who, 'sleepyowl', { 'post-pick': 'fail' })).ended.state).toBe('done')
+    expect(await pastAdsOf(who, 'instagram')).toHaveLength(12)
+  })
+
+  it('rescans only the posts since the last scan that picked, keeping the posts it kept', async () => {
+    const posts = withAccount('sleepyowlcoffee')
+    const who = await flowWorkspace()
+    const first = await scan(who, 'sleepyowl', { posts })
+    expect(scraped(first.requests).find(([fn]) => fn === 'posts')).toEqual(['posts', undefined, 'sleepyowlcoffee'])
+    expect(postsRequest(first.requests)).not.toHaveProperty('since')
+    const before = await pastAdsOf(who, 'instagram')
+    expect(before).toHaveLength(12)
+
+    // The rescan's list holds one new post; the posts kept before stay, read as they were.
+    const fresh = withAccount('sleepyowlcoffee', [{ code: 'fresh', display_uri: FRESH, media_type: 8, like_count: 1 }])
+    const again = await scan(who, 'sleepyowl', { posts: fresh })
+    expect(again.ended.state).toBe('done')
+    const [started] = await db.select({ at: aiJobs.createdAt }).from(aiJobs).where(eq(aiJobs.id, first.job))
+    const since = Math.floor((started?.at.getTime() ?? 0) / 1000) - 24 * 60 * 60
+    expect(postsRequest(again.requests)).toMatchObject({ since })
+    const after = await pastAdsOf(who, 'instagram')
+    expect(after.map((ad) => ad.id)).toEqual(expect.arrayContaining(before.map((ad) => ad.id)))
+  })
+
+  it('reads every post again for another account, and drops the posts it no longer keeps', async () => {
+    const who = await flowWorkspace()
+    await scan(who, 'sleepyowl', { posts: withAccount('sleepyowlcoffee') })
+    const before = await pastAdsOf(who, 'instagram')
+    const [dropped] = before
+    if (!dropped) throw new Error('no post kept')
+
+    // The person corrects the brand's Instagram to another account, which the rescan reads from its first post.
+    const instagram = { link: 'https://www.instagram.com/otheraccount/', name: 'otheraccount' }
+    await db
+      .update(brandKits)
+      .set({ accounts: { ...NO_ACCOUNTS, corrected: { instagram } } })
+      .where(eq(brandKits.brandId, who.brand))
+    const others = withAccount('otheraccount')
+    const items = others.json.items.filter((item) => item['code'] !== dropped.sourceId)
+    const again = await scan(who, 'sleepyowl', { posts: { ...others, json: { items } } })
+    expect(again.ended.state).toBe('done')
+    expect(postsRequest(again.requests)).toMatchObject({ target: 'otheraccount' })
+    expect(postsRequest(again.requests)).not.toHaveProperty('since')
+    const after = await pastAdsOf(who, 'instagram')
+    expect(after.map((ad) => ad.sourceId)).not.toContain(dropped.sourceId)
+    const [picture] = await db
+      .select({ deletedAt: assets.deletedAt })
+      .from(assets)
+      .where(eq(assets.id, dropped.assetId))
+    expect(picture?.deletedAt).not.toBeNull()
   })
 
   it('skips a video ad, however long it has run', async () => {
@@ -298,6 +361,22 @@ function scraped(requests: Awaited<ReturnType<typeof scan>>['requests']) {
         : [],
     )
     .sort((a, b) => a.join(' ').localeCompare(b.join(' ')))
+}
+
+/** Sleepy Owl's recorded posts as account `handle`'s, with `added` before them. */
+function withAccount(handle: string, added: Record<string, unknown>[] = []) {
+  const posts = recordedOutput('sleepyowl', 'posts')
+  const json = posts.json as { items: Record<string, unknown>[] }
+  const items: Record<string, unknown>[] = [...added, ...json.items].map((item) => ({
+    ...item,
+    user: { username: handle },
+  }))
+  return { ...posts, json: { ...json, items } }
+}
+
+/** The posts call a scan's seller was sent. */
+function postsRequest(requests: Awaited<ReturnType<typeof scan>>['requests']) {
+  return requests.find((request) => request.call.function === 'posts')?.input
 }
 
 /** The words the profile call of a scan was given. */

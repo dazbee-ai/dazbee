@@ -109,7 +109,7 @@ const PRESETS: Record<
     settings: {
       path: '/v2/instagram/user/posts',
       param: 'handle',
-      pages: { most: 20, items: 'items', cursor: 'next_max_id', more: 'more_available' },
+      pages: { most: 40, items: 'items', cursor: 'next_max_id', more: 'more_available', time: 'taken_at' },
     },
     ceiling: null,
     prompt: null,
@@ -117,8 +117,8 @@ const PRESETS: Record<
   'post-pick/luna': {
     model: 'gpt-6-luna',
     settings: { effort: 'low', tier: 'standard' },
-    ceiling: 4000,
-    prompt: '17ef73e6ff0b4dbca70cf96baf2d68d80e88af3e4ae09e1e54c6d28aaa882d61',
+    ceiling: 6000,
+    prompt: '0923915016c4ccbb02b427ea24d8a396b3dca5b87eba5b967927f3c0bc74b892',
   },
   'linkedin-ads/scrapecreators': {
     model: 'scrapecreators-api',

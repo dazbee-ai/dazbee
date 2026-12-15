@@ -37,6 +37,10 @@ export interface PictureFiles {
   read(key: string): Promise<Uint8Array>
   /** Stores a picture a call made; its key. */
   save(bytes: Uint8Array, type: string): Promise<string>
+  /** Stores a picture calls only look at, apart from the originals assets use; its key. */
+  saveTemporary(bytes: Uint8Array, type: string): Promise<string>
+  /** Deletes a picture `saveTemporary` stored; any other key is refused. */
+  removeTemporary(key: string): Promise<void>
 }
 
 /** Records the pictures a call made as assets of the brand its job is for. */

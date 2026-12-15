@@ -2,16 +2,19 @@
 // names several, the one the call names), the call's target sent as the parameter they name beside their fixed
 // parameters, its answer given back as JSON and billed the credits it says it charged, one when it doesn't say. An
 // endpoint whose settings name pages is read page after page by its cursor, its items joined into the first answer's
-// and its credits added up, for up to a minute; a later page that fails ends the reading with the pages read. Written from ScrapeCreators' docs (docs.scrapecreators.com) as read on 15 Dec 2026: the key in the
+// and its credits added up, for up to a minute and a half; a later page that fails ends the reading with the pages
+// read, and so does a page whose last item is older than the call's `since`, when the settings name the field an
+// item's time is in. Written from ScrapeCreators' docs (docs.scrapecreators.com) as read on 15 Dec 2026: the key in the
 // `x-api-key` header, a 402 when the credits are used up, no rate limit, and a failed request costs nothing.
 import { type SellerAdapter, type SellerAnswer, SellerError, type SellerRequest } from './seller.ts'
 
-/** How an endpoint is read in pages. */
+/** How an endpoint is read in pages, and the field of an item its time is in, in Unix seconds, if any. */
 interface Pages {
   most: number
   items: string
   cursor: string
   more: string
+  time?: string
 }
 
 /**
@@ -36,7 +39,7 @@ const BASE_URL = 'https://api.scrapecreators.com'
 const SCRAPE_TIMEOUT_MS = 120_000
 
 /** How long an endpoint read in pages goes on asking for more, so the call ends well within its time. */
-const PAGES_MS = 60_000
+const PAGES_MS = 90_000
 
 /** ScrapeCreators' adapter on `apiKey`; `fetchOf` is for tests. */
 export function scrapecreatorsSeller(
@@ -81,6 +84,7 @@ async function read(fetchOf: typeof fetch, apiKey: string, request: SellerReques
   for (let read = 1; read < pages.most && Date.now() < until; read++) {
     const cursor = last[pages.cursor]
     if (last[pages.more] !== true || typeof cursor !== 'string' || cursor === '') break
+    if (olderThan(last[pages.items], pages.time, input.since)) break
     try {
       last = await page(cursor)
     } catch (error) {
@@ -95,6 +99,17 @@ async function read(fetchOf: typeof fetch, apiKey: string, request: SellerReques
     output: { kind: 'text', text: '', json: { ...first, [pages.items]: items } },
     usage: { 'seller-credit': credits },
   }
+}
+
+/**
+ * Whether the last of a page's `items` is older than `since`, by its field `time`: an endpoint's items come newest
+ * first, but for some pinned to the top, so the last one tells how far back a page reaches.
+ */
+function olderThan(items: unknown, time: string | undefined, since: number | undefined): boolean {
+  if (time === undefined || since === undefined || !Array.isArray(items)) return false
+  const last: unknown = items.at(-1)
+  const at = last && typeof last === 'object' ? (last as Record<string, unknown>)[time] : undefined
+  return typeof at === 'number' && at < since
 }
 
 /** The credits an answer says it charged, one when it doesn't say. */
@@ -133,8 +148,8 @@ function endpointOf(options: Record<string, unknown>, name: string | undefined):
 /** How an endpoint's settings say it is read in pages, when they say so whole. */
 function pagesOf(value: unknown): Pages | null {
   if (!value || typeof value !== 'object') return null
-  const { most, items, cursor, more } = value as Record<string, unknown>
+  const { most, items, cursor, more, time } = value as Record<string, unknown>
   if (typeof most !== 'number' || most < 1 || typeof items !== 'string') return null
   if (typeof cursor !== 'string' || typeof more !== 'string') return null
-  return { most: Math.floor(most), items, cursor, more }
+  return { most: Math.floor(most), items, cursor, more, ...(typeof time === 'string' ? { time } : {}) }
 }

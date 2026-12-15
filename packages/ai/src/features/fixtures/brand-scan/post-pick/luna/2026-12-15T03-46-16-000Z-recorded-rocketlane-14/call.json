@@ -9,28 +9,26 @@
     "input": {
       "kind": "text",
       "instructions": "made by hand",
-      "prompt": "12 posts",
+      "prompt": "1 post",
       "pictures": []
     }
   },
   "ms": 0,
   "usage": {
-    "input-token": 2000,
-    "output-token": 40
+    "input-token": 600,
+    "output-token": 60
   },
   "requestId": null,
   "output": {
     "kind": "text",
-    "text": "{\"selling\":[1,4,6,7,8,11,12]}",
+    "text": "{\"posts\":[{\"number\":1,\"sells\":false,\"shows\":\"other\"}]}",
     "json": {
-      "selling": [
-        1,
-        4,
-        6,
-        7,
-        8,
-        11,
-        12
+      "posts": [
+        {
+          "number": 1,
+          "sells": false,
+          "shows": "other"
+        }
       ]
     }
   },

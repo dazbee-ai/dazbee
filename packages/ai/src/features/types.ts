@@ -82,6 +82,12 @@ export interface AiFeatureDef<Input, Loaded = undefined> {
    */
   kept?(on: FeatureRun, input: Input, index: number, output: CallOutput, run: Kept<Loaded>): Promise<void>
   /**
+   * What it writes once a stage's calls end, made or not, before the next stage's calls are built: from the places of
+   * the stage's calls, what the feature loaded, which it may add to for the calls still to build, and every output
+   * kept so far. Never after a stage whose failed call the job stands on.
+   */
+  staged?(on: FeatureRun, input: Input, calls: readonly number[], run: Kept<Loaded>): Promise<void>
+  /**
    * What it writes once its calls end, from every output kept: when the job is done, and when it fails on a call it
    * stands on; never when the attempt is stopped.
    */

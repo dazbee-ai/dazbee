@@ -134,15 +134,27 @@ export const MAX_REFERENCES = 16
 /** A stored picture: the storage key of a workspace original. */
 export const PictureKey = z.string().min(1).max(500)
 
-/** A text call: instructions and a prompt, with optional pictures to read, and an optional JSON schema for the answer. */
-export const TextCall = z.object({
-  kind: z.literal('text'),
-  instructions: z.string().max(100_000),
-  prompt: z.string().max(100_000),
-  pictures: z.array(PictureKey).max(16).default([]),
-  schema: z.record(z.string(), z.unknown()).optional(),
-  maxOutputTokens: z.number().int().positive().max(100_000).optional(),
-})
+/** The most pictures a text call reads. */
+export const MAX_TEXT_PICTURES = 48
+
+/**
+ * A text call: instructions and a prompt, with optional pictures to read, each with an optional label sent just before
+ * it, and an optional JSON schema for the answer.
+ */
+export const TextCall = z
+  .object({
+    kind: z.literal('text'),
+    instructions: z.string().max(100_000),
+    prompt: z.string().max(100_000),
+    pictures: z.array(PictureKey).max(MAX_TEXT_PICTURES).default([]),
+    labels: z.array(z.string().max(1000)).max(MAX_TEXT_PICTURES).optional(),
+    schema: z.record(z.string(), z.unknown()).optional(),
+    maxOutputTokens: z.number().int().positive().max(100_000).optional(),
+  })
+  .refine((call) => !call.labels || call.labels.length === call.pictures.length, {
+    message: 'a text call labels each of its pictures or none',
+    path: ['labels'],
+  })
 export type TextCall = z.infer<typeof TextCall>
 
 /**
@@ -350,6 +362,8 @@ export const ScrapeCall = z.object({
   /** Which of the preset's endpoints reads it, for a preset that names several. */
   endpoint: z.string().min(1).max(50).optional(),
   pages: z.array(z.string().trim().min(1).max(2000)).max(MAX_SCRAPE_PAGES).optional(),
+  /** For an endpoint read in pages: the time, in Unix seconds, past which no more pages are read. */
+  since: z.number().int().nonnegative().optional(),
 })
 export type ScrapeCall = z.infer<typeof ScrapeCall>
 

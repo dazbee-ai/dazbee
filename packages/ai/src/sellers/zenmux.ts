@@ -85,13 +85,15 @@ async function callOpenaiProtocol(client: OpenAI, request: SellerRequest): Promi
 async function chatText(client: OpenAI, request: SellerRequest, input: TextCall): Promise<SellerAnswer> {
   const effort = effortOf(request.options)
   const pictures = await Promise.all(
-    input.pictures.map(async (key) => {
+    input.pictures.map(async (key, i) => {
       const bytes = await request.readPicture(key)
       const type = readImageHeader(bytes)?.contentType ?? 'image/png'
-      return {
+      const label = input.labels?.[i]
+      const picture = {
         type: 'image_url' as const,
         image_url: { url: `data:${type};base64,${Buffer.from(bytes).toString('base64')}` },
       }
+      return label === undefined ? [picture] : [{ type: 'text' as const, text: label }, picture]
     }),
   )
   const { data, response } = await client.chat.completions
@@ -100,7 +102,7 @@ async function chatText(client: OpenAI, request: SellerRequest, input: TextCall)
         model: request.model,
         messages: [
           { role: 'system', content: input.instructions },
-          { role: 'user', content: [{ type: 'text', text: input.prompt }, ...pictures] },
+          { role: 'user', content: [{ type: 'text', text: input.prompt }, ...pictures.flat()] },
         ],
         ...(input.schema
           ? {

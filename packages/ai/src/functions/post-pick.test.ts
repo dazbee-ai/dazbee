@@ -1,8 +1,8 @@
-// The post pick's call and answer: every post numbered with its caption, and the numbers it answers turned back into
-// the posts' codes.
+// The post pick's call and answer: every post labelled with its number, kind and caption just before its picture, and
+// what it answers of each number turned back into the posts' codes.
 import { describe, expect, it } from 'vitest'
 
-import { postPickCall, sellingOf } from './post-pick.ts'
+import { looksOf, postPickCall } from './post-pick.ts'
 import { postCandidates } from './posts.ts'
 
 /** The candidates of posts `codes`, each a photo with its code as its caption, reels where `reels` says. */
@@ -18,17 +18,30 @@ function postsOf(codes: string[], reels: string[] = []) {
 }
 
 describe('the post pick', () => {
-  it('numbers every post from 1 with whether it is a reel and its caption', () => {
-    const call = postPickCall(postsOf(['a', 'b'], ['b']), 'pick')
-    expect(call.kind === 'text' && call.prompt).toBe(
-      'The brand’s posts:\n1. post: "caption of a"\n2. reel: "caption of b"',
-    )
+  it('labels each picture with its post’s number, whether it is a reel, and its caption', () => {
+    const call = postPickCall(postsOf(['a', 'b'], ['b']), ['key-a', 'key-b'], 'pick')
+    expect(call).toMatchObject({
+      prompt: 'The brand’s posts:',
+      pictures: ['key-a', 'key-b'],
+      labels: ['Post 1 (post): "caption of a"', 'Post 2 (reel): "caption of b"'],
+    })
   })
 
-  it('turns the numbers it answers into the posts’ codes, ignoring numbers of no post', () => {
+  it('turns what it answers of each number into the posts’ codes, ignoring numbers of no post', () => {
     const posts = postsOf(['a', 'b', 'c'])
-    const json = { selling: [3, 1, 9] }
-    expect(sellingOf({ kind: 'text', text: '', json }, posts)).toEqual(new Set(['c', 'a']))
-    expect(sellingOf({ kind: 'text', text: '', json: { nope: true } }, posts)).toBeNull()
+    const json = {
+      posts: [
+        { number: 3, sells: true, shows: 'product' },
+        { number: 1, sells: false, shows: 'text' },
+        { number: 9, sells: true, shows: 'product' },
+      ],
+    }
+    expect(looksOf({ kind: 'text', text: '', json }, posts)).toEqual(
+      new Map([
+        ['c', { sells: true, shows: 'product' }],
+        ['a', { sells: false, shows: 'text' }],
+      ]),
+    )
+    expect(looksOf({ kind: 'text', text: '', json: { nope: true } }, posts)).toEqual(new Map())
   })
 })

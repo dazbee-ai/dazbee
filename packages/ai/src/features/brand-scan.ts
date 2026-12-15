@@ -1,14 +1,16 @@
 // The brand scan: the brand's website scraped; its accounts found from the site's own links; its Facebook page's
-// active image ads, its LinkedIn ads and its best Instagram posts (those that sell first, as the post pick tells from
-// their captions) kept as past ads and each read; then its brand
+// active image ads, its LinkedIn ads and its best Instagram posts (the photos and carousels that sell with the
+// product in the picture, as the post pick tells from each one's picture and caption) kept as past ads and each read;
+// a rescan of the same Instagram account reads only its posts since the last scan that picked, keeping the posts that
+// scan kept, and the posts no longer kept are dropped; then its brand
 // profile written from the site, those reads and the accounts. Once its calls end, the site's branding fills the kit's
 // empty logo, colours and fonts, and the profile's voice the kit's empty voice, in one save, and the accounts found are
 // written beside the kit. The scan stands on its site and its profile: without either it fails, and what the site gave
 // is still filled in. A stage of ads that fails is left out. Beside the ads, its shop is read into the Products feed;
 // a shop that can't be read is left out too. Every call is free to the workspace.
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq, ne, sql } from 'drizzle-orm'
 
-import { brandKits } from '@dazbee/db'
+import { aiJobs, brandKits } from '@dazbee/db'
 import {
   AD_READ_CALL_INDEXES,
   type AdRead,
@@ -21,26 +23,39 @@ import {
   type FoundAccounts,
   PAST_AD_SOURCES,
   type PastAdSource,
+  POST_PICK_CALL_INDEXES,
 } from '@dazbee/schema'
 
 import { keptMetaAds, metaAdsOf, pageAdsCall, pageResultsOf, pageSearchCall } from '../functions/ad-library.ts'
 import { adReadCall, READS_A_CALL } from '../functions/ad-read.ts'
 import { profileCall } from '../functions/brand-profile.ts'
 import { keptLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
-import { postPickCall, sellingOf } from '../functions/post-pick.ts'
-import { instagramPostsOf, postCandidates, postsCall } from '../functions/posts.ts'
+import { looksOf, postPickCall, POSTS_A_PICK } from '../functions/post-pick.ts'
+import {
+  keptPosts,
+  type PostCandidate,
+  postCandidates,
+  type PostLook,
+  postsCall,
+  postsHandleOf,
+  postsToPick,
+  rankedPosts,
+} from '../functions/posts.ts'
 import { shopCall, shopItemsOf } from '../functions/shop.ts'
 import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts'
 import type { ScrapedAd } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
 import { fillKitFromScan } from './brand-scan-kit.ts'
 import {
+  dropPastAds,
   keepPastAds,
   type KeptPastAd,
   pastAdKey,
   planReads,
+  removeTemporary,
   type StoredPastAd,
   storedPastAds,
+  temporaryPictures,
   writeReads,
 } from './past-ads.ts'
 import { writeProductsFeed } from './products-feed.ts'
@@ -48,12 +63,16 @@ import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
 
 /**
  * What a scan loads before its first call, and adds to as it goes: the person's corrections of the brand's accounts,
- * the brand's past ads before the scan, and, once each place's ads are kept, the past ads kept from it and the past ads
- * each read call reads, by its call index, in the order it numbers them.
+ * the brand's past ads before the scan, the Instagram account the last scan that picked posts read and when it
+ * started, the posts each post pick call looks at with their stored thumbnails, by its call index, and, once each
+ * place's ads are kept, the past ads kept from it and the past ads each read call reads, by its call index, in the
+ * order it numbers them.
  */
 interface ScanState {
   corrected: BrandAccounts['corrected']
   stored: ReadonlyMap<string, StoredPastAd>
+  picked: { handle: string; at: Date } | null
+  picks: Map<number, { posts: PostCandidate[]; pictures: string[] }>
   kept: Record<PastAdSource, KeptPastAd[]>
   reads: Map<number, KeptPastAd[]>
 }
@@ -64,15 +83,14 @@ export const SITE_UNREADABLE = 'the website gave no page to read'
 /** Why a scan fails when its profile call's answer isn't a profile. */
 const PROFILE_UNREADABLE = 'the brand profile answer could not be read'
 
-/**
- * The call each place's ads are kept on: the call that lists them, or for posts, the pick of those that sell, which a
- * scan whose posts list has none to pick goes without.
- */
-const LIST_CALLS: Readonly<Record<number, PastAdSource>> = {
+/** The call each place's ads are kept on, the call that lists them; the posts are kept once their picks end. */
+const LIST_CALLS: Readonly<Record<number, Exclude<PastAdSource, 'instagram'>>> = {
   [BRAND_SCAN_CALL.pageAds]: 'meta',
   [BRAND_SCAN_CALL.linkedinAds]: 'linkedin',
-  [BRAND_SCAN_CALL.postPick]: 'instagram',
 }
+
+/** How far before the last scan that picked posts a rescan reads back, for posts Instagram showed late. */
+const RESCAN_OVERLAP_S = 24 * 60 * 60
 
 /** The input a scraping call's hold is worked out from: free, so any target. */
 const HELD_SCRAPE: CallInput = { kind: 'scrape', target: 'held' }
@@ -115,21 +133,19 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       scrape(BRAND_SCAN_CALL.pageAds, 'ad-library', (_input, accounts) =>
         accounts.pageId ? pageAdsCall(accounts.pageId) : null,
       ),
-      scrape(BRAND_SCAN_CALL.posts, 'posts', (_input, accounts) =>
-        accounts.instagram ? postsCall(accounts.instagram) : null,
+      scrape(BRAND_SCAN_CALL.posts, 'posts', (_input, accounts, loaded) =>
+        accounts.instagram ? postsCall(accounts.instagram, rescanSince(loaded, accounts.instagram)) : null,
       ),
     ],
-    [
-      {
-        index: BRAND_SCAN_CALL.postPick,
-        fn: 'post-pick',
-        build({ answers, prompt }) {
-          const posts = postCandidates(answers.get(BRAND_SCAN_CALL.posts))
-          return posts.length > 0 ? postPickCall(posts, prompt) : null
-        },
-        held: () => HELD_TEXT,
+    POST_PICK_CALL_INDEXES.map((index): FeatureCall<BrandScanInput, ScanState> => ({
+      index,
+      fn: 'post-pick',
+      build({ loaded, prompt }) {
+        const pick = loaded.picks.get(index)
+        return pick ? postPickCall(pick.posts, pick.pictures, prompt) : null
       },
-    ],
+      held: () => HELD_TEXT,
+    })),
     PAST_AD_SOURCES.flatMap((source) =>
       AD_READ_CALL_INDEXES[source].map((index): FeatureCall<BrandScanInput, ScanState> => ({
         index,
@@ -174,6 +190,8 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       loaded: {
         corrected: kit?.accounts?.corrected ?? {},
         stored: await storedPastAds(on, input.brandId),
+        picked: await lastPicked(on, input.brandId),
+        picks: new Map(),
         kept: none(),
         reads: new Map(),
       },
@@ -185,20 +203,39 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       await writeShop(on, input, output)
       return
     }
+    if (index === BRAND_SCAN_CALL.posts) {
+      await planPicks(on, loaded, output)
+      return
+    }
     const source = LIST_CALLS[index]
     if (source) {
       const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
-      const ads = site ? scrapedAds(source, output, input, site, loaded, answers) : []
-      const kept = await keepPastAds(on, { id: input.brandId, name: input.name }, ads, loaded.stored)
-      loaded.kept[source] = kept
-      const plan = await planReads(on, kept, AD_READ_CALL_INDEXES[source], READS_A_CALL)
-      for (const [call, ads] of plan) loaded.reads.set(call, ads)
+      const ads = site ? scrapedAds(source, output, input, site, loaded) : []
+      await keep(on, input, loaded, source, ads)
       return
     }
     const read = loaded.reads.get(index)
     if (read) await writeReads(on, read, output)
   },
+  async staged(on, input, calls, { loaded, answers }) {
+    if (!calls.includes(BRAND_SCAN_CALL.postPicks)) return
+    await removeThumbnails(on, loaded)
+    const posts = answers.get(BRAND_SCAN_CALL.posts)
+    if (!posts) return
+    const looks = new Map<string, PostLook>()
+    for (const [index, pick] of loaded.picks) {
+      for (const [code, look] of looksOf(answers.get(index), pick.posts)) looks.set(code, look)
+    }
+    const removed = (ad: ScrapedAd) => loaded.stored.get(pastAdKey(ad))?.removed === true
+    const { passed, others } = rankedPosts(posts, looks, removed)
+    const handle = postsHandleOf(posts)
+    const before = handle && rescanSince(loaded, handle) !== null ? keptBefore(loaded) : []
+    await keep(on, input, loaded, 'instagram', keptPosts(passed, before, others))
+    const kept = new Set(loaded.kept.instagram.map((ad) => ad.pastAdId))
+    await dropPastAds(on, input.brandId, 'instagram', kept)
+  },
   async finished(on, input, answers, loaded) {
+    await removeThumbnails(on, loaded)
     const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
     const answer = profileOf(answers.get(BRAND_SCAN_CALL.profile))
     if (!site && !answer) return
@@ -219,14 +256,14 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
 function scrape(
   index: number,
   fn: 'ad-library' | 'linkedin-ads' | 'posts',
-  call: (input: BrandScanInput, accounts: ScanAccounts) => CallInput | null,
+  call: (input: BrandScanInput, accounts: ScanAccounts, loaded: ScanState) => CallInput | null,
 ): FeatureCall<BrandScanInput, ScanState> {
   return {
     index,
     fn,
     build({ input, loaded, answers }) {
       const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
-      return site ? call(input, accountsOf(input, site, loaded, answers)) : null
+      return site ? call(input, accountsOf(input, site, loaded, answers), loaded) : null
     },
     held: () => HELD_SCRAPE,
   }
@@ -269,25 +306,106 @@ function inUse(found: FoundAccounts, corrected: BrandAccounts['corrected']): Fou
   }
 }
 
-/**
- * The ads the call `source`'s ads are kept on found that the scan keeps, none the person removed: for posts, those of
- * the posts list the pick's `output` puts first.
- */
-function scrapedAds(
+/** Keeps `ads` as the past ads of `source`, and gives each unread one to one of the place's read calls. */
+async function keep(
+  on: FeatureRun,
+  input: BrandScanInput,
+  loaded: ScanState,
   source: PastAdSource,
+  ads: readonly ScrapedAd[],
+): Promise<void> {
+  const kept = await keepPastAds(on, { id: input.brandId, name: input.name }, ads, loaded.stored)
+  loaded.kept[source] = kept
+  const plan = await planReads(on, kept, AD_READ_CALL_INDEXES[source], READS_A_CALL)
+  for (const [call, ads] of plan) loaded.reads.set(call, ads)
+}
+
+/**
+ * Stores the thumbnails of the posts the posts list's `output` holds that the post pick looks at, and gives them to
+ * the pick calls in turn, up to `POSTS_A_PICK` a call; a post whose thumbnail can't be stored isn't looked at.
+ */
+async function planPicks(on: FeatureRun, loaded: ScanState, output: CallOutput): Promise<void> {
+  const posts = postsToPick(postCandidates(output)).slice(0, POST_PICK_CALL_INDEXES.length * POSTS_A_PICK)
+  const pictures = await temporaryPictures(
+    on,
+    posts.map((post) => post.thumbnail),
+  )
+  const looked = posts.flatMap((post, i) => {
+    const picture = pictures[i]
+    return picture ? [{ post, picture }] : []
+  })
+  for (const [turn, index] of POST_PICK_CALL_INDEXES.entries()) {
+    const given = looked.slice(turn * POSTS_A_PICK, (turn + 1) * POSTS_A_PICK)
+    if (given.length === 0) break
+    loaded.picks.set(index, { posts: given.map(({ post }) => post), pictures: given.map(({ picture }) => picture) })
+  }
+}
+
+/** Deletes the thumbnails the post pick calls looked at; they are gone from what the scan loaded. */
+async function removeThumbnails(on: FeatureRun, loaded: ScanState): Promise<void> {
+  const keys = [...loaded.picks.values()].flatMap((pick) => pick.pictures)
+  for (const pick of loaded.picks.values()) pick.pictures = []
+  await removeTemporary(on, keys)
+}
+
+/**
+ * The Instagram account the brand's last scan that picked posts read, and when that scan started; null when no
+ * earlier scan of the brand picked posts.
+ */
+async function lastPicked(on: FeatureRun, brand: string): Promise<ScanState['picked']> {
+  const [last] = await on.db
+    .select({ at: aiJobs.createdAt, outputs: aiJobs.callOutputs })
+    .from(aiJobs)
+    .where(
+      and(
+        eq(aiJobs.workspaceId, on.workspace),
+        eq(aiJobs.kind, 'brand-scan'),
+        ne(aiJobs.id, on.job),
+        sql`${aiJobs.input}->>'brandId' = ${brand}`,
+        sql`jsonb_exists(${aiJobs.callOutputs}, ${String(BRAND_SCAN_CALL.postPicks)})`,
+      ),
+    )
+    .orderBy(desc(aiJobs.createdAt))
+    .limit(1)
+  const handle = last ? postsHandleOf(last.outputs[String(BRAND_SCAN_CALL.posts)]) : null
+  return last && handle ? { handle, at: last.at } : null
+}
+
+/**
+ * The time, in Unix seconds, back to which a scan reads the Instagram account `handle`'s posts: a day before the last
+ * scan that picked posts of the same account; null to read as far back as a scan reads.
+ */
+function rescanSince(loaded: ScanState, handle: string): number | null {
+  const picked = loaded.picked
+  if (!picked || picked.handle.toLowerCase() !== handle.toLowerCase()) return null
+  return Math.max(0, Math.floor(picked.at.getTime() / 1000) - RESCAN_OVERLAP_S)
+}
+
+/** The Instagram posts the brand kept before the scan, none the person removed, the newest first. */
+function keptBefore(loaded: ScanState): ScrapedAd[] {
+  return [...loaded.stored.values()]
+    .filter((ad) => ad.source === 'instagram' && !ad.removed)
+    .sort((a, b) => (b.startedAt?.getTime() ?? 0) - (a.startedAt?.getTime() ?? 0))
+    .map((ad) => ({
+      source: 'instagram',
+      sourceId: ad.sourceId,
+      picture: '',
+      link: ad.link ?? `https://www.instagram.com/p/${ad.sourceId}/`,
+      startedAt: ad.startedAt,
+      words: '',
+    }))
+}
+
+/** The ads the call `source`'s ads are kept on found that the scan keeps, none the person removed. */
+function scrapedAds(
+  source: Exclude<PastAdSource, 'instagram'>,
   output: CallOutput,
   input: BrandScanInput,
   site: SiteRead,
   loaded: ScanState,
-  answers: ReadonlyMap<number, CallOutput>,
 ): ScrapedAd[] {
   const removed = (ad: ScrapedAd) => loaded.stored.get(pastAdKey(ad))?.removed === true
   if (source === 'meta') return keptMetaAds(metaAdsOf(output), removed)
-  if (source === 'instagram') {
-    // The pick numbers the posts as the list gave them, removed ones too.
-    const posts = answers.get(BRAND_SCAN_CALL.posts)
-    return instagramPostsOf(posts, sellingOf(output, postCandidates(posts)), removed)
-  }
   const company = scanAccounts({ links: site.links, names: [], pages: null, corrected: loaded.corrected }).linkedin
   // A company read by its own number runs only its own ads; one read by name is checked against the brand's names.
   const names = new Set(

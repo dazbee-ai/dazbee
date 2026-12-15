@@ -185,6 +185,15 @@ export function memoryFiles(): PictureFiles & { saved: Map<string, Uint8Array> }
       saved.set(key, bytes)
       return key
     },
+    saveTemporary: async (bytes) => {
+      const key = `test/temporary/${newId()}`
+      saved.set(key, bytes)
+      return key
+    },
+    removeTemporary: async (key) => {
+      if (!key.startsWith('test/temporary/')) throw new Error(`the file ${key} is not a temporary one`)
+      saved.delete(key)
+    },
   }
 }
 

@@ -249,6 +249,25 @@ describe('scrapecreatorsSeller', () => {
     expect(answer.usage).toEqual({ 'seller-credit': 1 })
   })
 
+  it('stops reading pages once a page’s last item is older than the call’s since, a pinned old one not counting', async () => {
+    const pageOf = (items: { taken_at: number }[], cursor: string | null) =>
+      JSON.stringify({ items, next_max_id: cursor, more_available: cursor !== null })
+    const { fetch, sent } = fakeFetch([
+      ['next_max_id=c2', { body: pageOf([{ taken_at: 100 }], null) }],
+      ['next_max_id=c1', { body: pageOf([{ taken_at: 900 }, { taken_at: 400 }], 'c2') }],
+      ['/v2/instagram/user/posts', { body: pageOf([{ taken_at: 10 }, { taken_at: 1000 }], 'c1') }],
+    ])
+    const pages = { most: 8, items: 'items', cursor: 'next_max_id', more: 'more_available', time: 'taken_at' }
+    const options = { path: '/v2/instagram/user/posts', param: 'handle', pages }
+    const seller = scrapecreatorsSeller('test-key', { fetch })
+    const answer = await seller.call(requestOf({ kind: 'scrape', target: 'brand', since: 500 }, options))
+    expect(sent).toHaveLength(2)
+    expect(answer.output).toMatchObject({
+      json: { items: [{ taken_at: 10 }, { taken_at: 1000 }, { taken_at: 900 }, { taken_at: 400 }] },
+    })
+    expect(answer.usage).toEqual({ 'seller-credit': 2 })
+  })
+
   it('fails a call whose answer says it found nothing, without trying again', async () => {
     const seller = scrapecreatorsSeller('test-key', {
       fetch: fakeFetch([['scrapecreators', { body: JSON.stringify({ success: false, message: 'No such account' }) }]])

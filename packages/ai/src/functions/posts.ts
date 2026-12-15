@@ -1,32 +1,37 @@
-// The posts: a brand's 12 best Instagram posts of its last 240 or so, read by ScrapeCreators from its handle in
-// pages, each with the picture it shows (a carousel's first, a reel's cover). The best sell something (as the post
-// pick tells from their captions), then are photos and carousels rather than reels, then were liked and commented on
-// most; paid partnerships and giveaways are left out, being other people's or a contest's, not the brand's own
-// creative. It is free to the workspace: the call log keeps what it really cost.
+// The posts: a brand's Instagram posts of its last 480 or so, or of those since its last scan, read by ScrapeCreators
+// from its handle in pages, each with the picture it shows (a carousel's first, a reel's cover). A scan keeps the
+// photos and carousels the post pick says sell with the product in the picture, as it tells from each one's picture
+// and caption, the most liked and commented on first; when they are too few, the next best fill in: those that show
+// the product, then those that sell, then the rest, the reels last. Paid partnerships and giveaways are left out,
+// being other people's or a contest's, not the brand's own creative. It is free to the workspace: the call log keeps
+// what it really cost.
 import { z } from 'zod'
 
-import type { CallInput, CallOutput } from '@dazbee/schema'
+import type { CallInput, CallOutput, PostPickAnswer } from '@dazbee/schema'
 
 import type { AiFunctionDef, ScrapedAd } from './types.ts'
 
-/** How many of the brand's posts a scan keeps. */
-export const MAX_POSTS = 12
+/** The most of the brand's posts a scan keeps. */
+export const MAX_POSTS = 60
 
-/** How many pages of posts a scan reads, about 12 posts a page: most brands' last year or so. */
-const PAGES = 20
+/** How many posts a scan keeps when it can: the next best fill in when fewer pass the pick. */
+export const MIN_POSTS = 12
+
+/** How many pages of posts a scan reads, about 12 posts a page: most brands' last two years or so. */
+const PAGES = 40
 
 export const posts: AiFunctionDef = {
   kind: 'scrape',
   presets: {
-    // One credit a page, up to 20 pages: US$0.0022 a credit with 18% GST at ₹96.31.
+    // One credit a page, up to 40 pages: US$0.0022 a credit with 18% GST at ₹96.31.
     scrapecreators: {
       model: 'scrapecreators-api',
       settings: {
         path: '/v2/instagram/user/posts',
         param: 'handle',
-        pages: { most: PAGES, items: 'items', cursor: 'next_max_id', more: 'more_available' },
+        pages: { most: PAGES, items: 'items', cursor: 'next_max_id', more: 'more_available', time: 'taken_at' },
       },
-      guess: { cost: 4_273_080n, seconds: 60 },
+      guess: { cost: 8_546_160n, seconds: 90 },
     },
   },
   fixedCharge: () => 0n,
@@ -90,17 +95,38 @@ const PostsAnswer = z.object({
     .catch(null),
 })
 
-/** The read of the Instagram account `handle`'s latest posts. */
-export function postsCall(handle: string): CallInput {
-  return { kind: 'scrape', target: handle }
+/** The posts answer's account, as each post names it. */
+const PostsAccount = z.object({
+  items: z.array(
+    z
+      .object({ user: z.object({ username: z.string().min(1) }) })
+      .nullable()
+      .catch(null),
+  ),
+})
+
+/** The handle of the Instagram account the posts answer's first post is from; null for any other output. */
+export function postsHandleOf(output: CallOutput | undefined): string | null {
+  if (output?.kind !== 'text') return null
+  const answer = PostsAccount.safeParse(output.json)
+  return answer.success ? (answer.data.items.find(Boolean)?.user.username ?? null) : null
 }
 
-/** A post a scan may keep: its code, whether it is a reel, its caption, and what the scan keeps of it. */
+/** The read of the Instagram account `handle`'s latest posts, back to `since` (Unix seconds) when given. */
+export function postsCall(handle: string, since: number | null = null): CallInput {
+  return { kind: 'scrape', target: handle, ...(since === null ? {} : { since }) }
+}
+
+/**
+ * A post a scan may keep: its code, whether it is a reel, its caption, what the scan keeps of it, and the smallest
+ * version of its picture, which the post pick looks at.
+ */
 export interface PostCandidate {
   code: string
   reel: boolean
   caption: string
   ad: ScrapedAd
+  thumbnail: string
   /** Its likes and three times its comments; null when its counts are hidden. */
   score: number | null
   taken: number
@@ -115,6 +141,7 @@ export function postCandidates(output: CallOutput | undefined): PostCandidate[] 
   const answer = PostsAnswer.safeParse(output.json)
   if (!answer.success) return []
   const first = (versions: z.infer<typeof Versions>) => versions?.candidates?.find(Boolean)?.url ?? null
+  const last = (versions: z.infer<typeof Versions>) => versions?.candidates?.findLast(Boolean)?.url ?? null
   const seen = new Set<string>()
   return (answer.data.items ?? [])
     .flatMap((post): PostCandidate[] => {
@@ -122,8 +149,10 @@ export function postCandidates(output: CallOutput | undefined): PostCandidate[] 
       seen.add(post.code)
       const caption = post.caption?.text ?? ''
       if (post.is_paid_partnership === true || GIVEAWAY.test(caption)) return []
-      const picture =
-        first(post.image_versions2) ?? post.display_uri ?? first(post.carousel_media?.find(Boolean)?.image_versions2)
+      const versions = post.image_versions2?.candidates?.some(Boolean)
+        ? post.image_versions2
+        : post.carousel_media?.find(Boolean)?.image_versions2
+      const picture = first(post.image_versions2) ?? post.display_uri ?? first(versions)
       if (!picture) return []
       const hidden = post.like_and_view_counts_disabled === true || post.like_count == null
       return [
@@ -139,6 +168,7 @@ export function postCandidates(output: CallOutput | undefined): PostCandidate[] 
             startedAt: typeof post.taken_at === 'number' ? new Date(post.taken_at * 1000) : null,
             words: `caption: ${JSON.stringify(caption.slice(0, WORDS))}`,
           },
+          thumbnail: last(versions) ?? picture,
           score: hidden ? null : (post.like_count ?? 0) + COMMENT_WEIGHT * (post.comment_count ?? 0),
           taken: post.taken_at ?? 0,
         },
@@ -150,25 +180,63 @@ export function postCandidates(output: CallOutput | undefined): PostCandidate[] 
     )
 }
 
+/** What the post pick tells of a post: whether it sells, and what its picture shows. */
+export type PostLook = Omit<PostPickAnswer['posts'][number], 'number'>
+
+/** The photos and carousels of `posts`, which the post pick looks at, in their order. */
+export function postsToPick(posts: readonly PostCandidate[]): PostCandidate[] {
+  return posts.filter((post) => !post.reel)
+}
+
 /**
- * The best `MAX_POSTS` of the answer's posts: those that sell (by the codes in `selling`) before those that don't, and
- * within each the photos and carousels before the reels, each by how much its followers liked and commented on it,
- * most first (posts whose counts are hidden after those with counts, newest first); paid partnerships and giveaways
- * left out, and those `leftOut` says. With no `selling`, the photos and carousels first. None for any other output.
+ * The answer's posts as a scan ranks them, by what the post pick told of each in `looks` (by its code): `passed`, the
+ * photos and carousels that sell with the product in the picture; then `others`, those that show the product, then
+ * those that sell, then the rest, the reels last; each by how much its followers liked and commented on it, most
+ * first (posts whose counts are hidden after those with counts, newest first). Paid partnerships and giveaways are
+ * left out, and those `leftOut` says. None for any other output.
  */
-export function instagramPostsOf(
+export function rankedPosts(
   output: CallOutput | undefined,
-  selling: ReadonlySet<string> | null = null,
+  looks: ReadonlyMap<string, PostLook>,
   leftOut: (ad: ScrapedAd) => boolean = () => false,
-): ScrapedAd[] {
-  const sells = (post: PostCandidate) => (selling ? selling.has(post.code) : true)
-  return postCandidates(output)
+): { passed: ScrapedAd[]; others: ScrapedAd[] } {
+  const tier = (post: PostCandidate) => {
+    const look = looks.get(post.code)
+    if (post.reel) return 4
+    const product = look?.shows === 'product'
+    return look?.sells && product ? 0 : product ? 1 : look?.sells ? 2 : 3
+  }
+  const ranked = postCandidates(output)
     .filter((post) => !leftOut(post.ad))
-    .map((post, rank) => ({ post, rank }))
-    .sort(
-      (a, b) =>
-        Number(sells(b.post)) - Number(sells(a.post)) || Number(a.post.reel) - Number(b.post.reel) || a.rank - b.rank,
-    )
-    .slice(0, MAX_POSTS)
-    .map(({ post }) => post.ad)
+    .map((post, rank) => ({ post, rank, tier: tier(post) }))
+    .sort((a, b) => a.tier - b.tier || a.rank - b.rank)
+  return {
+    passed: ranked.filter(({ tier }) => tier === 0).map(({ post }) => post.ad),
+    others: ranked.filter(({ tier }) => tier > 0).map(({ post }) => post.ad),
+  }
+}
+
+/**
+ * The posts a scan keeps: those that `passed` the pick, then those an earlier scan kept (`before`), up to `MAX_POSTS`;
+ * when they are fewer than `MIN_POSTS`, the best `others` fill in up to it. Each post once, by its code.
+ */
+export function keptPosts(
+  passed: readonly ScrapedAd[],
+  before: readonly ScrapedAd[],
+  others: readonly ScrapedAd[],
+): ScrapedAd[] {
+  const kept: ScrapedAd[] = []
+  const codes = new Set<string>()
+  const add = (ads: readonly ScrapedAd[], most: number) => {
+    for (const ad of ads) {
+      if (kept.length >= most) return
+      if (codes.has(ad.sourceId)) continue
+      codes.add(ad.sourceId)
+      kept.push(ad)
+    }
+  }
+  add(passed, MAX_POSTS)
+  add(before, MAX_POSTS)
+  add(others, MIN_POSTS)
+  return kept
 }

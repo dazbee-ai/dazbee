@@ -312,4 +312,18 @@ describe('workspaceFiles', () => {
     expect(await files.read(key)).toEqual(bytes)
     await expect(workspaceFiles(storage, 'other').read(key)).rejects.toThrow('not the workspace’s')
   })
+
+  it('stores a temporary picture apart from the originals, and deletes only temporary files', async () => {
+    const workspace = `ws-${newId()}`
+    const files = workspaceFiles(storage, workspace)
+    const bytes = new TextEncoder().encode(`thumbnail ${newId()}`)
+    const key = await files.saveTemporary(bytes, 'image/jpeg')
+    expect(key).toMatch(new RegExp(`^workspaces/${workspace}/temporary/`))
+    expect(await files.read(key)).toEqual(bytes)
+    const original = await files.save(bytes, 'image/jpeg')
+    await expect(files.removeTemporary(original)).rejects.toThrow('not a temporary one')
+    await files.removeTemporary(key)
+    expect(await storage.exists(key)).toBe(false)
+    expect(await storage.exists(original)).toBe(true)
+  })
 })

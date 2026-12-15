@@ -1,10 +1,10 @@
 // Runs `calls` jobs (ADR-0022): each attempt makes the job's AI calls through `callAi`, up to 4 at once per
 // job and at most the worker-wide limit across jobs.
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 
 import { callAi, type JobEnd, type PictureFiles } from '@dazbee/ai'
 import type { CallOutput, CallsInput } from '@dazbee/schema'
-import { originalKey, type Storage } from '@dazbee/storage'
+import { originalKey, type Storage, temporaryFolder } from '@dazbee/storage'
 
 import { type JobAttempt, type JobWorker, type JobWorkerDeps, type Limiter, startJobWorker } from './job-worker.ts'
 
@@ -80,7 +80,8 @@ export async function runAttempt(
 
 /**
  * The workspace's originals as AI calls read and make them: a picture is read only from the workspace's own
- * keys, and a made picture is stored once by its SHA-256, as uploads are.
+ * keys, and a made picture is stored once by its SHA-256, as uploads are. A picture calls only look at is stored in
+ * the workspace's temporary folder, and only a file there is ever deleted.
  */
 export function workspaceFiles(storage: Storage, workspace: string): PictureFiles {
   const own = `workspaces/${workspace}/`
@@ -95,6 +96,15 @@ export function workspaceFiles(storage: Storage, workspace: string): PictureFile
       const key = originalKey(workspace, createHash('sha256').update(bytes).digest('hex'))
       if (!(await storage.exists(key))) await storage.put(key, bytes, type)
       return key
+    },
+    async saveTemporary(bytes, type) {
+      const key = `${temporaryFolder(workspace)}${randomUUID()}`
+      await storage.put(key, bytes, type)
+      return key
+    },
+    async removeTemporary(key) {
+      if (!key.startsWith(temporaryFolder(workspace))) throw new Error(`the file ${key} is not a temporary one`)
+      await storage.delete(key)
     },
   }
 }

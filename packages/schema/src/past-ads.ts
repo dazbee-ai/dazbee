@@ -136,8 +136,17 @@ export function adReadOf(answer: AdReadAnswer['reads'][number]): AdRead {
   })
 }
 
-/** The post pick call's answer: the numbers, from 1, of a brand's posts that sell something. */
+/** What a post's picture shows: the brand's product, mostly words, people, or something else. */
+export const POST_SHOWS = ['product', 'text', 'people', 'other'] as const
+
+/** The post pick call's answer: for each of a brand's posts, by its number from 1, whether it sells and what it shows. */
 export const PostPickAnswer = z.object({
-  selling: z.array(z.number().int()).describe('the numbers of the posts that sell something'),
+  posts: z.array(
+    z.object({
+      number: z.number().int(),
+      sells: z.boolean().describe('whether the post puts forward a product, a launch, an offer, a price or a shop'),
+      shows: z.enum(POST_SHOWS).describe('what the post’s picture shows'),
+    }),
+  ),
 })
 export type PostPickAnswer = z.infer<typeof PostPickAnswer>

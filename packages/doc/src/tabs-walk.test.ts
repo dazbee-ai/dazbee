@@ -28,8 +28,8 @@ import { stepsOf, walk, walkSeeds, walkSteps } from './test-walk.ts'
 
 vi.mock('nanoid', () => import('./test-ids.ts'))
 
-/** A walk of a few tabs takes a few seconds; a cold CI runner needs more than vitest's 5 s. */
-const WALK_TIMEOUT = 120_000
+/** A walk of a few tabs takes a few seconds; a cold CI runner searching seeds needs minutes. */
+const WALK_TIMEOUT = 300_000
 /** Seeds for two tabs: between them they reject change sets, send follow-ups, catch a tab up with the whole design and restart. */
 const TWO_TABS = [1, 2, 4, 5, 6, 12, 15]
 /** Seeds for three tabs (even) and four (odd). */

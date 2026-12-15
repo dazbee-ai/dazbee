@@ -4,7 +4,7 @@
 // when the kit was last saved, so an open kit editor's save is never refused for it.
 import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 
-import { assets, brandKits, brands, type Db, pastAds } from '@dazbee/db'
+import { assets, brandKits, brands, type Db, feedRows, feeds, pastAds } from '@dazbee/db'
 import {
   type BrandAccount,
   type BrandAccountKind,
@@ -19,7 +19,7 @@ import {
 /** Why an edit of the profile wasn't stored: the brand has no profile yet, or the value isn't one the field takes. */
 export type ProfileEditRefusal = 'no-profile' | 'invalid'
 
-/** The brand's website, its profile, the site's fonts its catalog doesn't have, its accounts and its past ads. */
+/** The brand's website, its profile, the site's fonts its catalog doesn't have, its accounts, past ads and Products feed. */
 export async function brandProfileView(db: Db, workspace: string, brand: string): Promise<BrandProfileView> {
   const [row] = await db
     .select({
@@ -50,12 +50,19 @@ export async function brandProfileView(db: Db, workspace: string, brand: string)
       ),
     )
     .orderBy(sql`${pastAds.startedAt} asc nulls last`, asc(pastAds.createdAt))
+  const [products] = await db
+    .select({ id: feeds.id, products: sql<number>`count(${feedRows.id})::int` })
+    .from(feeds)
+    .leftJoin(feedRows, eq(feedRows.feedId, feeds.id))
+    .where(and(eq(feeds.brandId, brand), eq(feeds.workspaceId, workspace), eq(feeds.fromScan, true)))
+    .groupBy(feeds.id)
   return {
     website: row?.website ?? null,
     profile: row?.profile ?? null,
     unmatchedFonts: row?.unmatchedFonts ?? [],
     accounts: row?.accounts ?? null,
     pastAds: ads.map((ad) => ({ ...ad, startedAt: ad.startedAt?.toISOString() ?? null })),
+    productsFeed: products ?? null,
   }
 }
 

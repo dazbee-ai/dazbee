@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic'
 /** What the page shows when the brand's scan can't be read: scanning off, nothing learned. */
 const NO_SCAN: { status: BrandScanStatus; view: BrandProfileView } = {
   status: { state: 'off', job: null, stages: [], failure: null, createdAt: null, endedAt: null, nextAt: null },
-  view: { website: null, profile: null, unmatchedFonts: [], accounts: null, pastAds: [] },
+  view: { website: null, profile: null, unmatchedFonts: [], accounts: null, pastAds: [], productsFeed: null },
 }
 
 export default async function BrandKitPage({ params }: { params: Promise<{ workspaceId: string; brandId: string }> }) {

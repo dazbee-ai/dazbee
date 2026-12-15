@@ -4,16 +4,17 @@
 // Refresh; while a scan runs, each stage, a running one shimmering softly; a failed scan's reason with Retry; and
 // for a brand never scanned, "Scan your website", asking for the link when the brand has none. Refresh waits, saying
 // until when, once the day's scans are used. Nothing shows while scanning is off.
+import Link from 'next/link'
 import { type ReactNode, useState } from 'react'
 
 import type { BrandScanStatus } from '@dazbee/schema'
 
 import { Button } from '@/components/ui/button.tsx'
 import { Field } from '@/components/ui/field.tsx'
-import { ArrowsClockwiseIcon, CheckIcon, GlobeIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
+import { ArrowRightIcon, ArrowsClockwiseIcon, CheckIcon, GlobeIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
-import { format, type Locale } from '@/lib/i18n/index.ts'
+import { counted, format, type Locale } from '@/lib/i18n/index.ts'
 import { formatRelativeTime } from '@/lib/relative-time.ts'
 
 import { BrandAccounts } from './brand-accounts.tsx'
@@ -41,7 +42,7 @@ function nextWords(locale: Locale, nextAt: string, now = new Date()): string | n
   return new Intl.DateTimeFormat(locale, { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(next)
 }
 
-export function ScanStatus({ scan }: { scan: BrandScan }) {
+export function ScanStatus({ scan, feedsHref }: { scan: BrandScan; feedsHref: string }) {
   const t = useMessages().library.kitPage.scan
   const locale = useLocale()
   const { status, view, refused, starting } = scan
@@ -104,6 +105,15 @@ export function ScanStatus({ scan }: { scan: BrandScan }) {
           <span className="text-small text-muted" aria-live="polite">
             {line}
           </span>
+          {view.productsFeed && !running && (
+            <Link
+              href={feedsHref}
+              className="inline-flex w-fit items-center gap-1 text-small font-medium text-accent-text hover:underline"
+            >
+              {format(t.productsFeed, { products: counted(locale, t.products, view.productsFeed.products) })}
+              <ArrowRightIcon size={13} aria-hidden className="rtl:-scale-x-100" />
+            </Link>
+          )}
           {refused && (
             <span role="alert" className="text-small text-danger">
               {refused.error}

@@ -1,5 +1,5 @@
 // What a brand's scans learned, as the kit page reads it beside the kit and corrects it: the brand's website, its
-// brand profile, the site's fonts Dazbee doesn't have, the accounts found and the past ads kept.
+// brand profile, the site's fonts Dazbee doesn't have, the accounts found, the past ads kept and the Products feed.
 import { z } from 'zod'
 
 import { BrandAccounts } from './brand-accounts.ts'
@@ -19,7 +19,8 @@ export type PastAdView = z.infer<typeof PastAdView>
 /**
  * The brand's website and what its scans learned: the brand profile, null before a scan wrote one; the site's fonts
  * Dazbee's font catalog doesn't have, for the person to upload; the accounts found and corrected, null before both;
- * and the past ads kept, longest-running first, without those the person removed.
+ * the past ads kept, longest-running first, without those the person removed; and the Products feed a scan made, by
+ * its id and how many products it holds, null when there is none.
  */
 export const BrandProfileView = z.object({
   website: z.string().nullable(),
@@ -27,6 +28,7 @@ export const BrandProfileView = z.object({
   unmatchedFonts: z.array(z.string()),
   accounts: BrandAccounts.nullable(),
   pastAds: z.array(PastAdView),
+  productsFeed: z.object({ id: z.string(), products: z.number().int().nonnegative() }).nullable(),
 })
 export type BrandProfileView = z.infer<typeof BrandProfileView>
 

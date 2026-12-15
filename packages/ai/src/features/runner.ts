@@ -52,7 +52,7 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
   const gone = Object.entries(attempt.presets).find(([fn, name]) => !presetOf(fn, name))
   if (gone) return { state: 'failed', error: `the AI function ${gone[0]} has no preset ${gone[1]}` }
   const feature = FEATURES[flow.kind]
-  const on: FeatureRun = { db, files, workspace: attempt.workspace, outside: deps.outside ?? {} }
+  const on: FeatureRun = { db, files, job: attempt.job, workspace: attempt.workspace, outside: deps.outside ?? {} }
   const input: unknown = flow.input
   const start = feature.load ? await feature.load(on, input) : { loaded: undefined }
   if ('end' in start) return start.end

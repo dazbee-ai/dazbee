@@ -24,6 +24,8 @@ export interface Shape {
  */
 export interface FeatureRun {
   db: Db
+  /** The job the feature runs as. */
+  job: string
   files: PictureFiles
   workspace: string
   outside: SafeFetchSettings

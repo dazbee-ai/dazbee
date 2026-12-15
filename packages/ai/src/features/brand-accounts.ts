@@ -42,15 +42,14 @@ export function scanAccounts({ links, names, pages, corrected }: AccountClues): 
   const instagram = corrected.instagram === undefined ? site.instagram : corrected.instagram
   const facebook = corrected.facebook === undefined ? site.facebook : corrected.facebook
   const linkedin = corrected.linkedin === undefined ? site.linkedin : corrected.linkedin
-  // A page known by its own number needs no search, and one corrected to none is never searched for. A page the
-  // person corrected is matched only by their link, never by the brand's name.
+  // A page known by its own number needs no search, one corrected to none is never searched for, and without a
+  // Facebook or Instagram account to match it by none is searched for, so a namesake is never taken. A page the person
+  // corrected is matched only by their link's alias, never by the Instagram account or the brand's name.
   const known = facebook ? pageIdOf(facebook) : null
-  const searchPage = corrected.facebook !== null && !known
-  const clues = {
-    instagram: instagramHandle(instagram),
-    facebook: facebookAlias(facebook),
-    names: corrected.facebook ? [] : names,
-  }
+  const searchPage = corrected.facebook !== null && !known && Boolean(facebook || instagram)
+  const clues = corrected.facebook
+    ? { instagram: null, facebook: facebookAlias(facebook), names: [] }
+    : { instagram: instagramHandle(instagram), facebook: facebookAlias(facebook), names }
   const page = searchPage ? matchPage(pages ?? [], clues) : null
   const pageInstagram = page?.igUsername ? instagramAccount(page.igUsername) : null
   return {

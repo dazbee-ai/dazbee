@@ -211,6 +211,8 @@ export const pastAds = pgTable(
     assetId: text('asset_id')
       .notNull()
       .references(() => assets.id, { onDelete: 'cascade' }),
+    /** The stored original of its picture, as the ad read is sent it; null for one kept before it was stored. */
+    pictureKey: text('picture_key'),
     source: text({ enum: ['meta', 'instagram', 'linkedin'] })
       .$type<PastAdSource>()
       .notNull(),
@@ -218,6 +220,9 @@ export const pastAds = pgTable(
     link: text(),
     startedAt: timestamp('started_at', { withTimezone: true }),
     read: jsonb().$type<AdRead>(),
+    /** The scan job, and its read call, that an unread past ad was given to: a retried scan reads it in the same call. */
+    readJob: text('read_job'),
+    readCall: integer('read_call'),
     removedAt: timestamp('removed_at', { withTimezone: true }),
     createdAt: createdAt(),
   },

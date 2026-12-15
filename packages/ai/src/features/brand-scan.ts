@@ -30,19 +30,27 @@ import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts
 import type { ScrapedAd } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
 import { fillKitFromScan } from './brand-scan-kit.ts'
-import { keepPastAds, type KeptPastAd, pastAdKey, type StoredPastAd, storedPastAds, writeReads } from './past-ads.ts'
+import {
+  keepPastAds,
+  type KeptPastAd,
+  pastAdKey,
+  planReads,
+  type StoredPastAd,
+  storedPastAds,
+  writeReads,
+} from './past-ads.ts'
 import type { AiFeatureDef, FeatureCall } from './types.ts'
 
 /**
  * What a scan loads before its first call, and adds to as it goes: the person's corrections of the brand's accounts,
- * the brand's past ads before the scan, and, once each place's ads are kept, the past ads kept from it and those of
- * them still to be read, in the order they are read in.
+ * the brand's past ads before the scan, and, once each place's ads are kept, the past ads kept from it and the past ads
+ * each read call reads, by its call index, in the order it numbers them.
  */
 interface ScanState {
   corrected: BrandAccounts['corrected']
   stored: ReadonlyMap<string, StoredPastAd>
   kept: Record<PastAdSource, KeptPastAd[]>
-  unread: Record<PastAdSource, KeptPastAd[]>
+  reads: Map<number, KeptPastAd[]>
 }
 
 /** Why a scan fails when its site's scrape gave no page to read. */
@@ -95,11 +103,11 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       ),
     ],
     PAST_AD_SOURCES.flatMap((source) =>
-      AD_READ_CALL_INDEXES[source].map((index, turn): FeatureCall<BrandScanInput, ScanState> => ({
+      AD_READ_CALL_INDEXES[source].map((index): FeatureCall<BrandScanInput, ScanState> => ({
         index,
         fn: 'ad-read',
         build({ loaded, prompt }) {
-          const ads = readTurn(loaded, source, turn)
+          const ads = loaded.reads.get(index) ?? []
           const pictures = ads.flatMap((ad) => (ad.pictureKey ? [ad.pictureKey] : []))
           return pictures.length === ads.length && ads.length > 0 ? adReadCall(source, ads, pictures, prompt) : null
         },
@@ -139,7 +147,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
         corrected: kit?.accounts?.corrected ?? {},
         stored: await storedPastAds(on, input.brandId),
         kept: none(),
-        unread: none(),
+        reads: new Map(),
       },
     }
   },
@@ -151,13 +159,12 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       const ads = site ? scrapedAds(source, output, input, site, loaded) : []
       const kept = await keepPastAds(on, { id: input.brandId, name: input.name }, ads, loaded.stored)
       loaded.kept[source] = kept
-      loaded.unread[source] = kept.filter((ad) => !ad.read)
+      const plan = await planReads(on, kept, AD_READ_CALL_INDEXES[source], READS_A_CALL)
+      for (const [call, ads] of plan) loaded.reads.set(call, ads)
       return
     }
-    for (const source of PAST_AD_SOURCES) {
-      const turn = AD_READ_CALL_INDEXES[source].indexOf(index)
-      if (turn >= 0) await writeReads(on, readTurn(loaded, source, turn), output)
-    }
+    const read = loaded.reads.get(index)
+    if (read) await writeReads(on, read, output)
   },
   async finished(on, input, answers, loaded) {
     const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
@@ -236,11 +243,6 @@ function scrapedAds(
   )
   const isBrand = (advertiser: string) => (company && 'id' in company ? true : names.has(plainName(advertiser)))
   return keptLinkedinAds(output, isBrand, removed)
-}
-
-/** The past ads of `source` the read call of `turn` reads: five of those still unread, in turn. */
-function readTurn(loaded: ScanState, source: PastAdSource, turn: number): KeptPastAd[] {
-  return loaded.unread[source].slice(turn * READS_A_CALL, (turn + 1) * READS_A_CALL)
 }
 
 /** The reads of the past ads the scan kept from each place, in their order. */

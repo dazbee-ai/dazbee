@@ -101,14 +101,25 @@ beforeAll(async () => {
 afterAll(() => sites.close())
 
 /**
- * Runs a scan of `brand`'s website for `who`, answered from its recording, each function in `answers` as it says; the
- * job, how it ended, and the requests its seller was sent.
+ * Runs a scan of `brand`'s website for `who`, or the next attempt of its saved scan `job`, answered from its recording,
+ * each function in `answers` as it says, aborted by `signal`; the job, how it ended, and the requests its seller was
+ * sent.
  */
 export async function scan(
   who: FlowWorkspace,
   brand: Brand,
   answers: Answers = {},
-  { files = memoryFiles(), onCall }: { files?: PictureFiles; onCall?: (fn: string) => Promise<void> } = {},
+  {
+    files = memoryFiles(),
+    onCall,
+    job: saved,
+    signal,
+  }: {
+    files?: PictureFiles
+    onCall?: (fn: string) => Promise<void>
+    job?: string
+    signal?: AbortSignal
+  } = {},
 ) {
   const requests: SellerRequest[] = []
   const seller = await recordedSeller(brand, answers, async (request) => {
@@ -116,8 +127,8 @@ export async function scan(
     await onCall?.(request.call.function)
   })
   const input: BrandScanInput = { brandId: who.brand, name: BRANDS[brand].name, website: BRANDS[brand].website }
-  const job = await saveFlow(who, { kind: 'brand-scan', input })
-  const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside: sites.settings })
+  const job = saved ?? (await saveFlow(who, { kind: 'brand-scan', input }))
+  const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside: sites.settings }, signal)
   return { job, ended, requests }
 }
 

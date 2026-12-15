@@ -1,8 +1,9 @@
 // A brand scan's past ads: each ad or post it keeps, its picture fetched with the safe fetch and added to the brand's
 // asset library tagged past-ad, and its row in the past ads; an ad already stored with its read is neither fetched
-// nor read again, and one the person removed, or whose picture they deleted from the library, is never added back.
-// Each ad read is written on its past ad.
-import { and, eq, isNull, ne, notExists, sql } from 'drizzle-orm'
+// nor read again, one stored without its read is read again from the picture stored, and one the person removed, or
+// whose picture they deleted from the library, is never added back. Each unread past ad is given to one read call of
+// the scan's job, kept on its row, so a retried scan reads it in the same call; each ad read is written on its past ad.
+import { and, eq, inArray, isNull, ne, notExists, sql } from 'drizzle-orm'
 
 import { assets, newId, pastAds } from '@dazbee/db'
 import { type AdRead, AdReadAnswer, adReadOf, type CallOutput, MAX_UPLOAD_BYTES, PAST_AD_TAG } from '@dazbee/schema'
@@ -14,21 +15,28 @@ import { pictureAssets, PictureRefused } from './assets.ts'
 import type { FeatureRun } from './types.ts'
 
 /**
- * A past ad as the brand had it before the scan: its id, its picture's asset, its read, and whether the person removed
- * it or deleted its picture.
+ * A past ad as the brand had it before the scan: its id, its picture's asset and stored original, its read, the job
+ * and read call it was given to, and whether the person removed it or deleted its picture.
  */
 export interface StoredPastAd {
   id: string
   assetId: string
+  pictureKey: string | null
   read: AdRead | null
+  readJob: string | null
+  readCall: number | null
   removed: boolean
 }
 
-/** An ad the scan kept, as a past ad: its row's id, its read when it has one, and its picture's key while it has none. */
+/**
+ * An ad the scan kept, as a past ad: its row's id, its read when it has one, its picture's stored original, and the
+ * read call of the scan's job it is given to, if any.
+ */
 export interface KeptPastAd extends ScrapedAd {
   pastAdId: string
   read: AdRead | null
   pictureKey: string | null
+  readCall: number | null
 }
 
 /** How long fetching one ad's picture may take. */
@@ -48,9 +56,12 @@ export async function storedPastAds(on: FeatureRun, brand: string): Promise<Map<
     .select({
       id: pastAds.id,
       assetId: pastAds.assetId,
+      pictureKey: pastAds.pictureKey,
       source: pastAds.source,
       sourceId: pastAds.sourceId,
       read: pastAds.read,
+      readJob: pastAds.readJob,
+      readCall: pastAds.readCall,
       removedAt: pastAds.removedAt,
       deletedAt: assets.deletedAt,
     })
@@ -58,17 +69,17 @@ export async function storedPastAds(on: FeatureRun, brand: string): Promise<Map<
     .innerJoin(assets, eq(assets.id, pastAds.assetId))
     .where(and(eq(pastAds.brandId, brand), eq(pastAds.workspaceId, on.workspace)))
   return new Map(
-    rows.map((row) => [
-      pastAdKey(row),
-      { id: row.id, assetId: row.assetId, read: row.read, removed: row.removedAt !== null || row.deletedAt !== null },
+    rows.map(({ source, sourceId, removedAt, deletedAt, ...row }) => [
+      pastAdKey({ source, sourceId }),
+      { ...row, removed: removedAt !== null || deletedAt !== null },
     ]),
   )
 }
 
 /**
- * Keeps `ads` as past ads of the brand, in their order: one stored with its read as it is, every other one with its
- * picture fetched and added to the brand's library, and its row written. An ad the person removed, or whose picture
- * can't be fetched or isn't one the library takes, is left out.
+ * Keeps `ads` as past ads of the brand, in their order: one stored with its read or its picture's original as it is,
+ * every other one with its picture fetched and added to the brand's library, and its row written. An ad the person
+ * removed, or whose picture can't be fetched or isn't one the library takes, is left out.
  */
 export async function keepPastAds(
   on: FeatureRun,
@@ -79,7 +90,10 @@ export async function keepPastAds(
   const kept = await inTurns(ads, FETCHES_AT_ONCE, async (ad): Promise<KeptPastAd | null> => {
     const before = stored.get(pastAdKey(ad))
     if (before?.removed) return null
-    if (before?.read) return { ...ad, pastAdId: before.id, read: before.read, pictureKey: null }
+    if (before && (before.read || before.pictureKey)) {
+      const readCall = before.readJob === on.job ? before.readCall : null
+      return { ...ad, pastAdId: before.id, read: before.read, pictureKey: before.pictureKey, readCall }
+    }
     try {
       return await addPastAd(on, brand, ad, before ?? null)
     } catch (error) {
@@ -90,6 +104,42 @@ export async function keepPastAds(
     }
   })
   return kept.filter((ad): ad is KeptPastAd => ad !== null)
+}
+
+/**
+ * Gives each unread ad of `ads` to one of the read calls `calls`, at most `perCall` a call, and keeps it on its row;
+ * the ads each call reads, in their order. An ad this job gave to a call before stays with it, read or not, so a call
+ * an earlier attempt made numbers the same ads; the rest fill the calls no ad was given to yet.
+ */
+export async function planReads(
+  on: FeatureRun,
+  ads: readonly KeptPastAd[],
+  calls: readonly number[],
+  perCall: number,
+): Promise<Map<number, KeptPastAd[]>> {
+  const plan = new Map<number, KeptPastAd[]>(calls.map((call) => [call, []]))
+  for (const ad of ads) if (ad.readCall !== null) plan.get(ad.readCall)?.push(ad)
+  const free = calls.filter((call) => plan.get(call)?.length === 0)
+  const waiting = ads.filter((ad) => !ad.read && (ad.readCall === null || !plan.has(ad.readCall)))
+  for (const [turn, call] of free.entries()) {
+    const given = waiting.slice(turn * perCall, (turn + 1) * perCall)
+    if (given.length === 0) break
+    plan.set(call, given)
+    await on.db
+      .update(pastAds)
+      .set({ readJob: on.job, readCall: call })
+      .where(
+        and(
+          inArray(
+            pastAds.id,
+            given.map((ad) => ad.pastAdId),
+          ),
+          eq(pastAds.workspaceId, on.workspace),
+        ),
+      )
+    for (const ad of given) ad.readCall = call
+  }
+  return plan
 }
 
 /**
@@ -140,10 +190,11 @@ async function addPastAd(
         sourceId: ad.sourceId,
         link: ad.link,
         startedAt: ad.startedAt,
+        pictureKey,
       })
       .onConflictDoUpdate({
         target: [pastAds.brandId, pastAds.source, pastAds.sourceId],
-        set: { assetId, link: ad.link, startedAt: ad.startedAt },
+        set: { assetId, pictureKey, link: ad.link, startedAt: ad.startedAt },
       })
       .returning({ id: pastAds.id })
     if (!row) throw new Error(`the past ad ${pastAdKey(ad)} was not written`)
@@ -166,7 +217,7 @@ async function addPastAd(
     }
     return row.id
   })
-  return { ...ad, pastAdId, read: null, pictureKey }
+  return { ...ad, pastAdId, read: null, pictureKey, readCall: null }
 }
 
 /** Runs `task` on each of `items`, at most `atOnce` at a time; their results, in order. */

@@ -5,8 +5,8 @@
 import { and, asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { assets, brandKits, newId, pastAds } from '@dazbee/db'
-import { type BrandAccounts, NO_ACCOUNTS, PAST_AD_TAG } from '@dazbee/schema'
+import { aiJobs, assets, brandKits, newId, pastAds } from '@dazbee/db'
+import { AdReadAnswer, adReadOf, type BrandAccounts, NO_ACCOUNTS, PAST_AD_TAG } from '@dazbee/schema'
 
 import { db } from '../test-ai.ts'
 import { besideKit, type Brand, recordedOutput, scan } from './test-brand-scan.ts'
@@ -166,6 +166,47 @@ describe('the brand scan’s ads', () => {
     expect(asset?.deletedAt).not.toBeNull()
   })
 
+  it('reads an unread ad again from the picture stored, without fetching it', async () => {
+    const who = await flowWorkspace()
+    await scan(who, 'sleepyowl')
+    const [unread] = await pastAdsOf(who, 'meta')
+    if (!unread) throw new Error('no past ad')
+    await db.update(pastAds).set({ pictureKey: 'test/stored', read: null }).where(eq(pastAds.id, unread.id))
+
+    const again = await scan(who, 'sleepyowl')
+    expect(again.ended.state).toBe('done')
+    const reads = again.requests.filter((request) => request.call.function === 'ad-read')
+    expect(reads.map((request) => (request.input.kind === 'text' ? request.input.pictures : []))).toEqual([
+      ['test/stored'],
+    ])
+  })
+
+  it('writes the reads a retried scan replays onto the ads they were made for', async () => {
+    const who = await flowWorkspace()
+    const crash = new AbortController()
+    const taken = scan(
+      who,
+      'sleepyowl',
+      { 'ad-read#7': 'fail' },
+      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-profile' && crash.abort('taken-back')) },
+    )
+    await expect(taken).rejects.toBe('taken-back')
+    const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))
+    if (!job) throw new Error('no job')
+
+    const again = await scan(who, 'sleepyowl', {}, { job: job.id })
+    expect(again.ended.state).toBe('done')
+    const reads = again.requests.filter((request) => request.call.function === 'ad-read')
+    expect(reads.map((request) => request.call.index)).toEqual([7])
+    const recorded = [6, 7].flatMap((index) =>
+      AdReadAnswer.parse(recordedOutput('sleepyowl', 'ad-read', index).json).reads.map(
+        (read) => adReadOf(read).headline,
+      ),
+    )
+    const meta = await pastAdsOf(who, 'meta')
+    expect(meta.map((ad) => ad.read?.headline).sort()).toEqual(recorded.sort())
+  })
+
   it('reads an ad left unread again, deleting the picture it showed before when the picture changed', async () => {
     const who = await flowWorkspace()
     await scan(who, 'sleepyowl')
@@ -175,7 +216,8 @@ describe('the brand scan’s ads', () => {
     if (!picture) throw new Error('no picture')
     const before = newId()
     await db.insert(assets).values({ ...picture, id: before, sha256: 'a picture the ad showed before' })
-    await db.update(pastAds).set({ assetId: before, read: null }).where(eq(pastAds.id, unread.id))
+    // A past ad kept before its picture's original was stored is fetched again.
+    await db.update(pastAds).set({ assetId: before, pictureKey: null, read: null }).where(eq(pastAds.id, unread.id))
 
     const again = await scan(who, 'sleepyowl')
     expect(again.ended.state).toBe('done')

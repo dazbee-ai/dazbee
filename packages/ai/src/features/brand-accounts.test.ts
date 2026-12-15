@@ -115,6 +115,26 @@ describe('scanAccounts', () => {
     expect(accounts).toMatchObject({ pageId: null, searchPage: true })
   })
 
+  it('never matches a corrected page by the Instagram account', () => {
+    const accounts = scanAccounts({
+      links: ['https://www.instagram.com/sleepyowlcoffee'],
+      names: ['Sleepy Owl'],
+      pages: SLEEPY_OWL_PAGES,
+      corrected: { facebook: { link: 'https://www.facebook.com/sleepyowlindia' } },
+    })
+    expect(accounts.pageId).toBeNull()
+  })
+
+  it('searches for no page when the site links no Facebook or Instagram account', () => {
+    const accounts = scanAccounts({
+      links: ['https://www.linkedin.com/company/sleepy-owl'],
+      names: ['Sleepy Owl'],
+      pages: SLEEPY_OWL_PAGES,
+      corrected: {},
+    })
+    expect(accounts).toMatchObject({ pageId: null, searchPage: false })
+  })
+
   it('reads a page whose link gives its number without searching', () => {
     for (const link of [
       'https://www.facebook.com/profile.php?id=61550000000000',

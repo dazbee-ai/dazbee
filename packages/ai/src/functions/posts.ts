@@ -68,18 +68,23 @@ export function postsCall(handle: string): CallInput {
   return { kind: 'scrape', target: handle }
 }
 
-/** The latest `MAX_POSTS` posts the answer holds that show a picture, newest first; none for any other output. */
+/**
+ * The latest `MAX_POSTS` posts the answer holds that show a picture, each once by its code, newest first; none for any
+ * other output.
+ */
 export function instagramPostsOf(output: CallOutput | undefined): ScrapedAd[] {
   if (output?.kind !== 'text') return []
   const answer = PostsAnswer.safeParse(output.json)
   if (!answer.success) return []
   const first = (versions: z.infer<typeof Versions>) => versions?.candidates?.find(Boolean)?.url ?? null
+  const seen = new Set<string>()
   return (answer.data.items ?? [])
     .flatMap((post): ScrapedAd[] => {
-      if (!post) return []
+      if (!post || seen.has(post.code)) return []
       const picture =
         first(post.image_versions2) ?? post.display_uri ?? first(post.carousel_media?.find(Boolean)?.image_versions2)
       if (!picture) return []
+      seen.add(post.code)
       return [
         {
           source: 'instagram',

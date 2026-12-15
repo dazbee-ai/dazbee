@@ -272,8 +272,8 @@ export function PromptFrame({
           />
 
           <div className="flex items-center gap-2 border-t border-line pt-4">
-            {/* The tools wrap among themselves, so Plan / Generate and send always stay on the row's end. */}
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {/* One row: the tools shrink, the project's name cut short first, so Plan / Generate and send stay on its end. */}
+            <div className="flex min-w-0 flex-1 items-center gap-1 [&>*]:min-w-0">
               <HomeAttachMenu
                 workspaceId={workspaceId}
                 brandId={brandId}

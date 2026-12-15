@@ -1,4 +1,4 @@
-export { SvgError, svgSize, svgToLayers, type ConvertOptions, type Converted, type SvgProblem } from './convert.ts'
+export { SvgError, svgToLayers, type ConvertOptions, type Converted, type SvgProblem } from './convert.ts'
 export type { SvgImage } from './images.ts'
 export { boundsOf, pathData, transformed } from './path-data.ts'
 export { svgMarkup, SVG_TYPE } from './sniff.ts'

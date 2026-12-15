@@ -36,6 +36,13 @@
       "when": 1797271626975,
       "tag": "0004_feed_created_by",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797302421622,
+      "tag": "0005_brand-scan",
+      "breakpoints": true
     }
   ]
 }

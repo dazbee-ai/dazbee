@@ -2,6 +2,7 @@
 // needs read from our storage as the editor reads it: the fonts we ship, the faces of the brand's
 // catalog families its texts are drawn in, the originals of its images (the kit's logo where a
 // picture follows it), and its brand kit's values. Pictures are drawn one at a time (`inDrawingTurn`).
+import { getBrandKit } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import { FALLBACK_FAMILIES, withBrandFonts } from '@dazbee/fonts'
 import { loadFontFiles } from '@dazbee/fonts/node'
@@ -11,7 +12,6 @@ import { brandVariables, coverFrame, type Design, fontUses, imageAssetIds } from
 import { originalKey, type Storage } from '@dazbee/storage'
 
 import { findAsset } from '../assets/assets.ts'
-import { getBrandKit } from '../brand-kits/brand-kits.ts'
 import { fontFiles } from '../fonts/fonts.ts'
 import { inDrawingTurn } from './drawing-turn.ts'
 

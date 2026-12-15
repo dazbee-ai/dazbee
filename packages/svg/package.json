@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./test-hostile-files": "./src/test-hostile-files.ts"
+    "./test-hostile-files": "./src/test-hostile-files.ts",
+    "./test-pictures": "./src/test-pictures.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

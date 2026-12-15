@@ -1,4 +1,8 @@
-// AI calls and metering (ADR-0022, ADR-0023), shared by the API and the worker.
+// AI calls and metering (ADR-0022, ADR-0023), shared by the API and the worker, and the brand kit pieces and safe
+// fetch of outside files they share.
+export { brandFamilies, fontsVisibleTo, listFonts, toFontFace, toFontFamilies } from './brand-kit/fonts.ts'
+export { type FontMatch, matchFont } from './brand-kit/font-match.ts'
+export { fillBrandKit, getBrandKit, InvalidKit, saveBrandKit } from './brand-kit/save.ts'
 export {
   type AiCall,
   callAi,
@@ -10,7 +14,7 @@ export {
 } from './call.ts'
 export { CUT_OFF } from './call-log.ts'
 export { CALL_PIXELS, callSize, type PictureLimits, pictureLimits, shapeOf } from './call-size.ts'
-export { pictureAssets } from './features/assets.ts'
+export { pictureAssets, PictureRefused } from './features/assets.ts'
 export { actionHold, estimateAction, featureSeconds } from './features/estimate.ts'
 export { FEATURES } from './features/features.ts'
 export { featureCalls, flowCalls, type HeldCall, holdOf } from './features/holds.ts'
@@ -112,3 +116,12 @@ export { type AiSettings, aiSettingsOf } from './settings.ts'
 export { modelKinds, routeModel, type RouteSeller, type SellerRoute, sellerPricing } from './seller-route.ts'
 export { settleUnknownCalls, type Settled } from './unknown-calls.ts'
 export { WARM_UP, WARM_UP_CALLS, WARM_UP_PAUSE_MS, type WarmUpCall, warmUpLayerSplit } from './warm-up.ts'
+export { MAX_OUTSIDE_PIXELS, outsidePictureType, pictureTypeOf } from './outside/outside-picture.ts'
+export {
+  type FetchedFile,
+  FetchRefused,
+  type LookupCallback,
+  safeFetch,
+  type SafeFetchLimits,
+  type SafeFetchSettings,
+} from './outside/safe-fetch.ts'

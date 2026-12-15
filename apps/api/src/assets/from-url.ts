@@ -3,20 +3,17 @@
 // CanvasKit's decode, the SVG reader), as an upload is, one at a time.
 import { createHash } from 'node:crypto'
 
+import { type FetchedFile, outsidePictureType, safeFetch, type SafeFetchSettings } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import {
   type AddAssetFromUrl,
   type AssetSummary,
   FROM_URL_TIMEOUT_MS,
   type ImageType,
-  MAX_SVG_BYTES,
   MAX_UPLOAD_BYTES,
-  readImageHeader,
 } from '@dazbee/schema'
 import { originalKey, type Storage } from '@dazbee/storage'
-import { SVG_TYPE, svgMarkup } from '@dazbee/svg'
 
-import { type FetchedFile, safeFetch, type SafeFetchSettings } from '../fetch/safe-fetch.ts'
 import { assertAssetOwner, type AssetOwner, InvalidUpload, recordAsset, withTags } from './assets.ts'
 
 /** Another picture is being added from a link; this one is refused until it ends. */
@@ -28,13 +25,6 @@ export class AddingFromUrlBusy extends Error {
 
 /** The pictures from links a member may add in an hour, themselves and their agents together. */
 export const FROM_URL_PER_HOUR = 60
-/**
- * The most pixels a picture from outside has, from a link or an agent's upload link: a 6,000 × 4,000 photo and a
- * little more. Its decode (4 bytes a pixel, and a third more for the thumbnail's mipmaps) then fits beside everything
- * else in the API's 512 MB.
- */
-export const MAX_OUTSIDE_PIXELS = 25_000_000
-
 /**
  * The most pictures added from links at once in the process: one, as each holds up to `MAX_UPLOAD_BYTES` and a
  * decode while it is fetched and recorded.
@@ -106,7 +96,15 @@ export async function recordFetched(
     owner?: AssetOwner | undefined
   },
 ): Promise<AssetSummary> {
-  return recordPicture(db, storage, workspaceId, brandId, file.bytes, pictureType(file), named)
+  return recordPicture(
+    db,
+    storage,
+    workspaceId,
+    brandId,
+    file.bytes,
+    outsidePictureType(file, (message) => new InvalidUpload(message)),
+    named,
+  )
 }
 
 /**
@@ -138,44 +136,6 @@ export async function recordPicture(
   if (!(await storage.exists(key))) await storage.put(key, bytes, contentType)
   const asset = await recordAsset(db, storage, workspaceId, brandId, sha256, name, bytes, owner, initialTags)
   return withTags(db, workspaceId, brandId, asset, tags)
-}
-
-/**
- * The type of picture the bytes are, by their header for a PNG, JPEG or WebP, or by the markup of their first
- * `MAX_SVG_BYTES` for an SVG file; null for anything else.
- */
-export function pictureTypeOf(bytes: Uint8Array): ImageType | null {
-  const header = readImageHeader(bytes)
-  if (header) return header.contentType
-  return svgMarkup(Buffer.from(bytes.subarray(0, MAX_SVG_BYTES + 1)).toString('utf8')) ? SVG_TYPE : null
-}
-
-/**
- * The type of picture the file is, read from its bytes: a PNG, JPEG or WebP by its header, at most
- * `MAX_OUTSIDE_PIXELS`, or an SVG file by its markup, at most `MAX_SVG_BYTES`. It throws `InvalidUpload` for
- * anything else, saying what the site sent when that is a media type.
- */
-function pictureType({ bytes, contentType }: FetchedFile): ImageType {
-  const header = readImageHeader(bytes)
-  if (header) {
-    if (header.width * header.height > MAX_OUTSIDE_PIXELS)
-      throw new InvalidUpload(
-        `A picture from a link is at most ${MAX_OUTSIDE_PIXELS / 1_000_000} megapixels; ask for a smaller one`,
-      )
-    return header.contentType
-  }
-  if (pictureTypeOf(bytes) === SVG_TYPE) {
-    if (bytes.length > MAX_SVG_BYTES)
-      throw new InvalidUpload(`An SVG file is at most ${MAX_SVG_BYTES / 1_000_000} MB; ask for a smaller one`)
-    return SVG_TYPE
-  }
-  const said = contentType?.split(';')[0]?.trim().toLowerCase() ?? ''
-  if (said === 'text/html' || said === 'application/xhtml+xml')
-    throw new InvalidUpload(
-      'The link opens a web page, not a picture: give the link of the picture itself (open the picture on its own and copy its address)',
-    )
-  const named = /^[a-z0-9.+-]{1,40}\/[a-z0-9.+-]{1,60}$/.test(said) ? ` (it is ${said})` : ''
-  throw new InvalidUpload(`The file at that link is not a PNG, JPEG, WebP or SVG picture${named}`)
 }
 
 /** A picture's name from its link: the last part of its path, else its host, at most 120 characters. */

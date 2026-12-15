@@ -2,10 +2,9 @@
 // its web manifest when the page links no logo; its colours by role, its fonts as the catalog's families, and its
 // logos best first, each fetched only when asked for. Every fetch of one read comes out of one budget of fetches and
 // time, and every file is capped in size. It changes nothing.
+import { type FetchedFile, FetchRefused, matchFont, safeFetch, type SafeFetchSettings } from '@dazbee/ai'
 import type { FontFamily, WebsiteFont } from '@dazbee/schema'
 
-import { type FetchedFile, FetchRefused, safeFetch, type SafeFetchSettings } from '../fetch/safe-fetch.ts'
-import { matchFont } from './font-match.ts'
 import { type ColorRoles, colorRoles, parseColor } from './site-colors.ts'
 import { largestSide, linkOf } from './site-links.ts'
 import { type LogoSource, readSitePage, type SiteIcon, type SitePage } from './site-page.ts'

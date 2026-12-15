@@ -7,14 +7,13 @@ import { createHash } from 'node:crypto'
 
 import { and, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 
+import { brandFamilies, fontsVisibleTo, toFontFace, toFontFamilies } from '@dazbee/ai'
 import { type Db, fontFaces, newId } from '@dazbee/db'
-import { facesToLoad, type FontUse, type GoogleFamily } from '@dazbee/fonts'
-import { GOOGLE_FONTS } from '@dazbee/fonts/google'
+import { facesToLoad, type FontUse } from '@dazbee/fonts'
 import {
   byCodeUnits,
   type FontCatalogParts,
   type FontFace,
-  type FontFamily,
   type FontLink,
   type FontUploadTicket,
   googleFontListPath,
@@ -44,44 +43,8 @@ export interface GoogleFontList {
 type Row = typeof fontFaces.$inferSelect
 
 const keyOf = (row: Row) => (row.workspaceId ? uploadedFontKey(row.workspaceId, row.sha256) : googleFontKey(row.sha256))
-const toFace = (row: Row): FontFace => ({
-  id: row.id,
-  family: row.family,
-  weight: row.weight,
-  ...(row.weightMin !== null && row.weightMax !== null ? { weights: { min: row.weightMin, max: row.weightMax } } : {}),
-  style: row.style,
-  source: row.source,
-  byteSize: row.byteSize,
-})
-const byFace = (a: Row, b: Row) => (a.style === b.style ? a.weight - b.weight : a.style === 'normal' ? -1 : 1)
-
-/** What a brand can use: every Google face and the brand's own uploads. */
-const visibleTo = (workspaceId: string, brandId: string) =>
-  or(eq(fontFaces.source, 'google'), and(eq(fontFaces.workspaceId, workspaceId), eq(fontFaces.brandId, brandId)))
-
-/** The Google Fonts families by name, once looked up. */
-let googleByName: ReadonlyMap<string, GoogleFamily> | undefined
-
 /** The Google list last built or being built, with the fingerprint of the Google faces it is built from. */
 let builtList: { fingerprint: string; list: Promise<GoogleFontList> } | undefined
-
-/**
- * The catalog a brand picks from, families by name; a Google family with its place in Google
- * Fonts' popularity order and its scripts, from `GOOGLE_FONTS`. Only the named families, when some are named.
- */
-export async function listFonts(
-  db: Db,
-  workspaceId: string,
-  brandId: string,
-  names?: readonly string[],
-): Promise<FontFamily[]> {
-  if (names?.length === 0) return []
-  const rows = await db
-    .select()
-    .from(fontFaces)
-    .where(and(visibleTo(workspaceId, brandId), names ? inArray(fontFaces.family, [...names]) : undefined))
-  return toFamilies(rows)
-}
 
 /** The brand's catalog in two parts: the address of the Google list, the same for every brand, and its uploads. */
 export async function fontCatalogParts(db: Db, workspaceId: string, brandId: string): Promise<FontCatalogParts> {
@@ -92,7 +55,7 @@ export async function fontCatalogParts(db: Db, workspaceId: string, brandId: str
       .from(fontFaces)
       .where(and(eq(fontFaces.workspaceId, workspaceId), eq(fontFaces.brandId, brandId))),
   ])
-  return { google: googleFontListPath(list.hash), uploads: toFamilies(uploads) }
+  return { google: googleFontListPath(list.hash), uploads: toFontFamilies(uploads) }
 }
 
 /**
@@ -131,7 +94,7 @@ async function buildGoogleFontList(db: Db): Promise<GoogleFontList> {
   const rows = (await db.select().from(fontFaces).where(eq(fontFaces.source, 'google'))).sort((a, b) =>
     byCodeUnits(a.id, b.id),
   )
-  const bytes = new TextEncoder().encode(JSON.stringify(toFamilies(rows)))
+  const bytes = new TextEncoder().encode(JSON.stringify(toFontFamilies(rows)))
   return { hash: createHash('sha256').update(bytes).digest('hex').slice(0, 32), bytes }
 }
 
@@ -147,7 +110,7 @@ export async function fontLink(
   if (!row) return null
   const key = keyOf(row)
   const [file, preview] = await Promise.all([signedLink(storage, key), signedLink(storage, previewKey(key))])
-  return { face: toFace(row), url: file.url, previewUrl: preview.url, expiresAt: file.expiresAt }
+  return { face: toFontFace(row), url: file.url, previewUrl: preview.url, expiresAt: file.expiresAt }
 }
 
 /**
@@ -191,10 +154,10 @@ export async function fontFiles(
   const rows = await db
     .select()
     .from(fontFaces)
-    .where(and(inArray(fontFaces.family, names), visibleTo(workspaceId, brandId)))
-  const picked = [...families(rows)].flatMap(([family, faces]) =>
+    .where(and(inArray(fontFaces.family, names), fontsVisibleTo(workspaceId, brandId)))
+  const picked = [...brandFamilies(rows)].flatMap(([family, faces]) =>
     facesToLoad(
-      faces.map((row) => ({ ...toFace(row), row })),
+      faces.map((row) => ({ ...toFontFace(row), row })),
       uses.filter((use) => use.family === family),
     ).map(({ row }) => row),
   )
@@ -221,7 +184,7 @@ export async function startFontUpload(
     .where(
       and(eq(fontFaces.workspaceId, workspaceId), eq(fontFaces.brandId, brandId), eq(fontFaces.sha256, upload.sha256)),
     )
-  if (existing) return { face: toFace(existing), upload: null }
+  if (existing) return { face: toFontFace(existing), upload: null }
   const { url, expiresAt } = await signedUpload(storage, uploadedFontKey(workspaceId, upload.sha256), {
     contentType: upload.contentType,
     size: upload.byteSize,
@@ -250,7 +213,7 @@ export async function recordFont(
     .select()
     .from(fontFaces)
     .where(and(eq(fontFaces.workspaceId, workspaceId), eq(fontFaces.brandId, brandId), eq(fontFaces.sha256, sha256)))
-  if (existing) return toFace(existing)
+  if (existing) return toFontFace(existing)
   const refuse = await checkUpload(storage, key, bytes, sha256, InvalidFont)
   const info = readFontInfo(bytes)
   if (!info) throw await refuse('The upload is not a TrueType or OpenType font')
@@ -276,7 +239,7 @@ export async function recordFont(
     byteSize: bytes.length,
   } as const
   await replaceFace(db, row)
-  return toFace({ ...row, createdAt: new Date() })
+  return toFontFace({ ...row, createdAt: new Date() })
 }
 
 /**
@@ -307,46 +270,10 @@ export async function replaceFace(db: Db, row: typeof fontFaces.$inferInsert): P
   })
 }
 
-/** The faces of each family as the brand sees them: where it uploaded a family Google has, only its own. */
-function families(rows: Row[]): Map<string, Row[]> {
-  const out = new Map<string, Row[]>()
-  for (const row of rows) {
-    const known = out.get(row.family)
-    if (!known) out.set(row.family, [row])
-    else if (known[0]?.source === row.source) known.push(row)
-    else if (row.source === 'upload') out.set(row.family, [row])
-  }
-  for (const faces of out.values()) faces.sort(byFace)
-  return out
-}
-
-/** The catalog's families of these rows, by name in code-unit order, each face as `toFace` gives it. */
-function toFamilies(rows: Row[]): FontFamily[] {
-  return [...families(rows)]
-    .sort(([a], [b]) => byCodeUnits(a, b))
-    .map(([family, faces]) => {
-      const source = faces[0]?.source ?? 'google'
-      const listed = source === 'google' ? googleFamilies().get(family) : undefined
-      return {
-        family,
-        source,
-        category: faces[0]?.category ?? null,
-        ...(listed ? { rank: listed.rank, scripts: listed.scripts } : {}),
-        faces: faces.map(toFace),
-      }
-    })
-}
-
-/** `GOOGLE_FONTS` by family name. */
-function googleFamilies(): ReadonlyMap<string, GoogleFamily> {
-  googleByName ??= new Map(GOOGLE_FONTS.map((family) => [family.family, family]))
-  return googleByName
-}
-
 async function visibleFace(db: Db, workspaceId: string, brandId: string, faceId: string) {
   const [row] = await db
     .select()
     .from(fontFaces)
-    .where(and(eq(fontFaces.id, faceId), visibleTo(workspaceId, brandId)))
+    .where(and(eq(fontFaces.id, faceId), fontsVisibleTo(workspaceId, brandId)))
   return row ?? null
 }

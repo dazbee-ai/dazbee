@@ -2,10 +2,10 @@
 // Postgres and storage from Docker Compose, a stand-in Pixabay, and stand-in sites for the photos' downloads.
 import { afterAll, describe, expect, it } from 'vitest'
 
+import { PUBLIC_ADDRESS, testSites } from '@dazbee/ai/test-sites'
 import { AssetSummary, StockResults } from '@dazbee/schema'
 
 import { createApp } from '../app.ts'
-import { PUBLIC_ADDRESS, testSites } from '../fetch/test-sites.ts'
 import { sessionOfRequest } from '../sign-in/session.ts'
 import { authorization, brand, db, run, sessionSecret, storage, syncSecret, workspace } from '../test-api.ts'
 import { png, sha256 } from '../test-files.ts'

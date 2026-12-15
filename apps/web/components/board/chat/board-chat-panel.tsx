@@ -13,6 +13,7 @@ import type {
   BoardContent,
   ChatNextStep,
   IdeaAngle,
+  PickedFeedProduct,
 } from '@dazbee/schema'
 
 import {
@@ -94,10 +95,10 @@ export function BoardChatPanel({
   onNewChat: () => void
   onSelectChat: (chatId: string) => void
   onSendMessage: (payload: ChatComposerSubmit) => Promise<boolean>
-  onMakeFromIdea: (angle: IdeaAngle) => void
+  onMakeFromIdea: (angle: IdeaAngle, product?: PickedFeedProduct) => void
   onPutIdeaOnBoard: (angle: IdeaAngle) => void
   onIdeasFromBrief?: (() => void) | undefined
-  onQuickPrompt: (prompt: string, step?: ChatNextStep) => void
+  onQuickPrompt: (prompt: string, step?: ChatNextStep, product?: PickedFeedProduct) => void
   onTryAgain: (takeId: string) => void
   onStopJob: (jobId: string) => void
   onClearRefine?: (() => void) | undefined
@@ -310,7 +311,7 @@ export function BoardChatPanel({
                   angles={msg.payload.ideas}
                   defaultCollapsed={ideasCollapsed}
                   busy={sending || !canEdit}
-                  onMakeFour={onMakeFromIdea}
+                  onMakeFour={(angle) => onMakeFromIdea(angle, msg.payload.product)}
                   onPutOnBoard={onPutIdeaOnBoard}
                 />
               )}
@@ -364,7 +365,7 @@ export function BoardChatPanel({
                       key={`${step.tool}-${step.label}`}
                       type="button"
                       disabled={sending}
-                      onClick={() => onQuickPrompt(step.prompt, step)}
+                      onClick={() => onQuickPrompt(step.prompt, step, msg.payload.product)}
                       className="cursor-pointer rounded-full border border-line bg-bg px-2.5 py-1 text-caption text-muted transition-colors hover:border-line-strong hover:text-text active:scale-[0.97] disabled:opacity-50"
                     >
                       {step.label}

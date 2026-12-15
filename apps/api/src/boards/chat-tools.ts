@@ -212,6 +212,7 @@ export async function executeChatTool(
         payload: {
           ...basePayload,
           ideas: parsed.data.angles,
+          ...(productRef ? { product: productRef } : {}),
           nextSteps,
         },
       }

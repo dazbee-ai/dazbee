@@ -524,7 +524,7 @@ export function BoardStage({
           onNewChat={() => void stageChat.chat.createNewChat()}
           onSelectChat={(id) => void stageChat.chat.selectChat(id)}
           onSendMessage={stageChat.handleChatSend}
-          onMakeFromIdea={(angle) => void stageChat.handleMakeFromIdea(angle)}
+          onMakeFromIdea={(angle, product) => void stageChat.handleMakeFromIdea(angle, product)}
           onPutIdeaOnBoard={stageChat.handlePutIdeaOnBoard}
           onIdeasFromBrief={stageChat.handleIdeasFromBrief}
           onQuickPrompt={stageChat.handleQuickPrompt}

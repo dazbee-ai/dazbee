@@ -12,6 +12,7 @@ import {
   type ChatContextItem,
   type ChatNextStep,
   type IdeaAngle,
+  type PickedFeedProduct,
   type Point,
 } from '@dazbee/schema'
 
@@ -147,10 +148,11 @@ export function useBoardStageChat({
     return Boolean(res)
   }
 
-  const handleMakeFromIdea = async (angle: IdeaAngle) => {
+  const handleMakeFromIdea = async (angle: IdeaAngle, product?: PickedFeedProduct) => {
     await chat.sendMessage({
       text: format(b.chat.logPickedIdea, { title: angle.title }),
       pageId: activePageId,
+      ...(product ? { product } : {}),
       directAction: { kind: 'make_takes', words: angle.title, angle },
     })
   }
@@ -179,10 +181,11 @@ export function useBoardStageChat({
     })
   }
 
-  const handleQuickPrompt = (prompt: string, step?: ChatNextStep) => {
+  const handleQuickPrompt = (prompt: string, step?: ChatNextStep, product?: PickedFeedProduct) => {
     void chat.sendMessage({
       text: prompt,
       pageId: activePageId,
+      ...(product ? { product } : {}),
       ...(step?.tool === 'write_ideas' ? { directAction: { kind: 'write_ideas', words: prompt } } : {}),
     })
   }

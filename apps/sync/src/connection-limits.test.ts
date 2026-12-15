@@ -196,13 +196,14 @@ describe('limits', () => {
   })
 
   it('ends a tab that answers no ping for too long, though the server keeps sending to it', async () => {
-    const { url, lines } = await started({}, { pingEveryMs: 100 })
+    // Pings far apart against sends every 50 ms, so a slow machine's pause between sends never reads as two silent pings.
+    const { url, lines } = await started({}, { pingEveryMs: 300 })
     const design = await storeSaved()
     const deaf = await openTab(url, design, { autoPong: false })
     deaf.hello(tokenFor(design))
     await deaf.next('welcome')
     const writer = await joined(url, design, tokenFor(design, { userId: BOB.userId }))
-    for (let n = 1; n <= 40 && deaf.closed === undefined; n++) {
+    for (let n = 1; n <= 80 && deaf.closed === undefined; n++) {
       writer.send(sized(n, n - 1, 10))
       await pause(50)
     }

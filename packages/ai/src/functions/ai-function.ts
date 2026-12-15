@@ -6,6 +6,7 @@ import { AI_FUNCTIONS, type AiFunction } from '@dazbee/schema'
 import { adLibrary } from './ad-library.ts'
 import { adRead } from './ad-read.ts'
 import { brandProfile } from './brand-profile.ts'
+import { chatRouter } from './chat-router.ts'
 import { draft } from './draft.ts'
 import { layerPlan } from './layer-plan.ts'
 import { layerSplit } from './layer-split.ts'
@@ -39,6 +40,7 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'linkedin-ads': linkedinAds,
   'ad-read': adRead,
   shop,
+  'chat-router': chatRouter,
 } satisfies Record<AiFunction, AiFunctionDef>
 
 /** Whether `name` is one of the AI functions, not a test's own. */

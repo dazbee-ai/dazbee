@@ -163,6 +163,12 @@ const PRESETS: Record<
     ceiling: null,
     prompt: null,
   },
+  'chat-router/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'fast' },
+    ceiling: 2000,
+    prompt: '18b8318a74c99af347927bd5044f68d5a6204c82440685b336d71f55bfdfcd26',
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */

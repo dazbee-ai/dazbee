@@ -3,7 +3,7 @@
 import { serve } from '@hono/node-server'
 import { PgBoss } from 'pg-boss'
 
-import { ensureQueue, FLOW_QUEUE } from '@dazbee/ai'
+import { CALLS_QUEUE, ensureQueue, FLOW_QUEUE } from '@dazbee/ai'
 import { migrateDatabase, openDatabase } from '@dazbee/db'
 import { sessionSecret } from '@dazbee/session-token'
 import { openStorage, storageSettings } from '@dazbee/storage'
@@ -47,6 +47,7 @@ if (dev) await seedDevelopment(db)
 const boss = new PgBoss({ connectionString: databaseUrl, max: 2, supervise: false, schedule: false })
 boss.on('error', (e) => console.error(JSON.stringify({ msg: 'pg-boss error', error: String(e) })))
 await boss.start()
+await ensureQueue(boss, CALLS_QUEUE)
 await ensureQueue(boss, FLOW_QUEUE)
 
 // The development session reads session tokens too when it has a secret, so a check in the browser can sign in as a Reviewer.

@@ -78,6 +78,13 @@
       "when": 1797319832901,
       "tag": "0010_brief_product_photo",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797320697045,
+      "tag": "0011_board_chats",
+      "breakpoints": true
     }
   ]
 }

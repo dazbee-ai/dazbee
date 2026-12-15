@@ -89,7 +89,6 @@ export function BoardStage({
   const tryAgainRef = useRef<(takeId: string) => void>(() => {})
 
   const boardScope = { workspaceId, brandId, boardId }
-
   const ctrl = useBoardController({
     ...boardScope,
     projectId,
@@ -230,7 +229,6 @@ export function BoardStage({
     activePageItems.notes.length === 0 &&
     activePageItems.sections.length === 0 &&
     !activePageItems.comments.some(([, c]) => !c.parentId && !c.resolved)
-
   const showCentredChat =
     pageEmpty &&
     stageChat.chat.loaded &&
@@ -253,8 +251,7 @@ export function BoardStage({
     const engine = engineRef.current
     if (!comment || !engine) return
     if (pageId !== engine.snapshot().pageId) engine.setPage(pageId)
-    const targetPage = itemsOnPage(activeContent, pageId)
-    const pinWorld = commentPlace(comment, connectableWorldBoxes(targetPage))
+    const pinWorld = commentPlace(comment, connectableWorldBoxes(itemsOnPage(activeContent, pageId)))
     const { camera, viewport } = engine.snapshot()
     const zoom = Math.max(camera.zoom, 0.75)
     engine.setCamera({

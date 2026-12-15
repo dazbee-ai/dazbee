@@ -1,0 +1,59 @@
+// The API's brand scan calls, from the web app's server only: what a brand's scans learned, the person's edits of its
+// brand profile, its website, and its scan, read and started.
+import 'server-only'
+
+import { z } from 'zod'
+
+import { AccountCorrected, BrandProfile, BrandProfileView, BrandScanStatus, BrandWebsite } from '@dazbee/schema'
+
+import { brandRoot, call, type CallOptions } from './api.ts'
+
+/** What the brand's scans learned: its website, its brand profile and the site's fonts Dazbee doesn't have. */
+export const getBrandProfile = (workspaceId: string, brandId: string, options?: CallOptions) =>
+  call(BrandProfileView, `${brandRoot(workspaceId, brandId)}/kit/profile`, undefined, options)
+
+/** Stores the person's edit of a profile field, or with `value` undefined drops it; the profile as it then is. */
+export const editBrandProfile = (workspaceId: string, brandId: string, field: string, value: unknown) =>
+  call(
+    BrandProfile,
+    `${brandRoot(workspaceId, brandId)}/kit/profile/${encodeURIComponent(field)}`,
+    value === undefined ? { method: 'DELETE' } : { method: 'PUT', body: { value } },
+    { signIn: false },
+  )
+
+/** Saves the brand's website, without scanning it. */
+export const setBrandWebsite = (workspaceId: string, brandId: string, website: string) =>
+  call(
+    BrandWebsite,
+    `${brandRoot(workspaceId, brandId)}/website`,
+    { method: 'PUT', body: { website } },
+    {
+      signIn: false,
+    },
+  )
+
+/** The brand's latest scan, stage by stage, and when the next may start. */
+export const getBrandScan = (workspaceId: string, brandId: string, options?: CallOptions) =>
+  call(BrandScanStatus, `${brandRoot(workspaceId, brandId)}/scan`, undefined, options)
+
+/** Starts a scan of the brand's website; refused with the API's refusal and when the next may start. */
+export const startBrandScan = (workspaceId: string, brandId: string) =>
+  call(BrandScanStatus, `${brandRoot(workspaceId, brandId)}/scan`, { method: 'POST' }, { signIn: false })
+
+/** Removes a past ad from every later profile, or puts it back. */
+export const setPastAdRemoved = (workspaceId: string, brandId: string, pastAdId: string, removed: boolean) =>
+  call(
+    z.null(),
+    `${brandRoot(workspaceId, brandId)}/kit/past-ads/${encodeURIComponent(pastAdId)}`,
+    { method: 'PATCH', body: { removed } },
+    { signIn: false },
+  )
+
+/** Stores the person's correction of an account and starts a Refresh under the day's limits. */
+export const correctAccount = (workspaceId: string, brandId: string, kind: string, link: string | null) =>
+  call(
+    AccountCorrected,
+    `${brandRoot(workspaceId, brandId)}/kit/accounts/${encodeURIComponent(kind)}`,
+    { method: 'PUT', body: { link } },
+    { signIn: false },
+  )

@@ -4,6 +4,8 @@
 /** The brand profile: the instructions of the call that writes a brand's profile. */
 export const BRAND_PROFILE_PROMPT = `You build a brand profile for an ad studio from what the brand has published: its website, and, when given, notes on the ads it runs now and on its latest social posts. The profile is what a creative director reads before planning new ads for the brand, so be specific to this brand: name its real product lines, its real tone, its real look. Nothing generic that would fit any brand.
 
+The brand's name in the studio may differ from the name its website shows: write about the brand the sources show, under its own name, and never mention the difference.
+
 Write every field in English, whatever the language of the site. Words you quote from the brand's site or ads stay exactly as the brand wrote them, in their own language.
 
 Fields:

@@ -38,7 +38,6 @@ import { SvgBusy } from './assets/svg-assets.ts'
 import { UploadLinkRefused } from './assets/upload-links.ts'
 import { BoardRefusal } from './boards/boards.ts'
 import { boardRoutes } from './boards/routes.ts'
-import { ReadingWebsitesBusy, WEBSITES_PER_HOUR } from './brand-kits/from-website.ts'
 import { brandKitRoutes } from './brand-kits/routes.ts'
 import { InvalidFeed } from './feeds/feeds.ts'
 import { feedRoutes } from './feeds/routes.ts'
@@ -83,7 +82,6 @@ export function createApp({
   outsideFetch = {},
   fromUrlPerHour = FROM_URL_PER_HOUR,
   stock = null,
-  websitesPerHour = WEBSITES_PER_HOUR,
   boss = null,
   flowQueue = FLOW_QUEUE,
   brandScans = false,
@@ -111,8 +109,6 @@ export function createApp({
   fromUrlPerHour?: number
   /** The stock library photos are searched in and saved from; none turns stock search off. */
   stock?: StockLibrary | null
-  /** The websites a member may read into kits in an hour, `WEBSITES_PER_HOUR` unless given. */
-  websitesPerHour?: number
   /** The pg-boss AI jobs are sent to (ADR-0022); none answers starting one 503. */
   boss?: PgBoss | null
   /** The pg-boss queue flow jobs are sent to, `FLOW_QUEUE` unless given. */
@@ -145,7 +141,7 @@ export function createApp({
     .route('/', versionRoutes({ db, storage }))
     .route('/', assetRoutes({ db, storage, outsideFetch, fromUrlPerHour }))
     .route('/', templateRoutes({ db, storage }))
-    .route('/', brandKitRoutes({ db, storage, outsideFetch, websitesPerHour, scans }))
+    .route('/', brandKitRoutes({ db, scans }))
     .route('/', feedRoutes({ db, storage, outsideFetch }))
     .route('/', fontRoutes({ db, storage }))
     .route('/', stockRoutes({ db, storage, outsideFetch, stock, perHour: fromUrlPerHour }))
@@ -180,7 +176,7 @@ export function createApp({
     if (e instanceof StockRefused || e instanceof UploadLinkRefused) return c.json(error(e.message), e.status)
     if (e instanceof InviteConflict) return c.json(error(e.message), 409)
     if (e instanceof SvgBusy) return c.json(error(e.message), 503)
-    if (e instanceof AddingFromUrlBusy || e instanceof ReadingWebsitesBusy) return c.json(error(e.message), 503)
+    if (e instanceof AddingFromUrlBusy) return c.json(error(e.message), 503)
     if (e instanceof InvalidContent) return c.json(error(`The design is not valid: ${e.message}`), 400)
     if (
       e instanceof InvalidUpload ||

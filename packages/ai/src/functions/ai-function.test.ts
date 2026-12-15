@@ -87,7 +87,7 @@ const PRESETS: Record<
     model: 'gpt-6.1-terra',
     settings: { effort: 'low', tier: 'standard' },
     ceiling: 8000,
-    prompt: '62e3054f85ecccf236933186124305b5aea6b020684f72048c06f14c0a0536c3',
+    prompt: '662cddb8fbec1fd9eccb80fb225dcdb5ffcdf3224592f85642c75abcb71dbcae',
   },
   'ad-library/scrapecreators': {
     model: 'scrapecreators-api',

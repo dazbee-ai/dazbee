@@ -1,15 +1,26 @@
 // The brand kit laid out as the Brand kit page's form is, for a member who may only view it: each
 // colour's swatch, name and value and each font's name and family, the brand roles first, then the
 // logo and the tone of voice, and each text style's name and settings, with nothing that changes
-// them. A part the kit has nothing in is left out, but for the logo's.
-import { type BrandKit, type BrandTextStyle, brandTextStyleFamily, inBrandRoleOrder } from '@dazbee/schema'
+// them, with the brand's accounts above, and the brand profile and past ads the scan wrote and kept below. A part the kit has nothing in is left out, but for the logo's.
+import {
+  type BrandAccounts,
+  type BrandKit,
+  type BrandProfile,
+  type BrandTextStyle,
+  brandTextStyleFamily,
+  inBrandRoleOrder,
+  type PastAdView,
+} from '@dazbee/schema'
 
 import { brandPath } from '@/lib/brand-routes.ts'
 import { hexOf, hexText } from '@/lib/colour.ts'
 import type { Messages } from '@/lib/i18n/index.ts'
 
+import { BrandAccounts as BrandAccountsRow } from './brand-accounts.tsx'
+import { BrandProfileCard } from './brand-profile.tsx'
 import { weightName } from './font-catalog.ts'
 import { kitEntryName } from './kit-names.ts'
+import { PastAds } from './past-ads.tsx'
 import { letterSpacingUnit } from './text-style-fields.ts'
 
 const HEADING = 'text-ctl-lg font-semibold text-text'
@@ -29,6 +40,41 @@ function textStyleDetails(t: Messages, kit: BrandKit, style: BrandTextStyle) {
 }
 
 export function KitView({
+  t,
+  workspaceId,
+  brandId,
+  kit,
+  profile,
+  accounts,
+  pastAds,
+}: {
+  t: Messages
+  workspaceId: string
+  brandId: string
+  kit: BrandKit
+  /** The brand profile the scan wrote, or null before one. */
+  profile: BrandProfile | null
+  /** The accounts the scan found and the person corrected, null before both. */
+  accounts: BrandAccounts | null
+  /** The past ads the scan kept. */
+  pastAds: PastAdView[]
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      {accounts && (
+        <div className="rounded-card border border-line bg-card [&>div]:border-t-0">
+          <BrandAccountsRow accounts={accounts} />
+        </div>
+      )}
+      <KitParts t={t} workspaceId={workspaceId} brandId={brandId} kit={kit} />
+      <BrandProfileCard profile={profile} />
+      <PastAds workspaceId={workspaceId} brandId={brandId} ads={pastAds} />
+    </div>
+  )
+}
+
+/** The kit's colours, fonts, logo, voice and text styles. */
+function KitParts({
   t,
   workspaceId,
   brandId,

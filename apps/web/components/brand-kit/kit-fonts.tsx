@@ -29,12 +29,17 @@ import { format } from '@/lib/i18n/index.ts'
 
 import { FontPreview } from './font-preview.tsx'
 import { field, heading, iconButton, type KitBinding } from './kit-parts.ts'
+import { fontsToUpload, UnmatchedFonts } from './unmatched-fonts.tsx'
 
 /** Where the Brand kit page's specimens draw their families from. */
 export interface KitFontsWide {
   workspaceId: string
   brandId: string
   catalog: FontFamily[]
+  /** The fonts the brand's site uses that the catalog lacks, for the person to upload. */
+  unmatched: readonly string[]
+  /** Fetches the catalog again once a font is uploaded. */
+  refreshCatalog: () => Promise<void>
 }
 
 /** One row of the form: a role, set (`entry`) or not, or a font of the brand's own and its place among them. */
@@ -88,6 +93,14 @@ export function KitFonts({
             />
           ))}
         </ul>
+        <UnmatchedFonts
+          workspaceId={wide.workspaceId}
+          brandId={wide.brandId}
+          kit={kit}
+          change={change}
+          fonts={fontsToUpload(wide.unmatched, wide.catalog)}
+          onUploaded={wide.refreshCatalog}
+        />
         {!full && (
           <Button variant="secondary" size="md" onClick={add} className="self-start ps-3">
             <PlusIcon size={14} aria-hidden />

@@ -1,23 +1,32 @@
-// The routes of a brand's kit: reading it, saving it whole, filling it from the brand's website, and scanning the
-// brand's website and reading how the scan goes.
+// The routes of a brand's kit: reading it and saving it whole; reading what the brand's scans learned and editing its
+// brand profile; and scanning the brand's website and reading how the scan goes.
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 
-import { getBrandKit, type SafeFetchSettings, saveBrandKit } from '@dazbee/ai'
+import { getBrandKit, saveBrandKit } from '@dazbee/ai'
 import type { Db } from '@dazbee/db'
 import {
-  BrandFromWebsite,
+  type AccountCorrected,
+  BrandAccountKind,
   type BrandScanRefusal,
   type BrandScanRefused,
+  CorrectAccount,
+  EditProfileField,
+  ProfileFieldName,
   SaveBrandKit,
+  SetPastAdRemoved,
   StartBrandScan,
 } from '@dazbee/schema'
-import type { Storage } from '@dazbee/storage'
 
-import { requestLimit } from '../admin/waiting-list.ts'
 import { body, type Env, error, requireWriter } from '../http.ts'
-import { scanStatus, startBrandScan } from './brand-scan.ts'
-import { brandFromWebsite, ReadingWebsitesBusy, readingWebsitesBusy } from './from-website.ts'
+import {
+  brandProfileView,
+  correctAccount,
+  editProfile,
+  type ProfileEditRefusal,
+  setPastAdRemoved,
+} from './brand-profile.ts'
+import { scanStatus, startBrandScan, websiteLink } from './brand-scan.ts'
 
 /** What each refusal to start a scan answers. */
 const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 503]> = {
@@ -30,26 +39,21 @@ const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 50
   stopped: ['AI is paused for today. Try again tomorrow', 503],
 }
 
+/** What each refusal of a profile edit answers. */
+const EDIT_REFUSED: Record<ProfileEditRefusal, [string, 400 | 404]> = {
+  'no-profile': ['This brand has no profile yet; scan its website first', 404],
+  invalid: ['That is not a value this field takes', 400],
+}
+
 export function brandKitRoutes({
   db,
-  storage,
-  outsideFetch,
-  websitesPerHour,
   scans,
 }: {
   db: Db
-  storage: Storage
-  /** How the safe fetch reaches outside sites. */
-  outsideFetch: SafeFetchSettings
-  /** The websites a member may read into kits in an hour, themselves and their agents together. */
-  websitesPerHour: number
   /** Where scans' AI jobs are sent, and whether scanning is on. */
   scans: { boss: PgBoss | null; queue: string; on: boolean }
 }): Hono<Env> {
   const app = new Hono<Env>()
-  const websites = requestLimit({ perWindow: websitesPerHour })
-  // The members reading a website now, each one at a time.
-  const readingMembers = new Set<string>()
 
   // Brand kits (#53): the colours, fonts and text styles designs bind to, the logo and the tone of voice.
   app.get('/brands/:brandId/kit', async (c) => {
@@ -66,27 +70,61 @@ export function brandKitRoutes({
     return c.json(saved)
   })
 
-  // The kit filled from the brand's website, by whoever may save the kit.
-  app.post('/brands/:brandId/kit/from-website', requireWriter, async (c) => {
-    const { workspaceId } = c.var.membership
-    const { userId } = c.var.session
-    const input = await body(c.req.raw, BrandFromWebsite)
+  // What the brand's scans learned: its website, its brand profile and the site's fonts Dazbee doesn't have.
+  app.get('/brands/:brandId/kit/profile', async (c) => {
+    return c.json(await brandProfileView(db, c.var.membership.workspaceId, c.var.brand.id))
+  })
+
+  // The person's edit of one profile field, kept above what any later scan finds.
+  app.put('/brands/:brandId/kit/profile/:field', requireWriter, async (c) => {
+    const field = ProfileFieldName.safeParse(c.req.param('field'))
+    if (!field.success) return c.json(error('No such profile field'), 404)
+    const input = await body(c.req.raw, EditProfileField)
     if (input instanceof Response) return input
-    if (readingMembers.has(userId))
-      return c.json(error('This member is already reading a website into a kit; wait for it to finish'), 429)
-    // Checked before the read is counted, so a member Dazbee is too busy for keeps it.
-    if (readingWebsitesBusy()) throw new ReadingWebsitesBusy()
-    if (!websites.take(userId))
-      return c.json(
-        error(`This member has read as many websites as they may in an hour (${websitesPerHour}); try again later`),
-        429,
-      )
-    readingMembers.add(userId)
-    try {
-      return c.json(await brandFromWebsite(db, storage, outsideFetch, workspaceId, c.var.brand.id, input))
-    } finally {
-      readingMembers.delete(userId)
-    }
+    if (input.value === undefined) return c.json(error('Give the field’s value'), 400)
+    const edited = await editProfile(db, c.var.membership.workspaceId, c.var.brand.id, field.data, input.value)
+    if (typeof edited === 'string') return c.json(error(EDIT_REFUSED[edited][0]), EDIT_REFUSED[edited][1])
+    return c.json(edited)
+  })
+
+  // A profile field back to what the latest scan found, its edit dropped.
+  app.delete('/brands/:brandId/kit/profile/:field', requireWriter, async (c) => {
+    const field = ProfileFieldName.safeParse(c.req.param('field'))
+    if (!field.success) return c.json(error('No such profile field'), 404)
+    const reset = await editProfile(db, c.var.membership.workspaceId, c.var.brand.id, field.data, undefined)
+    if (typeof reset === 'string') return c.json(error(EDIT_REFUSED[reset][0]), EDIT_REFUSED[reset][1])
+    return c.json(reset)
+  })
+
+  // A past ad removed from every later profile, or put back.
+  app.patch('/brands/:brandId/kit/past-ads/:pastAdId', requireWriter, async (c) => {
+    const input = await body(c.req.raw, SetPastAdRemoved)
+    if (input instanceof Response) return input
+    const { workspaceId } = c.var.membership
+    const done = await setPastAdRemoved(db, workspaceId, c.var.brand.id, c.req.param('pastAdId'), input.removed)
+    return done ? c.body(null, 204) : c.json(error('No such past ad'), 404)
+  })
+
+  // The person's correction of an account, kept above what scans find, then a Refresh started under the day's limits.
+  app.put('/brands/:brandId/kit/accounts/:kind', requireWriter, async (c) => {
+    const kind = BrandAccountKind.safeParse(c.req.param('kind'))
+    if (!kind.success) return c.json(error('No such account'), 404)
+    const input = await body(c.req.raw, CorrectAccount)
+    if (input instanceof Response) return input
+    const link = input.link === null ? null : websiteLink(input.link)
+    if (link === null && input.link !== null) return c.json(error('Give the account’s link'), 400)
+    const workspace = c.var.membership.workspaceId
+    const accounts = await correctAccount(db, workspace, c.var.brand.id, kind.data, link ? { link } : null)
+    const starter = { workspace, brand: c.var.brand, member: c.var.session.userId }
+    const started = await startBrandScan({ db, ...scans }, starter)
+    const answer: AccountCorrected = started.ok
+      ? { accounts, scan: started.status, refused: null }
+      : {
+          accounts,
+          scan: null,
+          refused: { error: SCAN_REFUSED[started.refusal][0], refusal: started.refusal, nextAt: started.nextAt },
+        }
+    return c.json(answer)
   })
 
   // The brand's latest scan, stage by stage, and when the next may start.

@@ -1,12 +1,13 @@
-// The routes of a workspace, its brands and their designs: the workspace's summary and name, renaming,
+// The routes of a workspace, its brands and their designs: the workspace's summary and name, a brand's website, renaming,
 // copying and deleting a design, its picture and size for the library, and the token that opens it on
 // the sync server. Each is mounted under the workspace it is for.
-import { eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 
 import { grantsOf } from '@dazbee/ai'
-import { aiJobs, aiLedger, type Db } from '@dazbee/db'
+import { aiJobs, aiLedger, brands, type Db } from '@dazbee/db'
 import {
+  type BrandWebsite,
   CreateBrand,
   CreateDesign,
   type DesignCover,
@@ -14,6 +15,7 @@ import {
   DuplicateDesign,
   type OpenedDesign,
   type RecentItem,
+  SetBrandWebsite,
   type SyncToken,
   SyncTokenRequest,
   UpdateDesign,
@@ -26,7 +28,7 @@ import type { Storage } from '@dazbee/storage'
 import { signSyncToken } from '@dazbee/sync-token'
 
 import { listBoards } from '../boards/boards.ts'
-import { type BrandScans, scanNewBrand } from '../brand-kits/brand-scan.ts'
+import { type BrandScans, scanNewBrand, websiteLink } from '../brand-kits/brand-scan.ts'
 import { designCover, ensureDesignThumbnail } from '../drawing/design-thumbnails.ts'
 import { body, type Env, error, requireManager, requireUnlimited, requireWriter } from '../http.ts'
 import { userName } from '../sign-in/session.ts'
@@ -144,6 +146,20 @@ export function brandRoutes({
     const brand = await createBrand(db, workspaceId, input.name, input.website)
     if (input.website) await scanNewBrand(db, scans, { workspace: workspaceId, brand, member: c.var.session.userId })
     return c.json(brand, 201)
+  })
+
+  // The brand's website, saved as an https link when it names no scheme, for the kit page's scan to read.
+  app.put('/brands/:brandId/website', requireWriter, async (c) => {
+    const input = await body(c.req.raw, SetBrandWebsite)
+    if (input instanceof Response) return input
+    const website = websiteLink(input.website)
+    if (!website) return c.json(error('Give the brand’s website, such as example.com'), 400)
+    const { workspaceId } = c.var.membership
+    await db
+      .update(brands)
+      .set({ website })
+      .where(and(eq(brands.id, c.var.brand.id), eq(brands.workspaceId, workspaceId)))
+    return c.json({ website } satisfies BrandWebsite)
   })
 
   app.get('/brands/:brandId/designs', async (c) => {

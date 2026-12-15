@@ -16,8 +16,6 @@ import {
   AssetSummary,
   type AssetType,
   AssetUse,
-  type BrandFromWebsite,
-  BrandFromWebsiteAnswer,
   BrandSummary,
   DesignCover,
   DesignSummary,
@@ -578,15 +576,6 @@ export async function getBrandKit(workspaceId: string, brandId: string): Promise
  */
 export const saveBrandKit = (workspaceId: string, brandId: string, kit: SaveBrandKit) =>
   call(StoredBrandKit, `${brandRoot(workspaceId, brandId)}/kit`, { method: 'PUT', body: kit })
-
-/** Fills the brand's kit again from its website. */
-export const kitFromWebsite = (workspaceId: string, brandId: string, input: BrandFromWebsite, options?: CallOptions) =>
-  call(
-    BrandFromWebsiteAnswer,
-    `${brandRoot(workspaceId, brandId)}/kit/from-website`,
-    { method: 'POST', body: input },
-    options,
-  )
 
 /** A request to the API: its method, its body sent as JSON, and headers of its own. */
 type CallInit = { method: string; body?: unknown; headers?: Record<string, string> }

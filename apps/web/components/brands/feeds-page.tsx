@@ -169,7 +169,10 @@ export function BrandFeedsPage({
     try {
       const input = { name: next.name, variables: next.variables, rows: next.rows }
       const saved = next.id
-        ? await updateBrandFeed(workspaceId, brandId, next.id, input)
+        ? await updateBrandFeed(workspaceId, brandId, next.id, {
+            ...input,
+            ...(next.updatedAt ? { basedOn: next.updatedAt } : {}),
+          })
         : await createBrandFeed(workspaceId, brandId, input)
       setDirty(false)
       setQuery('')

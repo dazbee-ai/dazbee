@@ -14,6 +14,7 @@ import {
   PictureKey,
 } from './ai.ts'
 import { MAX_URL_LENGTH } from './api.ts'
+import { BrandProfile } from './brand-profile.ts'
 import type { Design, DesignInput, DesignMeta } from './design.ts'
 import { FRAME_GAP, NEW_FRAME_FILLS } from './frames.ts'
 import type { Layer } from './layers.ts'
@@ -110,6 +111,8 @@ export const RoundInput = FlowJob.extend({
   size: AiSize,
   mode: AiMode,
   brand: BrandFacts,
+  /** The brand profile the planner reads after the facts; none for a brand never scanned. */
+  profile: BrandProfile.optional(),
   logoKey: PictureKey.optional(),
 })
 export type RoundInput = z.infer<typeof RoundInput>

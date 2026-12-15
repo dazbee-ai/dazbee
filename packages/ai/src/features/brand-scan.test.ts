@@ -75,9 +75,11 @@ describe('the brand scan', () => {
         'ad-read',
         'ad-read',
         'ad-read',
+        'shop',
       ].map((fn) => [fn, 'done', 0n]),
     )
-    expect(calls.every((call) => (call.real ?? 0n) > 0n)).toBe(true)
+    // A Shopify shop's product list is read for nothing.
+    expect(calls.every((call) => (call.real ?? 0n) > 0n || call.fn === 'shop')).toBe(true)
     expect(await ledgerOf(job)).toEqual([])
   })
 

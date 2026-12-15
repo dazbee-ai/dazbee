@@ -4,7 +4,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { PgBoss } from 'pg-boss'
 
 import { getBrandKit, pictureAssets, ROUND_CALL, saveJob } from '@dazbee/ai'
-import { aiBoardRefines, aiBoardTakes, aiBriefs, aiJobs, assets, type Db, newId, type Tx } from '@dazbee/db'
+import { aiBoardRefines, aiBoardTakes, aiBriefs, aiJobs, assets, brandKits, type Db, newId, type Tx } from '@dazbee/db'
 import { boardOrderBetween } from '@dazbee/doc/board-sync'
 import {
   AI_PART_TAG,
@@ -364,6 +364,11 @@ async function boardRoundInput(
     voice,
   }
   const [logoKey] = logo ? await pictureKeys(db, workspace, brand.id, [logo], false) : []
+  const [kitRow] = await db
+    .select({ profile: brandKits.profile })
+    .from(brandKits)
+    .where(and(eq(brandKits.brandId, brand.id), eq(brandKits.workspaceId, workspace)))
+  const profile = kitRow?.profile ?? undefined
   const reference = request.kind === 'round' && request.reference ? request.reference : null
   const drawn =
     reference && 'designId' in reference ? await drawReference(db, storage, workspace, brand, reference) : null
@@ -380,6 +385,7 @@ async function boardRoundInput(
     size: request.size,
     mode: request.mode,
     brand: facts,
+    ...(profile ? { profile } : {}),
     ...(logoKey ? { logoKey } : {}),
     ...(referenceKey ? { referenceKey } : {}),
   }

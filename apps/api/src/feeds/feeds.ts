@@ -2,7 +2,7 @@
 // image ingestion into workspace SHA-256 deduplicated R2 asset storage (ADR-0010).
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 
-import type { SafeFetchSettings } from '@dazbee/ai'
+import { markProductsFeedDeleted, type SafeFetchSettings } from '@dazbee/ai'
 import { assets, type Db, feedRows, feeds, newId, users } from '@dazbee/db'
 import {
   type CreateFeed,
@@ -17,6 +17,7 @@ import {
   MAX_CSV_IMAGE_URLS,
   MAX_FEED_ROWS,
   MAX_FEED_VARIABLES,
+  sameFeedValues,
   type UpdateFeed,
   type VariantCellValue,
 } from '@dazbee/schema'
@@ -149,7 +150,13 @@ export async function createFeed(
   }
 }
 
-/** Updates a Brand Feed's name, variables, and/or full row list; null if not found. */
+/**
+ * Updates a Brand Feed's name, variables, and/or full row list; null if not found. Each row sent back with its id
+ * keeps its shop key and when the person last edited it, set to now when its values changed in a column the feed has
+ * after the save. Rows added after `basedOn` and not sent are kept after the rows sent, up to the most a feed holds,
+ * and a row no one edited that changed after `basedOn` keeps its stored values; the shop keys of the other
+ * rows left out are kept on the feed, so that no scan adds them back.
+ */
 export async function updateFeed(
   db: Db,
   workspaceId: string,
@@ -163,26 +170,66 @@ export async function updateFeed(
   const now = new Date()
   const nextName = input.name ?? existing.name
   const nextVariables = input.variables ?? existing.variables
-  const nextRows = input.rows ?? existing.rows
+  const nextRows = [...(input.rows ?? existing.rows)]
 
   await db.transaction(async (tx) => {
-    await tx
+    const [feed] = await tx
       .update(feeds)
       .set({ name: nextName, variables: nextVariables, updatedAt: now })
       .where(and(eq(feeds.id, feedId), eq(feeds.workspaceId, workspaceId), eq(feeds.brandId, brandId)))
+      .returning({ removedSourceKeys: feeds.removedSourceKeys })
 
     if (input.rows !== undefined) {
+      const stored = await tx
+        .select({
+          id: feedRows.id,
+          values: feedRows.values,
+          sourceKey: feedRows.sourceKey,
+          editedAt: feedRows.editedAt,
+          createdAt: feedRows.createdAt,
+          updatedAt: feedRows.updatedAt,
+        })
+        .from(feedRows)
+        .where(eq(feedRows.feedId, feedId))
+      const before = new Map(stored.map((row) => [row.id, row]))
+      const sent = new Set(nextRows.map((row) => row.id))
+      const basedOn = input.basedOn ? new Date(input.basedOn) : null
+      const unsent = stored.filter((row) => !sent.has(row.id))
+      // Rows added after the copy the save was edited from were never shown to the person, so they stay.
+      for (const row of unsent) {
+        if (basedOn && row.createdAt > basedOn && nextRows.length < MAX_FEED_ROWS)
+          nextRows.push({ id: row.id, values: row.values })
+      }
+      // A row no one edited that a scan updated after that copy keeps the scan's values.
+      for (const [index, row] of nextRows.entries()) {
+        const was = before.get(row.id)
+        if (basedOn && was && !was.editedAt && was.updatedAt > basedOn)
+          nextRows[index] = { id: row.id, values: was.values }
+      }
+      const kept = new Set(nextRows.map((row) => row.id))
+      const removed = unsent.flatMap((row) => (row.sourceKey && !kept.has(row.id) ? [row.sourceKey] : []))
+      if (removed.length > 0) {
+        const keys = [...new Set([...(feed?.removedSourceKeys ?? []), ...removed])]
+        await tx.update(feeds).set({ removedSourceKeys: keys }).where(eq(feeds.id, feedId))
+      }
+      const columns = nextVariables.map((variable) => variable.id)
       await tx.delete(feedRows).where(eq(feedRows.feedId, feedId))
       if (nextRows.length > 0) {
         await tx.insert(feedRows).values(
-          nextRows.map((row, position) => ({
-            id: row.id || newId(),
-            feedId,
-            position,
-            values: row.values,
-            createdAt: now,
-            updatedAt: now,
-          })),
+          nextRows.map((row, position) => {
+            const was = row.id ? before.get(row.id) : undefined
+            const edited = was && sameFeedValues(was.values, row.values, columns) ? was.editedAt : now
+            return {
+              id: row.id || newId(),
+              feedId,
+              position,
+              values: row.values,
+              sourceKey: was?.sourceKey ?? null,
+              editedAt: was ? edited : null,
+              createdAt: was?.createdAt ?? now,
+              updatedAt: now,
+            }
+          }),
         )
       }
     }
@@ -199,13 +246,19 @@ export async function updateFeed(
   }
 }
 
-/** Deletes a Brand Feed (cascading its rows); returns whether one was deleted. */
+/**
+ * Deletes a Brand Feed (cascading its rows); returns whether one was deleted. Deleting the brand's Products feed
+ * marks it deleted, so that no scan makes it again.
+ */
 export async function deleteFeed(db: Db, workspaceId: string, brandId: string, feedId: string): Promise<boolean> {
-  const deleted = await db
-    .delete(feeds)
-    .where(and(eq(feeds.id, feedId), eq(feeds.workspaceId, workspaceId), eq(feeds.brandId, brandId)))
-    .returning({ id: feeds.id })
-  return deleted.length > 0
+  return db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(feeds)
+      .where(and(eq(feeds.id, feedId), eq(feeds.workspaceId, workspaceId), eq(feeds.brandId, brandId)))
+      .returning({ fromScan: feeds.fromScan })
+    if (deleted?.fromScan) await markProductsFeedDeleted(tx, workspaceId, brandId)
+    return deleted !== undefined
+  })
 }
 
 /**

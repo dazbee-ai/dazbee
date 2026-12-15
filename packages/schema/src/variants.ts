@@ -107,6 +107,19 @@ export function normalizeColorCell(value: string): string {
   return /^#[0-9a-fA-F]{6}$/.test(value) ? (parseHexColor(value) ?? value) : value
 }
 
+/**
+ * Whether two feed rows hold the same values, a missing value the same as null: in every column, or in the columns
+ * `ids` names when given.
+ */
+export function sameFeedValues(
+  a: Readonly<Record<string, VariantCellValue>>,
+  b: Readonly<Record<string, VariantCellValue>>,
+  ids: Iterable<string> = new Set([...Object.keys(a), ...Object.keys(b)]),
+): boolean {
+  for (const id of ids) if ((a[id] ?? null) !== (b[id] ?? null)) return false
+  return true
+}
+
 /** Merges Brand Feed variables with design-local variables (deduplicating by id, feed first). */
 export function mergedVariantVariables(
   feedVariables: readonly FeedVariable[] = [],

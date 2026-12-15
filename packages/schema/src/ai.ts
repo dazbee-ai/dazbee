@@ -24,6 +24,7 @@ export const AI_FUNCTIONS = [
   'posts',
   'linkedin-ads',
   'ad-read',
+  'shop',
 ] as const
 
 export const AiFunction = z.enum(AI_FUNCTIONS)
@@ -341,15 +342,19 @@ export const LayerSplitResult = z.object({
 })
 export type LayerSplitResult = z.infer<typeof LayerSplitResult>
 
+/** The most pages beside its target one scrape call names. */
+export const MAX_SCRAPE_PAGES = 3
+
 /**
- * A scrape call: what a scraper reads, a website's address, a page's id, a handle or words to search for; the
- * preset's settings say which of its endpoints reads it and how.
+ * A scrape call: what a scraper reads, a website's address, a page's id, a handle or words to search for, and the
+ * site's pages it may read beside it; the preset's settings say which of its endpoints reads it and how.
  */
 export const ScrapeCall = z.object({
   kind: z.literal('scrape'),
   target: z.string().trim().min(1).max(2000),
   /** Which of the preset's endpoints reads it, for a preset that names several. */
   endpoint: z.string().min(1).max(50).optional(),
+  pages: z.array(z.string().trim().min(1).max(2000)).max(MAX_SCRAPE_PAGES).optional(),
 })
 export type ScrapeCall = z.infer<typeof ScrapeCall>
 

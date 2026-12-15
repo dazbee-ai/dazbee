@@ -1,13 +1,7 @@
 // The round plan: four ads planned from a brief, the brand's facts and its pictures.
-import {
-  answerSchema,
-  type BrandFacts,
-  type CallInput,
-  MAX_REFERENCES,
-  type RoundInput,
-  RoundPlanAnswer,
-} from '@dazbee/schema'
+import { answerSchema, type CallInput, MAX_REFERENCES, type RoundInput, RoundPlanAnswer } from '@dazbee/schema'
 
+import { brandText } from '../brand-text.ts'
 import { shapeOf } from '../call-size.ts'
 import { REFERENCE_AD, REFERENCE_KIND, REFERENCE_KIND_UNKNOWN } from '../prompts/ads/reference.ts'
 import { LIKED_DRAFT, ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
@@ -56,7 +50,7 @@ export function planCall(input: RoundInput, lead: Lead | null, director: string)
   const pictures = [...(lead ? [lead.key] : []), ...own].slice(0, MAX_REFERENCES)
   const parts = [
     `The canvas: ${shapeOf(input.size)}, ${input.size.width} × ${input.size.height} px.`,
-    brandFacts(input.brand),
+    brandText(input.brand, input.profile ?? null),
     picturesNote(lead, input.pictures.length, Boolean(input.logoKey)),
     lead ? leadWords(lead) : '',
     `What the advertiser asks for:\n${input.words}`,
@@ -68,17 +62,6 @@ export function planCall(input: RoundInput, lead: Lead | null, director: string)
     pictures,
     schema: answerSchema(RoundPlanAnswer),
   }
-}
-
-/** The brand kit's picks as the planner is told them; nothing when the kit has none. */
-function brandFacts(brand: BrandFacts): string {
-  const lines = [
-    brand.name && `- Name: ${brand.name}`,
-    brand.colors.length > 0 && `- Colours: ${brand.colors.join(', ')}`,
-    brand.fonts.length > 0 && `- Fonts: ${brand.fonts.join(', ')}`,
-    brand.voice && `- Voice: ${brand.voice}`,
-  ].filter(Boolean)
-  return lines.length > 0 ? `The brand's facts:\n${lines.join('\n')}` : ''
 }
 
 /** What each attached picture is, in order; nothing when there are none. */

@@ -1,0 +1,78 @@
+{
+  "function": "ad-library",
+  "preset": "scrapecreators",
+  "callIndex": 2,
+  "job": "recorded-rocketlane",
+  "seller": "scrapecreators",
+  "model": "scrapecreators-api",
+  "request": {
+    "input": {
+      "kind": "scrape",
+      "target": "Rocketlane",
+      "endpoint": "search"
+    },
+    "options": {
+      "endpoints": {
+        "search": {
+          "path": "/v1/facebook/adLibrary/search/companies",
+          "param": "query"
+        },
+        "ads": {
+          "path": "/v1/facebook/adLibrary/company/ads",
+          "param": "pageId",
+          "query": {
+            "status": "ACTIVE",
+            "media_type": "IMAGE_AND_MEME",
+            "country": "ALL"
+          }
+        }
+      }
+    }
+  },
+  "ms": 1193,
+  "usage": {
+    "seller-credit": 1
+  },
+  "output": {
+    "kind": "text",
+    "text": "",
+    "json": {
+      "success": true,
+      "credits_remaining": 73,
+      "credits_charged": 1,
+      "searchResults": [
+        {
+          "page_id": "100773121957190",
+          "category": "Software Company",
+          "image_uri": "https://scontent-sea5-2.xx.fbcdn.net/v/t39.30808-1/903795905_1618110756995671_5877388960953655167_n.avif?stp=dst-jpg_s200x200_tt6&_nc_cat=102&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=znLFGgPGbvAQ7kNvwGWu2Sv&_nc_oc=AdpD41QGUxzZwO1U-qC8TJxRuWc_LWCae6ft6GEpJ-Os9ctYftNxOCFtkSnUVk4XmtM&_nc_zt=24&_nc_ht=scontent-sea5-2.xx&_nc_gid=cv7u2xJBSVK4_BoQ6kinWg&_nc_ss=70389&oh=00_AQWlH1qmzfCWNXsaj_0_v8FVEzNXtIfZUYmGeKXJQ7HGNg&oe=6B268FF4",
+          "likes": 139,
+          "verification": "NOT_VERIFIED",
+          "name": "Rocketlane",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": "rocketlanehq",
+          "ig_followers": 805,
+          "ig_verification": false,
+          "page_alias": "RocketlaneHQ",
+          "page_is_deleted": false
+        },
+        {
+          "page_id": "160244567170404",
+          "category": "Software Company",
+          "image_uri": "https://scontent-sea5-1.xx.fbcdn.net/v/t39.30808-1/866556484_122261660348102895_8452993214805916423_n.avif?stp=dst-jpg_s200x200_tt6&_nc_cat=103&_nc_map=urlgen_bucketless&ccb=1-7&_nc_sid=418b77&_nc_ohc=OtXIccy8UFgQ7kNvwEJ2J6l&_nc_oc=AdrNUafiAzXpuO3ZG-dfhx0YdGY0mfnGGmF9y5GN8AKiUHiBF5IiZwGTEaR7VDGesqg&_nc_zt=24&_nc_ht=scontent-sea5-1.xx&_nc_gid=cv7u2xJBSVK4_BoQ6kinWg&_nc_ss=70389&oh=00_AQUAhjmZN6auTSuWQWscpl47MRZBgEbRmhJ2IrqFOxmhgg&oe=6B267CDE",
+          "likes": 2,
+          "verification": "NOT_VERIFIED",
+          "name": "Rocketlane PSA",
+          "country": null,
+          "entity_type": "PERSON_PROFILE",
+          "ig_username": null,
+          "ig_followers": null,
+          "ig_verification": null,
+          "page_alias": "RocketlanePSA",
+          "page_is_deleted": false
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:46:02.378Z"
+}

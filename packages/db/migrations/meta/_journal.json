@@ -43,6 +43,13 @@
       "when": 1797302421622,
       "tag": "0005_brand-scan",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797305827904,
+      "tag": "0006_brand-scan-ads",
+      "breakpoints": true
     }
   ]
 }

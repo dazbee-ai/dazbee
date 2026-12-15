@@ -1,0 +1,202 @@
+{
+  "function": "ad-read",
+  "preset": "luna",
+  "callIndex": 12,
+  "job": "recorded-rocketlane",
+  "seller": "openai",
+  "model": "gpt-6-luna",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "491 characters",
+      "prompt": "The brand’s latest Instagram posts:\n1. caption: \"Tech alone won’t save your project. Clear goals will.\\n\\nIn the Goals phase of the IGNITE framework, Happy Luther breaks down what most teams overlook:\\n- It’s not just about delivering a project.\\n - It’\"\n2. caption: \"Think your project is off to a solid start? Think again.\\n\\nThe biggest miss in most services projects happens before work begins: a weak or non-existent kickoff.\\n\\nIn the Initiate phase of the IGNITE fr\"",
+      "pictures": ["test/kp8cvunm7ch9", "test/4hgxzlb7060k"],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "ad_kind": {
+                  "type": "string",
+                  "description": "a short name for this kind of ad, in plain words, e.g. 'product on bold colour', 'customer quote', 'ingredient close-up', 'offer card', 'meme', 'founder note'"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "hook_type": {
+                  "type": "string",
+                  "enum": [
+                    "question",
+                    "claim",
+                    "number",
+                    "offer",
+                    "pain",
+                    "humour",
+                    "testimonial",
+                    "comparison",
+                    "story",
+                    "none"
+                  ]
+                },
+                "hook": {
+                  "type": "string"
+                },
+                "cta": {
+                  "type": "string"
+                },
+                "offer": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string",
+                  "enum": [
+                    "studio photo",
+                    "lifestyle photo",
+                    "ugc photo",
+                    "illustration",
+                    "graphic design",
+                    "photo and graphics",
+                    "screenshot",
+                    "meme"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "product_view": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "string"
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "text_amount": {
+                  "type": "string",
+                  "enum": ["none", "a headline", "a few lines", "a lot"]
+                },
+                "type_style": {
+                  "type": "string"
+                },
+                "mood": {
+                  "type": "string"
+                },
+                "devices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "recurring graphic devices: stickers, badges, mascots, hand-drawn arrows, price bursts, review stars and the like"
+                },
+                "sells_something": {
+                  "type": "boolean",
+                  "description": "false for news, events, memes and culture posts that sell nothing"
+                }
+              },
+              "required": [
+                "n",
+                "ad_kind",
+                "layout",
+                "headline",
+                "hook_type",
+                "hook",
+                "cta",
+                "offer",
+                "look",
+                "subject",
+                "product_view",
+                "people",
+                "colours",
+                "text_amount",
+                "type_style",
+                "mood",
+                "devices",
+                "sells_something"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["reads"],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 7898,
+  "usage": {
+    "input-token": 1109,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 607
+  },
+  "requestId": "req_dcec2cc28cc642a3b7f1554c3f5b463c",
+  "output": {
+    "kind": "text",
+    "text": "{\"reads\":[{\"n\":1,\"ad_kind\":\"event speaker post\",\"layout\":\"Cream-to-orange vertical gradient background. Rocketlane logo at top right, large two-line headline near the top, and a wide rounded-corner event photo below it.\",\"headline\":\"G for Goals That Actually Drive Project Success | IGNITE Framework\",\"hook_type\":\"claim\",\"hook\":\"G for Goals That Actually Drive Project Success\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A speaker presenting onstage at a conference, with a large projection screen and audience seating visible.\",\"product_view\":\"No product shown; the post promotes the IGNITE Framework.\",\"people\":\"A speaker stands onstage; seated audience members are visible in the foreground.\",\"colours\":[\"#F7DDB4\",\"#FF5900\",\"#111111\",\"#5B4DDB\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large black sans-serif headline; small black Rocketlane wordmark with double-chevron mark.\",\"mood\":\"Professional, educational, event-focused.\",\"devices\":[\"rounded-corner photo\",\"gradient background\",\"brand logo\"],\"sells_something\":true},{\"n\":2,\"ad_kind\":\"event video caption post\",\"layout\":\"Cream-to-orange vertical gradient background. Rocketlane logo at top right, large two-line headline near the top, and a wide rounded-corner event video still below it. White subtitle text with an orange highlight sits beneath the video.\",\"headline\":\"Why Most Projects Fail Before They Even Start | IGNITE Framework By Happy Luther\",\"hook_type\":\"question\",\"hook\":\"Why Most Projects Fail Before They Even Start\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Two speakers on a conference stage, with projection screens and audience seating visible; an on-video subtitle appears below the image.\",\"product_view\":\"No product shown; the post promotes the IGNITE Framework.\",\"people\":\"Two people stand onstage; seated audience members are visible in the foreground.\",\"colours\":[\"#F7DDB4\",\"#FF5900\",\"#111111\",\"#5B4DDB\",\"#FFFFFF\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large black sans-serif headline; small black Rocketlane wordmark with double-chevron mark; white sans-serif subtitle with an orange highlight behind its opening words.\",\"mood\":\"Professional, educational, event-focused.\",\"devices\":[\"rounded-corner photo\",\"gradient background\",\"brand logo\",\"highlighted subtitle\"],\"sells_something\":true}]}",
+    "json": {
+      "reads": [
+        {
+          "n": 1,
+          "ad_kind": "event speaker post",
+          "layout": "Cream-to-orange vertical gradient background. Rocketlane logo at top right, large two-line headline near the top, and a wide rounded-corner event photo below it.",
+          "headline": "G for Goals That Actually Drive Project Success | IGNITE Framework",
+          "hook_type": "claim",
+          "hook": "G for Goals That Actually Drive Project Success",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "A speaker presenting onstage at a conference, with a large projection screen and audience seating visible.",
+          "product_view": "No product shown; the post promotes the IGNITE Framework.",
+          "people": "A speaker stands onstage; seated audience members are visible in the foreground.",
+          "colours": ["#F7DDB4", "#FF5900", "#111111", "#5B4DDB"],
+          "text_amount": "a few lines",
+          "type_style": "Large black sans-serif headline; small black Rocketlane wordmark with double-chevron mark.",
+          "mood": "Professional, educational, event-focused.",
+          "devices": ["rounded-corner photo", "gradient background", "brand logo"],
+          "sells_something": true
+        },
+        {
+          "n": 2,
+          "ad_kind": "event video caption post",
+          "layout": "Cream-to-orange vertical gradient background. Rocketlane logo at top right, large two-line headline near the top, and a wide rounded-corner event video still below it. White subtitle text with an orange highlight sits beneath the video.",
+          "headline": "Why Most Projects Fail Before They Even Start | IGNITE Framework By Happy Luther",
+          "hook_type": "question",
+          "hook": "Why Most Projects Fail Before They Even Start",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Two speakers on a conference stage, with projection screens and audience seating visible; an on-video subtitle appears below the image.",
+          "product_view": "No product shown; the post promotes the IGNITE Framework.",
+          "people": "Two people stand onstage; seated audience members are visible in the foreground.",
+          "colours": ["#F7DDB4", "#FF5900", "#111111", "#5B4DDB", "#FFFFFF"],
+          "text_amount": "a few lines",
+          "type_style": "Large black sans-serif headline; small black Rocketlane wordmark with double-chevron mark; white sans-serif subtitle with an orange highlight behind its opening words.",
+          "mood": "Professional, educational, event-focused.",
+          "devices": ["rounded-corner photo", "gradient background", "brand logo", "highlighted subtitle"],
+          "sells_something": true
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:46:27.936Z"
+}

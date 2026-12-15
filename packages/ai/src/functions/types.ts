@@ -1,5 +1,5 @@
 // What an AI function and a preset declare.
-import type { answerSchema, CallInput, CallKind } from '@dazbee/schema'
+import type { answerSchema, CallInput, CallKind, PastAdSource } from '@dazbee/schema'
 
 import type { AiSettings } from '../settings.ts'
 
@@ -36,4 +36,17 @@ export interface AiFunctionDef {
   presets: Record<string, Preset>
   /** The real cost the workspace is charged in place of the priced usage. */
   fixedCharge?(settings: AiSettings, input: CallInput): bigint
+}
+
+/**
+ * One of a brand's own ads or posts as a scrape found it: where it came from and its id there, the link to its
+ * picture, its own link, when it started running, and its words, as the ad read is told them.
+ */
+export interface ScrapedAd {
+  source: PastAdSource
+  sourceId: string
+  picture: string
+  link: string | null
+  startedAt: Date | null
+  words: string
 }

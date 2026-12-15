@@ -20,6 +20,10 @@ export const AI_FUNCTIONS = [
   'reading',
   'site-scrape',
   'brand-profile',
+  'ad-library',
+  'posts',
+  'linkedin-ads',
+  'ad-read',
 ] as const
 
 export const AiFunction = z.enum(AI_FUNCTIONS)
@@ -344,6 +348,8 @@ export type LayerSplitResult = z.infer<typeof LayerSplitResult>
 export const ScrapeCall = z.object({
   kind: z.literal('scrape'),
   target: z.string().trim().min(1).max(2000),
+  /** Which of the preset's endpoints reads it, for a preset that names several. */
+  endpoint: z.string().min(1).max(50).optional(),
 })
 export type ScrapeCall = z.infer<typeof ScrapeCall>
 

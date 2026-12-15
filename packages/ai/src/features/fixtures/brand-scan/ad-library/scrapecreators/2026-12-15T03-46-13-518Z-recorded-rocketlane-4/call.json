@@ -1,0 +1,47 @@
+{
+  "function": "ad-library",
+  "preset": "scrapecreators",
+  "callIndex": 4,
+  "job": "recorded-rocketlane",
+  "seller": "scrapecreators",
+  "model": "scrapecreators-api",
+  "request": {
+    "input": {
+      "kind": "scrape",
+      "target": "100773121957190",
+      "endpoint": "ads"
+    },
+    "options": {
+      "endpoints": {
+        "search": {
+          "path": "/v1/facebook/adLibrary/search/companies",
+          "param": "query"
+        },
+        "ads": {
+          "path": "/v1/facebook/adLibrary/company/ads",
+          "param": "pageId",
+          "query": {
+            "status": "ACTIVE",
+            "media_type": "IMAGE_AND_MEME",
+            "country": "ALL"
+          }
+        }
+      }
+    }
+  },
+  "ms": 1057,
+  "usage": {
+    "seller-credit": 0
+  },
+  "output": {
+    "kind": "text",
+    "text": "",
+    "json": {
+      "success": true,
+      "credits_charged": 0,
+      "searchResultsCount": 0,
+      "results": []
+    }
+  },
+  "recordedAt": "2026-12-15T03:46:13.518Z"
+}

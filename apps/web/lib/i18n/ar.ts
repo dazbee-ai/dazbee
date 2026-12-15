@@ -2654,6 +2654,10 @@ export const ar: Messages = {
       image: 'صورة',
       'site-scrape': 'قراءة الموقع',
       'brand-profile': 'ملف العلامة التجارية',
+      'ad-library': 'مكتبة الإعلانات',
+      posts: 'المنشورات',
+      'linkedin-ads': 'إعلانات LinkedIn',
+      'ad-read': 'قراءة الإعلان',
     },
     units: {
       'input-token': 'رموز الإدخال',

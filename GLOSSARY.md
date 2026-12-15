@@ -109,8 +109,12 @@ What the AI knows about a brand in words, kept with its brand kit: the brand in 
 _Avoid_: Brand brief, persona, brand DNA
 
 **Past ad**:
-One of the brand's own ads or posts the brand scan kept: an asset in its library, with its ad read.
+One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its ad read. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor read into the brand profile.
 _Avoid_: Reference ad, example, inspiration
+
+**Brand accounts**:
+A brand's Instagram, Facebook page and LinkedIn company, kept with its brand kit: those the brand scan found from the brand's own website's links, never from a search's first result, and the person's corrections, which every later scan reads in their place.
+_Avoid_: Socials, handles, profiles (a brand profile is something else)
 
 **Ad read**:
 What one past ad does, in fields: its kind, layout, headline, hook, call to action, offer, look, mood and the like.
@@ -802,7 +806,7 @@ What a person asks the AI for in one go: a round, more like this, try again, a r
 _Avoid_: Job kind, action, feature alone (that is what a plan unlocks)
 
 **AI function**:
-One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split, the reading, the site scrape and the brand profile are the AI functions.
+One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split, the reading, the site scrape, the ad library, the posts, the LinkedIn ads, the ad read and the brand profile are the AI functions.
 _Avoid_: Task, skill, endpoint, action
 
 **Brand scan**:

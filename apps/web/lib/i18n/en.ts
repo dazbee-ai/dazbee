@@ -2801,6 +2801,10 @@ export const en = {
       image: 'Image',
       'site-scrape': 'Site scrape',
       'brand-profile': 'Brand profile',
+      'ad-library': 'Ad library',
+      posts: 'Posts',
+      'linkedin-ads': 'LinkedIn ads',
+      'ad-read': 'Ad read',
     },
     units: {
       'input-token': 'Input tokens',

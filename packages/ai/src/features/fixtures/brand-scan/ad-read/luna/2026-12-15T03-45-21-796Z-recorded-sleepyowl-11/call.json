@@ -1,0 +1,268 @@
+{
+  "function": "ad-read",
+  "preset": "luna",
+  "callIndex": 11,
+  "job": "recorded-sleepyowl",
+  "seller": "openai",
+  "model": "gpt-6-luna",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "491 characters",
+      "prompt": "The brand’s latest Instagram posts:\n1. caption: \"That 3 PM slump just got a little more interesting. \\n\\nComment **SPARKLING** and I’ll send you the link \\n\\nCoffee meets cola, with a refreshing fizz and a caffeine kick! Tried Sleepy Owl’s Sparkling Cof\"\n2. caption: \"Some combinations are just unexpected favourites! ❤️\\n\\nA fun little twist to your regular drink routine, and definitely something different to keep in your fridge. Perfect for experimenting with your e\"\n3. caption: \"we’re too honest for healthy relationships 😌\\n\\nwritten, directed and edited by @sidhant_dhall \\nshot by @wthfayiez \\nnirmal ji played by @gumbersachin08 \\nmummy played by mummy @dhallreena\"\n4. caption: \"A smarter twist on your everyday coffee.\\n\\nMeet your new favourite kind of buzz. ☕✨\\n\\n75mg caffeine. 100mg L-theanine. Zero sugar. Zero calories. All vibes.\\n\\nThe Sparkling Coffee era is here. Have you t\"\n5. caption: \"Not your usual Gen Z. Not your usual cola. 👀\\n\\nMeet Ayaan. He does things a little differently. So do we.\\n\\nIntroducing Sleepy Owl’s **Cola Sparkling Coffee** — where cold brew coffee meets the fizz of\"",
+      "pictures": [
+        "test/jg1mvvpiab83",
+        "test/vgwaetlllrin",
+        "test/d08yhkaa5ebv",
+        "test/an2zf5ldkplw",
+        "test/van5qn7kwcep"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "ad_kind": {
+                  "type": "string",
+                  "description": "a short name for this kind of ad, in plain words, e.g. 'product on bold colour', 'customer quote', 'ingredient close-up', 'offer card', 'meme', 'founder note'"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "hook_type": {
+                  "type": "string",
+                  "enum": [
+                    "question",
+                    "claim",
+                    "number",
+                    "offer",
+                    "pain",
+                    "humour",
+                    "testimonial",
+                    "comparison",
+                    "story",
+                    "none"
+                  ]
+                },
+                "hook": {
+                  "type": "string"
+                },
+                "cta": {
+                  "type": "string"
+                },
+                "offer": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string",
+                  "enum": [
+                    "studio photo",
+                    "lifestyle photo",
+                    "ugc photo",
+                    "illustration",
+                    "graphic design",
+                    "photo and graphics",
+                    "screenshot",
+                    "meme"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "product_view": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "string"
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "text_amount": {
+                  "type": "string",
+                  "enum": ["none", "a headline", "a few lines", "a lot"]
+                },
+                "type_style": {
+                  "type": "string"
+                },
+                "mood": {
+                  "type": "string"
+                },
+                "devices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "recurring graphic devices: stickers, badges, mascots, hand-drawn arrows, price bursts, review stars and the like"
+                },
+                "sells_something": {
+                  "type": "boolean",
+                  "description": "false for news, events, memes and culture posts that sell nothing"
+                }
+              },
+              "required": [
+                "n",
+                "ad_kind",
+                "layout",
+                "headline",
+                "hook_type",
+                "hook",
+                "cta",
+                "offer",
+                "look",
+                "subject",
+                "product_view",
+                "people",
+                "colours",
+                "text_amount",
+                "type_style",
+                "mood",
+                "devices",
+                "sells_something"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["reads"],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 11071,
+  "usage": {
+    "input-token": 3040,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 1139
+  },
+  "requestId": "req_4eff0385e06447afbc89cf6625073085",
+  "output": {
+    "kind": "text",
+    "text": "{\"reads\":[{\"n\":1,\"ad_kind\":\"creator product demo\",\"layout\":\"Vertical video frame; woman centered in foreground holding a can at lower left, with oversized headline across the top behind her.\",\"headline\":\"BUT WITH A CAFFEINE KICK OF COLA\",\"hook_type\":\"claim\",\"hook\":\"BUT WITH A CAFFEINE KICK OF COLA\",\"cta\":\"\",\"offer\":\"\",\"look\":\"ugc photo\",\"subject\":\"A woman speaking to camera while holding a Sleepy Owl Sparkling Coffee Cola can.\",\"product_view\":\"Can held upright close to camera; red-and-dark-brown label facing forward.\",\"people\":\"One woman in a burgundy sleeveless top, indoors.\",\"colours\":[\"#F8F4F0\",\"#14131A\",\"#B72D45\",\"#6E3437\"],\"text_amount\":\"a headline\",\"type_style\":\"Large bold uppercase white sans-serif with dark red offset shadow.\",\"mood\":\"Casual, upbeat product reveal.\",\"devices\":[],\"sells_something\":true},{\"n\":2,\"ad_kind\":\"creator drink demo\",\"layout\":\"Vertical lifestyle shot; woman and glass fill the center-right, can sits on the table at lower left, headline at the top.\",\"headline\":\"SPARKLING COFFEE COLA\",\"hook_type\":\"none\",\"hook\":\"\",\"cta\":\"\",\"offer\":\"\",\"look\":\"ugc photo\",\"subject\":\"A woman holding a glass of iced dark drink beside a Sparkling Coffee Cola can.\",\"product_view\":\"Can standing on the table with label facing camera; dark drink shown in a clear glass.\",\"people\":\"One woman in a white shirt, smiling and holding the glass.\",\"colours\":[\"#B97D46\",\"#F5EEE4\",\"#2C1D18\",\"#A83248\"],\"text_amount\":\"a headline\",\"type_style\":\"Condensed bold uppercase white sans-serif for “SPARKLING”; smaller italic uppercase white sans-serif for “COFFEE COLA”.\",\"mood\":\"Warm, relaxed, inviting.\",\"devices\":[],\"sells_something\":true},{\"n\":3,\"ad_kind\":\"humour post\",\"layout\":\"Vertical dramatic portrait; person centered in a spotlight, with yellow text across the lower center.\",\"headline\":\"RIP HONESTY\",\"hook_type\":\"humour\",\"hook\":\"RIP HONESTY\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A curly-haired person holding red flowers in a spotlight, with a handwritten, decorated backdrop partly visible behind them.\",\"product_view\":\"\",\"people\":\"One person in dark clothing and glasses.\",\"colours\":[\"#0C0908\",\"#D7B85E\",\"#F0DB35\",\"#9A3734\"],\"text_amount\":\"a headline\",\"type_style\":\"Bright yellow uppercase pixel-style lettering.\",\"mood\":\"Theatrical, darkly comic.\",\"devices\":[\"Spotlight effect\",\"Dark vignette\"],\"sells_something\":false},{\"n\":4,\"ad_kind\":\"product close-up graphic\",\"layout\":\"Cream background; editorial headline at top, centered square product photo, and a short line beneath it.\",\"headline\":\"Our Sparkling Coffee ...has a second ingredient\",\"hook_type\":\"claim\",\"hook\":\"...has a second ingredient\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A hand holding a Sleepy Owl Sparkling Coffee Cola can against a dark background.\",\"product_view\":\"Close-up can, angled slightly, with the label facing camera.\",\"people\":\"A hand holding the can.\",\"colours\":[\"#FFF5EA\",\"#0B0908\",\"#B83D55\",\"#492B2B\"],\"text_amount\":\"a few lines\",\"type_style\":\"Thin black sans-serif mixed with large burgundy italic serif for “Sparkling Coffee”; lower line in black sans-serif.\",\"mood\":\"Minimal, polished, editorial.\",\"devices\":[],\"sells_something\":true},{\"n\":5,\"ad_kind\":\"product-led launch post\",\"layout\":\"Vertical photo framed through a shop display; several large cans across the foreground, man behind them, headline at bottom left.\",\"headline\":\"We made a new gen cola\",\"hook_type\":\"claim\",\"hook\":\"We made a new gen cola\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A man looking at a can behind a row of Sparkling Coffee Cola cans displayed in the foreground.\",\"product_view\":\"Multiple upright cans dominate the foreground, labels facing camera.\",\"people\":\"One man behind the cans, looking down at one in his hand.\",\"colours\":[\"#100D0B\",\"#F3F0E9\",\"#A62F43\",\"#4A2828\"],\"text_amount\":\"a headline\",\"type_style\":\"Large bold white mixed-case sans-serif, aligned left and stacked over three lines.\",\"mood\":\"Playful, contemporary product launch.\",\"devices\":[\"Wavy horizontal display rails\"],\"sells_something\":true}]}",
+    "json": {
+      "reads": [
+        {
+          "n": 1,
+          "ad_kind": "creator product demo",
+          "layout": "Vertical video frame; woman centered in foreground holding a can at lower left, with oversized headline across the top behind her.",
+          "headline": "BUT WITH A CAFFEINE KICK OF COLA",
+          "hook_type": "claim",
+          "hook": "BUT WITH A CAFFEINE KICK OF COLA",
+          "cta": "",
+          "offer": "",
+          "look": "ugc photo",
+          "subject": "A woman speaking to camera while holding a Sleepy Owl Sparkling Coffee Cola can.",
+          "product_view": "Can held upright close to camera; red-and-dark-brown label facing forward.",
+          "people": "One woman in a burgundy sleeveless top, indoors.",
+          "colours": ["#F8F4F0", "#14131A", "#B72D45", "#6E3437"],
+          "text_amount": "a headline",
+          "type_style": "Large bold uppercase white sans-serif with dark red offset shadow.",
+          "mood": "Casual, upbeat product reveal.",
+          "devices": [],
+          "sells_something": true
+        },
+        {
+          "n": 2,
+          "ad_kind": "creator drink demo",
+          "layout": "Vertical lifestyle shot; woman and glass fill the center-right, can sits on the table at lower left, headline at the top.",
+          "headline": "SPARKLING COFFEE COLA",
+          "hook_type": "none",
+          "hook": "",
+          "cta": "",
+          "offer": "",
+          "look": "ugc photo",
+          "subject": "A woman holding a glass of iced dark drink beside a Sparkling Coffee Cola can.",
+          "product_view": "Can standing on the table with label facing camera; dark drink shown in a clear glass.",
+          "people": "One woman in a white shirt, smiling and holding the glass.",
+          "colours": ["#B97D46", "#F5EEE4", "#2C1D18", "#A83248"],
+          "text_amount": "a headline",
+          "type_style": "Condensed bold uppercase white sans-serif for “SPARKLING”; smaller italic uppercase white sans-serif for “COFFEE COLA”.",
+          "mood": "Warm, relaxed, inviting.",
+          "devices": [],
+          "sells_something": true
+        },
+        {
+          "n": 3,
+          "ad_kind": "humour post",
+          "layout": "Vertical dramatic portrait; person centered in a spotlight, with yellow text across the lower center.",
+          "headline": "RIP HONESTY",
+          "hook_type": "humour",
+          "hook": "RIP HONESTY",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "A curly-haired person holding red flowers in a spotlight, with a handwritten, decorated backdrop partly visible behind them.",
+          "product_view": "",
+          "people": "One person in dark clothing and glasses.",
+          "colours": ["#0C0908", "#D7B85E", "#F0DB35", "#9A3734"],
+          "text_amount": "a headline",
+          "type_style": "Bright yellow uppercase pixel-style lettering.",
+          "mood": "Theatrical, darkly comic.",
+          "devices": ["Spotlight effect", "Dark vignette"],
+          "sells_something": false
+        },
+        {
+          "n": 4,
+          "ad_kind": "product close-up graphic",
+          "layout": "Cream background; editorial headline at top, centered square product photo, and a short line beneath it.",
+          "headline": "Our Sparkling Coffee ...has a second ingredient",
+          "hook_type": "claim",
+          "hook": "...has a second ingredient",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "A hand holding a Sleepy Owl Sparkling Coffee Cola can against a dark background.",
+          "product_view": "Close-up can, angled slightly, with the label facing camera.",
+          "people": "A hand holding the can.",
+          "colours": ["#FFF5EA", "#0B0908", "#B83D55", "#492B2B"],
+          "text_amount": "a few lines",
+          "type_style": "Thin black sans-serif mixed with large burgundy italic serif for “Sparkling Coffee”; lower line in black sans-serif.",
+          "mood": "Minimal, polished, editorial.",
+          "devices": [],
+          "sells_something": true
+        },
+        {
+          "n": 5,
+          "ad_kind": "product-led launch post",
+          "layout": "Vertical photo framed through a shop display; several large cans across the foreground, man behind them, headline at bottom left.",
+          "headline": "We made a new gen cola",
+          "hook_type": "claim",
+          "hook": "We made a new gen cola",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "A man looking at a can behind a row of Sparkling Coffee Cola cans displayed in the foreground.",
+          "product_view": "Multiple upright cans dominate the foreground, labels facing camera.",
+          "people": "One man behind the cans, looking down at one in his hand.",
+          "colours": ["#100D0B", "#F3F0E9", "#A62F43", "#4A2828"],
+          "text_amount": "a headline",
+          "type_style": "Large bold white mixed-case sans-serif, aligned left and stacked over three lines.",
+          "mood": "Playful, contemporary product launch.",
+          "devices": ["Wavy horizontal display rails"],
+          "sells_something": true
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:45:21.796Z"
+}

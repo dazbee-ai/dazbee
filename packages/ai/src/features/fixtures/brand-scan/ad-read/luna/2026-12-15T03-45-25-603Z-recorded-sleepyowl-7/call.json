@@ -1,0 +1,277 @@
+{
+  "function": "ad-read",
+  "preset": "luna",
+  "callIndex": 7,
+  "job": "recorded-sleepyowl",
+  "seller": "openai",
+  "model": "gpt-6-luna",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "491 characters",
+      "prompt": "Ads the brand runs now on Meta, longest-running first:\n1. text: \"What’s better than ending your day with coffee? ☕ With our new Decaf, no caffeine worries! 😌✨\" title: \"Decaf Instant Coffee – Pack of 30 Sachets\" button: \"Shop now\"\n2. text: \"{{product.brand}}\" title: \"{{product.name}}\" button: \"Shop now\"\n3. text: \"Who doesn't love waking up to freshly brewed coffee? Restock your 100% Arabica coffee now and get 15% off!☕🛒\" title: \"Ground Coffee / Original\" button: \"Shop now\"\n4. text: \"{{product.brand}}\" title: \"{{product.name}}\" button: \"Shop now\"\n5. text: \"You know what’s brewing… now make it yours. All your coffee favorites, waiting for you in one place. Shop now!☕✨\" title: \"{{product.name}}\" button: \"Shop now\"",
+      "pictures": [
+        "test/3lowpl8a3ywf",
+        "test/4op5sjzulkjn",
+        "test/6n6mxjgt3kas",
+        "test/r222ssuv2h5u",
+        "test/2m8hhiyelml9"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "reads": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "ad_kind": {
+                  "type": "string",
+                  "description": "a short name for this kind of ad, in plain words, e.g. 'product on bold colour', 'customer quote', 'ingredient close-up', 'offer card', 'meme', 'founder note'"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "headline": {
+                  "type": "string"
+                },
+                "hook_type": {
+                  "type": "string",
+                  "enum": [
+                    "question",
+                    "claim",
+                    "number",
+                    "offer",
+                    "pain",
+                    "humour",
+                    "testimonial",
+                    "comparison",
+                    "story",
+                    "none"
+                  ]
+                },
+                "hook": {
+                  "type": "string"
+                },
+                "cta": {
+                  "type": "string"
+                },
+                "offer": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string",
+                  "enum": [
+                    "studio photo",
+                    "lifestyle photo",
+                    "ugc photo",
+                    "illustration",
+                    "graphic design",
+                    "photo and graphics",
+                    "screenshot",
+                    "meme"
+                  ]
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "product_view": {
+                  "type": "string"
+                },
+                "people": {
+                  "type": "string"
+                },
+                "colours": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "text_amount": {
+                  "type": "string",
+                  "enum": ["none", "a headline", "a few lines", "a lot"]
+                },
+                "type_style": {
+                  "type": "string"
+                },
+                "mood": {
+                  "type": "string"
+                },
+                "devices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "recurring graphic devices: stickers, badges, mascots, hand-drawn arrows, price bursts, review stars and the like"
+                },
+                "sells_something": {
+                  "type": "boolean",
+                  "description": "false for news, events, memes and culture posts that sell nothing"
+                }
+              },
+              "required": [
+                "n",
+                "ad_kind",
+                "layout",
+                "headline",
+                "hook_type",
+                "hook",
+                "cta",
+                "offer",
+                "look",
+                "subject",
+                "product_view",
+                "people",
+                "colours",
+                "text_amount",
+                "type_style",
+                "mood",
+                "devices",
+                "sells_something"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["reads"],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 14913,
+  "usage": {
+    "input-token": 8315,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 1452
+  },
+  "requestId": "req_b72bdbf8f8694954a5d94c5a2d511ca9",
+  "output": {
+    "kind": "text",
+    "text": "{\"reads\":[{\"n\":1,\"ad_kind\":\"decaf product on bold background\",\"layout\":\"Square studio-style product composition: headline across the top, product box and sachet centered, mug in the foreground, small footnote along the bottom, CTA button at lower right.\",\"headline\":\"COFFEE YOU LOVE,\\nWITHOUT THE CAFFEINE*\",\"hook_type\":\"claim\",\"hook\":\"COFFEE YOU LOVE,\\nWITHOUT THE CAFFEINE*\",\"cta\":\"SHOP NOW\",\"offer\":\"\",\"look\":\"studio photo\",\"subject\":\"Sleepy Owl Decaf instant coffee box and sachet beside a glass mug of coffee and two coffee beans.\",\"product_view\":\"Box and single sachet shown prominently, with mug of coffee in front.\",\"people\":\"None.\",\"colours\":[\"#101020\",\"#29264E\",\"#FFFFFF\",\"#FFF500\",\"#17498D\",\"#E8D9C8\",\"#151515\"],\"text_amount\":\"a few lines\",\"type_style\":\"Large bold uppercase sans serif headline; “CAFFEINE*” highlighted in yellow. Small black footnote text.\",\"mood\":\"Bold, polished, reassuring.\",\"devices\":[\"Yellow arched “100% ARABICA” badge\",\"Black rounded CTA button\"],\"sells_something\":true},{\"n\":2,\"ad_kind\":\"new product launch graphic\",\"layout\":\"Tall graphic with a yellow corner ribbon, centered headline and product facts above a large product pack and iced coffee glasses.\",\"headline\":\"INTRODUCING\\nPROTEIN\\nCOFFEE\",\"hook_type\":\"claim\",\"hook\":\"INTRODUCING\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Sleepy Owl Protein Coffee pack with two glasses of iced coffee.\",\"product_view\":\"Large pack in the lower half, accompanied by two drinks; package and graphic callouts show product details.\",\"people\":\"None.\",\"colours\":[\"#111A29\",\"#263A57\",\"#FFFFFF\",\"#F9F9F9\",\"#F51C35\",\"#9A5A36\"],\"text_amount\":\"a lot\",\"type_style\":\"Bold white sans serif; “PROTEIN” is very large and condensed, with “COFFEE” curved beneath. Large white numerals and labels.\",\"mood\":\"Dramatic, energetic, product-launch focused.\",\"devices\":[\"Yellow “NEW” corner ribbon\",\"Vertical divider between product facts\",\"Coffee-bean pattern on package\"],\"sells_something\":true},{\"n\":3,\"ad_kind\":\"discounted product lifestyle photo\",\"layout\":\"Square image with headline and badge in the upper right, product pouch held across the center, coffee cup at lower left, discount circle at left and CTA at lower right.\",\"headline\":\"MISSING THAT FRESH\\nGROUND COFFEE?\",\"hook_type\":\"question\",\"hook\":\"MISSING THAT FRESH\\nGROUND COFFEE?\",\"cta\":\"SHOP NOW\",\"offer\":\"15% OFF\",\"look\":\"lifestyle photo\",\"subject\":\"A hand holding a Sleepy Owl Original Coffee pouch above a table, with a cup of coffee nearby.\",\"product_view\":\"Large pouch angled toward the viewer; coffee cup partly visible at lower left.\",\"people\":\"One hand holding the pouch; a dark sleeve is visible.\",\"colours\":[\"#F5F4F1\",\"#171717\",\"#3525A7\",\"#F9F20B\",\"#7B716B\"],\"text_amount\":\"a few lines\",\"type_style\":\"Bold uppercase black sans serif headline; smaller bold subheading; discount in large black type inside a yellow circle.\",\"mood\":\"Fresh, direct, promotional.\",\"devices\":[\"Yellow arched “100% ARABICA” badge\",\"Yellow circular “15% OFF” badge\",\"Short horizontal underline\",\"Yellow rounded CTA button\"],\"sells_something\":true},{\"n\":4,\"ad_kind\":\"coffee frother offer lifestyle photo\",\"layout\":\"Square lifestyle photo with headline and free-gift copy at upper left, product box at lower left, frother action on the right, discount badge at left and CTA at bottom left.\",\"headline\":\"MAKE IT CREAMY.\\nFROTHY. DELICIOUS.\",\"hook_type\":\"offer\",\"hook\":\"Get 48 FREE COFFEE Sachets,\\nin 4 Flavours!\",\"cta\":\"SHOP NOW\",\"offer\":\"40% OFF; 48 FREE COFFEE Sachets, in 4 Flavours!\",\"look\":\"lifestyle photo\",\"subject\":\"A hand using a handheld milk frother over a cup beside a box of assorted instant coffee sachets.\",\"product_view\":\"Assorted coffee sachet box shown at lower left; branded frother held over a cup at right.\",\"people\":\"Hands operating the frother and holding the cup.\",\"colours\":[\"#171713\",\"#263B66\",\"#F5F3EB\",\"#F9F20B\",\"#EF1735\",\"#C67C4B\"],\"text_amount\":\"a few lines\",\"type_style\":\"Bold condensed uppercase white headline; offer copy in white with yellow emphasis; discount in large dark lettering on a yellow circle.\",\"mood\":\"Warm, indulgent, high-energy promotional.\",\"devices\":[\"Yellow circular “40% OFF” badge\",\"Red rounded CTA button\",\"Small white divider line\"],\"sells_something\":true},{\"n\":5,\"ad_kind\":\"product lineup on blue background\",\"layout\":\"Four coffee pouches arranged in a row across the center against a simple blue studio background; no headline or CTA.\",\"headline\":\"\",\"hook_type\":\"none\",\"hook\":\"\",\"cta\":\"\",\"offer\":\"\",\"look\":\"studio photo\",\"subject\":\"Four white Sleepy Owl coffee pouches displayed against a blue background.\",\"product_view\":\"Four upright pouches, each with the brand logo and a different flavour label.\",\"people\":\"None.\",\"colours\":[\"#304DA7\",\"#FFFFFF\",\"#182C83\",\"#7C514E\",\"#52A9C5\",\"#77232F\"],\"text_amount\":\"a few lines\",\"type_style\":\"Printed pouch branding in dark blue; compact flavour names in coloured labels near the top.\",\"mood\":\"Clean, simple, product-focused.\",\"devices\":[],\"sells_something\":true}]}",
+    "json": {
+      "reads": [
+        {
+          "n": 1,
+          "ad_kind": "decaf product on bold background",
+          "layout": "Square studio-style product composition: headline across the top, product box and sachet centered, mug in the foreground, small footnote along the bottom, CTA button at lower right.",
+          "headline": "COFFEE YOU LOVE,\nWITHOUT THE CAFFEINE*",
+          "hook_type": "claim",
+          "hook": "COFFEE YOU LOVE,\nWITHOUT THE CAFFEINE*",
+          "cta": "SHOP NOW",
+          "offer": "",
+          "look": "studio photo",
+          "subject": "Sleepy Owl Decaf instant coffee box and sachet beside a glass mug of coffee and two coffee beans.",
+          "product_view": "Box and single sachet shown prominently, with mug of coffee in front.",
+          "people": "None.",
+          "colours": ["#101020", "#29264E", "#FFFFFF", "#FFF500", "#17498D", "#E8D9C8", "#151515"],
+          "text_amount": "a few lines",
+          "type_style": "Large bold uppercase sans serif headline; “CAFFEINE*” highlighted in yellow. Small black footnote text.",
+          "mood": "Bold, polished, reassuring.",
+          "devices": ["Yellow arched “100% ARABICA” badge", "Black rounded CTA button"],
+          "sells_something": true
+        },
+        {
+          "n": 2,
+          "ad_kind": "new product launch graphic",
+          "layout": "Tall graphic with a yellow corner ribbon, centered headline and product facts above a large product pack and iced coffee glasses.",
+          "headline": "INTRODUCING\nPROTEIN\nCOFFEE",
+          "hook_type": "claim",
+          "hook": "INTRODUCING",
+          "cta": "",
+          "offer": "",
+          "look": "photo and graphics",
+          "subject": "Sleepy Owl Protein Coffee pack with two glasses of iced coffee.",
+          "product_view": "Large pack in the lower half, accompanied by two drinks; package and graphic callouts show product details.",
+          "people": "None.",
+          "colours": ["#111A29", "#263A57", "#FFFFFF", "#F9F9F9", "#F51C35", "#9A5A36"],
+          "text_amount": "a lot",
+          "type_style": "Bold white sans serif; “PROTEIN” is very large and condensed, with “COFFEE” curved beneath. Large white numerals and labels.",
+          "mood": "Dramatic, energetic, product-launch focused.",
+          "devices": [
+            "Yellow “NEW” corner ribbon",
+            "Vertical divider between product facts",
+            "Coffee-bean pattern on package"
+          ],
+          "sells_something": true
+        },
+        {
+          "n": 3,
+          "ad_kind": "discounted product lifestyle photo",
+          "layout": "Square image with headline and badge in the upper right, product pouch held across the center, coffee cup at lower left, discount circle at left and CTA at lower right.",
+          "headline": "MISSING THAT FRESH\nGROUND COFFEE?",
+          "hook_type": "question",
+          "hook": "MISSING THAT FRESH\nGROUND COFFEE?",
+          "cta": "SHOP NOW",
+          "offer": "15% OFF",
+          "look": "lifestyle photo",
+          "subject": "A hand holding a Sleepy Owl Original Coffee pouch above a table, with a cup of coffee nearby.",
+          "product_view": "Large pouch angled toward the viewer; coffee cup partly visible at lower left.",
+          "people": "One hand holding the pouch; a dark sleeve is visible.",
+          "colours": ["#F5F4F1", "#171717", "#3525A7", "#F9F20B", "#7B716B"],
+          "text_amount": "a few lines",
+          "type_style": "Bold uppercase black sans serif headline; smaller bold subheading; discount in large black type inside a yellow circle.",
+          "mood": "Fresh, direct, promotional.",
+          "devices": [
+            "Yellow arched “100% ARABICA” badge",
+            "Yellow circular “15% OFF” badge",
+            "Short horizontal underline",
+            "Yellow rounded CTA button"
+          ],
+          "sells_something": true
+        },
+        {
+          "n": 4,
+          "ad_kind": "coffee frother offer lifestyle photo",
+          "layout": "Square lifestyle photo with headline and free-gift copy at upper left, product box at lower left, frother action on the right, discount badge at left and CTA at bottom left.",
+          "headline": "MAKE IT CREAMY.\nFROTHY. DELICIOUS.",
+          "hook_type": "offer",
+          "hook": "Get 48 FREE COFFEE Sachets,\nin 4 Flavours!",
+          "cta": "SHOP NOW",
+          "offer": "40% OFF; 48 FREE COFFEE Sachets, in 4 Flavours!",
+          "look": "lifestyle photo",
+          "subject": "A hand using a handheld milk frother over a cup beside a box of assorted instant coffee sachets.",
+          "product_view": "Assorted coffee sachet box shown at lower left; branded frother held over a cup at right.",
+          "people": "Hands operating the frother and holding the cup.",
+          "colours": ["#171713", "#263B66", "#F5F3EB", "#F9F20B", "#EF1735", "#C67C4B"],
+          "text_amount": "a few lines",
+          "type_style": "Bold condensed uppercase white headline; offer copy in white with yellow emphasis; discount in large dark lettering on a yellow circle.",
+          "mood": "Warm, indulgent, high-energy promotional.",
+          "devices": ["Yellow circular “40% OFF” badge", "Red rounded CTA button", "Small white divider line"],
+          "sells_something": true
+        },
+        {
+          "n": 5,
+          "ad_kind": "product lineup on blue background",
+          "layout": "Four coffee pouches arranged in a row across the center against a simple blue studio background; no headline or CTA.",
+          "headline": "",
+          "hook_type": "none",
+          "hook": "",
+          "cta": "",
+          "offer": "",
+          "look": "studio photo",
+          "subject": "Four white Sleepy Owl coffee pouches displayed against a blue background.",
+          "product_view": "Four upright pouches, each with the brand logo and a different flavour label.",
+          "people": "None.",
+          "colours": ["#304DA7", "#FFFFFF", "#182C83", "#7C514E", "#52A9C5", "#77232F"],
+          "text_amount": "a few lines",
+          "type_style": "Printed pouch branding in dark blue; compact flavour names in coloured labels near the top.",
+          "mood": "Clean, simple, product-focused.",
+          "devices": [],
+          "sells_something": true
+        }
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:45:25.603Z"
+}

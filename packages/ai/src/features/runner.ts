@@ -56,7 +56,8 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
   const input: unknown = flow.input
   const start = feature.load ? await feature.load(on, input) : { loaded: undefined }
   if ('end' in start) return start.end
-  const name = await feature.name(on, input, start.loaded)
+  const { loaded } = start
+  const name = await feature.name(on, input, loaded)
   const limit = deps.limit ?? ((task) => task())
   const answers = new Map<number, CallOutput>()
   let delivered = 0
@@ -66,7 +67,7 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
   /** Writes what the feature writes once its calls end, unless the attempt was stopped. */
   async function finish(): Promise<void> {
     signal.throwIfAborted()
-    await feature.finished?.(on, input, answers)
+    await feature.finished?.(on, input, answers, loaded)
   }
 
   /** The preset the job saved for `fn`. */
@@ -117,7 +118,7 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
         const { named, preset } = presetFor(call.fn)
         const built = call.build({
           input,
-          loaded: start.loaded,
+          loaded,
           answers,
           prompt: promptOf(call.fn, preset) ?? '',
           model: preset.model,
@@ -126,7 +127,7 @@ export async function runFlowJob(deps: FlowDeps, attempt: FlowAttempt): Promise<
         const output = await make(call, named, built)
         if (output) {
           answers.set(call.index, output)
-          await feature.kept?.(on, input, call.index, output)
+          await feature.kept?.(on, input, call.index, output, { loaded, answers })
         }
         return { call, output }
       }),

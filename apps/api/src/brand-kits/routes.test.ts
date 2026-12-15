@@ -1,5 +1,5 @@
 // The brand kit routes, against Postgres from Docker Compose (`docker compose up -d --wait postgres`).
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { aiSettingsOf } from '@dazbee/ai'
@@ -217,6 +217,8 @@ describe('brand scans', () => {
       state: 'waiting',
       stages: [
         { stage: 'site', state: 'waiting' },
+        { stage: 'ads', state: 'waiting' },
+        { stage: 'reads', state: 'waiting' },
         { stage: 'profile', state: 'waiting' },
       ],
       failure: null,
@@ -232,11 +234,28 @@ describe('brand scans', () => {
     expect(saved?.website).toBe('https://harbour.example/')
 
     await makeCall(job.id, 0, { fn: 'site-scrape', output: { kind: 'text', text: '', json: {} } })
+    await makeCall(job.id, 2, { fn: 'ad-library', output: 'running' })
+    expect((await scanAsk(team, team.reviewer, 'GET', scanPath(team))).json).toMatchObject({
+      state: 'running',
+      stages: [
+        { stage: 'site', state: 'done' },
+        { stage: 'ads', state: 'running' },
+        { stage: 'reads', state: 'waiting' },
+        { stage: 'profile', state: 'waiting' },
+      ],
+    })
+    // A stage that read nothing, such as a brand with no ads to read, is done once a later one starts.
+    await db
+      .update(aiCalls)
+      .set({ state: 'done' })
+      .where(and(eq(aiCalls.jobId, job.id), eq(aiCalls.callIndex, 2)))
     await makeCall(job.id, 1, { fn: 'brand-profile', output: 'running' })
     expect((await scanAsk(team, team.reviewer, 'GET', scanPath(team))).json).toMatchObject({
       state: 'running',
       stages: [
         { stage: 'site', state: 'done' },
+        { stage: 'ads', state: 'done' },
+        { stage: 'reads', state: 'done' },
         { stage: 'profile', state: 'running' },
       ],
     })
@@ -245,6 +264,8 @@ describe('brand scans', () => {
       state: 'failed',
       stages: [
         { stage: 'site', state: 'done' },
+        { stage: 'ads', state: 'done' },
+        { stage: 'reads', state: 'done' },
         { stage: 'profile', state: 'failed' },
       ],
       failure: 'other',
@@ -265,6 +286,8 @@ describe('brand scans', () => {
       state: 'failed',
       stages: [
         { stage: 'site', state: 'failed' },
+        { stage: 'ads', state: 'failed' },
+        { stage: 'reads', state: 'failed' },
         { stage: 'profile', state: 'failed' },
       ],
       failure: 'site',

@@ -1,0 +1,278 @@
+{
+  "function": "brand-profile",
+  "preset": "terra",
+  "callIndex": 1,
+  "job": "recorded-sleepyowl",
+  "seller": "openai",
+  "model": "gpt-6.1-terra",
+  "request": {
+    "input": {
+      "kind": "text",
+      "instructions": "2335 characters",
+      "prompt": "Brand: Sleepy Owl (https://sleepyowl.co)\n\nWebsite:\n{\"brand_name\":\"Sleepy Owl Coffee\",\"colors\":{\"primary\":\"#1774FF\",\"secondary\":\"#D7E5FA\",\"accent\":\"#083386\",\"background\":\"#FFFFFF\",\"textPrimary\":\"#252427\",\"link\":\"#083386\"},\"fonts\":[{\"family\":\"Rubik\",\"role\":\"body\"},{\"family\":\"Rubik\",\"role\":\"primary\"},{\"family\":\"Rubik\",\"role\":\"heading\"}],\"personality\":{\"tone\":\"playful\",\"energy\":\"medium\",\"targetAudience\":\"shoppers\"},\"title\":\"Buy Premium Instant Coffee Powder Online | 100% Arabica | Sleepy Owl\\n– Sleepy Owl Coffee\\n\",\"description\":\"Buy Instant coffee powder in India from the best coffee store. Sleepy Owl is a homegrown Indian Instant Coffee brand that offers flavored Instant Coffee online. Our coffee products include ✓Cold Brew ✓Hot Brew ✓Ready to Drink Cold Brew Bottles ✓Latte ✓Classic Filter Coffee ✓Merchandise. Shop now!\",\"language\":\"en\",\"page_text\":\"\\n\\n...Site navigation\\n\\nShop Site navigation\\n\\nSleepy Owl Coffee [![Sleepy Owl Coffee](https://sleepyowl.co/cdn/shop/files/logo_107a2c0c-7f30-46ef-b852-05b27807f310_110x.png?v=1629351406)![Sleepy Owl Coffee](https://sleepyowl.co/cdn/shop/files/logo_107a2c0c-7f30-46ef-b852-05b27807f310_90x.png?v=1629351406)](https://sleepyowl.co/) [![Sleepy Owl Coffee](https://sleepyowl.co/cdn/shop/files/white_logo-min_110x.png?v=1653583605)![Sleepy Owl Coffee](https://sleepyowl.co/cdn/shop/files/white_logo-min_90x.png?v=1653583605)](https://sleepyowl.co/)\\n\\nSearchClose\\n\\nShop Site navigation\\n\\n- [Instant Coffee](https://sleepyowl.co/collections/premium-instant-coffee \\\"Instant Coffee\\\")\\n[Instant Coffee](https://sleepyowl.co/collections/premium-instant-coffee \\\"Instant Coffee\\\")- [Instant Coffee](https://sleepyowl.co/collections/premium-instant-coffee \\\"Instant Coffee\\\")[bestsellers](https://sleepyowl.co/collections/best-sellers \\\"bestsellers\\\")\\n[bestsellers](https://sleepyowl.co/collections/best-sellers \\\"bestsellers\\\")- [bestsellers](https://sleepyowl.co/collections/best-sellers \\\"bestsellers\\\")[Bulk Orders](https://sleepyowl.co/pages/bulk-special-orders \\\"Bulk Orders\\\")\\n[Bulk Orders](https://sleepyowl.co/pages/bulk-special-orders \\\"Bulk Orders\\\")\\n\\n[Bulk Orders](https://sleepyowl.co/pages/bulk-special-orders \\\"Bulk Orders\\\")\\n\\n[Bulk Orders](https://sleepyowl.co/pages/bulk-special-orders \\\"Bulk Orders\\\")\\n\\n[Search](https://sleepyowl.co/search)\\n\\n[0](https://sleepyowl.co/cart)\\n\\nSearchCloseCancel\\n\\n- [100% Arabica Instant Coffee](https://sleepyowl.co/collections/premium-instant-coffee)\\n- [Xpresso: Instant Coffee](https://sleepyowl.co/products/xpresso-strong-blend-instant-coffee)\\n- [Cold Brew](https://sleepyowl.co/collections/cold-brew-coffee)\\n- [Coffee Bags](https://sleepyowl.co/collections/hot-brew-coffee)\\n- [Ground Coffee](https://sleepyowl.co/collections/ground-coffee)\\n- [Premix Coffee](https://sleepyowl.co/products/premix-coffee-free-mug)\\n- [Matcha Latte Premix](https://sleepyowl.co/products/matcha-premix)\\n- [Filter Coffee](https://sleepyowl.co/collections/filter-coffee)\\n- [Merchandise](https://sleepyowl.co/collections/coffee-merchandise)\\n- [Bestsellers](https://sleepyowl.co/collections/best-sellers)\\n\\nSearchClose\\n\\nGot a coupon?\\n\\nTap to add a discount\\n\\n![](https://cdn.shopify.com/s/files/1/1308/0907/files/ZKZg.gif?v=1650098908)\\n\\nUnlock a discount if you have a coupon code.\\nSomething went wrong. Try SPL10 for 10% off!\\nThis isn’t valid for the items in your cart\\n\\nYou’ll love these too—\\n\\n[Sold Out\\\\\\n\\\\\\n\\\\\\n![Enamel Coffee Mug](https://sleepyowl.co/cdn/shop/products/Maskgroup_1080x.jpg?v=1646247591)](https://sleepyowl.co/products/enamel-mug)\\n\\nmerchandise\\n\\n\\n[Enamel Mug](https://sleepyowl.co/products/enamel-mug)\\n\\n[MORE INFO](https://sleepyowl.co/products/enamel-mug)\\n\\nA solid steel core coated with vibrant enamel.\\n\\n\\nSold Out\\n\\n\\nMRPRegular price₹599₹599Sale price₹564₹564\\n\\n[Sold Out\\\\\\n\\\\\\n\\\\\\n![Forest Green](https://sleepyowl.co/cdn/shop/products/Greenceramic_65846659-c10e-4e41-9e9f-1d5658701c5a_1080x.jpg?v=1646480565)](https://sleepyowl.co/products/ceramic-mug)\\n\\nmerchandise\\n\\n\\n[Green Ceramic Mug](https://sleepyowl.co/products/ceramic-mug)\\n\\n[MORE INFO](https://sleepyowl.co/products/ceramic-mug)\\n\\nBeautiful mug made with high-grade ceramics and vivid colours. Works in a microwave.\\n\\n\\nSold Out\\n\\n\\nMRPRegular price₹599₹599Sale price₹499₹499\\n\\nAdd to cart\\n\\n[save 25%\\\\\\n\\\\\\n\\\\\\nSale\\\\\\n\\\\\\n\\\\\\n![](https://sleepyowl.co/cdn/shop/files/TumblerFOP_1080x.jpg?v=1743402770)](https://sleepyowl.co/products/tumbler)\\n\\nmerchandise\\n\\n\\n[Tumbler](https://sleepyowl.co/products/tumbler)\\n\\n[MORE INFO](https://sleepyowl.co/products/tumbler)\\n\\nDesigned to go wherever you do. The Tumbler is double-walled and it'll keep your Cold Brew cold.\\n\\n\\nAdd to cart\\n\\n\\nMRPRegular price₹1,200₹1,200Sale price₹999₹999\\n\\nAdd to cart\\n\\n[Sale\\\\\\n\\\\\\n\\\\\\n![Dark Roast Flavoured Coffee](https://sleepyowl.co/cdn/shop/products/DarkRoast_1_1080x.jpg?v=1662562512)](https://sleepyowl.co/products/hot-brew-coffee-bags-dark-roast)\\n\\nHot Brew\\n\\n\\n[Dark Roast](https://sleepyowl.co/products/hot-brew-coffee-bags-dark-roast)\\n\\n[MORE INFO](https://sleepyowl.co/products/hot-brew-coffee-bags-dark-roast)\\n\\nA rich, deep roast of our Arabica Beans. Very Chocolately - goes great with milk!\\n\\n\\nAdd to cart\\n\\n\\nMRPRegular price₹500₹500from ₹449from ₹449\\n\\nCheckout\\n\\n₹0\\n\\nYour cart is currently empty.\\n\\n[![](https://sleepyowl.co/cdn/shop/files/Protein_Nav_Desktop_2.jpg?v=1768548288)](https://sleepyowl.co/products/protein-coffee-assorted)\\n\\n[![](https://sleepyowl.co/cdn/shopifycloud/storefront/assets/no-image-2048-a2addb12.gif)](https://sleepyowl.co/products/protein-coffee-assorted)\\n\\n![](https://sleepyowl.co/cdn/shop/t/276/assets/login-logout.png?v=60177934263412503001793361259)[Login](https://sleepyowl.co/account/login)• [Sign Up](https://sleepyowl.co/account/register)\\n\\n- [Bulk Orders](https://sleepyowl.co/pages/bulk-special-orders)\\n- [Blog](https://sleepyowl.co/blogs/news)\\n- [About Us](https://sleepyowl.co/pages/about-us)\\n- [Reviews\\\\\\n\\\\\\n(8,745)](https://sleepyowl.co/pages/reviews)\\n- [Contact Us](https://sleepyowl.co/pages/contact)\\n- [Frequently Asked](https://sleepyowl.co/pages/faq)\\n\\n- [Instagram](https://www.instagram.com/sleepyowlcoffee \\\"Sleepy Owl Coffee on Instagram\\\")\\n- [Twitter](https://twitter.com/sleepyowlcoffee \\\"Sleepy Owl Coffee on Twitter\\\")\\n- [@sleepyowlcoffee](https://www.facebook.com/sleepyowlcoffee \\\"Sleepy Owl Coffee on Facebook\\\")\\n\\n[help@sleepyowl.co](mailto:help@sleepyowl.co)\\n\\n- [![](https://sleepyowl.co/cdn/shop/files/menu_image_mobile.jpg?v=1768545544)\\\\\\n\\\\\\nMeet Protein Coffee\\\\\\nNew Launch\\\\\\n\\\\\\nYour Cold Coffee, Upgraded!](https://sleepyowl.co/products/protein-coffee-classic)\\n- [![](https://sleepyowl.co/cdn/shop/files/56x56_6.png?v=1653281624)\\\\\\n\\\\\\nKITS & COMBOS: Shop our favourites.](https://sleepyowl.co/collections/kits-and-combos)\\n\\n- [![100% Arabica Instant Coffee](https://sleepyowl.co/cdn/shop/t/276/assets/100-arabica-instant-coffee.jpg?v=66475546682505890111793361263)\\\\\\n\\\\\\n100% Arabica Instant Coffee\\\\\\n\\\\\\nSourced directly from farms, no preservatives.](https://sleepyowl.co/collections/premium-instant-coffee)\\n- [![Xpresso: Instant Coffee](https://sleepyowl.co/cdn/shop/t/276/assets/xpresso-instant-coffee.jpg?v=35242134899175304371793361267)\\\\\\n\\\\\\nXpresso: Instant Coffee\\\\\\n\\\\\\nWarning: Strong coffee](https://sleepyowl.co/products/xpresso-strong-blend-instant-coffee)\\n- [![Cold Brew](https://sleepyowl.co/cdn/shop/t/276/assets/cold-brew.jpg?v=43696688081413648421793361261)\\\\\\n\\\\\\nCold Brew\\\\\\n\\\\\\nBrew overnight & Smooooth AF.](https://sleepyowl.co/collections/cold-brew-coffee)\\n- [![Coffee Bags](https://sleepyowl.co/cdn/shop/t/276/assets/coffee-bags.jpg?v=155445640992817067631793361267)\\\\\\n\\\\\\nCoffee Bags\\\\\\n\\\\\\nGet freshly brewed coffee in 5 mins!](https://sleepyowl.co/collections/hot-brew-coffee)\\n- [![Ground Coffee](https://sleepyowl.co/cdn/shop/t/276/assets/ground-coffee.jpg?v=158773490250112575241793361268)\\\\\\n\\\\\\nGround Coffee\\\\\\n\\\\\\nArabica Beans. Brew it how you like.](https://sleepyowl.co/collections/ground-coffee)\\n- [![Premix Coffee](https://sleepyowl.co/cdn/sho\"}\n\nAds running now on Meta (notes of 10, longest-running first):\n[{\"note\":\"ad 1\",\"adKind\":\"discounted product on gradient\",\"layout\":\"Square graphic with a large product box and coffee glass centered low; headline at top, product benefits arranged around it, discount badge at left and CTA at bottom right.\",\"headline\":\"HOT BREW\\nDIP BAGS\",\"hookType\":\"offer\",\"hook\":\"15% OFF\",\"cta\":\"SHOP NOW\",\"offer\":\"15% OFF\",\"look\":\"photo and graphics\",\"subject\":\"Sleepy Owl Hot Brew Dip Bags assorted box beside a glass of brewed coffee; yellow discount burst and callouts.\",\"productView\":\"Front and right side of the box, with the coffee glass in front.\",\"people\":\"None.\",\"colours\":[\"#4D2A91\",\"#9A75F5\",\"#FFFFFF\",\"#F7ED12\",\"#F21D24\",\"#111111\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Bold uppercase geometric sans serif; white main headline, white benefit copy, black text on yellow badge.\",\"mood\":\"Bold, energetic, promotional.\",\"devices\":[\"Scalloped discount badge\",\"Thin callout lines\",\"Red rounded CTA button\"],\"sellsSomething\":true},{\"note\":\"ad 2\",\"adKind\":\"coffee combo and free gift\",\"layout\":\"Square studio-style product composition on a warm cream background; oversized headline at top, products centered, handwritten-style note and arrow at left, CTA at bottom left.\",\"headline\":\"100% Arabica\\nCOFFEE COMBO\",\"hookType\":\"offer\",\"hook\":\"FREE MUG\",\"cta\":\"SHOP NOW ↗\",\"offer\":\"FREE MUG\",\"look\":\"photo and graphics\",\"subject\":\"Two instant coffee jars and a branded dark mug; circular free-mug label and handwritten note about the mug.\",\"productView\":\"Front labels of both jars and the mug are visible.\",\"people\":\"None.\",\"colours\":[\"#FFF0B8\",\"#5A2B13\",\"#251A32\",\"#F5F0E7\",\"#2DB9D3\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Large bold sans serif headline; dark brown condensed subheading with divider rules; casual hand-lettered annotation.\",\"mood\":\"Warm, friendly, gift-focused.\",\"devices\":[\"Circular FREE MUG badge\",\"Hand-drawn arrow\",\"Underlined subheading\"],\"sellsSomething\":true},{\"note\":\"ad 3\",\"adKind\":\"coffee and free mug on purple\",\"layout\":\"Square product-led graphic; large two-line headline across the top, products dominate the lower half, offer copy at upper right and CTA at bottom right.\",\"headline\":\"LOVE COFFEE?\\nHERE’S A LITTLE EXTRA.\",\"hookType\":\"question\",\"hook\":\"LOVE COFFEE?\",\"cta\":\"SHOP NOW\",\"offer\":\"Get a free mug with 100% Arabica Instant Coffee Jars.\",\"look\":\"photo and graphics\",\"subject\":\"Two instant coffee jars, a branded mug with coffee, loose coffee beans, and a yellow free-mug burst.\",\"productView\":\"Front-facing jar labels and mug logo are clearly visible.\",\"people\":\"None.\",\"colours\":[\"#58249A\",\"#8D43D0\",\"#FFFFFF\",\"#FFE740\",\"#171322\",\"#23B9D3\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Heavy uppercase sans serif headline; bold supporting copy with yellow emphasis and white final line.\",\"mood\":\"Upbeat, bold, promotional.\",\"devices\":[\"Yellow scalloped FREE MUG badge\",\"Contrasting coloured text emphasis\"],\"sellsSomething\":true},{\"note\":\"ad 4\",\"adKind\":\"sachet gift-box offer\",\"layout\":\"Square graphic with centered open gift box and sachets; two-line offer headline at top, subtitle below, product detail inset at lower right and CTA at lower left.\",\"headline\":\"50 SACHETS. 5 FLAVOURS.\\nA FREE MUG\",\"hookType\":\"number\",\"hook\":\"50 SACHETS. 5 FLAVOURS.\",\"cta\":\"SHOP NOW\",\"offer\":\"A FREE MUG\",\"look\":\"photo and graphics\",\"subject\":\"Open box of assorted instant coffee sachets with a branded mug inside; scattered coffee beans and a small pack image inset.\",\"productView\":\"Front view of the sachets in the open box, with the mug displayed above them.\",\"people\":\"None.\",\"colours\":[\"#4A261B\",\"#A74B24\",\"#F8EADE\",\"#F5ED13\",\"#FFFFFF\",\"#382319\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Bold uppercase sans serif headline with selected words in yellow; simple white subtitle and CTA.\",\"mood\":\"Festive, abundant, gift-like.\",\"devices\":[\"Yellow scalloped FREE MUG badge\",\"Floating coffee beans\",\"Product inset\",\"Limited-edition divider\"],\"sellsSomething\":true},{\"note\":\"ad 5\",\"adKind\":\"decaf product feature\",\"layout\":\"Square product graphic on a dark background; large stacked headline at top, product box centered, cup at lower left, sachet-count badge at left and CTA at bottom right.\",\"headline\":\"INSTANT\\nDECAF\\nCOFFEE WITHOUT THE CRASH\",\"hookType\":\"pain\",\"hook\":\"COFFEE WITHOUT THE CRASH\",\"cta\":\"SHOP NOW\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Sleepy Owl Instant Decaf box beside a glass of coffee; yellow crash banner and monthly-pack badge.\",\"productView\":\"Large angled view of the front and side of the box; coffee glass partially visible beside it.\",\"people\":\"None.\",\"colours\":[\"#111329\",\"#242442\",\"#5279B4\",\"#F7EB27\",\"#FFFFFF\",\"#171717\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Tall decorative slab-serif for DECAF; bold uppercase sans serif for the yellow banner and badge; white uppercase supporting type.\",\"mood\":\"Bold, modern, reassuring.\",\"devices\":[\"NEW corner circle\",\"Yellow banner with angled CRASH tag\",\"Scalloped 30 SACHETS badge\",\"White rounded CTA button\"],\"sellsSomething\":true},{\"note\":\"ad 6\",\"adKind\":\"decaf product on bold background\",\"layout\":\"Square studio-style product composition: headline across the top, product box and sachet centered, mug in the foreground, small footnote along the bottom, CTA button at lower right.\",\"headline\":\"COFFEE YOU LOVE,\\nWITHOUT THE CAFFEINE*\",\"hookType\":\"claim\",\"hook\":\"COFFEE YOU LOVE,\\nWITHOUT THE CAFFEINE*\",\"cta\":\"SHOP NOW\",\"offer\":\"\",\"look\":\"studio photo\",\"subject\":\"Sleepy Owl Decaf instant coffee box and sachet beside a glass mug of coffee and two coffee beans.\",\"productView\":\"Box and single sachet shown prominently, with mug of coffee in front.\",\"people\":\"None.\",\"colours\":[\"#101020\",\"#29264E\",\"#FFFFFF\",\"#FFF500\",\"#17498D\",\"#E8D9C8\",\"#151515\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Large bold uppercase sans serif headline; “CAFFEINE*” highlighted in yellow. Small black footnote text.\",\"mood\":\"Bold, polished, reassuring.\",\"devices\":[\"Yellow arched “100% ARABICA” badge\",\"Black rounded CTA button\"],\"sellsSomething\":true},{\"note\":\"ad 7\",\"adKind\":\"new product launch graphic\",\"layout\":\"Tall graphic with a yellow corner ribbon, centered headline and product facts above a large product pack and iced coffee glasses.\",\"headline\":\"INTRODUCING\\nPROTEIN\\nCOFFEE\",\"hookType\":\"claim\",\"hook\":\"INTRODUCING\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"Sleepy Owl Protein Coffee pack with two glasses of iced coffee.\",\"productView\":\"Large pack in the lower half, accompanied by two drinks; package and graphic callouts show product details.\",\"people\":\"None.\",\"colours\":[\"#111A29\",\"#263A57\",\"#FFFFFF\",\"#F9F9F9\",\"#F51C35\",\"#9A5A36\"],\"textAmount\":\"a lot\",\"typeStyle\":\"Bold white sans serif; “PROTEIN” is very large and condensed, with “COFFEE” curved beneath. Large white numerals and labels.\",\"mood\":\"Dramatic, energetic, product-launch focused.\",\"devices\":[\"Yellow “NEW” corner ribbon\",\"Vertical divider between product facts\",\"Coffee-bean pattern on package\"],\"sellsSomething\":true},{\"note\":\"ad 8\",\"adKind\":\"discounted product lifestyle photo\",\"layout\":\"Square image with headline and badge in the upper right, product pouch held across the center, coffee cup at lower left, discount circle at left and CTA at lower right.\",\"headline\":\"MISSING THAT FRESH\\nGROUND COFFEE?\",\"hookType\":\"question\",\"hook\":\"MISSING THAT FRESH\\nGROUND COFFEE?\",\"cta\":\"SHOP NOW\",\"offer\":\"15% OFF\",\"look\":\"lifestyle photo\",\"subject\":\"A hand holding a Sleepy Owl Original Coffee pouch above a table, with a cup of coffee nearby.\",\"productView\":\"Large pouch angled toward the viewer; coffee cup partly visible at lower left.\",\"people\":\"One hand holding the pouch; a dark sleeve is visible.\",\"colours\":[\"#F5F4F1\",\"#171717\",\"#3525A7\",\"#F9F20B\",\"#7B716B\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Bold uppercase black sans serif headline; smaller bold subheading; discount in large black type inside a yellow circle.\",\"mood\":\"Fresh, direct, promotional.\",\"devices\":[\"Yellow arched “100% ARABICA” badge\",\"Yellow circular “15% OFF” badge\",\"Short horizontal underline\",\"Yellow rounded CTA button\"],\"sellsSomething\":true},{\"note\":\"ad 9\",\"adKind\":\"coffee frother offer lifestyle photo\",\"layout\":\"Square lifestyle photo with headline and free-gift copy at upper left, product box at lower left, frother action on the right, discount badge at left and CTA at bottom left.\",\"headline\":\"MAKE IT CREAMY.\\nFROTHY. DELICIOUS.\",\"hookType\":\"offer\",\"hook\":\"Get 48 FREE COFFEE Sachets,\\nin 4 Flavours!\",\"cta\":\"SHOP NOW\",\"offer\":\"40% OFF; 48 FREE COFFEE Sachets, in 4 Flavours!\",\"look\":\"lifestyle photo\",\"subject\":\"A hand using a handheld milk frother over a cup beside a box of assorted instant coffee sachets.\",\"productView\":\"Assorted coffee sachet box shown at lower left; branded frother held over a cup at right.\",\"people\":\"Hands operating the frother and holding the cup.\",\"colours\":[\"#171713\",\"#263B66\",\"#F5F3EB\",\"#F9F20B\",\"#EF1735\",\"#C67C4B\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Bold condensed uppercase white headline; offer copy in white with yellow emphasis; discount in large dark lettering on a yellow circle.\",\"mood\":\"Warm, indulgent, high-energy promotional.\",\"devices\":[\"Yellow circular “40% OFF” badge\",\"Red rounded CTA button\",\"Small white divider line\"],\"sellsSomething\":true},{\"note\":\"ad 10\",\"adKind\":\"product lineup on blue background\",\"layout\":\"Four coffee pouches arranged in a row across the center against a simple blue studio background; no headline or CTA.\",\"headline\":\"\",\"hookType\":\"none\",\"hook\":\"\",\"cta\":\"\",\"offer\":\"\",\"look\":\"studio photo\",\"subject\":\"Four white Sleepy Owl coffee pouches displayed against a blue background.\",\"productView\":\"Four upright pouches, each with the brand logo and a different flavour label.\",\"people\":\"None.\",\"colours\":[\"#304DA7\",\"#FFFFFF\",\"#182C83\",\"#7C514E\",\"#52A9C5\",\"#77232F\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Printed pouch branding in dark blue; compact flavour names in coloured labels near the top.\",\"mood\":\"Clean, simple, product-focused.\",\"devices\":[],\"sellsSomething\":true}]\n\nInstagram posts (notes of the latest 12):\n[{\"note\":\"post 1\",\"adKind\":\"coffee ice cream close-up\",\"layout\":\"Tight vertical macro shot of a glass of dark coffee topped with a thick pale foam layer. A centered headline sits across the drink, with two smaller italic lines beneath.\",\"headline\":\"When should you have coffee ice cream\\nGo Zero x Sleepy Owl Dark Arabica ice cream\\nmade for your weakest moments\",\"hookType\":\"question\",\"hook\":\"When should you have coffee ice cream\",\"cta\":\"\",\"offer\":\"\",\"look\":\"lifestyle photo\",\"subject\":\"A close-up glass of dark coffee with a foamy top.\",\"productView\":\"Coffee and ice cream are suggested by the drink imagery and text; no tub is shown.\",\"people\":\"None.\",\"colours\":[\"#F6D77A\",\"#E99113\",\"#71350F\",\"#27100D\",\"#FFFFFF\",\"#15428C\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"White sans-serif headline on a blue rectangular highlight; smaller white italic sans-serif copy below.\",\"mood\":\"Indulgent, rich, and playful.\",\"devices\":[],\"sellsSomething\":true},{\"note\":\"post 2\",\"adKind\":\"product on coffee beans\",\"layout\":\"A single ice cream tub lies diagonally across a full-frame bed of coffee beans. Product is centered and photographed from above at an angle.\",\"headline\":\"GO ZERO\\n92 CALORIES ONLY\\nDARK ARABICA COFFEE\\nSLEEPY OWL COFFEE\",\"hookType\":\"number\",\"hook\":\"92 CALORIES ONLY\",\"cta\":\"\",\"offer\":\"\",\"look\":\"studio photo\",\"subject\":\"A tub of Go Zero Dark Arabica Coffee ice cream surrounded by coffee beans.\",\"productView\":\"Tub label faces camera; white lid, purple and dark label, with a wafer image and small calorie and sugar badges.\",\"people\":\"None.\",\"colours\":[\"#21140F\",\"#4B2B1C\",\"#F6F1E8\",\"#F1E8D8\",\"#C82F4A\",\"#29205D\",\"#E5A33A\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Bold uppercase lettering printed on the tub label; compact label copy and circular badges.\",\"mood\":\"Rich, premium, coffee-forward.\",\"devices\":[\"Product-label badges\"],\"sellsSomething\":true},{\"note\":\"post 3\",\"adKind\":\"mascot and guest podcast graphic\",\"layout\":\"Vertical lifestyle photo with a blue mascot and a woman seated together. Large stacked lettering fills the lower middle of the image.\",\"headline\":\"MAN’S BIGGEST RED FLAG?\",\"hookType\":\"question\",\"hook\":\"MAN’S BIGGEST RED FLAG?\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A blue owl-like mascot wearing headphones beside a woman with headphones and a microphone.\",\"productView\":\"No product shown.\",\"people\":\"A woman seated beside a costumed mascot; a microphone is visible.\",\"colours\":[\"#123D83\",\"#F1E9DC\",\"#211A19\",\"#85502C\",\"#0A0A0B\"],\"textAmount\":\"a headline\",\"typeStyle\":\"Large rounded, irregular uppercase cream lettering with a thick brown outline.\",\"mood\":\"Playful, conversational, podcast-like.\",\"devices\":[\"Mascot\",\"Microphone\"],\"sellsSomething\":false},{\"note\":\"post 4\",\"adKind\":\"roommate meme graphic\",\"layout\":\"Vertical candid indoor photo. A woman sits beside the mascot; another person is cropped in the foreground. Large stacked text overlays the lower center.\",\"headline\":\"JENSEN’S SECRET TO RIZZ\",\"hookType\":\"humour\",\"hook\":\"JENSEN’S SECRET TO RIZZ\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A woman and a blue owl-like mascot in a leather jacket in a room; a second person is partly visible in the foreground.\",\"productView\":\"No product shown.\",\"people\":\"A woman with the mascot, plus a cropped foreground figure.\",\"colours\":[\"#123D83\",\"#F1E9DC\",\"#85502C\",\"#B88570\",\"#151A22\"],\"textAmount\":\"a headline\",\"typeStyle\":\"Large rounded, irregular uppercase cream lettering with a thick brown outline.\",\"mood\":\"Cheeky, casual, and humorous.\",\"devices\":[\"Mascot\"],\"sellsSomething\":false},{\"note\":\"post 5\",\"adKind\":\"roommate series photo graphic\",\"layout\":\"Vertical living-room photo of the mascot and a woman sitting on a sofa. Large stacked lettering overlays the lower center.\",\"headline\":\"MARRIED FOR THE RENT???\",\"hookType\":\"humour\",\"hook\":\"MARRIED FOR THE RENT???\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A blue owl-like mascot holding a newspaper sits beside a woman on a sofa; a coffee table and apartment details fill the foreground and background.\",\"productView\":\"No product shown.\",\"people\":\"A woman and a costumed mascot.\",\"colours\":[\"#123D83\",\"#F1E9DC\",\"#85502C\",\"#7A4637\",\"#B7A69A\",\"#182121\"],\"textAmount\":\"a headline\",\"typeStyle\":\"Large rounded, irregular uppercase cream lettering with a thick brown outline.\",\"mood\":\"Warm, playful, sitcom-like.\",\"devices\":[\"Mascot\"],\"sellsSomething\":false},{\"note\":\"post 6\",\"adKind\":\"creator product demo\",\"layout\":\"Vertical video frame; woman centered in foreground holding a can at lower left, with oversized headline across the top behind her.\",\"headline\":\"BUT WITH A CAFFEINE KICK OF COLA\",\"hookType\":\"claim\",\"hook\":\"BUT WITH A CAFFEINE KICK OF COLA\",\"cta\":\"\",\"offer\":\"\",\"look\":\"ugc photo\",\"subject\":\"A woman speaking to camera while holding a Sleepy Owl Sparkling Coffee Cola can.\",\"productView\":\"Can held upright close to camera; red-and-dark-brown label facing forward.\",\"people\":\"One woman in a burgundy sleeveless top, indoors.\",\"colours\":[\"#F8F4F0\",\"#14131A\",\"#B72D45\",\"#6E3437\"],\"textAmount\":\"a headline\",\"typeStyle\":\"Large bold uppercase white sans-serif with dark red offset shadow.\",\"mood\":\"Casual, upbeat product reveal.\",\"devices\":[],\"sellsSomething\":true},{\"note\":\"post 7\",\"adKind\":\"creator drink demo\",\"layout\":\"Vertical lifestyle shot; woman and glass fill the center-right, can sits on the table at lower left, headline at the top.\",\"headline\":\"SPARKLING COFFEE COLA\",\"hookType\":\"none\",\"hook\":\"\",\"cta\":\"\",\"offer\":\"\",\"look\":\"ugc photo\",\"subject\":\"A woman holding a glass of iced dark drink beside a Sparkling Coffee Cola can.\",\"productView\":\"Can standing on the table with label facing camera; dark drink shown in a clear glass.\",\"people\":\"One woman in a white shirt, smiling and holding the glass.\",\"colours\":[\"#B97D46\",\"#F5EEE4\",\"#2C1D18\",\"#A83248\"],\"textAmount\":\"a headline\",\"typeStyle\":\"Condensed bold uppercase white sans-serif for “SPARKLING”; smaller italic uppercase white sans-serif for “COFFEE COLA”.\",\"mood\":\"Warm, relaxed, inviting.\",\"devices\":[],\"sellsSomething\":true},{\"note\":\"post 8\",\"adKind\":\"humour post\",\"layout\":\"Vertical dramatic portrait; person centered in a spotlight, with yellow text across the lower center.\",\"headline\":\"RIP HONESTY\",\"hookType\":\"humour\",\"hook\":\"RIP HONESTY\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A curly-haired person holding red flowers in a spotlight, with a handwritten, decorated backdrop partly visible behind them.\",\"productView\":\"\",\"people\":\"One person in dark clothing and glasses.\",\"colours\":[\"#0C0908\",\"#D7B85E\",\"#F0DB35\",\"#9A3734\"],\"textAmount\":\"a headline\",\"typeStyle\":\"Bright yellow uppercase pixel-style lettering.\",\"mood\":\"Theatrical, darkly comic.\",\"devices\":[\"Spotlight effect\",\"Dark vignette\"],\"sellsSomething\":false},{\"note\":\"post 9\",\"adKind\":\"product close-up graphic\",\"layout\":\"Cream background; editorial headline at top, centered square product photo, and a short line beneath it.\",\"headline\":\"Our Sparkling Coffee ...has a second ingredient\",\"hookType\":\"claim\",\"hook\":\"...has a second ingredient\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A hand holding a Sleepy Owl Sparkling Coffee Cola can against a dark background.\",\"productView\":\"Close-up can, angled slightly, with the label facing camera.\",\"people\":\"A hand holding the can.\",\"colours\":[\"#FFF5EA\",\"#0B0908\",\"#B83D55\",\"#492B2B\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"Thin black sans-serif mixed with large burgundy italic serif for “Sparkling Coffee”; lower line in black sans-serif.\",\"mood\":\"Minimal, polished, editorial.\",\"devices\":[],\"sellsSomething\":true},{\"note\":\"post 10\",\"adKind\":\"product-led launch post\",\"layout\":\"Vertical photo framed through a shop display; several large cans across the foreground, man behind them, headline at bottom left.\",\"headline\":\"We made a new gen cola\",\"hookType\":\"claim\",\"hook\":\"We made a new gen cola\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A man looking at a can behind a row of Sparkling Coffee Cola cans displayed in the foreground.\",\"productView\":\"Multiple upright cans dominate the foreground, labels facing camera.\",\"people\":\"One man behind the cans, looking down at one in his hand.\",\"colours\":[\"#100D0B\",\"#F3F0E9\",\"#A62F43\",\"#4A2828\"],\"textAmount\":\"a headline\",\"typeStyle\":\"Large bold white mixed-case sans-serif, aligned left and stacked over three lines.\",\"mood\":\"Playful, contemporary product launch.\",\"devices\":[\"Wavy horizontal display rails\"],\"sellsSomething\":true},{\"note\":\"post 11\",\"adKind\":\"lifestyle product question\",\"layout\":\"Vertical lifestyle photo with a large, centered, three-line headline across the top; person and can fill the lower portion.\",\"headline\":\"COLA? COFFEE? OR BOTH?\",\"hookType\":\"question\",\"hook\":\"COLA? COFFEE? OR BOTH?\",\"cta\":\"\",\"offer\":\"\",\"look\":\"lifestyle photo\",\"subject\":\"A person holding a can of Sleepy Owl Sparkling Coffee and looking upward thoughtfully.\",\"productView\":\"Can held upright near the person's face; front label is visible.\",\"people\":\"One person, seated, wearing a dark T-shirt with white trim.\",\"colours\":[\"#F5F1E8\",\"#17201D\",\"#3B4A3B\",\"#A23F3D\"],\"textAmount\":\"a headline\",\"typeStyle\":\"Large, bold, condensed, all-caps white sans-serif.\",\"mood\":\"Playful, curious, casual.\",\"devices\":[],\"sellsSomething\":true},{\"note\":\"post 12\",\"adKind\":\"product launch graphic\",\"layout\":\"Cream background; two-line headline at the top, a centered rectangular product photograph, and a short line of text beneath it.\",\"headline\":\"Cola meets Coffee\",\"hookType\":\"claim\",\"hook\":\"Cola meets Coffee\",\"cta\":\"\",\"offer\":\"\",\"look\":\"photo and graphics\",\"subject\":\"A hand holding a Sleepy Owl Sparkling Coffee can, dramatically lit against a dark background.\",\"productView\":\"Close-up of the can, tilted slightly, with its front label facing the viewer.\",\"people\":\"A hand is visible holding the can; no face shown.\",\"colours\":[\"#FFF7EF\",\"#B63E5A\",\"#11100F\",\"#E66C39\"],\"textAmount\":\"a few lines\",\"typeStyle\":\"“Cola” and “Coffee” use large red italic serif lettering; “meets” and the lower line use black, thin sans-serif lettering.\",\"mood\":\"Polished, bold, and refreshing.\",\"devices\":[],\"sellsSomething\":true}]\n\nAccounts: Instagram sleepyowlcoffee (https://www.instagram.com/sleepyowlcoffee/); Facebook page Sleepy Owl Coffee (https://www.facebook.com/sleepyowlcoffee)",
+      "pictures": [],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "one_line": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "pains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "positioning": {
+            "type": "string"
+          },
+          "product_lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["physical", "software", "service"]
+                }
+              },
+              "required": ["name", "kind"],
+              "additionalProperties": false
+            }
+          },
+          "offers_seen": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "voice": {
+            "type": "string"
+          },
+          "look": {
+            "type": "string"
+          },
+          "ad_kinds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "look": {
+                  "type": "string"
+                },
+                "when": {
+                  "type": "string"
+                }
+              },
+              "required": ["name", "look", "when"],
+              "additionalProperties": false
+            }
+          },
+          "dos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "donts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "loudness": {
+            "type": "string"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "finish_words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "one_line",
+          "audience",
+          "pains",
+          "positioning",
+          "product_lines",
+          "offers_seen",
+          "voice",
+          "look",
+          "ad_kinds",
+          "dos",
+          "donts",
+          "loudness",
+          "devices",
+          "finish_words"
+        ],
+        "additionalProperties": false
+      },
+      "maxOutputTokens": 8000
+    },
+    "options": {
+      "effort": "low",
+      "tier": "standard"
+    }
+  },
+  "ms": 26120,
+  "usage": {
+    "input-token": 8245,
+    "cached-input-token": 0,
+    "cache-write-input-token": 0,
+    "output-token": 1310
+  },
+  "requestId": "req_9f7890eebe594fc8b874783c15731fd3",
+  "output": {
+    "kind": "text",
+    "text": "{\n  \"one_line\": \"Sleepy Owl is a homegrown Indian coffee brand selling instant coffee, brews, ready-to-drink coffee and merchandise.\",\n  \"audience\": \"Coffee drinkers in India who want convenient brews, strong or flavoured coffee, and easy ways to make café-style drinks at home.\",\n  \"pains\": [\n    \"Wanting freshly brewed coffee without a long preparation time\",\n    \"Missing ground coffee while seeking a convenient format\",\n    \"Wanting coffee flavour without caffeine or a crash\",\n    \"Wanting creamy, frothy coffee at home\"\n  ],\n  \"positioning\": \"Homegrown, convenient coffee with a premium Arabica story: farm-sourced beans, no preservatives and formats ranging from instant jars and dip bags to cold brew and protein coffee.\",\n  \"product_lines\": [\n    {\"name\": \"100% Arabica Instant Coffee\", \"kind\": \"physical\"},\n    {\"name\": \"Xpresso: Instant Coffee\", \"kind\": \"physical\"},\n    {\"name\": \"Cold Brew\", \"kind\": \"physical\"},\n    {\"name\": \"Coffee Bags\", \"kind\": \"physical\"},\n    {\"name\": \"Ground Coffee\", \"kind\": \"physical\"},\n    {\"name\": \"Premix Coffee\", \"kind\": \"physical\"},\n    {\"name\": \"Matcha Latte Premix\", \"kind\": \"physical\"},\n    {\"name\": \"Filter Coffee\", \"kind\": \"physical\"},\n    {\"name\": \"Protein Coffee\", \"kind\": \"physical\"},\n    {\"name\": \"Instant Decaf\", \"kind\": \"physical\"},\n    {\"name\": \"Sparkling Coffee Cola\", \"kind\": \"physical\"},\n    {\"name\": \"Merchandise\", \"kind\": \"physical\"}\n  ],\n  \"offers_seen\": [\n    \"15% OFF\",\n    \"FREE MUG\",\n    \"Get a free mug with 100% Arabica Instant Coffee Jars.\",\n    \"50 SACHETS. 5 FLAVOURS. A FREE MUG\",\n    \"40% OFF\",\n    \"Get 48 FREE COFFEE Sachets, in 4 Flavours!\",\n    \"Try SPL10 for 10% off!\"\n  ],\n  \"voice\": \"Playful, direct and coffee-loving, with conversational exaggeration and punchy benefits: “Smooooth AF.”, “Warning: Strong coffee” and “LOVE COFFEE? HERE’S A LITTLE EXTRA.” It avoids formal coffee-snob language and clinical wellness jargon.\",\n  \"look\": \"Ads usually centre a large, legible pack alongside a glass or mug, with no people or just hands in lifestyle shots. Saturated purple, dark navy and warm cream backgrounds carry oversized uppercase headlines; yellow highlights and offer badges add contrast. The site uses blue, white and Rubik, while ads vary their display type, occasionally using decorative serif or handwritten accents. Layouts are product-dominant but often contain several lines of offer and benefit copy.\",\n  \"ad_kinds\": [\n    {\n      \"name\": \"Free-gift coffee bundle\",\n      \"look\": \"Front-facing jars or an open sachet box with a branded mug, a large headline and a yellow free-mug badge.\",\n      \"when\": \"To sell instant coffee combos and assorted sachet packs with a mug.\"\n    },\n    {\n      \"name\": \"Discounted product feature\",\n      \"look\": \"Oversized coffee pack and drink on a purple gradient or in a lifestyle setting, with a yellow discount badge and rounded CTA.\",\n      \"when\": \"To promote discounted Hot Brew Dip Bags or ground coffee.\"\n    },\n    {\n      \"name\": \"Benefit-led product feature\",\n      \"look\": \"Decaf box, sachet and coffee glass on dark navy, with a bold white headline and yellow claim highlight.\",\n      \"when\": \"To explain the caffeine-free or crash-free appeal of decaf.\"\n    },\n    {\n      \"name\": \"New product launch\",\n      \"look\": \"Large Protein Coffee pack and iced drinks below oversized condensed type, product facts and a corner ribbon.\",\n      \"when\": \"To introduce Protein Coffee and its key facts.\"\n    },\n    {\n      \"name\": \"Product lineup\",\n      \"look\": \"Four upright white coffee pouches against a plain blue studio background, with no overlaid headline or CTA.\",\n      \"when\": \"To show the range with minimal promotional graphics.\"\n    }\n  ],\n  \"dos\": [\n    \"Make the pack large and keep its label facing the viewer.\",\n    \"Pair coffee products with a recognizable glass or branded mug.\",\n    \"Use bold, stacked headlines and short, direct benefit copy.\",\n    \"Use yellow badges or highlights to make offers and claims easy to spot.\",\n    \"Let the product line guide the background colour: purple for offer-led coffee ads and dark navy for decaf.\"\n  ],\n  \"donts\": [\n    \"Do not hide the product behind lifestyle imagery.\",\n    \"Do not make every ad minimalist: the offer creatives often combine headlines, badges, benefits and CTAs.\",\n    \"Do not force the blue owl mascot into product ads; it appears in social entertainment posts, not the supplied ads.\",\n    \"Do not replace the playful, approachable copy with formal coffee connoisseur language.\",\n    \"Do not omit qualifying footnotes where a claim needs them.\"\n  ],\n  \"loudness\": \"Mostly bold and promotional: several lines of uppercase copy often compete with a yellow offer badge and a rounded “SHOP NOW” button. Launch ads can be text-heavy, though the blue pouch-lineup ad is notably quiet.\",\n  \"devices\": [\n    \"Yellow scalloped free-gift and sachet-count badges\",\n    \"Yellow circular discount badges\",\n    \"Rounded CTA buttons\",\n    \"NEW corner ribbons and circles\",\n    \"Arched 100% ARABICA badges\",\n    \"Thin product callout lines\",\n    \"Hand-drawn arrows and annotations\",\n    \"Floating coffee beans\",\n    \"Blue owl mascot in social entertainment posts\"\n  ],\n  \"finish_words\": [\n    \"bold promotional\",\n    \"pack-front hero\",\n    \"yellow offer badges\",\n    \"saturated colour fields\",\n    \"oversized uppercase type\"\n  ]\n}",
+    "json": {
+      "one_line": "Sleepy Owl is a homegrown Indian coffee brand selling instant coffee, brews, ready-to-drink coffee and merchandise.",
+      "audience": "Coffee drinkers in India who want convenient brews, strong or flavoured coffee, and easy ways to make café-style drinks at home.",
+      "pains": [
+        "Wanting freshly brewed coffee without a long preparation time",
+        "Missing ground coffee while seeking a convenient format",
+        "Wanting coffee flavour without caffeine or a crash",
+        "Wanting creamy, frothy coffee at home"
+      ],
+      "positioning": "Homegrown, convenient coffee with a premium Arabica story: farm-sourced beans, no preservatives and formats ranging from instant jars and dip bags to cold brew and protein coffee.",
+      "product_lines": [
+        {
+          "name": "100% Arabica Instant Coffee",
+          "kind": "physical"
+        },
+        {
+          "name": "Xpresso: Instant Coffee",
+          "kind": "physical"
+        },
+        {
+          "name": "Cold Brew",
+          "kind": "physical"
+        },
+        {
+          "name": "Coffee Bags",
+          "kind": "physical"
+        },
+        {
+          "name": "Ground Coffee",
+          "kind": "physical"
+        },
+        {
+          "name": "Premix Coffee",
+          "kind": "physical"
+        },
+        {
+          "name": "Matcha Latte Premix",
+          "kind": "physical"
+        },
+        {
+          "name": "Filter Coffee",
+          "kind": "physical"
+        },
+        {
+          "name": "Protein Coffee",
+          "kind": "physical"
+        },
+        {
+          "name": "Instant Decaf",
+          "kind": "physical"
+        },
+        {
+          "name": "Sparkling Coffee Cola",
+          "kind": "physical"
+        },
+        {
+          "name": "Merchandise",
+          "kind": "physical"
+        }
+      ],
+      "offers_seen": [
+        "15% OFF",
+        "FREE MUG",
+        "Get a free mug with 100% Arabica Instant Coffee Jars.",
+        "50 SACHETS. 5 FLAVOURS. A FREE MUG",
+        "40% OFF",
+        "Get 48 FREE COFFEE Sachets, in 4 Flavours!",
+        "Try SPL10 for 10% off!"
+      ],
+      "voice": "Playful, direct and coffee-loving, with conversational exaggeration and punchy benefits: “Smooooth AF.”, “Warning: Strong coffee” and “LOVE COFFEE? HERE’S A LITTLE EXTRA.” It avoids formal coffee-snob language and clinical wellness jargon.",
+      "look": "Ads usually centre a large, legible pack alongside a glass or mug, with no people or just hands in lifestyle shots. Saturated purple, dark navy and warm cream backgrounds carry oversized uppercase headlines; yellow highlights and offer badges add contrast. The site uses blue, white and Rubik, while ads vary their display type, occasionally using decorative serif or handwritten accents. Layouts are product-dominant but often contain several lines of offer and benefit copy.",
+      "ad_kinds": [
+        {
+          "name": "Free-gift coffee bundle",
+          "look": "Front-facing jars or an open sachet box with a branded mug, a large headline and a yellow free-mug badge.",
+          "when": "To sell instant coffee combos and assorted sachet packs with a mug."
+        },
+        {
+          "name": "Discounted product feature",
+          "look": "Oversized coffee pack and drink on a purple gradient or in a lifestyle setting, with a yellow discount badge and rounded CTA.",
+          "when": "To promote discounted Hot Brew Dip Bags or ground coffee."
+        },
+        {
+          "name": "Benefit-led product feature",
+          "look": "Decaf box, sachet and coffee glass on dark navy, with a bold white headline and yellow claim highlight.",
+          "when": "To explain the caffeine-free or crash-free appeal of decaf."
+        },
+        {
+          "name": "New product launch",
+          "look": "Large Protein Coffee pack and iced drinks below oversized condensed type, product facts and a corner ribbon.",
+          "when": "To introduce Protein Coffee and its key facts."
+        },
+        {
+          "name": "Product lineup",
+          "look": "Four upright white coffee pouches against a plain blue studio background, with no overlaid headline or CTA.",
+          "when": "To show the range with minimal promotional graphics."
+        }
+      ],
+      "dos": [
+        "Make the pack large and keep its label facing the viewer.",
+        "Pair coffee products with a recognizable glass or branded mug.",
+        "Use bold, stacked headlines and short, direct benefit copy.",
+        "Use yellow badges or highlights to make offers and claims easy to spot.",
+        "Let the product line guide the background colour: purple for offer-led coffee ads and dark navy for decaf."
+      ],
+      "donts": [
+        "Do not hide the product behind lifestyle imagery.",
+        "Do not make every ad minimalist: the offer creatives often combine headlines, badges, benefits and CTAs.",
+        "Do not force the blue owl mascot into product ads; it appears in social entertainment posts, not the supplied ads.",
+        "Do not replace the playful, approachable copy with formal coffee connoisseur language.",
+        "Do not omit qualifying footnotes where a claim needs them."
+      ],
+      "loudness": "Mostly bold and promotional: several lines of uppercase copy often compete with a yellow offer badge and a rounded “SHOP NOW” button. Launch ads can be text-heavy, though the blue pouch-lineup ad is notably quiet.",
+      "devices": [
+        "Yellow scalloped free-gift and sachet-count badges",
+        "Yellow circular discount badges",
+        "Rounded CTA buttons",
+        "NEW corner ribbons and circles",
+        "Arched 100% ARABICA badges",
+        "Thin product callout lines",
+        "Hand-drawn arrows and annotations",
+        "Floating coffee beans",
+        "Blue owl mascot in social entertainment posts"
+      ],
+      "finish_words": [
+        "bold promotional",
+        "pack-front hero",
+        "yellow offer badges",
+        "saturated colour fields",
+        "oversized uppercase type"
+      ]
+    }
+  },
+  "recordedAt": "2026-12-15T03:45:51.806Z"
+}

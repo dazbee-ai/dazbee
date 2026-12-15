@@ -1,0 +1,416 @@
+{
+  "function": "linkedin-ads",
+  "preset": "scrapecreators",
+  "callIndex": 3,
+  "job": "recorded-rocketlane",
+  "seller": "scrapecreators",
+  "model": "scrapecreators-api",
+  "request": {
+    "input": {
+      "kind": "scrape",
+      "target": "rocketlane",
+      "endpoint": "byName"
+    },
+    "options": {
+      "endpoints": {
+        "byId": {
+          "path": "/v1/linkedin/ads/search",
+          "param": "companyId"
+        },
+        "byName": {
+          "path": "/v1/linkedin/ads/search",
+          "param": "company"
+        }
+      }
+    }
+  },
+  "ms": 10585,
+  "usage": {
+    "seller-credit": 1
+  },
+  "output": {
+    "kind": "text",
+    "text": "",
+    "json": {
+      "success": true,
+      "credits_charged": 1,
+      "ads": [
+        {
+          "id": "1710219666",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Hi there, who's free next month, with the right skills, for how many hours? In most delivery teams the answer sits in a spreadsheet and one manager's head.\n\nWith Rocketlane, you can see who's available, what they're good at and when they free up, and staff the next project in minutes. The Resource Agent suggests the best fit on skills, capacity and the pipeline coming in.\n\nFirstUp reached 75% utilization by planning capacity against real project needs.\n\nSee what this could look like for your team.%FIRSTNAME%, who's free next month, with the right skills, for how many hours? In most delivery teams the answer sits in a spreadsheet and one manager's head.\n\nWith Rocketlane, you can see who's available, what they're good at and when they free up, and staff the next project in minutes. The Resource Agent suggests the best fit on skills, capacity and the pipeline coming in.\n\nFirstUp reached 75% utilization by planning capacity against real project needs.\n\nSee what this could look like at %COMPANYNAME%.",
+          "headline": "Staff the next project in minutes",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1710219666",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQHzqfLoOwf22A/image-shrink_1280/B56aI23Gu.G0AY-/0/1796216745489/mainpm-b-staffing_heropng?e=2147483647&v=beta&t=eIhZcF4GaobKyfB23e8ohHbGoq0sc3Zsc_YCKcEp7aw",
+          "video": null,
+          "carouselImages": [],
+          "startDate": "2026-12-02T00:00:00.000Z",
+          "endDate": "2026-12-14T00:00:00.000Z",
+          "destinationUrl": "https://abx.rocketlane.com/hiring/delivery?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abx&utm_term=q4_2026&utm_content=pm-b-staffing&utm_id=1251607624&hsa_acc=508560872&hsa_cam=1251607624&hsa_grp=934226946&hsa_ad=1710219666&hsa_net=linkedin&hsa_ver=3&trk=ad_library_ad_preview_headline_content"
+        },
+        {
+          "id": "1716400196",
+          "advertiser": "Rocketlane",
+          "adType": "Document Ad",
+          "description": "This May, 450 PS and delivery leaders got into one room to work out what happens when customers stop buying hours and start buying outcomes.\n\nThe conversations were too good to leave in the room. So we turned all 34 sessions into a book.\n\nTeams from Tipalti, Postman, and ServiceNow walk through how they're actually redesigning delivery, and every article ends with one move you can run next week.\n\nIt's free, and it's the closest thing to having been there.",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1716400196",
+          "image": null,
+          "video": null,
+          "carouselImages": [
+            "https://media.licdn.com/dms/image/v2/D5610AQHtK486p5LREw/ads-document-cover-images_480/B56Z9uv8HAG0Aw-/0/1784269496821/Ideabook-2026-Spreadpdf?e=2147483647&v=beta&t=ADs0C3NXHro8lcRW_h55i6QObdWLzbQE55G37EI_lfs"
+          ],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1710326256",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Hi there, after an acquisition, the deal is the easy part. Then come two playbooks, two toolsets and customers anxious about their data, while the numbers still have to land.\n\nWith Rocketlane, both teams can run one delivery process from the start, and customer data moves over with far less manual cleanup. The Migration Agent handles the repeat mapping and checks, and your team approves each step.\n\nActabl went from four teams and four tools to one process, and from 450 days to 108 to implement.\n\nSee what this could look like for your team.%FIRSTNAME%, after an acquisition the deal is the easy part. Then come two playbooks, two toolsets and customers anxious about their data, while the numbers still have to land.\n\nWith Rocketlane, both teams can run one delivery process from the start, and customer data moves over with far less manual cleanup. The Migration Agent handles the repeat mapping and checks, and your team approves each step.\n\nActabl went from four teams and four tools to one process, and from 450 days to 108 to implement.\n\nSee what this could look like at %COMPANYNAME%.",
+          "headline": "One delivery process after the acquisition",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1710326256",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQE4lhJo2B2c2g/image-shrink_1280/B56aI265duIwAg-/0/1796217739661/maintrig-a-acquisition_heropng?e=2147483647&v=beta&t=vtTwgxEK63qu77Q2aNLIf70_jSM61a_z5A0k_mWLn2I",
+          "video": null,
+          "carouselImages": [],
+          "startDate": "2026-12-02T00:00:00.000Z",
+          "endDate": "2026-12-15T00:00:00.000Z",
+          "destinationUrl": "https://abx.rocketlane.com/change?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abx&utm_term=q4_2026&utm_content=trig-a-acquisition&utm_id=1251607624&hsa_acc=508560872&hsa_cam=1251607624&hsa_grp=934330456&hsa_ad=1710326256&hsa_net=linkedin&hsa_ver=3&trk=ad_library_ad_preview_headline_content"
+        },
+        {
+          "id": "1716410166",
+          "advertiser": "Rocketlane",
+          "adType": "Document Ad",
+          "description": "This May, 450 PS and delivery leaders got into one room to work out what happens when customers stop buying hours and start buying outcomes.\n\nThe conversations were too good to leave in the room. So we turned all 34 sessions into a book.\n\nTeams from Tipalti, Postman, and ServiceNow walk through how they're actually redesigning delivery, and every article ends with one move you can run next week.\n\nIt's free, and it's the closest thing to having been there.",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1716410166",
+          "image": null,
+          "video": null,
+          "carouselImages": [
+            "https://media.licdn.com/dms/image/v2/D5610AQHtK486p5LREw/ads-document-cover-images_480/B56Z9uv8HAG0Aw-/0/1784269496821/Ideabook-2026-Spreadpdf?e=2147483647&v=beta&t=ADs0C3NXHro8lcRW_h55i6QObdWLzbQE55G37EI_lfs"
+          ],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1710219586",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Hi there, by the time an account reaches CS, what was promised in the sale and what happened in onboarding often lives in someone else's head.\n\nWith Rocketlane, the full story moves with the account: what was sold, what was set up, what's still open. Your CSM starts with context, not with questions for the customer. The Knowledge Agent keeps that history in one place.\n\nCS teams at Observe.AI, Storable and SupportLogic run their customer journeys on Rocketlane.\n\nSee what this could look like for your team.%FIRSTNAME%, by the time an account reaches CS, what was promised in the sale and what happened in onboarding often lives in someone else's head.\n\nWith Rocketlane, the full story moves with the account: what was sold, what was set up, what's still open. Your CSM starts with context, not with questions for the customer. The Knowledge Agent keeps that history in one place.\n\nCS teams at Observe.AI, Storable and SupportLogic run their customer journeys on Rocketlane.\n\nSee what this could look like at %COMPANYNAME%.",
+          "headline": "No more \"what did we promise them?\"",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1710219586",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQH85g8rsm6fnw/image-shrink_1280/B56aI20D8cIEAY-/0/1796215947617/maincs-b-handoff_heropng?e=2147483647&v=beta&t=j2811pVvrGqZTuR7y9y1ZogWiobhgleYTuCPA-xDMaE",
+          "video": null,
+          "carouselImages": [],
+          "startDate": "2026-12-02T00:00:00.000Z",
+          "endDate": "2026-12-15T00:00:00.000Z",
+          "destinationUrl": "https://abx.rocketlane.com/hiring/customer-success?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abx&utm_term=q4_2026&utm_content=cs-b-handoff&utm_id=1251607624&hsa_acc=508560872&hsa_cam=1251607624&hsa_grp=934149476&hsa_ad=1710219586&hsa_net=linkedin&hsa_ver=3&trk=ad_library_ad_preview_headline_content"
+        },
+        {
+          "id": "1714060286",
+          "advertiser": "Rocketlane",
+          "adType": "Message Ad",
+          "description": "Hi %FIRSTNAME%,Random question: what's the messiest customer export your team has had to migrate this year?We built Rocketlane Migration Agent with files like that in mind, and I'd like to see how it handles yours.Send us one export (a sample or anonymised file is fine), and we'll run it and send back what the agent mapped.No call needed.Up for it?",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1714060286",
+          "image": null,
+          "video": null,
+          "carouselImages": [],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1710296766",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Hi there, a launch or a growth push usually reaches delivery a few weeks later. More signed deals, more kickoffs, and the same people building every project plan by hand.\n\nWith Rocketlane, a signed SOW becomes a ready-to-review plan with phases, tasks, timelines and owners. The SOW to Project Plan Agent drafts it, and your team adjusts and approves.\n\nRated 4.7/5 from 882 reviews on G2.\n\nSee what this could look like for your team.%FIRSTNAME%, a launch or a growth push usually reaches delivery a few weeks later. More signed deals, more kickoffs, and the same people building every project plan by hand.\n\nWith Rocketlane, a signed SOW becomes a ready-to-review plan with phases, tasks, timelines and owners. The SOW to Project Plan Agent drafts it, and your team adjusts and approves.\n\nRated 4.7/5 from 882 reviews on G2.\n\nSee what this could look like at %COMPANYNAME%.",
+          "headline": "More deals in. Plans ready to review.",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1710296766",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQFobN-vFLIcuA/image-shrink_1280/B56aI2_dCGGUAY-/0/1796218933929/maintrig-b-growth_heropng?e=2147483647&v=beta&t=h8H8S0lx-0g_fQZqMFlj3ctLxUgenm82dUbOYiLAisU",
+          "video": null,
+          "carouselImages": [],
+          "startDate": "2026-12-02T00:00:00.000Z",
+          "endDate": "2026-12-15T00:00:00.000Z",
+          "destinationUrl": "https://abx.rocketlane.com/change?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abx&utm_term=q4_2026&utm_content=trig-b-growth&utm_id=1251607624&hsa_acc=508560872&hsa_cam=1251607624&hsa_grp=934292896&hsa_ad=1710296766&hsa_net=linkedin&hsa_ver=3&trk=ad_library_ad_preview_headline_content"
+        },
+        {
+          "id": "1716283146",
+          "advertiser": "Rocketlane",
+          "adType": "Document Ad",
+          "description": "This May, 450 PS and delivery leaders got into one room to work out what happens when customers stop buying hours and start buying outcomes.\n\nThe conversations were too good to leave in the room. So we turned all 34 sessions into a book.\n\nTeams from Tipalti, Postman, and ServiceNow walk through how they're actually redesigning delivery, and every article ends with one move you can run next week.\n\nIt's free, and it's the closest thing to having been there.",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1716283146",
+          "image": null,
+          "video": null,
+          "carouselImages": [
+            "https://media.licdn.com/dms/image/v2/D5610AQHtK486p5LREw/ads-document-cover-images_480/B56Z9uv8HAG0Aw-/0/1784269496821/Ideabook-2026-Spreadpdf?e=2147483647&v=beta&t=ADs0C3NXHro8lcRW_h55i6QObdWLzbQE55G37EI_lfs"
+          ],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1710228816",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Hi there, too often the first sign an account is at risk is the renewal call. By then it's a rescue, not a conversation.\n\nWith Rocketlane, your CSMs see which accounts are stuck or going quiet while there's still time to act. Nitro Signals reads customer calls and emails and flags what the status report misses.\n\nQuick test: could you name your three most at-risk accounts right now, and say why?\n\nSee what this could look like for your team.%FIRSTNAME%, too often the first sign an account is at risk is the renewal call. By then it's a rescue, not a conversation.\n\nWith Rocketlane, your CSMs see which accounts are stuck or going quiet while there's still time to act. Nitro Signals reads customer calls and emails and flags what the status report misses.\n\nQuick test for %COMPANYNAME%: could you name your three most at-risk accounts right now, and say why?\n\nSee what this could look like at %COMPANYNAME%.",
+          "headline": "Hear it before the renewal call",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1710228816",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQGYklaJ8ndiuA/image-shrink_1280/B56aI2y9lNHwAY-/0/1796215659451/maincs-a-early_heropng?e=2147483647&v=beta&t=w-DcFX57LRGGOxX_Zn0Rh8FCXeDnoeQb4OfX1TWeTts",
+          "video": null,
+          "carouselImages": [],
+          "startDate": "2026-12-02T00:00:00.000Z",
+          "endDate": "2026-12-15T00:00:00.000Z",
+          "destinationUrl": "https://abx.rocketlane.com/hiring/customer-success?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abx&utm_term=q4_2026&utm_content=cs-a-early&utm_id=1251607624&hsa_acc=508560872&hsa_cam=1251607624&hsa_grp=934149476&hsa_ad=1710228816&hsa_net=linkedin&hsa_ver=3&trk=ad_library_ad_preview_headline_content"
+        },
+        {
+          "id": "1714100566",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Your customer signed. The go-live date is set.\n\nAnd it's waiting on one thing: their data.\n\nRocketlane Migration Agent maps the customer's legacy export to your schema, flags what it isn't sure about, and loads nothing until your team reviews it.\n\nWatch it run a migration: a free 3-minute walkthrough, tailored to your companyYour customer signed. The go-live date is set.\n\nAnd it's waiting on one thing: their data.\n\nRocketlane Migration Agent maps the customer's legacy export to your schema, flags what it isn't sure about, and loads nothing until your team reviews it.\n\n%FIRSTNAME%, watch it run a migration: a free 3-minute walkthrough, tailored to %COMPANYNAME%.",
+          "headline": "Go-live shouldn't wait on the data",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1714100566",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQFeTdBByhseoQ/image-shrink_1280/B56aI8DWQ5KQAY-/0/1796303840864/1BCostofdelayPaper1png?e=2147483647&v=beta&t=uOgkCZlV1aia14ufiISFqXwNR7NkVjhVqvmgsQL8HLs",
+          "video": null,
+          "carouselImages": [],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1713889126",
+          "advertiser": "Rocketlane",
+          "adType": "Message Ad",
+          "description": "Hi %FIRSTNAME%,Random question: what's the messiest customer export your team has had to migrate this year?We built Rocketlane Migration Agent with files like that in mind, and I'd like to see how it handles yours.Send us one export (a sample or anonymised file is fine), and we'll run it and send back what the agent mapped.No call needed.Up for it?",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1713889126",
+          "image": null,
+          "video": null,
+          "carouselImages": [],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1710366696",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Building your 2027 services plan? Factor these trends in first.\n\nRocketlane CEO Srikrishnan Ganesan and Rod Cherkas of HelloCCO share their top 10 predictions for service delivery in 2027, plus one bonus trend most teams aren't ready for.\n\nYou'll walk away knowing:\n→ Which shifts will reshape delivery, margins and customer outcomes\n→ Where to invest (and what to stop doing) next year\n→ How to build these trends into your annual plan now\n\n📅 December 15 | 9 am PT | 5 pm BST\n\nSave your spot: https://shorturl.at/wbSh6",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1710366696",
+          "image": "https://media.licdn.com/dms/image/v2/D5622AQGqpO_kLVGbtQ/feedshare-image-high-res/B56aI21ziEHwAQ-/0/1796216404358?e=2147483647&v=beta&t=NL-rvv5WXQ1jldzBHGCE1WR5W5UASkv6esKumE5BhcQ",
+          "video": null,
+          "carouselImages": [],
+          "startDate": "2026-12-02T00:00:00.000Z",
+          "endDate": "2026-12-02T00:00:00.000Z",
+          "destinationUrl": null
+        },
+        {
+          "id": "1714140206",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "New customer. Same legacy system as the last three.\n\nAnd someone on your team is matching CSV columns by hand. Again.\n\nRocketlane Migration Agent gives you one agent per legacy system, taught once in plain English. Nothing loads until it's reviewed.\n\nWatch it run a migration: a free 3-minute walkthrough, tailored to your company.New customer. Same legacy system as the last three.\n\nAnd someone on your team is matching CSV columns by hand. Again.\n\nRocketlane Migration Agent gives you one agent per legacy system, taught once in plain English. Nothing loads until it's reviewed.\n\n%FIRSTNAME%, watch it run a migration: a free 3-minute walkthrough, tailored to %COMPANYNAME%.",
+          "headline": "Stop remapping the same export",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1714140206",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQHNrhGWPqyRlg/image-shrink_1280/B56aI8IeprJQAY-/0/1796305186017/3Newexportjustlanded-Batch21png?e=2147483647&v=beta&t=44iHMeiyhPI4cPCJm-E_7ik4iHDTk48_HG0RyTZ9YjQ",
+          "video": null,
+          "carouselImages": [],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1710259466",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Building your 2027 services plan? Factor these trends in first.\n\nRocketlane CEO Srikrishnan Ganesan and Rod Cherkas of HelloCCO share their top 10 predictions for service delivery in 2027, plus one bonus trend most teams aren't ready for.\n\nYou'll walk away knowing:\n→ Which shifts will reshape delivery, margins and customer outcomes\n→ Where to invest (and what to stop doing) next year\n→ How to build these trends into your annual plan now\n\n📅 December 15 | 9 am PT | 5 pm BST\n\nSave your spot: https://shorturl.at/wbSh6",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1710259466",
+          "image": "https://media.licdn.com/dms/image/v2/D5622AQGqpO_kLVGbtQ/feedshare-image-high-res/B56aI21ziEHwAQ-/0/1796216404358?e=2147483647&v=beta&t=NL-rvv5WXQ1jldzBHGCE1WR5W5UASkv6esKumE5BhcQ",
+          "video": null,
+          "carouselImages": [],
+          "startDate": "2026-12-02T00:00:00.000Z",
+          "endDate": "2026-12-14T00:00:00.000Z",
+          "destinationUrl": null
+        },
+        {
+          "id": "1714051626",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Monday: the client signs.\n\nTuesday: their export arrives in 14 tabs.\n\nWednesday to Friday: mapping, cleaning, re-running…",
+          "headline": "The week after the client signs",
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1714051626",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQEGQapjOV_MwQ/image-shrink_1280/B56aI8Kn9zKkAc-/0/1796305748349/6Adayinthelife-Batch31png?e=2147483647&v=beta&t=dpu_0B0HGu4i_yfBmz62EYrL4dPsEI56r9ga4zshvzc",
+          "video": null,
+          "carouselImages": [],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1710296786",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Hi there, a new services leader gets the same questions in week one. What are our margins? Which projects are at risk, and why? Usually each answer means a new spreadsheet.\n\nWith Rocketlane, the answers are already there, by project, team and country, and you can ask follow-ups in plain English. Nitro Analyst answers questions across your services data.\n\nTry asking it: \"Which projects lost margin last quarter, and why?\" Then ask the next why.\n\nSee what this could look like for your team.%FIRSTNAME%, a new services leader gets the same questions in week one. What are our margins? Which projects are at risk, and why? Usually each answer means a new spreadsheet.\n\nWith Rocketlane, the answers are already there, by project, team and country, and you can ask follow-ups in plain English. Nitro Analyst answers questions across your services data.\n\nTry asking it: \"Which projects lost margin last quarter, and why?\" Then ask the next why.\n\nSee what this could look like at %COMPANYNAME%.",
+          "headline": "Your margins, by project, in one question",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1710296786",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQG8kS4slRj5BQ/image-shrink_1280/B56aI3AgJeHMAc-/0/1796219208778/maintrig-c-leader_heropng?e=2147483647&v=beta&t=UR_BrCQxW-J22nETZtg8EeDfmdBHxXMX2eXy85-imtk",
+          "video": null,
+          "carouselImages": [],
+          "startDate": "2026-12-02T00:00:00.000Z",
+          "endDate": "2026-12-15T00:00:00.000Z",
+          "destinationUrl": "https://abx.rocketlane.com/change?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abx&utm_term=q4_2026&utm_content=trig-c-leader&utm_id=1251607624&hsa_acc=508560872&hsa_cam=1251607624&hsa_grp=934207866&hsa_ad=1710296786&hsa_net=linkedin&hsa_ver=3&trk=ad_library_ad_preview_headline_content"
+        },
+        {
+          "id": "1716195426",
+          "advertiser": "Rocketlane",
+          "adType": "Document Ad",
+          "description": "This May, 450 PS and delivery leaders got into one room to work out what happens when customers stop buying hours and start buying outcomes.\n\nThe conversations were too good to leave in the room. So we turned all 34 sessions into a book.\n\nTeams from Tipalti, Postman, and ServiceNow walk through how they're actually redesigning delivery, and every article ends with one move you can run next week.\n\nIt's free, and it's the closest thing to having been there.",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1716195426",
+          "image": null,
+          "video": null,
+          "carouselImages": [
+            "https://media.licdn.com/dms/image/v2/D5610AQHtK486p5LREw/ads-document-cover-images_480/B56Z9uv8HAG0Aw-/0/1784269496821/Ideabook-2026-Spreadpdf?e=2147483647&v=beta&t=ADs0C3NXHro8lcRW_h55i6QObdWLzbQE55G37EI_lfs"
+          ],
+          "startDate": "2026-12-07T00:00:00.000Z",
+          "endDate": "2026-12-15T00:00:00.000Z",
+          "destinationUrl": null
+        },
+        {
+          "id": "1713993246",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Nothing loads until it's reviewed.\n\nRocketlane Migration Agent maps your customer's legacy data and flags the fields it …",
+          "headline": "You review before anything loads",
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1713993246",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQGwSzU_ekOxuA/image-shrink_1280/B56aI8JHESKQAc-/0/1796305351600/4Incontrol-Batch21png?e=2147483647&v=beta&t=_XTxV3OM_utz7oWl-vh7A9WfvuaizkGX8sZ3YLsa_2Q",
+          "video": null,
+          "carouselImages": [],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1716381196",
+          "advertiser": "Rocketlane",
+          "adType": "Document Ad",
+          "description": "This May, 450 PS and delivery leaders got into one room to work out what happens when customers stop buying hours and start buying outcomes.\n\nThe conversations were too good to leave in the room. So we turned all 34 sessions into a book.\n\nTeams from Tipalti, Postman, and ServiceNow walk through how they're actually redesigning delivery, and every article ends with one move you can run next week.\n\nIt's free, and it's the closest thing to having been there.",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1716381196",
+          "image": null,
+          "video": null,
+          "carouselImages": [
+            "https://media.licdn.com/dms/image/v2/D5610AQHtK486p5LREw/ads-document-cover-images_480/B56Z9uv8HAG0Aw-/0/1784269496821/Ideabook-2026-Spreadpdf?e=2147483647&v=beta&t=ADs0C3NXHro8lcRW_h55i6QObdWLzbQE55G37EI_lfs"
+          ],
+          "startDate": "2026-12-07T00:00:00.000Z",
+          "endDate": "2026-12-15T00:00:00.000Z",
+          "destinationUrl": null
+        },
+        {
+          "id": "1714022676",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Teach it once. In plain English.\n\nRocketlane Migration Agent gives you one agent per legacy system.\n\nExplain how a client's old system maps to the new one, review what it does, and use the same agent for the next client on that system.\n\nWatch it run a migration: a free 3-minute walkthrough, tailored to your company.Teach it once. In plain English.\n\nRocketlane Migration Agent gives you one agent per legacy system.\n\nExplain how a client's old system maps to the new one, review what it does, and use the same agent for the next client on that system.\n\n%FIRSTNAME%, watch it run a migration: a free 3-minute walkthrough, tailored to %COMPANYNAME%",
+          "headline": "One agent per legacy system",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1714022676",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQEcYr2JZNXs_w/image-shrink_1280/B56aI8J_FHIoAY-/0/1796305581044/5Teachitonce-Batch31png?e=2147483647&v=beta&t=XtaDkRbNbRbYTwHumg7byXhcNuUC4T6DAbj6UfbmY3c",
+          "video": null,
+          "carouselImages": [],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1714001626",
+          "advertiser": "Rocketlane",
+          "adType": "Message Ad",
+          "description": "Hi %FIRSTNAME%,Random question: what's the messiest customer export your team has had to migrate this year?We built Rocketlane Migration Agent with files like that in mind, and I'd like to see how it handles yours.Send us one export (a sample or anonymised file is fine), and we'll run it and send back what the agent mapped.No call needed.Up for it?",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1714001626",
+          "image": null,
+          "video": null,
+          "carouselImages": [],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1714071166",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "How long did your last customer data migration take?\n\nDays, weeks, or is it still going?\n\nWatch Rocketlane Migration Agent run one: a free 3-minute walkthrough, tailored to your company.How long did your last customer data migration take?\n\nDays, weeks, or is it still going?\n\n%FIRSTNAME%, watch Rocketlane Migration Agent run one: a free 3-minute walkthrough, tailored to %COMPANYNAME%.",
+          "headline": "How long does your migration take?",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1714071166",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQEmfFoJAcsKhQ/image-shrink_1280/B56aI8EFStIwAY-/0/1796304033490/2Question-Batch11png?e=2147483647&v=beta&t=sb2c5--2I8Y8gOokoYvJRC2WJVclV30wGFWde2jR3L0",
+          "video": null,
+          "carouselImages": [],
+          "startDate": null,
+          "endDate": null,
+          "destinationUrl": null
+        },
+        {
+          "id": "1710267136",
+          "advertiser": "Rocketlane",
+          "adType": "Single Image Ad",
+          "description": "Hi there, a project sold as three months quietly becomes five. Nobody sees the margin go until the month-end report.\n\nWith Rocketlane, you see budget against actuals on every project as it runs, and scope changes get logged before the work starts, so it's still a small fix when you catch it.\n\n\"It was like flipping on a light switch in a dark room of our services business.\" Claire Wiggin, Head of Customer Experience Operations, Seqera.\n\nSee what this could look like for your team.%FIRSTNAME%, a project sold as three months quietly becomes five. Nobody sees the margin go until the month-end report.\n\nWith Rocketlane, you see budget against actuals on every project as it runs, and scope changes get logged before the work starts, so it's still a small fix when you catch it.\n\n\"It was like flipping on a light switch in a dark room of our services business.\" Claire Wiggin, Head of Customer Experience Operations, Seqera.\n\nSee what this could look like at %COMPANYNAME%.",
+          "headline": "Catch margin leaks in week three, not at month end",
+          "cta": "Learn more",
+          "url": "https://www.linkedin.com/ad-library/detail/1710267136",
+          "image": "https://media.licdn.com/dms/image/v2/D5610AQF1BnIgFbwBLw/image-shrink_1280/B56aI22Wb.KUAc-/0/1796216547559/mainpm-a-margin_heropng?e=2147483647&v=beta&t=RI6qw63CN_PEX3Pg1jIfLHT3u_v4k_ncR9iKDLyVn1s",
+          "video": null,
+          "carouselImages": [],
+          "startDate": "2026-12-02T00:00:00.000Z",
+          "endDate": "2026-12-15T00:00:00.000Z",
+          "destinationUrl": "https://abx.rocketlane.com/hiring/delivery?utm_source=linkedin&utm_medium=paid_social&utm_campaign=abx&utm_term=q4_2026&utm_content=pm-a-margin&utm_id=1251607624&hsa_acc=508560872&hsa_cam=1251607624&hsa_grp=934226946&hsa_ad=1710267136&hsa_net=linkedin&hsa_ver=3&trk=ad_library_ad_preview_headline_content"
+        },
+        {
+          "id": "1716400326",
+          "advertiser": "Rocketlane",
+          "adType": "Document Ad",
+          "description": "This May, 450 PS and delivery leaders got into one room to work out what happens when customers stop buying hours and start buying outcomes.\n\nThe conversations were too good to leave in the room. So we turned all 34 sessions into a book.\n\nTeams from Tipalti, Postman, and ServiceNow walk through how they're actually redesigning delivery, and every article ends with one move you can run next week.\n\nIt's free, and it's the closest thing to having been there.",
+          "headline": null,
+          "cta": null,
+          "url": "https://www.linkedin.com/ad-library/detail/1716400326",
+          "image": null,
+          "video": null,
+          "carouselImages": [
+            "https://media.licdn.com/dms/image/v2/D5610AQHtK486p5LREw/ads-document-cover-images_480/B56Z9uv8HAG0Aw-/0/1784269496821/Ideabook-2026-Spreadpdf?e=2147483647&v=beta&t=ADs0C3NXHro8lcRW_h55i6QObdWLzbQE55G37EI_lfs"
+          ],
+          "startDate": "2026-12-07T00:00:00.000Z",
+          "endDate": "2026-12-15T00:00:00.000Z",
+          "destinationUrl": null
+        }
+      ],
+      "isLastPage": false,
+      "totalAds": 2122
+    }
+  },
+  "recordedAt": "2026-12-15T03:46:11.805Z"
+}

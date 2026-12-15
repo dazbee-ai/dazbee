@@ -39,7 +39,8 @@ export type Brand = keyof typeof BRANDS
 const RECORDED = new URL('./fixtures/brand-scan/', import.meta.url)
 
 /** A logo as a site serves it: an SVG file. */
-export const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect width="120" height="40"/></svg>'
+export const LOGO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40"><rect width="120" height="40"/></svg>'
 
 /** A price for each unit the recorded calls report: US$1 a million each. */
 const PRICES = (
@@ -55,8 +56,14 @@ const PRICES = (
 /** A recorded Firecrawl page, as a test changes it. */
 export type Page = { branding: Record<string, unknown>; metadata: Record<string, unknown> } & Record<string, unknown>
 
-/** Each AI function's recorded output, for a seller to answer with in its place. */
+/**
+ * Each AI function's output, by its name, or by its name and the call's place (`ad-library#4`), which wins, for a
+ * seller to answer with in place of the recorded one.
+ */
 export type Answers = Partial<Record<string, SellerOutput | 'fail'>>
+
+/** The keys a scraper's answer names a picture's link by. */
+const PICTURE_KEYS = new Set(['image', 'original_image_url', 'resized_image_url', 'display_uri', 'url'])
 
 let sites: TestSites
 
@@ -71,21 +78,46 @@ beforeAll(async () => {
   sites.serve(BRANDS.rocketlane.logo.host, BRANDS.rocketlane.logo.path, (_request, response) =>
     response.writeHead(200, { 'content-type': 'image/svg+xml' }).end(LOGO_SVG),
   )
+  // Every picture the recorded ads and posts link to, each a small picture of its own.
+  let made = 0
+  for (const brand of Object.keys(BRANDS) as Brand[]) {
+    for (const fn of ['ad-library', 'linkedin-ads', 'posts']) {
+      for (const call of recordedCalls(brand, fn)) {
+        if (call.output.kind !== 'text') continue
+        for (const link of pictureLinks(call.output.json)) {
+          const url = new URL(link)
+          made++
+          const picture = await pngOf(8, 8, [made % 256, Math.floor(made / 256), 90, 255])
+          sites.resolveTo(url.hostname, [PUBLIC_ADDRESS])
+          sites.serve(url.hostname, `${url.pathname}${url.search}`, (_request, response) =>
+            response.writeHead(200, { 'content-type': 'image/png' }).end(picture),
+          )
+        }
+      }
+    }
+  }
 })
 afterAll(() => sites.close())
 
-/** Runs a scan of `brand`'s website for `who`, answered from its recording, each function in `answers` as it says. */
+/**
+ * Runs a scan of `brand`'s website for `who`, answered from its recording, each function in `answers` as it says; the
+ * job, how it ended, and the requests its seller was sent.
+ */
 export async function scan(
   who: FlowWorkspace,
   brand: Brand,
   answers: Answers = {},
   { files = memoryFiles(), onCall }: { files?: PictureFiles; onCall?: (fn: string) => Promise<void> } = {},
 ) {
-  const seller = await recordedSeller(brand, answers, onCall)
+  const requests: SellerRequest[] = []
+  const seller = await recordedSeller(brand, answers, async (request) => {
+    requests.push(request)
+    await onCall?.(request.call.function)
+  })
   const input: BrandScanInput = { brandId: who.brand, name: BRANDS[brand].name, website: BRANDS[brand].website }
   const job = await saveFlow(who, { kind: 'brand-scan', input })
   const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside: sites.settings })
-  return { job, ended }
+  return { job, ended, requests }
 }
 
 /** The recorded site of `brand`, its page changed by `change`, as the site scrape's answer. */
@@ -96,47 +128,53 @@ export function siteWith(brand: Brand, change: (page: Page) => Page): Answers {
 }
 
 /**
- * A seller that answers each call as the recorded scan of `brand` did, or as `answers` says, as a seller making it
- * would: priced, never marked replayed.
+ * A seller that answers each call as the recorded scan of `brand` did at its place, or as `answers` says, as a seller
+ * making it would: priced, never marked replayed. A call the recording doesn't hold fails.
  */
 async function recordedSeller(
   brand: Brand,
   answers: Answers,
-  onCall?: (fn: string) => Promise<void>,
+  onCall: (request: SellerRequest) => Promise<void>,
 ): Promise<SellerAdapter> {
   const seller = newSeller(brand)
   const adapter: SellerAdapter = {
     seller,
     async call(request: SellerRequest) {
-      const { function: fn } = request.call
-      await onCall?.(fn)
-      const answer = answers[fn] ?? recordedOutput(brand, fn)
+      const { function: fn, index } = request.call
+      await onCall(request)
+      const recorded = recordedCalls(brand, fn).find((call) => call.callIndex === index)
+      const answer = answers[`${fn}#${index}`] ?? answers[fn] ?? recorded?.output
       if (answer === 'fail') throw new SellerError('refused', { status: 400 })
-      return { output: answer, usage: recordedCall(brand, fn).usage }
+      if (!answer || answer.kind !== 'text')
+        throw new SellerError(`no recording of ${fn} at ${index}`, { status: 404, code: 'not_recorded' })
+      return { output: answer, usage: recorded?.usage ?? { 'seller-credit': 1 } }
     },
   }
   useSeller(adapter)
-  for (const model of ['firecrawl-scrape-v2', 'gpt-6.1-terra']) await addPrices(seller, model, PRICES)
+  for (const model of ['firecrawl-scrape-v2', 'scrapecreators-api', 'gpt-6-luna', 'gpt-6.1-terra'])
+    await addPrices(seller, model, PRICES)
   return adapter
 }
 
-/** The recorded call of `fn` in the scan of `brand`. */
-function recordedCall(brand: Brand, fn: string): RecordedCall {
+/** The recorded calls of `fn` in the scan of `brand`, in their order. */
+export function recordedCalls(brand: Brand, fn: string): RecordedCall[] {
   const dir = new URL(`${fn}/`, RECORDED)
+  const calls: RecordedCall[] = []
   for (const preset of readdirSync(dir)) {
     for (const folder of readdirSync(new URL(`${preset}/`, dir))) {
       const call = JSON.parse(readFileSync(new URL(`${preset}/${folder}/call.json`, dir), 'utf8')) as RecordedCall
-      if (call.job === `recorded-${brand}`) return call
+      if (call.job === `recorded-${brand}`) calls.push(call)
     }
   }
-  throw new Error(`no recording of ${fn} for ${brand}`)
+  return calls.sort((a, b) => a.callIndex - b.callIndex)
 }
 
-/** The recorded output of `fn` in the scan of `brand`, which holds no pictures. */
-export function recordedOutput(brand: Brand, fn: string): SellerOutput {
-  const { output } = recordedCall(brand, fn)
-  if (output.kind !== 'text') throw new Error(`the recording of ${fn} holds pictures`)
-  return output
+/** The recorded output of `fn` in the scan of `brand`, at its place `index` or its first, which holds no pictures. */
+export function recordedOutput(brand: Brand, fn: string, index?: number): SellerOutput & { kind: 'text' } {
+  const call = recordedCalls(brand, fn).find((each) => index === undefined || each.callIndex === index)
+  if (!call) throw new Error(`no recording of ${fn} for ${brand}`)
+  if (call.output.kind !== 'text') throw new Error(`the recording of ${fn} holds pictures`)
+  return call.output
 }
 
 /** Adds `families` to the brand's own fonts, one regular face each. */
@@ -156,11 +194,24 @@ export async function uploadFonts(who: FlowWorkspace, families: string[]): Promi
   }
 }
 
-/** What the scans wrote beside the brand's kit: its profile and its unmatched fonts. */
+/** What the scans wrote beside the brand's kit: its profile, its unmatched fonts and its accounts. */
 export async function besideKit(who: FlowWorkspace) {
   const [row] = await db
-    .select({ profile: brandKits.profile, unmatchedFonts: brandKits.unmatchedFonts })
+    .select({ profile: brandKits.profile, unmatchedFonts: brandKits.unmatchedFonts, accounts: brandKits.accounts })
     .from(brandKits)
     .where(and(eq(brandKits.brandId, who.brand), eq(brandKits.workspaceId, who.workspace)))
-  return { profile: row?.profile ?? null, unmatchedFonts: row?.unmatchedFonts ?? [] }
+  return { profile: row?.profile ?? null, unmatchedFonts: row?.unmatchedFonts ?? [], accounts: row?.accounts ?? null }
+}
+
+/** Every link to a picture in a scraper's answer, as the ad libraries and Instagram name them. */
+function pictureLinks(json: unknown): string[] {
+  if (Array.isArray(json)) return json.flatMap(pictureLinks)
+  if (!json || typeof json !== 'object') return []
+  return Object.entries(json).flatMap(([key, value]) =>
+    typeof value === 'string'
+      ? PICTURE_KEYS.has(key) && value.startsWith('https://')
+        ? [value]
+        : []
+      : pictureLinks(value),
+  )
 }

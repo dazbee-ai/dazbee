@@ -1,0 +1,212 @@
+// The brand scan's accounts, ads and past ads, run end to end by the feature runner against Postgres, with every
+// ScrapeCreators and OpenAI call answered from the recorded scans of Sleepy Owl and Rocketlane: which page and
+// accounts it reads, which ads and posts it keeps as past ads and reads, what the profile is written from, what a
+// second scan leaves alone, and what a failing stage or a person's correction changes.
+import { and, asc, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+
+import { assets, brandKits, pastAds } from '@dazbee/db'
+import { type BrandAccounts, NO_ACCOUNTS, PAST_AD_TAG } from '@dazbee/schema'
+
+import { db } from '../test-ai.ts'
+import { besideKit, type Brand, recordedOutput, scan } from './test-brand-scan.ts'
+import { type FlowWorkspace, flowWorkspace } from './test-features.ts'
+
+/** The Sleepy Owl page the scan must find among the search's namesakes. */
+const SLEEPY_OWL_PAGE = '631432006996993'
+
+/** The recorded Sleepy Owl page ads, each as the ad library gave it. */
+type LibraryAd = {
+  ad_archive_id: string
+  collation_id: string | null
+  start_date: number
+  snapshot: Record<string, unknown>
+}
+
+describe('the brand scan’s ads', () => {
+  it('reads the page the site links to, never a namesake, and keeps its ads and posts as read past ads', async () => {
+    const who = await flowWorkspace()
+    const { ended, requests } = await scan(who, 'sleepyowl')
+    expect(ended.state).toBe('done')
+    expect(scraped(requests)).toEqual([
+      ['ad-library', 'search', 'Sleepy Owl'],
+      ['ad-library', 'ads', SLEEPY_OWL_PAGE],
+      ['posts', undefined, 'sleepyowlcoffee'],
+    ])
+
+    const library = libraryAds('sleepyowl')
+    const meta = await pastAdsOf(who, 'meta')
+    expect(meta).toHaveLength(10)
+    const kept = meta.map((ad) => library.find((each) => each.ad_archive_id === ad.sourceId))
+    // Each ad once by its collation, the longest-running first, of the page's 23 ads in 20 collations.
+    expect(new Set(kept.map((ad) => ad?.collation_id ?? ad?.ad_archive_id)).size).toBe(10)
+    const starts = kept.map((ad) => ad?.start_date ?? 0).sort((a, b) => a - b)
+    const collations = new Set<string>()
+    const firstTen = library
+      .filter((ad) => {
+        const collation = ad.collation_id ?? ad.ad_archive_id
+        if (collations.has(collation)) return false
+        collations.add(collation)
+        return true
+      })
+      .map((ad) => ad.start_date)
+      .sort((a, b) => a - b)
+      .slice(0, 10)
+    expect(starts).toEqual(firstTen)
+    expect(meta.every((ad) => ad.read !== null && ad.link?.startsWith('https://www.facebook.com/ads/library'))).toBe(
+      true,
+    )
+
+    const posts = await pastAdsOf(who, 'instagram')
+    expect(posts).toHaveLength(12)
+    expect(posts.every((post) => post.read !== null)).toBe(true)
+    const pictures = await db
+      .select({ tags: assets.tags, name: assets.name })
+      .from(assets)
+      .innerJoin(pastAds, eq(pastAds.assetId, assets.id))
+      .where(eq(pastAds.brandId, who.brand))
+    expect(pictures).toHaveLength(22)
+    expect(pictures.every((picture) => picture.tags.includes(PAST_AD_TAG))).toBe(true)
+    expect(new Set(pictures.map((picture) => picture.name))).toEqual(new Set(['Sleepy Owl ad', 'Sleepy Owl post']))
+
+    // The profile is written from the reads of the ads and posts, and the accounts.
+    const prompt = profilePrompt(requests)
+    expect(prompt).toContain('Ads running now on Meta (notes of 10, longest-running first)')
+    expect(prompt).toContain('Instagram posts (notes of the latest 12)')
+    expect(prompt).toContain(`"headline":${JSON.stringify(meta[0]?.read?.headline)}`)
+    expect((await besideKit(who)).accounts).toEqual({
+      found: {
+        instagram: { link: 'https://www.instagram.com/sleepyowlcoffee/', name: 'sleepyowlcoffee' },
+        facebook: { link: 'https://www.facebook.com/sleepyowlcoffee', id: SLEEPY_OWL_PAGE, name: 'Sleepy Owl Coffee' },
+        linkedin: null,
+      },
+      corrected: {},
+    } satisfies BrandAccounts)
+  })
+
+  it('reads a B2B brand’s LinkedIn image ads, and the Instagram its Facebook page names', async () => {
+    const who = await flowWorkspace()
+    const { ended, requests } = await scan(who, 'rocketlane')
+    expect(ended.state).toBe('done')
+    expect(scraped(requests)).toEqual([
+      ['ad-library', 'search', 'Rocketlane'],
+      ['linkedin-ads', 'byName', 'rocketlane'],
+      ['ad-library', 'ads', '100773121957190'],
+      ['posts', undefined, 'rocketlanehq'],
+    ])
+    expect(await pastAdsOf(who, 'meta')).toEqual([])
+    const linkedin = await pastAdsOf(who, 'linkedin')
+    // 10 of the 15 single image ads, none of the document or message ads among the 24.
+    expect(linkedin).toHaveLength(10)
+    const recorded = recordedOutput('rocketlane', 'linkedin-ads').json as {
+      ads: { id: string; adType: string }[]
+    }
+    const images = recorded.ads.filter((ad) => ad.adType === 'Single Image Ad').map((ad) => ad.id)
+    expect(linkedin.map((ad) => ad.sourceId).sort()).toEqual(images.slice(0, 10).sort())
+    expect(linkedin.every((ad) => ad.read !== null)).toBe(true)
+    expect(await pastAdsOf(who, 'instagram')).toHaveLength(12)
+    const prompt = profilePrompt(requests)
+    expect(prompt).toContain('Ads running now on LinkedIn (notes of 10)')
+    expect(prompt).not.toContain('Ads running now on Meta')
+  })
+
+  it('skips a video ad, however long it has run', async () => {
+    const who = await flowWorkspace()
+    const page = recordedOutput('sleepyowl', 'ad-library', 4)
+    const results = libraryAds('sleepyowl')
+    const oldest = [...results].sort((a, b) => a.start_date - b.start_date)[0]
+    const video = results.map((ad) =>
+      ad === oldest ? { ...ad, snapshot: { ...ad.snapshot, display_format: 'VIDEO', videos: [{}] } } : ad,
+    )
+    const { ended } = await scan(who, 'sleepyowl', {
+      'ad-library#4': { ...page, json: { ...(page.json as object), results: video } },
+    })
+    expect(ended.state).toBe('done')
+    const meta = await pastAdsOf(who, 'meta')
+    expect(meta).toHaveLength(10)
+    expect(meta.map((ad) => ad.sourceId)).not.toContain(oldest?.ad_archive_id)
+  })
+
+  it('reads no stored ad again, and never adds back or reads into the profile one the person removed', async () => {
+    const who = await flowWorkspace()
+    await scan(who, 'sleepyowl')
+    const [removed] = await pastAdsOf(who, 'meta')
+    if (!removed?.read) throw new Error('no past ad read')
+    await db
+      .update(pastAds)
+      .set({ removedAt: new Date(), read: { ...removed.read, headline: 'Removed by the person' } })
+      .where(eq(pastAds.id, removed.id))
+
+    const again = await scan(who, 'sleepyowl')
+    expect(again.ended.state).toBe('done')
+    // Only the ad in the removed one's place is read: one picture in one call.
+    const reads = again.requests.filter((request) => request.call.function === 'ad-read')
+    expect(reads.map((request) => (request.input.kind === 'text' ? request.input.pictures.length : 0))).toEqual([1])
+    const meta = await pastAdsOf(who, 'meta')
+    expect(meta).toHaveLength(11)
+    expect(meta.find((ad) => ad.id === removed.id)?.removedAt).not.toBeNull()
+    const prompt = profilePrompt(again.requests)
+    expect(prompt).toContain('Ads running now on Meta (notes of 10, longest-running first)')
+    expect(prompt).not.toContain('Removed by the person')
+  })
+
+  it('writes the profile from the site alone when ScrapeCreators fails', async () => {
+    const who = await flowWorkspace()
+    const { ended, requests } = await scan(who, 'sleepyowl', { 'ad-library': 'fail', posts: 'fail' })
+    expect(ended.state).toBe('done')
+    const prompt = profilePrompt(requests)
+    expect(prompt).toContain('Ads running now: none read.')
+    expect(prompt).toContain('Social posts: none read.')
+    expect(await pastAdsOf(who)).toEqual([])
+    expect((await besideKit(who)).profile).not.toBeNull()
+  })
+
+  it('reads the accounts the person corrected in place of those the site links to, keeping the corrections', async () => {
+    const who = await flowWorkspace()
+    const corrected: BrandAccounts['corrected'] = {
+      facebook: { link: 'https://www.facebook.com/getsleepyowl', id: '100411665727651' },
+      instagram: null,
+    }
+    await db
+      .insert(brandKits)
+      .values({ brandId: who.brand, workspaceId: who.workspace, accounts: { ...NO_ACCOUNTS, corrected } })
+    const { ended, requests } = await scan(who, 'sleepyowl', {
+      'ad-library#4': { kind: 'text', text: '', json: { results: [] } },
+    })
+    expect(ended.state).toBe('done')
+    expect(scraped(requests)).toEqual([['ad-library', 'ads', '100411665727651']])
+    const { accounts } = await besideKit(who)
+    expect(accounts?.corrected).toEqual(corrected)
+    expect(accounts?.found.instagram?.name).toBe('sleepyowlcoffee')
+  })
+})
+
+/** The scraping requests a scan's seller was sent, as their function, endpoint and target, in the order sent. */
+function scraped(requests: Awaited<ReturnType<typeof scan>>['requests']) {
+  return requests.flatMap((request) =>
+    request.input.kind === 'scrape' && request.call.function !== 'site-scrape'
+      ? [[request.call.function, request.input.endpoint, request.input.target]]
+      : [],
+  )
+}
+
+/** The words the profile call of a scan was given. */
+function profilePrompt(requests: Awaited<ReturnType<typeof scan>>['requests']): string {
+  const profile = requests.find((request) => request.call.function === 'brand-profile')
+  if (profile?.input.kind !== 'text') throw new Error('no profile call')
+  return profile.input.prompt
+}
+
+/** The brand's past ads, from `source` or every place, the longest-running first. */
+async function pastAdsOf(who: FlowWorkspace, source?: 'meta' | 'instagram' | 'linkedin') {
+  return db
+    .select()
+    .from(pastAds)
+    .where(and(eq(pastAds.brandId, who.brand), source ? eq(pastAds.source, source) : undefined))
+    .orderBy(asc(pastAds.startedAt), asc(pastAds.sourceId))
+}
+
+/** The recorded page ads of `brand`. */
+function libraryAds(brand: Brand): LibraryAd[] {
+  return (recordedOutput(brand, 'ad-library', 4).json as { results: LibraryAd[] }).results
+}

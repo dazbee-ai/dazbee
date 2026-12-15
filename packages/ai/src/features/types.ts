@@ -41,6 +41,12 @@ export interface Built<Input, Loaded> {
   model: string
 }
 
+/** What a feature's `kept` reads beside the output: what it loaded, and every output kept so far, by call index. */
+export interface Kept<Loaded> {
+  loaded: Loaded
+  answers: ReadonlyMap<number, CallOutput>
+}
+
 /** One call an AI feature may make. */
 export interface FeatureCall<Input, Loaded> {
   /** Its place in the job, the same on every run. */
@@ -70,11 +76,14 @@ export interface AiFeatureDef<Input, Loaded = undefined> {
   load?(on: FeatureRun, input: Input): Promise<{ loaded: Loaded } | { end: JobEnd }>
   /** What its pictures are named. */
   name(on: FeatureRun, input: Input, loaded: Loaded): Promise<string> | string
-  /** What it writes once a call's output is kept. */
-  kept?(on: FeatureRun, input: Input, index: number, output: CallOutput): Promise<void>
+  /**
+   * What it writes once a call's output is kept, before the next stage's calls are built: from the output, what the
+   * feature loaded, which it may add to for the calls still to build, and every output kept so far.
+   */
+  kept?(on: FeatureRun, input: Input, index: number, output: CallOutput, run: Kept<Loaded>): Promise<void>
   /**
    * What it writes once its calls end, from every output kept: when the job is done, and when it fails on a call it
    * stands on; never when the attempt is stopped.
    */
-  finished?(on: FeatureRun, input: Input, answers: ReadonlyMap<number, CallOutput>): Promise<void>
+  finished?(on: FeatureRun, input: Input, answers: ReadonlyMap<number, CallOutput>, loaded: Loaded): Promise<void>
 }

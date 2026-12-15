@@ -63,10 +63,20 @@ describe('the brand scan', () => {
       .from(aiCalls)
       .where(eq(aiCalls.jobId, job))
       .orderBy(asc(aiCalls.callIndex))
-    expect(calls.map(({ fn, state, charge }) => [fn, state, charge])).toEqual([
-      ['site-scrape', 'done', 0n],
-      ['brand-profile', 'done', 0n],
-    ])
+    expect(calls.map(({ fn, state, charge }) => [fn, state, charge])).toEqual(
+      [
+        'site-scrape',
+        'brand-profile',
+        'ad-library',
+        'ad-library',
+        'posts',
+        'ad-read',
+        'ad-read',
+        'ad-read',
+        'ad-read',
+        'ad-read',
+      ].map((fn) => [fn, 'done', 0n]),
+    )
     expect(calls.every((call) => (call.real ?? 0n) > 0n)).toBe(true)
     expect(await ledgerOf(job)).toEqual([])
   })

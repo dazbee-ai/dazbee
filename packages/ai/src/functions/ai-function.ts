@@ -3,10 +3,14 @@ import { createHash } from 'node:crypto'
 
 import { AI_FUNCTIONS, type AiFunction } from '@dazbee/schema'
 
+import { adLibrary } from './ad-library.ts'
+import { adRead } from './ad-read.ts'
 import { brandProfile } from './brand-profile.ts'
 import { draft } from './draft.ts'
 import { layerPlan } from './layer-plan.ts'
 import { layerSplit } from './layer-split.ts'
+import { linkedinAds } from './linkedin-ads.ts'
+import { posts } from './posts.ts'
 import { reading } from './reading.ts'
 import { referenceRead } from './reference-read.ts'
 import { refineEdit } from './refine-edit.ts'
@@ -29,6 +33,10 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   reading,
   'site-scrape': siteScrape,
   'brand-profile': brandProfile,
+  'ad-library': adLibrary,
+  posts,
+  'linkedin-ads': linkedinAds,
+  'ad-read': adRead,
 } satisfies Record<AiFunction, AiFunctionDef>
 
 /** Whether `name` is one of the AI functions, not a test's own. */

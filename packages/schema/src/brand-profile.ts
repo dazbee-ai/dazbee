@@ -124,18 +124,46 @@ export type BrandProfile = z.infer<typeof BrandProfile>
 /** The name of a profile field. */
 export type ProfileFieldName = Exclude<keyof BrandProfile, 'scannedAt'>
 
-/** The stages of a brand scan, in order: the site read, then the profile written. */
-export const BRAND_SCAN_STAGES = ['site', 'profile'] as const
+/**
+ * The stages of a brand scan, in order: the site read, its ads, posts and LinkedIn ads found, the past ads read, then
+ * the profile written.
+ */
+export const BRAND_SCAN_STAGES = ['site', 'ads', 'reads', 'profile'] as const
 
 export const BrandScanStage = z.enum(BRAND_SCAN_STAGES)
 export type BrandScanStage = z.infer<typeof BrandScanStage>
 
-/** The place of each call of a brand scan in its job. */
-export const BRAND_SCAN_CALL = { site: 0, profile: 1 } as const
+/**
+ * The place of each call of a brand scan in its job: the site, the profile, the Facebook page search, the LinkedIn
+ * ads, the page's ads, the Instagram posts, then the ad reads of each place's past ads, from the first place given.
+ */
+export const BRAND_SCAN_CALL = {
+  site: 0,
+  profile: 1,
+  pageSearch: 2,
+  linkedinAds: 3,
+  pageAds: 4,
+  posts: 5,
+  metaReads: 6,
+  linkedinReads: 8,
+  postReads: 10,
+} as const
 
-/** The calls each stage of a brand scan makes, by their place in the job. */
+/**
+ * The places of the ad read calls of each place past ads come from, five pictures a call: up to two calls for the
+ * Meta ads, two for the LinkedIn ads and three for the Instagram posts.
+ */
+export const AD_READ_CALL_INDEXES: Readonly<Record<'meta' | 'linkedin' | 'instagram', readonly number[]>> = {
+  meta: [BRAND_SCAN_CALL.metaReads, BRAND_SCAN_CALL.metaReads + 1],
+  linkedin: [BRAND_SCAN_CALL.linkedinReads, BRAND_SCAN_CALL.linkedinReads + 1],
+  instagram: [BRAND_SCAN_CALL.postReads, BRAND_SCAN_CALL.postReads + 1, BRAND_SCAN_CALL.postReads + 2],
+}
+
+/** The calls each stage of a brand scan may make, by their place in the job. */
 export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly number[]>> = {
   site: [BRAND_SCAN_CALL.site],
+  ads: [BRAND_SCAN_CALL.pageSearch, BRAND_SCAN_CALL.linkedinAds, BRAND_SCAN_CALL.pageAds, BRAND_SCAN_CALL.posts],
+  reads: [...AD_READ_CALL_INDEXES.meta, ...AD_READ_CALL_INDEXES.linkedin, ...AD_READ_CALL_INDEXES.instagram],
   profile: [BRAND_SCAN_CALL.profile],
 }
 
@@ -193,28 +221,29 @@ export type BrandScanRefused = z.infer<typeof BrandScanRefused>
 
 /** The profile a scan's answer makes of the profile `before`: every field's scanned text new, each edit kept. */
 export function scannedProfile(answer: BrandProfileAnswer, before: BrandProfile | null, at: Date): BrandProfile {
-  const list = (items: string[], max: number) => items.map((item) => clip(item, PROFILE_TEXT_LIMITS.item)).slice(0, max)
+  const list = (items: string[], max: number) =>
+    items.map((item) => clipText(item, PROFILE_TEXT_LIMITS.item)).slice(0, max)
   const scanned = {
-    oneLine: clip(answer.one_line, PROFILE_TEXT_LIMITS.oneLine),
-    audience: clip(answer.audience, PROFILE_TEXT_LIMITS.audience),
+    oneLine: clipText(answer.one_line, PROFILE_TEXT_LIMITS.oneLine),
+    audience: clipText(answer.audience, PROFILE_TEXT_LIMITS.audience),
     pains: list(answer.pains, PROFILE_LIST_LIMITS.pains),
-    positioning: clip(answer.positioning, PROFILE_TEXT_LIMITS.positioning),
+    positioning: clipText(answer.positioning, PROFILE_TEXT_LIMITS.positioning),
     productLines: answer.product_lines
-      .map((line) => ({ name: clip(line.name, PROFILE_TEXT_LIMITS.name), kind: line.kind }))
+      .map((line) => ({ name: clipText(line.name, PROFILE_TEXT_LIMITS.name), kind: line.kind }))
       .slice(0, PROFILE_LIST_LIMITS.productLines),
     offersSeen: list(answer.offers_seen, PROFILE_LIST_LIMITS.offersSeen),
-    voice: clip(answer.voice, PROFILE_TEXT_LIMITS.voice),
-    look: clip(answer.look, PROFILE_TEXT_LIMITS.look),
+    voice: clipText(answer.voice, PROFILE_TEXT_LIMITS.voice),
+    look: clipText(answer.look, PROFILE_TEXT_LIMITS.look),
     adKinds: answer.ad_kinds
       .map((kind) => ({
-        name: clip(kind.name, PROFILE_TEXT_LIMITS.name),
-        look: clip(kind.look, PROFILE_TEXT_LIMITS.adKindLook),
-        when: clip(kind.when, PROFILE_TEXT_LIMITS.adKindWhen),
+        name: clipText(kind.name, PROFILE_TEXT_LIMITS.name),
+        look: clipText(kind.look, PROFILE_TEXT_LIMITS.adKindLook),
+        when: clipText(kind.when, PROFILE_TEXT_LIMITS.adKindWhen),
       }))
       .slice(0, PROFILE_LIST_LIMITS.adKinds),
     dos: list(answer.dos, PROFILE_LIST_LIMITS.dos),
     donts: list(answer.donts, PROFILE_LIST_LIMITS.donts),
-    loudness: clip(answer.loudness, PROFILE_TEXT_LIMITS.loudness),
+    loudness: clipText(answer.loudness, PROFILE_TEXT_LIMITS.loudness),
     devices: list(answer.devices, PROFILE_LIST_LIMITS.devices),
     finishWords: list(answer.finish_words, PROFILE_LIST_LIMITS.finishWords),
   }
@@ -228,7 +257,7 @@ export function scannedProfile(answer: BrandProfileAnswer, before: BrandProfile 
 }
 
 /** `text` trimmed and cut to at most `max` characters, at a whole code point. */
-function clip(text: string, max: number): string {
+export function clipText(text: string, max: number): string {
   const trimmed = text.trim()
   if (trimmed.length <= max) return trimmed
   return Array.from(trimmed.slice(0, max))

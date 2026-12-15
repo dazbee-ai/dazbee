@@ -4,7 +4,7 @@ import { asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { aiCalls, aiJobs, newId } from '@dazbee/db'
-import { AI_FEATURES, AiEstimateQuery, type AiFeature, type AiFeatureInput } from '@dazbee/schema'
+import { AI_FEATURES, AiEstimateQuery, type AiFeature, type AiFeatureInput, BRAND_SCAN_CALL } from '@dazbee/schema'
 
 import { layerSize } from '../ledger.ts'
 import { db, memoryFiles, newSeller, pngOf } from '../test-ai.ts'
@@ -146,10 +146,13 @@ describe('FEATURES', () => {
 
       expect((await runFlow(job, flowDeps(seller, files))).state).toBe('done')
 
-      // Every call it declares is made, at its place, as its AI function with the job's preset.
+      // Every call it declares is made, at its place, as its AI function with the job's preset; a brand scan makes
+      // those its site calls for, and a site that links to no account calls for its page search and profile alone.
+      const scanned = [BRAND_SCAN_CALL.site, BRAND_SCAN_CALL.pageSearch, BRAND_SCAN_CALL.profile] as number[]
+      const expected = feature === 'brand-scan' ? declared.filter((call) => scanned.includes(call.index)) : declared
       const made = await db.select().from(aiCalls).where(eq(aiCalls.jobId, job)).orderBy(asc(aiCalls.callIndex))
       expect(made.map((row) => [row.callIndex, row.feature, row.function, row.preset, row.state])).toEqual(
-        declared
+        expected
           .map((call) => [call.index, feature, call.fn, presets[call.fn], 'done'])
           .sort((a, b) => Number(a[0]) - Number(b[0])),
       )
@@ -158,7 +161,7 @@ describe('FEATURES', () => {
       const hold = await holdOf(db, featureCalls(feature, shape, presets))
       const ledger = await ledgerOf(job)
       expect(ledger[0]).toEqual(hold === 0n ? undefined : { kind: 'hold', amount: -hold, call: null })
-      expect(await chargedCalls(job)).toEqual(declared.map((call) => call.index).sort((a, b) => a - b))
+      expect(await chargedCalls(job)).toEqual(expected.map((call) => call.index).sort((a, b) => a - b))
       const sum = (kinds: string[]) =>
         ledger.filter((row) => kinds.includes(row.kind)).reduce((total, row) => total + row.amount, 0n)
       expect(sum(['hold', 'give-back'])).toBe(0n)

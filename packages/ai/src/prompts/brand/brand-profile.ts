@@ -1,6 +1,5 @@
 // The brand profile's prompt: what a creative director reads about a brand before planning its ads, written from what
-// the brand has published. The words start from the brand profile spike's, with product looks and prices left out and
-// the profile always in English.
+// the brand has published, leaving out product looks and prices, and always in English.
 
 /** The brand profile: the instructions of the call that writes a brand's profile. */
 export const BRAND_PROFILE_PROMPT = `You build a brand profile for an ad studio from what the brand has published: its website, and, when given, notes on the ads it runs now and on its latest social posts. The profile is what a creative director reads before planning new ads for the brand, so be specific to this brand: name its real product lines, its real tone, its real look. Nothing generic that would fit any brand.

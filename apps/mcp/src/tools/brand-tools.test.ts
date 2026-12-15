@@ -97,6 +97,16 @@ describe('brand_from_website', () => {
     expect(server.api.scans.started).toHaveLength(2)
   })
 
+  it('tells that scans are off on a server without the scrapers’ keys', async () => {
+    const agent = await agentOf()
+    server.api.scans.latest.set('brand-winter', { ...TEST_WAITING_SCAN, state: 'off', job: null, stages: [] })
+    const result = await agent.call('brand_from_website', { brand: 'brand-winter' })
+    expect(JSON.parse(textOf(result))).toMatchObject({ state: 'off' })
+    expect(notesOf(result)).toEqual([
+      'Website scans are off on this Dazbee server, so trying again won’t help; ask the person for their logo, brand colours and fonts instead.',
+    ])
+  })
+
   it('tells an access that only views that it can’t scan, starting nothing', async () => {
     const agent = await agentOf({ writes: false })
     const result = await agent.call('brand_from_website', { brand: 'brand-winter', link: 'northwind.example' })

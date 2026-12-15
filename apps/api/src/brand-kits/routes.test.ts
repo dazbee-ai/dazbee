@@ -255,7 +255,7 @@ describe('brand scans', () => {
     expect((await scanAsk(team, team.editor, 'POST', scanPath(team))).status).toBe(201)
   })
 
-  it("says the site couldn't be read when a scan ends before its site was", async () => {
+  it("says the site couldn't be read when its site call failed, and not when the scan was cancelled", async () => {
     const team = await addTeam()
     const started = await scanAsk(team, team.editor, 'POST', scanPath(team), { website: 'https://harbour.example' })
     const job = BrandScanStatus.parse(started.json).job ?? ''
@@ -269,6 +269,13 @@ describe('brand scans', () => {
       ],
       failure: 'site',
     })
+    const again = await scanAsk(team, team.editor, 'POST', scanPath(team))
+    const cancelled = BrandScanStatus.parse(again.json).job ?? ''
+    await db.update(aiJobs).set({ state: 'cancelled', endedAt: new Date() }).where(eq(aiJobs.id, cancelled))
+    expect((await scanAsk(team, team.editor, 'GET', scanPath(team))).json).toMatchObject({
+      state: 'failed',
+      failure: 'other',
+    })
   })
 
   it('refuses a brand with no website, a link that is no website, and a Reviewer', async () => {
@@ -278,7 +285,8 @@ describe('brand scans', () => {
       status: 400,
       json: { error: 'Give the brand’s website, such as example.com', refusal: 'no-website', nextAt: null },
     })
-    for (const website of ['not a website', 'localhost', 'ftp://harbour.example'])
+    const tooLong = `harbour.example/${'a'.repeat(2030)}`
+    for (const website of ['not a website', 'localhost', 'ftp://harbour.example', tooLong])
       expect([website, (await scanAsk(team, team.editor, 'POST', scanPath(team), { website })).status]).toEqual([
         website,
         400,

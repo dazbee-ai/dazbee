@@ -1,6 +1,7 @@
 // The brand scan: the brand's website scraped, then its brand profile written from what the site gave. The site's
 // branding fills the kit's empty logo, colours and fonts as soon as it is read, and the profile's voice the kit's
-// empty voice. The scan stands on its site: without it the scan fails. Every call is free to the workspace.
+// empty voice. The scan stands on both calls: without its site or its profile the scan fails, keeping what the site
+// filled. Every call is free to the workspace.
 import { BRAND_SCAN_CALL, BrandProfileAnswer, type BrandScanInput, type CallOutput } from '@dazbee/schema'
 
 import { profileCall } from '../functions/brand-profile.ts'
@@ -10,6 +11,9 @@ import type { AiFeatureDef } from './types.ts'
 
 /** Why a scan fails when its site's scrape gave no page to read. */
 export const SITE_UNREADABLE = 'the website gave no page to read'
+
+/** Why a scan fails when its profile call's answer isn't a profile. */
+const PROFILE_UNREADABLE = 'the brand profile answer could not be read'
 
 /** A brand scan: its site first, then its profile from the site. */
 export const brandScan: AiFeatureDef<BrandScanInput> = {
@@ -29,6 +33,8 @@ export const brandScan: AiFeatureDef<BrandScanInput> = {
       {
         index: BRAND_SCAN_CALL.profile,
         fn: 'brand-profile',
+        standsOn: true,
+        unusable: (output) => (profileOf(output) ? null : PROFILE_UNREADABLE),
         build({ input, answers, prompt }) {
           const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
           return site ? profileCall(input.name, input.website, site, prompt) : null
@@ -40,14 +46,23 @@ export const brandScan: AiFeatureDef<BrandScanInput> = {
   name: (_on, input) => input.name,
   async kept(on, input, index, output) {
     const brand = { id: input.brandId, name: input.name }
-    if (index === BRAND_SCAN_CALL.site) {
-      const site = siteOf(output)
+    try {
+      const site = index === BRAND_SCAN_CALL.site ? siteOf(output) : null
+      const profile = index === BRAND_SCAN_CALL.profile ? profileOf(output) : null
       if (site) await fillKitFromSite(on, brand, site)
-    } else if (index === BRAND_SCAN_CALL.profile && output.kind === 'text') {
-      const answer = BrandProfileAnswer.safeParse(output.json)
-      if (answer.success) await writeProfile(on, brand, answer.data)
+      if (profile) await writeProfile(on, brand, profile)
+    } catch (error) {
+      // A made call stays made: its write into the kit is left out, and the scan goes on.
+      console.error(JSON.stringify({ msg: 'brand scan write left out', brand: brand.id, index, error: String(error) }))
     }
   },
+}
+
+/** The profile call's answer, when it is one. */
+function profileOf(output: CallOutput | undefined): BrandProfileAnswer | null {
+  if (output?.kind !== 'text') return null
+  const answer = BrandProfileAnswer.safeParse(output.json)
+  return answer.success ? answer.data : null
 }
 
 /** What the site scrape's output read of the site, when it read one. */

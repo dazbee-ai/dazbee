@@ -14,10 +14,10 @@ export const brandProfile: AiFunctionDef = {
   prompt: BRAND_PROFILE_PROMPT,
   answer: BrandProfileAnswer,
   ceiling: 8000,
-  // The profile is written after some reasoning, as long as the brand profile spike's took: 31 s.
+  // The profile is written after some reasoning: about half a minute.
   timeoutMs: 180_000,
   presets: {
-    // The brand profile spike's: about 7,700 tokens in and 1,700 out, in 31 s.
+    // About 7,700 tokens in and 1,700 out, in about 31 s.
     terra: {
       model: 'gpt-6.1-terra',
       settings: { effort: 'low', tier: 'standard' },

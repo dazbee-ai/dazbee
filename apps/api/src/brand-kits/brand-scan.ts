@@ -15,6 +15,7 @@ import {
   type BrandScanStageState,
   type BrandScanStatus,
   type CallState,
+  MAX_URL_LENGTH,
 } from '@dazbee/schema'
 
 import { logError } from '../log.ts'
@@ -155,26 +156,30 @@ export async function scanStatus(db: Db | Tx, workspace: string, brand: string, 
     ),
   }))
   const failed = job.state === 'failed' || job.state === 'cancelled'
-  const siteRead = latest.get(BRAND_SCAN_CALL.site) === 'done' && job.error !== SITE_UNREADABLE
+  const site = latest.get(BRAND_SCAN_CALL.site)
+  const siteFailed = site === 'failed' || site === 'unknown' || job.error === SITE_UNREADABLE
   return {
     state: job.state === 'cancelled' ? 'failed' : job.state,
     job: job.id,
     stages,
-    failure: failed ? (siteRead ? 'other' : 'site') : null,
+    failure: failed ? (siteFailed ? 'site' : 'other') : null,
     createdAt: job.createdAt.toISOString(),
     endedAt: job.endedAt?.toISOString() ?? null,
     nextAt,
   }
 }
 
-/** A website's address as a link to scan: https added when it names no scheme; null for one that is no web address. */
+/**
+ * A website's address as a link to scan: https added when it names no scheme; null for one that is no web address or
+ * is longer than a link may be.
+ */
 function websiteLink(text: string): string | null {
   const trimmed = text.trim()
   const link = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
   try {
     const url = new URL(link)
     if (!['http:', 'https:'].includes(url.protocol) || !url.hostname.includes('.')) return null
-    return url.href
+    return url.href.length > MAX_URL_LENGTH ? null : url.href
   } catch {
     return null
   }

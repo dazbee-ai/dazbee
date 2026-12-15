@@ -77,7 +77,7 @@ const FirecrawlPage = z.object({
 export const siteScrape: AiFunctionDef = {
   kind: 'scrape',
   presets: {
-    // One credit a site, as Firecrawl billed the brand profile spike's six sites: US$0.0038 with 18% GST at ₹96.31.
+    // One credit a site: US$0.0038 with 18% GST at ₹96.31.
     'firecrawl-v2': {
       model: 'firecrawl-scrape-v2',
       settings: {

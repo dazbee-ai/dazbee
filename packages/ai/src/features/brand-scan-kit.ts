@@ -25,7 +25,7 @@ import { listFonts } from '../brand-kit/fonts.ts'
 import { fillBrandKit, getBrandKit, NEVER_SAVED } from '../brand-kit/save.ts'
 import type { SiteRead } from '../functions/site-scrape.ts'
 import { outsidePictureType } from '../outside/outside-picture.ts'
-import { FetchRefused, safeFetch } from '../outside/safe-fetch.ts'
+import { type FetchedFile, FetchRefused, safeFetch } from '../outside/safe-fetch.ts'
 import { pictureAssets, PictureRefused } from './assets.ts'
 import type { FeatureRun } from './types.ts'
 
@@ -65,7 +65,8 @@ export async function fillKitFromSite(on: FeatureRun, brand: ScannedBrand, site:
     ? await listFonts(on.db, on.workspace, brand.id)
     : []
   const fonts = siteFonts(before, site, catalog)
-  const logo = before.logoAssetId || !site.logo ? null : await addLogo(on, brand, site.logo)
+  const logoLink = site.logo ? pictureLink(site.logo, site.url) : null
+  const logo = before.logoAssetId || !logoLink ? null : await addLogo(on, brand, logoLink)
   await fillBrandKit(on.db, on.workspace, brand.id, before, (kit) => ({
     kit: filledKit(kit, { logo, colors: siteColors(site), fonts: fonts.matched }),
   }))
@@ -87,8 +88,18 @@ export async function writeProfile(on: FeatureRun, brand: ScannedBrand, answer: 
   if (!voice) return
   const before = await getBrandKit(on.db, on.workspace, brand.id)
   await fillBrandKit(on.db, on.workspace, brand.id, before, (kit) => ({
-    kit: kit.voice ? null : { ...kitOf(kit), voice },
+    kit: kit.voice ? null : { ...kitOf(kit), voice, basedOn: kit.updatedAt },
   }))
+}
+
+/** The logo's link as one to fetch: a relative path made absolute against the page it was found on. */
+function pictureLink(logo: string, page: string | null): string | null {
+  if (logo.startsWith('data:')) return logo
+  try {
+    return new URL(logo, page ?? undefined).href
+  } catch {
+    return null
+  }
 }
 
 /** Whether the kit sets the role. */
@@ -128,7 +139,9 @@ function siteFonts(
  */
 async function addLogo(on: FeatureRun, brand: ScannedBrand, link: string): Promise<string | null> {
   try {
-    const file = await safeFetch(link, { maxBytes: MAX_UPLOAD_BYTES, timeoutMs: LOGO_TIMEOUT_MS }, on.outside)
+    const file =
+      dataPicture(link) ??
+      (await safeFetch(link, { maxBytes: MAX_UPLOAD_BYTES, timeoutMs: LOGO_TIMEOUT_MS }, on.outside))
     const type = outsidePictureType(file, (message) => new PictureRefused(message))
     const key = await on.files.save(file.bytes, type)
     const assets = pictureAssets({ workspace: on.workspace, brand: brand.id, name: `${brand.name} logo` })
@@ -140,6 +153,21 @@ async function addLogo(on: FeatureRun, brand: ScannedBrand, link: string): Promi
     }
     throw error
   }
+}
+
+/** The picture a `data:` link holds, as a fetched file; null for any other link, or one that holds no picture. */
+function dataPicture(link: string): Pick<FetchedFile, 'bytes' | 'contentType'> | null {
+  const found = /^data:([\w/+.-]+)((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s.exec(link)
+  if (!found) return null
+  const [, type = '', , base64, body = ''] = found
+  let bytes: Buffer
+  try {
+    bytes = base64 ? Buffer.from(body, 'base64') : Buffer.from(decodeURIComponent(body), 'utf8')
+  } catch {
+    return null
+  }
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_UPLOAD_BYTES) return null
+  return { bytes: new Uint8Array(bytes), contentType: type }
 }
 
 /** The kit with its empty logo, colour roles and font roles filled, or null when it fills none. */

@@ -77,6 +77,10 @@ function scanNotes(status: BrandScanStatus): string[] {
       return status.failure === 'site'
         ? ['Dazbee couldn’t read the site; ask the person for their logo, brand colours and fonts instead.']
         : ['The scan read the site but failed after; call brand_from_website again with the link to scan once more.']
+    case 'off':
+      return [
+        'Website scans are off on this Dazbee server, so trying again won’t help; ask the person for their logo, brand colours and fonts instead.',
+      ]
     default:
       return []
   }

@@ -190,6 +190,46 @@ describe('the brand scan', () => {
     expect((await besideKit(who)).profile).toBeNull()
   })
 
+  it('fails without its profile, keeping what the site filled', async () => {
+    const who = await flowWorkspace()
+    const refused = await scan(who, 'sleepyowl', { 'brand-profile': 'fail' })
+    expect(refused.ended.state).toBe('failed')
+    expect((await getBrandKit(db, who.workspace, who.brand)).colors).toHaveLength(5)
+    expect((await besideKit(who)).profile).toBeNull()
+  })
+
+  it('adds a logo the site gives as a path on its page, or inside the link itself', async () => {
+    const site = recordedOutput('sleepyowl', 'site-scrape')
+    if (site.kind !== 'text') throw new Error('the site is text')
+    const page = site.json as { branding: object; metadata: object }
+    const withLogo = (logo: string): Answers => ({
+      'site-scrape': {
+        ...site,
+        json: {
+          ...page,
+          branding: { ...page.branding, logo },
+          metadata: { ...page.metadata, url: 'https://sleepyowl.co/' },
+        },
+      },
+    })
+    const types = []
+    for (const logo of [
+      BRANDS.sleepyowl.logo.path,
+      `data:image/svg+xml;base64,${Buffer.from(LOGO_SVG).toString('base64')}`,
+    ]) {
+      const who = await flowWorkspace()
+      const { ended } = await scan(who, 'sleepyowl', withLogo(logo))
+      expect(ended.state).toBe('done')
+      const kit = await getBrandKit(db, who.workspace, who.brand)
+      const [added] = await db
+        .select()
+        .from(assets)
+        .where(eq(assets.id, kit.logoAssetId ?? ''))
+      types.push(added?.contentType)
+    }
+    expect(types).toEqual(['image/png', 'image/svg+xml'])
+  })
+
   it('leaves a kit no one saved open to the first save of a tab that read it empty', async () => {
     const who = await flowWorkspace()
     const noVoice = recordedOutput('rocketlane', 'brand-profile')

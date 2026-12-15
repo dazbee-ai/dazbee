@@ -34,6 +34,7 @@ import { aiFunctionDef } from '../functions/ai-function.ts'
 import { endJob, ensureQueue, saveJob, startAttempt } from '../jobs.ts'
 import { giveGrant } from '../ledger.ts'
 import { PLANNER_PROMPT } from '../prompts/ads/layer-planner.ts'
+import { BRAND_PROFILE_PROMPT } from '../prompts/brand/brand-profile.ts'
 import { READING_PROMPT } from '../prompts/ads/reading.ts'
 import { REFERENCE_READER } from '../prompts/ads/reference.ts'
 import { REFINE_EDITOR } from '../prompts/ads/refine-editor.ts'
@@ -335,6 +336,24 @@ function plainAnswer(input: CallInput, picture: { bytes: Uint8Array; type: strin
   return { kind: 'text' as const, text: JSON.stringify(json), json }
 }
 
+/** A brand profile's answer, for the brand profile's calls. */
+const PROFILE = {
+  one_line: 'Coffee roasted by the harbour.',
+  audience: 'Commuters.',
+  pains: [],
+  positioning: 'Fresh and local.',
+  product_lines: [{ name: 'Beans', kind: 'physical' }],
+  offers_seen: [],
+  voice: 'Warm and short.',
+  look: 'Blue and white.',
+  ad_kinds: [],
+  dos: [],
+  donts: [],
+  loudness: 'Quiet.',
+  devices: [],
+  finish_words: [],
+}
+
 /** The JSON a text call of `instructions` answers with. */
 function textAnswer(instructions: string): unknown {
   if (instructions === REFERENCE_READER) return { why: 'A cup on a table.', is_ad: true, kind: 'photographic' }
@@ -342,6 +361,7 @@ function textAnswer(instructions: string): unknown {
     return { instruction: 'Make the price bigger.', summary: 'Bigger price', pinned_only: false }
   if (instructions.startsWith(PLANNER_PROMPT)) return LAYER_PLAN
   if (instructions === READING_PROMPT) return { blocks: [] }
+  if (instructions === BRAND_PROFILE_PROMPT) return PROFILE
   return PLAN
 }
 

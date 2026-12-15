@@ -1,8 +1,10 @@
-// Product picking, multi-line disambiguation, F7 photo suggestions, and the picked product carried from ideas to takes.
+// Product picking, multi-line disambiguation, F7 photo suggestions, the picked product carried from ideas
+// to takes, and the product picked on the brand home's brief.
 import { describe, expect, it } from 'vitest'
 
 import { brandKits, feedRows, feeds, newId } from '@dazbee/db'
 import {
+  BoardChatDetail,
   BoardChatSummary,
   type BrandProfile,
   type ChatRouterAnswer,
@@ -227,5 +229,106 @@ describe('product picking and line disambiguation in board chat (#492)', () => {
     const roundInput = RoundInput.parse((await jobRow(jobId)).input)
     expect(roundInput.product?.name).toBe('Hazelnut Fudge Snackbar')
     expect(roundInput.product?.photoKey).toBeTruthy()
+  })
+
+  it('carries the product picked on the brand home into its round and onto the seeded chat, and into its ideas', async () => {
+    const team = await addTeam()
+    const feedId = newId()
+    const rowId = newId()
+    await db.insert(feeds).values({
+      id: feedId,
+      workspaceId: team.workspace,
+      brandId: team.brand,
+      name: 'Products',
+      fromScan: true,
+      variables: [
+        { id: 'product', name: 'Product', type: 'text' },
+        { id: 'option', name: 'Option', type: 'text' },
+        { id: 'photo', name: 'Photo', type: 'image' },
+      ],
+    })
+    await db.insert(feedRows).values({
+      id: rowId,
+      feedId,
+      position: 0,
+      values: { product: 'Classic Cold Brew', option: '6-Pack', photo: team.picture },
+    })
+    const chip = {
+      kind: 'product' as const,
+      feedId,
+      rowId,
+      label: 'Classic Cold Brew',
+      option: '6-Pack',
+      photoAssetId: team.picture,
+    }
+
+    const ideasAnswer: IdeasAnswer = {
+      angles: ['1', '2', '3', '4'].map((id) => ({
+        id,
+        title: `Angle ${id}`,
+        audience: 'Commuters',
+        pain: 'Slow mornings',
+        hook: 'Cold, smooth, ready.',
+        offer: '',
+      })),
+      note: 'Four angles.',
+    }
+    const runner: ChatTextRunner = async () => ({
+      jobId: newId(),
+      text: JSON.stringify(ideasAnswer),
+      json: ideasAnswer,
+    })
+    const app = createApp({ ...appSettings, boss: scanSettings.boss, flowQueue: scanSettings.queue, chatCall: runner })
+
+    // Generate: the brief's round names the product, and the seeded chat shows it on the brief's message.
+    const board = OpenedBoard.parse((await askBrand(app, team, 'POST', '/boards', { name: 'Home Board' })).json)
+    const takeIds = [newId(), newId(), newId(), newId()]
+    const sectionId = newId()
+    const roundRes = await askBrand(app, team, 'POST', `/boards/${board.id}/ai/jobs`, {
+      kind: 'round',
+      sectionId,
+      takeIds,
+      words: 'Summer launch for busy mornings',
+      pictures: [],
+      size: { width: 1080, height: 1350 },
+      kit: null,
+      product: { feedId, rowId },
+    })
+    expect(roundRes.status).toBe(201)
+    const jobId = (roundRes.json as { job: string }).job
+    const roundInput = RoundInput.parse((await jobRow(jobId)).input)
+    expect(roundInput.product?.name).toBe('Classic Cold Brew')
+    expect(roundInput.product?.photoKey).toBeTruthy()
+
+    const seedRes = await askBrand(app, team, 'POST', `/boards/${board.id}/chats/seed-home`, {
+      words: 'Summer launch for busy mornings',
+      jobId,
+      sectionId,
+      takeIds,
+      pictureAssetIds: [],
+      product: chip,
+    })
+    expect(seedRes.status).toBe(201)
+    const seeded = BoardChatDetail.parse(seedRes.json)
+    expect(seeded.messages[0]?.payload.context).toEqual([chip])
+
+    // Plan: the brief asks a new chat for ideas, and the ideas keep the product for the drafts made from one.
+    const planBoard = OpenedBoard.parse((await askBrand(app, team, 'POST', '/boards', { name: 'Plan Board' })).json)
+    const chat = BoardChatSummary.parse((await askBrand(app, team, 'POST', `/boards/${planBoard.id}/chats`, {})).json)
+    const jobsBefore = await jobCount(team.workspace)
+    const ideasRes = await askBrand(app, team, 'POST', `/boards/${planBoard.id}/chats/${chat.id}/messages`, {
+      text: 'Summer launch for busy mornings',
+      size: { width: 1080, height: 1350 },
+      context: [chip],
+      product: { feedId, rowId },
+      directAction: { kind: 'write_ideas', words: 'Summer launch for busy mornings' },
+    })
+    expect(ideasRes.status).toBe(201)
+    const ideas = SendBoardChatMessageResponse.parse(ideasRes.json)
+    expect(ideas.assistantMessage.payload.tool).toBe('write_ideas')
+    expect(ideas.assistantMessage.payload.ideas).toHaveLength(4)
+    expect(ideas.assistantMessage.payload.product).toEqual({ feedId, rowId })
+    expect(ideas.userMessage.payload.context).toEqual([chip])
+    expect(await jobCount(team.workspace)).toBe(jobsBefore)
   })
 })

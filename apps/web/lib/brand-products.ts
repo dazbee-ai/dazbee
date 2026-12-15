@@ -1,12 +1,11 @@
 'use client'
 
 // Loads product rows from the brand's Products feed (and any other brand feeds holding
-// product/photo rows) for the Board chat `@` autocomplete and composer product picker (#492).
-import { useEffect, useMemo, useState } from 'react'
+// product/photo rows) for the product picker on the brand home's prompt and in the board chat,
+// and turns a picked row into the chip and the reference a message or a round carries.
+import { useEffect, useState } from 'react'
 
-import { FeedDetail, FeedSummary } from '@dazbee/schema'
-
-import type { MentionOption } from '@/components/board/chat/chat-composer.tsx'
+import { type ChatProductChip, FeedDetail, FeedSummary, type PickedFeedProduct } from '@dazbee/schema'
 
 import { brandPath, readJson } from './brand-routes.ts'
 
@@ -79,27 +78,38 @@ export function useBrandProducts({ workspaceId, brandId }: { workspaceId: string
     }
   }, [workspaceId, brandId])
 
-  const mentionOptions = useMemo<MentionOption[]>(
-    () =>
-      products.map((p) => ({
-        key: `product:${p.feedId}:${p.rowId}`,
-        group: 'products',
-        label: p.option ? `${p.name} (${p.option})` : p.name,
-        ...(p.price ? { subtitle: p.price } : { subtitle: p.feedName }),
-        ...(p.photoAssetId ? { thumbnailAssetId: p.photoAssetId } : {}),
-        item: {
-          kind: 'product',
-          feedId: p.feedId,
-          rowId: p.rowId,
-          label: p.name,
-          ...(p.option ? { option: p.option } : {}),
-          ...(p.photoAssetId ? { photoAssetId: p.photoAssetId } : {}),
-        },
-      })),
-    [products],
-  )
+  return { products, loaded }
+}
 
-  return { products, mentionOptions, loaded }
+/** The chip a picked product shows as in a chat message: its name, option and photo. */
+export function productChipOf(product: BrandFeedProduct): ChatProductChip {
+  return {
+    kind: 'product',
+    feedId: product.feedId,
+    rowId: product.rowId,
+    label: product.name,
+    ...(product.option ? { option: product.option } : {}),
+    ...(product.photoAssetId ? { photoAssetId: product.photoAssetId } : {}),
+  }
+}
+
+/** The feed row a round or a chat message names, for the API to read the product's facts and photo from. */
+export function pickedProductOf(product: Pick<BrandFeedProduct, 'feedId' | 'rowId'>): PickedFeedProduct {
+  return { feedId: product.feedId, rowId: product.rowId }
+}
+
+/** The key a picked product is told apart by. */
+export function productKey(product: Pick<BrandFeedProduct, 'feedId' | 'rowId'>): string {
+  return `${product.feedId}:${product.rowId}`
+}
+
+/** The products whose name or option holds `query` (any case), the first `limit` of them. */
+export function matchProducts(products: readonly BrandFeedProduct[], query: string, limit = 40): BrandFeedProduct[] {
+  const q = query.trim().toLowerCase()
+  const matched = q
+    ? products.filter((p) => p.name.toLowerCase().includes(q) || p.option.toLowerCase().includes(q))
+    : products
+  return matched.slice(0, limit)
 }
 
 /** Extracts displayable product items from a FeedDetail using the same column priority as `picked-product.ts`. */

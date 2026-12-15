@@ -1,8 +1,37 @@
-// The brand home's brief: the sizes it offers, the brief its form sends, the name of the design it
-// opens, and what it says of a round that didn't start.
-import { type AiJobRefusal, isAiSize, SIZE_LIMITS } from '@dazbee/schema'
+// The brand home's brief: the sizes it offers, the brief its form sends (a round of drafts, or a
+// board chat message asking for ideas first), the name of the design it opens, and what it says of a
+// round that didn't start.
+import {
+  type AiJobRefusal,
+  type AiSize,
+  type ChatContextItem,
+  isAiSize,
+  type KitPicks,
+  type SeedBoardChatFromHome,
+  type SendBoardChatMessage,
+  SIZE_LIMITS,
+  type StartBoardRound,
+} from '@dazbee/schema'
 
 import type { Messages } from '@/lib/i18n/index.ts'
+
+import { type BrandFeedProduct, pickedProductOf, productChipOf } from './brand-products.ts'
+
+/** What a brief starts: ideas to pick from first (`plan`), or four drafts straight away (`generate`). */
+export type HomeStart = 'plan' | 'generate'
+
+/** What the person put in the brand home's brief. */
+export interface HomeBrief {
+  words: string
+  pictures: readonly string[]
+  size: AiSize
+  kit: KitPicks | null
+  reference: { designId: string } | null
+  product: BrandFeedProduct | null
+}
+
+/** The brief's starts, in the order its switch shows them; a brief starts with `generate` until switched. */
+export const HOME_STARTS: readonly HomeStart[] = ['plan', 'generate']
 
 /**
  * The 8 sizes a Home round can make (all within the AI's 1:3 to 3:1), each with the size of its slot
@@ -67,4 +96,57 @@ export function refusedWords(key: string | undefined, t: Messages): string | nul
   const said = ['usedUp', 'paused', 'notAllowed', 'notStarted', 'noWords'] as const
   const known = said.find((s) => s === key)
   return known ? t.editor.brief[known] : null
+}
+
+/** The round a `generate` brief starts on its board, its four drafts as `takeIds` in section `sectionId`. */
+export function homeRoundJob(brief: HomeBrief, sectionId: string, takeIds: readonly string[]): StartBoardRound {
+  return {
+    kind: 'round',
+    sectionId,
+    takeIds: [...takeIds],
+    words: brief.words,
+    pictures: [...brief.pictures],
+    size: brief.size,
+    kit: brief.kit,
+    ...(brief.reference ? { reference: brief.reference } : {}),
+    ...(brief.product ? { product: pickedProductOf(brief.product) } : {}),
+  }
+}
+
+/** The board chat's first messages for a `generate` brief: its words, pictures and product, then its round. */
+export function homeChatSeed(
+  brief: HomeBrief,
+  jobId: string,
+  sectionId: string,
+  takeIds: readonly string[],
+): SeedBoardChatFromHome {
+  return {
+    words: brief.words,
+    jobId,
+    sectionId,
+    takeIds: [...takeIds],
+    pictureAssetIds: [...brief.pictures],
+    ...(brief.product ? { product: productChipOf(brief.product) } : {}),
+  }
+}
+
+/**
+ * The board chat message a `plan` brief sends: its words asking for ideas, as the chat's ideas button
+ * does, with its pictures and product shown on it; the product goes with the ideas to the drafts made
+ * from one of them.
+ */
+export function homeIdeasMessage(brief: HomeBrief): SendBoardChatMessage {
+  const context: ChatContextItem[] = [
+    ...brief.pictures.map((assetId, idx): ChatContextItem => ({ kind: 'asset', assetId, label: `Picture ${idx + 1}` })),
+    ...(brief.product ? [productChipOf(brief.product)] : []),
+  ]
+  return {
+    text: brief.words,
+    size: brief.size,
+    ...(brief.kit ? { kit: brief.kit } : {}),
+    ...(context.length > 0 ? { context } : {}),
+    ...(brief.pictures.length > 0 ? { pictures: [...brief.pictures] } : {}),
+    ...(brief.product ? { product: pickedProductOf(brief.product) } : {}),
+    directAction: { kind: 'write_ideas', words: brief.words },
+  }
 }

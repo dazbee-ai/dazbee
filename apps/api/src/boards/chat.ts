@@ -267,11 +267,14 @@ export async function seedBoardChatFromHome(
   await verifyWorkspaceJob(db, scope.workspaceId, input.jobId)
   const authorName = await userName(db, memberId)
   const title = briefTitle(input.words)
-  const userContext: ChatContextItem[] = (input.pictureAssetIds ?? []).map((assetId, idx) => ({
-    kind: 'asset',
-    assetId,
-    label: `Picture ${idx + 1}`,
-  }))
+  const userContext: ChatContextItem[] = [
+    ...(input.pictureAssetIds ?? []).map((assetId, idx): ChatContextItem => ({
+      kind: 'asset',
+      assetId,
+      label: `Picture ${idx + 1}`,
+    })),
+    ...(input.product ? [input.product] : []),
+  ]
 
   return db.transaction(async (tx) => {
     const chatRow = await ensureActiveChat(tx, scope, memberId, title)

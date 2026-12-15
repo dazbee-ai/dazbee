@@ -1,12 +1,12 @@
 'use client'
 
-// Popovers and chip bar for `ChatComposer`: searchable brand Products feed picker (#492),
-// `@` board item mention picker (#491), and context/product/painted-area chips.
+// Popovers and chip bar for `ChatComposer`: the `@` board item mention picker (#491), and
+// context/product/painted-area chips.
 import type { ChatContextItem } from '@dazbee/schema'
 
 import { FrameCornersIcon, ImageIcon, MagicWandIcon, PageIcon, RowsIcon, XIcon } from '@/components/ui/icons.tsx'
 import { overlayScroll } from '@/components/ui/overlay-scroll.ts'
-import { ProductThumb } from '@/components/ui/product-picker.tsx'
+import { ProductChip, ProductThumb } from '@/components/ui/product-picker.tsx'
 import { brandPath } from '@/lib/brand-routes.ts'
 import { cn } from '@/lib/cn.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
@@ -91,25 +91,24 @@ export function ChatComposerChips({
 
       {manualChips.map((chip) => {
         const key = chipKey(chip)
-        const label =
-          chip.kind === 'product'
-            ? chip.option
-              ? format(c.productChipOption, { name: chip.label, option: chip.option })
-              : format(c.productChip, { name: chip.label })
-            : chip.label
+        if (chip.kind === 'product') {
+          return (
+            <ProductChip
+              key={key}
+              workspaceId={workspaceId}
+              brandId={brandId}
+              chip={chip}
+              testId="chat-chip-product"
+              onRemove={() => onRemoveManual(key)}
+            />
+          )
+        }
         return (
           <span
             key={key}
-            data-testid={chip.kind === 'product' ? 'chat-chip-product' : undefined}
             className="inline-flex h-6.5 items-center gap-1.5 rounded-full border border-line-strong bg-surface ps-1.5 pe-2 text-caption text-text"
           >
-            {chip.kind === 'product' && chip.photoAssetId && (
-              <ProductThumb
-                src={brandPath(workspaceId, brandId, 'assets', chip.photoAssetId, 'thumbnail')}
-                sizeClass="size-4 rounded-full"
-              />
-            )}
-            <span className="max-w-[13rem] truncate">{label}</span>
+            <span className="max-w-[13rem] truncate">{chip.label}</span>
             <button
               type="button"
               aria-label={`Remove ${chip.label}`}

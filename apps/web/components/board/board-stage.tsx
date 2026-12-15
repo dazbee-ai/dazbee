@@ -518,7 +518,6 @@ export function BoardStage({
           retryingTakeId={ai.retryingTakeId}
           refineChip={stageChat.refineChip}
           products={brandProducts.products}
-          extraMentionOptions={brandProducts.mentionOptions}
           highlightedSectionId={boardHoveredSectionId}
           onCollapse={() => stageChat.setChatOpen(false)}
           onNewChat={() => void stageChat.chat.createNewChat()}

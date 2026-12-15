@@ -141,7 +141,16 @@ export async function sendBoardChatMessage(
         history: historyRows.map((m): ChatRouterTurn => ({ role: m.role, text: m.text })),
       })
 
-  const executed = await executeChatTool(deps, starter, { boardId, input, answer, takes, readSources })
+  const executed = await executeChatTool(deps, starter, {
+    boardId,
+    input,
+    answer,
+    takes,
+    readSources,
+    facts,
+    profile,
+    projectBrief,
+  })
 
   const userAt = new Date()
   const assistantAt = new Date(userAt.getTime() + 1)

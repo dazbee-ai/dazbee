@@ -8,6 +8,7 @@ import { adRead } from './ad-read.ts'
 import { brandProfile } from './brand-profile.ts'
 import { chatRouter } from './chat-router.ts'
 import { draft } from './draft.ts'
+import { ideas } from './ideas.ts'
 import { layerPlan } from './layer-plan.ts'
 import { layerSplit } from './layer-split.ts'
 import { linkedinAds } from './linkedin-ads.ts'
@@ -41,6 +42,7 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'ad-read': adRead,
   shop,
   'chat-router': chatRouter,
+  ideas,
 } satisfies Record<AiFunction, AiFunctionDef>
 
 /** Whether `name` is one of the AI functions, not a test's own. */

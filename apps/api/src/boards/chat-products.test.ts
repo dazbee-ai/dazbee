@@ -1,4 +1,4 @@
-// Product picking, multi-line disambiguation, and F7 photo-suggestion tests (Spec B, #492).
+// Product picking, multi-line disambiguation, F7 photo suggestions, and the picked product carried from ideas to takes.
 import { describe, expect, it } from 'vitest'
 
 import { brandKits, feedRows, feeds, newId } from '@dazbee/db'
@@ -6,6 +6,8 @@ import {
   BoardChatSummary,
   type BrandProfile,
   type ChatRouterAnswer,
+  type IdeaAngle,
+  type IdeasAnswer,
   OpenedBoard,
   RoundInput,
   SendBoardChatMessageResponse,
@@ -158,6 +160,72 @@ describe('product picking and line disambiguation in board chat (#492)', () => {
     if (!jobId) throw new Error('expected jobId')
     const roundInput = RoundInput.parse((await jobRow(jobId)).input)
     expect(roundInput.product?.name).toBe('Classic Cold Brew')
+    expect(roundInput.product?.photoKey).toBeTruthy()
+  })
+
+  it('keeps the product picked for ideas on the ideas message, so takes made from an idea use it', async () => {
+    const team = await addTeam()
+    const feedId = newId()
+    const rowId = newId()
+    await db.insert(feeds).values({
+      id: feedId,
+      workspaceId: team.workspace,
+      brandId: team.brand,
+      name: 'Products',
+      fromScan: true,
+      variables: [
+        { id: 'product', name: 'Product', type: 'text' },
+        { id: 'photo', name: 'Photo', type: 'image' },
+      ],
+    })
+    await db.insert(feedRows).values({
+      id: rowId,
+      feedId,
+      position: 0,
+      values: { product: 'Hazelnut Fudge Snackbar', photo: team.picture },
+    })
+
+    const angle: IdeaAngle = {
+      id: '1',
+      title: 'Nutty and noted',
+      audience: 'Hazelnut fans',
+      pain: 'Snacks that hide what is inside',
+      hook: 'Nutty about the details.',
+      offer: '',
+    }
+    const ideasAnswer: IdeasAnswer = {
+      angles: [angle, ...['2', '3', '4'].map((id) => ({ ...angle, id, title: `Angle ${id}` }))],
+      note: 'Four angles.',
+    }
+    const runner: ChatTextRunner = async () => ({
+      jobId: newId(),
+      text: JSON.stringify(ideasAnswer),
+      json: ideasAnswer,
+    })
+    const app = createApp({ ...appSettings, boss: scanSettings.boss, flowQueue: scanSettings.queue, chatCall: runner })
+    const board = OpenedBoard.parse((await askBrand(app, team, 'POST', '/boards', { name: 'Ideas Board' })).json)
+    const chat = BoardChatSummary.parse((await askBrand(app, team, 'POST', `/boards/${board.id}/chats`, {})).json)
+    const messages = `/boards/${board.id}/chats/${chat.id}/messages`
+
+    const ideasRes = await askBrand(app, team, 'POST', messages, {
+      text: 'more ideas',
+      context: [{ kind: 'product', feedId, rowId, label: 'Hazelnut Fudge Snackbar', photoAssetId: team.picture }],
+      directAction: { kind: 'write_ideas', words: 'more ideas' },
+    })
+    expect(ideasRes.status).toBe(201)
+    const ideas = SendBoardChatMessageResponse.parse(ideasRes.json)
+    expect(ideas.assistantMessage.payload.product).toEqual({ feedId, rowId })
+
+    const makeRes = await askBrand(app, team, 'POST', messages, {
+      text: 'Make 4 takes for “Nutty and noted”',
+      product: ideas.assistantMessage.payload.product,
+      directAction: { kind: 'make_takes', words: angle.title, angle },
+    })
+    expect(makeRes.status).toBe(201)
+    const jobId = SendBoardChatMessageResponse.parse(makeRes.json).assistantMessage.payload.job?.jobId
+    if (!jobId) throw new Error('expected jobId')
+    const roundInput = RoundInput.parse((await jobRow(jobId)).input)
+    expect(roundInput.product?.name).toBe('Hazelnut Fudge Snackbar')
     expect(roundInput.product?.photoKey).toBeTruthy()
   })
 })

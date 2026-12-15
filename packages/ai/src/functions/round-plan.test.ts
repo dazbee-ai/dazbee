@@ -19,6 +19,33 @@ function roundOf(changes: Partial<RoundInput>): RoundInput {
 }
 
 describe('planCall', () => {
+  it('gives the planner the brand profile after its facts, and none for a brand never scanned', () => {
+    const text = (scanned: string) => ({ scanned })
+    const profile = {
+      oneLine: text('Coffee roasted by the harbour'),
+      audience: text('Commuters'),
+      pains: { scanned: [] },
+      positioning: text(''),
+      productLines: { scanned: [{ name: 'Beans', kind: 'physical' as const }] },
+      offersSeen: { scanned: [] },
+      voice: text(''),
+      look: text('Ink drawings on kraft paper'),
+      adKinds: { scanned: [] },
+      dos: { scanned: [] },
+      donts: { scanned: [] },
+      loudness: text('Quiet'),
+      devices: { scanned: [] },
+      finishWords: { scanned: [] },
+      scannedAt: '2026-12-15T00:00:00.000Z',
+    }
+    const scanned = planCall(roundOf({ profile }), null, ROUND_DIRECTOR)
+    const never = planCall(roundOf({}), null, ROUND_DIRECTOR)
+    if (scanned.kind !== 'text' || never.kind !== 'text') throw new Error('the round plan is a text call')
+    expect(scanned.prompt).toContain('- Look: Ink drawings on kraft paper')
+    expect(scanned.prompt.indexOf("The brand's facts:")).toBeLessThan(scanned.prompt.indexOf('What the brand is like:'))
+    expect(never.prompt).not.toContain('What the brand is like:')
+  })
+
   it('starts every call of a preset alike: the director and the answer’s shape, whatever the brief', () => {
     const plain = planCall(roundOf({}), null, ROUND_DIRECTOR)
     const other = planCall(

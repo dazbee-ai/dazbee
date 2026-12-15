@@ -6,7 +6,7 @@ import { and, desc, eq, isNotNull, isNull, notInArray, sql } from 'drizzle-orm'
 import type { PgBoss } from 'pg-boss'
 
 import { saveJob, SITE_UNREADABLE } from '@dazbee/ai'
-import { aiCalls, aiJobs, brandKits, brands, type Db, pastAds,type Tx } from '@dazbee/db'
+import { aiCalls, aiJobs, brandKits, brands, type Db, pastAds, type Tx } from '@dazbee/db'
 import {
   BRAND_SCAN_CALL,
   BRAND_SCAN_STAGE_CALLS,

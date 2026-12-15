@@ -368,13 +368,11 @@ describe('brand scans', () => {
       status: 404,
       json: { refusal: 'no-profile' },
     })
-    await db
-      .insert(brandKits)
-      .values({
-        brandId: team.brand,
-        workspaceId: team.workspace,
-        profile: scannedProfile(PROFILE_ANSWER, null, new Date()),
-      })
+    await db.insert(brandKits).values({
+      brandId: team.brand,
+      workspaceId: team.workspace,
+      profile: scannedProfile(PROFILE_ANSWER, null, new Date()),
+    })
     expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
       status: 409,
       json: { refusal: 'no-past-ads' },

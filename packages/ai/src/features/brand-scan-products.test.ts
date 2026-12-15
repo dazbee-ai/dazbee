@@ -274,7 +274,8 @@ async function recordedSeller(brand: Brand, answers: Answers): Promise<SellerAda
     },
   }
   useSeller(adapter)
-  for (const model of ['firecrawl-scrape-v2', 'gpt-6.1-terra']) await addPrices(seller, model, PRICES)
+  for (const model of ['firecrawl-scrape-v2', 'scrapecreators-api', 'gpt-6-luna', 'gpt-6.1-terra'])
+    await addPrices(seller, model, PRICES)
   return adapter
 }
 

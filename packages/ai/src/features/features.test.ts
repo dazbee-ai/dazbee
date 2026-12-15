@@ -147,8 +147,8 @@ describe('FEATURES', () => {
       expect((await runFlow(job, flowDeps(seller, files))).state).toBe('done')
 
       // Every call it declares is made, at its place, as its AI function with the job's preset; a brand scan makes
-      // those its site calls for, and a site that links to no account calls for its profile alone.
-      const scanned = [BRAND_SCAN_CALL.site, BRAND_SCAN_CALL.profile] as number[]
+      // those its site calls for, and a site that links to no account calls for its profile and its shop read alone.
+      const scanned = [BRAND_SCAN_CALL.site, BRAND_SCAN_CALL.profile, BRAND_SCAN_CALL.shop] as number[]
       const expected = feature === 'brand-scan' ? declared.filter((call) => scanned.includes(call.index)) : declared
       const made = await db.select().from(aiCalls).where(eq(aiCalls.jobId, job)).orderBy(asc(aiCalls.callIndex))
       expect(made.map((row) => [row.callIndex, row.feature, row.function, row.preset, row.state])).toEqual(

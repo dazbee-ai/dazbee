@@ -127,7 +127,8 @@ async function newBrand(): Promise<string> {
 /** Writes what a scan of the brand's shop found into its Products feed, as the brand scan does. */
 async function scan(brand: string, items: ShopItem[]): Promise<void> {
   const files = { read: async () => new Uint8Array(), save: async () => 'unused' }
-  await writeProductsFeed({ db, files, workspace: workspace.id, outside: {} }, { id: brand, name: 'Harbour' }, items)
+  const on = { db, files, workspace: workspace.id, outside: {}, job: `job-${newId()}` }
+  await writeProductsFeed(on, { id: brand, name: 'Harbour' }, items)
 }
 
 /** The brand's Products feed, as the feeds route gives it. */

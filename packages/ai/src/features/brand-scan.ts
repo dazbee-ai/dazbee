@@ -222,7 +222,9 @@ async function writeShop(on: FeatureRun, input: BrandScanInput, output: CallOutp
     await writeProductsFeed(on, { id: input.brandId, name: input.name }, shopItemsOf(output))
   } catch (error) {
     // The shop read stays made: the feed's write is left out, and the scan goes on.
-    console.error(JSON.stringify({ msg: 'brand scan products feed left out', brand: input.brandId, error: String(error) }))
+    console.error(
+      JSON.stringify({ msg: 'brand scan products feed left out', brand: input.brandId, error: String(error) }),
+    )
   }
 }
 

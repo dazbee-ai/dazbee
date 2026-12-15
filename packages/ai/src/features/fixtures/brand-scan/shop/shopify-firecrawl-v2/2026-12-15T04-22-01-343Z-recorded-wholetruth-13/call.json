@@ -1,7 +1,7 @@
 {
   "function": "shop",
   "preset": "shopify-firecrawl-v2",
-  "callIndex": 2,
+  "callIndex": 13,
   "job": "recorded-wholetruth",
   "seller": "firecrawl",
   "model": "firecrawl-scrape-v2",

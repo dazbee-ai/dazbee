@@ -20,6 +20,7 @@ import { type Access, type BoardContent, type BoardPageId, defaultBoardPageId, t
 import { BoardChatEmpty } from '@/components/board/chat/board-chat-empty.tsx'
 import { BoardChatCollapsedPill, BoardChatPanel } from '@/components/board/chat/board-chat-panel.tsx'
 import { useBoardStageChat } from '@/components/board/chat/use-board-stage-chat.ts'
+import { useBrandProducts } from '@/components/board/chat/use-brand-products.ts'
 import { AiNote } from '@/components/ui/ai-note.tsx'
 import { takeArrivalPercent } from '@/lib/board/board-ai-poll.ts'
 import { brandPath } from '@/lib/brand-routes.ts'
@@ -113,6 +114,8 @@ export function BoardStage({
       ? toWorld(shown.camera, { x: shown.viewport.width / 2, y: shown.viewport.height / 2 })
       : { x: 160, y: 160 }
   }
+
+  const brandProducts = useBrandProducts({ workspaceId, brandId })
 
   const stageChat = useBoardStageChat({
     ...boardScope,
@@ -366,6 +369,8 @@ export function BoardStage({
             content={activeContent}
             sending={stageChat.chat.sending}
             error={stageChat.chat.error}
+            products={brandProducts.products}
+            extraMentionOptions={brandProducts.mentionOptions}
             onSendMessage={stageChat.handleChatSend}
             onIdeasFromBrief={stageChat.handleIdeasFromBrief}
             onAddPicture={() => setAddPictureOpen(true)}
@@ -501,6 +506,8 @@ export function BoardStage({
           error={stageChat.chat.error}
           retryingTakeId={ai.retryingTakeId}
           refineChip={stageChat.refineChip}
+          products={brandProducts.products}
+          extraMentionOptions={brandProducts.mentionOptions}
           onCollapse={() => stageChat.setChatOpen(false)}
           onNewChat={() => void stageChat.chat.createNewChat()}
           onSelectChat={(id) => void stageChat.chat.selectChat(id)}

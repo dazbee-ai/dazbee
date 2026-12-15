@@ -6,7 +6,6 @@
 import { useState } from 'react'
 
 import {
-  type AiSize,
   AssetSummary,
   type BoardContent,
   type BoardPageId,
@@ -21,6 +20,7 @@ import { brandPath, readJson } from '@/lib/brand-routes.ts'
 import { useMessages } from '@/lib/i18n/client.tsx'
 import { format } from '@/lib/i18n/index.ts'
 
+import type { ChatComposerSubmit } from './chat-composer.tsx'
 import { useBoardChat } from './use-board-chat.ts'
 
 export function useBoardStageChat({
@@ -104,17 +104,7 @@ export function useBoardStageChat({
     void onTryAgainStart(takeId)
   }
 
-  const handleChatSend = async ({
-    text,
-    size,
-    context,
-    pictures,
-  }: {
-    text: string
-    size: AiSize
-    context: ChatContextItem[]
-    pictures: string[]
-  }): Promise<boolean> => {
+  const handleChatSend = async ({ text, size, context, pictures, product }: ChatComposerSubmit): Promise<boolean> => {
     const finalContext: ChatContextItem[] = [...context]
     if (refineTakeId && refineTake) {
       if (countBrushMarks(refineStrokes) > 0) {
@@ -145,7 +135,14 @@ export function useBoardStageChat({
       }
     }
 
-    const res = await chat.sendMessage({ text, size, context: finalContext, pictures, pageId: activePageId })
+    const res = await chat.sendMessage({
+      text,
+      size,
+      context: finalContext,
+      pictures,
+      ...(product ? { product } : {}),
+      pageId: activePageId,
+    })
     if (res && refineTakeId) closeRefine()
     return Boolean(res)
   }

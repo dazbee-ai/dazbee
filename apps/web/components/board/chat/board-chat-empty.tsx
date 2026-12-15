@@ -2,12 +2,13 @@
 
 // Centred empty-board chat card (Spec B, #491): shown when the board is empty and has no chat
 // messages yet. Sending transitions smoothly into the right-docked `360px` panel.
-import type { AiSize, BoardContent, ChatContextItem } from '@dazbee/schema'
+import type { BoardContent } from '@dazbee/schema'
 
 import { ImageIcon, PageIcon, SparksIcon } from '@/components/ui/icons.tsx'
 import { useMessages } from '@/lib/i18n/client.tsx'
 
-import { ChatComposer, type MentionOption } from './chat-composer.tsx'
+import { ChatComposer, type ChatComposerSubmit, type MentionOption } from './chat-composer.tsx'
+import type { BrandFeedProduct } from './use-brand-products.ts'
 
 export function BoardChatEmpty({
   workspaceId,
@@ -20,6 +21,7 @@ export function BoardChatEmpty({
   content,
   sending,
   error,
+  products = [],
   extraMentionOptions = [],
   onSendMessage,
   onIdeasFromBrief,
@@ -36,13 +38,9 @@ export function BoardChatEmpty({
   content: BoardContent
   sending: boolean
   error: string | null
+  products?: readonly BrandFeedProduct[] | undefined
   extraMentionOptions?: readonly MentionOption[] | undefined
-  onSendMessage: (payload: {
-    text: string
-    size: AiSize
-    context: ChatContextItem[]
-    pictures: string[]
-  }) => Promise<boolean>
+  onSendMessage: (payload: ChatComposerSubmit) => Promise<boolean>
   onIdeasFromBrief: () => void
   onAddPicture: () => void
   onAddNote: () => void
@@ -92,6 +90,7 @@ export function BoardChatEmpty({
           sending={sending}
           placeholder={c.emptyPlaceholder}
           autoFocus
+          products={products}
           extraMentionOptions={extraMentionOptions}
           onSubmit={onSendMessage}
         />

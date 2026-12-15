@@ -163,6 +163,8 @@ export const BoardChatMessagePayload = z.object({
   job: BoardChatJobRef.optional(),
   ideas: z.array(IdeaAngle).max(12).optional(),
   clarificationOptions: z.array(z.string().max(200)).max(12).optional(),
+  /** Non-blocking F7 hint suggesting the user pick a real photo from the brand's Products feed. */
+  suggestPickProduct: z.boolean().optional(),
   nextSteps: z.array(ChatNextStep).max(6).optional(),
   logAction: ChatLogAction.optional(),
   meta: BoardChatMessageMeta.optional(),

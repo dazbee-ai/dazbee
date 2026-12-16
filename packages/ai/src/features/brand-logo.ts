@@ -132,7 +132,7 @@ function drawPicture(ck: CanvasKit, bytes: Uint8Array): Drawn | null {
     if (!(pixels instanceof Uint8Array)) throw new Error('CanvasKit could not read back the logo')
     return { width, height, pixels }
   } finally {
-    surface?.delete()
+    surface?.dispose()
     image.delete()
     decoded.delete()
   }
@@ -192,7 +192,7 @@ function onBackdrop(ck: CanvasKit, { width, height, pixels }: Drawn): Uint8Array
     if (!png) throw new Error('CanvasKit could not encode the logo')
     return png
   } finally {
-    surface?.delete()
+    surface?.dispose()
     image?.delete()
   }
 }

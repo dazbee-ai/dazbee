@@ -83,7 +83,7 @@ export async function drawSheet(look: string, rows: readonly SheetRow[]): Promis
     if (!jpeg) throw new Error('a sheet could not be encoded')
     return jpeg
   } finally {
-    surface.delete()
+    surface.dispose()
     white.delete()
     black.delete()
     font.delete()

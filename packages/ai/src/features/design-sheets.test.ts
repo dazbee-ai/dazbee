@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { loadCanvasKit } from '@dazbee/renderer/node'
 
-import { pngOf } from '../test-ai.ts'
+import { canvasKitGrowth, pngOf } from '../test-ai.ts'
 import { designLabels, drawSheet, SHEET_TILE } from './design-sheets.ts'
 
 /** The pixels of the JPEG `sheet`, and their colour at `x`, `y`. */
@@ -73,6 +73,12 @@ describe('drawSheet', () => {
     expect(near(at(8 + 100, 8 + 22 + 100), [255, 255, 255])).toBe(true)
     expect(near(at(8 + 40, 8 + 22 + 17), [0, 0, 0])).toBe(true)
     expect(await drawSheet('Studio', [])).toBeNull()
+  })
+
+  it('frees the memory each sheet is drawn in', async () => {
+    const picture = await pngOf(400, 500, [30, 180, 60, 255])
+    const rows = [{ name: 'Hero', designs: [1, 2, 3, 4].map((n) => ({ label: `D${n}`, picture })) }]
+    expect(await canvasKitGrowth(() => drawSheet('Studio', rows), 150)).toBeLessThan(16_000_000)
   })
 })
 

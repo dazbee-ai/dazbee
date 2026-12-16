@@ -200,6 +200,19 @@ export function memoryFiles(): PictureFiles & { saved: Map<string, Uint8Array> }
 }
 
 /**
+ * How many bytes CanvasKit's memory grew by while `draw` ran `times` times, after two runs that let it reach the size
+ * one run needs: about none when each run frees what it allocates.
+ */
+export async function canvasKitGrowth(draw: () => Promise<unknown>, times: number): Promise<number> {
+  const ck = (await loadCanvasKit()) as unknown as { HEAPU8: Uint8Array }
+  await draw()
+  await draw()
+  const before = ck.HEAPU8.length
+  for (let n = 0; n < times; n++) await draw()
+  return ck.HEAPU8.length - before
+}
+
+/**
  * A PNG of `width` × `height` filled with `color` (RGBA, 0 to 255), or transparent with a `color` square over its
  * top-left quarter when `quarter` is set.
  */
@@ -221,7 +234,7 @@ export async function pngOf(
   const png = snapshot.encodeToBytes()
   snapshot.delete()
   paint.delete()
-  surface.delete()
+  surface.dispose()
   if (!png) throw new Error('no PNG')
   return png
 }

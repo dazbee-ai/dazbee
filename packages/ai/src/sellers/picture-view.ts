@@ -44,7 +44,7 @@ export async function viewedPicture(picture: Uint8Array, view: PictureView): Pro
     if (!jpeg) throw new Error('the picture could not be encoded')
     return jpeg
   } finally {
-    surface?.delete()
+    surface?.dispose()
     image.delete()
     decoded.delete()
   }

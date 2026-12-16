@@ -67,7 +67,7 @@ export async function drawGrids(pictures: readonly Uint8Array[]): Promise<Uint8A
         if (!jpeg) throw new Error('a grid could not be encoded')
         grids.push(jpeg)
       } finally {
-        surface.delete()
+        surface.dispose()
       }
     }
   } finally {

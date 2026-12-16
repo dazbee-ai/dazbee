@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { loadCanvasKit } from '@dazbee/renderer/node'
 
-import { pngOf } from '../test-ai.ts'
+import { canvasKitGrowth, pngOf } from '../test-ai.ts'
 import { drawGrids, GRID_COLUMNS, GRID_ROWS, TILE_HEIGHT, TILE_WIDTH } from './look-grids.ts'
 
 /** A colour of its own for the picture numbered `n`, far from white, black and its neighbours. */
@@ -50,6 +50,11 @@ function near(got: number[], want: readonly number[]): boolean {
 }
 
 describe('drawGrids', () => {
+  it('frees the memory each grid is drawn in', async () => {
+    const pictures = await Promise.all(Array.from({ length: 20 }, (_, i) => pngOf(400, 500, colourOf(i + 1))))
+    expect(await canvasKitGrowth(() => drawGrids(pictures), 30)).toBeLessThan(16_000_000)
+  })
+
   it('draws 20 numbered pictures a grid, each in its own tile, and the rest on another grid', async () => {
     const pictures = await Promise.all(Array.from({ length: 21 }, (_, i) => pngOf(400, 500, colourOf(i + 1))))
     const grids = await drawGrids(pictures)

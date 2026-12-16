@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { loadCanvasKit } from '@dazbee/renderer/node'
 
-import { pngOf } from '../test-ai.ts'
+import { canvasKitGrowth, pngOf } from '../test-ai.ts'
 import { LOGO_SIDE, logoPng } from './brand-logo.ts'
 import { logoFile } from './brand-scan-kit.ts'
 
@@ -28,6 +28,11 @@ const svg = (body: string, box = '0 0 120 40') =>
   new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${body}</svg>`)
 
 describe('the logo as the brand core is shown it', () => {
+  it('frees the memory each logo is drawn in', async () => {
+    const picture = await pngOf(800, 300, [23, 116, 255, 255], { quarter: true })
+    expect(await canvasKitGrowth(() => logoPng(picture), 100)).toBeLessThan(16_000_000)
+  })
+
   it('draws an SVG file at its longer side, on white with a margin', async () => {
     const png = await logoPng(svg('<rect x="10" y="5" width="100" height="30" fill="#1774ff"/>'))
     if (!png) throw new Error('no logo')

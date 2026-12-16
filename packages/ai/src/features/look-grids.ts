@@ -6,8 +6,8 @@ import { loadFontFiles } from '@dazbee/fonts/node'
 import { loadCanvasKit } from '@dazbee/renderer/node'
 
 /** Our CanvasKit build, and the canvas of one of its surfaces. */
-type CanvasKit = Awaited<ReturnType<typeof loadCanvasKit>>
-type Canvas = ReturnType<NonNullable<ReturnType<CanvasKit['MakeSurface']>>['getCanvas']>
+export type CanvasKit = Awaited<ReturnType<typeof loadCanvasKit>>
+export type Canvas = ReturnType<NonNullable<ReturnType<CanvasKit['MakeSurface']>>['getCanvas']>
 
 /** How many tiles a grid has across and down. */
 export const GRID_COLUMNS = 4
@@ -56,7 +56,7 @@ export async function drawGrids(pictures: readonly Uint8Array[]): Promise<Uint8A
         pictures.slice(first, first + perGrid).forEach((picture, k) => {
           const x = (k % GRID_COLUMNS) * TILE_WIDTH
           const y = Math.floor(k / GRID_COLUMNS) * TILE_HEIGHT
-          drawFitted(ck, canvas, picture, x + INSET, y + INSET)
+          drawFitted(ck, canvas, picture, x + INSET, y + INSET, TILE_WIDTH - 2 * INSET, TILE_HEIGHT - 2 * INSET)
           const number = String(first + k + 1)
           canvas.drawRect(ck.LTRBRect(x + 4, y + 4, x + 18 + 22 * number.length, y + 48), black)
           canvas.drawText(number, x + 10, y + 7 + ascent, white, font)
@@ -80,16 +80,24 @@ export async function drawGrids(pictures: readonly Uint8Array[]): Promise<Uint8A
 }
 
 /**
- * Draws `picture` on `canvas` with its top-left corner at `x`, `y`, scaled down to fit inside a tile less its insets
- * and never up; nothing for bytes that aren't a picture.
+ * Draws `picture` on `canvas` with its top-left corner at `x`, `y`, scaled down to fit inside `width` × `height` and
+ * never up; nothing for bytes that aren't a picture.
  */
-function drawFitted(ck: CanvasKit, canvas: Canvas, picture: Uint8Array, x: number, y: number): void {
+export function drawFitted(
+  ck: CanvasKit,
+  canvas: Canvas,
+  picture: Uint8Array,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): void {
   const decoded = ck.MakeImageFromEncoded(picture)
   if (!decoded) return
   // Mipmaps, so a picture drawn at a fraction of its size is averaged, not sampled.
   const image = decoded.makeCopyWithDefaultMipmaps()
   try {
-    const scale = Math.min(1, (TILE_WIDTH - 2 * INSET) / image.width(), (TILE_HEIGHT - 2 * INSET) / image.height())
+    const scale = Math.min(1, width / image.width(), height / image.height())
     canvas.drawImageRectOptions(
       image,
       ck.XYWHRect(0, 0, image.width(), image.height()),

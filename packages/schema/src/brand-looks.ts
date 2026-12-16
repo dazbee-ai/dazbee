@@ -171,7 +171,10 @@ export const COLOUR_SOURCES = [
   "the photo's scene",
 ] as const
 
-/** A layout inside a look, as the card step answers it: designs by their number in the call. */
+/**
+ * A layout inside a look, as the card call answers it, where the call's words name it a kind of creative: designs by
+ * their number in the call.
+ */
 const CardLayout = z.object({
   name: z.string(),
   for_what: z.string(),
@@ -180,7 +183,7 @@ const CardLayout = z.object({
   pieces: z.string(),
 })
 
-/** The card step's answer: a look's rules and its layouts. */
+/** The card call's answer: a look's rules and its layouts, which the call's words name its kinds. */
 export const LookCardAnswer = z.object({
   look: z.string(),
   used_for: z.string(),
@@ -210,7 +213,7 @@ export const LookCardAnswer = z.object({
       closest_google_font: z.string(),
     }),
   ),
-  layouts: z.array(CardLayout),
+  kinds: z.array(CardLayout),
   devices: z.array(z.object({ name: z.string(), looks: z.string(), items: z.number().int() })),
   ad_parts: z.array(z.object({ name: z.string(), looks: z.string(), place: z.string(), items: z.number().int() })),
   product: z.string(),
@@ -280,7 +283,7 @@ export const Look = z.object({
   whereUsed: z.enum(LOOK_WHERE_USED),
   backdropStrengths: z.record(z.string(), z.number().int().nonnegative()),
   longestRunningAdDays: z.number().int().nonnegative(),
-  card: LookCardAnswer.omit({ layouts: true }),
+  card: LookCardAnswer.omit({ kinds: true }),
   layouts: z.array(LookLayout),
   leads: z.array(z.string()),
   sheetKey: PictureKey.nullable(),

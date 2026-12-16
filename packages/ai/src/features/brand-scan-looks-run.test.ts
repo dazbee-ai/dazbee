@@ -1,11 +1,12 @@
 // A brand scan's looks, run end to end by the feature runner against Postgres as the scan's other tests run it: how
-// the designs are grouped into looks and sorted into one each, and what a retry or a failed call leaves.
+// the designs are grouped into looks and sorted into one each, each look's card call and design sheet, and what a
+// retry or a failed call leaves.
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { aiJobs } from '@dazbee/db'
 
-import { db } from '../test-ai.ts'
+import { db, memoryFiles } from '../test-ai.ts'
 import { familiesAnswer, pastAdsOf, scan, sent } from './test-brand-scan.ts'
 import { flowWorkspace } from './test-features.ts'
 
@@ -76,6 +77,52 @@ describe('the brand scan’s looks', () => {
     expect([...before.values()].every(([lookId]) => lookId !== null)).toBe(true)
 
     const again = await scan(who, 'sleepyowl', { 'looks-group': 'fail' })
+    expect(again.ended.state).toBe('done')
+    expect(new Map((await pastAdsOf(who)).map((ad) => [ad.id, [ad.lookId, ad.fit]]))).toEqual(before)
+  })
+
+  it('writes each look’s card from all its designs, the first twelve in full with their notes, and stores its sheet', async () => {
+    const who = await flowWorkspace()
+    const files = memoryFiles()
+    const { ended, requests } = await scan(who, 'sleepyowl', {}, { files })
+    expect(ended.state).toBe('done')
+    const ads = await pastAdsOf(who)
+    const cards = requests.filter((request) => request.call.function === 'look-card')
+    expect(cards).toHaveLength(new Set(ads.map((ad) => ad.lookId)).size)
+    for (const card of cards) {
+      if (card.input.kind !== 'text') throw new Error('a card call is text')
+      const labels = card.input.labels ?? []
+      const views = card.input.views ?? []
+      const leads = labels.flatMap((label, i) => {
+        const n = Number(/^Item (\d+) \(/.exec(label)?.[1] ?? 0)
+        return n > 0
+          ? [{ n, label, view: views[i], picture: card.input.kind === 'text' ? card.input.pictures[i] : '' }]
+          : []
+      })
+      // Every design of the look once, by its lead's picture, in order.
+      expect(leads.map((lead) => lead.n)).toEqual(leads.map((_, i) => i + 1))
+      const inLook = ads.filter(
+        (ad) => ad.leadId === null && ad.pictureKey && leads.some((lead) => lead.picture === ad.pictureKey),
+      )
+      expect(inLook).toHaveLength(leads.length)
+      for (const lead of leads) {
+        const full = lead.n <= 12
+        expect(lead.view).toEqual(full ? { side: 1024, detail: 'high' } : { side: 384, detail: 'low' })
+        expect(lead.label.includes('Notes read from it: ')).toBe(full)
+      }
+    }
+    // One sheet a look, stored as a JPEG apart from the job's temporary files.
+    const sheets = [...files.saved].filter(
+      ([key, bytes]) => !key.includes('/temporary/') && bytes[0] === 0xff && bytes[1] === 0xd8,
+    )
+    expect(sheets).toHaveLength(cards.length)
+  })
+
+  it('leaves the looks an earlier scan gave the past ads when every card call fails', async () => {
+    const who = await flowWorkspace()
+    await scan(who, 'sleepyowl')
+    const before = new Map((await pastAdsOf(who)).map((ad) => [ad.id, [ad.lookId, ad.fit]]))
+    const again = await scan(who, 'sleepyowl', { 'look-card': 'fail' })
     expect(again.ended.state).toBe('done')
     expect(new Map((await pastAdsOf(who)).map((ad) => [ad.id, [ad.lookId, ad.fit]]))).toEqual(before)
   })

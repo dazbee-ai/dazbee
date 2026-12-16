@@ -25,6 +25,7 @@ import {
   type CallOutput,
   type FoundAccounts,
   FULL_READ_CALL_INDEXES,
+  LOOK_CARD_CALL_INDEXES,
   LOOKS_ASSIGN_CALL_INDEXES,
   MAX_FULL_READS,
   MAX_SCREENED,
@@ -40,14 +41,22 @@ import { type StyleAd, styleCall } from '../functions/brand-style.ts'
 import { familiesCall, type FamilyCreative, headlineOf, MAX_FAMILY_CREATIVES } from '../functions/design-families.ts'
 import { fullReadCall, fullReadsOf, ITEMS_A_READ, PICTURES_AN_ITEM } from '../functions/full-read.ts'
 import { collectedLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
+import { MORE_SLIDES } from '../functions/look-card.ts'
 import { collectedPosts, postsCall } from '../functions/posts.ts'
-import { ITEMS_A_SCREEN, screenCall, screensOf } from '../functions/screen.ts'
+import { isCarousel, ITEMS_A_SCREEN, notesOf, screenCall, screensOf } from '../functions/screen.ts'
 import { shopCall, shopItemsOf } from '../functions/shop.ts'
 import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts'
 import type { CollectedItem } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
 import { fillKitFromScan } from './brand-scan-kit.ts'
-import { lookAssignCall, lookGroupCall, looksStaged, type LooksState, noLooks } from './brand-scan-looks.ts'
+import {
+  lookAssignCall,
+  lookCardCall,
+  lookGroupCall,
+  looksStaged,
+  type LooksState,
+  noLooks,
+} from './brand-scan-looks.ts'
 import { collectedItemOf, NO_PLAN, type PlannedDesign, ScanPlan } from './brand-scan-plan.ts'
 import { drawGrids } from './look-grids.ts'
 import {
@@ -184,6 +193,12 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       index,
       fn: 'looks-assign',
       build: ({ input, loaded, prompt }) => lookAssignCall(input.name, loaded.looks, turn, prompt),
+      held: () => HELD_TEXT,
+    })),
+    LOOK_CARD_CALL_INDEXES.map((index, k): FeatureCall<BrandScanInput, ScanState> => ({
+      index,
+      fn: 'look-card',
+      build: ({ input, loaded, prompt }) => lookCardCall(input.name, loaded.looks, k, prompt),
       held: () => HELD_TEXT,
     })),
     [
@@ -469,6 +484,8 @@ async function planFamilies(on: FeatureRun, loaded: ScanState): Promise<void> {
         source: ad.source,
         daysRunning: ad.daysRunning,
         headline: ad.fullRead ? headlineOf(ad.fullRead) : '',
+        notes: notesOf(ad),
+        slides: isCarousel(ad) ? ad.pictures.slice(1, 1 + MORE_SLIDES) : [],
       }))
     await savePlan(on, loaded, { ...(loaded.plan ?? NO_PLAN), families: planned })
   }

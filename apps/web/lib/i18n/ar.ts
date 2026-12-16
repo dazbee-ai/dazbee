@@ -171,7 +171,7 @@ export const ar: Messages = {
           site: { name: 'الموقع', line: 'الشعار والألوان والخطوط' },
           ads: { name: 'الإعلانات والمنشورات', line: 'إعلانات Meta ومنشورات Instagram وإعلانات LinkedIn' },
           reads: { name: 'قراءة الإعلانات', line: 'ما يفعله كل إعلان سابق' },
-          looks: { name: 'المظاهر', line: 'تصاميمها مجمّعة في المظاهر التي تستخدمها' },
+          looks: { name: 'المظاهر', line: 'تصاميمها مجمّعة في المظاهر التي تستخدمها، ولكل مظهر قواعده' },
           profile: { name: 'ملف العلامة', line: 'من يشتري، والمظهر، والإعلانات التي تنشرها' },
         },
       },
@@ -2742,6 +2742,7 @@ export const ar: Messages = {
       'design-families': 'عائلات التصاميم',
       'looks-group': 'المظاهر',
       'looks-assign': 'فرز المظاهر',
+      'look-card': 'قواعد المظهر',
       'brand-style': 'أسلوب العلامة',
     },
     units: {

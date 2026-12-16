@@ -1,6 +1,6 @@
-// A brand scan's looks, as the brand kit lab built them (`docs/spike/brand-kit-lab/kit.py`, steps 4 and 5): the
-// designs its read past ads make, grouped into the looks the brand uses, each design sorted into one of them, and the
-// looks kept written on their past ads.
+// A brand scan's looks, as the brand kit lab built them (`docs/spike/brand-kit-lab/kit.py`, steps 4 to 6): the
+// designs its read past ads make, grouped into the looks the brand uses, each design sorted into one of them, each look
+// kept given its card and its design sheet, and the looks written on their past ads.
 import { and, eq, inArray } from 'drizzle-orm'
 
 import { newId, pastAds } from '@dazbee/db'
@@ -10,26 +10,43 @@ import {
   type CallOutput,
   type FullRead,
   type GroupedLook,
+  type Look,
+  LOOK_CARD_CALL_INDEXES,
   LOOKS_ASSIGN_CALL_INDEXES,
   MAX_LOOKS,
   type PastAdSource,
 } from '@dazbee/schema'
 
 import { familiesOf } from '../functions/design-families.ts'
+import {
+  CARD_CAROUSELS,
+  CARD_PICTURES,
+  cardCall,
+  type CardDesign,
+  cardOf,
+  MORE_SLIDES,
+  MORE_VERSIONS,
+} from '../functions/look-card.ts'
 import { assignCall, DESIGNS_AN_ASSIGN, EXAMPLES_A_LOOK, placedOf } from '../functions/looks-assign.ts'
 import { groupCall, groupedOf } from '../functions/looks-group.ts'
 import { type Design, designsOf, type KeptLook, keptLooks, MIN_DESIGNS } from './brand-looks.ts'
 import type { PlannedDesign } from './brand-scan-plan.ts'
-import { writeLeads } from './past-ads.ts'
+import { designLabels, drawSheet } from './design-sheets.ts'
+import { storedPictures, temporaryPictures, writeLeads } from './past-ads.ts'
 import type { FeatureRun } from './types.ts'
 
-/** A past ad a look is made of: its id, where it ran, its days running, its full read and its stored picture. */
+/**
+ * A past ad a look is made of: its id, where it ran, its days running, its full read, its stored picture, its notes and,
+ * for a carousel, the addresses of its next slides.
+ */
 export interface LookPastAd {
   pastAdId: string
   source: PastAdSource
   daysRunning: number | null
   fullRead: FullRead
   pictureKey: string
+  notes: string
+  slides: string[]
 }
 
 /** A look a scan kept, with the id it is stored by. */
@@ -37,13 +54,16 @@ export type ScannedLook = KeptLook<LookPastAd> & { id: string }
 
 /**
  * What a scan works its looks out from, as it goes: the designs its read past ads make, in the order the group call
- * numbers them; the looks the group call found; the looks kept once each design was sorted into one; and whether they
- * were worked out, which they aren't when the group call or every assign call failed.
+ * numbers them; the looks the group call found; the looks kept once each design was sorted into one, and the designs
+ * each one's card call is shown; the looks as the kit stores them, once their cards are written; and whether they were
+ * worked out, which they aren't when the group call, every assign call or every card call failed.
  */
 export interface LooksState {
   designs: Design<LookPastAd>[]
   grouped: GroupedLook[]
   looks: ScannedLook[]
+  cards: CardDesign[][]
+  kit: Look[]
   built: boolean
 }
 
@@ -53,18 +73,21 @@ interface FamilyPastAd {
   pictureKey: string
   source: PastAdSource
   daysRunning: number | null
+  notes: string
+  slides: string[]
 }
 
 /** A scan's looks before its designs are found. */
 export function noLooks(): LooksState {
-  return { designs: [], grouped: [], looks: [], built: false }
+  return { designs: [], grouped: [], looks: [], cards: [], kit: [], built: false }
 }
 
 /**
  * Works a scan's looks on once the stage of the calls at `calls` has ended: after the families call, the designs of
  * `plan.families`, the past ads it looked at, as `plan.designs` keeps them or else as the call answered, kept with
  * `save` and written on the brand `brand`'s past ads; after the group call, the looks it found; after the assign calls,
- * the looks kept, written on the past ads.
+ * the looks kept and what their card calls are shown; after the card calls, the looks as the kit stores them, written
+ * on the past ads.
  */
 export async function looksStaged(
   on: FeatureRun,
@@ -87,7 +110,8 @@ export async function looksStaged(
     }
     await planDesigns(on, brand, planned, designs, state)
   } else if (calls.includes(BRAND_SCAN_CALL.looksGroup)) planLooks(answers.get(BRAND_SCAN_CALL.looksGroup), state)
-  else if (calls.includes(LOOKS_ASSIGN_CALL_INDEXES[0] ?? -1)) await keepLooks(on, brand, state, answers)
+  else if (calls.includes(LOOKS_ASSIGN_CALL_INDEXES[0] ?? -1)) await keepLooks(on, state, answers)
+  else if (calls.includes(LOOK_CARD_CALL_INDEXES[0] ?? -1)) await storeLooks(on, brand, state, answers)
 }
 
 /**
@@ -176,16 +200,10 @@ export function lookAssignCall(brand: string, state: LooksState, turn: number, i
 
 /**
  * Keeps the looks the assign calls' answers in `answers` fill with at least `MIN_DESIGNS` designs, each with a new id,
- * and writes them on the brand's past ads: every version of a design in a kept look names that look and its fit, and
- * every other past ad of the brand is in none. When there were designs enough for a look but the group call or every
- * assign call failed, nothing is worked out or written, and the past ads keep the looks an earlier scan gave them.
+ * and what each one's card call is shown. When there were designs enough for a look but the group call or every assign
+ * call failed, nothing is worked out, and the past ads keep the looks an earlier scan gave them.
  */
-async function keepLooks(
-  on: FeatureRun,
-  brand: string,
-  state: LooksState,
-  answers: ReadonlyMap<number, CallOutput>,
-): Promise<void> {
+async function keepLooks(on: FeatureRun, state: LooksState, answers: ReadonlyMap<number, CallOutput>): Promise<void> {
   const answered = LOOKS_ASSIGN_CALL_INDEXES.some((index) => answers.has(index))
   if (state.designs.length >= MIN_DESIGNS && (state.grouped.length === 0 || !answered)) return
   state.built = true
@@ -197,10 +215,98 @@ async function keepLooks(
     for (const [n, place] of placedOf(answers.get(index), count, names)) placed.set(start + n - 1, place)
   })
   state.looks = keptLooks(state.grouped, state.designs, placed).map((look) => ({ ...look, id: newId() }))
+  state.cards = await Promise.all(state.looks.map((look) => cardDesigns(on, look)))
+}
+
+/**
+ * The designs of `look` its card call is shown, in its order: each with its lead's notes, full read and picture and up
+ * to `MORE_VERSIONS` of its other versions' pictures; the first `CARD_CAROUSELS` carousels of its first
+ * `CARD_PICTURES` designs also with their next slides, fetched as the job's temporary files.
+ */
+async function cardDesigns(on: FeatureRun, look: ScannedLook): Promise<CardDesign[]> {
+  const carousels = new Set(
+    look.members
+      .slice(0, CARD_PICTURES)
+      .filter((design) => design.lead.slides.length > 0)
+      .slice(0, CARD_CAROUSELS),
+  )
+  return Promise.all(
+    look.members.map(async (design) => ({
+      source: design.lead.source,
+      notes: design.lead.notes,
+      fullRead: design.lead.fullRead,
+      versions: 1 + design.repeats.length,
+      varies: design.varies,
+      picture: design.lead.pictureKey,
+      others: design.repeats.slice(0, MORE_VERSIONS).map((ad) => ad.pictureKey),
+      slides: carousels.has(design) ? await temporaryPictures(on, design.lead.slides.slice(0, MORE_SLIDES)) : [],
+    })),
+  )
+}
+
+/** The card call of the `k`th look kept of the brand `brand`; none past the last look. */
+export function lookCardCall(brand: string, state: LooksState, k: number, instructions: string): CallInput | null {
+  const look = state.looks[k]
+  const designs = state.cards[k]
+  if (!look || !designs) return null
+  const shown = { name: look.grouped.name, whatMakesIt: look.grouped.what_makes_it, backdrops: look.backdropStrengths }
+  return cardCall(brand, shown, designs, instructions)
+}
+
+/**
+ * Keeps the looks whose card call answered as the kit stores them, each with its layouts' designs by their leads' past
+ * ads and its design sheet, stored, and writes them on the brand `brand`'s past ads: every version of a design in a
+ * look kept names that look and its fit, and every other past ad of the brand is in none. A look whose card call
+ * failed is left out; when every one failed, nothing is written, and the past ads keep the looks an earlier scan gave
+ * them.
+ */
+async function storeLooks(
+  on: FeatureRun,
+  brand: string,
+  state: LooksState,
+  answers: ReadonlyMap<number, CallOutput>,
+): Promise<void> {
+  if (!state.built) return
+  const carded = state.looks.flatMap((look, k) => {
+    const card = cardOf(answers.get(LOOK_CARD_CALL_INDEXES[k] ?? -1))
+    return card ? [{ look, card }] : []
+  })
+  if (state.looks.length > 0 && carded.length === 0) {
+    state.built = false
+    return
+  }
+  const kit = carded.map(({ look, card: { kinds, ...card } }): { look: ScannedLook; stored: Look } => ({
+    look,
+    stored: {
+      id: look.id,
+      name: look.grouped.name,
+      whatMakesIt: look.grouped.what_makes_it,
+      tellsApart: look.grouped.tells_apart,
+      designs: look.designs,
+      pastAdCount: look.pastAdCount,
+      ads: look.ads,
+      posts: look.posts,
+      share: look.share,
+      adShare: look.adShare,
+      postShare: look.postShare,
+      whereUsed: look.whereUsed,
+      backdropStrengths: look.backdropStrengths,
+      longestRunningAdDays: look.longestRunningAdDays,
+      card,
+      layouts: kinds.map(({ designs, ...layout }) => ({
+        ...layout,
+        pastAds: designs.flatMap((n) => look.members[n - 1]?.lead.pastAdId ?? []),
+      })),
+      leads: look.members.map((design) => design.lead.pastAdId),
+      sheetKey: null,
+    },
+  }))
+  await drawSheets(on, kit)
+  state.kit = kit.map(({ stored }) => stored)
   await on.db.transaction(async (tx) => {
     const ofBrand = and(eq(pastAds.workspaceId, on.workspace), eq(pastAds.brandId, brand))
     await tx.update(pastAds).set({ lookId: null, fit: null }).where(ofBrand)
-    for (const look of state.looks) {
+    for (const { look } of kit) {
       for (const design of look.members) {
         const ids = [design.lead, ...design.repeats].map((ad) => ad.pastAdId)
         await tx
@@ -210,6 +316,36 @@ async function keepLooks(
       }
     }
   })
+}
+
+/**
+ * Draws the design sheet of each look of `kit`, a row a layout, each design labelled as `designLabels` numbers them
+ * across the looks, and stores it, its key kept on the look.
+ */
+async function drawSheets(on: FeatureRun, kit: { look: ScannedLook; stored: Look }[]): Promise<void> {
+  const labels = designLabels(kit.map(({ stored }) => stored))
+  const keys = new Map(
+    kit.flatMap(({ look }) => look.members.map((design) => [design.lead.pastAdId, design.lead.pictureKey] as const)),
+  )
+  const shown = [...new Set(kit.flatMap(({ stored }) => stored.layouts.flatMap((layout) => layout.pastAds)))]
+  const bytes = await storedPictures(
+    on,
+    shown.map((id) => keys.get(id) ?? ''),
+  )
+  const pictures = new Map(shown.map((id, i) => [id, bytes[i] ?? new Uint8Array()]))
+  for (const { stored } of kit) {
+    const sheet = await drawSheet(
+      stored.name,
+      stored.layouts.map((layout) => ({
+        name: layout.name,
+        designs: layout.pastAds.map((id) => ({
+          label: labels.get(id) ?? '',
+          picture: pictures.get(id) ?? new Uint8Array(),
+        })),
+      })),
+    )
+    if (sheet) stored.sheetKey = await on.files.save(sheet, 'image/jpeg')
+  }
 }
 
 /** The full reads stored on the past ads `ids`, by id. */

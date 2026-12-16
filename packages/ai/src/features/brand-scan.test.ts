@@ -82,6 +82,9 @@ describe('the brand scan', () => {
         'design-families',
         'looks-group',
         ...Array<string>(assigns).fill('looks-assign'),
+        // The made-up looks are two: a card each.
+        'look-card',
+        'look-card',
       ].map((fn) => [fn, 'done', 0n]),
     )
     // A Shopify shop's product list is read for nothing.

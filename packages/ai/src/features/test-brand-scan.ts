@@ -74,6 +74,7 @@ const MADE_UP: Partial<Record<string, (request: SellerRequest) => SellerOutput>>
   'design-families': familiesAnswer(),
   'looks-group': groupAnswer,
   'looks-assign': assignAnswer,
+  'look-card': cardAnswer,
 }
 
 let sites: TestSites
@@ -311,8 +312,61 @@ export function assignAnswer(request: SellerRequest): SellerOutput {
   return { kind: 'text', text: '', json: { items } }
 }
 
+/**
+ * A card call's answer to `request`: a made-up look card whose two layouts hold the designs it is shown, those numbered
+ * odd in the call in the first, the others in the second.
+ */
+export function cardAnswer(request: SellerRequest): SellerOutput {
+  const labels = request.input.kind === 'text' ? (request.input.labels ?? []) : []
+  const numbers = labels.flatMap((label) => {
+    const n = Number(/^Item (\d+) \(/.exec(label)?.[1] ?? 0)
+    return n > 0 ? [n] : []
+  })
+  return { kind: 'text', text: '', json: madeUpCard(numbers) }
+}
+
+/** A made-up look card, its first layout of the designs `numbers` holds numbered odd, its second of the others. */
+export function madeUpCard(numbers: readonly number[]) {
+  const layout = (name: string, designs: number[]) => ({
+    name,
+    for_what: 'made up',
+    designs,
+    layout: 'made up',
+    pieces: 'made up',
+  })
+  return {
+    look: 'made up',
+    used_for: 'made up',
+    picture_kind: 'studio product photo',
+    colour_source: 'the product',
+    colour_recipe: { most_common: 'made up', items: 1, other_ways: [] },
+    colour_sets: [],
+    lettering: [],
+    kinds: [
+      layout(
+        'Layout one',
+        numbers.filter((n) => n % 2 === 1),
+      ),
+      layout(
+        'Layout two',
+        numbers.filter((n) => n % 2 === 0),
+      ),
+    ],
+    devices: [],
+    ad_parts: [],
+    product: 'made up',
+    imagery: 'made up',
+    copy: { headline: 'made up', other_texts: 'made up', call_to_action: 'made up', examples: [] },
+    logo: 'made up',
+    carousel: 'made up',
+    keep: [],
+    avoid: [],
+    image_description: 'made up',
+  }
+}
+
 /** A made-up full read of the item numbered `n`, its headline `headline`. */
-function readOf(n: number, headline: string) {
+export function readOf(n: number, headline: string) {
   return {
     n,
     picture_kind: 'studio product photo',

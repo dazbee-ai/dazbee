@@ -15,6 +15,7 @@ import { ideas } from './ideas.ts'
 import { layerPlan } from './layer-plan.ts'
 import { layerSplit } from './layer-split.ts'
 import { linkedinAds } from './linkedin-ads.ts'
+import { lookCard } from './look-card.ts'
 import { looksAssign } from './looks-assign.ts'
 import { looksGroup } from './looks-group.ts'
 import { postPick } from './post-pick.ts'
@@ -54,6 +55,7 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'design-families': designFamilies,
   'looks-group': looksGroup,
   'looks-assign': looksAssign,
+  'look-card': lookCard,
   'brand-style': brandStyle,
   'chat-router': chatRouter,
   ideas,

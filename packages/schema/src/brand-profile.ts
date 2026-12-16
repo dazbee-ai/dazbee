@@ -152,8 +152,8 @@ export type BrandScanStage = z.infer<typeof BrandScanStage>
 /**
  * The place of each call of a brand scan in its job: the site, the profile, the Facebook page search, the LinkedIn
  * ads, the page's ads, the Instagram posts, the shop read, which no stage waits on, the style, then the screens of
- * the items collected and the full reads of those kept, and the families of the designs read. Places 6 to 29 stay unused: stored jobs hold
- * other calls there.
+ * the items collected and the full reads of those kept, and the families of the designs read. Places 6 to 29 stay
+ * unused: stored jobs hold other calls there.
  */
 export const BRAND_SCAN_CALL = {
   site: 0,

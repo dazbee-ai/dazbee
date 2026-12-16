@@ -5,7 +5,7 @@
 // ads showed it. Each full read is written on the past ad it reads. Pictures a scan's calls only look at, such as the
 // items the screen sorts and a carousel's other slides, are stored as the job's temporary files, apart from the
 // library.
-import { and, eq, inArray, isNull, ne, notExists, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 
 import { assets, newId, pastAds } from '@dazbee/db'
 import {
@@ -215,41 +215,55 @@ export async function writeFullReads(on: FeatureRun, reads: ReadonlyMap<KeptPast
 }
 
 /**
- * Writes each design of `designs` on its past ads: its lead stands alone, and each of its repeats names its lead; a
- * past ad the person removed is written too, so it keeps its place if it is brought back.
+ * Writes each design of `designs` on the brand's past ads: its first version the person hasn't removed leads it and
+ * stands alone, and each of its other versions names that lead; a design all of whose versions were removed is led by
+ * its first. A past ad that named one of these as its lead before stands alone again, so no lead names a lead.
  */
 export async function writeLeads(
   on: FeatureRun,
+  brand: string,
   designs: readonly { lead: { pastAdId: string }; repeats: readonly { pastAdId: string }[] }[],
 ): Promise<void> {
-  if (designs.length === 0) return
+  const ids = designs.flatMap((design) => [design.lead.pastAdId, ...design.repeats.map((ad) => ad.pastAdId)])
+  if (ids.length === 0) return
   await on.db.transaction(async (tx) => {
+    const ofBrand = and(eq(pastAds.workspaceId, on.workspace), eq(pastAds.brandId, brand))
+    const removed = new Set(
+      (
+        await tx
+          .select({ id: pastAds.id })
+          .from(pastAds)
+          .where(and(ofBrand, inArray(pastAds.id, ids), isNotNull(pastAds.removedAt)))
+      ).map((row) => row.id),
+    )
     await tx
       .update(pastAds)
       .set({ leadId: null })
-      .where(
-        and(
-          inArray(
-            pastAds.id,
-            designs.flatMap((design) => [design.lead.pastAdId, ...design.repeats.map((ad) => ad.pastAdId)]),
-          ),
-          eq(pastAds.workspaceId, on.workspace),
-        ),
-      )
-    for (const { lead, repeats } of designs) {
+      .where(and(ofBrand, or(inArray(pastAds.id, ids), inArray(pastAds.leadId, ids))))
+    for (const design of designs) {
+      const versions = [design.lead.pastAdId, ...design.repeats.map((ad) => ad.pastAdId)]
+      const lead = versions.find((id) => !removed.has(id)) ?? design.lead.pastAdId
+      const repeats = versions.filter((id) => id !== lead)
       if (repeats.length === 0) continue
       await tx
         .update(pastAds)
-        .set({ leadId: lead.pastAdId })
-        .where(
-          and(
-            inArray(
-              pastAds.id,
-              repeats.map((ad) => ad.pastAdId),
-            ),
-            eq(pastAds.workspaceId, on.workspace),
-          ),
-        )
+        .set({ leadId: lead })
+        .where(and(ofBrand, inArray(pastAds.id, repeats)))
+    }
+  })
+}
+
+/**
+ * The stored files at `keys`, in order, read a few at a time; a file that can't be read is logged and gives no bytes,
+ * which a grid draws as a white tile.
+ */
+export async function storedPictures(on: FeatureRun, keys: readonly string[]): Promise<Uint8Array[]> {
+  return inTurns(keys, PICTURES_AT_ONCE, async (key) => {
+    try {
+      return await on.files.read(key)
+    } catch (error) {
+      console.error(JSON.stringify({ msg: 'stored picture unread', job: on.job, key, error: String(error) }))
+      return new Uint8Array()
     }
   })
 }

@@ -39,7 +39,7 @@ export const designFamilies: AiFunctionDef = {
   // It looks at every grid with some reasoning: up to a couple of minutes for a big brand.
   timeoutMs: 240_000,
   presets: {
-    // Up to nine grids at 2048 px in high detail, about 25,000 tokens in and 5,000 out with reasoning.
+    // Up to twelve grids at 2048 px in high detail, about 33,000 tokens in and up to 5,000 out with reasoning.
     terra: {
       model: 'gpt-6.1-terra',
       settings: { effort: 'medium', tier: 'standard' },

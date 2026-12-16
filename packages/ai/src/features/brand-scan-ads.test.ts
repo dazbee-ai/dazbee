@@ -10,9 +10,11 @@ import { aiJobs, assets, brandKits, newId, pastAds } from '@dazbee/db'
 import { type BrandAccounts, FULL_READ_CALL_INDEXES, NO_ACCOUNTS, PAST_AD_TAG } from '@dazbee/schema'
 
 import { collectedMetaAds, metaAdsOf } from '../functions/ad-library.ts'
+import { ITEMS_A_READ } from '../functions/full-read.ts'
 import { collectedPosts } from '../functions/posts.ts'
 import { db, memoryFiles } from '../test-ai.ts'
-import { besideKit, type Brand, familiesAnswer, recordedOutput, scan, screenAnswer } from './test-brand-scan.ts'
+import { writeLeads } from './past-ads.ts'
+import { besideKit, type Brand, familiesAnswer, recordedOutput, runOf, scan, screenAnswer } from './test-brand-scan.ts'
 import { type FlowWorkspace, flowWorkspace } from './test-features.ts'
 
 /** The Sleepy Owl page the scan must find among the search's namesakes. */
@@ -300,6 +302,62 @@ describe('the brand scan’s ads', () => {
     const kept = await pastAdsOf(who)
     expect(kept.length).toBeGreaterThan(3)
     expect(kept.every((ad) => ad.fullRead?.texts[0]?.words === ad.pictureKey)).toBe(true)
+  })
+
+  it('folds a retried scan’s repeats onto the same past ads when fewer items are collected the second time', async () => {
+    const who = await flowWorkspace()
+    const crash = new AbortController()
+    const failed = FULL_READ_CALL_INDEXES[1] ?? 0
+    const families = familiesAnswer([
+      [1, 2, 3],
+      [4, 5],
+    ])
+    const first = await scan(
+      who,
+      'sleepyowl',
+      { 'design-families': families, [`full-read#${failed}`]: 'fail' },
+      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-profile' && crash.abort('taken-back')) },
+    ).catch((error: unknown) => error)
+    expect(first).toBe('taken-back')
+    const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))
+    if (!job) throw new Error('no job')
+    const leads = new Map((await pastAdsOf(who)).map((ad) => [ad.id, ad.leadId]))
+    expect([...leads.values()].filter((lead) => lead !== null)).toHaveLength(3)
+    // Between the attempts the person says the brand has no Facebook page, so its page's ads aren't collected again.
+    const accounts = { ...NO_ACCOUNTS, corrected: { facebook: null } }
+    await db
+      .insert(brandKits)
+      .values({ brandId: who.brand, workspaceId: who.workspace, accounts })
+      .onConflictDoUpdate({ target: brandKits.brandId, set: { accounts } })
+
+    const again = await scan(who, 'sleepyowl', { 'design-families': families }, { job: job.id })
+    expect(again.ended.state).toBe('done')
+    expect(sent(again.requests, 'screen')).toEqual([])
+    const reads = sent(again.requests, 'full-read')
+    expect(reads).toHaveLength(1)
+    expect(reads[0]?.labels?.length).toBe(ITEMS_A_READ)
+    expect(new Map((await pastAdsOf(who)).map((ad) => [ad.id, ad.leadId]))).toEqual(leads)
+  })
+
+  it('leads each design by its first version the person hasn’t removed, and leaves no lead naming a lead', async () => {
+    const who = await flowWorkspace()
+    await scan(who, 'sleepyowl')
+    const [a, b, c, d, e] = (await pastAdsOf(who)).map((ad) => ({ pastAdId: ad.id }))
+    if (!a || !b || !c || !d || !e) throw new Error('too few past ads')
+    const on = runOf(who)
+    const leadOf = async (ad: { pastAdId: string }) =>
+      (await db.select({ leadId: pastAds.leadId }).from(pastAds).where(eq(pastAds.id, ad.pastAdId)))[0]?.leadId
+
+    await writeLeads(on, who.brand, [{ lead: a, repeats: [b, c] }])
+    expect(await leadOf(b)).toBe(a.pastAdId)
+    // A later scan makes `a` a repeat of `d`: `b` and `c`, which named `a`, stand alone rather than name a repeat.
+    await writeLeads(on, who.brand, [{ lead: d, repeats: [a] }])
+    expect([await leadOf(a), await leadOf(b), await leadOf(c), await leadOf(d)]).toEqual([d.pastAdId, null, null, null])
+
+    // With `d` removed, its design is led by its first version left: `a`.
+    await db.update(pastAds).set({ removedAt: new Date() }).where(eq(pastAds.id, d.pastAdId))
+    await writeLeads(on, who.brand, [{ lead: d, repeats: [a, e] }])
+    expect([await leadOf(a), await leadOf(d), await leadOf(e)]).toEqual([null, a.pastAdId, a.pastAdId])
   })
 
   it('draws the read past ads on numbered grids and folds each design’s repeats onto its heaviest version', async () => {

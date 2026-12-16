@@ -15,6 +15,7 @@ import type { RecordedCall } from '../sellers/recording.ts'
 import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest, useSeller } from '../sellers/seller.ts'
 import { addPrices, db, memoryFiles, newSeller, pngOf } from '../test-ai.ts'
 import { type FlowWorkspace, runFlow, saveFlow } from './test-features.ts'
+import type { FeatureRun } from './types.ts'
 
 /** The two recorded brands' keys. */
 export type Brand = 'sleepyowl' | 'rocketlane'
@@ -137,6 +138,11 @@ export async function scan(
   const job = saved ?? (await saveFlow(who, { kind: 'brand-scan', input }))
   const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside: sites.settings }, signal)
   return { job, ended, requests }
+}
+
+/** A run of a feature as `who`'s workspace, outside any job's calls, for calling a feature's helpers directly. */
+export function runOf(who: FlowWorkspace): FeatureRun {
+  return { db, job: newId(), files: memoryFiles(), workspace: who.workspace, outside: sites.settings }
 }
 
 /** The recorded site of `brand`, its page changed by `change`, as the site scrape's answer. */

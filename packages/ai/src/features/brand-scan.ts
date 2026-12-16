@@ -13,7 +13,6 @@
 // the ads, its shop is read into the Products feed; a shop that can't be read is left out too. Every call is free to
 // the workspace.
 import { and, eq, sql } from 'drizzle-orm'
-import { z } from 'zod'
 
 import { aiJobs, brandKits } from '@dazbee/db'
 import {
@@ -54,6 +53,7 @@ import type { CollectedItem } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
 import { designsOf } from './brand-looks.ts'
 import { fillKitFromScan } from './brand-scan-kit.ts'
+import { collectedItemOf, ScanPlan } from './brand-scan-plan.ts'
 import { drawGrids } from './look-grids.ts'
 import {
   dropSetAside,
@@ -65,29 +65,13 @@ import {
   removeTemporary,
   type StoredPastAd,
   storedPastAds,
+  storedPictures,
   temporaryPictures,
   writeFullReads,
   writeLeads,
 } from './past-ads.ts'
 import { writeProductsFeed } from './products-feed.ts'
 import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
-
-/**
- * What a scan's first attempt planned its calls from, kept on its job: the items each screen call looks at by its call
- * index, the items an earlier scan kept that were collected again, each by its past ad key, and, once planned, the past
- * ads each full read call reads, and the past ads the families call looks at, each with its item's key and its
- * picture's stored original.
- */
-const PlannedAd = z.object({ key: z.string(), pastAdId: z.string(), pictureKey: z.string() })
-type PlannedAd = z.infer<typeof PlannedAd>
-
-const ScanPlan = z.object({
-  screens: z.record(z.string(), z.array(z.string())),
-  keptBefore: z.array(z.string()),
-  reads: z.record(z.string(), z.array(PlannedAd)).optional(),
-  families: z.array(PlannedAd).optional(),
-})
-type ScanPlan = z.infer<typeof ScanPlan>
 
 /**
  * What a scan loads before its first call, and adds to as it goes: the person's corrections of the brand's accounts,
@@ -287,7 +271,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     }
     if (index === BRAND_SCAN_CALL.families && loaded.families) {
       const ads = loaded.families.ads
-      await writeLeads(on, designsOf(ads, familiesOf(output, ads.length)))
+      await writeLeads(on, input.brandId, designsOf(ads, familiesOf(output, ads.length)))
     }
   },
   async staged(on, input, calls, { loaded, answers }) {
@@ -387,8 +371,6 @@ async function planScreens(
   const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
   if (!site) return
   loaded.collected = collected(input, site, loaded, answers)
-  const byKey = new Map(loaded.collected.map((item) => [pastAdKey(item), item]))
-  const known = (keys: readonly string[]) => keys.flatMap((key) => byKey.get(key) ?? [])
   let plan = loaded.plan
   if (!plan) {
     const items = loaded.collected.filter(
@@ -399,14 +381,13 @@ async function planScreens(
     const screens: ScanPlan['screens'] = {}
     for (const [turn, index] of SCREEN_CALL_INDEXES.entries()) {
       const given = toScreen.slice(turn * ITEMS_A_SCREEN, (turn + 1) * ITEMS_A_SCREEN)
-      if (given.length > 0) screens[String(index)] = given.map(pastAdKey)
+      if (given.length > 0) screens[String(index)] = given
     }
-    plan = { screens, keptBefore: items.filter(screenedBefore).map(pastAdKey) }
+    plan = { screens, keptBefore: items.filter(screenedBefore) }
     await savePlan(on, loaded, plan)
   }
-  loaded.keptBefore = await keptBefore(on, known(plan.keptBefore), loaded.stored)
-  for (const [index, keys] of Object.entries(plan.screens)) {
-    const items = known(keys)
+  loaded.keptBefore = await keptBefore(on, plan.keptBefore, loaded.stored)
+  for (const [index, items] of Object.entries(plan.screens)) {
     loaded.screens.set(Number(index), {
       items,
       pictures: await temporaryPictures(
@@ -434,7 +415,7 @@ async function planFullReads(on: FeatureRun, loaded: ScanState): Promise<void> {
       const given = unread.slice(turn * ITEMS_A_READ, (turn + 1) * ITEMS_A_READ)
       if (given.length === 0) break
       reads[String(index)] = given.map((ad) => ({
-        key: pastAdKey(ad),
+        item: collectedItemOf(ad),
         pastAdId: ad.pastAdId,
         pictureKey: ad.pictureKey ?? '',
       }))
@@ -442,19 +423,14 @@ async function planFullReads(on: FeatureRun, loaded: ScanState): Promise<void> {
     await savePlan(on, loaded, { ...(loaded.plan ?? { screens: {}, keptBefore: [] }), reads })
   }
   const keptById = new Map(kept.map((ad) => [ad.pastAdId, ad]))
-  const byKey = new Map(loaded.collected.map((item) => [pastAdKey(item), item]))
   for (const [index, planned] of Object.entries(reads)) {
-    const ads = planned.flatMap(({ key, pastAdId, pictureKey }): KeptPastAd[] => {
+    const ads = planned.map(({ item, pastAdId, pictureKey }): KeptPastAd => {
       const ad = keptById.get(pastAdId)
-      if (ad) return [ad]
-      const item = byKey.get(key)
-      const before = loaded.stored.get(key)
-      if (!item) return []
-      return [
-        before
-          ? { ...keptOf(item, before), pictureKey }
-          : { ...item, pastAdId, read: null, fullRead: null, pictureKey },
-      ]
+      if (ad) return ad
+      const before = loaded.stored.get(pastAdKey(item))
+      return before
+        ? { ...keptOf(item, before), pictureKey }
+        : { ...item, pastAdId, read: null, fullRead: null, pictureKey }
     })
     const more = await Promise.all(ads.map((ad) => temporaryPictures(on, ad.pictures.slice(1, PICTURES_AN_ITEM))))
     loaded.reads.set(Number(index), { ads, pictures: ads.map((ad, i) => [ad.pictureKey ?? '', ...(more[i] ?? [])]) })
@@ -469,29 +445,34 @@ async function planFullReads(on: FeatureRun, loaded: ScanState): Promise<void> {
  */
 async function planFamilies(on: FeatureRun, loaded: ScanState): Promise<void> {
   const kept = (['meta', 'linkedin', 'instagram'] as const).flatMap((source) => loaded.kept[source])
-  const byKey = new Map(loaded.collected.map((item, place) => [pastAdKey(item), { item, place }]))
+  const place = new Map(loaded.collected.map((item, at) => [pastAdKey(item), at]))
   let planned = loaded.plan?.families
   if (!planned) {
     planned = kept
       .filter((ad) => ad.fullRead && ad.pictureKey)
-      .sort((a, b) => (byKey.get(pastAdKey(a))?.place ?? 0) - (byKey.get(pastAdKey(b))?.place ?? 0))
+      .sort((a, b) => (place.get(pastAdKey(a)) ?? 0) - (place.get(pastAdKey(b)) ?? 0))
       .slice(0, MAX_FAMILY_CREATIVES)
-      .map((ad) => ({ key: pastAdKey(ad), pastAdId: ad.pastAdId, pictureKey: ad.pictureKey ?? '' }))
+      .map((ad) => ({
+        pastAdId: ad.pastAdId,
+        pictureKey: ad.pictureKey ?? '',
+        source: ad.source,
+        daysRunning: ad.daysRunning,
+        headline: ad.fullRead ? headlineOf(ad.fullRead) : '',
+      }))
     await savePlan(on, loaded, { ...(loaded.plan ?? { screens: {}, keptBefore: [] }), families: planned })
   }
   if (planned.length < 2) return
-  const keptById = new Map(kept.map((ad) => [ad.pastAdId, ad]))
-  const ads = planned.flatMap(({ key, pastAdId }: PlannedAd) => {
-    const item = byKey.get(key)?.item
-    const fullRead = keptById.get(pastAdId)?.fullRead ?? loaded.stored.get(key)?.fullRead
-    const headline = fullRead ? headlineOf(fullRead) : ''
-    return item ? [{ pastAdId, source: item.source, daysRunning: item.daysRunning, headline }] : []
-  })
-  const pictures = await Promise.all(planned.map(({ pictureKey }) => on.files.read(pictureKey)))
+  const pictures = await storedPictures(
+    on,
+    planned.map(({ pictureKey }) => pictureKey),
+  )
   const grids = await Promise.all(
     (await drawGrids(pictures)).map((grid) => on.files.saveTemporary(on.job, grid, 'image/jpeg')),
   )
-  loaded.families = { ads, grids }
+  loaded.families = {
+    ads: planned.map(({ pastAdId, source, daysRunning, headline }) => ({ pastAdId, source, daysRunning, headline })),
+    grids,
+  }
 }
 
 /** Keeps `plan` on the scan's job, and as what the scan goes on from. */

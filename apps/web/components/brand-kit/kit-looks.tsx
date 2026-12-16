@@ -5,7 +5,7 @@
 // Opening a row shows what the look is and its layouts, each with its ads in rows, tagged as an ad with its days or a post,
 // how many more versions each has, and a button that removes it from the kit, or puts it back. When ads were removed
 // or put back since the looks were made, a notice offers to rebuild them, saying when the next rebuild may start once
-// the day's is used. A Reviewer sees the looks with nothing to change.
+// the day's is used, and says for a few seconds once they are rebuilt. A Reviewer sees the looks with nothing to change.
 import { useId, useState } from 'react'
 
 import type { KitLooksView, LookPastAdView } from '@dazbee/schema'
@@ -38,6 +38,7 @@ export interface LooksChanges {
   remove: (pastAdId: string, removed: boolean) => Promise<string | null>
   rebuild: () => Promise<string | null>
   rebuilding: boolean
+  justRebuilt: boolean
 }
 
 /** A share as a whole percent. */
@@ -106,6 +107,11 @@ export function KitLooks({
             {rebuildLabel}
           </Button>
         </div>
+      )}
+      {changes?.justRebuilt && !looks.stale && (
+        <p role="status" className="mt-4 text-small text-text">
+          {t.rebuilt}
+        </p>
       )}
       {looks.backOn.length > 0 && (
         <p role="status" className="mt-4 flex items-start gap-2.5 text-small text-text">

@@ -1,8 +1,9 @@
 'use client'
 
-// The Brand kit page's form: the scan of the brand's website at the top, then the kit's whole form laid out wide
-// (logo, colours, fonts, voice and text styles, each change saved as it is made), then the brand core and looks the
-// scan found, or for a kit without looks the brand profile the scan wrote and the past ads it kept. As a scan's stages
+// The Brand kit page's form: the scan of the brand's website at the top, then the brand core and looks the scan found,
+// then the kit's whole form laid out wide (logo, colours, fonts, voice and text styles, each change saved as it is
+// made), its voice there the person's own words, which replace the core's; a kit without looks shows the brand profile
+// the scan wrote and the past ads it kept below the form. As a scan's stages
 // finish, the kit, the looks and the profile fill in. A kit that can't be read shows an error and a reload instead.
 import { useEffect } from 'react'
 
@@ -57,15 +58,7 @@ export function KitPage({
     <div data-testid="home-kit" className="flex flex-col gap-4">
       <KitTroubleNotice brandId={brandId} card />
       <ScanStatus scan={scan} feedsHref={brandPath(workspaceId, brandId, 'feeds')} />
-      <KitEditor
-        workspaceId={workspaceId}
-        brandId={brandId}
-        kit={kit}
-        change={change}
-        wide
-        unmatchedFonts={scan.view.unmatchedFonts}
-      />
-      {found ? (
+      {found && (
         <>
           <KitCore workspaceId={workspaceId} brandId={brandId} core={found.core} logoAssetId={kit.logoAssetId} />
           <KitLooks
@@ -75,7 +68,17 @@ export function KitPage({
             changes={looks}
           />
         </>
-      ) : (
+      )}
+      <KitEditor
+        workspaceId={workspaceId}
+        brandId={brandId}
+        kit={kit}
+        change={change}
+        wide
+        unmatchedFonts={scan.view.unmatchedFonts}
+        ownVoice={found !== null}
+      />
+      {!found && (
         <>
           <BrandProfileCard profile={scan.view.profile} edit={scan.edit} scanning={scanning} />
           <PastAds

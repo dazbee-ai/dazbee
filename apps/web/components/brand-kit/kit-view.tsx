@@ -1,8 +1,8 @@
 // The brand kit laid out as the Brand kit page's form is, for a member who may only view it: each
 // colour's swatch, name and value and each font's name and family, the brand roles first, then the
 // logo and the tone of voice, and each text style's name and settings, with nothing that changes
-// them, with the brand's accounts above, and below the brand core and looks the scan found, or for a kit without looks
-// the brand profile and past ads the scan wrote and kept. A part the kit has nothing in is left out, but for the
+// them, with the brand's accounts and the brand core and looks the scan found above, or for a kit without looks the
+// brand profile and past ads the scan wrote and kept below. A part the kit has nothing in is left out, but for the
 // logo's.
 import {
   type BrandAccounts,
@@ -75,13 +75,14 @@ export function KitView({
           <BrandAccountsRow accounts={accounts} />
         </div>
       )}
-      <KitParts t={t} workspaceId={workspaceId} brandId={brandId} kit={kit} />
-      {found ? (
+      {found && (
         <>
           <KitCore workspaceId={workspaceId} brandId={brandId} core={found.core} logoAssetId={kit.logoAssetId} />
           <KitLooks workspaceId={workspaceId} brandId={brandId} view={{ ...looks, looks: found }} />
         </>
-      ) : (
+      )}
+      <KitParts t={t} workspaceId={workspaceId} brandId={brandId} kit={kit} ownVoice={found !== null} />
+      {!found && (
         <>
           <BrandProfileCard profile={profile} />
           <PastAds workspaceId={workspaceId} brandId={brandId} ads={pastAds} />
@@ -97,11 +98,14 @@ function KitParts({
   workspaceId,
   brandId,
   kit,
+  ownVoice,
 }: {
   t: Messages
   workspaceId: string
   brandId: string
   kit: BrandKit
+  /** The kit has a voice its scans read, so the voice here is the person's own words, which replace it. */
+  ownVoice: boolean
 }) {
   const w = t.editor.brandKit
   return (
@@ -161,7 +165,7 @@ function KitParts({
         {kit.voice.trim() && (
           <section aria-labelledby="kit-voice" className={SECTION}>
             <h3 id="kit-voice" className={HEADING}>
-              {w.voice}
+              {ownVoice ? w.ownVoice : w.voice}
             </h3>
             <p className="text-small whitespace-pre-line">{kit.voice}</p>
           </section>

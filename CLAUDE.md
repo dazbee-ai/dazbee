@@ -26,7 +26,7 @@ This repo keeps its tests: commit them, and every bug fix adds a test that fails
 
 A big feature, one that needs more than one ticket or changes what is stored or an ADR, is planned once as a spec: `prototype` only where a design question can't be settled on paper, the grilling (`/wayfinder` first only when it won't fit one session), `/to-spec`, `/to-tickets`, then `/spec-check` before any of its tickets is built. A smaller item is built straight from its ticket or epic line, with no grilling.
 
-Every ticket is built with `/implement`: one ticket, one PR. A ticket that changes how a design is stored or synced, or anything through which a person could lose work, also gets a second `code-review` by a fresh agent before its PR is ready. A ticket that changes the screen also gets `/try-it`. Don't use `/implement-spec`: it merges a whole spec onto one branch.
+A spec is built on one branch, with one PR. Each of its tickets is built with `/implement` as one or more commits on that branch, in the tickets' order. A ticket that changes how a design is stored or synced, or anything through which a person could lose work, also gets a second `code-review` of its commits by a fresh agent before the next ticket starts. A ticket that changes the screen also gets `/try-it`. A smaller item built straight from its ticket has its own branch and PR.
 
 - Start the grilling yourself, as `/grill-with-docs` does: call the Skill tool twice, for `grilling` and `domain-modeling`. When the owner is away, take each decision yourself and write it into the spec as "Decision (Claude, <date>)".
 - `/wayfinder`, `/to-spec`, `/to-tickets` and `/implement` are skills only the owner can start. When one is next, read its `SKILL.md` in the mattpocock-skills plugin and follow its steps yourself, asking the owner at each point where it asks the user.
@@ -35,9 +35,9 @@ Every ticket is built with `/implement`: one ticket, one PR. A ticket that chang
 
 ## Pull requests
 
-One ticket, one PR, closing its issue; a ticket cut into steps has one PR per step, and the last closes it. Open a new issue only when the owner asks for one. Only ask the owner when a decision is needed.
+A spec's PR comes from its branch and closes the spec and every one of its tickets. It is opened as a draft once the first ticket is committed, so CI checks every push, and marked ready when the last ticket is done. A ticket outside a spec has one PR, closing its issue. Open a new issue only when the owner asks for one. Only ask the owner when a decision is needed.
 
-Turn on auto-merge as soon as a PR is opened (`gh pr merge <number> --auto --merge`), so it merges once CI's `check` passes. Leave it off while the PR waits on a decision from the owner, and turn it on once they answer.
+Turn on auto-merge as soon as a PR is ready (`gh pr merge <number> --auto --merge`), so it merges once CI's `check` passes. Leave it off while the PR waits on a decision from the owner, and turn it on once they answer.
 
 ## Agent docs
 

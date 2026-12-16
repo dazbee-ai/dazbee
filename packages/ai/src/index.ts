@@ -129,6 +129,8 @@ export { LAYERING, modalSeller, modalSellerOn, type ModalSdk } from './sellers/m
 export { openaiSeller } from './sellers/openai.ts'
 export { fullReadCall, fullReadsOf, ITEMS_A_READ } from './functions/full-read.ts'
 export { ITEMS_A_SCREEN, screenCall, screensOf } from './functions/screen.ts'
+export { familiesCall, headlineOf } from './functions/design-families.ts'
+export { drawGrids } from './features/look-grids.ts'
 export type { CollectedItem } from './functions/types.ts'
 export { FAST_UNITS, type Tier, TIERS, tierOf } from './sellers/tiers.ts'
 export { type AiSettings, aiSettingsOf } from './settings.ts'

@@ -9,8 +9,12 @@
 // second run of it (`rerun517/screen.json`), and makes the app's full read of the first --reads items it keeps, to set
 // beside the lab's (`final/reads.json`). Its answers are kept in each brand's `app517` folder and read from there on
 // the next run, so a call is paid once; it stops before the spend passes --cap rupees.
+// With --families it writes, in each brand's `app518` folder, the app's families call on the items the lab read
+// (`final/reads.json`), in the lab's order: its grids as JPEGs and `request.json` with its instructions and words, to
+// be sent from the lab. It makes no call.
 //   node apps/worker/src/scripts/brand-looks-compare.ts <lab data folder> [slug ...] [--offline]
 //   node apps/worker/src/scripts/brand-looks-compare.ts <lab data folder> [slug ...] --screen [--reads 3] [--cap 20]
+//   node apps/worker/src/scripts/brand-looks-compare.ts <lab data folder> [slug ...] --families
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -20,8 +24,11 @@ import {
   collectedLinkedinAds,
   collectedMetaAds,
   collectedPosts,
+  drawGrids,
+  familiesCall,
   fullReadCall,
   fullReadsOf,
+  headlineOf,
   ITEMS_A_READ,
   ITEMS_A_SCREEN,
   linkedinAdsCall,
@@ -35,7 +42,7 @@ import {
   screenCall,
   screensOf,
 } from '@dazbee/ai'
-import { type CallInput, type CallOutput, MAX_SCREENED, type PastAdSource } from '@dazbee/schema'
+import { type CallInput, type CallOutput, type FullRead, MAX_SCREENED, type PastAdSource } from '@dazbee/schema'
 
 /** One item of the lab's `collected.json`, as the comparison reads it. */
 interface LabItem {
@@ -84,12 +91,18 @@ const { values, positionals } = parseArgs({
   options: {
     offline: { type: 'boolean', default: false },
     screen: { type: 'boolean', default: false },
+    families: { type: 'boolean', default: false },
     reads: { type: 'string', default: '3' },
     cap: { type: 'string', default: '20' },
   },
 })
 const [folder, ...only] = positionals
 if (!folder) throw new Error('usage: brand-looks-compare.ts <lab data folder> [slug ...] [--offline | --screen]')
+
+if (values.families) {
+  await writeFamilies(folder, only)
+  process.exit(0)
+}
 
 if (values.screen) {
   await compareScreens(folder, only, Number(values.reads), Number(values.cap))
@@ -161,6 +174,51 @@ for (const row of rows) {
   console.log([row.brand, row.source, row.app, row.lab, row.onlyApp.length, row.onlyLab.length].join('\t'))
 }
 console.log(JSON.stringify({ credits, missing: rows.filter((row) => row.onlyLab.length > 0) }, null, 1))
+
+/**
+ * Writes the app's families call on each brand's items the lab read, in the lab's order, into its `app518` folder:
+ * the grids, and the call's instructions, words and grid files.
+ */
+async function writeFamilies(folder: string, only: string[]): Promise<void> {
+  const slugs =
+    only.length > 0
+      ? only
+      : (await readdir(folder, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name)
+  for (const slug of slugs) {
+    const dir = join(folder, slug)
+    const lab = await readJson<LabCollected>(join(dir, 'collected.json'))
+    const reads = await readJson<Record<string, FullRead>>(join(dir, 'final', 'reads.json'))
+    const screened = await readJson<Record<string, Screened>>(join(dir, 'final', 'screen.json'))
+    if (!lab || !reads || !screened) continue
+    const read = lab.items.filter((item) => screened[item.id]?.keep && reads[item.id])
+    const out = join(dir, 'app518')
+    await mkdir(out, { recursive: true })
+    const grids = await drawGrids(await Promise.all(read.map((item) => readFile(join(dir, item.files[0] ?? '')))))
+    const files = await Promise.all(
+      grids.map(async (grid, i) => {
+        const file = join(out, `grid_${i + 1}.jpg`)
+        await writeFile(file, grid)
+        return file
+      }),
+    )
+    const creatives = read.map((item) => ({
+      source: item.source,
+      daysRunning: item.days_running ?? null,
+      headline: headlineOf(reads[item.id] as FullRead),
+    }))
+    const preset = presetOf('design-families', 'terra')
+    const call = familiesCall(creatives, files, preset ? (promptOf('design-families', preset) ?? '') : '')
+    if (call.kind !== 'text') continue
+    const request = {
+      ids: read.map((item) => item.id),
+      instructions: call.instructions,
+      prompt: call.prompt,
+      grids: files,
+    }
+    await writeFile(join(out, 'request.json'), JSON.stringify(request, null, 1))
+    console.log(slug, read.length, 'items', files.length, 'grids')
+  }
+}
 
 /** A row comparing the ids the app found with those the lab found. */
 function rowOf(brand: string, source: string, app: string[], lab: string[]): Row {

@@ -87,7 +87,7 @@ export function notesOf(item: CollectedItem): string {
     notes.push(`paid Meta ${format}, running ${item.daysRunning ?? 'an unknown number of'} days`)
   }
   if (item.source === 'linkedin') notes.push('paid LinkedIn ad')
-  if (isCarousel(item)) notes.push(`carousel of ${item.pictures.length}`)
+  if (isCarousel(item)) notes.push(`carousel of ${Math.max(item.slides, item.pictures.length)}`)
   notes.push(...item.notes.split('\n').filter(Boolean))
   return notes.join('; ') || 'none'
 }

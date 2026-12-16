@@ -146,7 +146,7 @@ async function writeCards(slug: string): Promise<void> {
   }
 }
 
-/** The collected item the app would have collected for the lab's `item`, its slides at most four. */
+/** The collected item the app would have collected for the lab's `item`, its pictures at most four. */
 function itemOf(dir: string, item: LabItem): CollectedItem {
   const carousel = (item.carousel ?? 0) > 1 && item.files.length > 1
   const notes = [
@@ -163,6 +163,7 @@ function itemOf(dir: string, item: LabItem): CollectedItem {
     startedAt: null,
     words: item.caption ?? '',
     pictures: item.files.slice(0, 4).map((file) => join(dir, file)),
+    slides: item.carousel ?? 0,
     daysRunning: item.days_running ?? null,
     adType: item.format ?? (carousel ? 'CAROUSEL' : 'IMAGE'),
     caption: item.caption ?? '',

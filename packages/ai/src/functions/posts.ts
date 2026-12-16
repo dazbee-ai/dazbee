@@ -303,6 +303,7 @@ export function collectedPosts(output: CallOutput | undefined, removed: (ad: Scr
       {
         ...ad,
         pictures,
+        slides: slides.length,
         daysRunning: null,
         adType: slides.length > 0 ? 'CAROUSEL' : 'IMAGE',
         caption,

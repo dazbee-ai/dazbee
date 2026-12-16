@@ -491,6 +491,7 @@ function itemOf(dir: string, item: LabItem): CollectedItem {
     startedAt: null,
     words: item.caption ?? '',
     pictures: item.files.slice(0, 4).map((file) => join(dir, file)),
+    slides: item.carousel ?? 0,
     daysRunning: item.days_running ?? null,
     adType: item.format ?? (carousel ? 'CAROUSEL' : 'IMAGE'),
     caption: item.caption ?? '',

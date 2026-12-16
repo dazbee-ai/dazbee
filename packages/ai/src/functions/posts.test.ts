@@ -12,6 +12,7 @@ import {
   postsToPick,
   rankedPosts,
 } from './posts.ts'
+import { notesOf } from './screen.ts'
 import type { ScrapedAd } from './types.ts'
 
 /** A post of code `code` with a picture, as the posts answer gives it, with `fields` over its own. */
@@ -32,7 +33,7 @@ const adsOf = (...names: string[]): ScrapedAd[] =>
   names.map((name) => ({ source: 'instagram', sourceId: name, picture: '', link: '', startedAt: null, words: '' }))
 
 describe('collectedPosts', () => {
-  it('collects each photo and carousel once, newest first, with a carousel’s first four picture slides and no reel', () => {
+  it('collects each photo and carousel once, newest first, with a carousel’s first four picture slides and its count, and no reel', () => {
     const slide = (n: number, media_type = 1) => ({
       media_type,
       image_versions2: {
@@ -48,11 +49,15 @@ describe('collectedPosts', () => {
       postOf('removed'),
     ]
     const collected = collectedPosts(answerOf(items), (ad) => ad.sourceId === 'removed')
-    expect(collected.map((post) => [post.sourceId, post.adType, post.pictures, post.notes])).toEqual([
-      ['photo', 'IMAGE', ['https://cdn.example/photo.jpg'], ''],
-      ['carousel', 'CAROUSEL', [1, 3, 4, 5].map((n) => `https://cdn.example/s${n}.jpg`), ''],
-      ['partner', 'IMAGE', ['https://cdn.example/partner.jpg'], 'paid partnership\nco-authors: friend'],
+    expect(collected.map((post) => [post.sourceId, post.adType, post.pictures, post.slides, post.notes])).toEqual([
+      ['photo', 'IMAGE', ['https://cdn.example/photo.jpg'], 0, ''],
+      ['carousel', 'CAROUSEL', [1, 3, 4, 5].map((n) => `https://cdn.example/s${n}.jpg`), 6, ''],
+      ['partner', 'IMAGE', ['https://cdn.example/partner.jpg'], 0, 'paid partnership\nco-authors: friend'],
     ])
+    // The screen, the full read and the card are told how long the carousel is, not how many slides were kept.
+    const [, carousel] = collected
+    if (!carousel) throw new Error('no carousel')
+    expect(notesOf(carousel)).toBe('carousel of 6')
   })
 })
 

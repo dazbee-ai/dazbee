@@ -21,6 +21,7 @@ function adOf(
     startedAt: day === null ? null : new Date(Date.UTC(2026, 11, day)),
     words: '',
     pictures: [`https://cdn.example/${id}.jpg`],
+    slides: 0,
     daysRunning: null,
     adType: 'IMAGE',
     caption: '',
@@ -77,6 +78,7 @@ describe('metaAdsOf', () => {
         startedAt: new Date(1_750_921_200_000),
         words: 'text: "Wake up." title: "Cold brew" button: "Shop now"',
         pictures: ['https://cdn.example/card.jpg'],
+        slides: 0,
         daysRunning: 10,
         adType: 'DCO',
         caption: 'Wake up.',
@@ -93,6 +95,7 @@ describe('metaAdsOf', () => {
         startedAt: null,
         words: 'text: "" title: "" button: ""',
         pictures: ['https://cdn.example/2.jpg'],
+        slides: 0,
         daysRunning: null,
         adType: 'VIDEO',
         caption: '',
@@ -105,7 +108,7 @@ describe('metaAdsOf', () => {
     expect(metaAdsOf({ kind: 'text', text: '', json: { message: 'no page' } })).toEqual([])
   })
 
-  it('gives a carousel its first four slides, and marks a dynamic product ad', () => {
+  it('gives a carousel its first four slides and its count of slides, and marks a dynamic product ad', () => {
     const card = (n: number) => ({ original_image_url: `https://cdn.example/${n}.jpg` })
     const json = {
       results: [
@@ -115,6 +118,7 @@ describe('metaAdsOf', () => {
     }
     const [carousel, feed] = metaAdsOf({ kind: 'text', text: '', json })
     expect(carousel?.pictures).toEqual([1, 2, 3, 4].map((n) => `https://cdn.example/${n}.jpg`))
+    expect([carousel?.slides, feed?.slides]).toEqual([5, 0])
     expect([carousel?.productFeed, feed?.productFeed]).toEqual([false, true])
   })
 })

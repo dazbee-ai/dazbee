@@ -123,6 +123,7 @@ function linkedinItemsOf(
           startedAt: startedAt && !Number.isNaN(startedAt.getTime()) ? startedAt : null,
           words,
           pictures: [picture],
+          slides: 0,
           daysRunning: null,
           adType: 'IMAGE',
           caption: ad.description ?? '',

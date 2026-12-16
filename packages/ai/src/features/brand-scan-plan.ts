@@ -16,6 +16,7 @@ const PlannedItem = z.object({
   startedAt: z.coerce.date().nullable(),
   words: z.string(),
   pictures: z.array(z.string()),
+  slides: z.number().int().nonnegative().default(0),
   daysRunning: z.number().nullable(),
   adType: z.string().nullable(),
   caption: z.string(),
@@ -63,6 +64,7 @@ export const NO_PLAN: ScanPlan = { screens: {}, keptBefore: [] }
 
 /** The collected item `ad` was kept from, without what the scan added to it. */
 export function collectedItemOf(ad: KeptPastAd): CollectedItem {
-  const { source, sourceId, picture, link, startedAt, words, pictures, daysRunning, adType, caption, notes } = ad
-  return { source, sourceId, picture, link, startedAt, words, pictures, daysRunning, adType, caption, notes }
+  const { source, sourceId, picture, link, startedAt, words, pictures, slides, daysRunning, adType, caption, notes } =
+    ad
+  return { source, sourceId, picture, link, startedAt, words, pictures, slides, daysRunning, adType, caption, notes }
 }

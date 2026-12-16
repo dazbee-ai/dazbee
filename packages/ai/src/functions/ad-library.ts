@@ -197,6 +197,7 @@ export function metaAdsOf(output: CallOutput | undefined, now: Date = new Date()
         startedAt,
         words,
         pictures: pictures.slice(0, MAX_SLIDES),
+        slides: format === 'CAROUSEL' ? (snapshot.cards ?? []).length : 0,
         daysRunning: startedAt ? Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / DAY_MS)) : null,
         adType: format,
         caption: body,

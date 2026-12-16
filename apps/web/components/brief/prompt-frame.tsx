@@ -2,20 +2,13 @@
 
 // The Home brief (`mocks/02-home`): the heading naming the brand, and the prompt box drawn as a picked
 // frame, holding the words, what is attached, and the toolbar: attach, the feed product, the project
-// the takes land in, the round's size, the Brand kit, whether to plan or generate, and send.
+// the takes land in, the round's size, whether to plan or generate, and send.
 // Sending opens the project's board (or makes a draft board) and lands there: Generate starts the
 // round on it, and Plan asks the board chat for ideas to make four from, as the chat's ideas button does.
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useRef, useState } from 'react'
 
-import {
-  AiJobRefused,
-  AiJobStarted,
-  BoardChatSummary,
-  OpenedBoard,
-  type ProjectSummary,
-  type StoredBrandKit,
-} from '@dazbee/schema'
+import { AiJobRefused, AiJobStarted, BoardChatSummary, OpenedBoard, type ProjectSummary } from '@dazbee/schema'
 
 import { SpaceMark } from '@/components/library/canvas-rulers.tsx'
 import { buttonStyles } from '@/components/ui/button.tsx'
@@ -42,7 +35,6 @@ import { IMAGE_ACCEPT } from '@/lib/upload-asset.ts'
 
 import { HomeAttachments, useHomeUploads } from './home-attachments.tsx'
 import { HomeFormatStrip } from './home-format-strip.tsx'
-import { HomeKitPopover, useHomeKitState } from './home-kit-popover.tsx'
 import { HomeProductPicker } from './home-product-picker.tsx'
 import { HomeAttachMenu, type HomeReferenceDesign, HomeTargetMenu } from './home-prompt-pickers.tsx'
 
@@ -53,7 +45,6 @@ export function PromptFrame({
   brandId,
   brandName,
   projects,
-  kit,
   references,
   selectedProjectId,
   onSelectProject,
@@ -63,7 +54,6 @@ export function PromptFrame({
   brandId: string
   brandName: string
   projects: ProjectSummary[]
-  kit: StoredBrandKit | null
   references: HomeReferenceDesign[]
   selectedProjectId: string | null
   onSelectProject: (projectId: string | null) => void
@@ -72,7 +62,6 @@ export function PromptFrame({
   const t = useMessages()
   const s = t.home.studio
   const router = useRouter()
-  const kitState = useHomeKitState(workspaceId, brandId, kit)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const uploads = useHomeUploads(workspaceId, brandId)
   const { products } = useBrandProducts({ workspaceId, brandId })
@@ -110,7 +99,6 @@ export function PromptFrame({
         words: trimmed,
         pictures: uploads.pictureIds,
         size: roundSize.size,
-        kit: kitState.picks,
         reference: reference ? { designId: reference.id } : null,
         product,
       }
@@ -296,7 +284,6 @@ export function PromptFrame({
                 onRequestNewProject={onRequestNewProject}
               />
               <RoundSizePopover {...roundSize} />
-              <HomeKitPopover workspaceId={workspaceId} brandId={brandId} brandName={brandName} state={kitState} />
             </div>
 
             <div className="flex shrink-0 items-center gap-2">

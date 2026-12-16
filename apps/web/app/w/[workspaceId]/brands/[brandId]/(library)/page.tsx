@@ -15,7 +15,7 @@ import { brandPath } from '@/lib/brand-routes.ts'
 import { brandPage } from '@/lib/home.ts'
 import { format } from '@/lib/i18n/index.ts'
 import { getMessages } from '@/lib/i18n/server.ts'
-import { createDesign, designCover, getBrandKit, getRole, listBrands, listDesigns } from '@/lib/server/api.ts'
+import { createDesign, designCover, getRole, listBrands, listDesigns } from '@/lib/server/api.ts'
 import { getProjects, listRecents } from '@/lib/server/projects.ts'
 import { canChange } from '@/lib/settings-rights.ts'
 
@@ -64,9 +64,8 @@ export default async function BrandPage({
     )
   }
 
-  const [projects, kit, rawRecents, designs] = await Promise.all([
+  const [projects, rawRecents, designs] = await Promise.all([
     getProjects(workspaceId, brand.id, 'false'),
-    getBrandKit(workspaceId, brand.id),
     listRecents(workspaceId, brand.id),
     listDesigns(workspaceId, brand.id),
   ])
@@ -115,7 +114,6 @@ export default async function BrandPage({
         workspaceId={workspaceId}
         brand={brand}
         initialProjects={projects}
-        kit={kit}
         references={references}
         recents={recents}
         startBlank={startBlank}

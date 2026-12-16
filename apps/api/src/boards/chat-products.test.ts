@@ -291,7 +291,6 @@ describe('product picking and line disambiguation in board chat (#492)', () => {
       words: 'Summer launch for busy mornings',
       pictures: [],
       size: { width: 1080, height: 1350 },
-      kit: null,
       product: { feedId, rowId },
     })
     expect(roundRes.status).toBe(201)

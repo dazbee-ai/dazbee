@@ -151,8 +151,9 @@ export type BrandScanStage = z.infer<typeof BrandScanStage>
 
 /**
  * The place of each call of a brand scan in its job: the site, the profile, the Facebook page search, the LinkedIn
- * ads, the page's ads, the Instagram posts, then the ad reads of each place's past ads, from the first place given,
- * and last the shop read, which no stage waits on and so is in no stage.
+ * ads, the page's ads, the Instagram posts, the shop read, which no stage waits on, the style, then the screens of
+ * the items collected and the full reads of those kept. Places 6 to 29 held the post picks and ad reads scans made
+ * before the looks, and stay unused so no stored job's call is read as another.
  */
 export const BRAND_SCAN_CALL = {
   site: 0,
@@ -161,35 +162,26 @@ export const BRAND_SCAN_CALL = {
   linkedinAds: 3,
   pageAds: 4,
   posts: 5,
-  metaReads: 6,
-  linkedinReads: 8,
-  postReads: 10,
   shop: 13,
-  postPicks: 14,
-  morePostReads: 20,
   style: 30,
+  screens: 40,
+  fullReads: 50,
 } as const
 
-/** The places of the post pick calls, up to 48 posts a call: the first 288 posts a scan picks among. */
-export const POST_PICK_CALL_INDEXES: readonly number[] = Array.from(
-  { length: 6 },
-  (_, i) => BRAND_SCAN_CALL.postPicks + i,
-)
+/** The most items a scan screens: the paid ads first, then the newest posts. */
+export const MAX_SCREENED = 240
 
-/**
- * The places of the ad read calls of each place past ads come from, five pictures a call: up to two calls for the
- * Meta ads, two for the LinkedIn ads and twelve for the Instagram posts.
- */
-export const AD_READ_CALL_INDEXES: Readonly<Record<'meta' | 'linkedin' | 'instagram', readonly number[]>> = {
-  meta: [BRAND_SCAN_CALL.metaReads, BRAND_SCAN_CALL.metaReads + 1],
-  linkedin: [BRAND_SCAN_CALL.linkedinReads, BRAND_SCAN_CALL.linkedinReads + 1],
-  instagram: [
-    BRAND_SCAN_CALL.postReads,
-    BRAND_SCAN_CALL.postReads + 1,
-    BRAND_SCAN_CALL.postReads + 2,
-    ...Array.from({ length: 9 }, (_, i) => BRAND_SCAN_CALL.morePostReads + i),
-  ],
-}
+/** The most items a scan reads in full. */
+export const MAX_FULL_READS = 180
+
+/** The places of the screen calls, 24 items a call. */
+export const SCREEN_CALL_INDEXES: readonly number[] = Array.from({ length: 10 }, (_, i) => BRAND_SCAN_CALL.screens + i)
+
+/** The places of the full read calls, 3 items a call. */
+export const FULL_READ_CALL_INDEXES: readonly number[] = Array.from(
+  { length: 60 },
+  (_, i) => BRAND_SCAN_CALL.fullReads + i,
+)
 
 /** The calls each stage of a brand scan may make, by their place in the job. */
 export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly number[]>> = {
@@ -199,9 +191,9 @@ export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly nu
     BRAND_SCAN_CALL.linkedinAds,
     BRAND_SCAN_CALL.pageAds,
     BRAND_SCAN_CALL.posts,
-    ...POST_PICK_CALL_INDEXES,
+    ...SCREEN_CALL_INDEXES,
   ],
-  reads: [...AD_READ_CALL_INDEXES.meta, ...AD_READ_CALL_INDEXES.linkedin, ...AD_READ_CALL_INDEXES.instagram],
+  reads: [...FULL_READ_CALL_INDEXES],
   profile: [BRAND_SCAN_CALL.profile, BRAND_SCAN_CALL.style],
 }
 

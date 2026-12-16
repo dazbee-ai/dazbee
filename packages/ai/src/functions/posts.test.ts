@@ -51,7 +51,7 @@ describe('collectedPosts', () => {
     expect(collected.map((post) => [post.sourceId, post.adType, post.pictures, post.notes])).toEqual([
       ['photo', 'IMAGE', ['https://cdn.example/photo.jpg'], ''],
       ['carousel', 'CAROUSEL', [1, 3, 4, 5].map((n) => `https://cdn.example/s${n}.jpg`), ''],
-      ['partner', 'IMAGE', ['https://cdn.example/partner.jpg'], 'paid partnership\nposted with: friend'],
+      ['partner', 'IMAGE', ['https://cdn.example/partner.jpg'], 'paid partnership\nco-authors: friend'],
     ])
   })
 })

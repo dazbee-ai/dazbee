@@ -56,7 +56,6 @@ describe('the brand scan', () => {
     expect(BrandProfile.safeParse(profile).success).toBe(true)
     expect(profile?.productLines.scanned.map((line) => line.name)).toContain('Cold Brew')
     expect(profile?.voice.scanned).toBe(kit.voice)
-    expect(profile?.style?.answer.colour_sets[0]?.backdrop).toBe('#1774FF')
     expect(unmatchedFonts).toEqual([])
 
     const calls = await db
@@ -64,6 +63,10 @@ describe('the brand scan', () => {
       .from(aiCalls)
       .where(eq(aiCalls.jobId, job))
       .orderBy(asc(aiCalls.callIndex))
+    const screens = calls.filter((call) => call.fn === 'screen').length
+    const reads = calls.filter((call) => call.fn === 'full-read').length
+    expect(screens).toBeGreaterThan(0)
+    expect(reads).toBeGreaterThan(screens)
     expect(calls.map(({ fn, state, charge }) => [fn, state, charge])).toEqual(
       [
         'site-scrape',
@@ -71,14 +74,9 @@ describe('the brand scan', () => {
         'ad-library',
         'ad-library',
         'posts',
-        'ad-read',
-        'ad-read',
-        'ad-read',
-        'ad-read',
-        'ad-read',
         'shop',
-        'post-pick',
-        'brand-style',
+        ...Array<string>(screens).fill('screen'),
+        ...Array<string>(reads).fill('full-read'),
       ].map((fn) => [fn, 'done', 0n]),
     )
     // A Shopify shop's product list is read for nothing.

@@ -207,6 +207,18 @@ const PRESETS: Record<
     ceiling: 4000,
     prompt: '582b4ed2ee7ac2f3b6d2e9b1e3e1f21a00ee7a7bd2f7499b016fed4cddfde354',
   },
+  'screen/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 6000,
+    prompt: '0be294e5079a7697b7f3d3ec43be7e70ebef6430fa9e0af4941f2f1a8b767a17',
+  },
+  'full-read/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 12000,
+    prompt: '43d33ddd9856b5cf114b75d1001ef988bcbedb6e4de767c68db15791c8317ece',
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */

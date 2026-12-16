@@ -33,7 +33,7 @@ describe('collectedLinkedinAds', () => {
       picture: 'https://cdn.example/first.jpg',
       pictures: ['https://cdn.example/first.jpg'],
       caption: 'Ship projects faster.',
-      notes: 'headline: Onboard in days\nbutton: Learn more',
+      notes: 'ad title: Onboard in days\nbutton: Learn more',
     })
   })
 

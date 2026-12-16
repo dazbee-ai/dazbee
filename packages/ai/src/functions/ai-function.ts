@@ -9,6 +9,7 @@ import { brandProfile } from './brand-profile.ts'
 import { brandStyle } from './brand-style.ts'
 import { chatRouter } from './chat-router.ts'
 import { draft } from './draft.ts'
+import { fullRead } from './full-read.ts'
 import { ideas } from './ideas.ts'
 import { layerPlan } from './layer-plan.ts'
 import { layerSplit } from './layer-split.ts'
@@ -21,6 +22,7 @@ import { refineEdit } from './refine-edit.ts'
 import { refinePlan } from './refine-plan.ts'
 import { resize } from './resize.ts'
 import { roundPlan } from './round-plan.ts'
+import { screen } from './screen.ts'
 import { shop } from './shop.ts'
 import { siteScrape } from './site-scrape.ts'
 import type { AiFunctionDef, Preset } from './types.ts'
@@ -44,6 +46,8 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'ad-read': adRead,
   shop,
   'post-pick': postPick,
+  screen,
+  'full-read': fullRead,
   'brand-style': brandStyle,
   'chat-router': chatRouter,
   ideas,

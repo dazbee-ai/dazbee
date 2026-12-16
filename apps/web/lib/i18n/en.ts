@@ -2888,6 +2888,8 @@ export const en = {
       'ad-read': 'Ad read',
       shop: 'Shop',
       'post-pick': 'Post pick',
+      screen: 'Screen',
+      'full-read': 'Full read',
       'brand-style': 'Brand style',
     },
     units: {

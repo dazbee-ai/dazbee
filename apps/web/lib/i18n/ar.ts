@@ -2736,6 +2736,8 @@ export const ar: Messages = {
       'ad-read': 'قراءة الإعلان',
       shop: 'المتجر',
       'post-pick': 'اختيار المنشورات',
+      screen: 'الفرز',
+      'full-read': 'القراءة الكاملة',
       'brand-style': 'أسلوب العلامة',
     },
     units: {

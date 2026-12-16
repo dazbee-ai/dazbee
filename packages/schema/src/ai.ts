@@ -29,6 +29,8 @@ export const AI_FUNCTIONS = [
   'brand-style',
   'chat-router',
   'ideas',
+  'screen',
+  'full-read',
 ] as const
 
 export const AiFunction = z.enum(AI_FUNCTIONS)

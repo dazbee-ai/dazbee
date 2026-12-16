@@ -126,7 +126,7 @@ function linkedinItemsOf(
           daysRunning: null,
           adType: 'IMAGE',
           caption: ad.description ?? '',
-          notes: [ad.headline ? `headline: ${ad.headline}` : '', ad.cta ? `button: ${ad.cta}` : '']
+          notes: [ad.headline ? `ad title: ${ad.headline}` : '', ad.cta ? `button: ${ad.cta}` : '']
             .filter(Boolean)
             .join('\n'),
         },

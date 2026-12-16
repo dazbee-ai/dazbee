@@ -239,13 +239,14 @@ describe('the migrations', () => {
       )
       expect(kits.rows).toEqual([{ voice: 'Warm', profile, looks: null, set_aside: [] }])
       const ads = await client.query(
-        `select read, screen, full_read, lead_id, look_id, fit, days_running, ad_type, caption, notes
+        `select read, screen, screen_job, full_read, lead_id, look_id, fit, days_running, ad_type, caption, notes
          from past_ads where id = 'past-kept'`,
       )
       expect(ads.rows).toEqual([
         {
           read,
           screen: null,
+          screen_job: null,
           full_read: null,
           lead_id: null,
           look_id: null,

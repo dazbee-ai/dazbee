@@ -262,7 +262,7 @@ export function keptPosts(
 /**
  * The posts a scan collects for its looks: each photo and carousel once by its code, newest first as the answer gives
  * them, none the person removed and no reel; each with its picture and a carousel's next slides that are no video, at
- * most `MAX_SLIDES`, its caption, and in its notes, a paid partnership and the accounts it was posted with. None for
+ * most `MAX_SLIDES`, its caption, and in its notes, a paid partnership and its co-authors. None for
  * any other output.
  */
 export function collectedPosts(output: CallOutput | undefined, removed: (ad: ScrapedAd) => boolean): CollectedItem[] {
@@ -297,7 +297,7 @@ export function collectedPosts(output: CallOutput | undefined, removed: (ad: Scr
     const partners = (post.coauthor_producers ?? []).flatMap((account) => (account?.username ? [account.username] : []))
     const notes = [
       post.is_paid_partnership === true ? 'paid partnership' : '',
-      partners.length > 0 ? `posted with: ${partners.join(', ')}` : '',
+      partners.length > 0 ? `co-authors: ${partners.join(', ')}` : '',
     ]
     return [
       {

@@ -80,7 +80,7 @@ describe('metaAdsOf', () => {
         daysRunning: 10,
         adType: 'DCO',
         caption: 'Wake up.',
-        notes: 'title: Cold brew\nbutton: Shop now',
+        notes: 'ad title: Cold brew\nbutton: Shop now',
         collation: 'c1',
         video: false,
         productFeed: false,

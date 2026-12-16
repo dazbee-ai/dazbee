@@ -201,7 +201,7 @@ export function metaAdsOf(output: CallOutput | undefined, now: Date = new Date()
         adType: format,
         caption: body,
         notes: [
-          snapshot.title ? `title: ${snapshot.title}` : '',
+          snapshot.title ? `ad title: ${snapshot.title}` : '',
           snapshot.cta_text ? `button: ${snapshot.cta_text}` : '',
         ]
           .filter(Boolean)

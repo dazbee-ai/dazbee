@@ -1,5 +1,5 @@
 {
-  "id": "30e7164d-a3fa-4035-8aa0-3830d408aa6b",
+  "id": "0c5f6fe4-839b-4311-bedc-8cff672aa9da",
   "prevId": "a92f01c2-fd05-4e04-ac2d-45f118ee69b9",
   "version": "7",
   "dialect": "postgresql",
@@ -3503,6 +3503,12 @@
         "screen": {
           "name": "screen",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "screen_job": {
+          "name": "screen_job",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

@@ -1,7 +1,7 @@
 // The brand scan's tests' fixtures: the two recorded brands, Sleepy Owl and Rocketlane, their sites standing in for
 // their own, a seller answering every call from their recorded scan, and the scan run end to end by the feature
 // runner, against Postgres. Imported by tests only.
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll } from 'vitest'
@@ -23,10 +23,10 @@ export type Brand = 'sleepyowl' | 'rocketlane'
 export type Page = { branding: Record<string, unknown>; metadata: Record<string, unknown> } & Record<string, unknown>
 
 /**
- * Each AI function's output, by its name, or by its name and the call's place (`ad-library#4`), which wins, for a
- * seller to answer with in place of the recorded one.
+ * Each AI function's output, or how to answer a request with it, by its name, or by its name and the call's place
+ * (`ad-library#4`), which wins, for a seller to answer with in place of the recorded one.
  */
-export type Answers = Partial<Record<string, SellerOutput | 'fail'>>
+export type Answers = Partial<Record<string, SellerOutput | 'fail' | ((request: SellerRequest) => SellerOutput)>>
 
 /** The two recorded brands: their names, websites and where their logos are served. */
 export const BRANDS = {
@@ -65,6 +65,12 @@ const PRICES = (
 
 /** The keys a scraper's answer names a picture's link by. */
 const PICTURE_KEYS = new Set(['image', 'original_image_url', 'resized_image_url', 'display_uri', 'url'])
+
+/** The answers of the functions no recorded scan made, made up from each request. */
+const MADE_UP: Partial<Record<string, (request: SellerRequest) => SellerOutput>> = {
+  screen: screenAnswer(),
+  'full-read': fullReadAnswer,
+}
 
 let sites: TestSites
 
@@ -143,6 +149,7 @@ export function siteWith(brand: Brand, change: (page: Page) => Page): Answers {
 export function recordedCalls(brand: Brand, fn: string): RecordedCall[] {
   const dir = new URL(`${fn}/`, RECORDED)
   const calls: RecordedCall[] = []
+  if (!existsSync(dir)) return calls
   for (const preset of readdirSync(dir)) {
     for (const folder of readdirSync(new URL(`${preset}/`, dir))) {
       const call = JSON.parse(readFileSync(new URL(`${preset}/${folder}/call.json`, dir), 'utf8')) as RecordedCall
@@ -202,7 +209,8 @@ async function recordedSeller(
       const { function: fn, index } = request.call
       await onCall(request)
       const recorded = recordedCalls(brand, fn).find((call) => call.callIndex === index)
-      const answer = answers[`${fn}#${index}`] ?? answers[fn] ?? recorded?.output
+      const given = answers[`${fn}#${index}`] ?? answers[fn] ?? recorded?.output ?? MADE_UP[fn]
+      const answer = typeof given === 'function' ? given(request) : given
       if (answer === 'fail') throw new SellerError('refused', { status: 400 })
       if (!answer || answer.kind !== 'text')
         throw new SellerError(`no recording of ${fn} at ${index}`, { status: 404, code: 'not_recorded' })
@@ -213,6 +221,58 @@ async function recordedSeller(
   for (const model of ['firecrawl-scrape-v2', 'scrapecreators-api', 'gpt-6-luna', 'gpt-6.1-terra'])
     await addPrices(seller, model, PRICES)
   return adapter
+}
+
+/**
+ * A screen's answer to `request` that keeps each item `keep` says, given the item's label and number; by default it
+ * keeps every item.
+ */
+export function screenAnswer(keep: (label: string, n: number) => boolean = () => true) {
+  return (request: SellerRequest): SellerOutput => {
+    const labels = request.input.kind === 'text' ? (request.input.labels ?? []) : []
+    const items = labels.map((label, i) => ({
+      n: i + 1,
+      kind: 'own_design',
+      keep: keep(label, i + 1),
+      purpose: 'product benefit',
+      shows_product: true,
+      note: 'made up',
+    }))
+    return { kind: 'text', text: '', json: { items } }
+  }
+}
+
+/** A full read's answer to `request`: each item read with its headline the key of the first picture it was sent. */
+export function fullReadAnswer(request: SellerRequest): SellerOutput {
+  if (request.input.kind !== 'text') return { kind: 'text', text: '', json: { items: [] } }
+  const { labels = [], pictures } = request.input
+  const items = labels.flatMap((label, i) => {
+    const n = /^Item (\d+)\. /.exec(label)?.[1]
+    return n ? [readOf(Number(n), pictures[i] ?? '')] : []
+  })
+  return { kind: 'text', text: '', json: { items } }
+}
+
+/** A made-up full read of the item numbered `n`, its headline `headline`. */
+function readOf(n: number, headline: string) {
+  return {
+    n,
+    picture_kind: 'studio product photo',
+    purpose: 'product benefit',
+    backdrop: 'a flat blue backdrop',
+    colours: [{ hex: '#1774FF', role: 'backdrop' }],
+    colour_scheme: 'brand colours only',
+    texts: [
+      { role: 'headline', words: headline, lettering: 'bold sans', colour: 'white', size: 'large', place: 'top' },
+    ],
+    layout: 'the product in the middle, the headline above',
+    devices: [],
+    ad_parts: [],
+    product: 'one pack',
+    imagery: 'a studio shot',
+    mood: 'calm',
+    slides: { each: [], same_across: '' },
+  }
 }
 
 /** Every link to a picture in a scraper's answer, as the ad libraries and Instagram name them. */

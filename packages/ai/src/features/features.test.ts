@@ -1,10 +1,19 @@
 // Every AI feature in the features list, run whole with the flow seller against Postgres from Docker Compose: the
 // calls it makes, its hold, its charges and its estimate all follow from its one declaration.
+import { readFileSync } from 'node:fs'
+
 import { asc, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { aiCalls, aiJobs, newId } from '@dazbee/db'
-import { AI_FEATURES, AiEstimateQuery, type AiFeature, type AiFeatureInput, BRAND_SCAN_CALL } from '@dazbee/schema'
+import { aiCalls, aiJobs, brandKits, newId } from '@dazbee/db'
+import {
+  AI_FEATURES,
+  AiEstimateQuery,
+  type AiFeature,
+  type AiFeatureInput,
+  BRAND_SCAN_CALL,
+  type BrandLooks,
+} from '@dazbee/schema'
 
 import { layerSize } from '../ledger.ts'
 import { db, memoryFiles, newSeller, pngOf } from '../test-ai.ts'
@@ -24,6 +33,13 @@ import {
   saveFlow,
   storePastAd,
 } from './test-features.ts'
+
+/** The looks the brand kit lab built for a real brand, in the shape a kit stores them, for a rebuild to start from. */
+const LOOKS = (
+  JSON.parse(
+    readFileSync(new URL('../../../schema/src/fixtures/brand-looks-wholetruth.json', import.meta.url), 'utf8'),
+  ) as { kit: BrandLooks }
+).kit
 
 /** A job of one feature to run, with the pictures it reads when its calls read any by their bytes. */
 interface Sample {
@@ -121,6 +137,8 @@ const SAMPLES: Record<AiFeature, (who: FlowWorkspace) => Promise<Sample>> = {
   }),
   'kit-rebuild': async (who) => {
     const files = memoryFiles()
+    await db.insert(brandKits).values({ brandId: who.brand, workspaceId: who.workspace, looks: LOOKS })
+    await storePastAd(who, files)
     await storePastAd(who, files)
     return { files, flow: { kind: 'kit-rebuild', input: { brandId: who.brand } } }
   },
@@ -153,9 +171,14 @@ describe('FEATURES', () => {
       expect((await runFlow(job, flowDeps(seller, files))).state).toBe('done')
 
       // Every call it declares is made, at its place, as its AI function with the job's preset; a brand scan makes
-      // those its site calls for, and a site that links to no account calls for its core and its shop read alone.
+      // those its site calls for, and a site that links to no account calls for its core and its shop read alone; a
+      // rebuild of two past ads finds too few designs for a look, and calls for its families alone.
       const scanned = [BRAND_SCAN_CALL.site, BRAND_SCAN_CALL.core, BRAND_SCAN_CALL.shop] as number[]
-      const expected = feature === 'brand-scan' ? declared.filter((call) => scanned.includes(call.index)) : declared
+      const called = (call: { index: number }) =>
+        feature === 'brand-scan'
+          ? scanned.includes(call.index)
+          : feature !== 'kit-rebuild' || call.index === BRAND_SCAN_CALL.families
+      const expected = declared.filter(called)
       const made = await db.select().from(aiCalls).where(eq(aiCalls.jobId, job)).orderBy(asc(aiCalls.callIndex))
       expect(made.map((row) => [row.callIndex, row.feature, row.function, row.preset, row.state])).toEqual(
         expected

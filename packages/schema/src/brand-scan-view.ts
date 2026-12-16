@@ -3,6 +3,7 @@
 import { z } from 'zod'
 
 import { BrandAccounts } from './brand-accounts.ts'
+import { BrandLooks, Look } from './brand-looks.ts'
 import { BrandProfile, BrandScanRefused, BrandScanStatus } from './brand-profile.ts'
 import { PastAdSource } from './past-ads.ts'
 
@@ -32,7 +33,39 @@ export const BrandProfileView = z.object({
 })
 export type BrandProfileView = z.infer<typeof BrandProfileView>
 
-/** Removes a past ad from every later profile, or puts it back. */
+/**
+ * A design a scan kept, as the kit page shows it: its lead past ad's id and its picture's asset, where it ran, its link,
+ * its days running for a paid ad, how many other versions of it were made, the look it is in, and whether the person
+ * removed it.
+ */
+export const LookPastAdView = z.object({
+  id: z.string(),
+  assetId: z.string(),
+  source: PastAdSource,
+  link: z.string().nullable(),
+  daysRunning: z.number().int().nullable(),
+  repeats: z.number().int().nonnegative(),
+  lookId: z.string().nullable(),
+  removed: z.boolean(),
+})
+export type LookPastAdView = z.infer<typeof LookPastAdView>
+
+/**
+ * The brand's looks as the kit page reads them: the kit's brand core and looks, without where their sheets are stored,
+ * null before a scan wrote them; and every design its scans kept and read in full, the longest-running first, the
+ * removed ones too, so they can be put back.
+ */
+export const KitLooksView = z.object({
+  looks: BrandLooks.extend({ looks: z.array(Look.omit({ sheetKey: true })) }).nullable(),
+  designs: z.array(LookPastAdView),
+})
+export type KitLooksView = z.infer<typeof KitLooksView>
+
+/** Switches a look off, so no plan uses it, or back on. */
+export const SetLookOff = z.object({ off: z.boolean() })
+export type SetLookOff = z.infer<typeof SetLookOff>
+
+/** Removes a past ad, with the other versions of a design it leads, from every later profile, or puts it back. */
 export const SetPastAdRemoved = z.object({ removed: z.boolean() })
 export type SetPastAdRemoved = z.infer<typeof SetPastAdRemoved>
 

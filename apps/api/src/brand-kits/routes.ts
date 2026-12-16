@@ -1,5 +1,6 @@
 // The routes of a brand's kit: reading it and saving it whole; reading what the brand's scans learned and editing its
-// brand profile; and scanning the brand's website and reading how the scan goes.
+// brand profile; reading its looks, switching one off and rebuilding them; and scanning the brand's website and
+// reading how the scan goes.
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 
@@ -14,6 +15,7 @@ import {
   EditProfileField,
   ProfileFieldName,
   SaveBrandKit,
+  SetLookOff,
   SetPastAdRemoved,
   StartBrandScan,
 } from '@dazbee/schema'
@@ -27,6 +29,7 @@ import {
   setPastAdRemoved,
 } from './brand-profile.ts'
 import { scanStatus, startBrandScan, startKitRebuild, websiteLink } from './brand-scan.ts'
+import { kitLooksView, setLookOff } from './kit-looks.ts'
 
 /** What each refusal to start a scan answers. */
 const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 503]> = {
@@ -40,9 +43,9 @@ const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 50
 }
 
 /** What a refusal to start a kit rebuild answers when the brand has nothing to rebuild from. */
-const REBUILD_REFUSED: Record<'no-profile' | 'no-past-ads', [string, 404 | 409]> = {
-  'no-profile': ['This brand has no profile yet; scan its website first', 404],
-  'no-past-ads': ['Keep at least one past ad to rebuild the kit from', 409],
+const REBUILD_REFUSED: Record<'no-looks' | 'no-past-ads', [string, 404 | 409]> = {
+  'no-looks': ['This brand has no looks yet; scan its website first', 404],
+  'no-past-ads': ['Keep at least two past ads to rebuild the looks from', 409],
 }
 
 /** What each refusal of a profile edit answers. */
@@ -102,7 +105,22 @@ export function brandKitRoutes({
     return c.json(reset)
   })
 
-  // A past ad removed from every later profile, or put back.
+  // The brand's looks and every design its scans kept, as the kit page shows them.
+  app.get('/brands/:brandId/kit/looks', async (c) => {
+    return c.json(await kitLooksView(db, c.var.membership.workspaceId, c.var.brand.id))
+  })
+
+  // A look switched off, so no plan uses it, or back on; at once, without a rebuild.
+  app.put('/brands/:brandId/kit/looks/:lookId', requireWriter, async (c) => {
+    const input = await body(c.req.raw, SetLookOff)
+    if (input instanceof Response) return input
+    const { workspaceId } = c.var.membership
+    const done = await setLookOff(db, workspaceId, c.var.brand.id, c.req.param('lookId'), input.off)
+    return done ? c.body(null, 204) : c.json(error('No such look'), 404)
+  })
+
+  // A past ad, with the other versions of a design it leads, removed from every later plan, or put back; the looks
+  // are then out of date until a rebuild.
   app.patch('/brands/:brandId/kit/past-ads/:pastAdId', requireWriter, async (c) => {
     const input = await body(c.req.raw, SetPastAdRemoved)
     if (input instanceof Response) return input
@@ -153,14 +171,14 @@ export function brandKitRoutes({
     )
   })
 
-  // A kit rebuild: the brand style read again from the past ads left in; 201 with its job, or why it wasn't started.
+  // A rebuild of the brand's looks from the past ads left in; 201 with its job, or why it wasn't started.
   app.post('/brands/:brandId/kit/rebuild', requireWriter, async (c) => {
     const starter = { workspace: c.var.membership.workspaceId, brand: c.var.brand, member: c.var.session.userId }
     const started = await startKitRebuild({ db, ...scans }, starter)
     if (started.ok) return c.json({ job: started.job }, 201)
     const { refusal } = started
     const [message, status] =
-      refusal === 'no-profile' || refusal === 'no-past-ads' ? REBUILD_REFUSED[refusal] : SCAN_REFUSED[refusal]
+      refusal === 'no-looks' || refusal === 'no-past-ads' ? REBUILD_REFUSED[refusal] : SCAN_REFUSED[refusal]
     return c.json({ ...error(message), refusal, nextAt: started.nextAt }, status)
   })
 

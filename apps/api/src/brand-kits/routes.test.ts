@@ -1,10 +1,12 @@
 // The brand kit routes, against Postgres from Docker Compose (`docker compose up -d --wait postgres`).
+import { readFileSync } from 'node:fs'
+
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { aiSettingsOf } from '@dazbee/ai'
 import { aiCalls, aiJobs, aiLedger, brandKits, brands, newId, pastAds } from '@dazbee/db'
-import { type AdRead, BrandKit, BrandScanStatus, brandVariables, scannedProfile } from '@dazbee/schema'
+import { BrandKit, type BrandLooks, BrandScanStatus, brandVariables } from '@dazbee/schema'
 
 import { issueTokens, makeAccess } from '../agents/agent-accesses.ts'
 import { addTeam, aiApp, endJob, jobRow, makeCall, scanApp, scanSettings, type Team } from '../ai/test-ai-api.ts'
@@ -177,44 +179,15 @@ describe('brand kits (#53)', { timeout: 30_000 }, () => {
   })
 })
 
-/** A brand profile's answer, for a kit rebuild to start from. */
-const PROFILE_ANSWER = {
-  one_line: 'Small-batch coffee roasted by the harbour',
-  audience: 'Office workers',
-  pains: [],
-  positioning: 'Fresh and local',
-  product_lines: [{ name: 'Whole beans', kind: 'physical' as const }],
-  offers_seen: [],
-  voice: 'Warm and plain',
-  look: 'Cups on wood',
-  ad_kinds: [],
-  dos: [],
-  donts: [],
-  loudness: 'Quiet',
-  devices: [],
-  finish_words: [],
-}
-
-/** A past ad's read, for a kit rebuild to read. */
-const AD_READ: AdRead = {
-  adKind: 'product hero',
-  layout: 'headline on top',
-  headline: 'Fresh by the harbour',
-  hookType: 'claim',
-  hook: 'Fresh coffee',
-  cta: '',
-  offer: '',
-  look: 'studio photo',
-  subject: 'a cup',
-  productView: 'whole',
-  people: '',
-  colours: ['blue'],
-  textAmount: 'a headline',
-  typeStyle: 'bold sans',
-  mood: 'calm',
-  devices: [],
-  sellsSomething: true,
-}
+/** The looks the brand kit lab built for a real brand, in the shape a kit stores them, for a rebuild to start from. */
+const LOOKS = (
+  JSON.parse(
+    readFileSync(
+      new URL('../../../../packages/schema/src/fixtures/brand-looks-wholetruth.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { kit: BrandLooks }
+).kit
 
 describe('brand scans', () => {
   /** Asks the app with scans on as `as` under the team's workspace. */
@@ -366,44 +339,41 @@ describe('brand scans', () => {
     expect(kept?.website).toBeNull()
   })
 
-  it('starts a free kit rebuild three times a day a brand, and refuses a Reviewer', async () => {
+  it('starts a free rebuild of the looks once a day a brand, and refuses a Reviewer', async () => {
     const team = await addTeam({ allowance: 0n })
     const rebuild = `/brands/${team.brand}/kit/rebuild`
     expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
       status: 404,
-      json: { refusal: 'no-profile' },
+      json: { refusal: 'no-looks' },
     })
-    await db.insert(brandKits).values({
-      brandId: team.brand,
-      workspaceId: team.workspace,
-      profile: scannedProfile(PROFILE_ANSWER, null, new Date()),
-    })
+    await db.insert(brandKits).values({ brandId: team.brand, workspaceId: team.workspace, looks: LOOKS })
+    const readPastAd = (sourceId: string) =>
+      db.insert(pastAds).values({
+        id: newId(),
+        workspaceId: team.workspace,
+        brandId: team.brand,
+        assetId: team.picture,
+        pictureKey: `workspaces/${team.workspace}/originals/${sourceId}`,
+        source: 'instagram',
+        sourceId,
+        fullRead: { texts: [] } as never,
+      })
+    await readPastAd('post-1')
     expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
       status: 409,
       json: { refusal: 'no-past-ads' },
     })
-    await db.insert(pastAds).values({
-      id: newId(),
-      workspaceId: team.workspace,
-      brandId: team.brand,
-      assetId: team.picture,
-      pictureKey: `workspaces/${team.workspace}/originals/ad`,
-      source: 'instagram',
-      sourceId: 'post-1',
-      read: AD_READ,
-    })
-    for (let i = 0; i < 3; i++) {
-      const started = await scanAsk(team, team.editor, 'POST', rebuild)
-      expect(started.status).toBe(201)
-      const job = await jobRow((started.json as { job: string }).job)
-      expect(job).toMatchObject({ kind: 'kit-rebuild', input: { brandId: team.brand } })
-      expect(await db.select().from(aiLedger).where(eq(aiLedger.jobId, job.id))).toEqual([])
-    }
+    await readPastAd('post-2')
+    expect((await scanAsk(team, team.reviewer, 'POST', rebuild)).status).toBe(403)
+    const started = await scanAsk(team, team.editor, 'POST', rebuild)
+    expect(started.status).toBe(201)
+    const job = await jobRow((started.json as { job: string }).job)
+    expect(job).toMatchObject({ kind: 'kit-rebuild', input: { brandId: team.brand } })
+    expect(await db.select().from(aiLedger).where(eq(aiLedger.jobId, job.id))).toEqual([])
     expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
       status: 429,
       json: { refusal: 'brand-limit', nextAt: nextIndiaMidnight() },
     })
-    expect((await scanAsk(team, team.reviewer, 'POST', rebuild)).status).toBe(403)
   })
 
   it('scans a brand once a day and a workspace three brands a day, saying when the next may start', async () => {

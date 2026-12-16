@@ -80,7 +80,9 @@ export function screensOf<T extends CollectedItem>(
  * What an item's notes tell the screen and the full read, as the lab worded them: a paid ad's place, format and days
  * running, a carousel's slides, then the notes collected with it; `none` when there are none.
  */
-export function notesOf(item: CollectedItem): string {
+export function notesOf(
+  item: Pick<CollectedItem, 'source' | 'adType' | 'daysRunning' | 'pictures' | 'slides' | 'notes'>,
+): string {
   const notes: string[] = []
   if (item.source === 'meta') {
     const format = META_FORMATS[item.adType ?? ''] ?? 'ad'
@@ -93,6 +95,6 @@ export function notesOf(item: CollectedItem): string {
 }
 
 /** Whether an item is a carousel whose slides were collected. */
-export function isCarousel(item: CollectedItem): boolean {
+export function isCarousel(item: Pick<CollectedItem, 'adType' | 'pictures'>): boolean {
   return item.adType === 'CAROUSEL' && item.pictures.length > 1
 }

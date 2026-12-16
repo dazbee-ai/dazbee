@@ -40,8 +40,8 @@ export interface ScanStarter {
 export type ScanStart =
   { ok: true; status: BrandScanStatus } | { ok: false; refusal: BrandScanRefusal; nextAt: string | null }
 
-/** Why a kit rebuild wasn't started: as a scan, or the brand has no profile, or no past ad to read. */
-export type RebuildRefusal = BrandScanRefusal | 'no-profile' | 'no-past-ads'
+/** Why a kit rebuild wasn't started: as a scan, or the brand has no looks, or too few past ads read in full. */
+export type RebuildRefusal = BrandScanRefusal | 'no-looks' | 'no-past-ads'
 
 /** How many scans a day a brand may have, and a workspace. */
 export const SCANS_A_DAY = { brand: 1, workspace: 3 } as const
@@ -106,14 +106,15 @@ export async function startBrandScan(
 }
 
 /** How many kit rebuilds a day a brand may have, and a workspace. */
-export const REBUILDS_A_DAY = { brand: 3, workspace: 10 } as const
+export const REBUILDS_A_DAY = { brand: 1, workspace: 10 } as const
 
 /** A started kit rebuild's job, or why it wasn't started and when the next may start. */
 export type RebuildStart = { ok: true; job: string } | { ok: false; refusal: RebuildRefusal; nextAt: string | null }
 
 /**
- * Starts a kit rebuild: the brand style read again from the brand's past ads as they stand. Refused while scanning is
- * off, past the day's limits, and when saving its AI job is refused; a refused start writes nothing.
+ * Starts a kit rebuild: the brand's looks worked out again from its past ads as they stand. Refused while scanning is
+ * off, for a brand with no looks or fewer than two past ads read in full and not removed, past the day's limits, and
+ * when saving its AI job is refused; a refused start writes nothing.
  */
 export async function startKitRebuild(
   { db, boss, queue, on }: BrandScans,
@@ -124,11 +125,11 @@ export async function startKitRebuild(
     return await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`kit-rebuild:${starter.workspace}`}))`)
       const [kit] = await tx
-        .select({ profile: brandKits.profile })
+        .select({ looks: brandKits.looks })
         .from(brandKits)
         .where(and(eq(brandKits.brandId, starter.brand.id), eq(brandKits.workspaceId, starter.workspace)))
-      if (!kit?.profile) throw new Refused('no-profile')
-      const [readable] = await tx
+      if (!kit?.looks) throw new Refused('no-looks')
+      const readable = await tx
         .select({ id: pastAds.id })
         .from(pastAds)
         .where(
@@ -137,11 +138,11 @@ export async function startKitRebuild(
             eq(pastAds.workspaceId, starter.workspace),
             isNull(pastAds.removedAt),
             isNotNull(pastAds.pictureKey),
-            isNotNull(pastAds.read),
+            isNotNull(pastAds.fullRead),
           ),
         )
-        .limit(1)
-      if (!readable) throw new Refused('no-past-ads')
+        .limit(2)
+      if (readable.length < 2) throw new Refused('no-past-ads')
       const limit = await dayLimit(tx, starter.workspace, starter.brand.id, 'kit-rebuild', REBUILDS_A_DAY)
       if (limit) throw new Refused(limit.refusal, limit.nextAt)
       const job = await saveJob(tx, boss, {

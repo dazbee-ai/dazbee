@@ -2,7 +2,7 @@
 // site's fonts Dazbee doesn't have, the accounts found and the past ads kept; and the person's corrections: a profile
 // field's edit set or dropped, an account corrected, a past ad removed or put back. Writing any of these never changes
 // when the kit was last saved, so an open kit editor's save is never refused for it.
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 
 import { assets, brandKits, brands, type Db, feedRows, feeds, pastAds } from '@dazbee/db'
 import {
@@ -66,7 +66,10 @@ export async function brandProfileView(db: Db, workspace: string, brand: string)
   }
 }
 
-/** Removes the brand's past ad from every later profile, or puts it back; false when the brand has no such ad. */
+/**
+ * Removes the brand's past ad, with the other versions of the design it leads, from every later profile and plan, or
+ * puts them back, marking the kit's looks out of date; false when the brand has no such ad.
+ */
 export async function setPastAdRemoved(
   db: Db,
   workspace: string,
@@ -74,12 +77,27 @@ export async function setPastAdRemoved(
   id: string,
   removed: boolean,
 ): Promise<boolean> {
-  const done = await db
-    .update(pastAds)
-    .set({ removedAt: removed ? new Date() : null })
-    .where(and(eq(pastAds.id, id), eq(pastAds.brandId, brand), eq(pastAds.workspaceId, workspace)))
-    .returning({ id: pastAds.id })
-  return done.length > 0
+  return db.transaction(async (tx) => {
+    const done = await tx
+      .update(pastAds)
+      .set({ removedAt: removed ? new Date() : null })
+      .where(
+        and(
+          or(eq(pastAds.id, id), eq(pastAds.leadId, id)),
+          eq(pastAds.brandId, brand),
+          eq(pastAds.workspaceId, workspace),
+        ),
+      )
+      .returning({ id: pastAds.id })
+    // Another brand's past ad, or none, has no versions of this brand's to change.
+    if (!done.some((row) => row.id === id)) return false
+    // The looks were worked out with it: they are out of date until a rebuild.
+    await tx
+      .update(brandKits)
+      .set({ looks: sql`jsonb_set(${brandKits.looks}, '{stale}', 'true')` })
+      .where(and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, workspace), isNotNull(brandKits.looks)))
+    return true
+  })
 }
 
 /**

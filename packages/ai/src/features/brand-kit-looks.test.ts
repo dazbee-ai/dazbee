@@ -15,7 +15,7 @@ describe('carriedOff', () => {
   it('keeps a look off when the new look holds most of its past ads, though another version now leads', () => {
     const off = ['a', 'b', 'c'].map((id) => ({ id, lookId: 'old' }))
     const looks = [built('new', [['c', 'a'], ['b']]), built('other', [['z']])]
-    expect(carriedOff(off, looks)).toEqual(['new'])
+    expect(carriedOff(off, looks)).toEqual({ off: ['new'], backOn: [] })
   })
 
   it('counts only the past ads the build found again, and turns a look back on when it holds too few', () => {
@@ -24,8 +24,11 @@ describe('carriedOff', () => {
       { id: 'gone-1', lookId: 'old' },
       { id: 'gone-2', lookId: 'old' },
     ]
-    expect(carriedOff(off, [built('new', [['a']])])).toEqual(['new'])
+    expect(carriedOff(off, [built('new', [['a']])])).toEqual({ off: ['new'], backOn: [] })
     const split = ['a', 'b', 'c', 'd'].map((id) => ({ id, lookId: 'old' }))
-    expect(carriedOff(split, [built('one', [['a'], ['b']]), built('two', [['c'], ['d']])])).toEqual([])
+    expect(carriedOff(split, [built('one', [['a'], ['b']]), built('two', [['c'], ['d']])])).toEqual({
+      off: [],
+      backOn: ['old'],
+    })
   })
 })

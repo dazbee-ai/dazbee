@@ -26,7 +26,8 @@ export interface BuiltKit {
  * Writes `built` into the kit of the brand `brand`, made when missing: its looks' sheets drawn and stored, each look
  * without one when drawing fails, then, while the kit's row is held, the core and looks written, a look the person
  * switched off kept off when a new look holds most of its past ads found again, and each version of a design in a look
- * written on its past ad with the look and its fit, every other past ad of the brand in none. A build that found no look
+ * written on its past ad with the look and its fit, every other past ad of the brand in none; the names of the
+ * switched-off looks that come back on are kept for the kit page to say so. A build that found no look
  * keeps the looks the kit has. A kit with no core, before or now, is left unwritten. The sheets of the looks it
  * replaces, and any drawn and left unwritten, are deleted unless a kit still points to them.
  */
@@ -61,11 +62,14 @@ export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltK
             .from(pastAds)
             .where(and(ofBrand, inArray(pastAds.lookId, offIds)))
         : []
+    const carried = carriedOff(offAds, fresh ?? [])
+    const names = new Map(before?.looks.map((look) => [look.id, look.name]))
     const kit: BrandLooks = looks
       ? {
           core,
           looks,
-          off: carriedOff(offAds, fresh ?? []),
+          off: carried.off,
+          backOn: carried.backOn.flatMap((id) => names.get(id) ?? []),
           builtAt: new Date().toISOString(),
           stale: false,
           counts: built.counts,
@@ -74,6 +78,7 @@ export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltK
           core,
           looks: before?.looks ?? [],
           off: before?.off ?? [],
+          backOn: before?.backOn ?? [],
           builtAt: before?.builtAt ?? new Date().toISOString(),
           stale: before?.stale ?? false,
           counts: before?.counts ?? built.counts,
@@ -100,23 +105,29 @@ export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltK
 /**
  * The looks of `looks` the person keeps off after a build: each new look that holds more than half of the past ads,
  * every version counted, that a look they switched off held and the build found again, `offAds` giving each past ad
- * of a switched-off look with its look; any other comes back on.
+ * of a switched-off look with its look; and, by their old ids, the switched-off looks whose past ads the build found
+ * again with no new look holding most of them, which come back on.
  */
 export function carriedOff(
   offAds: readonly { id: string; lookId: string | null }[],
   looks: readonly Pick<BuiltLook, 'look' | 'stored'>[],
-): string[] {
+): { off: string[]; backOn: string[] } {
   const versionsOf = (look: Pick<BuiltLook, 'look'>) =>
     look.look.members.flatMap((design) => [design.lead, ...design.repeats].map((ad) => ad.pastAdId))
   const found = new Set(looks.flatMap(versionsOf))
-  const byLook = new Map<string | null, string[]>()
-  for (const ad of offAds) if (found.has(ad.id)) byLook.set(ad.lookId, [...(byLook.get(ad.lookId) ?? []), ad.id])
-  return looks
-    .filter((look) => {
-      const held = new Set(versionsOf(look))
-      return [...byLook.values()].some((old) => old.filter((id) => held.has(id)).length > old.length / 2)
-    })
-    .map(({ stored }) => stored.id)
+  const byLook = new Map<string, string[]>()
+  for (const ad of offAds)
+    if (ad.lookId && found.has(ad.id)) byLook.set(ad.lookId, [...(byLook.get(ad.lookId) ?? []), ad.id])
+  const holdsMost = (look: Pick<BuiltLook, 'look'>, old: readonly string[]) => {
+    const held = new Set(versionsOf(look))
+    return old.filter((id) => held.has(id)).length > old.length / 2
+  }
+  return {
+    off: looks
+      .filter((look) => [...byLook.values()].some((old) => holdsMost(look, old)))
+      .map(({ stored }) => stored.id),
+    backOn: [...byLook].filter(([, old]) => !looks.some((look) => holdsMost(look, old))).map(([id]) => id),
+  }
 }
 
 /** The keys of the sheets of `looks`. */

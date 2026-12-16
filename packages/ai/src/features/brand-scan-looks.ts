@@ -18,7 +18,7 @@ import {
   type PastAdSource,
 } from '@dazbee/schema'
 
-import { familiesOf } from '../functions/design-families.ts'
+import { familiesCall, familiesOf, type FamilyCreative } from '../functions/design-families.ts'
 import {
   CARD_CAROUSELS,
   CARD_PICTURES,
@@ -31,9 +31,10 @@ import {
 import { assignCall, DESIGNS_AN_ASSIGN, EXAMPLES_A_LOOK, placedOf } from '../functions/looks-assign.ts'
 import { groupCall, groupedOf } from '../functions/looks-group.ts'
 import { type Design, designsOf, type KeptLook, keptLooks, MIN_DESIGNS } from './brand-looks.ts'
-import type { PlacedDesign, PlannedDesign } from './brand-scan-plan.ts'
-import { temporaryPictures, writeLeads } from './past-ads.ts'
-import type { FeatureRun } from './types.ts'
+import type { PlacedDesign, PlannedDesign, ScanPlan } from './brand-scan-plan.ts'
+import { drawGrids } from './look-grids.ts'
+import { storedPictures, temporaryPictures, writeLeads } from './past-ads.ts'
+import type { FeatureCall, FeatureRun } from './types.ts'
 
 /**
  * A past ad a look is made of: its id, where it ran, its days running, its full read, its stored picture, its notes and,
@@ -76,7 +77,7 @@ export interface LooksState {
 }
 
 /** A past ad the families call looked at, as the scan's plan keeps it. */
-interface FamilyPastAd {
+export interface FamilyPastAd {
   pastAdId: string
   pictureKey: string
   source: PastAdSource
@@ -85,9 +86,85 @@ interface FamilyPastAd {
   slides: string[]
 }
 
+/**
+ * What a job that works out looks loads and adds to as it goes: what its first attempt planned, the past ads the
+ * families call looks at with their grids, and its looks.
+ */
+export interface LooksLoaded {
+  plan: ScanPlan | null
+  families: { ads: (FamilyCreative & { pastAdId: string })[]; grids: string[] } | null
+  looks: LooksState
+}
+
 /** A scan's looks before its designs are found. */
 export function noLooks(): LooksState {
   return { designs: [], grouped: [], sorted: false, looks: [], cards: [], kit: [], built: false }
+}
+
+/**
+ * The stages that work a brand's looks out: the families call, the group call, the assign calls and the card calls,
+ * each given the brand's name `nameOf` gives from its job's input and what it loaded.
+ */
+export function looksStages<Input, Loaded extends LooksLoaded>(
+  nameOf: (input: Input, loaded: Loaded) => string,
+): FeatureCall<Input, Loaded>[][] {
+  const held = (): CallInput => ({ kind: 'text', instructions: '', prompt: '', pictures: [] })
+  return [
+    [
+      {
+        index: BRAND_SCAN_CALL.families,
+        fn: 'design-families',
+        build({ loaded, prompt }) {
+          // A retried job whose first attempt went on without this call's answer keeps the designs it went on with.
+          const families = loaded.plan?.designs ? null : loaded.families
+          return families ? familiesCall(families.ads, families.grids, prompt) : null
+        },
+        held,
+      },
+    ],
+    [
+      {
+        index: BRAND_SCAN_CALL.looksGroup,
+        fn: 'looks-group',
+        build: ({ input, loaded, prompt }) => lookGroupCall(nameOf(input, loaded), loaded.looks, prompt),
+        held,
+      },
+    ],
+    LOOKS_ASSIGN_CALL_INDEXES.map((index, turn): FeatureCall<Input, Loaded> => ({
+      index,
+      fn: 'looks-assign',
+      build: ({ input, loaded, prompt }) => lookAssignCall(nameOf(input, loaded), loaded.looks, turn, prompt),
+      held,
+    })),
+    LOOK_CARD_CALL_INDEXES.map((index, k): FeatureCall<Input, Loaded> => ({
+      index,
+      fn: 'look-card',
+      build: ({ input, loaded, prompt }) => lookCardCall(nameOf(input, loaded), loaded.looks, k, prompt),
+      held,
+    })),
+  ]
+}
+
+/**
+ * The past ads of `planned` the families call looks at, with their pictures drawn on numbered grids stored as the
+ * job's temporary files; none for fewer than two.
+ */
+export async function familiesOfPlan(
+  on: FeatureRun,
+  planned: readonly (FamilyPastAd & { headline: string })[],
+): Promise<LooksLoaded['families']> {
+  if (planned.length < 2) return null
+  const pictures = await storedPictures(
+    on,
+    planned.map(({ pictureKey }) => pictureKey),
+  )
+  const grids = await Promise.all(
+    (await drawGrids(pictures)).map((grid) => on.files.saveTemporary(on.job, grid, 'image/jpeg')),
+  )
+  return {
+    ads: planned.map(({ pastAdId, source, daysRunning, headline }) => ({ pastAdId, source, daysRunning, headline })),
+    grids,
+  }
 }
 
 /**

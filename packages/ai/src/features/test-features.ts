@@ -421,8 +421,8 @@ export const AD_READ: AdRead = {
 }
 
 /**
- * Stores a past ad of `who`'s brand from `source`, its picture saved in `files` and read as AD_READ, removed when
- * `removed`; its id.
+ * Stores a past ad of `who`'s brand from `source`, its picture saved in `files`, read as AD_READ and read in full with
+ * one headline, removed when `removed`; its id.
  */
 export async function storePastAd(
   who: FlowWorkspace,
@@ -452,6 +452,7 @@ export async function storePastAd(
     source,
     sourceId: id,
     read: AD_READ,
+    fullRead: { texts: [{ role: 'headline', words: 'Fresh by the harbour' }] } as never,
     removedAt: removed ? new Date() : null,
   })
   return id

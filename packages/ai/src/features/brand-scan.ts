@@ -23,8 +23,6 @@ import {
   type CallInput,
   type CallOutput,
   FULL_READ_CALL_INDEXES,
-  LOOK_CARD_CALL_INDEXES,
-  LOOKS_ASSIGN_CALL_INDEXES,
   MAX_FULL_READS,
   MAX_SCREENED,
   type PastAdSource,
@@ -33,7 +31,7 @@ import {
 
 import { collectedMetaAds, metaAdsOf, pageAdsCall, pageResultsOf, pageSearchCall } from '../functions/ad-library.ts'
 import { coreCall, coreOf } from '../functions/brand-core.ts'
-import { familiesCall, type FamilyCreative, headlineOf, MAX_FAMILY_CREATIVES } from '../functions/design-families.ts'
+import { headlineOf, MAX_FAMILY_CREATIVES } from '../functions/design-families.ts'
 import { fullReadCall, fullReadsOf, ITEMS_A_READ, PICTURES_AN_ITEM } from '../functions/full-read.ts'
 import { collectedLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
 import { MORE_SLIDES } from '../functions/look-card.ts'
@@ -46,16 +44,8 @@ import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
 import { writeKitLooks } from './brand-kit-looks.ts'
 import { temporaryLogo } from './brand-logo.ts'
 import { fillKitFromScan, type LogoFile, siteLogoFile } from './brand-scan-kit.ts'
-import {
-  lookAssignCall,
-  lookCardCall,
-  lookGroupCall,
-  looksStaged,
-  type LooksState,
-  noLooks,
-} from './brand-scan-looks.ts'
+import { familiesOfPlan, type LooksLoaded, looksStaged, looksStages, noLooks } from './brand-scan-looks.ts'
 import { collectedItemOf, NO_PLAN, ScanPlan } from './brand-scan-plan.ts'
-import { drawGrids } from './look-grids.ts'
 import {
   dropSetAside,
   keepScreened,
@@ -66,7 +56,6 @@ import {
   removeTemporary,
   type StoredPastAd,
   storedPastAds,
-  storedPictures,
   temporaryPictures,
   writeFullReads,
 } from './past-ads.ts'
@@ -82,11 +71,10 @@ import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
  * past ads kept from each place; the past ads the families call looks at, with their grids; and the site's logo's file
  * and the stored PNG the core is shown of it.
  */
-interface ScanState {
+interface ScanState extends LooksLoaded {
   corrected: BrandAccounts['corrected']
   stored: ReadonlyMap<string, StoredPastAd>
   setAsideBefore: ReadonlySet<string>
-  plan: ScanPlan | null
   collected: CollectedItem[]
   screens: Map<number, { items: CollectedItem[]; pictures: string[] }>
   keptBefore: KeptPastAd[]
@@ -94,8 +82,6 @@ interface ScanState {
   setAside: Set<string>
   reads: Map<number, { ads: KeptPastAd[]; pictures: string[][] }>
   kept: Record<PastAdSource, KeptPastAd[]>
-  families: { ads: (FamilyCreative & { pastAdId: string })[]; grids: string[] } | null
-  looks: LooksState
   logo: LogoFile | null
   logoKey: string | null
 }
@@ -172,38 +158,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       },
       held: () => HELD_TEXT,
     })),
-    [
-      {
-        index: BRAND_SCAN_CALL.families,
-        fn: 'design-families',
-        build({ loaded, prompt }) {
-          // A retried scan whose first attempt went on without this call's answer keeps the designs it went on with.
-          const families = loaded.plan?.designs ? null : loaded.families
-          return families ? familiesCall(families.ads, families.grids, prompt) : null
-        },
-        held: () => HELD_TEXT,
-      },
-    ],
-    [
-      {
-        index: BRAND_SCAN_CALL.looksGroup,
-        fn: 'looks-group',
-        build: ({ input, loaded, prompt }) => lookGroupCall(input.name, loaded.looks, prompt),
-        held: () => HELD_TEXT,
-      },
-    ],
-    LOOKS_ASSIGN_CALL_INDEXES.map((index, turn): FeatureCall<BrandScanInput, ScanState> => ({
-      index,
-      fn: 'looks-assign',
-      build: ({ input, loaded, prompt }) => lookAssignCall(input.name, loaded.looks, turn, prompt),
-      held: () => HELD_TEXT,
-    })),
-    LOOK_CARD_CALL_INDEXES.map((index, k): FeatureCall<BrandScanInput, ScanState> => ({
-      index,
-      fn: 'look-card',
-      build: ({ input, loaded, prompt }) => lookCardCall(input.name, loaded.looks, k, prompt),
-      held: () => HELD_TEXT,
-    })),
+    ...looksStages<BrandScanInput, ScanState>((input) => input.name),
     [
       {
         index: BRAND_SCAN_CALL.core,
@@ -492,18 +447,7 @@ async function planFamilies(on: FeatureRun, loaded: ScanState): Promise<void> {
       }))
     await savePlan(on, loaded, { families: planned })
   }
-  if (planned.length < 2) return
-  const pictures = await storedPictures(
-    on,
-    planned.map(({ pictureKey }) => pictureKey),
-  )
-  const grids = await Promise.all(
-    (await drawGrids(pictures)).map((grid) => on.files.saveTemporary(on.job, grid, 'image/jpeg')),
-  )
-  loaded.families = {
-    ads: planned.map(({ pastAdId, source, daysRunning, headline }) => ({ pastAdId, source, daysRunning, headline })),
-    grids,
-  }
+  loaded.families = await familiesOfPlan(on, planned)
 }
 
 /** Adds `part` to the plan kept on the scan's job, and to what the scan goes on from. */

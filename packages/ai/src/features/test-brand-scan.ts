@@ -144,6 +144,25 @@ export async function scan(
   return { job, ended, requests }
 }
 
+/**
+ * Runs a kit rebuild of `who`'s brand, each call answered as a scan of `brand` was, each function in `answers` as it
+ * says; the job, how it ended, and the requests its seller was sent.
+ */
+export async function rebuild(
+  who: FlowWorkspace,
+  brand: Brand,
+  answers: Answers = {},
+  { files = memoryFiles() }: { files?: PictureFiles } = {},
+) {
+  const requests: SellerRequest[] = []
+  const seller = await recordedSeller(brand, answers, async (request) => {
+    requests.push(request)
+  })
+  const job = await saveFlow(who, { kind: 'kit-rebuild', input: { brandId: who.brand } })
+  const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside: sites.settings })
+  return { job, ended, requests }
+}
+
 /** A run of a feature as `who`'s workspace, outside any job's calls, for calling a feature's helpers directly. */
 export function runOf(who: FlowWorkspace): FeatureRun {
   return { db, job: newId(), files: memoryFiles(), workspace: who.workspace, outside: sites.settings }

@@ -37,13 +37,7 @@ import {
 import { collectedMetaAds, metaAdsOf, pageAdsCall, pageResultsOf, pageSearchCall } from '../functions/ad-library.ts'
 import { profileCall } from '../functions/brand-profile.ts'
 import { type StyleAd, styleCall } from '../functions/brand-style.ts'
-import {
-  familiesCall,
-  familiesOf,
-  type FamilyCreative,
-  headlineOf,
-  MAX_FAMILY_CREATIVES,
-} from '../functions/design-families.ts'
+import { familiesCall, type FamilyCreative, headlineOf, MAX_FAMILY_CREATIVES } from '../functions/design-families.ts'
 import { fullReadCall, fullReadsOf, ITEMS_A_READ, PICTURES_AN_ITEM } from '../functions/full-read.ts'
 import { collectedLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
 import { collectedPosts, postsCall } from '../functions/posts.ts'
@@ -52,10 +46,9 @@ import { shopCall, shopItemsOf } from '../functions/shop.ts'
 import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts'
 import type { CollectedItem } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
-import { designsOf } from './brand-looks.ts'
 import { fillKitFromScan } from './brand-scan-kit.ts'
 import { lookAssignCall, lookGroupCall, looksStaged, type LooksState, noLooks } from './brand-scan-looks.ts'
-import { collectedItemOf, ScanPlan } from './brand-scan-plan.ts'
+import { collectedItemOf, NO_PLAN, type PlannedDesign, ScanPlan } from './brand-scan-plan.ts'
 import { drawGrids } from './look-grids.ts'
 import {
   dropSetAside,
@@ -70,7 +63,6 @@ import {
   storedPictures,
   temporaryPictures,
   writeFullReads,
-  writeLeads,
 } from './past-ads.ts'
 import { writeProductsFeed } from './products-feed.ts'
 import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
@@ -173,7 +165,8 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
         index: BRAND_SCAN_CALL.families,
         fn: 'design-families',
         build({ loaded, prompt }) {
-          const families = loaded.families
+          // A retried scan whose first attempt went on without this call's answer keeps the designs it went on with.
+          const families = loaded.plan?.designs ? null : loaded.families
           return families ? familiesCall(families.ads, families.grids, prompt) : null
         },
         held: () => HELD_TEXT,
@@ -287,16 +280,15 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       await writeFullReads(on, fullReadsOf(output, read.ads))
       return
     }
-    if (index === BRAND_SCAN_CALL.families && loaded.families) {
-      const ads = loaded.families.ads
-      await writeLeads(on, input.brandId, designsOf(ads, familiesOf(output, ads.length)))
-    }
   },
   async staged(on, input, calls, { loaded, answers }) {
     if (calls.includes(BRAND_SCAN_CALL.pageAds)) await planScreens(on, input, loaded, answers)
     else if (calls.includes(SCREEN_CALL_INDEXES[0] ?? -1)) await planFullReads(on, loaded)
     else if (calls.includes(FULL_READ_CALL_INDEXES[0] ?? -1)) await planFamilies(on, loaded)
-    else await looksStaged(on, input.brandId, calls, loaded.plan?.families ?? [], loaded.looks, answers)
+    else {
+      const save = (designs: PlannedDesign[]) => savePlan(on, loaded, { ...(loaded.plan ?? NO_PLAN), designs })
+      await looksStaged(on, input.brandId, calls, loaded.plan ?? NO_PLAN, save, loaded.looks, answers)
+    }
   },
   async finished(on, input, answers, loaded) {
     await removeTemporary(on)
@@ -439,7 +431,7 @@ async function planFullReads(on: FeatureRun, loaded: ScanState): Promise<void> {
         pictureKey: ad.pictureKey ?? '',
       }))
     }
-    await savePlan(on, loaded, { ...(loaded.plan ?? { screens: {}, keptBefore: [] }), reads })
+    await savePlan(on, loaded, { ...(loaded.plan ?? NO_PLAN), reads })
   }
   const keptById = new Map(kept.map((ad) => [ad.pastAdId, ad]))
   for (const [index, planned] of Object.entries(reads)) {
@@ -478,7 +470,7 @@ async function planFamilies(on: FeatureRun, loaded: ScanState): Promise<void> {
         daysRunning: ad.daysRunning,
         headline: ad.fullRead ? headlineOf(ad.fullRead) : '',
       }))
-    await savePlan(on, loaded, { ...(loaded.plan ?? { screens: {}, keptBefore: [] }), families: planned })
+    await savePlan(on, loaded, { ...(loaded.plan ?? NO_PLAN), families: planned })
   }
   if (planned.length < 2) return
   const pictures = await storedPictures(

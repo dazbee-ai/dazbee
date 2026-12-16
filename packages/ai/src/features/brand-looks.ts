@@ -184,7 +184,10 @@ export function strengthOf(hex: string): string {
   return saturation > 0.55 && light >= 0.35 && light <= 0.7 ? 'saturated' : 'mid tone'
 }
 
-/** `value` to two decimal places. */
+/** `value` to two decimal places, a half to the even one, as the lab's Python rounds. */
 function round(value: number): number {
-  return Math.round(value * 100) / 100
+  const scaled = value * 100
+  const below = Math.floor(scaled)
+  const over = scaled - below
+  return (over > 0.5 || (over === 0.5 && below % 2 === 1) ? below + 1 : below) / 100
 }

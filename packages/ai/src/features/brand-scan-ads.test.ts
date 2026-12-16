@@ -3,7 +3,7 @@
 // made up from what it is sent: which page and accounts it reads, which ads and posts it collects, screens, keeps as
 // past ads and reads in full, what a second scan leaves alone, and what a failing stage or a person's correction
 // changes.
-import { and, asc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { aiJobs, assets, brandKits, newId, pastAds } from '@dazbee/db'
@@ -14,7 +14,18 @@ import { ITEMS_A_READ } from '../functions/full-read.ts'
 import { collectedPosts } from '../functions/posts.ts'
 import { db, memoryFiles } from '../test-ai.ts'
 import { writeLeads } from './past-ads.ts'
-import { besideKit, type Brand, familiesAnswer, recordedOutput, runOf, scan, screenAnswer } from './test-brand-scan.ts'
+import {
+  besideKit,
+  type Brand,
+  familiesAnswer,
+  pastAdsOf,
+  recordedOutput,
+  type Requests,
+  runOf,
+  scan,
+  screenAnswer,
+  sent,
+} from './test-brand-scan.ts'
 import { type FlowWorkspace, flowWorkspace } from './test-features.ts'
 
 /** The Sleepy Owl page the scan must find among the search's namesakes. */
@@ -30,9 +41,6 @@ type LibraryAd = {
   start_date: number
   snapshot: Record<string, unknown>
 }
-
-/** The requests a scan's seller was sent. */
-type Requests = Awaited<ReturnType<typeof scan>>['requests']
 
 describe('the brand scan’s ads', () => {
   it('reads the page the site links to, never a namesake, and keeps every ad and post it screens as kept', async () => {
@@ -398,38 +406,6 @@ describe('the brand scan’s ads', () => {
     expect((await pastAdsOf(who)).filter((ad) => ad.leadId !== null)).toEqual([])
   })
 
-  it('groups the designs into looks, sorts each into one, and writes its look on every version of it', async () => {
-    const who = await flowWorkspace()
-    const { ended, requests } = await scan(who, 'sleepyowl', {
-      'design-families': familiesAnswer([
-        [1, 2, 3],
-        [4, 5],
-      ]),
-    })
-    expect(ended.state).toBe('done')
-    const ads = await pastAdsOf(who)
-    const leads = ads.filter((ad) => ad.leadId === null)
-    const [group] = requests.filter((request) => request.call.function === 'looks-group')
-    if (group?.input.kind !== 'text') throw new Error('no group call')
-    // One picture a design, its lead's, small and in low detail.
-    expect(group.input.labels).toHaveLength(leads.length)
-    expect([...group.input.pictures].sort()).toEqual(leads.map((ad) => ad.pictureKey).sort())
-    expect(group.input.views?.every((view) => view.side === 384 && view.detail === 'low')).toBe(true)
-    const assigns = sent(requests, 'looks-assign')
-    expect(assigns).toHaveLength(Math.ceil(leads.length / 12))
-    expect(assigns.flatMap((assign) => assign.labels?.filter((label) => label.endsWith('to sort')) ?? [])).toHaveLength(
-      leads.length,
-    )
-
-    // Both made-up looks hold three or more designs, so every past ad is in one, a repeat in its lead's.
-    expect(new Set(ads.map((ad) => ad.lookId)).size).toBe(2)
-    for (const ad of ads) {
-      const lead = ads.find((each) => each.id === (ad.leadId ?? ad.id))
-      expect(ad).toMatchObject({ lookId: lead?.lookId, fit: 3 })
-      expect(ad.lookId).not.toBeNull()
-    }
-  })
-
   it('fetches again an ad kept before its picture was stored, deleting the picture it showed before', async () => {
     const who = await flowWorkspace()
     await scan(who, 'sleepyowl')
@@ -500,14 +476,6 @@ function scraped(requests: Requests) {
     .sort((a, b) => a.join(' ').localeCompare(b.join(' ')))
 }
 
-/** The text calls of `fn` a scan's seller was sent, in the order of their places. */
-function sent(requests: Requests, fn: 'screen' | 'full-read' | 'looks-assign') {
-  return requests
-    .filter((request) => request.call.function === fn)
-    .sort((a, b) => a.call.index - b.call.index)
-    .flatMap((request) => (request.input.kind === 'text' ? [request.input] : []))
-}
-
 /** Sleepy Owl's recorded posts as account `handle`'s, with `added` before them. */
 function withAccount(handle: string, added: Record<string, unknown>[] = []) {
   const posts = recordedOutput('sleepyowl', 'posts')
@@ -529,15 +497,6 @@ function profilePrompt(requests: Requests): string {
   const profile = requests.find((request) => request.call.function === 'brand-profile')
   if (profile?.input.kind !== 'text') throw new Error('no profile call')
   return profile.input.prompt
-}
-
-/** The brand's past ads, from `source` or every place, the longest-running first. */
-async function pastAdsOf(who: FlowWorkspace, source?: 'meta' | 'instagram' | 'linkedin') {
-  return db
-    .select()
-    .from(pastAds)
-    .where(and(eq(pastAds.brandId, who.brand), source ? eq(pastAds.source, source) : undefined))
-    .orderBy(asc(pastAds.startedAt), asc(pastAds.sourceId))
 }
 
 /** The brand's kit row: what it remembers the screen set aside. */

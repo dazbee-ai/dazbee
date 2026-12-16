@@ -22,12 +22,17 @@ const PlannedItem = z.object({
   notes: z.string(),
 })
 
+/** A design as a scan's plan keeps it: its versions by their numbers among the past ads the families call looked at. */
+export const PlannedDesign = z.object({ members: z.array(z.number().int().positive()), varies: z.array(z.string()) })
+export type PlannedDesign = z.infer<typeof PlannedDesign>
+
 /**
  * What a scan's first attempt planned its calls from, kept on its job: the items each screen call looks at by its call
  * index, and the items an earlier scan kept that were collected again; once planned, the past ads each full read call
  * reads, each with its item and its picture's stored original; and the past ads the families call looks at, each with
- * its picture's stored original, where it ran, its days running and its headline. A retried attempt gives each call
- * all of these again, in the same order.
+ * its picture's stored original, where it ran, its days running and its headline; and, once the families call has
+ * answered or failed, the designs they make, each by its versions' numbers among those past ads, its lead first. A
+ * retried attempt gives each call all of these again, in the same order.
  */
 export const ScanPlan = z.object({
   screens: z.record(z.string(), z.array(PlannedItem)),
@@ -46,8 +51,12 @@ export const ScanPlan = z.object({
       }),
     )
     .optional(),
+  designs: z.array(PlannedDesign).optional(),
 })
 export type ScanPlan = z.infer<typeof ScanPlan>
+
+/** A plan before anything is planned. */
+export const NO_PLAN: ScanPlan = { screens: {}, keptBefore: [] }
 
 /** The collected item `ad` was kept from, without what the scan added to it. */
 export function collectedItemOf(ad: KeptPastAd): CollectedItem {

@@ -132,6 +132,20 @@ describe('keptLooks', () => {
     expect(b?.backdropStrengths).toEqual({ 'pale tint': 3 })
   })
 
+  it('rounds a share that is exactly half way to its even hundredth, as the lab does', () => {
+    // Three designs of twenty-four make a share of exactly 0.125: the lab's Python rounds it to 0.12.
+    const posts = Array.from({ length: 24 }, (_, i) => design(`p${i}`, 'instagram', 0))
+    const looks = keptLooks(
+      [grouped('A'), grouped('B')],
+      posts,
+      new Map(posts.map((_, i) => [i, { look: i < 3 ? 'A' : 'B', fit: 3 }])),
+    )
+    expect(looks.map((look) => [look.share, look.postShare])).toEqual([
+      [0.12, 0.12],
+      [0.88, 0.88],
+    ])
+  })
+
   it('leaves out a design the assign call put in no look kept', () => {
     const looks = keptLooks([grouped('A')], designs, new Map([...placed].filter(([i]) => i !== 1)))
     expect(looks[0]?.members.map((member) => member.lead.name)).toEqual(['a1', 'a4', 'a3'])

@@ -3,10 +3,10 @@
 // runner, against Postgres. Imported by tests only.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll } from 'vitest'
 
-import { brandKits, fontFaces, newId } from '@dazbee/db'
+import { brandKits, fontFaces, newId, pastAds } from '@dazbee/db'
 import type { BrandScanInput, UsageUnit } from '@dazbee/schema'
 
 import type { PictureFiles } from '../call.ts'
@@ -344,4 +344,24 @@ function pictureLinks(json: unknown): string[] {
         : []
       : pictureLinks(value),
   )
+}
+
+/** The requests a scan's seller was sent. */
+export type Requests = Awaited<ReturnType<typeof scan>>['requests']
+
+/** The text calls of `fn` a scan's seller was sent, in the order of their places. */
+export function sent(requests: Requests, fn: 'screen' | 'full-read' | 'looks-assign') {
+  return requests
+    .filter((request) => request.call.function === fn)
+    .sort((a, b) => a.call.index - b.call.index)
+    .flatMap((request) => (request.input.kind === 'text' ? [request.input] : []))
+}
+
+/** The brand's past ads, from `source` or every place, the longest-running first. */
+export async function pastAdsOf(who: FlowWorkspace, source?: 'meta' | 'instagram' | 'linkedin') {
+  return db
+    .select()
+    .from(pastAds)
+    .where(and(eq(pastAds.brandId, who.brand), source ? eq(pastAds.source, source) : undefined))
+    .orderBy(asc(pastAds.startedAt), asc(pastAds.sourceId))
 }

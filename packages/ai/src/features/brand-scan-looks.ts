@@ -19,6 +19,8 @@ import { familiesOf } from '../functions/design-families.ts'
 import { assignCall, DESIGNS_AN_ASSIGN, EXAMPLES_A_LOOK, placedOf } from '../functions/looks-assign.ts'
 import { groupCall, groupedOf } from '../functions/looks-group.ts'
 import { type Design, designsOf, type KeptLook, keptLooks, MIN_DESIGNS } from './brand-looks.ts'
+import type { PlannedDesign } from './brand-scan-plan.ts'
+import { writeLeads } from './past-ads.ts'
 import type { FeatureRun } from './types.ts'
 
 /** A past ad a look is made of: its id, where it ran, its days running, its full read and its stored picture. */
@@ -35,12 +37,14 @@ export type ScannedLook = KeptLook<LookPastAd> & { id: string }
 
 /**
  * What a scan works its looks out from, as it goes: the designs its read past ads make, in the order the group call
- * numbers them; the looks the group call found; and the looks kept once each design was sorted into one.
+ * numbers them; the looks the group call found; the looks kept once each design was sorted into one; and whether they
+ * were worked out, which they aren't when the group call or every assign call failed.
  */
 export interface LooksState {
   designs: Design<LookPastAd>[]
   grouped: GroupedLook[]
   looks: ScannedLook[]
+  built: boolean
 }
 
 /** A past ad the families call looked at, as the scan's plan keeps it. */
@@ -53,48 +57,72 @@ interface FamilyPastAd {
 
 /** A scan's looks before its designs are found. */
 export function noLooks(): LooksState {
-  return { designs: [], grouped: [], looks: [] }
+  return { designs: [], grouped: [], looks: [], built: false }
 }
 
 /**
  * Works a scan's looks on once the stage of the calls at `calls` has ended: after the families call, the designs of
- * `planned`, the past ads it looked at; after the group call, the looks it found; after the assign calls, the looks
- * kept, written on the brand `brand`'s past ads.
+ * `plan.families`, the past ads it looked at, as `plan.designs` keeps them or else as the call answered, kept with
+ * `save` and written on the brand `brand`'s past ads; after the group call, the looks it found; after the assign calls,
+ * the looks kept, written on the past ads.
  */
 export async function looksStaged(
   on: FeatureRun,
   brand: string,
   calls: readonly number[],
-  planned: readonly FamilyPastAd[],
+  plan: { families?: readonly FamilyPastAd[] | undefined; designs?: PlannedDesign[] | undefined },
+  save: (designs: PlannedDesign[]) => Promise<void>,
   state: LooksState,
   answers: ReadonlyMap<number, CallOutput>,
 ): Promise<void> {
-  if (calls.includes(BRAND_SCAN_CALL.families))
-    await planDesigns(on, planned, answers.get(BRAND_SCAN_CALL.families), state)
-  else if (calls.includes(BRAND_SCAN_CALL.looksGroup)) planLooks(answers.get(BRAND_SCAN_CALL.looksGroup), state)
+  if (calls.includes(BRAND_SCAN_CALL.families)) {
+    const planned = plan.families ?? []
+    let designs = plan.designs
+    if (!designs) {
+      const numbered = planned.map((ad, i) => ({ ...ad, n: i + 1 }))
+      designs = designsOf(numbered, familiesOf(answers.get(BRAND_SCAN_CALL.families), planned.length)).map(
+        (design) => ({ members: [design.lead, ...design.repeats].map((ad) => ad.n), varies: design.varies }),
+      )
+      await save(designs)
+    }
+    await planDesigns(on, brand, planned, designs, state)
+  } else if (calls.includes(BRAND_SCAN_CALL.looksGroup)) planLooks(answers.get(BRAND_SCAN_CALL.looksGroup), state)
   else if (calls.includes(LOOKS_ASSIGN_CALL_INDEXES[0] ?? -1)) await keepLooks(on, brand, state, answers)
 }
 
 /**
- * Finds the designs of `planned`, the past ads the families call looked at, in their order, from the call's answer
- * `families`: each design led by its heaviest version, those in no family designs of their own. A design whose lead has
- * no full read stored is left out, and so is a repeat with none.
+ * Writes `designs`, the designs of `planned`, the past ads the families call looked at, on the brand `brand`'s past
+ * ads, and keeps them in `state` with their full reads; a design whose lead has no full read stored is left out, and so
+ * is a repeat with none.
  */
 async function planDesigns(
   on: FeatureRun,
+  brand: string,
   planned: readonly FamilyPastAd[],
-  families: CallOutput | undefined,
+  designs: readonly PlannedDesign[],
   state: LooksState,
 ): Promise<void> {
   const reads = await fullReadsOf(
     on,
     planned.map((ad) => ad.pastAdId),
   )
-  const ads = planned.map((ad) => ({ ...ad, fullRead: reads.get(ad.pastAdId) ?? null }))
-  const read = (ad: (typeof ads)[number]): LookPastAd[] => (ad.fullRead ? [{ ...ad, fullRead: ad.fullRead }] : [])
-  state.designs = designsOf(ads, familiesOf(families, ads.length)).flatMap(({ lead, repeats, varies }) => {
-    const [first] = read(lead)
-    return first ? [{ lead: first, repeats: repeats.flatMap(read), varies }] : []
+  const versions = (design: PlannedDesign) => design.members.flatMap((n) => planned[n - 1] ?? [])
+  await writeLeads(
+    on,
+    brand,
+    designs.flatMap((design) => {
+      const [lead, ...repeats] = versions(design)
+      return lead ? [{ lead, repeats }] : []
+    }),
+  )
+  const read = (ad: FamilyPastAd): LookPastAd[] => {
+    const fullRead = reads.get(ad.pastAdId)
+    return fullRead ? [{ ...ad, fullRead }] : []
+  }
+  state.designs = designs.flatMap((design) => {
+    const [lead, ...repeats] = versions(design)
+    const [first] = lead ? read(lead) : []
+    return first ? [{ lead: first, repeats: repeats.flatMap(read), varies: design.varies }] : []
   })
 }
 
@@ -114,9 +142,15 @@ export function lookGroupCall(brand: string, state: LooksState, instructions: st
   )
 }
 
-/** Keeps the looks the group call's answer `output` found, at most `MAX_LOOKS`, most designs first. */
+/**
+ * Keeps the looks the group call's answer `output` found, most designs first, at most `MAX_LOOKS`; a look named as an
+ * earlier one is, whatever its case, is left out.
+ */
 function planLooks(output: CallOutput | undefined, state: LooksState): void {
-  state.grouped = groupedOf(output, state.designs.length).slice(0, MAX_LOOKS)
+  const named = new Set<string>()
+  state.grouped = groupedOf(output, state.designs.length)
+    .filter((look) => !named.has(look.name.toLowerCase()) && named.add(look.name.toLowerCase()))
+    .slice(0, MAX_LOOKS)
 }
 
 /**
@@ -143,7 +177,8 @@ export function lookAssignCall(brand: string, state: LooksState, turn: number, i
 /**
  * Keeps the looks the assign calls' answers in `answers` fill with at least `MIN_DESIGNS` designs, each with a new id,
  * and writes them on the brand's past ads: every version of a design in a kept look names that look and its fit, and
- * every other past ad of the brand is in none.
+ * every other past ad of the brand is in none. When there were designs enough for a look but the group call or every
+ * assign call failed, nothing is worked out or written, and the past ads keep the looks an earlier scan gave them.
  */
 async function keepLooks(
   on: FeatureRun,
@@ -151,6 +186,9 @@ async function keepLooks(
   state: LooksState,
   answers: ReadonlyMap<number, CallOutput>,
 ): Promise<void> {
+  const answered = LOOKS_ASSIGN_CALL_INDEXES.some((index) => answers.has(index))
+  if (state.designs.length >= MIN_DESIGNS && (state.grouped.length === 0 || !answered)) return
+  state.built = true
   const names = state.grouped.map((look) => look.name)
   const placed = new Map<number, { look: string; fit: number }>()
   LOOKS_ASSIGN_CALL_INDEXES.forEach((index, turn) => {

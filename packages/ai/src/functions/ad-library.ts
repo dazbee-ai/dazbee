@@ -1,11 +1,13 @@
 // The ad library: a brand's Facebook page found by ScrapeCreators' search of Meta's ad library, then the page's
-// active image and carousel ads. Of those, each ad once (by the library's collation id), longest-running first, at
-// most 10, no video. It is free to the workspace: the call log keeps what it really cost.
+// active image and carousel ads, up to 10 pages of them. For the looks, a scan collects every one of those: each ad
+// once (by the library's collation id), no video and no dynamic product ad, which Meta builds from a product feed,
+// longest-running first, each with its first slides, its days running and its format. The brand profile keeps the 10
+// longest-running. It is free to the workspace: the call log keeps what it really cost.
 import { z } from 'zod'
 
 import type { CallInput, CallOutput } from '@dazbee/schema'
 
-import type { AiFunctionDef, ScrapedAd } from './types.ts'
+import { type AiFunctionDef, type CollectedItem, MAX_SLIDES, type ScrapedAd } from './types.ts'
 
 /** A Facebook page as the ad library's page search gives it. */
 export interface PageResult {
@@ -18,15 +20,37 @@ export interface PageResult {
   likes: number
 }
 
-/** An ad of the page as a scan reads it, with the library's collation id that its copies share. */
-export type MetaAd = ScrapedAd & { collation: string | null; video: boolean }
+/**
+ * An ad of the page as a scan reads it, with the library's collation id that its copies share, whether it is a video
+ * and whether it is a dynamic product ad.
+ */
+export type MetaAd = CollectedItem & { collation: string | null; video: boolean; productFeed: boolean }
 
 /** The most ads of a page a scan keeps. */
 export const MAX_META_ADS = 10
 
+/** How many pages of a page's ads a scan reads: the lab's, about 30 ads a page. */
+const AD_PAGES = 10
+
 export const adLibrary: AiFunctionDef = {
   kind: 'scrape',
   presets: {
+    // One credit a request, the ads read in up to 10 pages: US$0.0022 a credit with 18% GST at ₹96.31.
+    'scrapecreators-pages': {
+      model: 'scrapecreators-api',
+      settings: {
+        endpoints: {
+          search: { path: '/v1/facebook/adLibrary/search/companies', param: 'query' },
+          ads: {
+            path: '/v1/facebook/adLibrary/company/ads',
+            param: 'pageId',
+            query: { status: 'ACTIVE', media_type: 'IMAGE_AND_MEME', country: 'ALL' },
+            pages: { most: AD_PAGES, items: 'results', cursor: 'cursor' },
+          },
+        },
+      },
+      guess: { cost: 854_616n, seconds: 60 },
+    },
     // One credit a request: US$0.0022 with 18% GST at ₹96.31.
     scrapecreators: {
       model: 'scrapecreators-api',
@@ -112,7 +136,7 @@ export function pageSearchCall(name: string): CallInput {
   return { kind: 'scrape', target: name, endpoint: 'search' }
 }
 
-/** The ad library's read of the page `pageId`'s active image and carousel ads. */
+/** The ad library's read of the page `pageId`'s active image and carousel ads, in pages. */
 export function pageAdsCall(pageId: string): CallInput {
   return { kind: 'scrape', target: pageId, endpoint: 'ads' }
 }
@@ -137,8 +161,14 @@ export function pageResultsOf(output: CallOutput | undefined): PageResult[] {
   )
 }
 
-/** The ads the page's ads answer holds, in its order; none for an output that is no such answer. */
-export function metaAdsOf(output: CallOutput | undefined): MetaAd[] {
+/** A day, in milliseconds. */
+const DAY_MS = 86_400_000
+
+/**
+ * The ads the page's ads answer holds, in its order, each with how many whole days it had run at `now`; none for an
+ * output that is no such answer.
+ */
+export function metaAdsOf(output: CallOutput | undefined, now: Date = new Date()): MetaAd[] {
   if (output?.kind !== 'text') return []
   const answer = AdsAnswer.safeParse(output.json)
   if (!answer.success) return []
@@ -150,9 +180,11 @@ export function metaAdsOf(output: CallOutput | undefined): MetaAd[] {
       .filter((link): link is string => Boolean(link))
     const [picture] = pictures
     if (!picture) return []
-    const body = typeof snapshot.body === 'string' ? snapshot.body : (snapshot.body?.text ?? '')
+    const body = (typeof snapshot.body === 'string' ? snapshot.body : snapshot.body?.text) ?? ''
+    const startedAt = typeof ad.start_date === 'number' ? new Date(ad.start_date * 1000) : null
+    const format = snapshot.display_format?.toUpperCase() ?? null
     const words = [
-      `text: ${JSON.stringify((body ?? '').slice(0, WORDS))}`,
+      `text: ${JSON.stringify(body.slice(0, WORDS))}`,
       `title: ${JSON.stringify(snapshot.title ?? '')}`,
       `button: ${JSON.stringify(snapshot.cta_text ?? '')}`,
     ].join(' ')
@@ -162,10 +194,21 @@ export function metaAdsOf(output: CallOutput | undefined): MetaAd[] {
         sourceId: ad.ad_archive_id,
         picture,
         link: ad.url ?? `https://www.facebook.com/ads/library/?id=${ad.ad_archive_id}`,
-        startedAt: typeof ad.start_date === 'number' ? new Date(ad.start_date * 1000) : null,
+        startedAt,
         words,
+        pictures: pictures.slice(0, MAX_SLIDES),
+        daysRunning: startedAt ? Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / DAY_MS)) : null,
+        adType: format,
+        caption: body,
+        notes: [
+          snapshot.title ? `title: ${snapshot.title}` : '',
+          snapshot.cta_text ? `button: ${snapshot.cta_text}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
         collation: ad.collation_id ? String(ad.collation_id) : null,
-        video: (snapshot.videos?.length ?? 0) > 0 || snapshot.display_format?.toUpperCase() === 'VIDEO',
+        video: (snapshot.videos?.length ?? 0) > 0 || format === 'VIDEO',
+        productFeed: format === 'DPA',
       },
     ]
   })
@@ -176,18 +219,39 @@ export function metaAdsOf(output: CallOutput | undefined): MetaAd[] {
  * copy the person removed, longest-running first, at most `MAX_META_ADS`.
  */
 export function keptMetaAds(ads: readonly MetaAd[], removed: (ad: ScrapedAd) => boolean): MetaAd[] {
+  return longestRunningFirst(onceEach(ads, removed)).slice(0, MAX_META_ADS)
+}
+
+/** The ads that are no video, each once by its collation id (or its own id without one), none whose copy was removed. */
+function onceEach(ads: readonly MetaAd[], removed: (ad: ScrapedAd) => boolean): MetaAd[] {
   const keyOf = (ad: MetaAd) => ad.collation ?? `ad ${ad.sourceId}`
   const seen = new Set(ads.filter(removed).map(keyOf))
-  const once = ads.filter((ad) => {
+  return ads.filter((ad) => {
     const key = keyOf(ad)
     if (ad.video || seen.has(key)) return false
     seen.add(key)
     return true
   })
+}
+
+/** The ads, the longest-running first, those with no start last, otherwise in their order. */
+function longestRunningFirst(ads: readonly MetaAd[]): MetaAd[] {
   const started = (ad: MetaAd) => ad.startedAt?.getTime() ?? Number.POSITIVE_INFINITY
-  return once
+  return ads
     .map((ad, place) => ({ ad, place }))
     .sort((a, b) => started(a.ad) - started(b.ad) || a.place - b.place)
-    .slice(0, MAX_META_ADS)
     .map(({ ad }) => ad)
+}
+
+/**
+ * The ads a scan collects of a page's for its looks: no video and no dynamic product ad, each ad once by its collation
+ * id (or its own id without one), none whose copy the person removed, longest-running first.
+ */
+export function collectedMetaAds(ads: readonly MetaAd[], removed: (ad: ScrapedAd) => boolean): MetaAd[] {
+  return longestRunningFirst(
+    onceEach(
+      ads.filter((ad) => !ad.productFeed),
+      removed,
+    ),
+  )
 }

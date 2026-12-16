@@ -3,13 +3,14 @@
 // photos and carousels the post pick says sell with the product in the picture, as it tells from each one's picture
 // and caption, the most liked and commented on first; when they are too few, the next best fill in: those that show
 // the product, then those that sell, then the rest, the reels last. Paid partnerships and giveaways are left out,
-// being other people's or a contest's, not the brand's own creative. It is free to the workspace: the call log keeps
-// what it really cost.
+// being other people's or a contest's, not the brand's own creative. For the looks, a scan collects every photo and
+// carousel instead, with a carousel's first slides and no reel, a paid partnership noted rather than left out, for
+// the screen to judge. It is free to the workspace: the call log keeps what it really cost.
 import { z } from 'zod'
 
 import { type CallInput, type CallOutput, POST_KINDS_LEFT_OUT, type PostPickAnswer } from '@dazbee/schema'
 
-import type { AiFunctionDef, ScrapedAd } from './types.ts'
+import { type AiFunctionDef, type CollectedItem, MAX_SLIDES, type ScrapedAd } from './types.ts'
 
 /** The most of the brand's posts a scan keeps. */
 export const MAX_POSTS = 60
@@ -84,7 +85,16 @@ const PostsAnswer = z.object({
           image_versions2: Versions,
           display_uri: Text,
           carousel_media: z
-            .array(z.object({ image_versions2: Versions }).nullable().catch(null))
+            .array(
+              z
+                .object({ image_versions2: Versions, media_type: z.number().nullish().catch(null) })
+                .nullable()
+                .catch(null),
+            )
+            .nullish()
+            .catch(null),
+          coauthor_producers: z
+            .array(z.object({ username: Text }).nullable().catch(null))
             .nullish()
             .catch(null),
         })
@@ -247,4 +257,57 @@ export function keptPosts(
   add(before, MAX_POSTS)
   add(others, MIN_POSTS)
   return kept
+}
+
+/**
+ * The posts a scan collects for its looks: each photo and carousel once by its code, newest first as the answer gives
+ * them, none the person removed and no reel; each with its picture and a carousel's next slides that are no video, at
+ * most `MAX_SLIDES`, its caption, and in its notes, a paid partnership and the accounts it was posted with. None for
+ * any other output.
+ */
+export function collectedPosts(output: CallOutput | undefined, removed: (ad: ScrapedAd) => boolean): CollectedItem[] {
+  if (output?.kind !== 'text') return []
+  const answer = PostsAnswer.safeParse(output.json)
+  if (!answer.success) return []
+  const largest = (versions: z.infer<typeof Versions>) => versions?.candidates?.find(Boolean)?.url ?? null
+  const seen = new Set<string>()
+  return (answer.data.items ?? []).flatMap((post): CollectedItem[] => {
+    if (!post || post.media_type === VIDEO || seen.has(post.code)) return []
+    seen.add(post.code)
+    const slides = post.carousel_media?.filter((slide) => slide !== null) ?? []
+    const pictures = (
+      slides.length > 0
+        ? slides.filter((slide) => slide.media_type !== VIDEO).map((slide) => largest(slide.image_versions2))
+        : [largest(post.image_versions2) ?? post.display_uri ?? null]
+    )
+      .filter((link): link is string => Boolean(link))
+      .slice(0, MAX_SLIDES)
+    const [picture] = pictures
+    if (!picture) return []
+    const caption = post.caption?.text ?? ''
+    const ad: ScrapedAd = {
+      source: 'instagram',
+      sourceId: post.code,
+      picture,
+      link: post.url ?? `https://www.instagram.com/p/${post.code}/`,
+      startedAt: typeof post.taken_at === 'number' ? new Date(post.taken_at * 1000) : null,
+      words: `caption: ${JSON.stringify(caption.slice(0, WORDS))}`,
+    }
+    if (removed(ad)) return []
+    const partners = (post.coauthor_producers ?? []).flatMap((account) => (account?.username ? [account.username] : []))
+    const notes = [
+      post.is_paid_partnership === true ? 'paid partnership' : '',
+      partners.length > 0 ? `posted with: ${partners.join(', ')}` : '',
+    ]
+    return [
+      {
+        ...ad,
+        pictures,
+        daysRunning: null,
+        adType: slides.length > 0 ? 'CAROUSEL' : 'IMAGE',
+        caption,
+        notes: notes.filter(Boolean).join('\n'),
+      },
+    ]
+  })
 }

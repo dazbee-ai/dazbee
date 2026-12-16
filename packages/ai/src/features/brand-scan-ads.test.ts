@@ -67,6 +67,9 @@ describe('the brand scan’s ads', () => {
     expect(meta.every((ad) => ad.read !== null && ad.link?.startsWith('https://www.facebook.com/ads/library'))).toBe(
       true,
     )
+    // Each ad keeps how long it had run, what it was where it ran, and its words.
+    expect(meta.every((ad) => ad.daysRunning !== null && ad.daysRunning >= 0 && ad.adType !== null)).toBe(true)
+    expect(meta.some((ad) => (ad.caption ?? '') !== '' || (ad.notes ?? '') !== '')).toBe(true)
 
     const posts = await pastAdsOf(who, 'instagram')
     expect(posts).toHaveLength(12)

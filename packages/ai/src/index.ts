@@ -34,6 +34,10 @@ export {
   promptOf,
 } from './functions/ai-function.ts'
 export { RESIZE_PROMPT } from './functions/resize.ts'
+export { collectedMetaAds, metaAdsOf, pageAdsCall } from './functions/ad-library.ts'
+export { collectedLinkedinAds, linkedinAdsCall } from './functions/linkedin-ads.ts'
+export { collectedPosts, postsCall } from './functions/posts.ts'
+export { scrapecreatorsSeller } from './sellers/scrapecreators.ts'
 export {
   chatRouterCall,
   type ChatRouterInput,

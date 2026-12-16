@@ -86,6 +86,14 @@ describe('firecrawlSeller', () => {
     })
   })
 
+  it('reads a site’s branding that gives no personality', () => {
+    const json = { markdown: '', branding: { brandName: 'Harbour', logo: 'https://harbour.example/logo.svg' } }
+    expect(siteReadOf({ kind: 'text', text: '', json })).toMatchObject({
+      brandName: 'Harbour',
+      logo: 'https://harbour.example/logo.svg',
+    })
+  })
+
   it('goes to the next seller when its credits are used up, tries again past its rate limit, and fails a page it timed out', async () => {
     const answers = [402, 429, 408].map((status) =>
       firecrawlSeller('test-key', {
@@ -233,6 +241,29 @@ describe('scrapecreatorsSeller', () => {
       requestOf({ kind: 'scrape', target: 'brand' }, { ...options, pages: { ...pages, most: 2 } }),
     )
     expect(two.output).toMatchObject({ json: { items: ['a', 'b'] } })
+  })
+
+  it('reads an endpoint with no flag for more while a page gives a cursor and holds items', async () => {
+    const { fetch, sent } = fakeFetch([
+      ['cursor=c2', { body: JSON.stringify({ results: [], cursor: 'c3' }) }],
+      ['cursor=c1', { body: JSON.stringify({ results: ['b'], cursor: 'c2' }) }],
+      ['/v1/facebook/adLibrary/company/ads', { body: JSON.stringify({ results: ['a'], cursor: 'c1' }) }],
+    ])
+    const options = {
+      path: '/v1/facebook/adLibrary/company/ads',
+      param: 'pageId',
+      pages: { most: 10, items: 'results', cursor: 'cursor' },
+    }
+    const answer = await scrapecreatorsSeller('test-key', { fetch }).call(
+      requestOf({ kind: 'scrape', target: '6314' }, options),
+    )
+    expect(sent.map((s) => new URL(s.url).search)).toEqual([
+      '?pageId=6314',
+      '?pageId=6314&cursor=c1',
+      '?pageId=6314&cursor=c2',
+    ])
+    expect(answer.output).toMatchObject({ json: { results: ['a', 'b'], cursor: 'c1' } })
+    expect(answer.usage).toEqual({ 'seller-credit': 3 })
   })
 
   it('keeps the pages read when a later page fails', async () => {

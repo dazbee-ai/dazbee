@@ -71,7 +71,7 @@ const FirecrawlPage = z.object({
         .object({ fontFamilies: z.record(z.string(), z.unknown()).nullish().catch(null) })
         .nullish()
         .catch(null),
-      personality: z.unknown(),
+      personality: z.unknown().optional(),
     })
     .nullish()
     .catch(null),

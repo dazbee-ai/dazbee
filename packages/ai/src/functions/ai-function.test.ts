@@ -83,6 +83,22 @@ const PRESETS: Record<
     ceiling: 8000,
     prompt: '662cddb8fbec1fd9eccb80fb225dcdb5ffcdf3224592f85642c75abcb71dbcae',
   },
+  'ad-library/scrapecreators-pages': {
+    model: 'scrapecreators-api',
+    settings: {
+      endpoints: {
+        search: { path: '/v1/facebook/adLibrary/search/companies', param: 'query' },
+        ads: {
+          path: '/v1/facebook/adLibrary/company/ads',
+          param: 'pageId',
+          query: { status: 'ACTIVE', media_type: 'IMAGE_AND_MEME', country: 'ALL' },
+          pages: { most: 10, items: 'results', cursor: 'cursor' },
+        },
+      },
+    },
+    ceiling: null,
+    prompt: null,
+  },
   'ad-library/scrapecreators': {
     model: 'scrapecreators-api',
     settings: {

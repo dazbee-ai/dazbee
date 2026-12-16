@@ -19,7 +19,7 @@ import {
   type PastAdSource,
 } from '@dazbee/schema'
 
-import type { ScrapedAd } from '../functions/types.ts'
+import type { CollectedItem, ScrapedAd } from '../functions/types.ts'
 import { outsidePictureType } from '../outside/outside-picture.ts'
 import { FetchRefused, safeFetch } from '../outside/safe-fetch.ts'
 import { pictureAssets, PictureRefused } from './assets.ts'
@@ -269,8 +269,9 @@ export async function temporaryPictures(on: FeatureRun, urls: readonly string[])
 }
 
 /**
- * Fetches `ad`'s picture, adds it to the brand's library and writes its past ad; the past ad kept. A past ad stored
- * before with another picture leaves that picture's asset deleted, unless another past ad shows it too.
+ * Fetches `ad`'s picture, adds it to the brand's library and writes its past ad, with its days running, ad type,
+ * caption and notes when the scan collected them; the past ad kept. A past ad stored before with another picture
+ * leaves that picture's asset deleted, unless another past ad shows it too.
  */
 async function addPastAd(
   on: FeatureRun,
@@ -297,10 +298,11 @@ async function addPastAd(
         link: ad.link,
         startedAt: ad.startedAt,
         pictureKey,
+        ...collectedOf(ad),
       })
       .onConflictDoUpdate({
         target: [pastAds.brandId, pastAds.source, pastAds.sourceId],
-        set: { assetId, pictureKey, link: ad.link, startedAt: ad.startedAt },
+        set: { assetId, pictureKey, link: ad.link, startedAt: ad.startedAt, ...collectedOf(ad) },
       })
       .returning({ id: pastAds.id })
     if (!row) throw new Error(`the past ad ${pastAdKey(ad)} was not written`)
@@ -338,4 +340,10 @@ async function inTurns<T, R>(items: readonly T[], atOnce: number, task: (item: T
   }
   await Promise.all(Array.from({ length: Math.min(atOnce, items.length) }, worker))
   return results
+}
+
+/** What a scan collected of `ad` beyond its scrape, as a past ad stores it; nothing for an ad it only scraped. */
+function collectedOf(ad: ScrapedAd | CollectedItem) {
+  if (!('pictures' in ad)) return {}
+  return { daysRunning: ad.daysRunning, adType: ad.adType, caption: ad.caption, notes: ad.notes }
 }

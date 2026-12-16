@@ -113,6 +113,18 @@ export function scanLayout(progress: BrandScanProgress, columns: number): ScanLa
   return { tiles: [...placed, ...aside], labels, height: Math.max(0, top - ROW_GAP) }
 }
 
+/** How long newly found posts and ads take to come in, however many there are. */
+export const REVEAL_MS = 1600
+
+/**
+ * How many of `total` tiles show `elapsed` ms after `from` of them showed: the rest come in at an even pace over
+ * REVEAL_MS, so a batch found at once still comes in one by one while its sources count up.
+ */
+export function revealed(from: number, total: number, elapsed: number): number {
+  if (total <= from) return total
+  return Math.min(total, from + Math.ceil(((total - from) * Math.max(0, elapsed)) / REVEAL_MS))
+}
+
 /** How many tiles came from each source, in the order the page names the sources. */
 export function sourceCounts(tiles: readonly ScanTile[]): Record<ScanTile['source'], number> {
   const counts = { instagram: 0, meta: 0, linkedin: 0 }

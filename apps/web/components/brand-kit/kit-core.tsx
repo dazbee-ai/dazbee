@@ -56,15 +56,25 @@ export function KitCore({
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <p className="max-w-[46ch] font-display text-lead font-medium tracking-[-0.01em] text-balance text-text sm:text-heading">
-            {writeIn
-              ? core.one_line.split(' ').map((word, place) => (
-                  // The words of one line never move, so their place keys them.
-
-                  <span key={place} className="word-in inline-block" style={{ animationDelay: `${place * WORD_MS}ms` }}>
-                    {word}&nbsp;
-                  </span>
-                ))
-              : core.one_line}
+            {writeIn ? (
+              <>
+                <span className="sr-only">{core.one_line}</span>
+                <span aria-hidden>
+                  {core.one_line.split(' ').map((word, place) => (
+                    // The words of one line never move, so their place keys them.
+                    <span
+                      key={place}
+                      className="word-in inline-block"
+                      style={{ animationDelay: `${place * WORD_MS}ms` }}
+                    >
+                      {word}&nbsp;
+                    </span>
+                  ))}
+                </span>
+              </>
+            ) : (
+              core.one_line
+            )}
           </p>
           <div className="flex flex-wrap items-start gap-x-10 gap-y-4">
             {core.brand_colours.length > 0 && (

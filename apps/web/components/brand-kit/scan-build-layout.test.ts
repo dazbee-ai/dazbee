@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { BrandScanProgress, BrandScanStep, ScanTile } from '@dazbee/schema'
 
-import { columnsIn, scanLayout, sourceCounts, TILE } from './scan-build-layout.ts'
+import { columnsIn, REVEAL_MS, revealed, scanLayout, sourceCounts, TILE } from './scan-build-layout.ts'
 
 const tile = (key: string, more: Partial<ScanTile> = {}): ScanTile => ({
   key,
@@ -77,5 +77,15 @@ describe('the scan as it plays', () => {
 
   it('counts the found ones by where they came from', () => {
     expect(sourceCounts(TILES)).toEqual({ instagram: 1, meta: 4, linkedin: 0 })
+  })
+})
+
+describe('revealed', () => {
+  it('brings a batch found at once in one by one over the reveal time, and never takes one back', () => {
+    expect(revealed(0, 200, 0)).toBe(0)
+    expect(revealed(0, 200, REVEAL_MS / 4)).toBe(50)
+    expect(revealed(20, 220, REVEAL_MS / 2)).toBe(120)
+    expect(revealed(0, 200, REVEAL_MS * 2)).toBe(200)
+    expect(revealed(170, 150, 0)).toBe(150)
   })
 })

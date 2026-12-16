@@ -6,7 +6,7 @@
 // close up; a light passes over them while they are read; repeats stack on their design with a count; and the designs
 // glide into a row a look, each row named. With reduced motion each step shows where it ends, without movement.
 // Opening the page mid-scan shows the step the scan reached.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import type { BrandScanProgress, BrandScanStatus, ScanTile } from '@dazbee/schema'
 
@@ -17,7 +17,7 @@ import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, dirOf, format } from '@/lib/i18n/index.ts'
 
 import { rememberTiles, type TileSpots } from './scan-build-flight.ts'
-import { columnsIn, type PlacedTile, scanLayout, sourceCounts, TILE } from './scan-build-layout.ts'
+import { columnsIn, type PlacedTile, revealed, scanLayout, sourceCounts, TILE } from './scan-build-layout.ts'
 import { KIT_CARD } from './scan-status.tsx'
 
 /** A scan with no progress yet: about to read the website. */
@@ -53,7 +53,9 @@ export function ScanBuild({
 }) {
   const t = useMessages().library.kitPage.scan.build
   const locale = useLocale()
-  const progress = status.progress ?? STARTING
+  const found = status.progress ?? STARTING
+  const shown = useRevealed(found.tiles.length)
+  const progress = shown < found.tiles.length ? { ...found, tiles: found.tiles.slice(0, shown) } : found
   const step = status.state === 'waiting' && !status.progress ? null : progress.step
   const picture = (place: number) =>
     brandPath(workspaceId, brandId, 'kit', 'scan', status.job ?? '', 'pictures', String(place))
@@ -99,7 +101,7 @@ export function ScanBuild({
         : step === 'folding'
           ? counted(locale, t.designs, designs)
           : step === 'grouping' || step === 'done'
-            ? counted(locale, t.looks, layout.labels.length)
+            ? counted(locale, t.looks, progress.looks.length)
             : ''
   const live = (source: (typeof SOURCES)[number]['source']) =>
     source === 'site' ? step === null || step === 'site' : step === 'collecting'
@@ -227,6 +229,34 @@ export function ScanBuild({
       </section>
     </div>
   )
+}
+
+/**
+ * How many of `total` tiles the page shows: all of them on opening, and newly found ones one by one as they come, or
+ * all at once with reduced motion.
+ */
+function useRevealed(total: number): number {
+  const [shown, setShown] = useState(total)
+  useEffect(() => {
+    if (shown >= total) {
+      if (shown > total) setShown(total)
+      return
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(total)
+      return
+    }
+    const from = shown
+    const start = performance.now()
+    let frame = requestAnimationFrame(function next(now) {
+      const count = revealed(from, total, now - start)
+      setShown(count)
+      if (count < total) frame = requestAnimationFrame(next)
+    })
+    return () => cancelAnimationFrame(frame)
+    // Starts a reveal when more are found; each frame's count is its own.
+  }, [total])
+  return shown
 }
 
 /** One post or ad in the scan: its picture where the step puts it, greyed, gone or stacked, with its count. */

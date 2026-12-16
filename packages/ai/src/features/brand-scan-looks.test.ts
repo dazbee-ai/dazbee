@@ -79,15 +79,13 @@ describe('the card stage', () => {
 
     expect(state.built).toBe(true)
     expect(state.kit).toHaveLength(1)
-    const [stored] = state.kit
-    expect(stored).toMatchObject({ name: 'A', designs: 3, leads: ['ad1', 'ad3', 'ad5'] })
+    const stored = state.kit[0]?.stored
+    expect(stored).toMatchObject({ name: 'A', designs: 3, leads: ['ad1', 'ad3', 'ad5'], sheetKey: null })
     expect(stored?.layouts.map((layout) => [layout.name, layout.pastAds])).toEqual([
       ['Layout one', ['ad1', 'ad5']],
       ['Layout two', ['ad3']],
     ])
     expect(stored?.card).not.toHaveProperty('kinds')
-    const sheet = await on.files.read(stored?.sheetKey ?? '')
-    expect([...sheet.slice(0, 2)]).toEqual([0xff, 0xd8])
   })
 
   it('keeps nothing when every card call failed, so the past ads keep the looks an earlier scan gave them', async () => {

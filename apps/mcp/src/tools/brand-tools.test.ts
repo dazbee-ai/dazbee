@@ -28,14 +28,14 @@ describe('brand_from_website', () => {
     expect(result.isError).toBeFalsy()
     expect(JSON.parse(textOf(result))).toEqual({
       state: 'waiting',
-      stages: { site: 'waiting', profile: 'waiting' },
+      stages: { site: 'waiting', core: 'waiting' },
       failure: null,
       startedAt: '2026-11-22T10:00:00.000Z',
       endedAt: null,
       nextScanAt: TEST_NEXT_SCAN_AT,
     })
     expect(notesOf(result)).toEqual([
-      'The scan reads the site, then writes the brand’s profile, filling the kit’s empty roles as it goes. Call brand_from_website again for this brand, without the link, in about a minute to see how it went.',
+      'The scan reads the site and the brand’s ads and posts, fills the kit’s empty roles, sorts the brand’s designs into looks and writes its brand core. Call brand_from_website again for this brand, without the link, in a few minutes to see how it went.',
     ])
     expect(server.api.scans.started).toEqual([{ brandId: 'brand-summer', website: 'summer.example' }])
   })
@@ -54,14 +54,14 @@ describe('brand_from_website', () => {
       state: 'done',
       stages: [
         { stage: 'site', state: 'done' },
-        { stage: 'profile', state: 'done' },
+        { stage: 'core', state: 'done' },
       ],
       endedAt: '2026-11-22T10:01:00.000Z',
     })
     const done =
-      'The scan is done: the brand kit’s empty roles were filled from the site, and the brand’s profile was written.'
+      'The scan is done: the brand kit’s empty roles were filled from the site, and the brand’s looks and brand core were written.'
     const read = await agent.call('brand_from_website', { brand: 'brand-winter' })
-    expect(JSON.parse(textOf(read))).toMatchObject({ state: 'done', stages: { site: 'done', profile: 'done' } })
+    expect(JSON.parse(textOf(read))).toMatchObject({ state: 'done', stages: { site: 'done', core: 'done' } })
     expect(notesOf(read)).toEqual([done])
     const again = await agent.call('brand_from_website', { brand: 'brand-winter', link: 'winter.example' })
     expect(again.isError).toBe(true)
@@ -79,7 +79,7 @@ describe('brand_from_website', () => {
       state: 'failed',
       stages: [
         { stage: 'site', state: 'failed' },
-        { stage: 'profile', state: 'failed' },
+        { stage: 'core', state: 'failed' },
       ],
       failure: 'site',
     })

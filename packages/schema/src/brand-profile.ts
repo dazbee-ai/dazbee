@@ -142,19 +142,19 @@ export type ProfileValue<F extends ProfileFieldName> = BrandProfile[F]['scanned'
 
 /**
  * The stages of a brand scan, in order: the site read, its ads, posts and LinkedIn ads found, the past ads read, their
- * designs found and grouped into looks, then the profile written.
+ * designs found and grouped into looks, then the brand core written.
  */
-export const BRAND_SCAN_STAGES = ['site', 'ads', 'reads', 'looks', 'profile'] as const
+export const BRAND_SCAN_STAGES = ['site', 'ads', 'reads', 'looks', 'core'] as const
 
 export const BrandScanStage = z.enum(BRAND_SCAN_STAGES)
 export type BrandScanStage = z.infer<typeof BrandScanStage>
 
 /**
- * The place of each call of a brand scan in its job: the site, the profile, the Facebook page search, the LinkedIn
- * ads, the page's ads, the Instagram posts, the shop read, which no stage waits on, the style, then the screens of
- * the items collected and the full reads of those kept, the families of the designs read, then the group of the
- * designs into looks, the sorting of each design into one, and each look's card. Places 6 to 29 stay unused: stored jobs hold other calls
- * there.
+ * The place of each call of a brand scan in its job: the site, the Facebook page search, the LinkedIn ads, the page's
+ * ads, the Instagram posts, the shop read, which no stage waits on, then the screens of the items collected and the
+ * full reads of those kept, the families of the designs read, then the group of the designs into looks, the sorting
+ * of each design into one, each look's card, and the brand core. The profile and the style are no longer made: stored
+ * jobs hold them at their places, as they hold other calls at places 6 to 29.
  */
 export const BRAND_SCAN_CALL = {
   site: 0,
@@ -171,6 +171,7 @@ export const BRAND_SCAN_CALL = {
   looksGroup: 111,
   looksAssigns: 112,
   lookCards: 132,
+  core: 140,
 } as const
 
 /** The most items a scan screens: the paid ads first, then the newest posts. */
@@ -217,7 +218,7 @@ export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly nu
     ...LOOKS_ASSIGN_CALL_INDEXES,
     ...LOOK_CARD_CALL_INDEXES,
   ],
-  profile: [BRAND_SCAN_CALL.profile, BRAND_SCAN_CALL.style],
+  core: [BRAND_SCAN_CALL.core],
 }
 
 /** Where a stage of a scan is. */

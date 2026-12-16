@@ -1,14 +1,12 @@
 // What a brand scan writes into the brand kit: the kit's empty logo, colour roles and Heading and Body fonts from the
-// site's branding, its empty voice from the profile, in one optimistic save once the scan's calls end; and the
-// profile, the site's fonts Dazbee doesn't have and the accounts found, written beside the kit without changing when
-// it was last saved.
+// site's branding, in one optimistic save once the scan's calls end; and the site's fonts Dazbee doesn't have and the
+// accounts found, written beside the kit without changing when it was last saved. The kit's voice is the person's
+// own: a scan never writes it.
 import { and, eq, sql } from 'drizzle-orm'
 
 import { brandKits } from '@dazbee/db'
 import {
   type BrandKit,
-  type BrandProfile,
-  type BrandProfileAnswer,
   type BrandRole,
   brandRolesOf,
   type BrandStyle,
@@ -18,7 +16,6 @@ import {
   LOGO_TAG,
   MAX_UPLOAD_BYTES,
   type SaveBrandKit,
-  scannedProfile,
   type StoredBrandKit,
   withBrandRole,
 } from '@dazbee/schema'
@@ -28,7 +25,7 @@ import { listFonts } from '../brand-kit/fonts.ts'
 import { fillBrandKit, getBrandKit, NEVER_SAVED } from '../brand-kit/save.ts'
 import type { SiteRead } from '../functions/site-scrape.ts'
 import { outsidePictureType } from '../outside/outside-picture.ts'
-import { type FetchedFile, FetchRefused, safeFetch } from '../outside/safe-fetch.ts'
+import { type FetchedFile, FetchRefused, safeFetch, type SafeFetchSettings } from '../outside/safe-fetch.ts'
 import { pictureAssets, PictureRefused } from './assets.ts'
 import type { FeatureRun } from './types.ts'
 
@@ -37,6 +34,9 @@ export interface ScannedBrand {
   id: string
   name: string
 }
+
+/** A logo's file as its site serves it, or as its `data:` link holds it. */
+export type LogoFile = Pick<FetchedFile, 'bytes' | 'contentType'>
 
 /** The kit's colour roles, each with the name Firecrawl's branding gives its colour. */
 const COLOR_ROLES: readonly [BrandRole, string][] = [
@@ -57,61 +57,56 @@ const FONT_ROLES: readonly [BrandRole, readonly string[]][] = [
 const LOGO_TIMEOUT_MS = 20_000
 
 /**
- * Writes what a scan found into the brand's kit in one save: from the site, its logo when the kit has none and each
- * colour and font role it hasn't set, a font only when Dazbee's catalog has the site's own family or one its stack
- * names; from the profile, the voice when the kit has none. The profile, keeping each field the person edited, the
- * site's fonts for empty roles that the catalog doesn't have, are written beside the kit. The accounts found, keeping
- * the person's corrections, are written first, so a kit save that fails still leaves them. A logo that can't be added
- * is left out.
+ * Writes what a scan found into the brand's kit in one save, from the site: `logo`, its logo's file, when the kit has
+ * none, and each colour and font role it hasn't set, a font only when Dazbee's catalog has the site's own family or one
+ * its stack names. The site's fonts for empty roles that the catalog doesn't have are written beside the kit. The
+ * accounts found, keeping the person's corrections, are written first, so a kit save that fails still leaves them. A
+ * logo that can't be added is left out.
  */
 export async function fillKitFromScan(
   on: FeatureRun,
   brand: ScannedBrand,
-  {
-    site,
-    answer,
-    found = null,
-    style = null,
-  }: {
-    site: SiteRead | null
-    answer: BrandProfileAnswer | null
-    found?: FoundAccounts | null
-    style?: BrandStyle | null
-  },
+  { site, found = null, logo = null }: { site: SiteRead | null; found?: FoundAccounts | null; logo?: LogoFile | null },
 ): Promise<void> {
   if (found) await writeFoundAccounts(on, brand.id, found)
   const before = await getBrandKit(on.db, on.workspace, brand.id)
-  const profile = answer ? scannedProfile(answer, await storedProfile(on, brand.id), new Date()) : null
-  const voice = profile ? (profile.voice.edited ?? profile.voice.scanned) : ''
   const catalog =
     site && FONT_ROLES.some(([role]) => !roleSet(before, 'font', role))
       ? await listFonts(on.db, on.workspace, brand.id)
       : []
   const fonts = site ? siteFonts(before, site, catalog) : null
-  const logoLink = site?.logo ? pictureLink(site.logo, site.url) : null
-  const logo = before.logoAssetId || !logoLink ? null : await addLogo(on, brand, logoLink)
+  const logoAsset = before.logoAssetId || !logo ? null : await addLogo(on, brand, logo)
   await fillBrandKit(on.db, on.workspace, brand.id, before, (kit) => ({
-    kit: filledKit(kit, { logo, colors: site ? siteColors(site) : {}, fonts: fonts?.matched ?? {}, voice }),
+    kit: filledKit(kit, { logo: logoAsset, colors: site ? siteColors(site) : {}, fonts: fonts?.matched ?? {} }),
   }))
-  await writeBesideKit(on, brand.id, {
-    ...(answer ? { answer } : {}),
-    ...(style ? { style } : {}),
-    ...(fonts ? { unmatchedFonts: fonts.unmatched } : {}),
-  })
+  await writeBesideKit(on, brand.id, fonts ? { unmatchedFonts: fonts.unmatched } : {})
+}
+
+/**
+ * The file of the logo the site's branding links to, fetched once for the scan: the kit's Logo role and the brand core
+ * are both made from it. Null when the site links to none, or when its link can't be fetched or holds nothing.
+ */
+export async function siteLogoFile(on: Pick<FeatureRun, 'outside'>, site: SiteRead): Promise<LogoFile | null> {
+  const link = site.logo ? pictureLink(site.logo, site.url) : null
+  return link ? logoFile(on.outside, link) : null
+}
+
+/** The file at the logo's link `link`, an outside address or a `data:` link; null when it can't be fetched. */
+export async function logoFile(outside: SafeFetchSettings, link: string): Promise<LogoFile | null> {
+  try {
+    return (
+      dataPicture(link) ?? (await safeFetch(link, { maxBytes: MAX_UPLOAD_BYTES, timeoutMs: LOGO_TIMEOUT_MS }, outside))
+    )
+  } catch (error) {
+    const log = error instanceof FetchRefused ? console.warn : console.error
+    log(JSON.stringify({ msg: 'brand scan logo not fetched', error: String(error) }))
+    return null
+  }
 }
 
 /** Writes a rebuilt style into the profile the brand's kit row holds; left out when it holds none. */
 export async function writeStyle(on: FeatureRun, brand: string, style: BrandStyle): Promise<void> {
   await writeBesideKit(on, brand, { style })
-}
-
-/** The profile the brand's kit row holds, if any. */
-async function storedProfile(on: FeatureRun, brand: string): Promise<BrandProfile | null> {
-  const [row] = await on.db
-    .select({ profile: brandKits.profile })
-    .from(brandKits)
-    .where(and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, on.workspace)))
-  return row?.profile ?? null
 }
 
 /** The logo's link as one to fetch: a relative path made absolute against the page it was found on. */
@@ -157,14 +152,11 @@ function siteFonts(
 }
 
 /**
- * The site's logo added to the brand's asset library as a picture from outside is, named for the brand and tagged
- * logo: its asset's id, or null when it can't be fetched or isn't a picture the library takes.
+ * The site's logo, its file `file`, added to the brand's asset library as a picture from outside is, named for the
+ * brand and tagged logo: its asset's id, or null when it isn't a picture the library takes.
  */
-async function addLogo(on: FeatureRun, brand: ScannedBrand, link: string): Promise<string | null> {
+async function addLogo(on: FeatureRun, brand: ScannedBrand, file: LogoFile): Promise<string | null> {
   try {
-    const file =
-      dataPicture(link) ??
-      (await safeFetch(link, { maxBytes: MAX_UPLOAD_BYTES, timeoutMs: LOGO_TIMEOUT_MS }, on.outside))
     const type = outsidePictureType(file, (message) => new PictureRefused(message))
     const key = await on.files.save(file.bytes, type)
     const assets = pictureAssets({ workspace: on.workspace, brand: brand.id, name: `${brand.name} logo` })
@@ -179,7 +171,8 @@ async function addLogo(on: FeatureRun, brand: ScannedBrand, link: string): Promi
 
 /** The picture a `data:` link holds, as a fetched file; null for any other link, or one that holds no picture. */
 function dataPicture(link: string): Pick<FetchedFile, 'bytes' | 'contentType'> | null {
-  const found = /^data:([\w/+.-]+)((?:;[\w-]+=[^;,]*)*)(;base64)?,(.*)$/s.exec(link)
+  // A parameter may have no value, as a site's `data:image/svg+xml;utf8,<svg ...>` logo has.
+  const found = /^data:([\w/+.-]+)((?:;(?!base64[;,])[\w-]+(?:=[^;,]*)?)*)(;base64)?,(.*)$/s.exec(link)
   if (!found) return null
   const [, type = '', , base64, body = ''] = found
   let bytes: Buffer
@@ -192,19 +185,17 @@ function dataPicture(link: string): Pick<FetchedFile, 'bytes' | 'contentType'> |
   return { bytes: new Uint8Array(bytes), contentType: type }
 }
 
-/** The kit with its empty logo, colour roles, font roles and voice filled, or null when it fills none. */
+/** The kit with its empty logo, colour roles and font roles filled, or null when it fills none. */
 function filledKit(
   kit: StoredBrandKit,
   found: {
     logo: string | null
     colors: Partial<Record<BrandRole, Color>>
     fonts: Partial<Record<BrandRole, string>>
-    voice: string
   },
 ): SaveBrandKit | null {
   let next: BrandKit = kitOf(kit)
   if (found.logo && !next.logoAssetId) next = { ...next, logoAssetId: found.logo }
-  if (found.voice && !next.voice) next = { ...next, voice: found.voice }
   for (const [kind, values] of [
     ['color', found.colors],
     ['font', found.fonts],
@@ -213,11 +204,7 @@ function filledKit(
       if (!roleSet(next, kind, role)) next = withBrandRole(next, kind, role, value)
     }
   }
-  const same =
-    next.logoAssetId === kit.logoAssetId &&
-    next.colors === kit.colors &&
-    next.fonts === kit.fonts &&
-    next.voice === kit.voice
+  const same = next.logoAssetId === kit.logoAssetId && next.colors === kit.colors && next.fonts === kit.fonts
   return same ? null : { ...next, basedOn: kit.updatedAt }
 }
 
@@ -269,14 +256,14 @@ function parseColor(text: string | undefined): Color | null {
 }
 
 /**
- * Writes the profile the answer makes, with the style read, and the unmatched fonts on the brand's kit row, made when
- * missing, as never saved; a style alone is written into the profile the row holds, and left out when it holds none.
- * The row is held while the profile is read and written, so an edit the person stores meanwhile is kept.
+ * Writes the unmatched fonts on the brand's kit row, made when missing, as never saved; a style is written into the
+ * profile the row holds, and left out when it holds none. The row is held while the profile is read and written, so an
+ * edit the person stores meanwhile is kept.
  */
 async function writeBesideKit(
   on: FeatureRun,
   brand: string,
-  change: { answer?: BrandProfileAnswer; style?: BrandStyle; unmatchedFonts?: string[] },
+  change: { style?: BrandStyle; unmatchedFonts?: string[] },
 ): Promise<void> {
   if (Object.keys(change).length === 0) return
   const mine = and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, on.workspace))
@@ -287,11 +274,7 @@ async function writeBesideKit(
       .onConflictDoNothing()
     const [row] = await tx.select({ profile: brandKits.profile }).from(brandKits).where(mine).for('update')
     const before = row?.profile ?? null
-    const profile = change.answer
-      ? scannedProfile(change.answer, before, new Date(), change.style ?? null)
-      : change.style && before
-        ? { ...before, style: change.style }
-        : undefined
+    const profile = change.style && before ? { ...before, style: change.style } : undefined
     const set = {
       ...(profile ? { profile } : {}),
       ...(change.unmatchedFonts ? { unmatchedFonts: change.unmatchedFonts } : {}),

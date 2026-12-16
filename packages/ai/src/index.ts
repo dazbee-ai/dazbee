@@ -144,6 +144,10 @@ export {
   MORE_VERSIONS,
 } from './functions/look-card.ts'
 export { designLabels, drawSheet } from './features/design-sheets.ts'
+export { coreCall, type CoreItem } from './functions/brand-core.ts'
+export { siteReadOf } from './functions/site-scrape.ts'
+export { siteLogoFile } from './features/brand-scan-kit.ts'
+export { logoPng } from './features/brand-logo.ts'
 export type { CollectedItem } from './functions/types.ts'
 export { FAST_UNITS, type Tier, TIERS, tierOf } from './sellers/tiers.ts'
 export { type AiSettings, aiSettingsOf } from './settings.ts'

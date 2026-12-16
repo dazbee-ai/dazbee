@@ -24,7 +24,7 @@ export const TEST_WAITING_SCAN: BrandScanStatus = {
   job: 'job-scan',
   stages: [
     { stage: 'site', state: 'waiting' },
-    { stage: 'profile', state: 'waiting' },
+    { stage: 'core', state: 'waiting' },
   ],
   failure: null,
   createdAt: '2026-11-22T10:00:00.000Z',

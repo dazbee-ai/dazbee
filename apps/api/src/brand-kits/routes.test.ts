@@ -259,7 +259,7 @@ describe('brand scans', () => {
         { stage: 'ads', state: 'waiting' },
         { stage: 'reads', state: 'waiting' },
         { stage: 'looks', state: 'waiting' },
-        { stage: 'profile', state: 'waiting' },
+        { stage: 'core', state: 'waiting' },
       ],
       failure: null,
       nextAt: nextIndiaMidnight(),
@@ -282,7 +282,7 @@ describe('brand scans', () => {
         { stage: 'ads', state: 'running' },
         { stage: 'reads', state: 'waiting' },
         { stage: 'looks', state: 'waiting' },
-        { stage: 'profile', state: 'waiting' },
+        { stage: 'core', state: 'waiting' },
       ],
     })
     // A stage that read nothing, such as a brand with no ads to read, is done once a later one starts.
@@ -290,7 +290,7 @@ describe('brand scans', () => {
       .update(aiCalls)
       .set({ state: 'done' })
       .where(and(eq(aiCalls.jobId, job.id), eq(aiCalls.callIndex, 2)))
-    await makeCall(job.id, 1, { fn: 'brand-profile', output: 'running' })
+    await makeCall(job.id, 140, { fn: 'brand-core', output: 'running' })
     expect((await scanAsk(team, team.reviewer, 'GET', scanPath(team))).json).toMatchObject({
       state: 'running',
       stages: [
@@ -298,7 +298,7 @@ describe('brand scans', () => {
         { stage: 'ads', state: 'done' },
         { stage: 'reads', state: 'done' },
         { stage: 'looks', state: 'done' },
-        { stage: 'profile', state: 'running' },
+        { stage: 'core', state: 'running' },
       ],
     })
     await endJob(job.id, 'failed')
@@ -309,7 +309,7 @@ describe('brand scans', () => {
         { stage: 'ads', state: 'done' },
         { stage: 'reads', state: 'done' },
         { stage: 'looks', state: 'done' },
-        { stage: 'profile', state: 'failed' },
+        { stage: 'core', state: 'failed' },
       ],
       failure: 'other',
       endedAt: expect.any(String),
@@ -332,7 +332,7 @@ describe('brand scans', () => {
         { stage: 'ads', state: 'failed' },
         { stage: 'reads', state: 'failed' },
         { stage: 'looks', state: 'failed' },
-        { stage: 'profile', state: 'failed' },
+        { stage: 'core', state: 'failed' },
       ],
       failure: 'site',
     })

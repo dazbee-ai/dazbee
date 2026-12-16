@@ -5,6 +5,7 @@ import { AI_FUNCTIONS, type AiFunction } from '@dazbee/schema'
 
 import { adLibrary } from './ad-library.ts'
 import { adRead } from './ad-read.ts'
+import { brandCore } from './brand-core.ts'
 import { brandProfile } from './brand-profile.ts'
 import { brandStyle } from './brand-style.ts'
 import { chatRouter } from './chat-router.ts'
@@ -56,6 +57,7 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'looks-group': looksGroup,
   'looks-assign': looksAssign,
   'look-card': lookCard,
+  'brand-core': brandCore,
   'brand-style': brandStyle,
   'chat-router': chatRouter,
   ideas,

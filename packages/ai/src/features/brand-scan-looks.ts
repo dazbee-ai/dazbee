@@ -1,6 +1,6 @@
 // A brand scan's looks, as the brand kit lab built them (`docs/spike/brand-kit-lab/kit.py`, steps 4 to 6): the
-// designs its read past ads make, grouped into the looks the brand uses, each design sorted into one of them, each look
-// kept given its card and its design sheet, and the looks written on their past ads.
+// designs its read past ads make, grouped into the looks the brand uses, each design sorted into one of them, and each
+// look kept given its card, ready for the kit's write (`brand-kit-looks.ts`).
 import { and, eq, inArray } from 'drizzle-orm'
 
 import { newId, pastAds } from '@dazbee/db'
@@ -32,8 +32,7 @@ import { assignCall, DESIGNS_AN_ASSIGN, EXAMPLES_A_LOOK, placedOf } from '../fun
 import { groupCall, groupedOf } from '../functions/looks-group.ts'
 import { type Design, designsOf, type KeptLook, keptLooks, MIN_DESIGNS } from './brand-looks.ts'
 import type { PlacedDesign, PlannedDesign } from './brand-scan-plan.ts'
-import { designLabels, drawSheet } from './design-sheets.ts'
-import { storedPictures, temporaryPictures, writeLeads } from './past-ads.ts'
+import { temporaryPictures, writeLeads } from './past-ads.ts'
 import type { FeatureRun } from './types.ts'
 
 /**
@@ -53,6 +52,12 @@ export interface LookPastAd {
 /** A look a scan kept, with the id it is stored by. */
 export type ScannedLook = KeptLook<LookPastAd> & { id: string }
 
+/** A look a build kept: as the scan worked it out, and as the kit stores it, its sheet not yet drawn. */
+export interface BuiltLook {
+  look: ScannedLook
+  stored: Look
+}
+
 /**
  * What a scan works its looks out from, as it goes: the designs its read past ads make, in the order the group call
  * numbers them; the looks the group call found; whether the scan's plan already says which look each design is in, as
@@ -66,7 +71,7 @@ export interface LooksState {
   sorted: boolean
   looks: ScannedLook[]
   cards: CardDesign[][]
-  kit: Look[]
+  kit: BuiltLook[]
   built: boolean
 }
 
@@ -90,7 +95,7 @@ export function noLooks(): LooksState {
  * `plan.families`, the past ads it looked at, as `plan.designs` keeps them or else as the call answered, kept with
  * `save` and written on the brand `brand`'s past ads; after the group call, the looks it found; after the assign calls,
  * the looks kept, from where `plan.placed` puts each design or else where the calls put them, kept with `save`, and what
- * their card calls are shown; after the card calls, the looks as the kit stores them, written on the past ads.
+ * their card calls are shown; after the card calls, the looks as the kit stores them.
  */
 export async function looksStaged(
   on: FeatureRun,
@@ -120,7 +125,7 @@ export async function looksStaged(
     planLooks(answers.get(BRAND_SCAN_CALL.looksGroup), state)
     state.sorted = plan.placed !== undefined
   } else if (calls.includes(LOOKS_ASSIGN_CALL_INDEXES[0] ?? -1)) await keepLooks(on, state, plan.placed, save, answers)
-  else if (calls.includes(LOOK_CARD_CALL_INDEXES[0] ?? -1)) await storeLooks(on, brand, state, answers)
+  else if (calls.includes(LOOK_CARD_CALL_INDEXES[0] ?? -1)) storeLooks(state, answers)
 }
 
 /**
@@ -279,17 +284,9 @@ export function lookCardCall(brand: string, state: LooksState, k: number, instru
 
 /**
  * Keeps the looks whose card call answered as the kit stores them, each with its layouts' designs by their leads' past
- * ads and its design sheet, stored, and writes them on the brand `brand`'s past ads: every version of a design in a
- * look kept names that look and its fit, and every other past ad of the brand is in none. A look whose card call
- * failed is left out; when every one failed, nothing is written, and the past ads keep the looks an earlier scan gave
- * them.
+ * ads; a look whose card call failed is left out, and when every one failed, the looks weren't worked out.
  */
-async function storeLooks(
-  on: FeatureRun,
-  brand: string,
-  state: LooksState,
-  answers: ReadonlyMap<number, CallOutput>,
-): Promise<void> {
+function storeLooks(state: LooksState, answers: ReadonlyMap<number, CallOutput>): void {
   if (!state.built) return
   const carded = state.looks.flatMap((look, k) => {
     const card = cardOf(answers.get(LOOK_CARD_CALL_INDEXES[k] ?? -1))
@@ -299,7 +296,7 @@ async function storeLooks(
     state.built = false
     return
   }
-  const kit = carded.map(({ look, card: { kinds, ...card } }): { look: ScannedLook; stored: Look } => ({
+  state.kit = carded.map(({ look, card: { kinds, ...card } }): BuiltLook => ({
     look,
     stored: {
       id: look.id,
@@ -325,51 +322,6 @@ async function storeLooks(
       sheetKey: null,
     },
   }))
-  await drawSheets(on, kit)
-  state.kit = kit.map(({ stored }) => stored)
-  await on.db.transaction(async (tx) => {
-    const ofBrand = and(eq(pastAds.workspaceId, on.workspace), eq(pastAds.brandId, brand))
-    await tx.update(pastAds).set({ lookId: null, fit: null }).where(ofBrand)
-    for (const { look } of kit) {
-      for (const design of look.members) {
-        const ids = [design.lead, ...design.repeats].map((ad) => ad.pastAdId)
-        await tx
-          .update(pastAds)
-          .set({ lookId: look.id, fit: design.fit })
-          .where(and(ofBrand, inArray(pastAds.id, ids)))
-      }
-    }
-  })
-}
-
-/**
- * Draws the design sheet of each look of `kit`, a row a layout, each design labelled as `designLabels` numbers them
- * across the looks, and stores it, its key kept on the look.
- */
-async function drawSheets(on: FeatureRun, kit: { look: ScannedLook; stored: Look }[]): Promise<void> {
-  const labels = designLabels(kit.map(({ stored }) => stored))
-  const keys = new Map(
-    kit.flatMap(({ look }) => look.members.map((design) => [design.lead.pastAdId, design.lead.pictureKey] as const)),
-  )
-  const shown = [...new Set(kit.flatMap(({ stored }) => stored.layouts.flatMap((layout) => layout.pastAds)))]
-  const bytes = await storedPictures(
-    on,
-    shown.map((id) => keys.get(id) ?? ''),
-  )
-  const pictures = new Map(shown.map((id, i) => [id, bytes[i] ?? new Uint8Array()]))
-  for (const { stored } of kit) {
-    const sheet = await drawSheet(
-      stored.name,
-      stored.layouts.map((layout) => ({
-        name: layout.name,
-        designs: layout.pastAds.map((id) => ({
-          label: labels.get(id) ?? '',
-          picture: pictures.get(id) ?? new Uint8Array(),
-        })),
-      })),
-    )
-    if (sheet) stored.sheetKey = await on.files.save(sheet, 'image/jpeg')
-  }
 }
 
 /** The full reads stored on the past ads `ids`, by id. */

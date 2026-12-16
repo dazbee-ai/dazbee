@@ -28,6 +28,8 @@ export interface SiteRead {
   fonts: { family: string; role: string | null }[]
   /** What Firecrawl says of the brand's personality, as it gave it. */
   personality: unknown
+  /** Firecrawl's branding as it gave it: its colours, fonts, personality and logo, each null when it gave none. */
+  branding: { colors: unknown; fonts: unknown; personality: unknown; logo: unknown }
 }
 
 /** A text Firecrawl may give in some other shape, or not at all. */
@@ -76,6 +78,11 @@ const FirecrawlPage = z.object({
     .nullish()
     .catch(null),
 })
+
+/** Firecrawl's branding in an answer, read as it gave it. */
+const RawBranding = z
+  .object({ branding: z.record(z.string(), z.unknown()).nullish().catch(null) })
+  .catch({ branding: null })
 
 export const siteScrape: AiFunctionDef = {
   kind: 'scrape',
@@ -126,5 +133,13 @@ export function siteReadOf(output: CallOutput): SiteRead | null {
     colors,
     fonts,
     personality: branding?.personality ?? null,
+    branding: rawBranding(output.json),
   }
+}
+
+/** Firecrawl's branding in the answer `json`: its colours, fonts, personality and logo as it gave them, or null. */
+function rawBranding(json: unknown): SiteRead['branding'] {
+  const given = RawBranding.parse(json).branding ?? {}
+  const { colors = null, fonts = null, personality = null, logo = null } = given
+  return { colors, fonts, personality, logo }
 }

@@ -131,6 +131,7 @@ async function scan(brand: string, items: ShopItem[]): Promise<void> {
     save: async () => 'unused',
     saveTemporary: async () => 'unused',
     removeTemporary: async () => {},
+    remove: async () => {},
   }
   const on = { db, files, workspace: workspace.id, outside: {}, job: `job-${newId()}` }
   await writeProductsFeed(on, { id: brand, name: 'Harbour' }, items)

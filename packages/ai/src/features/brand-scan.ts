@@ -5,25 +5,23 @@
 // collects it, one stored as a past ad before is dropped, and one an earlier scan screened isn't screened again; the
 // items each screen and full read looks at are kept on the job, so a retried scan gives each call the same items;
 // the past ads read are drawn on numbered grids and the designs made more than once found, each repeat naming its
-// lead; then its brand profile written from the site, the ads' reads and
-// the accounts, and its brand style read from the kept ads' pictures. Once its calls end, the site's branding fills
-// the kit's empty logo, colours and fonts, and the profile's voice the kit's empty voice, in one save, and the
-// accounts found and the items set aside are written beside the kit. The scan stands on its site and its profile:
-// without either it fails, and what the site gave is still filled in. A stage of ads that fails is left out. Beside
-// the ads, its shop is read into the Products feed; a shop that can't be read is left out too. Every call is free to
-// the workspace.
+// lead; the designs grouped into looks, each given its card; then its brand core written from the site, the words of
+// the past ads read and the site's logo, fetched once. Once its calls end, the site's branding fills the kit's empty
+// logo, colours and fonts in one save, the accounts found and the items set aside are written beside the kit, and the
+// core and the looks are written into it with each look's design sheet. The scan stands on its site and its core:
+// without either it fails, and what the site gave and the looks found are still written. A stage of ads that fails is
+// left out. Beside the ads, its shop is read into the Products feed; a shop that can't be read is left out too. Every
+// call is free to the workspace.
 import { and, eq, sql } from 'drizzle-orm'
 
 import { aiJobs, brandKits } from '@dazbee/db'
 import {
-  type AdRead,
   BRAND_SCAN_CALL,
   type BrandAccounts,
-  BrandProfileAnswer,
+  type BrandLooks,
   type BrandScanInput,
   type CallInput,
   type CallOutput,
-  type FoundAccounts,
   FULL_READ_CALL_INDEXES,
   LOOK_CARD_CALL_INDEXES,
   LOOKS_ASSIGN_CALL_INDEXES,
@@ -31,13 +29,10 @@ import {
   MAX_SCREENED,
   type PastAdSource,
   SCREEN_CALL_INDEXES,
-  STYLE_MAX_ADS,
-  styleAnswerOf,
 } from '@dazbee/schema'
 
 import { collectedMetaAds, metaAdsOf, pageAdsCall, pageResultsOf, pageSearchCall } from '../functions/ad-library.ts'
-import { profileCall } from '../functions/brand-profile.ts'
-import { type StyleAd, styleCall } from '../functions/brand-style.ts'
+import { coreCall, coreOf } from '../functions/brand-core.ts'
 import { familiesCall, type FamilyCreative, headlineOf, MAX_FAMILY_CREATIVES } from '../functions/design-families.ts'
 import { fullReadCall, fullReadsOf, ITEMS_A_READ, PICTURES_AN_ITEM } from '../functions/full-read.ts'
 import { collectedLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
@@ -48,7 +43,9 @@ import { shopCall, shopItemsOf } from '../functions/shop.ts'
 import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts'
 import type { CollectedItem } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
-import { fillKitFromScan } from './brand-scan-kit.ts'
+import { writeKitLooks } from './brand-kit-looks.ts'
+import { temporaryLogo } from './brand-logo.ts'
+import { fillKitFromScan, type LogoFile, siteLogoFile } from './brand-scan-kit.ts'
 import {
   lookAssignCall,
   lookCardCall,
@@ -82,7 +79,8 @@ import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
  * planned; once its ads are collected, the items each screen call looks at with their stored first pictures, by its
  * call index, and the items an earlier scan kept that were collected again; the past ads each screen call kept and the
  * items it set aside; the past ads each full read call reads with their stored pictures, by its call index; the
- * past ads kept from each place; and the past ads the families call looks at, with their grids.
+ * past ads kept from each place; the past ads the families call looks at, with their grids; and the site's logo's file
+ * and the stored PNG the core is shown of it.
  */
 interface ScanState {
   corrected: BrandAccounts['corrected']
@@ -98,13 +96,15 @@ interface ScanState {
   kept: Record<PastAdSource, KeptPastAd[]>
   families: { ads: (FamilyCreative & { pastAdId: string })[]; grids: string[] } | null
   looks: LooksState
+  logo: LogoFile | null
+  logoKey: string | null
 }
 
 /** Why a scan fails when its site's scrape gave no page to read. */
 export const SITE_UNREADABLE = 'the website gave no page to read'
 
-/** Why a scan fails when its profile call's answer isn't a profile. */
-const PROFILE_UNREADABLE = 'the brand profile answer could not be read'
+/** Why a scan fails when its core call's answer isn't a brand core. */
+const CORE_UNREADABLE = 'the brand core answer could not be read'
 
 /** The input a scraping call's hold is worked out from: free, so any target. */
 const HELD_SCRAPE: CallInput = { kind: 'scrape', target: 'held' }
@@ -112,7 +112,10 @@ const HELD_SCRAPE: CallInput = { kind: 'scrape', target: 'held' }
 /** The input a text call's hold is worked out from: free, so any words. */
 const HELD_TEXT: CallInput = { kind: 'text', instructions: '', prompt: '', pictures: [] }
 
-/** A brand scan: its site; its page search and LinkedIn ads; its page's ads and posts; their screens; their full reads; its profile. */
+/**
+ * A brand scan: its site; its page search and LinkedIn ads; its page's ads and posts; their screens; their full reads;
+ * their designs, looks and cards; its core.
+ */
 export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
   shape: () => ({ count: 1, reference: false }),
   stages: () => [
@@ -203,36 +206,20 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     })),
     [
       {
-        index: BRAND_SCAN_CALL.profile,
-        fn: 'brand-profile',
+        index: BRAND_SCAN_CALL.core,
+        fn: 'brand-core',
         standsOn: true,
-        unusable: (output) => (profileOf(output) ? null : PROFILE_UNREADABLE),
+        unusable: (output) => (coreOf(output) ? null : CORE_UNREADABLE),
         build({ input, loaded, answers, prompt }) {
           const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
           if (!site) return null
-          const accounts = accountsOf(input, site, loaded, answers)
-          return profileCall(
-            input.name,
-            input.website,
-            site,
-            { reads: readsOf(loaded), accounts: inUse(accounts.found, loaded.corrected) },
-            prompt,
-          )
-        },
-        held: () => HELD_TEXT,
-      },
-      {
-        index: BRAND_SCAN_CALL.style,
-        fn: 'brand-style',
-        build({ loaded, answers, prompt }) {
-          const ads = styleAdsOf(loaded)
-          if (ads.length === 0) return null
-          const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
-          return styleCall(
-            ads,
-            { colors: Object.values(site?.colors ?? {}), fonts: (site?.fonts ?? []).map((font) => font.family) },
-            prompt,
-          )
+          const items = readInOrder(loaded).map((ad) => ({
+            source: ad.source,
+            daysRunning: ad.daysRunning,
+            caption: ad.caption,
+            texts: ad.fullRead?.texts.map((text) => text.words) ?? [],
+          }))
+          return coreCall(input, site, items, loaded.logoKey, prompt)
         },
         held: () => HELD_TEXT,
       },
@@ -262,6 +249,8 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
         kept: { meta: [], instagram: [], linkedin: [] },
         families: null,
         looks: noLooks(),
+        logo: null,
+        logoKey: null,
       },
     }
   },
@@ -297,7 +286,8 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     }
   },
   async staged(on, input, calls, { loaded, answers }) {
-    if (calls.includes(BRAND_SCAN_CALL.pageAds)) await planScreens(on, input, loaded, answers)
+    if (calls.includes(BRAND_SCAN_CALL.site)) await planLogo(on, loaded, answers)
+    else if (calls.includes(BRAND_SCAN_CALL.pageAds)) await planScreens(on, input, loaded, answers)
     else if (calls.includes(SCREEN_CALL_INDEXES[0] ?? -1)) await planFullReads(on, loaded)
     else if (calls.includes(FULL_READ_CALL_INDEXES[0] ?? -1)) await planFamilies(on, loaded)
     else {
@@ -308,21 +298,36 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
   async finished(on, input, answers, loaded) {
     await removeTemporary(on)
     const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
-    const answer = profileOf(answers.get(BRAND_SCAN_CALL.profile))
-    if (!site && !answer) return
-    const found = site ? accountsOf(input, site, loaded, answers).found : null
-    const styleAnswer = styleAnswerOf(textJson(answers.get(BRAND_SCAN_CALL.style)))
-    const style = styleAnswer
-      ? { answer: styleAnswer, pastAds: styleAdsOf(loaded).map((ad) => ad.pastAdId), readAt: new Date().toISOString() }
-      : null
-    try {
-      await fillKitFromScan(on, { id: input.brandId, name: input.name }, { site, answer, found, style })
+    if (!site) return
+    const brand = { id: input.brandId, name: input.name }
+    // Each write is left out on its own when it fails: the calls made stay made, and the scan ends as its calls did.
+    await leftOutOnError(input, 'kit', async () => {
+      await fillKitFromScan(on, brand, {
+        site,
+        found: accountsOf(input, site, loaded, answers).found,
+        logo: loaded.logo,
+      })
       await writeSetAside(on, input, loaded.setAside)
-    } catch (error) {
-      // The calls made stay made: the write into the kit is left out, and the scan still ends as its calls did.
-      console.error(JSON.stringify({ msg: 'brand scan write left out', brand: input.brandId, error: String(error) }))
-    }
+    })
+    await leftOutOnError(input, 'looks', () =>
+      writeKitLooks(on, input.brandId, {
+        core: coreOf(answers.get(BRAND_SCAN_CALL.core)),
+        looks: loaded.looks.built ? loaded.looks.kit : null,
+        counts: countsOf(loaded),
+      }),
+    )
   },
+}
+
+/** Runs the write `write` of the scan of `input`, logging it as left out when it fails. */
+async function leftOutOnError(input: BrandScanInput, what: string, write: () => Promise<void>): Promise<void> {
+  try {
+    await write()
+  } catch (error) {
+    console.error(
+      JSON.stringify({ msg: `brand scan ${what} write left out`, brand: input.brandId, error: String(error) }),
+    )
+  }
 }
 
 /**
@@ -373,13 +378,14 @@ function accountsOf(
   })
 }
 
-/** The accounts the scan reads: each the person corrected as they did, the rest as the scan found them. */
-function inUse(found: FoundAccounts, corrected: BrandAccounts['corrected']): FoundAccounts {
-  return {
-    instagram: corrected.instagram === undefined ? found.instagram : corrected.instagram,
-    facebook: corrected.facebook === undefined ? found.facebook : corrected.facebook,
-    linkedin: corrected.linkedin === undefined ? found.linkedin : corrected.linkedin,
-  }
+/**
+ * Fetches the logo the site's branding links to, once for the scan, and stores the PNG the core is shown of it as the
+ * job's temporary file; a logo that can't be fetched or drawn is left out.
+ */
+async function planLogo(on: FeatureRun, loaded: ScanState, answers: ReadonlyMap<number, CallOutput>): Promise<void> {
+  const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
+  loaded.logo = site ? await siteLogoFile(on, site) : null
+  loaded.logoKey = loaded.logo ? await temporaryLogo(on, loaded.logo.bytes) : null
 }
 
 /**
@@ -470,13 +476,10 @@ async function planFullReads(on: FeatureRun, loaded: ScanState): Promise<void> {
  * two.
  */
 async function planFamilies(on: FeatureRun, loaded: ScanState): Promise<void> {
-  const kept = (['meta', 'linkedin', 'instagram'] as const).flatMap((source) => loaded.kept[source])
-  const place = new Map(loaded.collected.map((item, at) => [pastAdKey(item), at]))
   let planned = loaded.plan?.families
   if (!planned) {
-    planned = kept
-      .filter((ad) => ad.fullRead && ad.pictureKey)
-      .sort((a, b) => (place.get(pastAdKey(a)) ?? 0) - (place.get(pastAdKey(b)) ?? 0))
+    planned = readInOrder(loaded)
+      .filter((ad) => ad.pictureKey)
       .slice(0, MAX_FAMILY_CREATIVES)
       .map((ad) => ({
         pastAdId: ad.pastAdId,
@@ -550,35 +553,34 @@ function collected(
   ]
 }
 
-/** The reads of the past ads the scan kept from each place, in their order. */
-function readsOf(loaded: ScanState): Record<PastAdSource, AdRead[]> {
-  const of = (source: PastAdSource) => loaded.kept[source].flatMap((ad) => (ad.read ? [ad.read] : []))
-  return { meta: of('meta'), instagram: of('instagram'), linkedin: of('linkedin') }
+/** The past ads the scan kept that have a full read, in the order they were collected. */
+function readInOrder(loaded: ScanState): KeptPastAd[] {
+  const place = new Map(loaded.collected.map((item, at) => [pastAdKey(item), at]))
+  return (['meta', 'linkedin', 'instagram'] as const)
+    .flatMap((source) => loaded.kept[source])
+    .filter((ad) => ad.fullRead)
+    .sort((a, b) => (place.get(pastAdKey(a)) ?? 0) - (place.get(pastAdKey(b)) ?? 0))
 }
 
 /**
- * The past ads the style call reads, in the order it numbers them: the kept ads of each place, Instagram first, each
- * with its picture and read, at most STYLE_MAX_ADS.
+ * The scan's counts, as its kit keeps them: the items collected and set aside, the past ads kept with a full read and
+ * how many are paid ads, the designs they make and how many were made more than once, and the designs in a look and
+ * left out.
  */
-function styleAdsOf(loaded: ScanState): (StyleAd & { pastAdId: string })[] {
-  return (['instagram', 'meta', 'linkedin'] as const)
-    .flatMap((source) => loaded.kept[source])
-    .flatMap((ad) =>
-      ad.pictureKey && ad.read ? [{ pastAdId: ad.pastAdId, pictureKey: ad.pictureKey, read: ad.read }] : [],
-    )
-    .slice(0, STYLE_MAX_ADS)
-}
-
-/** A text call's answer, when the output is one. */
-function textJson(output: CallOutput | undefined): unknown {
-  return output?.kind === 'text' ? output.json : undefined
-}
-
-/** The profile call's answer, when it is one. */
-function profileOf(output: CallOutput | undefined): BrandProfileAnswer | null {
-  if (output?.kind !== 'text') return null
-  const answer = BrandProfileAnswer.safeParse(output.json)
-  return answer.success ? answer.data : null
+function countsOf(loaded: ScanState): BrandLooks['counts'] {
+  const kept = readInOrder(loaded)
+  const { designs, kit } = loaded.looks
+  const inLooks = kit.reduce((sum, { look }) => sum + look.members.length, 0)
+  return {
+    collected: loaded.collected.length,
+    setAside: loaded.setAside.size,
+    kept: kept.length,
+    keptAds: kept.filter((ad) => ad.source !== 'instagram').length,
+    designs: designs.length,
+    repeated: designs.filter((design) => design.repeats.length > 0).length,
+    inLooks,
+    leftOut: designs.length - inLooks,
+  }
 }
 
 /** What the site scrape's output read of the site, when it read one. */

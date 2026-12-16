@@ -1,0 +1,153 @@
+// What a build of a brand's looks writes into its kit, in one step: each look's design sheet drawn and stored, then the
+// brand core, the looks, the looks the person switched off and the scan's counts written on the kit's row while it is
+// held, with each past ad's look; then the sheets nothing points to any more deleted.
+import { and, eq, inArray, sql } from 'drizzle-orm'
+
+import { brandKits, pastAds } from '@dazbee/db'
+import type { BrandCore, BrandLooks, Look } from '@dazbee/schema'
+
+import { NEVER_SAVED } from '../brand-kit/save.ts'
+import type { BuiltLook } from './brand-scan-looks.ts'
+import { designLabels, drawSheet } from './design-sheets.ts'
+import { storedPictures } from './past-ads.ts'
+import type { FeatureRun } from './types.ts'
+
+/**
+ * What a build gives the kit: the brand core, or null to keep the kit's own; the looks, or null to keep the kit's own,
+ * as a build whose looks couldn't be worked out does; and its counts.
+ */
+export interface BuiltKit {
+  core: BrandCore | null
+  looks: BuiltLook[] | null
+  counts: BrandLooks['counts']
+}
+
+/**
+ * Writes `built` into the kit of the brand `brand`, made when missing: its looks' sheets drawn and stored, then, while
+ * the kit's row is held, the core and looks written, a look the person switched off kept off when a new look holds
+ * most of its designs, and each version of a design in a look written on its past ad with the look and its fit, every
+ * other past ad of the brand in none. A kit with no core, before or now, is left unwritten. The sheets of the looks it
+ * replaces, and any drawn and left unwritten, are deleted unless a kit still points to them.
+ */
+export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltKit): Promise<void> {
+  if (built.looks) await drawSheets(on, built.looks)
+  const drawn = sheetKeys(built.looks?.map(({ stored }) => stored) ?? [])
+  const mine = and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, on.workspace))
+  const replaced = await on.db.transaction(async (tx) => {
+    await tx
+      .insert(brandKits)
+      .values({ brandId: brand, workspaceId: on.workspace, updatedAt: NEVER_SAVED })
+      .onConflictDoNothing()
+    const [row] = await tx.select({ looks: brandKits.looks }).from(brandKits).where(mine).for('update')
+    const before = row?.looks ?? null
+    const core = built.core ?? before?.core
+    if (!core) return drawn
+    const looks = built.looks?.map(({ stored }) => stored)
+    const kit: BrandLooks = looks
+      ? {
+          core,
+          looks,
+          off: carriedOff(before, looks),
+          builtAt: new Date().toISOString(),
+          stale: false,
+          counts: built.counts,
+        }
+      : {
+          core,
+          looks: before?.looks ?? [],
+          off: before?.off ?? [],
+          builtAt: before?.builtAt ?? new Date().toISOString(),
+          stale: before?.stale ?? false,
+          counts: before?.counts ?? built.counts,
+        }
+    await tx.update(brandKits).set({ looks: kit }).where(mine)
+    if (built.looks) {
+      const ofBrand = and(eq(pastAds.workspaceId, on.workspace), eq(pastAds.brandId, brand))
+      await tx.update(pastAds).set({ lookId: null, fit: null }).where(ofBrand)
+      for (const { look } of built.looks) {
+        for (const design of look.members) {
+          const ids = [design.lead, ...design.repeats].map((ad) => ad.pastAdId)
+          await tx
+            .update(pastAds)
+            .set({ lookId: look.id, fit: design.fit })
+            .where(and(ofBrand, inArray(pastAds.id, ids)))
+        }
+      }
+    }
+    const kept = new Set(sheetKeys(kit.looks))
+    return [...sheetKeys(before?.looks ?? []), ...drawn].filter((key) => !kept.has(key))
+  })
+  await removeSheets(on, replaced)
+}
+
+/**
+ * The looks of `looks` the person keeps off after a build: each new look that holds more than half of the designs of a
+ * look they switched off in `before`, by their leads; any other comes back on.
+ */
+export function carriedOff(before: Pick<BrandLooks, 'looks' | 'off'> | null, looks: readonly Look[]): string[] {
+  const off = new Set(before?.off ?? [])
+  const offLooks = (before?.looks ?? []).filter((look) => off.has(look.id) && look.leads.length > 0)
+  return looks
+    .filter((look) => {
+      const leads = new Set(look.leads)
+      return offLooks.some((old) => old.leads.filter((id) => leads.has(id)).length > old.leads.length / 2)
+    })
+    .map((look) => look.id)
+}
+
+/** The keys of the sheets of `looks`. */
+function sheetKeys(looks: readonly Look[]): string[] {
+  return looks.flatMap((look) => (look.sheetKey ? [look.sheetKey] : []))
+}
+
+/** Deletes each sheet of `keys` that no kit of the workspace points to; one that can't be deleted is left. */
+async function removeSheets(on: FeatureRun, keys: readonly string[]): Promise<void> {
+  for (const key of new Set(keys)) {
+    const [used] = await on.db
+      .select({ brandId: brandKits.brandId })
+      .from(brandKits)
+      .where(
+        and(
+          eq(brandKits.workspaceId, on.workspace),
+          sql`${brandKits.looks} -> 'looks' @> ${JSON.stringify([{ sheetKey: key }])}::jsonb`,
+        ),
+      )
+      .limit(1)
+    if (used) continue
+    try {
+      await on.files.remove(key)
+    } catch (error) {
+      console.error(JSON.stringify({ msg: 'look sheet not deleted', key, error: String(error) }))
+    }
+  }
+}
+
+/**
+ * Draws the design sheet of each look of `kit`, a row a layout, each design labelled as `designLabels` numbers them
+ * across the looks, and stores it, its key kept on the look.
+ */
+async function drawSheets(on: FeatureRun, kit: readonly BuiltLook[]): Promise<void> {
+  const labels = designLabels(kit.map(({ stored }) => stored))
+  const keys = new Map(
+    kit.flatMap(({ look }) => look.members.map((design) => [design.lead.pastAdId, design.lead.pictureKey] as const)),
+  )
+  const shown = [...new Set(kit.flatMap(({ stored }) => stored.layouts.flatMap((layout) => layout.pastAds)))]
+  const bytes = await storedPictures(
+    on,
+    shown.map((id) => keys.get(id) ?? ''),
+  )
+  const pictures = new Map(shown.map((id, i) => [id, bytes[i] ?? new Uint8Array()]))
+  for (const { stored } of kit) {
+    const sheet = await drawSheet(
+      stored.name,
+      stored.layouts.map((layout) => ({
+        name: layout.name,
+        designs: layout.pastAds.map((id) => ({
+          label: labels.get(id) ?? '',
+          picture: pictures.get(id) ?? new Uint8Array(),
+        })),
+      })),
+    )
+    if (sheet) stored.sheetKey = await on.files.save(sheet, 'image/jpeg')
+  }
+}

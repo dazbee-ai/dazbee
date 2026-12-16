@@ -172,7 +172,7 @@ export const ar: Messages = {
           ads: { name: 'الإعلانات والمنشورات', line: 'إعلانات Meta ومنشورات Instagram وإعلانات LinkedIn' },
           reads: { name: 'قراءة الإعلانات', line: 'ما يفعله كل إعلان سابق' },
           looks: { name: 'المظاهر', line: 'تصاميمها مجمّعة في المظاهر التي تستخدمها، ولكل مظهر قواعده' },
-          profile: { name: 'ملف العلامة', line: 'من يشتري، والمظهر، والإعلانات التي تنشرها' },
+          core: { name: 'جوهر العلامة', line: 'ما تبيعه، ولمن، وكيف تتحدث' },
         },
       },
       profile: {
@@ -2743,6 +2743,7 @@ export const ar: Messages = {
       'looks-group': 'المظاهر',
       'looks-assign': 'فرز المظاهر',
       'look-card': 'قواعد المظهر',
+      'brand-core': 'جوهر العلامة',
       'brand-style': 'أسلوب العلامة',
     },
     units: {

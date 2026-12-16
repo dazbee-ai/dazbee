@@ -75,6 +75,7 @@ const MADE_UP: Partial<Record<string, (request: SellerRequest) => SellerOutput>>
   'looks-group': groupAnswer,
   'looks-assign': assignAnswer,
   'look-card': cardAnswer,
+  'brand-core': () => ({ kind: 'text', text: '', json: coreAnswer() }),
 }
 
 let sites: TestSites
@@ -194,13 +195,13 @@ export async function uploadFonts(who: FlowWorkspace, families: string[]): Promi
   }
 }
 
-/** What the scans wrote beside the brand's kit: its profile, its unmatched fonts and its accounts. */
+/** What the scans wrote beside the brand's kit: its brand core and looks, its unmatched fonts and its accounts. */
 export async function besideKit(who: FlowWorkspace) {
   const [row] = await db
-    .select({ profile: brandKits.profile, unmatchedFonts: brandKits.unmatchedFonts, accounts: brandKits.accounts })
+    .select({ looks: brandKits.looks, unmatchedFonts: brandKits.unmatchedFonts, accounts: brandKits.accounts })
     .from(brandKits)
     .where(and(eq(brandKits.brandId, who.brand), eq(brandKits.workspaceId, who.workspace)))
-  return { profile: row?.profile ?? null, unmatchedFonts: row?.unmatchedFonts ?? [], accounts: row?.accounts ?? null }
+  return { looks: row?.looks ?? null, unmatchedFonts: row?.unmatchedFonts ?? [], accounts: row?.accounts ?? null }
 }
 
 /**
@@ -231,6 +232,27 @@ async function recordedSeller(
   for (const model of ['firecrawl-scrape-v2', 'scrapecreators-api', 'gpt-6-luna', 'gpt-6.1-terra'])
     await addPrices(seller, model, PRICES)
   return adapter
+}
+
+/** A brand core's answer, its one line `oneLine`. */
+export function coreAnswer(oneLine = 'A made-up brand that sells made-up things') {
+  return {
+    one_line: oneLine,
+    audience: 'People who buy made-up things',
+    positioning: 'The only made-up brand',
+    product_lines: [{ name: 'Made-up things', kind: 'physical' }],
+    offers_seen: [],
+    voice: {
+      traits: ['plain'],
+      how_it_writes: 'Short sentences',
+      uses: ['made up'],
+      never: ['hype'],
+      own_lines: ['It is made up.'],
+    },
+    ad_voice: 'The same as its posts',
+    logo: 'A black wordmark',
+    brand_colours: [{ hex: '#000000', name: 'black' }],
+  }
 }
 
 /**

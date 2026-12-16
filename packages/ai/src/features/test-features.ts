@@ -41,6 +41,7 @@ import { READING_PROMPT } from '../prompts/ads/reading.ts'
 import { REFERENCE_READER } from '../prompts/ads/reference.ts'
 import { REFINE_EDITOR } from '../prompts/ads/refine-editor.ts'
 import { AD_READ_PROMPT } from '../prompts/brand/ad-read.ts'
+import { BRAND_CORE_PROMPT } from '../prompts/brand/brand-core.ts'
 import { BRAND_PROFILE_PROMPT } from '../prompts/brand/brand-profile.ts'
 import { BRAND_STYLE_PROMPT } from '../prompts/brand/brand-style.ts'
 import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest, useSeller } from '../sellers/seller.ts'
@@ -341,6 +342,19 @@ function plainAnswer(input: CallInput, picture: { bytes: Uint8Array; type: strin
   return { kind: 'text' as const, text: JSON.stringify(json), json }
 }
 
+/** A brand core's answer, for the brand core's calls. */
+const CORE = {
+  one_line: 'A coffee roaster in a harbour town',
+  audience: 'Coffee drinkers',
+  positioning: 'Roasted by the sea',
+  product_lines: [{ name: 'Coffee', kind: 'physical' }],
+  offers_seen: [],
+  voice: { traits: ['warm'], how_it_writes: 'Short lines', uses: ['harbour'], never: ['hype'], own_lines: ['Hello.'] },
+  ad_voice: 'The same as its posts',
+  logo: 'A wordmark',
+  brand_colours: [{ hex: '#123456', name: 'navy' }],
+}
+
 /** A brand profile's answer, for the brand profile's calls. */
 export const PROFILE = {
   one_line: 'Coffee roasted by the harbour.',
@@ -450,6 +464,7 @@ function textAnswer(instructions: string): unknown {
     return { instruction: 'Make the price bigger.', summary: 'Bigger price', pinned_only: false }
   if (instructions.startsWith(PLANNER_PROMPT)) return LAYER_PLAN
   if (instructions === READING_PROMPT) return { blocks: [] }
+  if (instructions === BRAND_CORE_PROMPT) return CORE
   if (instructions === BRAND_PROFILE_PROMPT) return PROFILE
   if (instructions === BRAND_STYLE_PROMPT) return STYLE
   if (instructions === AD_READ_PROMPT) return { reads: [] }

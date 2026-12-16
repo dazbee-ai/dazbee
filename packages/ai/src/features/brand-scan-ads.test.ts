@@ -149,12 +149,12 @@ describe('the brand scan’s ads', () => {
     expect((await kitOf(who)).setAside).toHaveLength(photos.length)
   })
 
-  it('keeps no past ad when the screen fails, and still writes the profile', async () => {
+  it('keeps no past ad when the screen fails, and still writes the brand core', async () => {
     const who = await flowWorkspace()
     const { ended } = await scan(who, 'sleepyowl', { screen: 'fail' })
     expect(ended.state).toBe('done')
     expect(await pastAdsOf(who)).toEqual([])
-    expect((await besideKit(who)).profile).not.toBeNull()
+    expect((await besideKit(who)).looks).not.toBeNull()
   })
 
   it('collects every post again on a rescan, screening only the new one and keeping the posts it kept', async () => {
@@ -265,7 +265,7 @@ describe('the brand scan’s ads', () => {
       who,
       'sleepyowl',
       { [`full-read#${failed}`]: 'fail' },
-      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-profile' && crash.abort('taken-back')) },
+      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-core' && crash.abort('taken-back')) },
     )
     await expect(taken).rejects.toBe('taken-back')
     const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))
@@ -290,7 +290,7 @@ describe('the brand scan’s ads', () => {
       who,
       'sleepyowl',
       { posts: 'fail', [`full-read#${failed}`]: 'fail' },
-      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-profile' && crash.abort('taken-back')) },
+      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-core' && crash.abort('taken-back')) },
     )
     await expect(taken).rejects.toBe('taken-back')
     const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))
@@ -324,7 +324,7 @@ describe('the brand scan’s ads', () => {
       who,
       'sleepyowl',
       { 'design-families': families, [`full-read#${failed}`]: 'fail' },
-      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-profile' && crash.abort('taken-back')) },
+      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-core' && crash.abort('taken-back')) },
     ).catch((error: unknown) => error)
     expect(first).toBe('taken-back')
     const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))
@@ -431,15 +431,15 @@ describe('the brand scan’s ads', () => {
     expect(shown?.deletedAt).not.toBeNull()
   })
 
-  it('writes the profile from the site alone when ScrapeCreators fails', async () => {
+  it('writes the brand core from the site alone when ScrapeCreators fails', async () => {
     const who = await flowWorkspace()
     const { ended, requests } = await scan(who, 'sleepyowl', { 'ad-library': 'fail', posts: 'fail' })
     expect(ended.state).toBe('done')
-    const prompt = profilePrompt(requests)
-    expect(prompt).toContain('Ads running now: none read.')
-    expect(prompt).toContain('Social posts: none read.')
+    const prompt = corePrompt(requests)
+    expect(prompt).toContain('Words of its paid ads, longest running first (0):')
+    expect(prompt).toContain('Words of its posts (0):')
     expect(await pastAdsOf(who)).toEqual([])
-    expect((await besideKit(who)).profile).not.toBeNull()
+    expect((await besideKit(who)).looks).not.toBeNull()
   })
 
   it('reads the accounts the person corrected in place of those the site links to, keeping the corrections', async () => {
@@ -492,11 +492,11 @@ function postsRequest(requests: Requests) {
   return requests.find((request) => request.call.function === 'posts')?.input
 }
 
-/** The words the profile call of a scan was given. */
-function profilePrompt(requests: Requests): string {
-  const profile = requests.find((request) => request.call.function === 'brand-profile')
-  if (profile?.input.kind !== 'text') throw new Error('no profile call')
-  return profile.input.prompt
+/** The words the core call of a scan was given. */
+function corePrompt(requests: Requests): string {
+  const core = requests.find((request) => request.call.function === 'brand-core')
+  if (core?.input.kind !== 'text') throw new Error('no core call')
+  return core.input.prompt
 }
 
 /** The brand's kit row: what it remembers the screen set aside. */

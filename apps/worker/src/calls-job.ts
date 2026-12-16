@@ -105,6 +105,10 @@ export function workspaceFiles(storage: Storage, workspace: string): PictureFile
     async removeTemporary(folder) {
       await storage.deleteFolder(temporaryFolder(workspace, folder))
     },
+    async remove(key) {
+      if (!key.startsWith(own)) throw new Error(`the picture ${key} is not the workspace’s`)
+      await storage.delete(key)
+    },
   }
 }
 

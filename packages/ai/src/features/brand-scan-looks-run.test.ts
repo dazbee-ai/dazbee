@@ -51,7 +51,7 @@ describe('the brand scan’s looks', () => {
       who,
       'sleepyowl',
       { 'design-families': 'fail' },
-      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-profile' && crash.abort('taken-back')) },
+      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-core' && crash.abort('taken-back')) },
     ).catch((error: unknown) => error)
     expect(first).toBe('taken-back')
     const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))
@@ -141,7 +141,7 @@ describe('the brand scan’s looks', () => {
       who,
       'sleepyowl',
       { 'design-families': families, 'looks-assign#113': 'fail' },
-      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-profile' && crash.abort('taken-back')) },
+      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-core' && crash.abort('taken-back')) },
     ).catch((error: unknown) => error)
     expect(first).toBe('taken-back')
     const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))

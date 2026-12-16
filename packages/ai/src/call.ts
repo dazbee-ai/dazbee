@@ -41,6 +41,8 @@ export interface PictureFiles {
   saveTemporary(folder: string, bytes: Uint8Array, type: string): Promise<string>
   /** Deletes the temporary folder `folder` and every picture `saveTemporary` stored in it. */
   removeTemporary(folder: string): Promise<void>
+  /** Deletes the original `key` that `save` stored, which nothing points to any more. */
+  remove(key: string): Promise<void>
 }
 
 /** Records the pictures a call made as assets of the brand its job is for. */

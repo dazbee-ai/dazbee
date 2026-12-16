@@ -243,6 +243,12 @@ const PRESETS: Record<
     ceiling: 16000,
     prompt: '5de05b28da0d29d579418a16923cb839e2d6543932077b3640ec037607b40e0b',
   },
+  'brand-core/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 8000,
+    prompt: '4fc1a6ae3c5ee67ad5c0b18f26c813ab54bee98f3f7c70d3f1a4a58c8f3dd7b7',
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */

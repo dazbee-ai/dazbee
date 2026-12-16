@@ -183,7 +183,7 @@ export const en = {
           ads: { name: 'Ads and posts', line: 'Meta ads, Instagram posts and LinkedIn ads' },
           reads: { name: 'Reading the ads', line: 'What each past ad does' },
           looks: { name: 'Looks', line: 'Its designs grouped into the looks it uses, each with its rules' },
-          profile: { name: 'Brand profile', line: 'Who buys, the look and the ads it runs' },
+          core: { name: 'Brand core', line: 'What it sells, to whom, and how it sounds' },
         },
       },
       /** The brand profile: what the scan learned of the brand, each field the person can correct. */
@@ -2895,6 +2895,7 @@ export const en = {
       'looks-group': 'Looks',
       'looks-assign': 'Looks sorting',
       'look-card': 'Look rules',
+      'brand-core': 'Brand core',
       'brand-style': 'Brand style',
     },
     units: {

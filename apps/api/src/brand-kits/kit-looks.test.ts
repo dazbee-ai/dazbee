@@ -59,7 +59,7 @@ async function pastAd(team: Team, fields: Partial<typeof pastAds.$inferInsert> =
 describe('the looks', () => {
   it('reads as none before a scan, then the looks without their sheets and each design with its versions', async () => {
     const team = await addTeam({ allowance: 0n })
-    expect(await view(team)).toEqual({ looks: null, designs: [] })
+    expect(await view(team)).toEqual({ looks: null, designs: [], rebuild: { going: false, nextAt: null } })
     await withLooks(team)
     const lead = await pastAd(team, { daysRunning: 90, lookId: LOOKS.looks[0]?.id ?? null })
     await pastAd(team, { leadId: lead })

@@ -6,6 +6,7 @@ import { BrandLooks, type LookPastAdView } from '@dazbee/schema'
 
 import {
   adTag,
+  designsLeft,
   layoutDesigns,
   looksInOrder,
   looksNotice,
@@ -99,6 +100,15 @@ describe('peekOf', () => {
     const ids = Array.from({ length: PEEK + 5 }, (_, i) => `d${i}`)
     const designs = new Map(ids.map((id) => [id, design(id)]))
     expect(peekOf(lookOf({ layouts: [layout(ids)] }), designs)).toHaveLength(PEEK)
+  })
+})
+
+describe('designsLeft', () => {
+  it('counts a look’s designs less those removed, each once though two layouts show it', () => {
+    const designs = new Map([design('a'), design('b', { removed: true }), design('c')].map((d) => [d.id, d]))
+    const look = lookOf({ designs: 3, layouts: [layout(['a', 'b']), layout(['b', 'c'])] })
+    expect(designsLeft(look, designs)).toBe(2)
+    expect(designsLeft(lookOf({ designs: 3, layouts: [layout(['a', 'c'])] }), designs)).toBe(3)
   })
 })
 

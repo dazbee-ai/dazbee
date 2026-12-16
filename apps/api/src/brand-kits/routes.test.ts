@@ -364,15 +364,29 @@ describe('brand scans', () => {
       json: { refusal: 'no-past-ads' },
     })
     await readPastAd('post-2')
+    const looks = `/brands/${team.brand}/kit/looks`
+    expect(await scanAsk(team, team.editor, 'GET', looks)).toMatchObject({
+      status: 200,
+      json: { rebuild: { going: false, nextAt: null } },
+    })
     expect((await scanAsk(team, team.reviewer, 'POST', rebuild)).status).toBe(403)
     const started = await scanAsk(team, team.editor, 'POST', rebuild)
     expect(started.status).toBe(201)
     const job = await jobRow((started.json as { job: string }).job)
     expect(job).toMatchObject({ kind: 'kit-rebuild', input: { brandId: team.brand } })
     expect(await db.select().from(aiLedger).where(eq(aiLedger.jobId, job.id))).toEqual([])
+    // Another tab sees the rebuild going, and a second one the same day is refused in a rebuild's own words.
+    expect(await scanAsk(team, team.editor, 'GET', looks)).toMatchObject({
+      status: 200,
+      json: { rebuild: { going: true, nextAt: nextIndiaMidnight() } },
+    })
     expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
       status: 429,
-      json: { refusal: 'brand-limit', nextAt: nextIndiaMidnight() },
+      json: {
+        error: 'This brand’s looks were rebuilt today; rebuild them again tomorrow',
+        refusal: 'brand-limit',
+        nextAt: nextIndiaMidnight(),
+      },
     })
   })
 

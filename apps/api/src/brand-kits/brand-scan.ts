@@ -15,6 +15,7 @@ import {
   type BrandScanStageState,
   type BrandScanStatus,
   type CallState,
+  type KitLooksView,
   MAX_URL_LENGTH,
 } from '@dazbee/schema'
 
@@ -176,6 +177,12 @@ export async function scanNewBrand(db: Db, scans: Omit<BrandScans, 'db'>, starte
   } catch (error) {
     logError('brand-scan-not-started', error, { brand: starter.brand.id })
   }
+}
+
+/** Whether a rebuild of the brand's looks is going, and when the next may start once the day's rebuilds are used. */
+export async function rebuildState(db: Db | Tx, workspace: string, brand: string): Promise<KitLooksView['rebuild']> {
+  const limit = await dayLimit(db, workspace, brand, 'kit-rebuild', REBUILDS_A_DAY)
+  return { going: await going(db, workspace, brand, 'kit-rebuild'), nextAt: limit?.nextAt ?? null }
 }
 
 /** The brand's latest scan as the kit page and agents read it; `on` says whether scanning is on. */

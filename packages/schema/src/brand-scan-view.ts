@@ -52,12 +52,14 @@ export type LookPastAdView = z.infer<typeof LookPastAdView>
 
 /**
  * The brand's looks as the kit page reads them: the kit's brand core and looks, without where their sheets are stored,
- * null before a scan wrote them; and every design its scans kept and read in full, the longest-running first, the
- * removed ones too, so they can be put back.
+ * null before a scan wrote them; every design its scans kept and read in full, the longest-running first, the removed
+ * ones too, so they can be put back; and whether a rebuild of the looks is going, with when the next may start once the
+ * day's rebuilds are used (null when one may start now).
  */
 export const KitLooksView = z.object({
   looks: BrandLooks.extend({ looks: z.array(Look.omit({ sheetKey: true })) }).nullable(),
   designs: z.array(LookPastAdView),
+  rebuild: z.object({ going: z.boolean(), nextAt: z.iso.datetime().nullable() }),
 })
 export type KitLooksView = z.infer<typeof KitLooksView>
 

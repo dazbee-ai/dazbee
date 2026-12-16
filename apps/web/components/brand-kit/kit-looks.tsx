@@ -4,8 +4,8 @@
 // and one row per look, most paid ads first, with its name, share, designs, a strip of its ads and its On/Off switch.
 // Opening a row shows what the look is and its layouts, each with its ads in rows, tagged as an ad with its days or a post,
 // how many more versions each has, and a button that removes it from the kit, or puts it back. When ads were removed
-// or put back since the looks were made, a notice offers to rebuild them. A Reviewer sees the looks with nothing to
-// change.
+// or put back since the looks were made, a notice offers to rebuild them, saying when the next rebuild may start once
+// the day's is used. A Reviewer sees the looks with nothing to change.
 import { useId, useState } from 'react'
 
 import type { KitLooksView, LookPastAdView } from '@dazbee/schema'
@@ -21,6 +21,7 @@ import { counted, format } from '@/lib/i18n/index.ts'
 
 import {
   adTag,
+  designsLeft,
   layoutDesigns,
   looksInOrder,
   looksNotice,
@@ -29,7 +30,7 @@ import {
   peekOf,
   type ShownLooks,
 } from './kit-looks-shown.ts'
-import { KIT_CARD } from './scan-status.tsx'
+import { KIT_CARD, nextWords } from './scan-status.tsx'
 
 /** What the person may change: left out for a member who may only view the looks. */
 export interface LooksChanges {
@@ -66,6 +67,19 @@ export function KitLooks({
   const notice = looksNotice(looks)
   const thumbnail = (design: LookPastAdView) => brandPath(workspaceId, brandId, 'assets', design.assetId, 'thumbnail')
   const said = (reason: string | null) => setError(reason && format(t.failed, { reason }))
+  // The looks of paid ads, for the share bar: a look made of posts only holds none of them.
+  const sharing = ordered.filter(({ look }) => look.ads > 0)
+  // A wait that has passed, on a page left open, holds nothing back.
+  const { nextAt } = view.rebuild
+  const waiting = !changes?.rebuilding && nextAt !== null && Date.parse(nextAt) > Date.now()
+  const waitWords = waiting ? nextWords(locale, nextAt) : null
+  const rebuildLabel = changes?.rebuilding
+    ? t.rebuilding
+    : waiting
+      ? waitWords
+        ? format(t.rebuildAt, { when: waitWords })
+        : t.rebuildTomorrow
+      : t.rebuild
 
   return (
     <section aria-labelledby="kit-looks" data-testid="kit-looks" className={cn(KIT_CARD, 'rise gap-0')}>
@@ -85,11 +99,11 @@ export function KitLooks({
           <Button
             variant="secondary"
             size="sm"
-            disabled={changes.rebuilding}
+            disabled={changes.rebuilding || waiting}
             onClick={() => void changes.rebuild().then(said)}
           >
             <ArrowsClockwiseIcon size={15} aria-hidden className={cn(changes.rebuilding && 'animate-spin')} />
-            {changes.rebuilding ? t.rebuilding : t.rebuild}
+            {rebuildLabel}
           </Button>
         </div>
       )}
@@ -103,17 +117,17 @@ export function KitLooks({
       {paid > 0 && (
         <div className="mt-5 flex flex-col gap-2.5">
           <div aria-hidden className="flex h-2.5 max-w-[40rem] gap-0.5 overflow-hidden rounded-full">
-            {ordered.map(({ look, colour, off }) => (
+            {sharing.map(({ look, colour, off }) => (
               <i
                 key={look.id}
                 className="block h-full transition-opacity duration-300"
-                style={{ flexGrow: Math.max(look.adShare, 0.004), background: colour, opacity: off ? 0.2 : 1 }}
+                style={{ flexGrow: look.adShare, background: colour, opacity: off ? 0.2 : 1 }}
               />
             ))}
           </div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-tiny text-muted">
             <li>{counted(locale, t.share, paid)}</li>
-            {ordered.map(({ look, colour }) => (
+            {sharing.map(({ look, colour }) => (
               <li key={look.id} className="inline-flex items-center gap-1.5">
                 <i aria-hidden className="inline-block size-2 rounded-[2px]" style={{ background: colour }} />
                 {look.name} <span className="tabular-nums">{percent(look.adShare)}</span>
@@ -168,7 +182,7 @@ function LookRow({
   const body = useId()
   const meta = [
     paid === 0 ? null : look.ads === 0 ? t.postsOnly : format(t.adShare, { share: percent(look.adShare) }),
-    counted(locale, t.designs, look.designs),
+    counted(locale, t.designs, designsLeft(look, designs)),
   ].filter(Boolean)
   return (
     <li data-look={look.id} data-off={off || undefined} className="border-t border-line first:border-t-0">
@@ -251,10 +265,11 @@ function LookRow({
                     </span>
                   </p>
                   <ul className="flex flex-wrap gap-2.5">
-                    {shown.map((design) => (
+                    {shown.map((design, at) => (
                       <AdTile
                         key={design.id}
                         design={design}
+                        place={{ n: at + 1, count: shown.length, layout: layout.name }}
                         src={thumbnail(design)}
                         remove={changes && ((to) => void changes.remove(design.id, to).then(said))}
                       />
@@ -320,10 +335,13 @@ function LookSwitch({
 /** One design in a layout's strip: its picture, its tag, how many more versions it has, and Remove or Put back. */
 function AdTile({
   design,
+  place,
   src,
   remove,
 }: {
   design: LookPastAdView
+  /** Where it is in its layout's strip, for the remove button's label. */
+  place: { n: number; count: number; layout: string }
   src: string
   remove?: ((removed: boolean) => void) | undefined
 }) {
@@ -335,7 +353,13 @@ function AdTile({
     <li className="group relative flex w-[7.5rem] shrink-0 flex-col gap-1.5">
       <div className="relative aspect-[4/5] overflow-hidden rounded-[0.5rem] bg-surface outline outline-1 -outline-offset-1 outline-line">
         {design.link ? (
-          <a href={design.link} target="_blank" rel="noreferrer noopener" aria-label={t.open} className={FOCUS_RING}>
+          <a
+            href={design.link}
+            target="_blank"
+            rel="noreferrer noopener"
+            aria-label={tag.kind === 'post' ? t.openPost : t.open}
+            className={FOCUS_RING}
+          >
             <Picture src={src} removed={design.removed} />
           </a>
         ) : (
@@ -359,7 +383,7 @@ function AdTile({
           <Tooltip label={t.remove}>
             <button
               type="button"
-              aria-label={t.remove}
+              aria-label={format(t.removeOne, { what: words, ...place })}
               onClick={() => remove(true)}
               className={cn(
                 'absolute end-1.5 top-1.5 grid size-7 cursor-pointer place-items-center rounded-[0.4375rem] bg-media-scrim text-on-media opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100',

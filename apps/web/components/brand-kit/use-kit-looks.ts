@@ -1,8 +1,9 @@
 'use client'
 
-// The brand's looks as the Brand kit page shows them: read again as the page opens and each time its scan moves on; a
-// look switched off or back on, and a design removed or put back, shown at once and sent, put back as they were when
-// that fails; and a rebuild started and waited for until its looks are written.
+// The brand's looks as the Brand kit page shows them: read again as the page opens, each time its scan moves on and
+// each time the tab is shown again; a look switched off or back on, and a design removed or put back, shown at once and
+// sent, put back as they were when that fails; and a rebuild, started here or in another tab, waited for until its
+// looks are written.
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { KitLooksView } from '@dazbee/schema'
@@ -37,7 +38,7 @@ export function useKitLooks(
   scanMoved: string,
 ): KitLooks {
   const [view, setView] = useState(first)
-  const [rebuilding, setRebuilding] = useState(false)
+  const [started, setStarted] = useState(false)
   // Whether the page is still open, so a rebuild's wait stops when it closes.
   const open = useRef(true)
   useEffect(() => {
@@ -60,13 +61,36 @@ export function useKitLooks(
 
   useEffect(() => {
     let current = true
-    void read().then((next) => {
-      if (next && current) setView(next)
-    })
+    const reload = () =>
+      void read().then((next) => {
+        if (next && current) setView(next)
+      })
+    reload()
+    const shown = () => {
+      if (document.visibilityState === 'visible') reload()
+    }
+    document.addEventListener('visibilitychange', shown)
     return () => {
       current = false
+      document.removeEventListener('visibilitychange', shown)
     }
   }, [read, scanMoved])
+
+  // A rebuild another tab started: its looks read until it ends.
+  const goingElsewhere = view.rebuild.going && !started
+  useEffect(() => {
+    if (!goingElsewhere) return
+    let current = true
+    const timer = setInterval(() => {
+      void read().then((next) => {
+        if (next && current && !next.rebuild.going) setView(next)
+      })
+    }, REBUILD_POLL_MS)
+    return () => {
+      current = false
+      clearInterval(timer)
+    }
+  }, [goingElsewhere, read])
 
   const setOff = useCallback(
     async (lookId: string, off: boolean) => {
@@ -101,6 +125,7 @@ export function useKitLooks(
     async (pastAdId: string, removed: boolean) => {
       const mark = (to: boolean, stale?: boolean) =>
         setView((v) => ({
+          ...v,
           looks: v.looks && stale !== undefined ? { ...v.looks, stale } : v.looks,
           designs: v.designs.map((design) => (design.id === pastAdId ? { ...design, removed: to } : design)),
         }))
@@ -130,7 +155,7 @@ export function useKitLooks(
     } catch (e) {
       return reasonOf(e)
     }
-    setRebuilding(true)
+    setStarted(true)
     const until = Date.now() + REBUILD_WAIT_MS
     while (open.current && Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, REBUILD_POLL_MS))
@@ -140,9 +165,9 @@ export function useKitLooks(
         break
       }
     }
-    if (open.current) setRebuilding(false)
+    if (open.current) setStarted(false)
     return null
   }, [path, read, view.looks?.builtAt])
 
-  return { view, setOff, remove, rebuilding, rebuild }
+  return { view, setOff, remove, rebuilding: started || view.rebuild.going, rebuild }
 }

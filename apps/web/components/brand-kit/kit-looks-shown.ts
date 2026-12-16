@@ -65,6 +65,18 @@ export function peekOf(look: ShownLook, designs: ReadonlyMap<string, LookPastAdV
   return shown
 }
 
+/** How many of a look's designs are left in: its designs, less those of its layouts the person removed. */
+export function designsLeft(look: ShownLook, designs: ReadonlyMap<string, LookPastAdView>): number {
+  const removed = new Set(
+    look.layouts.flatMap((layout) =>
+      layoutDesigns(layout, designs)
+        .filter((d) => d.removed)
+        .map((d) => d.id),
+    ),
+  )
+  return Math.max(0, look.designs - removed.size)
+}
+
 /** Whether no looks were found, or every look is off, so new drafts use the brand roles only. */
 export function looksNotice(looks: ShownLooks): LooksNotice {
   if (looks.looks.length === 0) return 'none'

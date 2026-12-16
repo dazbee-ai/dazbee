@@ -1,12 +1,17 @@
 // The brand's looks as the kit page reads and changes them: the kit's brand core and looks with every design its scans
-// kept, and a look switched off or back on. Switching a look takes effect at once, in every later plan, and leaves the
+// kept and whether a rebuild is going, and a look switched off or back on. Switching a look takes effect at once, in every later plan, and leaves the
 // looks up to date; it never changes when the kit was last saved.
 import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 
 import { assets, brandKits, type Db, pastAds } from '@dazbee/db'
 import { KitLooksView } from '@dazbee/schema'
 
-/** The brand's looks, and every design its scans kept and read in full, the longest-running first. */
+import { rebuildState } from './brand-scan.ts'
+
+/**
+ * The brand's looks, every design its scans kept and read in full, the longest-running first, and whether a rebuild of
+ * them is going.
+ */
 export async function kitLooksView(db: Db, workspace: string, brand: string): Promise<KitLooksView> {
   const [kit] = await db
     .select({ looks: brandKits.looks })
@@ -46,6 +51,7 @@ export async function kitLooksView(db: Db, workspace: string, brand: string): Pr
   return KitLooksView.parse({
     looks: kit?.looks ?? null,
     designs: designs.map(({ removedAt, ...design }) => ({ ...design, removed: removedAt !== null })),
+    rebuild: await rebuildState(db, workspace, brand),
   })
 }
 

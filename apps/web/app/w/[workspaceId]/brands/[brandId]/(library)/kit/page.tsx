@@ -26,7 +26,7 @@ const NO_SCAN: { status: BrandScanStatus; view: BrandProfileView } = {
 }
 
 /** What the page shows when the brand's looks can't be read: none found. */
-const NO_LOOKS: KitLooksView = { looks: null, designs: [] }
+const NO_LOOKS: KitLooksView = { looks: null, designs: [], rebuild: { going: false, nextAt: null } }
 
 export default async function BrandKitPage({ params }: { params: Promise<{ workspaceId: string; brandId: string }> }) {
   const { workspaceId, brandId } = await params

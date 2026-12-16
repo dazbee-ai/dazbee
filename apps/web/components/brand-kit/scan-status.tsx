@@ -32,8 +32,8 @@ export function siteName(website: string): string {
   }
 }
 
-/** When the next scan may start, as Refresh's words say it: tomorrow, or the day and time. */
-function nextWords(locale: Locale, nextAt: string, now = new Date()): string | null {
+/** When the next scan or rebuild may start, as its button says it: null for tomorrow, else the day and time. */
+export function nextWords(locale: Locale, nextAt: string, now = new Date()): string | null {
   const next = new Date(nextAt)
   const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
   const sameDay = (a: Date, b: Date) =>

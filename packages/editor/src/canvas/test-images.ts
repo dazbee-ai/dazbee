@@ -1,5 +1,5 @@
 // Images the hit test tests draw with CanvasKit, to read their alpha maps: half clear, faint and a
-// cut-out disc.
+// cut-out disc; and how much CanvasKit's memory grows over runs of a drawing.
 import { loadCanvasKit } from '@dazbee/renderer/node'
 
 const ck = await loadCanvasKit()
@@ -45,3 +45,16 @@ export const CUT_OUT = (() => {
   surface.delete()
   return image
 })()
+
+/**
+ * How many bytes CanvasKit's memory grows by over `times` runs of `run`, after two runs that let it reach the size
+ * `run` needs: none, or nearly, when `run` frees all it draws in.
+ */
+export async function heapGrowth(run: () => unknown, times: number): Promise<number> {
+  const heap = () => (ck as unknown as { HEAPU8: Uint8Array }).HEAPU8.length
+  await run()
+  await run()
+  const before = heap()
+  for (let n = 0; n < times; n++) await run()
+  return heap() - before
+}

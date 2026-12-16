@@ -37,7 +37,7 @@ export async function drawMarks(picture: Uint8Array, marks: Uint8Array): Promise
     return png
   } finally {
     paint.delete()
-    surface?.delete()
+    surface?.dispose()
     base.delete()
     over.delete()
   }

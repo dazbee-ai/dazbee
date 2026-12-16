@@ -96,7 +96,7 @@ export function samplePixels(ck: CanvasKit, bytes: Uint8Array): Uint8Array | nul
     }
   } finally {
     paint?.delete()
-    surface?.delete()
+    surface?.dispose()
     image.delete()
   }
 }

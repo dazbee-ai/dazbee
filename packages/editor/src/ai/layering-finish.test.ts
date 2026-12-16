@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { childrenOf } from '@dazbee/doc'
 import { pictureLayerOf } from '@dazbee/schema'
 
+import { heapGrowth } from '../canvas/test-images.ts'
 import { WORDS } from '../test-actions.ts'
 import { fakeAi } from './test-ai.ts'
 import { endTabs, pollAll, serve } from './test-arrivals.ts'
@@ -100,6 +101,21 @@ describe('editorLayeringFinish', () => {
     await settleAll(a)
     expect(ids()).toEqual([pictureLayerOf('ann-1'), 'job2-ann-1-0', 'mine'])
     expect(session.design().nodes['job3-ann-2-0']).toBeDefined()
+  })
+
+  it('frees the memory each split layer is cropped in', async () => {
+    // A split layer 2048 px square, cropped on 2048 × 2048 × 4 bytes: 10 retries of the frame's layers would keep
+    // 168 MB if they were not freed.
+    const big = splitLayer(0, 0, 2048, 2048, 2048)
+    const { ai, a } = await layered({ layers: [big] })
+    let job = 2
+    const retried = async () => {
+      expect((await a.tab.arrivals.makeAllEditable(['ann-1'])).ok).toBe(true)
+      ai.split(`job${++job}`, 0, [big], PLAN)
+      await finished(a)
+      expect(a.tab.editor.session.design().nodes[`job${job}-ann-1-0`]).toBeDefined()
+    }
+    expect(await heapGrowth(retried, 10)).toBeLessThan(16_000_000)
   })
 
   it('keeps locked earlier layers and unwraps user layers moved into an earlier layering’s group on retry', async () => {

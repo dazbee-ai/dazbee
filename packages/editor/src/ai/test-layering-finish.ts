@@ -24,9 +24,9 @@ const SIZES = [
 
 const ck = await loadCanvasKit()
 
-/** A 512 px split layer, clear but for an opaque box at `x`, `y`, `width` × `height`, as PNG bytes. */
-export function splitLayer(x: number, y: number, width: number, height: number): Uint8Array {
-  const surface = ck.MakeSurface(512, 512)
+/** A split layer `side` px square, 512 unless given, clear but for an opaque box at `x`, `y`, `width` × `height`, as PNG bytes. */
+export function splitLayer(x: number, y: number, width: number, height: number, side = 512): Uint8Array {
+  const surface = ck.MakeSurface(side, side)
   if (!surface) throw new Error('no surface')
   const canvas = surface.getCanvas()
   canvas.clear(ck.TRANSPARENT)

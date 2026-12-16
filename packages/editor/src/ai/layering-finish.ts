@@ -452,7 +452,7 @@ export function editorLayeringFinish(deps: LayeringFinishDeps): EditorLayeringFi
           snapshot.delete()
         }
       } finally {
-        surface.delete()
+        surface.dispose()
       }
     } finally {
       image.delete()

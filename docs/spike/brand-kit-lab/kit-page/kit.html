@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brand kit with its scan (prototype)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;550;600;700&display=swap">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+:root,[data-theme='dark']{color-scheme:dark;--bg:#0e100f;--surface:#181b19;--raised:#1c201e;--hover:#1d211f;--pressed:#2a302c;--line:#242826;--line-strong:#3a403c;--side:#121413;--side-edge:#222624;--card:#121514;--text:#ecefed;--text-muted:#8f9792;--accent:#4d6bff;--accent-text:#93a7ff;--accent-solid:#3355ff;--accent-soft:rgb(77 107 255/.18);--tile:#1a1e1c;--ring:#93a7ff;--scrim:rgb(14 16 15/.74);--shadow:0 1px 0 rgb(255 255 255/.05) inset,0 1px 2px rgb(0 0 0/.4),0 2px 8px -2px rgb(0 0 0/.35);--warn-soft:rgb(245 184 61/.12);--warn-line:rgb(245 184 61/.3);--warn-text:#f5c556;--card-shadow:0 10px 30px -12px rgb(0 0 0/.8),0 2px 6px rgb(0 0 0/.4)}
+[data-theme='light']{color-scheme:light;--warn-soft:rgb(245 184 61/.16);--warn-line:rgb(200 140 20/.35);--warn-text:#8a5a00;--bg:#fff;--surface:#f2f4f3;--raised:#fff;--hover:#f4f6f5;--pressed:#e8ecea;--line:#e4e7e5;--line-strong:#c3c8c5;--side:#f7f9f8;--side-edge:#e4e7e5;--card:#fff;--text:#1b1e1c;--text-muted:#636a66;--accent:#3355ff;--accent-text:#2440e0;--accent-solid:#3355ff;--accent-soft:rgb(51 85 255/.12);--tile:#eef1ef;--ring:#3355ff;--scrim:rgb(255 255 255/.82);--shadow:0 1px 2px rgb(0 0 0/.06),0 2px 8px -2px rgb(0 0 0/.08);--card-shadow:0 10px 30px -12px rgb(0 0 0/.28),0 2px 6px rgb(0 0 0/.08)}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--text);font:400 15px/1.45 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:232px 1fr}
+:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:6px}
+button{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.side{background:var(--side);border-inline-end:1px solid var(--side-edge);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.side .brand{display:flex;align-items:center;gap:8px;padding:6px 8px 14px;font-weight:550}
+.side .brand img{width:22px;height:22px;border-radius:6px;background:#fff;object-fit:contain;padding:2px}
+.side a{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;color:var(--text-muted);text-decoration:none;font-size:.946rem}
+.side a i{font-size:17px}
+.side a.on{background:var(--raised);color:var(--text);box-shadow:var(--shadow)}
+main{min-width:0;padding:28px 40px 110px;max-width:1240px}
+.head{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.head h1{font-size:1.75rem;line-height:1.2;font-weight:600;letter-spacing:-.01em;margin:0}
+.head .site{display:flex;align-items:center;gap:6px;color:var(--text-muted);font-size:.946rem}
+.head .grow{flex:1}
+.btn{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--raised);box-shadow:var(--shadow);cursor:pointer;font-size:.905rem}
+.btn:hover{background:var(--hover)}
+.btn.quiet{border-color:transparent;background:transparent;box-shadow:none;color:var(--text-muted)}
+.btn.quiet:hover{color:var(--text);background:var(--hover)}
+.status{color:var(--text-muted);font-size:.946rem;margin-bottom:26px;display:flex;align-items:center;gap:10px;min-height:32px}
+.status .pulse{width:8px;height:8px;border-radius:50%;background:var(--text-muted);flex:0 0 auto}
+.view{display:none}.view.on{display:block}
+h2{font-size:1.375rem;line-height:1.3;font-weight:600;margin:40px 0 6px}
+.lead{color:var(--text-muted);margin:0 0 16px;max-width:70ch}
+
+/* stale notice */
+.stale{display:flex;align-items:center;gap:12px;border:1px solid var(--warn-line);background:var(--warn-soft);border-radius:10px;padding:0 12px 0 14px;max-height:0;opacity:0;overflow:hidden;border-width:0;margin-bottom:0;transition:all .5s cubic-bezier(.16,1,.3,1)}
+.stale.on{max-height:80px;opacity:1;padding-block:10px;border-width:1px;margin-bottom:22px}
+.stale i{color:var(--warn-text);font-size:18px}
+.stale p{margin:0;flex:1;font-size:.946rem}
+
+/* who they are: short, with more on request */
+.who{display:grid;grid-template-columns:96px 1fr;gap:24px;align-items:start}
+.logo{position:relative;width:96px;height:96px;border-radius:14px;overflow:hidden}
+.logo b{position:absolute;inset:0;background:#222;transition:opacity .7s,transform .9s var(--ease)}
+.one{font-size:1.5rem;line-height:1.3;font-weight:500;letter-spacing:-.01em;max-width:46ch;margin:0;text-wrap:balance}
+.row2{display:flex;gap:40px;margin-top:20px;flex-wrap:wrap;align-items:flex-start}
+.labl{font-size:.905rem;color:var(--text-muted);margin-bottom:8px}
+.sws{display:flex;gap:8px}
+.sws i{display:block;width:40px;height:40px;border-radius:9px;border:1px solid var(--line)}
+.traits{display:flex;gap:6px;flex-wrap:wrap}
+.traits span{padding:3px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:.905rem}
+.words{display:flex;gap:6px;flex-wrap:wrap}
+.words q{padding:3px 10px;border-radius:6px;background:var(--accent-soft);color:var(--accent-text);font-size:.905rem;quotes:"“" "”"}
+.more-btn{margin-top:18px}
+.more-btn i{transition:transform .35s cubic-bezier(.16,1,.3,1)}
+.more-btn[aria-expanded=true] i{transform:rotate(180deg)}
+.fold{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s cubic-bezier(.16,1,.3,1)}
+.fold>div{overflow:hidden;min-height:0}
+.fold.open{grid-template-rows:1fr}
+.about{display:grid;grid-template-columns:1fr 1fr;gap:18px 48px;padding-top:18px}
+.about dt{font-size:.905rem;color:var(--text-muted);margin-bottom:4px}
+.about dd{margin:0;max-width:62ch}
+
+/* share of paid ads */
+.mix{display:flex;height:10px;border-radius:999px;overflow:hidden;gap:2px;margin:4px 0 10px;max-width:640px}
+.mix i{display:block;height:100%;transition:opacity .3s}
+.mix-key{display:flex;gap:16px;flex-wrap:wrap;font-size:.864rem;color:var(--text-muted);margin-bottom:10px}
+.mix-key span{display:inline-flex;align-items:center;gap:6px}
+.mix-key i{width:8px;height:8px;border-radius:2px;display:inline-block}
+
+/* ads */
+.strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.ad{position:relative;flex:0 0 auto;width:120px;aspect-ratio:4/5;border-radius:8px;background:var(--tile) center/cover no-repeat;transition:width .45s cubic-bezier(.16,1,.3,1),opacity .35s,margin .45s;outline:1px solid color-mix(in oklab,var(--text) 6%,transparent);outline-offset:-1px}
+.ad .tag{position:absolute;left:6px;bottom:6px;font-size:.778rem;line-height:1;padding:4px 6px;border-radius:5px;background:var(--scrim);backdrop-filter:blur(6px)}
+.ad .rm{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:7px;border:0;background:var(--scrim);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .2s;backdrop-filter:blur(6px)}
+.ad:hover .rm,.ad .rm:focus-visible{opacity:1}
+.ad .more{position:absolute;right:6px;bottom:6px;font-size:.778rem;line-height:1;padding:4px 6px;border-radius:5px;background:var(--scrim)}
+.ad.gone{width:0;opacity:0;margin-inline-end:-10px}
+.formats{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.fmt-head{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.fmt-head b{font-weight:550;font-size:.946rem}
+.fmt-head span{color:var(--text-muted);font-size:.864rem}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+.switch{position:relative;display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-size:.905rem;color:var(--text-muted);user-select:none}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .t{width:34px;height:20px;border-radius:999px;background:var(--pressed);position:relative;transition:background .25s}
+.switch .t::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.3);transition:transform .3s cubic-bezier(.16,1,.3,1)}
+.switch input:checked+.t{background:var(--accent-solid)}
+.switch input:checked+.t::after{transform:translateX(14px)}
+.switch input:focus-visible+.t{outline:2px solid var(--ring);outline-offset:2px}
+.off-dim{transition:opacity .4s,filter .4s}
+.is-off .off-dim{opacity:.38;filter:grayscale(1)}
+
+/* 2. Rows that open */
+.R .look{position:relative}
+.R .look::before{content:'';position:absolute;left:0;right:0;top:0;height:1px;background:var(--line);transform-origin:left;transition:transform .9s var(--ease)}
+.R .bar{display:grid;grid-template-columns:24px 250px minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 0;cursor:pointer}
+.R .bar .chev{color:var(--text-muted);font-size:18px;transition:transform .35s cubic-bezier(.16,1,.3,1)}
+.R .look.open .chev{transform:rotate(90deg)}
+.R .nm{font-weight:550;font-size:1.05rem;display:flex;align-items:center;gap:9px}
+.R .meta{color:var(--text-muted);font-size:.905rem;margin-top:2px}
+.R .peek{display:flex;gap:8px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);transition:opacity .35s}
+.R .peek i{flex:0 0 auto;width:66px;aspect-ratio:4/5;border-radius:6px;background:var(--tile) center/cover}
+.R .look.open .peek{opacity:0}
+.R .body{padding:0 0 26px 40px}
+.R .desc{color:var(--text-muted);max-width:76ch;margin:0 0 18px;font-size:.946rem}
+
+
+/* the scan: the page is its own skeleton and fills in place */
+:root{--ease:cubic-bezier(.16,1,.3,1)}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in oklab,var(--accent) 60%,transparent)}100%{box-shadow:0 0 0 10px transparent}}
+@keyframes breathe{50%{opacity:.35}}
+@keyframes wordIn{from{opacity:0;filter:blur(6px);transform:translateY(6px)}to{opacity:1;filter:none;transform:none}}
+.word-in{display:inline-block;animation:wordIn .55s var(--ease) both}
+.sk{background:linear-gradient(90deg,var(--surface) 0%,var(--hover) 50%,var(--surface) 100%) 0 0/200% 100% !important;animation:shimmer 1.4s linear infinite;border-color:transparent !important}
+.scanning .status .pulse{background:var(--accent);animation:ping 1.6s var(--ease) infinite}
+.sources{margin-inline-start:auto;display:flex;gap:8px;transition:opacity .6s}
+.src{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.905rem;color:var(--text-muted);transition:color .3s,border-color .3s}
+.src i{font-size:16px}
+.src b{font-weight:550;color:var(--text);min-width:2ch;text-align:end}
+.src.live{color:var(--text);border-color:color-mix(in oklab,var(--accent) 55%,var(--line))}
+.src.live i{color:var(--accent-text);animation:breathe 1.4s ease-in-out infinite}
+.logo:not(.on) b{opacity:0;transform:scale(.94)}
+.one .bar{display:block;height:22px;border-radius:8px;margin:6px 0 12px}
+.one .w{opacity:0;filter:blur(4px);transform:translateY(3px);display:inline-block;transition:opacity .45s,filter .45s,transform .45s var(--ease)}
+.one .w.on{opacity:1;filter:none;transform:none}
+.sws i{transition:background .5s,transform .55s var(--ease)}
+.sws i.pop{transform:scale(1.1)}
+.traits .sk{display:inline-block;width:78px;height:30px;border-radius:999px}
+.traits span:not(.sk){animation:wordIn .5s var(--ease) both}
+.reveal{transition:opacity .6s,transform .6s var(--ease)}
+.scanning .reveal{opacity:0;transform:translateY(4px);pointer-events:none}
+.mix{transform-origin:left;transition:transform 1.1s var(--ease)}
+.scanning .mix{transform:scaleX(0)}
+.lead{transition:opacity .3s}
+.area{position:relative;overflow-x:clip;transition:height .9s var(--ease)}
+.tiles{position:absolute;inset:0;pointer-events:none}
+.tile{position:absolute;left:0;top:0;border-radius:6px;background:var(--tile) center/cover no-repeat;will-change:transform;z-index:2;
+  transition:transform .8s var(--ease),scale .6s var(--ease),opacity .45s ease,filter .45s ease,width .8s var(--ease),height .8s var(--ease),box-shadow .35s}
+.tile.arrive{opacity:0;scale:.8;filter:blur(4px)}
+.tile.aside{opacity:.25;filter:grayscale(1)}
+.tile.read{box-shadow:0 0 0 2px var(--accent)}
+.tile.copy{box-shadow:0 4px 10px -4px rgb(0 0 0/.6)}
+.tile.out{opacity:0}
+.tile .x{position:absolute;right:3px;bottom:3px;font:600 10px/1 Figtree;padding:3px 4px;border-radius:4px;background:var(--scrim);color:var(--text);opacity:0;transition:opacity .3s}
+.tile.lead .x{opacity:1}
+.tile.landing .x{opacity:0}
+.sweep{position:absolute;top:-6px;bottom:-6px;width:160px;opacity:0;z-index:3;
+  background:linear-gradient(90deg,transparent,color-mix(in oklab,var(--accent) 18%,transparent) 60%,color-mix(in oklab,var(--accent) 34%,transparent) 96%,transparent);mix-blend-mode:screen}
+[data-theme='light'] .sweep{mix-blend-mode:multiply}
+.R .look.pending::before{transform:scaleX(0)}
+.R .look .nm,.R .look .meta,.R .look .chev,.R .look .switch{transition:opacity .6s,transform .6s var(--ease)}
+.R .look.pending .nm,.R .look.pending .meta,.R .look.pending .chev,.R .look.pending .switch{opacity:0;transform:translateY(5px)}
+.R .look.pending .bar{pointer-events:none}
+.R .peek i.wait{visibility:hidden}
+.btn:disabled{opacity:.45;cursor:default}
+
+/* prototype-only controls */
+.proto{position:fixed;right:16px;bottom:16px;display:flex;gap:4px;padding:5px;border-radius:12px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow);z-index:20}
+.proto button{white-space:nowrap;height:30px;padding:0 10px;border-radius:8px;border:0;background:transparent;cursor:pointer;font-size:.864rem;color:var(--text-muted)}
+.proto button:hover{background:var(--hover);color:var(--text)}
+</style>
+</head>
+<body>
+<nav class="side" aria-label="Brand">
+  <div class="brand"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Crect width='24' height='24' rx='6' fill='%23222'/%3E%3C/svg%3E" alt="">The Whole Truth</div>
+  <a href="#"><i class="ph ph-house"></i>Home</a>
+  <a href="#"><i class="ph ph-squares-four"></i>Designs</a>
+  <a href="#"><i class="ph ph-images"></i>Library</a>
+  <a href="#"><i class="ph ph-table"></i>Feeds</a>
+  <a href="#" class="on"><i class="ph ph-palette"></i>Brand kit</a>
+</nav>
+<main class="R" id="page">
+  <div class="head"><h1>Brand kit</h1><div class="site"><i class="ph ph-globe-simple"></i>thewholetruthfoods.com</div><div class="grow"></div><button class="btn" id="rescan"><i class="ph ph-arrows-clockwise"></i>Scan again</button></div>
+  <div class="status" id="status" aria-live="polite"><span class="pulse"></span><span id="say"></span><div class="sources" id="sources"></div></div>
+  <div class="stale" id="stale" role="status"><i class="ph ph-info"></i><p id="staleText"></p><button class="btn" id="rebuild"><i class="ph ph-arrows-clockwise"></i>Rebuild looks</button></div>
+  <div id="rWho"></div>
+  <h2>Looks</h2>
+  <p class="lead" id="lead"></p>
+  <div id="rMix"></div>
+  <div class="area" id="area"><div id="rLooks"></div><div class="tiles" id="tiles"><div class="sweep" id="sweep"></div></div></div>
+</main>
+
+<div class="proto" aria-label="Prototype controls">
+  <button id="pReplay"><i class="ph ph-play"></i> Replay scan</button>
+  <button id="pSkip">Skip to kit</button>
+  <button id="pTheme">Light / dark</button>
+</div>
+
+<script src="data.js"></script>
+<script>
+const K = window.KIT
+const $ = (s) => document.querySelector(s)
+const pct = (x) => `${Math.round(x * 100)}%`
+const byId = Object.fromEntries(K.items.map((it) => [it.id, it]))
+const COLOURS = ['#7c8cff', '#ff8a5c', '#3dd6a3', '#f5c556', '#d67cff', '#5cc8ff']
+const order = K.looks.map((l, i) => i).sort((a, b) => K.looks[b].adShare - K.looks[a].adShare || K.looks[b].designs - K.looks[a].designs)
+const state = { off: new Set(), removed: new Set() }
+const paidAds = K.looks.reduce((n, l) => n + l.ads, 0)
+
+function who(id) {
+  const c = K.core
+  return `<div class="who"><div class="logo on" id="logo" role="img" aria-label="The Whole Truth logo"><b></b></div><div>
+    <p class="one" id="one">${c.oneLine}</p>
+    <div class="row2">
+      <div><div class="labl">Brand colours</div><div class="sws" id="sws">${c.colours.map((s) => `<i style="background:${s.hex}" title="${s.name}"></i>`).join('')}</div></div>
+      <div><div class="labl">How they sound</div><div class="traits" id="traits">${c.traits.map((t) => `<span>${t}</span>`).join('')}</div></div>
+    </div>
+    <button class="btn quiet more-btn reveal" aria-expanded="false" aria-controls="${id}-about" data-more="${id}">More about them <i class="ph ph-caret-down"></i></button>
+    <div class="fold" id="${id}-fold"><div><dl class="about" id="${id}-about">
+      <div><dt>Who they talk to</dt><dd>${c.audience}</dd></div>
+      <div><dt>Their own words</dt><dd class="words">${c.uses.map((u) => `<q>${u}</q>`).join('')}</dd></div>
+      <div><dt>Where they stand</dt><dd>${c.positioning}</dd></div>
+      <div><dt>What they sell</dt><dd>${c.products.join(' · ')}</dd></div>
+    </dl></div></div>
+  </div></div>`
+}
+
+function mix() {
+  return `<div class="mix" aria-hidden="true">${order.map((i) => `<i data-look="${i}" style="flex-grow:${Math.max(K.looks[i].adShare, 0.004)};background:${COLOURS[i]}"></i>`).join('')}</div>
+    <div class="mix-key"><span>Share of their ${paidAds} paid ads:</span>${order.map((i) => `<span><i style="background:${COLOURS[i]}"></i>${K.looks[i].name} ${pct(K.looks[i].adShare)}</span>`).join('')}</div>`
+}
+
+function ad(id) {
+  const it = byId[id]
+  if (!it || state.removed.has(id)) return ''
+  const tag = it.src === 'instagram' ? 'Post' : it.days ? `Ad · ${it.days} days` : 'Ad'
+  const more = K.items.filter((x) => x.lead === id && x.id !== id && !state.removed.has(x.id)).length
+  return `<div class="ad" data-id="${id}" style="background-image:url(${it.thumb})">
+    <button class="rm" aria-label="Remove this ad from the kit" title="Remove from the kit"><i class="ph ph-x"></i></button>
+    <span class="tag">${tag}</span>${more ? `<span class="more">+${more}</span>` : ''}</div>`
+}
+
+function formats(l) {
+  return `<div class="formats off-dim">${l.formats.map((f) => `<div>
+    <div class="fmt-head"><b>${f.name}</b><span>${f.designs.length} ${f.designs.length === 1 ? 'design' : 'designs'} · ${f.forWhat}</span></div>
+    <div class="strip">${f.designs.map(ad).join('')}</div></div>`).join('')}</div>`
+}
+
+const meta = (l) => `${pct(l.adShare)} of their ads · ${l.designs} designs`
+const sw = (i) => `<label class="switch" onclick="event.stopPropagation()"><input type="checkbox" ${state.off.has(String(i)) ? '' : 'checked'} data-switch="${i}"><span class="t"></span><span class="lbl">${state.off.has(String(i)) ? 'Off' : 'On'}</span></label>`
+
+/* 1. Rows that open */
+const LEAD = 'Every design they\'ve run, grouped by how it\'s made. Open a look to see its formats and ads. Switch a look off and new ads won\'t use it.'
+function renderR(pending = false) {
+  $('#rMix').innerHTML = mix()
+  $('#rLooks').innerHTML = order.map((i) => {
+    const l = K.looks[i], peek = [...new Set(l.formats.flatMap((f) => f.designs))].filter((id) => byId[id]).slice(0, 12)
+    return `<div class="look${pending ? ' pending' : ''}" data-look="${i}">
+      <div class="bar" role="button" tabindex="0" aria-expanded="false" data-open="${i}">
+        <i class="ph ph-caret-right chev"></i>
+        <div><div class="nm"><span class="dot" style="background:${COLOURS[i]}"></span>${l.name}</div><div class="meta">${meta(l)}</div></div>
+        <div class="peek off-dim">${peek.map((id) => `<i data-id="${id}" class="${pending ? 'wait' : ''}" style="background-image:url(${byId[id].thumb})"></i>`).join('')}</div>
+        ${sw(i)}
+      </div>
+      <div class="fold"><div><div class="body"><p class="desc off-dim">${l.look}</p>${formats(l)}</div></div></div>
+    </div>`
+  }).join('')
+}
+document.addEventListener('click', (e) => {
+  const bar = e.target.closest('[data-open]')
+  if (bar && !e.target.closest('.switch')) {
+    const look = bar.closest('.look'), open = !look.classList.contains('open')
+    look.classList.toggle('open', open); look.querySelector('.fold').classList.toggle('open', open); bar.setAttribute('aria-expanded', open)
+  }
+})
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-open]')) { e.preventDefault(); e.target.click() } })
+
+/* switch a look off, remove an ad */
+function stale() {
+  const parts = []
+  if (state.removed.size) parts.push(`${state.removed.size} ${state.removed.size === 1 ? 'ad' : 'ads'} removed`)
+  if (state.off.size) parts.push(`${state.off.size} ${state.off.size === 1 ? 'look' : 'looks'} switched off`)
+  $('#staleText').textContent = state.removed.size ? `${parts.join(', ')}. Rebuild to redo the looks without the removed ads.` : `${parts.join(', ')}. New ads won't use ${state.off.size === 1 ? 'it' : 'them'}.`
+  $('#stale').classList.toggle('on', parts.length > 0)
+  $('#rebuild').hidden = state.removed.size === 0
+}
+document.addEventListener('change', (e) => {
+  const i = e.target.dataset?.switch
+  if (i === undefined) return
+  const on = e.target.checked
+  on ? state.off.delete(i) : state.off.add(i)
+  e.target.parentElement.querySelector('.lbl').textContent = on ? 'On' : 'Off'
+  document.querySelectorAll(`.R .look[data-look="${i}"]`).forEach((el) => el.classList.toggle('is-off', !on))
+  document.querySelectorAll(`.mix i[data-look="${i}"]`).forEach((m) => (m.style.opacity = on ? 1 : 0.2))
+  stale()
+})
+document.addEventListener('click', (e) => {
+  const rm = e.target.closest('.rm'); if (!rm) return
+  const a = rm.closest('.ad'); state.removed.add(a.dataset.id); a.classList.add('gone'); setTimeout(() => a.remove(), 460); stale()
+})
+document.addEventListener('click', (e) => {
+  const m = e.target.closest('[data-more]'); if (!m) return
+  const f = $(`#${m.dataset.more}-fold`), open = !f.classList.contains('open')
+  f.classList.toggle('open', open); m.setAttribute('aria-expanded', open); m.firstChild.textContent = open ? 'Less about them ' : 'More about them '
+})
+$('#rebuild').onclick = () => { state.removed.clear(); stale(); renderR() }
+
+/* ---------- the scan ---------- */
+const kept = K.items.filter((i) => i.keep)
+const dropped = K.items.filter((i) => !i.keep)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const say = (html) => ($('#say').innerHTML = `<span class="word-in">${html}</span>`)
+let run = 0
+
+function showKit() {
+  run++
+  $('#page').classList.remove('scanning')
+  $('#tiles').querySelectorAll('.tile').forEach((n) => n.remove())
+  $('#area').style.height = ''
+  $('#rWho').innerHTML = who('r')
+  renderR(); stale()
+  $('#lead').textContent = LEAD
+  $('#sources').innerHTML = ''
+  $('#say').textContent = `Read just now · ${K.items.length} posts and ads, ${kept.length} kept`
+  $('#rescan').disabled = false
+}
+
+async function scan() {
+  const me = ++run, alive = () => me === run
+  const wait = async (ms) => { await sleep(ms); return alive() }
+  const page = $('#page'), area = $('#area'), layer = $('#tiles'), rows = $('#rLooks'), lead = $('#lead')
+  page.classList.add('scanning'); $('#rescan').disabled = true
+  state.off.clear(); state.removed.clear(); stale()
+  layer.querySelectorAll('.tile').forEach((n) => n.remove())
+  rows.innerHTML = ''; $('#rMix').innerHTML = ''
+  // The page starts as its own skeleton.
+  $('#rWho').innerHTML = who('r')
+  $('#logo').classList.remove('on')
+  $('#one').innerHTML = '<span class="bar sk" style="width:94%"></span><span class="bar sk" style="width:62%"></span>'
+  const swEls = [...document.querySelectorAll('#sws i')]
+  swEls.forEach((s) => { s.dataset.c = s.style.background; s.style.background = ''; s.classList.add('sk') })
+  $('#traits').innerHTML = K.core.traits.map(() => '<span class="sk"></span>').join('')
+  lead.textContent = ''
+  const SRCS = { site: ['Website', 'ph-globe-simple'], instagram: ['Instagram', 'ph-instagram-logo'], meta: ['Meta ads', 'ph-megaphone-simple'], linkedin: ['LinkedIn', 'ph-linkedin-logo'] }
+  $('#sources').innerHTML = Object.entries(SRCS).map(([k, [l, ic]]) => `<div class="src" id="src-${k}"><i class="ph ${ic}"></i>${l}${k === 'site' ? '' : `<b class="num" id="n-${k}">0</b>`}</div>`).join('')
+
+  const TW = 36, TH = 45, G = 5
+  const W = area.clientWidth, cols = Math.floor((W + G) / (TW + G))
+  const spot = (i) => [(i % cols) * (TW + G), Math.floor(i / cols) * (TH + G)]
+  const rowsFor = (n) => Math.ceil(n / cols) * (TH + G) - G
+  const place = (el, x, y, w = TW, h = TH) => { el.style.width = `${w}px`; el.style.height = `${h}px`; el.style.transform = `translate(${x}px,${y}px)`; el._x = x; el._y = y }
+  area.style.height = '0px'
+
+  // 1. The website: logo, then colours.
+  say('Reading thewholetruthfoods.com'); $('#src-site').classList.add('live')
+  if (!(await wait(1000))) return
+  $('#logo').classList.add('on')
+  if (!(await wait(300))) return
+  for (const s of swEls) { s.classList.remove('sk'); s.style.background = s.dataset.c; s.classList.add('pop'); setTimeout(() => s.classList.remove('pop'), 280); if (!(await wait(110))) return }
+  $('#src-site').classList.remove('live')
+  if (!(await wait(300))) return
+
+  // 2. Collect: each post and ad appears in its place in the mosaic, while its source counts up.
+  const items = [...K.items].sort((a, b) => (a.src === b.src ? 0 : a.src === 'instagram' ? -1 : 1))
+  area.style.height = `${rowsFor(items.length)}px`
+  const tiles = {}
+  let i = 0
+  for (const s of ['instagram', 'meta', 'linkedin']) {
+    const mine = items.filter((it) => it.src === s), chip = $(`#src-${s}`)
+    chip.classList.add('live'); say(`Collecting their ${s === 'instagram' ? 'Instagram posts' : s === 'meta' ? 'live Meta ads' : 'LinkedIn ads'}`)
+    if (!mine.length) { if (!(await wait(450))) return; chip.classList.remove('live'); continue }
+    let n = 0
+    for (const it of mine) {
+      const el = document.createElement('div'); el.className = 'tile arrive'; el.style.backgroundImage = `url(${it.thumb})`; el.innerHTML = '<span class="x"></span>'
+      place(el, ...spot(i)); layer.appendChild(el); tiles[it.id] = el
+      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('arrive')))
+      i++; n++; $(`#n-${s}`).textContent = n
+      lead.textContent = `${i} posts and ads`
+      if (!(await wait(26))) return
+    }
+    chip.classList.remove('live')
+  }
+  if (!(await wait(700))) return
+
+  // 3. Set aside what isn't theirs, then close the gaps.
+  say(`Setting aside ${dropped.length} that aren't theirs`)
+  lead.textContent = 'Collaborations, reposts and screenshots'
+  dropped.forEach((it) => tiles[it.id].classList.add('aside'))
+  if (!(await wait(900))) return
+  dropped.forEach((it) => tiles[it.id].classList.add('out'))
+  if (!(await wait(250))) return
+  const keptOrder = items.filter((it) => it.keep)
+  keptOrder.forEach((it, k) => place(tiles[it.id], ...spot(k)))
+  area.style.height = `${rowsFor(keptOrder.length)}px`
+  lead.textContent = `${kept.length} kept`
+  if (!(await wait(900))) return
+
+  // 4. Read: a light passes over the mosaic while the summary and voice are written above.
+  say('Reading every ad and post')
+  const sw = $('#sweep'), readMs = keptOrder.length * 30
+  sw.style.transition = 'none'; sw.style.transform = 'translateX(-180px)'; sw.style.opacity = 1
+  requestAnimationFrame(() => requestAnimationFrame(() => { sw.style.transition = `transform ${readMs}ms linear, opacity .4s`; sw.style.transform = `translateX(${W + 40}px)` }))
+  const writeCore = (async () => {
+    if (!(await wait(500))) return
+    const one = $('#one')
+    one.innerHTML = K.core.oneLine.split(' ').map((w) => `<span class="w">${w}</span>`).join(' ')
+    for (const w of one.querySelectorAll('.w')) { w.classList.add('on'); if (!(await wait(70))) return }
+    const tr = $('#traits'); tr.innerHTML = ''
+    for (const t of K.core.traits) { tr.insertAdjacentHTML('beforeend', `<span>${t}</span>`); if (!(await wait(140))) return }
+  })()
+  const byX = keptOrder.map((it) => [it, tiles[it.id]._x]).sort((a, b) => a[1] - b[1])
+  const t0 = performance.now()
+  for (const [k, [it, x]] of byX.entries()) {
+    const due = ((x + 180) / (W + 220)) * readMs, now = performance.now() - t0
+    if (due > now) { if (!(await wait(due - now))) return }
+    const el = tiles[it.id]; el.classList.add('read'); setTimeout(() => el.classList.remove('read'), 380)
+    lead.textContent = `Read ${k + 1} of ${kept.length}`
+  }
+  sw.style.opacity = 0
+  await writeCore; if (!alive()) return
+  if (!(await wait(300))) return
+
+  // 5. Copies fold onto their design, then the designs close ranks.
+  const copies = kept.filter((it) => it.lead && it.lead !== it.id)
+  say(`Folding ${copies.length} copies onto their designs`)
+  for (const it of copies) {
+    const l = tiles[it.lead], el = tiles[it.id]
+    el.style.zIndex = 1; l.style.zIndex = 2; el.classList.add('copy')
+    place(el, l._x + 3, l._y - 3)
+    l.classList.add('lead'); l.querySelector('.x').textContent = `×${kept.filter((x) => x.lead === it.lead).length}`
+  }
+  if (!(await wait(800))) return
+  const designs = keptOrder.filter((it) => !it.lead || it.lead === it.id)
+  designs.forEach((it, k) => {
+    const [x, y] = spot(k); place(tiles[it.id], x, y)
+    kept.filter((c) => c.lead === it.id && c.id !== it.id).forEach((c) => place(tiles[c.id], x + 3, y - 3))
+  })
+  area.style.height = `${rowsFor(designs.length)}px`
+  lead.textContent = `${designs.length} different designs`
+  if (!(await wait(1100))) return
+
+  // 6. Sort: the designs move into the rows of their looks, and each row names itself.
+  say('Sorting their designs into looks')
+  lead.textContent = 'By how each one is made, not by colour'
+  renderR(true)
+  const ar = area.getBoundingClientRect(), moves = [], used = new Set()
+  rows.querySelectorAll('.look').forEach((row, ri) => {
+    const peek = row.querySelector('.peek'), pr = peek.getBoundingClientRect()
+    peek.querySelectorAll('i').forEach((slot, k) => {
+      const t = tiles[slot.dataset.id], b = slot.getBoundingClientRect()
+      if (!t || b.left >= pr.right || used.has(slot.dataset.id)) { slot.classList.remove('wait'); return }
+      used.add(slot.dataset.id)
+      moves.push({ t, slot, ri, k, x: b.left - ar.left, y: b.top - ar.top, w: b.width, h: b.height })
+    })
+  })
+  Object.entries(tiles).forEach(([id, t]) => { if (!used.has(id)) t.classList.add('out') })
+  if (!(await wait(350))) return
+  area.style.height = `${rows.scrollHeight}px`
+  for (const m of moves) setTimeout(() => { if (!alive()) return; m.t.classList.add('landing'); m.t.style.zIndex = 4; place(m.t, m.x, m.y, m.w, m.h) }, m.ri * 110 + m.k * 22)
+  rows.querySelectorAll('.look').forEach((row, ri) => setTimeout(() => alive() && row.classList.remove('pending'), ri * 110 + 380))
+  const last = Math.max(...moves.map((m) => m.ri * 110 + m.k * 22))
+  if (!(await wait(last + 850))) return
+  for (const m of moves) { m.slot.classList.remove('wait'); m.t.remove() }
+  layer.querySelectorAll('.tile').forEach((n) => n.remove())
+  area.style.height = ''
+
+  // 7. Done: the share bar grows, the page's own text and controls come in.
+  lead.style.opacity = 0
+  if (!(await wait(300))) return
+  lead.textContent = LEAD; lead.style.opacity = 1
+  page.classList.remove('scanning')
+  $('#sources').style.opacity = 0
+  if (!(await wait(600))) return
+  $('#sources').innerHTML = ''; $('#sources').style.opacity = ''
+  say(`Read just now · ${K.items.length} posts and ads, ${kept.length} kept`)
+  $('#rescan').disabled = false
+}
+
+$('#pReplay').onclick = scan
+$('#rescan').onclick = scan
+$('#pSkip').onclick = showKit
+$('#pTheme').onclick = () => (document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')
+new URLSearchParams(location.search).has('kit') ? showKit() : scan()
+</script>
+</body>
+</html>

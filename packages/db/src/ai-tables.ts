@@ -31,7 +31,7 @@ import {
   DAILY_CHECK_STATES,
   GRANT_SOURCES,
   LEDGER_KINDS,
-  type RoundPlanAnswer,
+  type StoredRoundPlan,
   UPLOADED_SELLERS,
   type Usage,
   USAGE_UNITS,
@@ -336,7 +336,7 @@ export const aiBriefs = pgTable(
     height: integer().notNull(),
     /** Legacy mode column (nullable, unused now that Fast and Precise are removed). */
     mode: text(),
-    plan: jsonb().$type<RoundPlanAnswer>(),
+    plan: jsonb().$type<StoredRoundPlan>(),
     /** The person who wrote it. */
     createdBy: text('created_by').notNull(),
     createdAt: createdAt(),

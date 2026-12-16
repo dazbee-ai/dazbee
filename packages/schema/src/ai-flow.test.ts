@@ -174,6 +174,17 @@ describe('parseStoredRoundPlan', () => {
     const parsed = parseStoredRoundPlan(legacy)
     expect(parsed?.ads.map((a) => a.shows_product)).toEqual([true, true, true, true])
   })
+
+  it('keeps each ad’s planner, look and blueprint for a round of the two planners', () => {
+    const planners = ['strict', 'strict', 'free', 'free'] as const
+    const stored = {
+      ...plan,
+      ads: plan.ads.map((item, n) => ({ ...item, planner: planners[n], look: `look ${n}`, blueprint: `ad-${n}` })),
+    }
+    expect(parseStoredRoundPlan(stored)?.ads.map((item) => [item.planner, item.look, item.blueprint])).toEqual(
+      planners.map((planner, n) => [planner, `look ${n}`, `ad-${n}`]),
+    )
+  })
 })
 
 describe('RefinePlanAnswer', () => {

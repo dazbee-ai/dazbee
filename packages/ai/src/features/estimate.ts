@@ -2,7 +2,10 @@
 // workspace's live allowance as the usage bar counts it, and about how long it takes. Both come from the feature's
 // declaration, for the shape the screen knows: its stages one after another, a stage as long as its slowest preset,
 // as many calls at a time as the worker makes of the job (`callsAtOnce`).
-import type { Db, Tx } from '@dazbee/db'
+import { and } from 'drizzle-orm'
+import { eq, isNotNull } from 'drizzle-orm'
+
+import { brandKits, type Db, type Tx } from '@dazbee/db'
 import type { AiEstimate, AiEstimateQuery, AiFeature } from '@dazbee/schema'
 
 import { presetOf } from '../functions/ai-function.ts'
@@ -14,10 +17,18 @@ import { featureCalls, holdOf } from './holds.ts'
 import { callsAtOnce } from './runner.ts'
 import type { Shape } from './types.ts'
 
-/** The action's share of the workspace's live allowance and its seconds. */
-export async function estimateAction(db: Db | Tx, workspace: string, query: AiEstimateQuery): Promise<AiEstimate> {
+/**
+ * The action's share of the workspace's live allowance and its seconds, for the brand `brand` when the action is
+ * taken for one: a round for a brand whose kit has looks is planned by the two planners.
+ */
+export async function estimateAction(
+  db: Db | Tx,
+  workspace: string,
+  query: AiEstimateQuery,
+  brand?: string,
+): Promise<AiEstimate> {
   const presets = await presetsFor(db)
-  const shape = await shapeOf(db, workspace, query)
+  const shape = await shapeOf(db, workspace, query, brand)
   const hold = await holdOf(db, featureCalls(query.action, shape, presets))
   const live = (await grantsOf(db, workspace)).filter((g) => g.live)
   const given = live.reduce((sum, g) => sum + g.amount, 0n)
@@ -33,9 +44,14 @@ export async function estimateAction(db: Db | Tx, workspace: string, query: AiEs
  * The hold, in millionths of a rupee of real cost, of the job the action would start: its feature's calls for the
  * query's shape, with the query's mode's presets.
  */
-export async function actionHold(db: Db | Tx, workspace: string, query: AiEstimateQuery): Promise<bigint> {
+export async function actionHold(
+  db: Db | Tx,
+  workspace: string,
+  query: AiEstimateQuery,
+  brand?: string,
+): Promise<bigint> {
   const presets = await presetsFor(db)
-  return holdOf(db, featureCalls(query.action, await shapeOf(db, workspace, query), presets))
+  return holdOf(db, featureCalls(query.action, await shapeOf(db, workspace, query, brand), presets))
 }
 
 /**
@@ -63,9 +79,15 @@ export async function featureSeconds(
 }
 
 /**
- * The shape of the job the query's action would start: its sizes or frames, whether it has a reference ad, and the
- * size the workspace's layer splits run at.
+ * The shape of the job the query's action would start: its sizes or frames, whether it has a reference ad, the size
+ * the workspace's layer splits run at, and, for a round, whether the brand `brand`'s kit has looks.
  */
-async function shapeOf(db: Db | Tx, workspace: string, query: AiEstimateQuery): Promise<Shape> {
-  return { count: query.sizes.length, reference: query.reference, layerSize: await layerSize(db, workspace) }
+async function shapeOf(db: Db | Tx, workspace: string, query: AiEstimateQuery, brand?: string): Promise<Shape> {
+  const shape = { count: query.sizes.length, reference: query.reference, layerSize: await layerSize(db, workspace) }
+  if (query.action !== 'round' || !brand) return shape
+  const [kit] = await db
+    .select({ id: brandKits.brandId })
+    .from(brandKits)
+    .where(and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, workspace), isNotNull(brandKits.looks)))
+  return { ...shape, looks: Boolean(kit) }
 }

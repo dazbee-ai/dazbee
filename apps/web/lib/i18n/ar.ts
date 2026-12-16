@@ -2867,6 +2867,8 @@ export const ar: Messages = {
       'brand-core': 'جوهر العلامة',
       'round-strict-idea': 'فكرة الجولة من تصاميم العلامة',
       'round-strict-picture': 'وصف الإعلان من تصميم أساسي',
+      'round-free-idea': 'إعلانان جديدان بأساليب العلامة',
+      'round-free-picture': 'وصف الإعلان من أسلوب العلامة',
       'brand-style': 'أسلوب العلامة',
     },
     units: {

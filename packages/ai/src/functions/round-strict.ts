@@ -4,7 +4,7 @@
 // sheets and the brief, and picks two blueprints with each ad's words; then one picture call an ad writes the paragraph
 // the image model draws it from, from its blueprint's picture and read, its look's card and a colours line that code
 // writes. The calls' words name a look a style and a layout a kind, as the lab's did.
-import { AdParagraphAnswer,type CallInput, type CallOutput, type FullRead, StrictIdeaAnswer } from '@dazbee/schema'
+import { AdParagraphAnswer, type CallInput, type CallOutput, type FullRead, StrictIdeaAnswer } from '@dazbee/schema'
 
 import { shapeOf } from '../call-size.ts'
 import { strictColours } from '../features/look-colours.ts'

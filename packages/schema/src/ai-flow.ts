@@ -119,6 +119,8 @@ export const RoundInput = FlowJob.extend({
   brand: BrandFacts,
   /** The brand profile the planner reads after the facts; none for a brand never scanned. */
   profile: BrandProfile.optional(),
+  /** Whether the brand's kit had looks when the round started: then the strict and the free planner plan it. */
+  looks: z.boolean().optional(),
   logoKey: PictureKey.optional(),
 })
 export type RoundInput = z.infer<typeof RoundInput>
@@ -243,6 +245,24 @@ const PlannedAd = z.object({
 export const RoundPlanAnswer = z.object({ brand: z.string(), ads: z.array(PlannedAd).length(4) })
 export type RoundPlanAnswer = z.infer<typeof RoundPlanAnswer>
 
+/**
+ * A round plan as a brief keeps it: the round planner's answer, or for a round of the two planners the round's idea
+ * and its four ads, each also with the planner that planned it, its look and its blueprint's past ad id.
+ */
+export const StoredRoundPlan = z.object({
+  brand: z.string(),
+  ads: z
+    .array(
+      PlannedAd.extend({
+        planner: z.enum(['strict', 'free']).optional(),
+        look: z.string().optional(),
+        blueprint: z.string().optional(),
+      }),
+    )
+    .length(4),
+})
+export type StoredRoundPlan = z.infer<typeof StoredRoundPlan>
+
 /** A text an ad prints: its role (a headline, a note, a benefit line) and its exact words. */
 export const AdText = z.object({ role: z.string(), words: z.string() })
 export type AdText = z.infer<typeof AdText>
@@ -268,6 +288,26 @@ export const StrictIdeaAnswer = z.object({
 })
 export type StrictIdeaAnswer = z.infer<typeof StrictIdeaAnswer>
 
+/**
+ * The free idea call's answer: the round's idea, and two ads, each with the look it is made in by name, why and how
+ * it carries the idea, its direction (what the picture shows and how the canvas is laid out), whether it shows the
+ * product, and every text it prints. The call's words name a look a style.
+ */
+export const FreeIdeaAnswer = z.object({
+  idea: z.string(),
+  ads: z.array(
+    z.object({
+      style: z.string(),
+      why: z.string(),
+      angle: z.string(),
+      direction: z.string(),
+      shows_product: z.boolean(),
+      texts: z.array(AdText),
+    }),
+  ),
+})
+export type FreeIdeaAnswer = z.infer<typeof FreeIdeaAnswer>
+
 /** A planner's picture call's answer: the paragraph an image model draws one ad from. */
 export const AdParagraphAnswer = z.object({ prompt: z.string() })
 export type AdParagraphAnswer = z.infer<typeof AdParagraphAnswer>
@@ -276,8 +316,8 @@ export type AdParagraphAnswer = z.infer<typeof AdParagraphAnswer>
  * Parses a stored round plan (e.g. from `ai_briefs.plan`), filling in `shows_product: true` on
  * legacy rows saved before Spec B so `try-again` keeps working on older briefs.
  */
-export function parseStoredRoundPlan(raw: unknown): RoundPlanAnswer | null {
-  const direct = RoundPlanAnswer.safeParse(raw)
+export function parseStoredRoundPlan(raw: unknown): StoredRoundPlan | null {
+  const direct = StoredRoundPlan.safeParse(raw)
   if (direct.success) return direct.data
   if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { ads?: unknown }).ads)) return null
   const legacy = raw as { brand?: unknown; ads: unknown[] }
@@ -287,7 +327,7 @@ export function parseStoredRoundPlan(raw: unknown): RoundPlanAnswer | null {
       ad && typeof ad === 'object' && !('shows_product' in ad) ? { ...ad, shows_product: true } : ad,
     ),
   }
-  const parsed = RoundPlanAnswer.safeParse(normalized)
+  const parsed = StoredRoundPlan.safeParse(normalized)
   return parsed.success ? parsed.data : null
 }
 

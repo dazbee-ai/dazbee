@@ -117,7 +117,7 @@ export function aiRoutes({
       reference: c.req.query('reference'),
     })
     if (!query.success) return c.json(error(issuesOf(query.error, 'query')), 400)
-    return c.json(await estimateAction(db, c.var.membership.workspaceId, query.data))
+    return c.json(await estimateAction(db, c.var.membership.workspaceId, query.data, c.var.brand.id))
   })
 
   app.post(`${JOB}/claim`, requireWriter, async (c) => {

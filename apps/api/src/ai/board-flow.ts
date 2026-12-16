@@ -379,7 +379,7 @@ async function boardRoundInput(
   // A logo that can't be read or is missing from storage is left out, so it never fails a whole round.
   const logoKey = logo ? await logoPictureKey(db, storage, workspace, brand.id, logo) : undefined
   const [kitRow] = await db
-    .select({ profile: brandKits.profile })
+    .select({ profile: brandKits.profile, looks: brandKits.looks })
     .from(brandKits)
     .where(and(eq(brandKits.brandId, brand.id), eq(brandKits.workspaceId, workspace)))
   const profile = kitRow?.profile ?? undefined
@@ -411,6 +411,7 @@ async function boardRoundInput(
     size: request.size,
     brand: facts,
     ...(profile ? { profile } : {}),
+    ...(kitRow?.looks ? { looks: true } : {}),
     ...(logoKey ? { logoKey } : {}),
     ...(referenceKey ? { referenceKey } : {}),
   }

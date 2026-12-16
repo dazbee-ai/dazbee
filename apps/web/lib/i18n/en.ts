@@ -2967,6 +2967,8 @@ export const en = {
       'brand-core': 'Brand core',
       'round-strict-idea': 'Round idea from the brand’s designs',
       'round-strict-picture': 'Ad paragraph from a blueprint',
+      'round-free-idea': 'Two fresh ads in the brand’s looks',
+      'round-free-picture': 'Ad paragraph from a look',
       'brand-style': 'Brand style',
     },
     units: {

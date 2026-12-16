@@ -1,0 +1,182 @@
+// A round of the two planners for a brand whose kit has looks, from a recorded scan of Rocketlane, with the flow
+// seller, against Postgres from Docker Compose.
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+
+import { aiBriefs } from '@dazbee/db'
+import { AiEstimateQuery } from '@dazbee/schema'
+
+import { PICTURES_SENTENCE } from '../prompts/ads/draft.ts'
+import { FREE_IDEA_PROMPT, FREE_PICTURE_PROMPT } from '../prompts/ads/round-free.ts'
+import { STRICT_IDEA_PROMPT, STRICT_PICTURE_PROMPT } from '../prompts/ads/round-strict.ts'
+import type { SellerRequest } from '../sellers/seller.ts'
+import { db, memoryFiles, newSeller } from '../test-ai.ts'
+import { actionHold } from './estimate.ts'
+import { plannerLooks } from './planner-looks.ts'
+import { ROUND_CALL } from './round.ts'
+import { PLANNER_CALL } from './round-planners.ts'
+import { runOf, scan } from './test-brand-scan.ts'
+import {
+  chargedCalls,
+  flowDeps,
+  flowSeller,
+  flowWorkspace,
+  ledgerOf,
+  planOf,
+  roundOf,
+  runFlow,
+  saveFlow,
+} from './test-features.ts'
+
+/** The instructions of a text request, or ''. */
+const instructionsOf = (request: SellerRequest) => (request.input.kind === 'text' ? request.input.instructions : '')
+
+/** The prompt of a request. */
+const promptOf = (request: SellerRequest) => ('prompt' in request.input ? request.input.prompt : '')
+
+/** The pictures a request sends. */
+const picturesOf = (request: SellerRequest) => ('pictures' in request.input ? request.input.pictures : [])
+
+/** The headline of each planned ad: strict one and two, then free one and two. */
+const HEADLINES = ['Strict one', 'Strict two', 'Free one', 'Free two'] as const
+
+/** A brand of a fresh workspace whose kit has the looks a recorded scan of Rocketlane wrote, and the scan's pictures. */
+async function brandWithLooks() {
+  const who = await flowWorkspace()
+  const files = memoryFiles()
+  await scan(who, 'rocketlane', {}, { files })
+  const kit = await plannerLooks({ ...runOf(who), files }, who.brand)
+  const [first, second] = kit?.looks ?? []
+  const blueprints = [first?.layouts[0]?.pastAds[0], second?.layouts[0]?.pastAds[0]]
+  if (!first || !second || !blueprints[0] || !blueprints[1]) throw new Error('no looks')
+  return { who, files, looks: [first.name, second.name], blueprints: blueprints as [string, string] }
+}
+
+/**
+ * A seller that answers the two planners' calls: the strict two on `blueprints`, the free two in `looks`, the first
+ * of each two showing the product, and each picture call with a paragraph naming its ad's headline.
+ */
+async function plannersSeller(name: string, looks: readonly string[], blueprints: readonly [string, string]) {
+  const ad = (n: number) => ({
+    why: '',
+    angle: `angle ${n}`,
+    shows_product: n % 2 === 0,
+    texts: [{ role: 'headline', words: HEADLINES[n] ?? '' }],
+  })
+  const json = (value: unknown) => ({ kind: 'text' as const, text: JSON.stringify(value), json: value })
+  return flowSeller(newSeller(name), (request) => {
+    const instructions = instructionsOf(request)
+    if (instructions === STRICT_IDEA_PROMPT) {
+      return json({
+        idea: 'One view of every week',
+        ads: [0, 1].map((n) => ({ ...ad(n), style: looks[n], kind: 'a kind', blueprint: blueprints[n] })),
+      })
+    }
+    if (instructions.startsWith(FREE_IDEA_PROMPT)) {
+      return json({
+        idea: 'One view of every week',
+        ads: [2, 3].map((n) => ({ ...ad(n), style: looks[n - 2], direction: `direction ${n}` })),
+      })
+    }
+    if (instructions === STRICT_PICTURE_PROMPT || instructions === FREE_PICTURE_PROMPT) {
+      const headline = HEADLINES.find((words) => promptOf(request).includes(`"${words}"`))
+      return json({ prompt: `The paragraph of ${headline}.` })
+    }
+    return undefined
+  })
+}
+
+describe('a round of the two planners', () => {
+  it('plans two strict and two free drafts, tells the free idea the strict two, and sends each draft only the product photo it shows', async () => {
+    const { who, files, looks, blueprints } = await brandWithLooks()
+    const seller = await plannersSeller('two-planners', looks, blueprints)
+    const photo = `workspaces/${who.workspace}/originals/picked-product`
+    const logo = `workspaces/${who.workspace}/originals/logo`
+    const round = await roundOf(who, {
+      looks: true,
+      logoKey: logo,
+      product: { name: 'Resource planner', facts: ['Plans every week'], photoKey: photo },
+    })
+    const job = await saveFlow(who, { kind: 'round', input: round })
+    expect((await runFlow(job, flowDeps(seller, files))).state).toBe('done')
+
+    const requests = seller.requests
+    const strictIdea = requests.filter((request) => instructionsOf(request) === STRICT_IDEA_PROMPT)
+    const freeIdea = requests.filter((request) => instructionsOf(request).startsWith(FREE_IDEA_PROMPT))
+    expect(strictIdea).toHaveLength(1)
+    expect(freeIdea).toHaveLength(1)
+    expect(requests.indexOf(strictIdea[0] as SellerRequest)).toBe(0)
+    const told = instructionsOf(freeIdea[0] as SellerRequest)
+    expect(told).toContain('for this idea: One view of every week\n')
+    expect(told).toContain(`- ${looks[0]} / a kind: "Strict one", angle 0\n`)
+    expect(told).toContain(`- ${looks[1]} / a kind: "Strict two", angle 1\n`)
+
+    // Each draft is drawn from its own paragraph, with the product photo when it shows the product and no picture
+    // otherwise: never the logo, never the brief's other pictures.
+    const drafts = requests.filter((request) => request.input.kind === 'picture')
+    const byHeadline = new Map(
+      drafts.map((request) => [HEADLINES.find((words) => promptOf(request).includes(words)), request]),
+    )
+    expect([...byHeadline.keys()].sort()).toEqual([...HEADLINES].sort())
+    expect(promptOf(byHeadline.get('Strict one') as SellerRequest)).toBe(
+      `The paragraph of Strict one.\n\n${PICTURES_SENTENCE}`,
+    )
+    expect(promptOf(byHeadline.get('Strict two') as SellerRequest)).toBe('The paragraph of Strict two.')
+    expect(HEADLINES.map((words) => picturesOf(byHeadline.get(words) as SellerRequest))).toEqual([
+      [photo],
+      [],
+      [photo],
+      [],
+    ])
+
+    expect(await chargedCalls(job)).toEqual([
+      ...[0, 1, 2, 3].map(ROUND_CALL.draft),
+      PLANNER_CALL.strictIdea,
+      PLANNER_CALL.strictPicture(0),
+      PLANNER_CALL.strictPicture(1),
+      PLANNER_CALL.freeIdea,
+      PLANNER_CALL.freePicture(0),
+      PLANNER_CALL.freePicture(1),
+    ])
+    const plan = (await planOf(round.briefId)) as { brand: string; ads: Record<string, unknown>[] }
+    expect(plan.brand).toBe('One view of every week')
+    expect(plan.ads.map((ad) => [ad.planner, ad.look, ad.blueprint ?? null, ad.shows_product, ad.prompt])).toEqual([
+      ['strict', looks[0], blueprints[0], true, 'The paragraph of Strict one.'],
+      ['strict', looks[1], blueprints[1], false, 'The paragraph of Strict two.'],
+      ['free', looks[0], null, true, 'The paragraph of Free one.'],
+      ['free', looks[1], null, false, 'The paragraph of Free two.'],
+    ])
+
+    // The estimate for the brand is the hold of the round it starts.
+    const hold = -((await ledgerOf(job))[0]?.amount ?? 0n)
+    expect(await actionHold(db, who.workspace, AiEstimateQuery.parse({ action: 'round' }), who.brand)).toBe(hold)
+  })
+
+  it('draws a draft again on Try again from the same paragraph with the same pictures', async () => {
+    const { who, files, looks, blueprints } = await brandWithLooks()
+    const seller = await plannersSeller('two-planners-again', looks, blueprints)
+    const photo = `workspaces/${who.workspace}/originals/picked-product`
+    const round = await roundOf(who, {
+      looks: true,
+      product: { name: 'Resource planner', facts: [], photoKey: photo },
+    })
+    await db.update(aiBriefs).set({ productPhotoKey: photo }).where(eq(aiBriefs.id, round.briefId))
+    expect((await runFlow(await saveFlow(who, { kind: 'round', input: round }), flowDeps(seller, files))).state).toBe(
+      'done',
+    )
+    const first = seller.requests.filter((request) => request.input.kind === 'picture')
+    const frame = round.frames[2]
+    if (!frame) throw new Error('no frame')
+    const again = await saveFlow(who, {
+      kind: 'try-again',
+      input: { brandId: who.brand, designId: round.designId, briefId: round.briefId, draft: 2, frame },
+    })
+    const before = seller.requests.length
+    expect((await runFlow(again, flowDeps(seller, files))).state).toBe('done')
+    const redrawn = seller.requests.slice(before)
+    expect(redrawn).toHaveLength(1)
+    const original = first.find((request) => promptOf(request).includes('Free one'))
+    expect(promptOf(redrawn[0] as SellerRequest)).toBe(promptOf(original as SellerRequest))
+    expect(picturesOf(redrawn[0] as SellerRequest)).toEqual([photo])
+  })
+})

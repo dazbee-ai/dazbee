@@ -1,6 +1,7 @@
 // Rounds, more like this and try again: the round plan (after reading a reference, when one is given), then four
 // drafts side by side from the plan's prompts, each with the brief's pictures; or one draft again from the brief's
-// stored plan. The plan is kept on the brief, for Try again.
+// stored plan. A round for a brand whose kit has looks is planned by the strict and the free planner instead
+// (`round-planners.ts`). The plan is kept on the brief, for Try again.
 import { and, eq } from 'drizzle-orm'
 
 import { aiBriefs, type Db, type Tx } from '@dazbee/db'
@@ -12,68 +13,94 @@ import {
   ROUND_DRAFTS,
   type RoundInput,
   RoundPlanAnswer,
+  type StoredRoundPlan,
   type TryAgainInput,
 } from '@dazbee/schema'
 
 import { type DraftBrief, draftCall } from '../functions/draft.ts'
 import { readKind, referenceReadCall } from '../functions/reference-read.ts'
 import { type Lead, planCall } from '../functions/round-plan.ts'
+import { plannerLooks } from './planner-looks.ts'
+import { PLAN_CALLS, PLANNER_STAGES, plannersPlan, type RoundLooks } from './round-planners.ts'
 import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
 
 /** A brief as a try-again draws from it: what a draft is made from, and its stored plan. */
-type StoredBrief = DraftBrief & { plan: RoundPlanAnswer | null }
+type StoredBrief = DraftBrief & { plan: StoredRoundPlan | null }
 
 /** Each call's index in a round or more like this; a try-again's one draft is call 0. */
 export const ROUND_CALL = { plan: 0, draft: (n: number) => 1 + n, referenceRead: 5 } as const
 
+/** A call of a round or more like this. */
+type RoundCall = FeatureCall<RoundInput | MoreLikeThisInput, RoundLooks>
+
 /** The reference read on the brief's reference ad. */
-const REFERENCE_READ: FeatureCall<RoundInput | MoreLikeThisInput, undefined> = {
+const REFERENCE_READ: RoundCall = {
   index: ROUND_CALL.referenceRead,
   fn: 'reference-read',
   build: ({ input, prompt }) => (input.referenceKey ? referenceReadCall(input.referenceKey, prompt) : null),
 }
 
 /** The round plan, with what the planner sees first. */
-const PLAN: FeatureCall<RoundInput | MoreLikeThisInput, undefined> = {
+const PLAN: RoundCall = {
   index: ROUND_CALL.plan,
   fn: 'round-plan',
   standsOn: true,
   build: ({ input, answers, prompt }) => planCall(input, leadOf(input, answers), prompt),
 }
 
+/** Draft `n` of a round, from the plan the round's planner calls made: the two planners' when it loaded looks. */
+function roundDraft(n: number): RoundCall {
+  return {
+    index: ROUND_CALL.draft(n),
+    fn: 'draft',
+    build: ({ input, loaded, answers, model, prompt }) =>
+      draftCall(
+        { ...input, productPhotoKey: input.product?.photoKey },
+        loaded ? plannersPlan(answers, loaded) : planOf(answers),
+        n,
+        model,
+        prompt,
+      ),
+  }
+}
+
 /**
  * A round: a reference read when the brief has a reference ad, the plan, which the job stands on and which is kept
- * on the brief, then four drafts.
+ * on the brief, then four drafts. For a brand whose kit has looks: the strict idea call, which the job stands on, the
+ * strict pictures beside the free idea, the free pictures beside the first two drafts, then the last two drafts, the
+ * plan kept on the brief as each stage's paragraphs come.
  */
-export const round: AiFeatureDef<RoundInput | MoreLikeThisInput> = {
-  shape: (input) => ({ count: ROUND_DRAFTS, reference: Boolean(input.referenceKey) }),
-  stages: (shape) => [
-    shape.reference ? [REFERENCE_READ] : [],
-    [PLAN],
-    Array.from({ length: ROUND_DRAFTS }, (_, n): FeatureCall<RoundInput | MoreLikeThisInput, undefined> => ({
-      index: ROUND_CALL.draft(n),
-      fn: 'draft',
-      build: ({ input, answers, model, prompt }) =>
-        draftCall({ ...input, productPhotoKey: input.product?.photoKey }, planOf(answers), n, model, prompt),
-    })),
-  ],
+export const round: AiFeatureDef<RoundInput | MoreLikeThisInput, RoundLooks> = {
+  shape: (input) => ({ count: ROUND_DRAFTS, reference: Boolean(input.referenceKey), looks: Boolean(input.looks) }),
+  stages: (shape) => {
+    const drafts = Array.from({ length: ROUND_DRAFTS }, (_, n) => roundDraft(n))
+    if (!shape.looks) return [shape.reference ? [REFERENCE_READ] : [], [PLAN], drafts]
+    const [strictIdea = [], strictPictures = [], freePictures = []] = PLANNER_STAGES
+    return [[...strictIdea], [...strictPictures], [...freePictures, ...drafts.slice(0, 2)], drafts.slice(2)]
+  },
+  async load(on, input) {
+    return { loaded: input.looks ? await plannerLooks(on, input.brandId) : null }
+  },
   name: (_on, input) => briefTitle(input.words),
   async kept(on, input, index, output) {
     if (index !== ROUND_CALL.plan) return
-    await on.db
-      .update(aiBriefs)
-      .set({ plan: planIn(output) })
-      .where(and(eq(aiBriefs.id, input.briefId), eq(aiBriefs.workspaceId, on.workspace)))
+    await keepPlan(on, input.briefId, planIn(output))
+  },
+  async staged(on, input, calls, { loaded, answers }) {
+    if (!loaded || !calls.some((call) => PLAN_CALLS.has(call))) return
+    await keepPlan(on, input.briefId, plannersPlan(answers, loaded))
   },
 }
 
 /**
  * More like this: a round whose planner sees the liked draft first, in place of any reference ad, so no reference
- * read is held, waited for or made.
+ * read is held, waited for or made; it keeps the round plan of old, whatever the brand's kit holds.
  */
-export const moreLikeThis: AiFeatureDef<MoreLikeThisInput> = {
+export const moreLikeThis: AiFeatureDef<MoreLikeThisInput, RoundLooks> = {
   ...round,
-  stages: (shape) => round.stages({ ...shape, reference: false }),
+  shape: (input) => ({ ...round.shape(input), reference: false, looks: false }),
+  stages: (shape) => round.stages({ ...shape, reference: false, looks: false }),
+  load: async () => ({ loaded: null }),
 }
 
 /** Try again: draft `draft` of the brief again from its stored plan, or the plain prompt when it has none. */
@@ -107,6 +134,14 @@ function leadOf(input: RoundInput | MoreLikeThisInput, answers: ReadonlyMap<numb
     key: input.referenceKey,
     adKind: readKind(answers.get(ROUND_CALL.referenceRead) ?? null),
   }
+}
+
+/** Keeps `plan` on the workspace's brief `brief`, for Try again. */
+async function keepPlan(on: FeatureRun, brief: string, plan: StoredRoundPlan | null): Promise<void> {
+  await on.db
+    .update(aiBriefs)
+    .set({ plan })
+    .where(and(eq(aiBriefs.id, brief), eq(aiBriefs.workspaceId, on.workspace)))
 }
 
 /** The round plan among `answers`, or null when the plan gave none that can be read. */

@@ -26,6 +26,7 @@ import { referenceRead } from './reference-read.ts'
 import { refineEdit } from './refine-edit.ts'
 import { refinePlan } from './refine-plan.ts'
 import { resize } from './resize.ts'
+import { roundFreeIdea, roundFreePicture } from './round-free.ts'
 import { roundPlan } from './round-plan.ts'
 import { roundStrictIdea, roundStrictPicture } from './round-strict.ts'
 import { screen } from './screen.ts'
@@ -61,6 +62,8 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'brand-core': brandCore,
   'round-strict-idea': roundStrictIdea,
   'round-strict-picture': roundStrictPicture,
+  'round-free-idea': roundFreeIdea,
+  'round-free-picture': roundFreePicture,
   'brand-style': brandStyle,
   'chat-router': chatRouter,
   ideas,

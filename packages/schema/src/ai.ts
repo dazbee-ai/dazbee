@@ -38,6 +38,8 @@ export const AI_FUNCTIONS = [
   'brand-core',
   'round-strict-idea',
   'round-strict-picture',
+  'round-free-idea',
+  'round-free-picture',
 ] as const
 
 export const AiFunction = z.enum(AI_FUNCTIONS)

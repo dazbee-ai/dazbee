@@ -214,6 +214,46 @@ export async function writeFullReads(on: FeatureRun, reads: ReadonlyMap<KeptPast
   }
 }
 
+/**
+ * Writes each design of `designs` on its past ads: its lead stands alone, and each of its repeats names its lead; a
+ * past ad the person removed is written too, so it keeps its place if it is brought back.
+ */
+export async function writeLeads(
+  on: FeatureRun,
+  designs: readonly { lead: { pastAdId: string }; repeats: readonly { pastAdId: string }[] }[],
+): Promise<void> {
+  if (designs.length === 0) return
+  await on.db.transaction(async (tx) => {
+    await tx
+      .update(pastAds)
+      .set({ leadId: null })
+      .where(
+        and(
+          inArray(
+            pastAds.id,
+            designs.flatMap((design) => [design.lead.pastAdId, ...design.repeats.map((ad) => ad.pastAdId)]),
+          ),
+          eq(pastAds.workspaceId, on.workspace),
+        ),
+      )
+    for (const { lead, repeats } of designs) {
+      if (repeats.length === 0) continue
+      await tx
+        .update(pastAds)
+        .set({ leadId: lead.pastAdId })
+        .where(
+          and(
+            inArray(
+              pastAds.id,
+              repeats.map((ad) => ad.pastAdId),
+            ),
+            eq(pastAds.workspaceId, on.workspace),
+          ),
+        )
+    }
+  })
+}
+
 /** Deletes the job's temporary files; when they can't be deleted, that is logged and they are left. */
 export async function removeTemporary(on: FeatureRun): Promise<void> {
   try {

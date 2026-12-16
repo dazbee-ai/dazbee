@@ -4,7 +4,8 @@
 // ads, each read in full from up to three of its pictures; an item the screen set aside is remembered so no later scan
 // collects it, one stored as a past ad before is dropped, and one an earlier scan screened isn't screened again; the
 // items each screen and full read looks at are kept on the job, so a retried scan gives each call the same items;
-// then its brand profile written from the site, the ads' reads and
+// the past ads read are drawn on numbered grids and the designs made more than once found, each repeat naming its
+// lead; then its brand profile written from the site, the ads' reads and
 // the accounts, and its brand style read from the kept ads' pictures. Once its calls end, the site's branding fills
 // the kit's empty logo, colours and fonts, and the profile's voice the kit's empty voice, in one save, and the
 // accounts found and the items set aside are written beside the kit. The scan stands on its site and its profile:
@@ -36,6 +37,13 @@ import {
 import { collectedMetaAds, metaAdsOf, pageAdsCall, pageResultsOf, pageSearchCall } from '../functions/ad-library.ts'
 import { profileCall } from '../functions/brand-profile.ts'
 import { type StyleAd, styleCall } from '../functions/brand-style.ts'
+import {
+  familiesCall,
+  familiesOf,
+  type FamilyCreative,
+  headlineOf,
+  MAX_FAMILY_CREATIVES,
+} from '../functions/design-families.ts'
 import { fullReadCall, fullReadsOf, ITEMS_A_READ, PICTURES_AN_ITEM } from '../functions/full-read.ts'
 import { collectedLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
 import { collectedPosts, postsCall } from '../functions/posts.ts'
@@ -44,7 +52,9 @@ import { shopCall, shopItemsOf } from '../functions/shop.ts'
 import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts'
 import type { CollectedItem } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
+import { designsOf } from './brand-looks.ts'
 import { fillKitFromScan } from './brand-scan-kit.ts'
+import { drawGrids } from './look-grids.ts'
 import {
   dropSetAside,
   keepScreened,
@@ -57,6 +67,7 @@ import {
   storedPastAds,
   temporaryPictures,
   writeFullReads,
+  writeLeads,
 } from './past-ads.ts'
 import { writeProductsFeed } from './products-feed.ts'
 import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
@@ -64,14 +75,17 @@ import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
 /**
  * What a scan's first attempt planned its calls from, kept on its job: the items each screen call looks at by its call
  * index, the items an earlier scan kept that were collected again, each by its past ad key, and, once planned, the past
- * ads each full read call reads, each with its item's key and its picture's stored original.
+ * ads each full read call reads, and the past ads the families call looks at, each with its item's key and its
+ * picture's stored original.
  */
+const PlannedAd = z.object({ key: z.string(), pastAdId: z.string(), pictureKey: z.string() })
+type PlannedAd = z.infer<typeof PlannedAd>
+
 const ScanPlan = z.object({
   screens: z.record(z.string(), z.array(z.string())),
   keptBefore: z.array(z.string()),
-  reads: z
-    .record(z.string(), z.array(z.object({ key: z.string(), pastAdId: z.string(), pictureKey: z.string() })))
-    .optional(),
+  reads: z.record(z.string(), z.array(PlannedAd)).optional(),
+  families: z.array(PlannedAd).optional(),
 })
 type ScanPlan = z.infer<typeof ScanPlan>
 
@@ -80,8 +94,8 @@ type ScanPlan = z.infer<typeof ScanPlan>
  * the brand's past ads before the attempt, the items set aside before it, and what an earlier attempt of the job
  * planned; once its ads are collected, the items each screen call looks at with their stored first pictures, by its
  * call index, and the items an earlier scan kept that were collected again; the past ads each screen call kept and the
- * items it set aside; the past ads each full read call reads with their stored pictures, by its call index; and the
- * past ads kept from each place.
+ * items it set aside; the past ads each full read call reads with their stored pictures, by its call index; the
+ * past ads kept from each place; and the past ads the families call looks at, with their grids.
  */
 interface ScanState {
   corrected: BrandAccounts['corrected']
@@ -95,6 +109,7 @@ interface ScanState {
   setAside: Set<string>
   reads: Map<number, { ads: KeptPastAd[]; pictures: string[][] }>
   kept: Record<PastAdSource, KeptPastAd[]>
+  families: { ads: (FamilyCreative & { pastAdId: string })[]; grids: string[] } | null
 }
 
 /** Why a scan fails when its site's scrape gave no page to read. */
@@ -168,6 +183,17 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     })),
     [
       {
+        index: BRAND_SCAN_CALL.families,
+        fn: 'design-families',
+        build({ loaded, prompt }) {
+          const families = loaded.families
+          return families ? familiesCall(families.ads, families.grids, prompt) : null
+        },
+        held: () => HELD_TEXT,
+      },
+    ],
+    [
+      {
         index: BRAND_SCAN_CALL.profile,
         fn: 'brand-profile',
         standsOn: true,
@@ -225,6 +251,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
         setAside: new Set(),
         reads: new Map(),
         kept: { meta: [], instagram: [], linkedin: [] },
+        families: null,
       },
     }
   },
@@ -256,11 +283,17 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     const read = loaded.reads.get(index)
     if (read) {
       await writeFullReads(on, fullReadsOf(output, read.ads))
+      return
+    }
+    if (index === BRAND_SCAN_CALL.families && loaded.families) {
+      const ads = loaded.families.ads
+      await writeLeads(on, designsOf(ads, familiesOf(output, ads.length)))
     }
   },
   async staged(on, input, calls, { loaded, answers }) {
     if (calls.includes(BRAND_SCAN_CALL.pageAds)) await planScreens(on, input, loaded, answers)
     else if (calls.includes(SCREEN_CALL_INDEXES[0] ?? -1)) await planFullReads(on, loaded)
+    else if (calls.includes(FULL_READ_CALL_INDEXES[0] ?? -1)) await planFamilies(on, loaded)
   },
   async finished(on, input, answers, loaded) {
     await removeTemporary(on)
@@ -426,6 +459,39 @@ async function planFullReads(on: FeatureRun, loaded: ScanState): Promise<void> {
     const more = await Promise.all(ads.map((ad) => temporaryPictures(on, ad.pictures.slice(1, PICTURES_AN_ITEM))))
     loaded.reads.set(Number(index), { ads, pictures: ads.map((ad, i) => [ad.pictureKey ?? '', ...(more[i] ?? [])]) })
   }
+}
+
+/**
+ * The past ads the families call looks at: those kept that have a full read, in the order they were collected, at
+ * most `MAX_FAMILY_CREATIVES`, with their pictures drawn on numbered grids stored as the job's temporary files. The
+ * first attempt keeps them on the job, and a retried one gives the call the same past ads again. None for fewer than
+ * two.
+ */
+async function planFamilies(on: FeatureRun, loaded: ScanState): Promise<void> {
+  const kept = (['meta', 'linkedin', 'instagram'] as const).flatMap((source) => loaded.kept[source])
+  const byKey = new Map(loaded.collected.map((item, place) => [pastAdKey(item), { item, place }]))
+  let planned = loaded.plan?.families
+  if (!planned) {
+    planned = kept
+      .filter((ad) => ad.fullRead && ad.pictureKey)
+      .sort((a, b) => (byKey.get(pastAdKey(a))?.place ?? 0) - (byKey.get(pastAdKey(b))?.place ?? 0))
+      .slice(0, MAX_FAMILY_CREATIVES)
+      .map((ad) => ({ key: pastAdKey(ad), pastAdId: ad.pastAdId, pictureKey: ad.pictureKey ?? '' }))
+    await savePlan(on, loaded, { ...(loaded.plan ?? { screens: {}, keptBefore: [] }), families: planned })
+  }
+  if (planned.length < 2) return
+  const keptById = new Map(kept.map((ad) => [ad.pastAdId, ad]))
+  const ads = planned.flatMap(({ key, pastAdId }: PlannedAd) => {
+    const item = byKey.get(key)?.item
+    const fullRead = keptById.get(pastAdId)?.fullRead ?? loaded.stored.get(key)?.fullRead
+    const headline = fullRead ? headlineOf(fullRead) : ''
+    return item ? [{ pastAdId, source: item.source, daysRunning: item.daysRunning, headline }] : []
+  })
+  const pictures = await Promise.all(planned.map(({ pictureKey }) => on.files.read(pictureKey)))
+  const grids = await Promise.all(
+    (await drawGrids(pictures)).map((grid) => on.files.saveTemporary(on.job, grid, 'image/jpeg')),
+  )
+  loaded.families = { ads, grids }
 }
 
 /** Keeps `plan` on the scan's job, and as what the scan goes on from. */

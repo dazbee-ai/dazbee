@@ -121,6 +121,28 @@ export type FullReadAnswer = z.infer<typeof FullReadAnswer>
 export const FullRead = FullReadItem.omit({ n: true })
 export type FullRead = z.infer<typeof FullRead>
 
+/** What varies between the versions of one design. */
+export const FAMILY_VARIES = [
+  'product or flavour',
+  'colours',
+  'words',
+  'size or crop',
+  'people or scene',
+  'nothing: the same creative',
+] as const
+
+/** One design the brand made more than once, as the families call answers it: its versions by their numbers in the call. */
+export const FamilyItem = z.object({
+  members: z.array(z.number().int()),
+  varies: z.array(z.enum(FAMILY_VARIES)),
+  note: z.string(),
+})
+export type FamilyItem = z.infer<typeof FamilyItem>
+
+/** The families call's answer: every design made two or more times. */
+export const FamiliesAnswer = z.object({ families: z.array(FamilyItem) })
+export type FamiliesAnswer = z.infer<typeof FamiliesAnswer>
+
 /** Where a look's colours come from. */
 export const COLOUR_SOURCES = [
   'the product',

@@ -70,6 +70,7 @@ const PICTURE_KEYS = new Set(['image', 'original_image_url', 'resized_image_url'
 const MADE_UP: Partial<Record<string, (request: SellerRequest) => SellerOutput>> = {
   screen: screenAnswer(),
   'full-read': fullReadAnswer,
+  'design-families': familiesAnswer(),
 }
 
 let sites: TestSites
@@ -251,6 +252,15 @@ export function fullReadAnswer(request: SellerRequest): SellerOutput {
     return n ? [readOf(Number(n), pictures[i] ?? '')] : []
   })
   return { kind: 'text', text: '', json: { items } }
+}
+
+/** A families call's answer to any request: `families`, each its members' numbers; by default none. */
+export function familiesAnswer(families: number[][] = []) {
+  return (): SellerOutput => ({
+    kind: 'text',
+    text: '',
+    json: { families: families.map((members) => ({ members, varies: ['colours'], note: 'made up' })) },
+  })
 }
 
 /** A made-up full read of the item numbered `n`, its headline `headline`. */

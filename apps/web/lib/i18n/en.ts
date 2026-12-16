@@ -182,6 +182,7 @@ export const en = {
           site: { name: 'Website', line: 'Logo, colours and fonts' },
           ads: { name: 'Ads and posts', line: 'Meta ads, Instagram posts and LinkedIn ads' },
           reads: { name: 'Reading the ads', line: 'What each past ad does' },
+          looks: { name: 'Looks', line: 'The designs it made more than once' },
           profile: { name: 'Brand profile', line: 'Who buys, the look and the ads it runs' },
         },
       },
@@ -2890,6 +2891,7 @@ export const en = {
       'post-pick': 'Post pick',
       screen: 'Screen',
       'full-read': 'Full read',
+      'design-families': 'Design families',
       'brand-style': 'Brand style',
     },
     units: {

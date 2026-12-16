@@ -31,6 +31,7 @@ export const AI_FUNCTIONS = [
   'ideas',
   'screen',
   'full-read',
+  'design-families',
 ] as const
 
 export const AiFunction = z.enum(AI_FUNCTIONS)

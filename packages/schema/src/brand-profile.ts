@@ -144,7 +144,7 @@ export type ProfileValue<F extends ProfileFieldName> = BrandProfile[F]['scanned'
  * The stages of a brand scan, in order: the site read, its ads, posts and LinkedIn ads found, the past ads read, then
  * the profile written.
  */
-export const BRAND_SCAN_STAGES = ['site', 'ads', 'reads', 'profile'] as const
+export const BRAND_SCAN_STAGES = ['site', 'ads', 'reads', 'looks', 'profile'] as const
 
 export const BrandScanStage = z.enum(BRAND_SCAN_STAGES)
 export type BrandScanStage = z.infer<typeof BrandScanStage>
@@ -152,7 +152,8 @@ export type BrandScanStage = z.infer<typeof BrandScanStage>
 /**
  * The place of each call of a brand scan in its job: the site, the profile, the Facebook page search, the LinkedIn
  * ads, the page's ads, the Instagram posts, the shop read, which no stage waits on, the style, then the screens of
- * the items collected and the full reads of those kept. Places 6 to 29 stay unused: stored jobs hold other calls there.
+ * the items collected and the full reads of those kept, and the families of the designs read. Places 6 to 29 stay unused: stored jobs hold
+ * other calls there.
  */
 export const BRAND_SCAN_CALL = {
   site: 0,
@@ -165,6 +166,7 @@ export const BRAND_SCAN_CALL = {
   style: 30,
   screens: 40,
   fullReads: 50,
+  families: 110,
 } as const
 
 /** The most items a scan screens: the paid ads first, then the newest posts. */
@@ -193,6 +195,7 @@ export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly nu
     ...SCREEN_CALL_INDEXES,
   ],
   reads: [...FULL_READ_CALL_INDEXES],
+  looks: [BRAND_SCAN_CALL.families],
   profile: [BRAND_SCAN_CALL.profile, BRAND_SCAN_CALL.style],
 }
 

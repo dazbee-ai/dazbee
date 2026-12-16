@@ -77,6 +77,7 @@ describe('the brand scan', () => {
         'shop',
         ...Array<string>(screens).fill('screen'),
         ...Array<string>(reads).fill('full-read'),
+        'design-families',
       ].map((fn) => [fn, 'done', 0n]),
     )
     // A Shopify shop's product list is read for nothing.

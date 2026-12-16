@@ -12,7 +12,7 @@ import { type BrandAccounts, FULL_READ_CALL_INDEXES, NO_ACCOUNTS, PAST_AD_TAG } 
 import { collectedMetaAds, metaAdsOf } from '../functions/ad-library.ts'
 import { collectedPosts } from '../functions/posts.ts'
 import { db, memoryFiles } from '../test-ai.ts'
-import { besideKit, type Brand, recordedOutput, scan, screenAnswer } from './test-brand-scan.ts'
+import { besideKit, type Brand, familiesAnswer, recordedOutput, scan, screenAnswer } from './test-brand-scan.ts'
 import { type FlowWorkspace, flowWorkspace } from './test-features.ts'
 
 /** The Sleepy Owl page the scan must find among the search's namesakes. */
@@ -300,6 +300,44 @@ describe('the brand scan’s ads', () => {
     const kept = await pastAdsOf(who)
     expect(kept.length).toBeGreaterThan(3)
     expect(kept.every((ad) => ad.fullRead?.texts[0]?.words === ad.pictureKey)).toBe(true)
+  })
+
+  it('draws the read past ads on numbered grids and folds each design’s repeats onto its heaviest version', async () => {
+    const who = await flowWorkspace()
+    const { ended, requests } = await scan(who, 'sleepyowl', {
+      'design-families': familiesAnswer([
+        [1, 2, 3],
+        [4, 5],
+      ]),
+    })
+    expect(ended.state).toBe('done')
+    const [families] = requests.filter((request) => request.call.function === 'design-families')
+    if (families?.input.kind !== 'text') throw new Error('no families call')
+    // One line a past ad read, numbered in the order collected, each told by its days and headline (its picture's key).
+    const lines = families.input.prompt.split('\n').filter((line) => /^\d+ \(/.test(line))
+    const ads = await pastAdsOf(who)
+    expect(lines).toHaveLength(ads.length)
+    expect(families.input.pictures).toHaveLength(Math.ceil(ads.length / 20))
+    expect(families.input.views?.every((view) => view.side === 2048 && view.detail === 'high')).toBe(true)
+
+    const byLine = lines.map((line) => {
+      const [, days, key] = /^\d+ \((?:ad, (\d+) days|post|ad)\): "(.*)"$/.exec(line) ?? []
+      const ad = ads.find((each) => each.pictureKey === key)
+      if (!ad) throw new Error(`no past ad for ${line}`)
+      return { ad, days: Number(days ?? 0) }
+    })
+    for (const members of [byLine.slice(0, 3), byLine.slice(3, 5)]) {
+      const lead = [...members].sort((a, b) => Math.min(b.days, 180) - Math.min(a.days, 180))[0]?.ad
+      for (const { ad } of members) {
+        const [after] = await db.select({ leadId: pastAds.leadId }).from(pastAds).where(eq(pastAds.id, ad.id))
+        expect(after?.leadId).toBe(ad.id === lead?.id ? null : lead?.id)
+      }
+    }
+    expect(ads.filter((ad) => ad.leadId !== null)).toHaveLength(3)
+
+    // A rescan that finds no families leaves every past ad a design of its own.
+    await scan(who, 'sleepyowl')
+    expect((await pastAdsOf(who)).filter((ad) => ad.leadId !== null)).toEqual([])
   })
 
   it('fetches again an ad kept before its picture was stored, deleting the picture it showed before', async () => {

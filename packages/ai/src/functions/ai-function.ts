@@ -8,6 +8,7 @@ import { adRead } from './ad-read.ts'
 import { brandProfile } from './brand-profile.ts'
 import { brandStyle } from './brand-style.ts'
 import { chatRouter } from './chat-router.ts'
+import { designFamilies } from './design-families.ts'
 import { draft } from './draft.ts'
 import { fullRead } from './full-read.ts'
 import { ideas } from './ideas.ts'
@@ -48,6 +49,7 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'post-pick': postPick,
   screen,
   'full-read': fullRead,
+  'design-families': designFamilies,
   'brand-style': brandStyle,
   'chat-router': chatRouter,
   ideas,

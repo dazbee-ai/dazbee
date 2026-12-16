@@ -10,7 +10,9 @@ import { type BrandLooks, BrandScanStatus } from '@dazbee/schema'
 
 import { issueTokens, makeAccess } from '../agents/agent-accesses.ts'
 import { addTeam, aiApp, endJob, jobRow, makeCall, scanApp, scanSettings, type Team } from '../ai/test-ai-api.ts'
-import { addPerson, db, requestOf } from '../test-api.ts'
+import { THUMBNAIL_SIZE } from '../assets/thumbnails.ts'
+import { addPerson, authorization, db, requestOf, storage } from '../test-api.ts'
+import { png } from '../test-files.ts'
 import { startBrandScan } from './brand-scan.ts'
 
 /** The looks the brand kit lab built for a real brand, in the shape a kit stores them, for a rebuild to start from. */
@@ -55,6 +57,7 @@ describe('brand scans', () => {
       createdAt: null,
       endedAt: null,
       nextAt: null,
+      progress: null,
     })
     const started = await scanAsk(team, team.editor, 'POST', scanPath(team), { website: ' harbour.example ' })
     expect(started.status).toBe(201)
@@ -124,6 +127,49 @@ describe('brand scans', () => {
     })
     // A failed scan isn't counted, so the brand may be scanned again today, from the website it saved.
     expect((await scanAsk(team, team.editor, 'POST', scanPath(team))).status).toBe(201)
+  })
+
+  it('gives how far a scan has got without where its pictures are stored, and each picture scaled down by its place', async () => {
+    const team = await addTeam({ allowance: 0n })
+    const started = await scanAsk(team, team.editor, 'POST', scanPath(team), { website: 'harbour.example' })
+    const job = BrandScanStatus.parse(started.json).job ?? ''
+    const key = `workspaces/${team.workspace}/temporary/${job}/one`
+    await storage.put(key, png(800, 1000, 'scan picture'), 'image/png')
+    const elsewhere = `workspaces/${newId()}/temporary/${job}/two`
+    const tile = { source: 'meta', setAside: false, pastAdId: null, lead: null, look: null } as const
+    const progress = {
+      step: 'screening',
+      colours: ['#E0262B'],
+      logo: null,
+      looks: [],
+      tiles: [
+        { ...tile, key: 'meta:1', picture: 0 },
+        { ...tile, key: 'meta:2', picture: 1 },
+      ],
+    }
+    await db
+      .update(aiJobs)
+      .set({ progress: { ...progress, pictures: [key, elsewhere] } })
+      .where(eq(aiJobs.id, job))
+    expect((await scanAsk(team, team.reviewer, 'GET', scanPath(team))).json).toMatchObject({ progress })
+    expect((await scanAsk(team, team.reviewer, 'GET', scanPath(team))).json as { progress: object }).not.toHaveProperty(
+      'progress.pictures',
+    )
+
+    const picture = await scanApp.request(`/workspaces/${team.workspace}${scanPath(team)}/${job}/pictures/0`, {
+      headers: authorization(team.reviewer),
+    })
+    expect(picture.status).toBe(200)
+    expect(picture.headers.get('content-type')).toBe('image/png')
+    // Scaled down to a thumbnail: no side longer than THUMBNAIL_SIZE.
+    const bytes = new Uint8Array(await picture.arrayBuffer())
+    const view = new DataView(bytes.buffer)
+    expect(Math.max(view.getUint32(16), view.getUint32(20))).toBe(THUMBNAIL_SIZE)
+    // A picture of another workspace, a place past the last, a place that is no number and another brand's scan.
+    for (const path of [`${job}/pictures/1`, `${job}/pictures/2`, `${job}/pictures/first`, `${newId()}/pictures/0`])
+      expect((await scanAsk(team, team.reviewer, 'GET', `${scanPath(team)}/${path}`)).status).toBe(404)
+    const other = await addBrand(team)
+    expect((await scanAsk(team, team.reviewer, 'GET', `${scanPath(team, other)}/${job}/pictures/0`)).status).toBe(404)
   })
 
   it("says the site couldn't be read when its site call failed, and not when the scan was cancelled", async () => {

@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import { AiJobRefusal } from './ai.ts'
 import { MAX_URL_LENGTH } from './api.ts'
+import { BrandScanProgress } from './brand-scan-progress.ts'
 import { BrandStyle } from './brand-style.ts'
 
 /** What a brand sells, by kind: things you hold, software, or a service. */
@@ -239,14 +240,15 @@ export const BrandScanFailure = z.enum(['site', 'other'])
 export type BrandScanFailure = z.infer<typeof BrandScanFailure>
 
 /**
- * A brand's latest scan as the kit page and agents read it: its state, its job, each stage's state, why it failed,
- * when it was asked for and ended, and when the next scan may start (null when one may start now, or never while
- * scanning is off).
+ * A brand's latest scan as the kit page and agents read it: its state, its job, each stage's state, how far it has got
+ * as its page plays it (null before it reported any), why it failed, when it was asked for and ended, and when the
+ * next scan may start (null when one may start now, or never while scanning is off).
  */
 export const BrandScanStatus = z.object({
   state: BrandScanState,
   job: z.string().nullable(),
   stages: z.array(z.object({ stage: BrandScanStage, state: BrandScanStageState })),
+  progress: BrandScanProgress.nullable(),
   failure: BrandScanFailure.nullable(),
   createdAt: z.iso.datetime().nullable(),
   endedAt: z.iso.datetime().nullable(),

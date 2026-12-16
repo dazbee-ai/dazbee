@@ -92,6 +92,13 @@
       "when": 1797442007283,
       "tag": "0012_brand_looks",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797459409905,
+      "tag": "0013_scan_progress",
+      "breakpoints": true
     }
   ]
 }

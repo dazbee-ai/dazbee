@@ -228,6 +228,11 @@ function kitOf(kit: StoredBrandKit): BrandKit {
   }
 }
 
+/** The site's colours that read as colours, as `#RRGGBB`, each once, in the order of the colour roles. */
+export function siteColourList(site: SiteRead): string[] {
+  return [...new Set(Object.values(siteColors(site)).map((color) => color.slice(0, 7)))]
+}
+
 /** The site's colour for each colour role it gives one that reads as a colour. */
 function siteColors(site: SiteRead): Partial<Record<BrandRole, Color>> {
   const colors: Partial<Record<BrandRole, Color>> = {}

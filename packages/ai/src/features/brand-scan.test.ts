@@ -1,11 +1,11 @@
 // The brand scan run end to end by the feature runner, against Postgres and a seller answering every Firecrawl and
 // OpenAI call from a recorded scan of two real brands, Sleepy Owl and Rocketlane: what it writes into the kit, its
 // brand core and its looks, what it leaves alone, how it fails, and what it costs.
-import { and, asc, eq, isNotNull } from 'drizzle-orm'
+import { and, asc, desc, eq, isNotNull } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { aiCalls, assets, brandKits, pastAds } from '@dazbee/db'
-import { BrandLooks, LOGO_TAG, type SaveBrandKit } from '@dazbee/schema'
+import { aiCalls, aiJobs, assets, brandKits, pastAds } from '@dazbee/db'
+import { BrandLooks, LOGO_TAG, type SaveBrandKit, StoredScanProgress } from '@dazbee/schema'
 
 import { getBrandKit, saveBrandKit } from '../brand-kit/save.ts'
 import { db, memoryFiles } from '../test-ai.ts'
@@ -302,6 +302,69 @@ describe('the brand scan', () => {
       types.push(added?.contentType)
     }
     expect(types).toEqual(['image/png', 'image/svg+xml'])
+  })
+
+  it('reports its progress step by step for its page to play, ending with every item kept, set aside or folded', async () => {
+    const who = await flowWorkspace()
+    const progressNow = async () => {
+      const [job] = await db
+        .select({ progress: aiJobs.progress })
+        .from(aiJobs)
+        .where(eq(aiJobs.workspaceId, who.workspace))
+        .orderBy(desc(aiJobs.createdAt))
+        .limit(1)
+      return job?.progress ? StoredScanProgress.parse(job.progress) : null
+    }
+    // The step the progress is at as each kind of call is made, in the order they are first made.
+    // Calls of one stage run at once, so each kind is marked as seen before the progress is read.
+    const seen = new Set<string>()
+    const steps: [string, string | undefined][] = []
+    const onCall = async (fn: string) => {
+      if (seen.has(fn)) return
+      seen.add(fn)
+      const step: [string, string | undefined] = [fn, undefined]
+      steps.push(step)
+      step[1] = (await progressNow())?.step
+    }
+    const { ended } = await scan(who, 'sleepyowl', {}, { onCall })
+    expect(ended.state).toBe('done')
+    expect(steps.filter(([fn]) => !['ad-library', 'linkedin-ads', 'posts', 'shop'].includes(fn))).toEqual([
+      ['site-scrape', 'site'],
+      ['screen', 'screening'],
+      ['full-read', 'reading'],
+      ['design-families', 'reading'],
+      ['looks-group', 'folding'],
+      ['looks-assign', 'folding'],
+      ['look-card', 'grouping'],
+      ['brand-core', 'grouping'],
+    ])
+
+    const progress = await progressNow()
+    const { looks } = await besideKit(who)
+    const kit = await getBrandKit(db, who.workspace, who.brand)
+    expect(progress?.step).toBe('done')
+    expect(progress?.colours).toEqual(kit.colors.map(({ value }) => value.slice(0, 7)))
+    expect(progress?.logo).not.toBeNull()
+    const tiles = progress?.tiles ?? []
+    expect(tiles).toHaveLength(looks?.counts.collected ?? -1)
+    expect(tiles.filter((tile) => tile.setAside)).toHaveLength(looks?.counts.setAside ?? -1)
+    // Every picture a tile shows is one the scan stored, each once.
+    expect(new Set(tiles.map((tile) => tile.picture)).size).toBe(tiles.length)
+    const kept = await db
+      .select({ id: pastAds.id, leadId: pastAds.leadId, lookId: pastAds.lookId })
+      .from(pastAds)
+      .where(eq(pastAds.brandId, who.brand))
+    const keptIds = new Set(kept.map((ad) => ad.id))
+    expect(tiles.filter((tile) => tile.pastAdId && keptIds.has(tile.pastAdId)).length).toBe(kept.length)
+    // Each repeat folds onto the lead the kit names, and each design sits in the look the kit put it in.
+    const leadOf = new Map(kept.map((ad) => [ad.id, ad.leadId]))
+    for (const tile of tiles.filter((tile) => tile.pastAdId)) expect(tile.lead).toBe(leadOf.get(tile.pastAdId ?? ''))
+    expect(progress?.looks).toEqual(looks?.looks.map((look) => look.name))
+    const lookOf = new Map(kept.map((ad) => [ad.id, ad.lookId]))
+    for (const tile of tiles.filter((tile) => tile.pastAdId && !tile.lead)) {
+      const look = tile.look === null ? null : (looks?.looks[tile.look]?.id ?? null)
+      expect(look).toBe(lookOf.get(tile.pastAdId ?? '') ?? null)
+    }
   })
 
   it('saves the kit once, after its last call', async () => {

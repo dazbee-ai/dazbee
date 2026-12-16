@@ -30,6 +30,7 @@ export const TEST_WAITING_SCAN: BrandScanStatus = {
   createdAt: '2026-11-22T10:00:00.000Z',
   endedAt: null,
   nextAt: TEST_NEXT_SCAN_AT,
+  progress: null,
 }
 
 /** A brand's status before its first scan. */
@@ -41,6 +42,7 @@ const NO_SCAN: BrandScanStatus = {
   createdAt: null,
   endedAt: null,
   nextAt: null,
+  progress: null,
 }
 
 /** The stand-in's routes. */

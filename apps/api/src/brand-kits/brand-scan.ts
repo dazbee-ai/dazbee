@@ -1,24 +1,29 @@
 // Brand scans as the kit page, brand creation and agents start them: the brand's website saved when one is given,
 // the day's limits checked (one scan a brand and three a workspace, on the India day, failed and cancelled scans not
-// counted), and the scan's AI job saved; and the brand's latest scan, stage by stage, as they read it. Scanning is off
-// without the scrapers' keys, and then no scan is saved.
+// counted), and the scan's AI job saved; and the brand's latest scan, stage by stage and how far it has got, as they
+// read it, with the pictures it shows scaled down. Scanning is off without the scrapers' keys, and then no scan is
+// saved.
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm'
 import type { PgBoss } from 'pg-boss'
 
-import { saveJob, SITE_UNREADABLE } from '@dazbee/ai'
+import { pictureTypeOf, saveJob, SITE_UNREADABLE } from '@dazbee/ai'
 import { aiCalls, aiJobs, brandKits, brands, type Db, pastAds, type Tx } from '@dazbee/db'
 import {
   BRAND_SCAN_CALL,
   BRAND_SCAN_STAGE_CALLS,
   BRAND_SCAN_STAGES,
+  BrandScanProgress,
   type BrandScanRefusal,
   type BrandScanStageState,
   type BrandScanStatus,
   type CallState,
   type KitLooksView,
   MAX_URL_LENGTH,
+  StoredScanProgress,
 } from '@dazbee/schema'
+import type { Storage } from '@dazbee/storage'
 
+import { makeThumbnail, type Thumbnail } from '../assets/thumbnails.ts'
 import { logError } from '../log.ts'
 
 /** What starting a scan runs on: the database, the pg-boss jobs are sent to, its queue, and whether scanning is on. */
@@ -195,6 +200,7 @@ export async function scanStatus(db: Db | Tx, workspace: string, brand: string, 
     createdAt: null,
     endedAt: null,
     nextAt: null,
+    progress: null,
   }
   if (!on) return none
   const nextAt = (await dayLimit(db, workspace, brand))?.nextAt ?? null
@@ -205,12 +211,15 @@ export async function scanStatus(db: Db | Tx, workspace: string, brand: string, 
       error: aiJobs.error,
       createdAt: aiJobs.createdAt,
       endedAt: aiJobs.endedAt,
+      progress: aiJobs.progress,
     })
     .from(aiJobs)
     .where(ofBrand(workspace, brand))
     .orderBy(desc(aiJobs.createdAt))
     .limit(1)
   if (!job) return { ...none, nextAt }
+  // Read as the page sees it, which leaves out where the pictures are stored: the page asks for each by its place.
+  const progress = BrandScanProgress.safeParse(job.progress)
   const tries = await db
     .select({ index: aiCalls.callIndex, state: aiCalls.state })
     .from(aiCalls)
@@ -243,6 +252,7 @@ export async function scanStatus(db: Db | Tx, workspace: string, brand: string, 
     createdAt: job.createdAt.toISOString(),
     endedAt: job.endedAt?.toISOString() ?? null,
     nextAt,
+    progress: progress.success ? progress.data : null,
   }
 }
 
@@ -308,6 +318,27 @@ async function going(db: Db | Tx, workspace: string, brand: string, kind: typeof
 }
 
 /** The brand's scans, of every state. */
+/**
+ * The picture at `place` in the progress of the brand's scan `job`, scaled down; null when the scan isn't the brand's,
+ * has no picture there, or its picture is gone, as a scan's pictures are once it ends.
+ */
+export async function scanPicture(
+  db: Db,
+  storage: Storage,
+  { workspace, brand, job, place }: { workspace: string; brand: string; job: string; place: number },
+): Promise<Thumbnail | null> {
+  const [row] = await db
+    .select({ progress: aiJobs.progress })
+    .from(aiJobs)
+    .where(and(eq(aiJobs.id, job), ofBrand(workspace, brand)))
+  const progress = StoredScanProgress.safeParse(row?.progress)
+  const key = progress.success ? progress.data.pictures[place] : undefined
+  if (!key?.startsWith(`workspaces/${workspace}/`)) return null
+  const bytes = await storage.get(key)
+  const type = bytes ? pictureTypeOf(bytes) : null
+  return bytes && type ? makeThumbnail(bytes, type) : null
+}
+
 function ofBrand(workspace: string, brand: string) {
   return and(eq(aiJobs.workspaceId, workspace), eq(aiJobs.kind, KIND), sql`${aiJobs.input}->>'brandId' = ${brand}`)
 }

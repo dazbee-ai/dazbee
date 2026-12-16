@@ -8,7 +8,9 @@
 // lead; the designs grouped into looks, each given its card; then its brand core written from the site, the words of
 // the past ads read and the site's logo, fetched once. Once its calls end, the site's branding fills the kit's empty
 // logo, colours and fonts in one save, the accounts found and the items set aside are written beside the kit, and the
-// core and the looks are written into it with each look's design sheet. The scan stands on its site and its core:
+// core and the looks are written into it with each look's design sheet. As it goes, it writes its progress to its job
+// for the kit page to play: the site's colours and logo, the items collected, each kept or set aside, the designs
+// folded and grouped into looks, then done. The scan stands on its site and its core:
 // without either it fails, and what the site gave and the looks found are still written. A stage of ads that fails is
 // left out. Beside the ads, its shop is read into the Products feed; a shop that can't be read is left out too. Every
 // call is free to the workspace.
@@ -23,6 +25,7 @@ import {
   type CallInput,
   type CallOutput,
   FULL_READ_CALL_INDEXES,
+  LOOKS_ASSIGN_CALL_INDEXES,
   MAX_FULL_READS,
   MAX_SCREENED,
   type PastAdSource,
@@ -43,9 +46,21 @@ import type { CollectedItem } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
 import { writeKitLooks } from './brand-kit-looks.ts'
 import { temporaryLogo } from './brand-logo.ts'
-import { fillKitFromScan, type LogoFile, siteLogoFile } from './brand-scan-kit.ts'
+import { fillKitFromScan, type LogoFile, siteColourList, siteLogoFile } from './brand-scan-kit.ts'
 import { familiesOfPlan, type LooksLoaded, looksStaged, looksStages, noLooks } from './brand-scan-looks.ts'
 import { collectedItemOf, NO_PLAN, ScanPlan } from './brand-scan-plan.ts'
+import {
+  atStep,
+  collected as collectedProgress,
+  type CollectedTile,
+  folded,
+  grouped,
+  newProgress,
+  type ProgressReport,
+  reportProgress,
+  screened as screenedProgress,
+  siteRead,
+} from './brand-scan-progress.ts'
 import {
   dropSetAside,
   keepScreened,
@@ -68,8 +83,8 @@ import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
  * planned; once its ads are collected, the items each screen call looks at with their stored first pictures, by its
  * call index, and the items an earlier scan kept that were collected again; the past ads each screen call kept and the
  * items it set aside; the past ads each full read call reads with their stored pictures, by its call index; the
- * past ads kept from each place; the past ads the families call looks at, with their grids; and the site's logo's file
- * and the stored PNG the core is shown of it.
+ * past ads kept from each place; the past ads the families call looks at, with their grids; the site's logo's file
+ * and the stored PNG the core is shown of it; and its progress as its page plays it.
  */
 interface ScanState extends LooksLoaded {
   corrected: BrandAccounts['corrected']
@@ -84,6 +99,7 @@ interface ScanState extends LooksLoaded {
   kept: Record<PastAdSource, KeptPastAd[]>
   logo: LogoFile | null
   logoKey: string | null
+  progress: ProgressReport
 }
 
 /** Why a scan fails when its site's scrape gave no page to read. */
@@ -189,6 +205,9 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       .where(and(eq(brandKits.brandId, input.brandId), eq(brandKits.workspaceId, on.workspace)))
     const [job] = await on.db.select({ plan: aiJobs.plan }).from(aiJobs).where(eq(aiJobs.id, on.job))
     const plan = ScanPlan.safeParse(job?.plan)
+    // A retried attempt plays from the start again.
+    const progress = newProgress()
+    await reportProgress(on, progress, atStep('site'))
     return {
       loaded: {
         corrected: kit?.accounts?.corrected ?? {},
@@ -206,6 +225,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
         looks: noLooks(),
         logo: null,
         logoKey: null,
+        progress,
       },
     }
   },
@@ -232,6 +252,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       const setAside = screened.filter((each) => !each.screen.keep).map((each) => each.item)
       await dropSetAside(on, setAside, loaded.stored)
       for (const item of setAside) loaded.setAside.add(setAsideKey(item))
+      await reportProgress(on, loaded.progress, screenedProgress(loaded.screened.get(index) ?? [], setAside))
       return
     }
     const read = loaded.reads.get(index)
@@ -241,13 +262,33 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     }
   },
   async staged(on, input, calls, { loaded, answers }) {
-    if (calls.includes(BRAND_SCAN_CALL.site)) await planLogo(on, loaded, answers)
-    else if (calls.includes(BRAND_SCAN_CALL.pageAds)) await planScreens(on, input, loaded, answers)
-    else if (calls.includes(SCREEN_CALL_INDEXES[0] ?? -1)) await planFullReads(on, loaded)
-    else if (calls.includes(FULL_READ_CALL_INDEXES[0] ?? -1)) await planFamilies(on, loaded)
+    if (calls.includes(BRAND_SCAN_CALL.site)) {
+      await planLogo(on, loaded, answers)
+      const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
+      await reportProgress(on, loaded.progress, siteRead(site ? siteColourList(site) : [], loaded.logoKey))
+    } else if (calls.includes(BRAND_SCAN_CALL.pageAds)) {
+      await planScreens(on, input, loaded, answers)
+      await reportProgress(on, loaded.progress, collectedProgress(collectedTiles(loaded)))
+    } else if (calls.includes(SCREEN_CALL_INDEXES[0] ?? -1)) {
+      await planFullReads(on, loaded)
+      await reportProgress(on, loaded.progress, atStep('reading'))
+    } else if (calls.includes(FULL_READ_CALL_INDEXES[0] ?? -1)) await planFamilies(on, loaded)
     else {
       const save = (part: Partial<ScanPlan>) => savePlan(on, loaded, part)
       await looksStaged(on, calls, loaded.plan ?? NO_PLAN, save, loaded.looks, answers)
+      if (calls.includes(BRAND_SCAN_CALL.families))
+        await reportProgress(on, loaded.progress, folded(loaded.looks.versions))
+      else if (calls.includes(LOOKS_ASSIGN_CALL_INDEXES[0] ?? -1))
+        await reportProgress(
+          on,
+          loaded.progress,
+          grouped(
+            loaded.looks.looks.map((look) => ({
+              name: look.grouped.name,
+              leads: look.members.map((member) => member.lead.pastAdId),
+            })),
+          ),
+        )
     }
   },
   async finished(on, input, answers, loaded) {
@@ -272,6 +313,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
         counts: countsOf(loaded),
       }),
     )
+    await reportProgress(on, loaded.progress, atStep('done'))
   },
 }
 
@@ -496,6 +538,25 @@ function collected(
     ...(linkedin ? collectedLinkedinAds(linkedin, isBrand, removed) : []),
     ...(posts ? collectedPosts(posts, removed) : []),
   ]
+}
+
+/**
+ * The items the scan collected that have a stored picture, in the order it screens them: each to screen with the
+ * picture its screen call looks at, and each kept before with its past ad's.
+ */
+function collectedTiles(loaded: ScanState): CollectedTile[] {
+  const stored = new Map<string, { pictureKey: string; pastAdId: string | null }>()
+  for (const ad of loaded.keptBefore)
+    if (ad.pictureKey) stored.set(pastAdKey(ad), { pictureKey: ad.pictureKey, pastAdId: ad.pastAdId })
+  for (const { items, pictures } of loaded.screens.values())
+    items.forEach((item, at) => {
+      const pictureKey = pictures[at]
+      if (pictureKey) stored.set(pastAdKey(item), { pictureKey, pastAdId: null })
+    })
+  return loaded.collected.flatMap((item) => {
+    const picture = stored.get(pastAdKey(item))
+    return picture ? [{ source: item.source, sourceId: item.sourceId, ...picture }] : []
+  })
 }
 
 /** The past ads the scan kept that have a full read, in the order they were collected. */

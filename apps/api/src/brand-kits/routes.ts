@@ -1,6 +1,6 @@
 // The routes of a brand's kit: reading it and saving it whole; reading what the brand's scans learned and editing its
 // brand profile; reading its looks, switching one off and rebuilding them; and scanning the brand's website and
-// reading how the scan goes.
+// reading how the scan goes, with the pictures it shows as it plays.
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 
@@ -19,6 +19,7 @@ import {
   SetPastAdRemoved,
   StartBrandScan,
 } from '@dazbee/schema'
+import type { Storage } from '@dazbee/storage'
 
 import { body, type Env, error, requireWriter } from '../http.ts'
 import {
@@ -28,7 +29,7 @@ import {
   type ProfileEditRefusal,
   setPastAdRemoved,
 } from './brand-profile.ts'
-import { scanStatus, startBrandScan, startKitRebuild, websiteLink } from './brand-scan.ts'
+import { scanPicture, scanStatus, startBrandScan, startKitRebuild, websiteLink } from './brand-scan.ts'
 import { kitLooksView, setLookOff } from './kit-looks.ts'
 
 /** What each refusal to start a scan answers. */
@@ -65,9 +66,11 @@ const EDIT_REFUSED: Record<ProfileEditRefusal, [string, 400 | 404]> = {
 
 export function brandKitRoutes({
   db,
+  storage,
   scans,
 }: {
   db: Db
+  storage: Storage
   /** Where scans' AI jobs are sent, and whether scanning is on. */
   scans: { boss: PgBoss | null; queue: string; on: boolean }
 }): Hono<Env> {
@@ -164,6 +167,19 @@ export function brandKitRoutes({
   app.get('/brands/:brandId/scan', async (c) => {
     const { workspaceId } = c.var.membership
     return c.json(await scanStatus(db, workspaceId, c.var.brand.id, scans.on && scans.boss !== null))
+  })
+
+  // A picture the brand's scan shows as it plays, by its place in the scan's progress, scaled down.
+  app.get('/brands/:brandId/scan/:jobId/pictures/:place', async (c) => {
+    const place = Number(c.req.param('place'))
+    if (!Number.isInteger(place) || place < 0) return c.json(error('No such picture'), 404)
+    const where = { workspace: c.var.membership.workspaceId, brand: c.var.brand.id, job: c.req.param('jobId') }
+    const picture = await scanPicture(db, storage, { ...where, place })
+    if (!picture) return c.json(error('No such picture'), 404)
+    return c.body(picture.bytes.slice(), 200, {
+      'content-type': picture.contentType,
+      'cache-control': 'private, max-age=3600',
+    })
   })
 
   // A scan of the brand's website, saving the website given first; 201 with its status, or why it wasn't started.

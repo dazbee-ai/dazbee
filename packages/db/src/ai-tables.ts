@@ -208,6 +208,8 @@ export const aiJobs = pgTable(
     /** What its first attempt planned its calls from, such as the items each of a brand scan's screens looks at, so a
      * retried attempt builds them alike and each replayed answer lands on what it was made for. */
     plan: jsonb(),
+    /** How far a brand scan has got, as its page plays it, with where the pictures it shows are stored. */
+    progress: jsonb(),
     /** The tab that holds a layering job's finish, and until when unless it renews it. */
     finishHolder: text('finish_holder'),
     finishUntil: timestamp('finish_until', { withTimezone: true }),

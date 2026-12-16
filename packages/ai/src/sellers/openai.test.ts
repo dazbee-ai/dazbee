@@ -148,6 +148,47 @@ describe('openaiSeller', () => {
     ])
   })
 
+  it('sends each picture shrunk to its view’s side and read at its detail', async () => {
+    const { seller, seen } = answering(200, fixture('openai-responses-text.json'))
+    const big = await pngOf(2048, 1024, [200, 120, 40, 255])
+    const pictures = ['workspaces/w/originals/a', 'workspaces/w/originals/b']
+    const views = [
+      { side: 512, detail: 'low' as const },
+      { side: 1024, detail: 'high' as const },
+    ]
+    await seller.call({ ...requestOf({ ...TEXT, pictures, views }), readPicture: async () => big })
+    const content = JSON.parse(String(seen[0]?.body)).input[1].content as {
+      type: string
+      detail?: string
+      image_url?: string
+    }[]
+    const sent = content.filter((part) => part.type === 'input_image')
+    expect(sent.map((part) => part.detail)).toEqual(['low', 'high'])
+    const sizes = sent.map((part) => {
+      const bytes = new Uint8Array(Buffer.from(String(part.image_url).split(',')[1] ?? '', 'base64'))
+      const header = readImageHeader(bytes)
+      return header && { type: header.contentType, width: header.width, height: header.height }
+    })
+    expect(sizes).toEqual([
+      { type: 'image/jpeg', width: 512, height: 256 },
+      { type: 'image/jpeg', width: 1024, height: 512 },
+    ])
+  })
+
+  it('sends a picture with no view as its stored bytes, read at auto', async () => {
+    const { seller, seen } = answering(200, fixture('openai-responses-text.json'))
+    const big = await pngOf(2048, 1024, [200, 120, 40, 255])
+    await seller.call({ ...requestOf(TEXT), readPicture: async () => big })
+    const content = JSON.parse(String(seen[0]?.body)).input[1].content as {
+      type: string
+      detail?: string
+      image_url?: string
+    }[]
+    const picture = content.find((part) => part.type === 'input_image')
+    expect(picture?.detail).toBe('auto')
+    expect(picture?.image_url).toBe(`data:image/png;base64,${Buffer.from(big).toString('base64')}`)
+  })
+
   it('sends a call with no instructions as its message alone, with nothing for the cache to keep', async () => {
     const { seller, seen } = answering(200, fixture('openai-responses-text.json'))
     await seller.call(requestOf({ ...TEXT, instructions: '' } as CallInput))

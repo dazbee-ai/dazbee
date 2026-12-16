@@ -20,6 +20,7 @@ import {
   sellerClient,
   type SellerClientOptions,
 } from './openai.ts'
+import { viewedPicture } from './picture-view.ts'
 import { type SellerAdapter, type SellerAnswer, SellerCutOff, SellerError, type SellerRequest } from './seller.ts'
 
 /** ZenMux's OpenAI protocol. */
@@ -86,12 +87,17 @@ async function chatText(client: OpenAI, request: SellerRequest, input: TextCall)
   const effort = effortOf(request.options)
   const pictures = await Promise.all(
     input.pictures.map(async (key, i) => {
-      const bytes = await request.readPicture(key)
+      const view = input.views?.[i]
+      const stored = await request.readPicture(key)
+      const bytes = view ? await viewedPicture(stored, view) : stored
       const type = readImageHeader(bytes)?.contentType ?? 'image/png'
       const label = input.labels?.[i]
       const picture = {
         type: 'image_url' as const,
-        image_url: { url: `data:${type};base64,${Buffer.from(bytes).toString('base64')}` },
+        image_url: {
+          url: `data:${type};base64,${Buffer.from(bytes).toString('base64')}`,
+          ...(view ? { detail: view.detail } : {}),
+        },
       }
       return label === undefined ? [picture] : [{ type: 'text' as const, text: label }, picture]
     }),

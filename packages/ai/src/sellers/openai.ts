@@ -9,6 +9,7 @@ import OpenAI, { APIError, toFile } from 'openai'
 import { readImageHeader, type TextCall, type Usage } from '@dazbee/schema'
 
 import type { CostReport } from '../daily-check.ts'
+import { viewedPicture } from './picture-view.ts'
 import { sizedReference } from './reference-size.ts'
 import { type SellerAdapter, type SellerAnswer, SellerCutOff, SellerError, type SellerRequest } from './seller.ts'
 import { atTier, type Tier, tierOf } from './tiers.ts'
@@ -134,7 +135,7 @@ export function effortOf(options: Record<string, unknown>): OpenAI.ReasoningEffo
  * preset's settings ask for, and, with `tiers`, the speed tier they ask for: its text (and JSON), its usage by
  * kind of token at the tier the answer says it ran on, the request id from `requestIdHeader`, and the seller's
  * own cost where its usage holds one (OpenRouter's `usage.cost`). Each picture is sent after the prompt, just after
- * its label when the call labels them.
+ * its label when the call labels them, as its view asks when the call gives views, else as stored at detail auto.
  *
  * With `cache`, the call's instructions are the one part the seller's prompt cache keeps: they go first, as a
  * developer message that ends in the call's only cache breakpoint, so every call with the same instructions reads
@@ -157,7 +158,13 @@ export async function responsesText(
   const pictures = await Promise.all(
     input.pictures.map(async (key, i) => {
       const label = input.labels?.[i]
-      const picture = { type: 'input_image' as const, detail: 'auto' as const, image_url: await dataUrl(request, key) }
+      const view = input.views?.[i]
+      const bytes = await request.readPicture(key)
+      const picture = {
+        type: 'input_image' as const,
+        detail: view?.detail ?? ('auto' as const),
+        image_url: pictureDataUrl(view ? await viewedPicture(bytes, view) : bytes),
+      }
       return label === undefined ? [picture] : [{ type: 'input_text' as const, text: label }, picture]
     }),
   )
@@ -220,11 +227,6 @@ function cachedInstructions(instructions: string) {
     prompt_cache_breakpoint: { mode: 'explicit' as const },
   }
   return [{ role: 'developer' as const, content: [text] }]
-}
-
-/** A stored picture as a data URL, as sellers take pictures inline. */
-export async function dataUrl(request: SellerRequest, key: string): Promise<string> {
-  return pictureDataUrl(await request.readPicture(key))
 }
 
 /** A GPT Image answer's usage: text and picture tokens in, and every token out, which is the picture's. */

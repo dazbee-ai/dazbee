@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { readImageHeader } from '@dazbee/schema'
 
-import { canvasKitGrowth, pngOf } from '../test-ai.ts'
+import { heapGrowth, pngOf } from '../test-ai.ts'
 import { fittedSize, viewedPicture } from './picture-view.ts'
 
 describe('fittedSize', () => {
@@ -32,6 +32,6 @@ describe('viewedPicture', () => {
 
   it('frees the memory each copy is drawn in', async () => {
     const big = await pngOf(2048, 2048, [200, 120, 40, 255])
-    expect(await canvasKitGrowth(() => viewedPicture(big, { side: 1024, detail: 'high' }), 30)).toBeLessThan(16_000_000)
+    expect(await heapGrowth(() => viewedPicture(big, { side: 1024, detail: 'high' }), 30)).toBeLessThan(16_000_000)
   })
 })

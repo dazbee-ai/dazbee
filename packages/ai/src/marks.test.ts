@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { loadCanvasKit } from '@dazbee/renderer/node'
 
 import { drawMarks, MARKED_SIDE } from './marks.ts'
-import { pngOf } from './test-ai.ts'
+import { heapGrowth, pngOf } from './test-ai.ts'
 
 /** The RGBA of the pixel at `x`, `y` of a PNG, and its size. */
 async function readPng(png: Uint8Array) {
@@ -45,6 +45,17 @@ describe('drawMarks', () => {
     const marks = await pngOf(64, 64, [0, 0, 255, 255], { quarter: true })
     const marked = await readPng(await drawMarks(picture, marks))
     expect([marked.width, marked.height]).toEqual([MARKED_SIDE, MARKED_SIDE / 2])
+  })
+
+  it('frees the memory each marked copy is drawn in', async () => {
+    const ck = await loadCanvasKit()
+    const red = ck.MakeImageFromEncoded(await pngOf(2048, 1024, [255, 0, 0, 255]))
+    const picture = red?.encodeToBytes(ck.ImageFormat.JPEG, 90)
+    red?.delete()
+    if (!picture) throw new Error('no JPEG')
+    const marks = await pngOf(64, 64, [0, 0, 255, 255], { quarter: true })
+    // Each copy is drawn on 2048 × 1024 × 4 bytes: 19 copies would keep 159 MB if they were not freed.
+    expect(await heapGrowth(() => drawMarks(picture, marks), 19)).toBeLessThan(16_000_000)
   })
 
   it('fails on marks that are not a picture', async () => {

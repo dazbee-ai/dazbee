@@ -175,7 +175,7 @@ export function thumbnailCache({ ck, scenes, resources, current, drawn }: Thumbn
       }
       return url
     } finally {
-      surface.delete()
+      surface.dispose()
     }
   }
 
@@ -217,7 +217,7 @@ export function thumbnailCache({ ck, scenes, resources, current, drawn }: Thumbn
       }
       return url
     } finally {
-      surface.delete()
+      surface.dispose()
     }
   }
 

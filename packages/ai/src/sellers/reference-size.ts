@@ -66,7 +66,7 @@ export async function sizedReference(picture: Uint8Array): Promise<Uint8Array> {
     if (!png) throw new Error('the reference picture could not be encoded')
     return png
   } finally {
-    surface?.delete()
+    surface?.dispose()
     image.delete()
     decoded.delete()
   }

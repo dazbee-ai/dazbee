@@ -11,6 +11,7 @@ import { parseDesign } from '@dazbee/schema'
 import { NO_FONTS } from '../font-loads.ts'
 import { editorResources } from '../resources.ts'
 import { frameScenes } from './scenes.ts'
+import { heapGrowth } from './test-images.ts'
 import { GHOST_SIDE, thumbnailCache } from './thumbnails.ts'
 
 const ck = await loadCanvasKit()
@@ -61,6 +62,9 @@ function opened() {
   return { session, thumbnails }
 }
 
+/** An opaque red that differs for each `n` up to 255. */
+const fillOf = (n: number) => `#${(255 - (n % 256)).toString(16).padStart(2, '0').toUpperCase()}0000FF`
+
 /** The PNG bytes a thumbnail's object URL holds, null for none. */
 async function bytesOf(url: string | null) {
   return url === null ? null : new Uint8Array(await (resolveObjectURL(url) as Blob).arrayBuffer())
@@ -74,6 +78,34 @@ describe('thumbnailCache', () => {
     // The frame's edge now runs through the square, which the frame shows only in part.
     session.run('frame.update', { frameId: 'sq', width: 800 })
     expect(await bytesOf(kept.layer('red'))).toEqual(await bytesOf(thumbnails().layer('red')))
+  })
+
+  it('frees the memory each layer thumbnail is drawn in', async () => {
+    const { session, thumbnails } = opened()
+    const kept = thumbnails()
+    let n = 0
+    // A new fill each time, so each thumbnail is drawn again, on 1024 × 1024 × 4 bytes: 40 thumbnails would keep
+    // 168 MB if they were not freed.
+    const drawn = () => {
+      session.run('node.update', { ids: ['red'], patch: { fills: [{ type: 'solid', color: fillOf(++n) }] } })
+      return kept.layer('red', 1024)
+    }
+    expect(await heapGrowth(drawn, 40)).toBeLessThan(16_000_000)
+    kept.destroy()
+  })
+
+  it('frees the memory each page thumbnail is drawn in', async () => {
+    const { session, thumbnails } = opened()
+    const kept = thumbnails()
+    let n = 0
+    // A new fill each time, so each thumbnail is drawn again, on 1024 × 1024 × 4 bytes: 40 thumbnails would keep
+    // 168 MB if they were not freed.
+    const drawn = () => {
+      session.run('node.update', { ids: ['red'], patch: { fills: [{ type: 'solid', color: fillOf(++n) }] } })
+      return kept.page('p', 1024)
+    }
+    expect(await heapGrowth(drawn, 40)).toBeLessThan(16_000_000)
+    kept.destroy()
   })
 })
 

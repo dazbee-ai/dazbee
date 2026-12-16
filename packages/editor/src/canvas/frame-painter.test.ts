@@ -10,6 +10,7 @@ import { NO_FONTS } from '../font-loads.ts'
 import { editorResources } from '../resources.ts'
 import { fitFrameSize, framePainter, MAX_PAINT_SIDE } from './frame-painter.ts'
 import { frameScenes } from './scenes.ts'
+import { heapGrowth } from './test-images.ts'
 
 const ck = await loadCanvasKit()
 
@@ -153,6 +154,18 @@ describe('framePainter', () => {
     } finally {
       cleanup()
     }
+  })
+
+  it('frees the memory of the surface it outgrows, and of its last when destroyed', async () => {
+    // A painter that draws at 1000 px, then at 1100 px on a new surface, and is destroyed: 20 painters would keep
+    // 177 MB if their surfaces were not freed.
+    const painted = () => {
+      const { painter, cleanup } = opened()
+      painter.renderPixels({ frameId: 'sq', width: 1000, height: 1000 })
+      painter.renderPixels({ frameId: 'sq', width: 1100, height: 1100 })
+      cleanup()
+    }
+    expect(await heapGrowth(painted, 20)).toBeLessThan(16_000_000)
   })
 
   it('returns null for missing frames or after destroy', () => {

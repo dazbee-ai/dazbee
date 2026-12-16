@@ -210,6 +210,43 @@ describe('the migrations', () => {
     })
   })
 
+  it('0012_brand_looks keeps the brand kits and past ads written under 0011_board_chats', async () => {
+    const beforeIdx = journal.entries.findIndex((e) => e.tag === '0011_board_chats')
+    const looksIdx = journal.entries.findIndex((e) => e.tag === '0012_brand_looks')
+    expect(looksIdx).toBe(beforeIdx + 1)
+
+    const url = await freshDatabase()
+    expect(await applyMigrations(url, await firstMigrations(beforeIdx + 1))).toBe(beforeIdx + 1)
+    const profile = { oneLine: 'Harbour Coffee roasts beans in small batches.' }
+    const read = { hook: 'question' }
+    await withClient(url, async (client) => {
+      await writeRows(client)
+      await client.query(
+        `insert into brand_kits (brand_id, workspace_id, voice, profile) values ('brand-kept', 'workspace-kept', 'Warm', $1)`,
+        [profile],
+      )
+      await client.query(
+        `insert into past_ads (id, workspace_id, brand_id, asset_id, source, source_id, read)
+         values ('past-kept', 'workspace-kept', 'brand-kept', 'asset-kept', 'meta', 'ad-1', $1)`,
+        [read],
+      )
+    })
+
+    expect(await applyMigrations(url, await firstMigrations(looksIdx + 1))).toBe(looksIdx + 1)
+    await withClient(url, async (client) => {
+      const kits = await client.query(
+        `select voice, profile, looks, set_aside from brand_kits where brand_id = 'brand-kept'`,
+      )
+      expect(kits.rows).toEqual([{ voice: 'Warm', profile, looks: null, set_aside: [] }])
+      const ads = await client.query(
+        `select read, screen, look_read, lead_id, look_id, fit, days_running from past_ads where id = 'past-kept'`,
+      )
+      expect(ads.rows).toEqual([
+        { read, screen: null, look_read: null, lead_id: null, look_id: null, fit: null, days_running: null },
+      ])
+    })
+  })
+
   // From the second migration on: each runs over rows written under the ones before it.
   for (const [index, { tag }] of journal.entries.entries()) {
     if (index === 0) continue

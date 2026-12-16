@@ -10,13 +10,23 @@ import {
   integer,
   jsonb,
   pgTable,
+  real,
   text,
   timestamp,
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
-import type { AdRead, BrandAccounts, BrandProfile, BrandTextStyle, PastAdSource } from '@dazbee/schema'
+import type {
+  AdRead,
+  BrandAccounts,
+  BrandLooks,
+  BrandProfile,
+  BrandTextStyle,
+  LookRead,
+  PastAdScreen,
+  PastAdSource,
+} from '@dazbee/schema'
 
 import { boards, brands, designs, projects, workspaces } from './tables.ts'
 
@@ -185,6 +195,12 @@ export const brandKits = pgTable(
     accounts: jsonb().$type<BrandAccounts>(),
     // Whether the person deleted the Products feed a scan made, so that no scan makes it again.
     productsFeedDeleted: boolean('products_feed_deleted').notNull().default(false),
+    // The brand's looks and brand core its latest scan or rebuild built, with the looks the person switched off; null
+    // before the first.
+    looks: jsonb().$type<BrandLooks>(),
+    // The items a scan's screen set aside as not the brand's own design, as `<source>:<source id>`, so that no later
+    // scan collects them again.
+    setAside: text('set_aside').array().notNull().default([]),
     // When the kit was last saved; a row a scan made before any save holds the epoch. Writing the profile, the
     // unmatched fonts, the accounts or the Products feed's deletion never changes it.
     updatedAt: updatedAt(),
@@ -223,6 +239,22 @@ export const pastAds = pgTable(
     link: text(),
     startedAt: timestamp('started_at', { withTimezone: true }),
     read: jsonb().$type<AdRead>(),
+    /** The screen's answer for it: whether it is the brand's own design, what kind, what for. */
+    screen: jsonb().$type<PastAdScreen>(),
+    /** Its full read for the looks: texts, colours, layout, devices, product, imagery; null until read. */
+    lookRead: jsonb('look_read').$type<LookRead>(),
+    /** For a repeat, the past ad that leads its design; null for a lead or a one-off. */
+    leadId: text('lead_id'),
+    /** The look its design was put in, by the look's id, and how well it fits (0 to 1); null when in none. */
+    lookId: text('look_id'),
+    fit: real(),
+    /** How many days a paid ad had run when it was collected; null for a post. */
+    daysRunning: integer('days_running'),
+    /** The ad's format where it ran, such as image, carousel or meme; null when not known. */
+    adFormat: text('ad_format'),
+    /** Its caption or ad text, and the notes collected with it (title, button, paid partnership). */
+    caption: text(),
+    notes: text(),
     /** The scan job, and its read call, that an unread past ad was given to: a retried scan reads it in the same call. */
     readJob: text('read_job'),
     readCall: integer('read_call'),

@@ -109,7 +109,7 @@ What the AI knows about a brand in words, kept with its brand kit: the brand in 
 _Avoid_: Brand brief, persona, brand DNA
 
 **Past ad**:
-One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its ad read. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor read into the brand profile.
+One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its ad read. The scan keeps only what its screen finds is the brand's own design, and remembers what it set aside so it never collects it again; a past ad may be a repeat of another, and sits in a look. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor read into the brand profile.
 _Avoid_: Reference ad, example, inspiration
 
 **Brand accounts**:
@@ -117,8 +117,24 @@ A brand's Instagram, Facebook page and LinkedIn company, kept with its brand kit
 _Avoid_: Socials, handles, profiles (a brand profile is something else)
 
 **Ad read**:
-What one past ad does, in fields: its kind, layout, headline, hook, call to action, offer, look, mood and the like.
+What one past ad does, in fields: its kind, layout, headline, hook, call to action, offer, look, mood and the like. Its full read, which the looks are built from, also holds every text with its role, lettering, colour and size, the colours by role, the devices, the selling parts, the product and the imagery.
 _Avoid_: Ad analysis, breakdown
+
+**Look**:
+One way a brand's own ads and posts are made, as the brand scan found it from its past ads, such as "product-focused studio ads" or "spare text-led cards". A brand has up to 5. Each has its share of the brand's paid ads, weighted by how long each ran, its rules (colours and where they come from, lettering, devices, selling parts, picture kind, finish, logo) and its layouts. A person can switch a look off so new drafts don't use it, but can't edit its words: a look is what the brand's ads show.
+_Avoid_: Style (the edit panel's tab), theme, template, family
+
+**Layout** (of a look):
+One arrangement inside a look, shared by some of its past ads, such as "headline over the product" or "review card above the product": what it is for, where the subject, texts, devices and logo sit, what it carries, and its past ads, most proven first.
+_Avoid_: Format (that is a size), kind, template
+
+**Repeat**:
+A past ad that is another version of the same design as an earlier one: the same layout and message made again for another product, in other colours, at another crop or with changed words. It is folded onto its design's lead, the version that weighs most, and counted, not read as a design of its own.
+_Avoid_: Duplicate, copy, variant
+
+**Brand core**:
+What a brand is, in words, as the brand scan writes it from its website and its own ads' and posts' words: what it sells in one line, its audience, its positioning, its product lines, the offers it shows, its voice (traits, how it writes, the words it uses and never uses, its own lines), how its paid ads' words differ, its logo and its colours. A voice the person writes in the brand kit replaces the core's.
+_Avoid_: Brand brief, persona, brand DNA
 
 **Products feed**:
 The brand feed the brand scan fills from the brand's shop, one row per thing it sells, each with its own price and photo.
@@ -756,6 +772,10 @@ Everything grown from one brief: its round, the sections made from its drafts wi
 
 **Round**:
 One planning call and the four drafts it produced, placed as a section.
+
+**Blueprint**:
+The ad a strict draft is built on: one of the brand's past ads, or the reference ad the person attached. The draft keeps its layout and look and gets a new scene and new words. A round's other two drafts are free: each takes one of the brand's looks and makes its own layout.
+_Avoid_: Template, base ad, model ad
 
 **Draft**:
 A frame holding one AI-made picture. It stays with the team until it is starred.

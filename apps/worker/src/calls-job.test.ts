@@ -313,6 +313,22 @@ describe('workspaceFiles', () => {
     await expect(workspaceFiles(storage, 'other').read(key)).rejects.toThrow('not the workspace’s')
   })
 
+  it('deletes only an original of its own workspace, never one reached through another', async () => {
+    const workspace = `ws-${newId()}`
+    const other = `ws-${newId()}`
+    const bytes = new TextEncoder().encode(`picture ${newId()}`)
+    const theirs = await workspaceFiles(storage, other).save(bytes, 'image/png')
+    const files = workspaceFiles(storage, workspace)
+    const sha = theirs.slice(theirs.lastIndexOf('/') + 1)
+    for (const key of [theirs, `workspaces/${workspace}/../${other}/originals/${sha}`]) {
+      await expect(files.remove(key)).rejects.toThrow('not one of the workspace’s originals')
+    }
+    expect(await storage.exists(theirs)).toBe(true)
+    const mine = await files.save(bytes, 'image/png')
+    await files.remove(mine)
+    expect(await storage.exists(mine)).toBe(false)
+  })
+
   it('stores temporary pictures in a folder apart from the originals, and deletes only that folder', async () => {
     const workspace = `ws-${newId()}`
     const files = workspaceFiles(storage, workspace)

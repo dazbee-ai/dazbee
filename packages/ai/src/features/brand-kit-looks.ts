@@ -23,14 +23,21 @@ export interface BuiltKit {
 }
 
 /**
- * Writes `built` into the kit of the brand `brand`, made when missing: its looks' sheets drawn and stored, then, while
- * the kit's row is held, the core and looks written, a look the person switched off kept off when a new look holds
- * most of its designs, and each version of a design in a look written on its past ad with the look and its fit, every
- * other past ad of the brand in none. A kit with no core, before or now, is left unwritten. The sheets of the looks it
+ * Writes `built` into the kit of the brand `brand`, made when missing: its looks' sheets drawn and stored, each look
+ * without one when drawing fails, then, while the kit's row is held, the core and looks written, a look the person
+ * switched off kept off when a new look holds most of its past ads found again, and each version of a design in a look
+ * written on its past ad with the look and its fit, every other past ad of the brand in none. A build that found no look
+ * keeps the looks the kit has. A kit with no core, before or now, is left unwritten. The sheets of the looks it
  * replaces, and any drawn and left unwritten, are deleted unless a kit still points to them.
  */
 export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltKit): Promise<void> {
-  if (built.looks) await drawSheets(on, built.looks)
+  if (built.looks) {
+    try {
+      await drawSheets(on, built.looks)
+    } catch (error) {
+      console.error(JSON.stringify({ msg: 'look sheets not drawn', brand, error: String(error) }))
+    }
+  }
   const drawn = sheetKeys(built.looks?.map(({ stored }) => stored) ?? [])
   const mine = and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, on.workspace))
   const replaced = await on.db.transaction(async (tx) => {
@@ -42,12 +49,23 @@ export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltK
     const before = row?.looks ?? null
     const core = built.core ?? before?.core
     if (!core) return drawn
-    const looks = built.looks?.map(({ stored }) => stored)
+    // A build that found no look, as one whose ads and posts couldn't be fetched, keeps the looks the kit has.
+    const fresh = built.looks && (built.looks.length > 0 || !before?.looks.length) ? built.looks : null
+    const looks = fresh?.map(({ stored }) => stored)
+    const ofBrand = and(eq(pastAds.workspaceId, on.workspace), eq(pastAds.brandId, brand))
+    const offIds = before?.off ?? []
+    const offAds =
+      fresh && offIds.length > 0
+        ? await tx
+            .select({ id: pastAds.id, lookId: pastAds.lookId })
+            .from(pastAds)
+            .where(and(ofBrand, inArray(pastAds.lookId, offIds)))
+        : []
     const kit: BrandLooks = looks
       ? {
           core,
           looks,
-          off: carriedOff(before, looks),
+          off: carriedOff(offAds, fresh ?? []),
           builtAt: new Date().toISOString(),
           stale: false,
           counts: built.counts,
@@ -61,10 +79,9 @@ export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltK
           counts: before?.counts ?? built.counts,
         }
     await tx.update(brandKits).set({ looks: kit }).where(mine)
-    if (built.looks) {
-      const ofBrand = and(eq(pastAds.workspaceId, on.workspace), eq(pastAds.brandId, brand))
+    if (fresh) {
       await tx.update(pastAds).set({ lookId: null, fit: null }).where(ofBrand)
-      for (const { look } of built.looks) {
+      for (const { look } of fresh) {
         for (const design of look.members) {
           const ids = [design.lead, ...design.repeats].map((ad) => ad.pastAdId)
           await tx
@@ -81,18 +98,25 @@ export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltK
 }
 
 /**
- * The looks of `looks` the person keeps off after a build: each new look that holds more than half of the designs of a
- * look they switched off in `before`, by their leads; any other comes back on.
+ * The looks of `looks` the person keeps off after a build: each new look that holds more than half of the past ads,
+ * every version counted, that a look they switched off held and the build found again, `offAds` giving each past ad
+ * of a switched-off look with its look; any other comes back on.
  */
-export function carriedOff(before: Pick<BrandLooks, 'looks' | 'off'> | null, looks: readonly Look[]): string[] {
-  const off = new Set(before?.off ?? [])
-  const offLooks = (before?.looks ?? []).filter((look) => off.has(look.id) && look.leads.length > 0)
+export function carriedOff(
+  offAds: readonly { id: string; lookId: string | null }[],
+  looks: readonly Pick<BuiltLook, 'look' | 'stored'>[],
+): string[] {
+  const versionsOf = (look: Pick<BuiltLook, 'look'>) =>
+    look.look.members.flatMap((design) => [design.lead, ...design.repeats].map((ad) => ad.pastAdId))
+  const found = new Set(looks.flatMap(versionsOf))
+  const byLook = new Map<string | null, string[]>()
+  for (const ad of offAds) if (found.has(ad.id)) byLook.set(ad.lookId, [...(byLook.get(ad.lookId) ?? []), ad.id])
   return looks
     .filter((look) => {
-      const leads = new Set(look.leads)
-      return offLooks.some((old) => old.leads.filter((id) => leads.has(id)).length > old.leads.length / 2)
+      const held = new Set(versionsOf(look))
+      return [...byLook.values()].some((old) => old.filter((id) => held.has(id)).length > old.length / 2)
     })
-    .map((look) => look.id)
+    .map(({ stored }) => stored.id)
 }
 
 /** The keys of the sheets of `looks`. */

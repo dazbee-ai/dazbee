@@ -190,6 +190,55 @@ describe('the brand scan', () => {
     expect(again?.looks.every((look) => files.saved.has(look.sheetKey ?? ''))).toBe(true)
   })
 
+  it('keeps the looks it has when a rescan can fetch none of the brand’s ads and posts', async () => {
+    const who = await flowWorkspace()
+    await scan(who, 'rocketlane')
+    const first = (await besideKit(who)).looks
+    const looked = await db
+      .select({ id: pastAds.id })
+      .from(pastAds)
+      .where(and(eq(pastAds.brandId, who.brand), isNotNull(pastAds.lookId)))
+    expect(first?.looks).toHaveLength(2)
+    const again = await scan(who, 'rocketlane', { 'ad-library': 'fail', 'linkedin-ads': 'fail', posts: 'fail' })
+    expect(again.ended.state).toBe('done')
+    const after = (await besideKit(who)).looks
+    expect(after?.looks).toEqual(first?.looks)
+    const still = await db
+      .select({ id: pastAds.id })
+      .from(pastAds)
+      .where(and(eq(pastAds.brandId, who.brand), isNotNull(pastAds.lookId)))
+    expect(still).toHaveLength(looked.length)
+  })
+
+  it('writes its core and looks when a look’s sheet can’t be stored, the looks without sheets', async () => {
+    const who = await flowWorkspace()
+    const files = memoryFiles()
+    let cored = false
+    const failing = {
+      ...files,
+      save: async (bytes: Uint8Array, type: string) => {
+        if (cored) throw new Error('storage is down')
+        return files.save(bytes, type)
+      },
+    }
+    const ran = await scan(
+      who,
+      'rocketlane',
+      {},
+      {
+        files: failing,
+        onCall: async (fn) => {
+          if (fn === 'brand-core') cored = true
+        },
+      },
+    )
+    expect(ran.ended.state).toBe('done')
+    const looks = (await besideKit(who)).looks
+    expect(looks?.core).toEqual(coreAnswer())
+    expect(looks?.looks).toHaveLength(2)
+    expect(looks?.looks.every((look) => look.sheetKey === null)).toBe(true)
+  })
+
   it('fails with its reason when the site can’t be read, writing no core and making no core call', async () => {
     const who = await flowWorkspace()
     const refused = await scan(who, 'sleepyowl', { 'site-scrape': 'fail' })

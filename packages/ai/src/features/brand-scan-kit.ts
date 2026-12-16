@@ -177,12 +177,21 @@ function dataPicture(link: string): Pick<FetchedFile, 'bytes' | 'contentType'> |
   const [, type = '', , base64, body = ''] = found
   let bytes: Buffer
   try {
-    bytes = base64 ? Buffer.from(body, 'base64') : Buffer.from(decodeURIComponent(body), 'utf8')
+    bytes = base64 ? Buffer.from(body, 'base64') : Buffer.from(percentDecoded(body), 'utf8')
   } catch {
     return null
   }
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_UPLOAD_BYTES) return null
   return { bytes: new Uint8Array(bytes), contentType: type }
+}
+
+/** `body` with its %-escapes decoded; as written when it holds a bare %, as an SVG written raw may. */
+function percentDecoded(body: string): string {
+  try {
+    return decodeURIComponent(body)
+  } catch {
+    return body
+  }
 }
 
 /** The kit with its empty logo, colour roles and font roles filled, or null when it fills none. */

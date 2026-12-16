@@ -47,6 +47,8 @@ describe('the logo as the brand core is shown it', () => {
     for (const link of [
       `data:image/svg+xml;utf8,${encodeURIComponent(markup)}`,
       `data:image/svg+xml;base64,${Buffer.from(markup).toString('base64')}`,
+      // Written raw, with a bare % that is no escape.
+      `data:image/svg+xml;utf8,${markup.replace('viewBox="0 0 50 50"', 'width="100%" viewBox="0 0 50 50"')}`,
     ]) {
       const file = await logoFile({}, link)
       const png = file ? await logoPng(file.bytes) : null

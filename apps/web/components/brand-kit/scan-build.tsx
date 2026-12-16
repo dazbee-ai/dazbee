@@ -260,7 +260,7 @@ function Tile({
     >
       <img src={src} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
       {count > 1 && (
-        <span className="absolute end-0.5 bottom-0.5 rounded-[0.25rem] bg-media-scrim px-1 py-0.5 text-[0.625rem] leading-none font-semibold text-text tabular-nums">
+        <span className="absolute end-0.5 bottom-0.5 rounded-[0.25rem] bg-media-scrim px-1 py-0.5 text-[0.625em] leading-none font-semibold text-text tabular-nums">
           {format(repeats, { n: count })}
         </span>
       )}

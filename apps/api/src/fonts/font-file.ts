@@ -133,7 +133,7 @@ export async function fontPreview(
         if (!png) throw new Error('could not encode the preview')
         return png
       } finally {
-        surface.delete()
+        surface.dispose()
       }
     } finally {
       paragraph.delete()

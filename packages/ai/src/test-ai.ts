@@ -1,6 +1,7 @@
 // Fixtures for the AI tests, against Postgres from Docker Compose (`docker compose up -d --wait postgres`):
 // workspaces, jobs and grants of their own, and models with test sellers and prices under names no other
-// test uses, so test files running side by side never meet. Imported by tests only.
+// test uses, so test files running side by side never meet; and how much CanvasKit's memory grows over runs of a
+// drawing. Imported by tests only.
 import { eq } from 'drizzle-orm'
 import { afterAll } from 'vitest'
 
@@ -237,4 +238,18 @@ export async function pngOf(
   surface.dispose()
   if (!png) throw new Error('no PNG')
   return png
+}
+
+/**
+ * How many bytes CanvasKit's memory grows by over `times` runs of `run`, after two runs that let it reach the size
+ * `run` needs: none, or nearly, when `run` frees all it draws in.
+ */
+export async function heapGrowth(run: () => unknown, times: number): Promise<number> {
+  const ck = await loadCanvasKit()
+  const heap = () => (ck as unknown as { HEAPU8: Uint8Array }).HEAPU8.length
+  await run()
+  await run()
+  const before = heap()
+  for (let n = 0; n < times; n++) await run()
+  return heap() - before
 }

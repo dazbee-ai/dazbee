@@ -37,7 +37,7 @@ export async function makeThumbnail(bytes: Uint8Array, contentType: AssetType): 
       if (!encoded) throw new Error('could not encode the media thumbnail')
       return { bytes: encoded, contentType: 'image/png' }
     } finally {
-      surface.delete()
+      surface.dispose()
     }
   }
   const image = ck.MakeImageFromEncoded(bytes)
@@ -67,7 +67,7 @@ export async function makeThumbnail(bytes: Uint8Array, contentType: AssetType): 
       if (!encoded) throw new Error('could not encode the thumbnail')
       return { bytes: encoded, contentType: jpeg ? 'image/jpeg' : 'image/png' }
     } finally {
-      surface.delete()
+      surface.dispose()
     }
   } finally {
     image.delete()

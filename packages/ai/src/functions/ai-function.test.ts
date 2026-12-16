@@ -225,6 +225,18 @@ const PRESETS: Record<
     ceiling: 12000,
     prompt: 'bd8f75cfd824607e6dfdb4d2e6480791615bd108014d5eb5a4bf2e1c51471bee',
   },
+  'looks-group/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'high', tier: 'standard' },
+    ceiling: 24000,
+    prompt: '42b671c735b01395b5782ed54aa7beb2b1c95381974bdb2e1652b21edb5e0c8b',
+  },
+  'looks-assign/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 6000,
+    prompt: '0aac864eb9d6cfa98c069679278f5c8d409ee978fc4a6d767bfb9c31dd32e901',
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */

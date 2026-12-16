@@ -9,12 +9,15 @@
 // second run of it (`rerun517/screen.json`), and makes the app's full read of the first --reads items it keeps, to set
 // beside the lab's (`final/reads.json`). Its answers are kept in each brand's `app517` folder and read from there on
 // the next run, so a call is paid once; it stops before the spend passes --cap rupees.
+// With --looks it works out each brand's looks through the app's rules from the lab's saved families, group and assign
+// answers, and prints each look beside the lab's kit, for free.
 // With --families it writes, in each brand's `app518` folder, the app's families call on the items the lab read
 // (`final/reads.json`), in the lab's order: its grids as JPEGs and `request.json` with its instructions and words, to
 // be sent from the lab. It makes no call.
 //   node apps/worker/src/scripts/brand-looks-compare.ts <lab data folder> [slug ...] [--offline]
 //   node apps/worker/src/scripts/brand-looks-compare.ts <lab data folder> [slug ...] --screen [--reads 3] [--cap 20]
 //   node apps/worker/src/scripts/brand-looks-compare.ts <lab data folder> [slug ...] --families
+//   node apps/worker/src/scripts/brand-looks-compare.ts <lab data folder> [slug ...] --looks
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -24,17 +27,23 @@ import {
   collectedLinkedinAds,
   collectedMetaAds,
   collectedPosts,
+  DESIGNS_AN_ASSIGN,
+  designsOf,
   drawGrids,
   familiesCall,
+  familiesOf,
   fullReadCall,
   fullReadsOf,
+  groupedOf,
   headlineOf,
   ITEMS_A_READ,
   ITEMS_A_SCREEN,
+  keptLooks,
   linkedinAdsCall,
   metaAdsOf,
   openaiSeller,
   pageAdsCall,
+  placedOf,
   postsCall,
   presetOf,
   promptOf,
@@ -92,6 +101,7 @@ const { values, positionals } = parseArgs({
     offline: { type: 'boolean', default: false },
     screen: { type: 'boolean', default: false },
     families: { type: 'boolean', default: false },
+    looks: { type: 'boolean', default: false },
     reads: { type: 'string', default: '3' },
     cap: { type: 'string', default: '20' },
   },
@@ -101,6 +111,11 @@ if (!folder) throw new Error('usage: brand-looks-compare.ts <lab data folder> [s
 
 if (values.families) {
   await writeFamilies(folder, only)
+  process.exit(0)
+}
+
+if (values.looks) {
+  await compareLooks(folder, only)
   process.exit(0)
 }
 
@@ -179,6 +194,80 @@ console.log(JSON.stringify({ credits, missing: rows.filter((row) => row.onlyLab.
  * Writes the app's families call on each brand's items the lab read, in the lab's order, into its `app518` folder:
  * the grids, and the call's instructions, words and grid files.
  */
+/** One look of the lab's `kit.json`, as the comparison reads it. */
+interface LabLook {
+  name: string
+  designs: number
+  creatives: number
+  ads: number
+  posts: number
+  share: number
+  ad_share: number
+  post_share: number
+  where_used: string
+  backdrop_strengths: Record<string, number>
+  longest_running_ad_days: number
+  examples: string[]
+}
+
+/** Prints each brand's looks as the app's rules work them out from the lab's saved answers, beside the lab's kit. */
+async function compareLooks(folder: string, only: string[]): Promise<void> {
+  const slugs =
+    only.length > 0
+      ? only
+      : (await readdir(folder, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name)
+  for (const slug of slugs) {
+    const dir = join(folder, slug, 'final')
+    const lab = await readJson<LabCollected>(join(folder, slug, 'collected.json'))
+    const reads = await readJson<Record<string, FullRead>>(join(dir, 'reads.json'))
+    const screened = await readJson<Record<string, Screened>>(join(dir, 'screen.json'))
+    const families = await readJson<unknown>(join(dir, 'families_grid.json'))
+    const group = await readJson<unknown>(join(dir, 'group.json'))
+    const kit = await readJson<{ styles: LabLook[] }>(join(dir, 'kit.json'))
+    if (!lab || !reads || !screened || !group || !kit) continue
+    const ads = lab.items.flatMap((item) => {
+      const fullRead = screened[item.id]?.keep ? reads[item.id] : undefined
+      return fullRead ? [{ id: item.id, source: item.source, daysRunning: item.days_running ?? null, fullRead }] : []
+    })
+    const text = (json: unknown): CallOutput => ({ kind: 'text', text: '', json })
+    const designs = designsOf(ads, familiesOf(families ? text(families) : undefined, ads.length))
+    const grouped = groupedOf(text(group), designs.length)
+    const placed = new Map<number, { look: string; fit: number }>()
+    for (let turn = 0; turn * DESIGNS_AN_ASSIGN < designs.length; turn++) {
+      const answer = await readJson<unknown>(join(dir, 'calls', `assign_${turn}.json`))
+      const count = Math.min(DESIGNS_AN_ASSIGN, designs.length - turn * DESIGNS_AN_ASSIGN)
+      const names = grouped.map((look) => look.name)
+      for (const [n, place] of placedOf(answer ? text(answer) : undefined, count, names)) {
+        placed.set(turn * DESIGNS_AN_ASSIGN + n - 1, place)
+      }
+    }
+    const looks = keptLooks(grouped, designs, placed)
+    console.log(
+      `\n${slug}: ${ads.length} read, ${designs.length} designs, ${looks.length} looks (lab ${kit.styles.length})`,
+    )
+    for (const look of looks) {
+      const theirs = kit.styles.find((each) => each.name === look.grouped.name)
+      const app = [look.designs, look.pastAdCount, look.ads, look.posts, look.share, look.adShare, look.postShare]
+      const labs = theirs
+        ? [theirs.designs, theirs.creatives, theirs.ads, theirs.posts, theirs.share, theirs.ad_share, theirs.post_share]
+        : []
+      const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+      const order = same(
+        look.members.map((design) => design.lead.id),
+        theirs?.examples ?? [],
+      )
+      console.log(
+        `  ${look.grouped.name}: app ${app.join(' ')} | lab ${labs.join(' ')} |`,
+        same(app, labs) ? 'counts same' : 'COUNTS DIFFER',
+        look.whereUsed === theirs?.where_used ? '' : `where ${look.whereUsed}/${theirs?.where_used}`,
+        same(look.backdropStrengths, theirs?.backdrop_strengths) ? '' : 'BACKDROPS DIFFER',
+        look.longestRunningAdDays === theirs?.longest_running_ad_days ? '' : 'DAYS DIFFER',
+        order ? 'order same' : 'ORDER DIFFERS',
+      )
+    }
+  }
+}
+
 async function writeFamilies(folder: string, only: string[]): Promise<void> {
   const slugs =
     only.length > 0

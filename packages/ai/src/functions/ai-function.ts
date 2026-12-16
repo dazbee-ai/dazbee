@@ -15,6 +15,8 @@ import { ideas } from './ideas.ts'
 import { layerPlan } from './layer-plan.ts'
 import { layerSplit } from './layer-split.ts'
 import { linkedinAds } from './linkedin-ads.ts'
+import { looksAssign } from './looks-assign.ts'
+import { looksGroup } from './looks-group.ts'
 import { postPick } from './post-pick.ts'
 import { posts } from './posts.ts'
 import { reading } from './reading.ts'
@@ -50,6 +52,8 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   screen,
   'full-read': fullRead,
   'design-families': designFamilies,
+  'looks-group': looksGroup,
+  'looks-assign': looksAssign,
   'brand-style': brandStyle,
   'chat-router': chatRouter,
   ideas,

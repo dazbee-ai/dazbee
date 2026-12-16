@@ -25,6 +25,7 @@ import {
   type CallOutput,
   type FoundAccounts,
   FULL_READ_CALL_INDEXES,
+  LOOKS_ASSIGN_CALL_INDEXES,
   MAX_FULL_READS,
   MAX_SCREENED,
   type PastAdSource,
@@ -53,6 +54,7 @@ import type { CollectedItem } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
 import { designsOf } from './brand-looks.ts'
 import { fillKitFromScan } from './brand-scan-kit.ts'
+import { lookAssignCall, lookGroupCall, looksStaged, type LooksState, noLooks } from './brand-scan-looks.ts'
 import { collectedItemOf, ScanPlan } from './brand-scan-plan.ts'
 import { drawGrids } from './look-grids.ts'
 import {
@@ -94,6 +96,7 @@ interface ScanState {
   reads: Map<number, { ads: KeptPastAd[]; pictures: string[][] }>
   kept: Record<PastAdSource, KeptPastAd[]>
   families: { ads: (FamilyCreative & { pastAdId: string })[]; grids: string[] } | null
+  looks: LooksState
 }
 
 /** Why a scan fails when its site's scrape gave no page to read. */
@@ -178,6 +181,20 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     ],
     [
       {
+        index: BRAND_SCAN_CALL.looksGroup,
+        fn: 'looks-group',
+        build: ({ input, loaded, prompt }) => lookGroupCall(input.name, loaded.looks, prompt),
+        held: () => HELD_TEXT,
+      },
+    ],
+    LOOKS_ASSIGN_CALL_INDEXES.map((index, turn): FeatureCall<BrandScanInput, ScanState> => ({
+      index,
+      fn: 'looks-assign',
+      build: ({ input, loaded, prompt }) => lookAssignCall(input.name, loaded.looks, turn, prompt),
+      held: () => HELD_TEXT,
+    })),
+    [
+      {
         index: BRAND_SCAN_CALL.profile,
         fn: 'brand-profile',
         standsOn: true,
@@ -236,6 +253,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
         reads: new Map(),
         kept: { meta: [], instagram: [], linkedin: [] },
         families: null,
+        looks: noLooks(),
       },
     }
   },
@@ -278,6 +296,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     if (calls.includes(BRAND_SCAN_CALL.pageAds)) await planScreens(on, input, loaded, answers)
     else if (calls.includes(SCREEN_CALL_INDEXES[0] ?? -1)) await planFullReads(on, loaded)
     else if (calls.includes(FULL_READ_CALL_INDEXES[0] ?? -1)) await planFamilies(on, loaded)
+    else await looksStaged(on, input.brandId, calls, loaded.plan?.families ?? [], loaded.looks, answers)
   },
   async finished(on, input, answers, loaded) {
     await removeTemporary(on)

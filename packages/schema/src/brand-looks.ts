@@ -143,6 +143,26 @@ export type FamilyItem = z.infer<typeof FamilyItem>
 export const FamiliesAnswer = z.object({ families: z.array(FamilyItem) })
 export type FamiliesAnswer = z.infer<typeof FamiliesAnswer>
 
+/** One look as the group call answers it: its name, what makes it, what tells it apart, and its designs' numbers. */
+export const GroupedLook = z.object({
+  name: z.string(),
+  what_makes_it: z.string(),
+  tells_apart: z.string(),
+  examples: z.array(z.number().int()),
+  members: z.array(z.number().int()),
+})
+export type GroupedLook = z.infer<typeof GroupedLook>
+
+/** The group call's answer: the brand's looks, most designs first, and the designs that fit none. */
+export const LooksGroupAnswer = z.object({ styles: z.array(GroupedLook), outliers: z.array(z.number().int()) })
+export type LooksGroupAnswer = z.infer<typeof LooksGroupAnswer>
+
+/** The assign call's answer: each design's look by its exact name, or "none", and how well it fits, from 1 to 3. */
+export const LooksAssignAnswer = z.object({
+  items: z.array(z.object({ n: z.number().int(), style: z.string(), fit: z.number().int() })),
+})
+export type LooksAssignAnswer = z.infer<typeof LooksAssignAnswer>
+
 /** Where a look's colours come from. */
 export const COLOUR_SOURCES = [
   'the product',

@@ -141,8 +141,8 @@ export type EditProfileField = z.infer<typeof EditProfileField>
 export type ProfileValue<F extends ProfileFieldName> = BrandProfile[F]['scanned']
 
 /**
- * The stages of a brand scan, in order: the site read, its ads, posts and LinkedIn ads found, the past ads read, then
- * the profile written.
+ * The stages of a brand scan, in order: the site read, its ads, posts and LinkedIn ads found, the past ads read, their
+ * designs found and grouped into looks, then the profile written.
  */
 export const BRAND_SCAN_STAGES = ['site', 'ads', 'reads', 'looks', 'profile'] as const
 
@@ -152,8 +152,9 @@ export type BrandScanStage = z.infer<typeof BrandScanStage>
 /**
  * The place of each call of a brand scan in its job: the site, the profile, the Facebook page search, the LinkedIn
  * ads, the page's ads, the Instagram posts, the shop read, which no stage waits on, the style, then the screens of
- * the items collected and the full reads of those kept, and the families of the designs read. Places 6 to 29 stay
- * unused: stored jobs hold other calls there.
+ * the items collected and the full reads of those kept, the families of the designs read, then the group of the
+ * designs into looks and the sorting of each design into one. Places 6 to 29 stay unused: stored jobs hold other calls
+ * there.
  */
 export const BRAND_SCAN_CALL = {
   site: 0,
@@ -167,6 +168,8 @@ export const BRAND_SCAN_CALL = {
   screens: 40,
   fullReads: 50,
   families: 110,
+  looksGroup: 111,
+  looksAssigns: 112,
 } as const
 
 /** The most items a scan screens: the paid ads first, then the newest posts. */
@@ -184,6 +187,12 @@ export const FULL_READ_CALL_INDEXES: readonly number[] = Array.from(
   (_, i) => BRAND_SCAN_CALL.fullReads + i,
 )
 
+/** The places of the calls that sort the designs into looks, 12 designs a call. */
+export const LOOKS_ASSIGN_CALL_INDEXES: readonly number[] = Array.from(
+  { length: 20 },
+  (_, i) => BRAND_SCAN_CALL.looksAssigns + i,
+)
+
 /** The calls each stage of a brand scan may make, by their place in the job. */
 export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly number[]>> = {
   site: [BRAND_SCAN_CALL.site],
@@ -195,7 +204,7 @@ export const BRAND_SCAN_STAGE_CALLS: Readonly<Record<BrandScanStage, readonly nu
     ...SCREEN_CALL_INDEXES,
   ],
   reads: [...FULL_READ_CALL_INDEXES],
-  looks: [BRAND_SCAN_CALL.families],
+  looks: [BRAND_SCAN_CALL.families, BRAND_SCAN_CALL.looksGroup, ...LOOKS_ASSIGN_CALL_INDEXES],
   profile: [BRAND_SCAN_CALL.profile, BRAND_SCAN_CALL.style],
 }
 

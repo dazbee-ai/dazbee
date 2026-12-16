@@ -398,6 +398,38 @@ describe('the brand scan’s ads', () => {
     expect((await pastAdsOf(who)).filter((ad) => ad.leadId !== null)).toEqual([])
   })
 
+  it('groups the designs into looks, sorts each into one, and writes its look on every version of it', async () => {
+    const who = await flowWorkspace()
+    const { ended, requests } = await scan(who, 'sleepyowl', {
+      'design-families': familiesAnswer([
+        [1, 2, 3],
+        [4, 5],
+      ]),
+    })
+    expect(ended.state).toBe('done')
+    const ads = await pastAdsOf(who)
+    const leads = ads.filter((ad) => ad.leadId === null)
+    const [group] = requests.filter((request) => request.call.function === 'looks-group')
+    if (group?.input.kind !== 'text') throw new Error('no group call')
+    // One picture a design, its lead's, small and in low detail.
+    expect(group.input.labels).toHaveLength(leads.length)
+    expect([...group.input.pictures].sort()).toEqual(leads.map((ad) => ad.pictureKey).sort())
+    expect(group.input.views?.every((view) => view.side === 384 && view.detail === 'low')).toBe(true)
+    const assigns = sent(requests, 'looks-assign')
+    expect(assigns).toHaveLength(Math.ceil(leads.length / 12))
+    expect(assigns.flatMap((assign) => assign.labels?.filter((label) => label.endsWith('to sort')) ?? [])).toHaveLength(
+      leads.length,
+    )
+
+    // Both made-up looks hold three or more designs, so every past ad is in one, a repeat in its lead's.
+    expect(new Set(ads.map((ad) => ad.lookId)).size).toBe(2)
+    for (const ad of ads) {
+      const lead = ads.find((each) => each.id === (ad.leadId ?? ad.id))
+      expect(ad).toMatchObject({ lookId: lead?.lookId, fit: 3 })
+      expect(ad.lookId).not.toBeNull()
+    }
+  })
+
   it('fetches again an ad kept before its picture was stored, deleting the picture it showed before', async () => {
     const who = await flowWorkspace()
     await scan(who, 'sleepyowl')
@@ -469,7 +501,7 @@ function scraped(requests: Requests) {
 }
 
 /** The text calls of `fn` a scan's seller was sent, in the order of their places. */
-function sent(requests: Requests, fn: 'screen' | 'full-read') {
+function sent(requests: Requests, fn: 'screen' | 'full-read' | 'looks-assign') {
   return requests
     .filter((request) => request.call.function === fn)
     .sort((a, b) => a.call.index - b.call.index)

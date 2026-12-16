@@ -72,6 +72,8 @@ const MADE_UP: Partial<Record<string, (request: SellerRequest) => SellerOutput>>
   screen: screenAnswer(),
   'full-read': fullReadAnswer,
   'design-families': familiesAnswer(),
+  'looks-group': groupAnswer,
+  'looks-assign': assignAnswer,
 }
 
 let sites: TestSites
@@ -267,6 +269,46 @@ export function familiesAnswer(families: number[][] = []) {
     text: '',
     json: { families: families.map((members) => ({ members, varies: ['colours'], note: 'made up' })) },
   })
+}
+
+/**
+ * A group call's answer to `request`: its designs in two looks, those numbered odd in "Look A" and the even in "Look
+ * B", each look's first three its examples.
+ */
+export function groupAnswer(request: SellerRequest): SellerOutput {
+  const count = request.input.kind === 'text' ? (request.input.labels ?? []).length : 0
+  const numbers = Array.from({ length: count }, (_, i) => i + 1)
+  const look = (name: string, members: number[]) => ({
+    name,
+    what_makes_it: 'made up',
+    tells_apart: 'made up',
+    examples: members.slice(0, 3),
+    members,
+  })
+  const styles = [
+    look(
+      'Look A',
+      numbers.filter((n) => n % 2 === 1),
+    ),
+    look(
+      'Look B',
+      numbers.filter((n) => n % 2 === 0),
+    ),
+  ]
+  return { kind: 'text', text: '', json: { styles, outliers: [] } }
+}
+
+/**
+ * An assign call's answer to `request`: each design it sorts in "Look A" when numbered odd in the call, the look's
+ * name in another case, else in "Look B", every one fitting clearly.
+ */
+export function assignAnswer(request: SellerRequest): SellerOutput {
+  const labels = request.input.kind === 'text' ? (request.input.labels ?? []) : []
+  const items = labels.flatMap((label) => {
+    const n = Number(/^Item (\d+) to sort$/.exec(label)?.[1] ?? 0)
+    return n > 0 ? [{ n, style: n % 2 === 1 ? 'look a' : 'Look B', fit: 3 }] : []
+  })
+  return { kind: 'text', text: '', json: { items } }
 }
 
 /** A made-up full read of the item numbered `n`, its headline `headline`. */

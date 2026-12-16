@@ -67,6 +67,8 @@ describe('the brand scan', () => {
     const reads = calls.filter((call) => call.fn === 'full-read').length
     expect(screens).toBeGreaterThan(0)
     expect(reads).toBeGreaterThan(screens)
+    const assigns = calls.filter((call) => call.fn === 'looks-assign').length
+    expect(assigns).toBeGreaterThan(0)
     expect(calls.map(({ fn, state, charge }) => [fn, state, charge])).toEqual(
       [
         'site-scrape',
@@ -78,6 +80,8 @@ describe('the brand scan', () => {
         ...Array<string>(screens).fill('screen'),
         ...Array<string>(reads).fill('full-read'),
         'design-families',
+        'looks-group',
+        ...Array<string>(assigns).fill('looks-assign'),
       ].map((fn) => [fn, 'done', 0n]),
     )
     // A Shopify shop's product list is read for nothing.

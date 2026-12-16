@@ -4,24 +4,29 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { BrandLooks, LookRead, PastAdScreen } from './brand-looks.ts'
+import { BrandLooks, FullRead, MAX_LOOKS, PastAdScreen } from './brand-looks.ts'
 
 const lab = JSON.parse(readFileSync(new URL('./fixtures/brand-looks-wholetruth.json', import.meta.url), 'utf8')) as {
-  kit: unknown
+  kit: BrandLooks
   screen: unknown
   read: unknown
 }
 
 describe('BrandLooks', () => {
-  it('holds a kit the lab built: its core, every look with its rules and layouts, and the counts', () => {
-    const kit = BrandLooks.parse(lab.kit)
-    expect(kit.looks.length).toBeGreaterThanOrEqual(3)
-    expect(kit.looks.every((look) => look.layouts.length > 0 && look.leads.length >= 3)).toBe(true)
-    expect(kit.core.voice.own_lines.length).toBeGreaterThan(0)
+  it('holds a kit the lab built whole: its core, every look with its rules and layouts, and the counts', () => {
+    expect(BrandLooks.parse(lab.kit)).toEqual(lab.kit)
   })
 
-  it('holds a past ad’s screen and full read as the lab answered them', () => {
-    expect(PastAdScreen.parse(lab.screen).kind).toBeTruthy()
-    expect(LookRead.parse(lab.read).texts.length).toBeGreaterThan(0)
+  it('holds a past ad’s screen and full read whole, as the lab answered them', () => {
+    expect(PastAdScreen.parse(lab.screen)).toEqual(lab.screen)
+    expect(FullRead.parse(lab.read)).toEqual(lab.read)
+  })
+
+  it('holds at most five looks', () => {
+    const six = Array.from({ length: MAX_LOOKS + 1 }, (_, i) => ({
+      ...lab.kit.looks[i % lab.kit.looks.length],
+      id: `look-${i}`,
+    }))
+    expect(BrandLooks.safeParse({ ...lab.kit, looks: six }).success).toBe(false)
   })
 })

@@ -239,11 +239,32 @@ describe('the migrations', () => {
       )
       expect(kits.rows).toEqual([{ voice: 'Warm', profile, looks: null, set_aside: [] }])
       const ads = await client.query(
-        `select read, screen, look_read, lead_id, look_id, fit, days_running from past_ads where id = 'past-kept'`,
+        `select read, screen, full_read, lead_id, look_id, fit, days_running, ad_type, caption, notes
+         from past_ads where id = 'past-kept'`,
       )
       expect(ads.rows).toEqual([
-        { read, screen: null, look_read: null, lead_id: null, look_id: null, fit: null, days_running: null },
+        {
+          read,
+          screen: null,
+          full_read: null,
+          lead_id: null,
+          look_id: null,
+          fit: null,
+          days_running: null,
+          ad_type: null,
+          caption: null,
+          notes: null,
+        },
       ])
+
+      // A repeat names its lead; deleting the lead leaves the repeat, with no lead.
+      await client.query(
+        `insert into past_ads (id, workspace_id, brand_id, asset_id, source, source_id, lead_id)
+         values ('past-repeat', 'workspace-kept', 'brand-kept', 'asset-kept', 'meta', 'ad-2', 'past-kept')`,
+      )
+      await client.query(`delete from past_ads where id = 'past-kept'`)
+      const repeat = await client.query(`select lead_id from past_ads where id = 'past-repeat'`)
+      expect(repeat.rows).toEqual([{ lead_id: null }])
     })
   })
 

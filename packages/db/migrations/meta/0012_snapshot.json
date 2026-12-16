@@ -1,5 +1,5 @@
 {
-  "id": "6992ff1e-d23d-4c2d-ac6b-5ce5c63e9f15",
+  "id": "30e7164d-a3fa-4035-8aa0-3830d408aa6b",
   "prevId": "a92f01c2-fd05-4e04-ac2d-45f118ee69b9",
   "version": "7",
   "dialect": "postgresql",
@@ -3506,8 +3506,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "look_read": {
-          "name": "look_read",
+        "full_read": {
+          "name": "full_read",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -3526,7 +3526,7 @@
         },
         "fit": {
           "name": "fit",
-          "type": "real",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": false
         },
@@ -3536,8 +3536,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "ad_format": {
-          "name": "ad_format",
+        "ad_type": {
+          "name": "ad_type",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -3622,6 +3622,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "past_ads_lead_id_past_ads_id_fk": {
+          "name": "past_ads_lead_id_past_ads_id_fk",
+          "tableFrom": "past_ads",
+          "tableTo": "past_ads",
+          "columnsFrom": [
+            "lead_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "past_ads_brand_in_workspace": {

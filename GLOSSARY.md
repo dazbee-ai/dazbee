@@ -97,7 +97,7 @@ A board or design that does not belong to any project (`projectId` is null). It 
 _Avoid_: Scratchpad, orphan, unfiled
 
 **Brand kit**:
-A brand's logo, colours, fonts, text styles and tone of voice, applied automatically. Its colours, fonts, logo and text styles are exposed to designs as variables, `brand:<token>`: a layer's fill, text colour, font family, picture or text's look bound to one follows the brand, so changing the brand colour, logo or a text style changes every design that uses it. Its colours and fonts are its brand roles (the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body), then the brand's own.
+A brand's logo, colours, fonts, text styles and tone of voice, applied automatically, and its looks and brand core, which the AI reads. Its colours, fonts, logo and text styles are exposed to designs as variables, `brand:<token>`: a layer's fill, text colour, font family, picture or text's look bound to one follows the brand, so changing the brand colour, logo or a text style changes every design that uses it. Its colours and fonts are its brand roles (the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body), then the brand's own.
 _Avoid_: Brand guide, theme, style
 
 **Brand role**:
@@ -109,7 +109,7 @@ What the AI knows about a brand in words, kept with its brand kit: the brand in 
 _Avoid_: Brand brief, persona, brand DNA
 
 **Past ad**:
-One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its ad read. The scan keeps only what its screen finds is the brand's own design, and remembers what it set aside so it never collects it again; a past ad may be a repeat of another, and sits in a look. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor read into the brand profile.
+One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its ad read. The scan keeps only what its screen finds is the brand's own design, and remembers what it set aside so it never collects it again; a past ad may be a repeat of another, and sits in a look. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor put in a look.
 _Avoid_: Reference ad, example, inspiration
 
 **Brand accounts**:
@@ -830,7 +830,7 @@ One thing the AI is asked to do: a kind of AI call with the words it is given an
 _Avoid_: Task, skill, endpoint, action
 
 **Brand scan**:
-The AI feature that reads a brand's website, ads and posts, and writes the brand profile, the brand kit's empty fields, the past ads and the Products feed. It never changes what the person set or edited. It is free to the workspace: nothing is held or charged, while each call's real cost goes to the call log. A brand is scanned at most once a day and a workspace three brands a day; a failed scan isn't counted.
+The AI feature that reads a brand's website, ads and posts, and writes the past ads, the brand kit's looks and brand core, its empty fields and the Products feed. It never changes what the person set or edited. It is free to the workspace: nothing is held or charged, while each call's real cost goes to the call log. A brand is scanned at most once a day and a workspace three brands a day; a failed scan isn't counted.
 _Avoid_: Crawl, import, onboarding scan
 
 **Preset**:

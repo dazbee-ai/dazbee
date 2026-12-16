@@ -10,7 +10,7 @@ import {
   integer,
   jsonb,
   pgTable,
-  real,
+  smallint,
   text,
   timestamp,
   unique,
@@ -23,7 +23,7 @@ import type {
   BrandLooks,
   BrandProfile,
   BrandTextStyle,
-  LookRead,
+  FullRead,
   PastAdScreen,
   PastAdSource,
 } from '@dazbee/schema'
@@ -241,17 +241,18 @@ export const pastAds = pgTable(
     read: jsonb().$type<AdRead>(),
     /** The screen's answer for it: whether it is the brand's own design, what kind, what for. */
     screen: jsonb().$type<PastAdScreen>(),
-    /** Its full read for the looks: texts, colours, layout, devices, product, imagery; null until read. */
-    lookRead: jsonb('look_read').$type<LookRead>(),
+    /** Its full read: texts, colours, layout, devices, product, imagery; null until read. */
+    fullRead: jsonb('full_read').$type<FullRead>(),
     /** For a repeat, the past ad that leads its design; null for a lead or a one-off. */
-    leadId: text('lead_id'),
-    /** The look its design was put in, by the look's id, and how well it fits (0 to 1); null when in none. */
+    leadId: text('lead_id').references((): AnyPgColumn => pastAds.id, { onDelete: 'set null' }),
+    /** The look its design was put in, by the look's id; null when in none. Its look also lists it. */
     lookId: text('look_id'),
-    fit: real(),
+    /** How well its design fits its look, from 1 (barely) to 3 (clearly), as the grouping answers it; null when in none. */
+    fit: smallint(),
     /** How many days a paid ad had run when it was collected; null for a post. */
     daysRunning: integer('days_running'),
-    /** The ad's format where it ran, such as image, carousel or meme; null when not known. */
-    adFormat: text('ad_format'),
+    /** What the ad was where it ran, such as image, carousel or meme; null when not known. */
+    adType: text('ad_type'),
     /** Its caption or ad text, and the notes collected with it (title, button, paid partnership). */
     caption: text(),
     notes: text(),

@@ -1,17 +1,15 @@
 'use client'
 
 // The scan of the brand's website, at the top of the Brand kit page: the website and when it was last read, with
-// Refresh; while a scan runs, each stage, a running one shimmering softly; a failed scan's reason with Retry; and
-// for a brand never scanned, "Scan your website", asking for the link when the brand has none. Refresh waits, saying
-// until when, once the day's scans are used. Nothing shows while scanning is off.
+// Refresh; while a scan runs, that it is reading, the scan itself playing below (scan-build.tsx); a failed scan's
+// reason with Retry; and for a brand never scanned, "Scan your website", asking for the link when the brand has none.
+// Refresh waits, saying until when, once the day's scans are used. Nothing shows while scanning is off.
 import Link from 'next/link'
 import { type ReactNode, useState } from 'react'
 
-import type { BrandScanStatus } from '@dazbee/schema'
-
 import { Button } from '@/components/ui/button.tsx'
 import { Field } from '@/components/ui/field.tsx'
-import { ArrowRightIcon, ArrowsClockwiseIcon, CheckIcon, GlobeIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
+import { ArrowRightIcon, ArrowsClockwiseIcon, GlobeIcon, WarningCircleIcon } from '@/components/ui/icons.tsx'
 import { cn } from '@/lib/cn.ts'
 import { useLocale, useMessages } from '@/lib/i18n/client.tsx'
 import { counted, format, type Locale } from '@/lib/i18n/index.ts'
@@ -122,7 +120,6 @@ export function ScanStatus({ scan, feedsHref }: { scan: BrandScan; feedsHref: st
         </div>
         {action}
       </div>
-      {running && <Stages status={status} />}
       {status.state !== 'none' && <BrandAccounts accounts={view.accounts} correct={scan.correctAccount} />}
     </section>
   )
@@ -178,38 +175,5 @@ function FirstScan({ scan }: { scan: BrandScan }) {
         </div>
       </form>
     </section>
-  )
-}
-
-/** A running scan's stages, each done, running (shimmering), waiting or failed. */
-function Stages({ status }: { status: BrandScanStatus }) {
-  const t = useMessages().library.kitPage.scan
-  return (
-    <ol className="flex flex-col gap-3 border-t border-line px-5 py-4">
-      {status.stages.map(({ stage, state }) => (
-        <li key={stage} data-state={state} className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className={cn(
-              'grid size-6 shrink-0 place-items-center rounded-full border',
-              state === 'done' && 'border-(--stage-accent) bg-(--stage-accent) text-(--on-stage-accent)',
-              state === 'running' && 'studio-shim border-(--stage-accent)',
-              state === 'waiting' && 'border-line-strong',
-              state === 'failed' && 'border-danger text-danger',
-            )}
-          >
-            {state === 'done' && <CheckIcon size={13} />}
-            {state === 'running' && <span className="size-2 rounded-full bg-(--stage-accent)" />}
-            {state === 'failed' && <WarningCircleIcon size={13} />}
-          </span>
-          <span className={cn('flex min-w-0 flex-col', state === 'waiting' && 'text-muted')}>
-            <span className="text-small font-medium">{t.stages[stage].name}</span>
-            <span className={cn('text-tiny text-muted', state === 'running' && 'studio-shim')}>
-              {t.stages[stage].line}
-            </span>
-          </span>
-        </li>
-      ))}
-    </ol>
   )
 }

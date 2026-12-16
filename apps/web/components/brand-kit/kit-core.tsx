@@ -1,7 +1,8 @@
 'use client'
 
 // The brand core on the Brand kit page: the logo, what the brand is in one line, its colours and how it sounds, with
-// More about them opening who it talks to, where it stands, what it sells and its own lines in place.
+// More about them opening who it talks to, where it stands, what it sells and its own lines in place. Fresh from a scan
+// that just played, its one line and its voice write in, a word at a time.
 import { type ReactNode, useId, useState } from 'react'
 
 import type { BrandCore } from '@dazbee/schema'
@@ -15,6 +16,8 @@ import { useMessages } from '@/lib/i18n/client.tsx'
 import { KIT_CARD } from './scan-status.tsx'
 
 const LABEL = 'text-caption text-muted'
+/** How far apart the words set off as they write in. */
+const WORD_MS = 60
 
 /** A brand colour's name and value, as its swatch says them. */
 const colourName = (colour: BrandCore['brand_colours'][number]) => `${colour.name} · ${colour.hex}`
@@ -24,17 +27,21 @@ export function KitCore({
   brandId,
   core,
   logoAssetId,
+  writeIn = false,
 }: {
   workspaceId: string
   brandId: string
   core: BrandCore
   /** The kit's logo, or null when it has none. */
   logoAssetId: string | null
+  /** Whether its words write in, as they do once a scan that played on the page has written them. */
+  writeIn?: boolean
 }) {
   const t = useMessages().library.kitPage.looks.core
   const [more, setMore] = useState(false)
   const fold = useId()
   const products = core.product_lines.map((line) => line.name)
+  const words = core.one_line.split(' ').length
   return (
     <section aria-label={t.label} data-testid="kit-core" className={cn(KIT_CARD, 'rise gap-0')}>
       <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-5 gap-y-4 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-x-6">
@@ -49,7 +56,15 @@ export function KitCore({
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <p className="max-w-[46ch] font-display text-lead font-medium tracking-[-0.01em] text-balance text-text sm:text-heading">
-            {core.one_line}
+            {writeIn
+              ? core.one_line.split(' ').map((word, place) => (
+                  // The words of one line never move, so their place keys them.
+
+                  <span key={place} className="word-in inline-block" style={{ animationDelay: `${place * WORD_MS}ms` }}>
+                    {word}&nbsp;
+                  </span>
+                ))
+              : core.one_line}
           </p>
           <div className="flex flex-wrap items-start gap-x-10 gap-y-4">
             {core.brand_colours.length > 0 && (
@@ -73,8 +88,15 @@ export function KitCore({
               <div className="flex min-w-0 flex-col gap-2">
                 <span className={LABEL}>{t.sound}</span>
                 <ul className="flex flex-wrap gap-1.5">
-                  {core.voice.traits.map((trait) => (
-                    <li key={trait} className="rounded-full border border-line bg-surface px-2.5 py-0.5 text-caption">
+                  {core.voice.traits.map((trait, place) => (
+                    <li
+                      key={trait}
+                      className={cn(
+                        'rounded-full border border-line bg-surface px-2.5 py-0.5 text-caption',
+                        writeIn && 'word-in',
+                      )}
+                      style={writeIn ? { animationDelay: `${(words + place) * WORD_MS}ms` } : undefined}
+                    >
                       {trait}
                     </li>
                   ))}

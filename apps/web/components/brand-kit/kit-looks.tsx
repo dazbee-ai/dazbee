@@ -6,7 +6,7 @@
 // how many more versions each has, and a button that removes it from the kit, or puts it back. When ads were removed
 // or put back since the looks were made, a notice offers to rebuild them, saying when the next rebuild may start once
 // the day's is used, and says for a few seconds once they are rebuilt. A Reviewer sees the looks with nothing to change.
-import { useId, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 
 import type { KitLooksView, LookPastAdView } from '@dazbee/schema'
 
@@ -30,6 +30,7 @@ import {
   peekOf,
   type ShownLooks,
 } from './kit-looks-shown.ts'
+import { flyIn } from './scan-build-flight.ts'
 import { KIT_CARD, nextWords } from './scan-status.tsx'
 
 /** What the person may change: left out for a member who may only view the looks. */
@@ -60,6 +61,11 @@ export function KitLooks({
 }) {
   const t = useMessages().library.kitPage.looks
   const locale = useLocale()
+  // Fresh from a scan that just played, its designs glide in from where the scan left them.
+  const section = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (section.current) flyIn(section.current)
+  }, [])
   const [error, setError] = useState<string | null>(null)
   const { looks } = view
   const designs = new Map(view.designs.map((design) => [design.id, design]))
@@ -83,7 +89,7 @@ export function KitLooks({
       : t.rebuild
 
   return (
-    <section aria-labelledby="kit-looks" data-testid="kit-looks" className={cn(KIT_CARD, 'rise gap-0')}>
+    <section ref={section} aria-labelledby="kit-looks" data-testid="kit-looks" className={cn(KIT_CARD, 'rise gap-0')}>
       <h3 id="kit-looks" className="text-ctl-lg font-semibold text-text">
         {t.title}
       </h3>
@@ -232,6 +238,7 @@ function LookRow({
             {peekOf(look, designs).map((design) => (
               <img
                 key={design.id}
+                data-past-ad={design.id}
                 src={thumbnail(design)}
                 alt=""
                 loading="lazy"

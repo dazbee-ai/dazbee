@@ -73,6 +73,7 @@ import {
   Home,
   InfoCircle,
   InfoCircleSolid,
+  Instagram,
   Intersect,
   Italic,
   KeyCommand,
@@ -80,6 +81,7 @@ import {
   Keyframes,
   Laptop,
   Link as LinkGlyph,
+  Linkedin,
   List,
   Lock,
   LockSlash,
@@ -89,6 +91,7 @@ import {
   MediaImage,
   MediaImageList,
   MediaVideo,
+  Megaphone,
   Menu,
   Message,
   Minus,
@@ -261,12 +264,14 @@ export const ImageIcon = make(MediaImage)
 export const ImageSquareIcon = make(MediaImage)
 export const ImagesIcon = make(MediaImageList)
 export const InfoIcon = make(InfoCircle, InfoCircleSolid)
+export const InstagramIcon = make(Instagram)
 export const IntersectSquareIcon = make(Intersect)
 export const KeyboardIcon = make(KeyCommand)
 export const LaptopIcon = make(Laptop)
 export const LayoutIcon = make(ViewStructureUp)
 export const LineSegmentIcon = make(Minus, undefined, { rotate: '-45deg', scale: '1.5 1' })
 export const LinkIcon = make(LinkGlyph)
+export const LinkedinIcon = make(Linkedin)
 export const OpenLinkIcon = make(OpenNewWindow)
 export const ListBulletsIcon = make(List)
 export const ListNumbersIcon = make(NumberedListLeft)
@@ -274,6 +279,7 @@ export const LockSimpleIcon = make(Lock)
 export const LockSimpleOpenIcon = make(LockSlash)
 export const MagicWandIcon = make(MagicWand)
 export const MailIcon = make(Mail)
+export const MegaphoneIcon = make(Megaphone)
 export const MagnifyingGlassIcon = make(Search)
 export const MessageIcon = make(Message)
 export const MinusIcon = make(Minus)

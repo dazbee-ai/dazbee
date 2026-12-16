@@ -1,5 +1,5 @@
 // The API's brand scan calls, from the web app's server only: what a brand's scans learned, its looks, the person's
-// edits of its brand profile, its website, and its scan, read and started.
+// edits of its brand profile, its website, and its scan, read and started, with the pictures it shows as it plays.
 import 'server-only'
 
 import { z } from 'zod'
@@ -13,7 +13,7 @@ import {
   KitLooksView,
 } from '@dazbee/schema'
 
-import { brandRoot, call, type CallOptions } from './api.ts'
+import { ApiFailure, brandRoot, call, callBytes, type CallOptions } from './api.ts'
 
 /** What the brand's scans learned: its website, its brand profile and the site's fonts Dazbee doesn't have. */
 export const getBrandProfile = (workspaceId: string, brandId: string, options?: CallOptions) =>
@@ -46,6 +46,20 @@ export const setBrandWebsite = (workspaceId: string, brandId: string, website: s
 /** The brand's latest scan, stage by stage, and when the next may start. */
 export const getBrandScan = (workspaceId: string, brandId: string, options?: CallOptions) =>
   call(BrandScanStatus, `${brandRoot(workspaceId, brandId)}/scan`, undefined, options)
+
+/** The picture at `place` the brand's scan `job` shows as it plays, scaled down, with its type; null when it has none. */
+export async function scanPicture(workspaceId: string, brandId: string, jobId: string, place: string) {
+  try {
+    const bytes = await callBytes(
+      `${brandRoot(workspaceId, brandId)}/scan/${encodeURIComponent(jobId)}/pictures/${encodeURIComponent(place)}`,
+    )
+    // The API scales a picture down to a PNG or a JPEG, and a PNG starts with this byte.
+    return { bytes, type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' }
+  } catch (e) {
+    if (e instanceof ApiFailure && e.status === 404) return null
+    throw e
+  }
+}
 
 /** Starts a scan of the brand's website; refused with the API's refusal and when the next may start. */
 export const startBrandScan = (workspaceId: string, brandId: string) =>

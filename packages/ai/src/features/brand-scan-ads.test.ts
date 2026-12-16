@@ -13,6 +13,7 @@ import { collectedMetaAds, metaAdsOf } from '../functions/ad-library.ts'
 import { ITEMS_A_READ } from '../functions/full-read.ts'
 import { collectedPosts } from '../functions/posts.ts'
 import { db, memoryFiles } from '../test-ai.ts'
+import { ScanPlan } from './brand-scan-plan.ts'
 import { writeLeads } from './past-ads.ts'
 import {
   besideKit,
@@ -21,7 +22,6 @@ import {
   pastAdsOf,
   recordedOutput,
   type Requests,
-  runOf,
   scan,
   screenAnswer,
   sent,
@@ -329,8 +329,8 @@ describe('the brand scan’s ads', () => {
     expect(first).toBe('taken-back')
     const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))
     if (!job) throw new Error('no job')
-    const leads = new Map((await pastAdsOf(who)).map((ad) => [ad.id, ad.leadId]))
-    expect([...leads.values()].filter((lead) => lead !== null)).toHaveLength(3)
+    // The repeats are written with the looks, once the scan ends.
+    expect((await pastAdsOf(who)).filter((ad) => ad.leadId !== null)).toEqual([])
     // Between the attempts the person says the brand has no Facebook page, so its page's ads aren't collected again.
     const accounts = { ...NO_ACCOUNTS, corrected: { facebook: null } }
     await db
@@ -344,7 +344,18 @@ describe('the brand scan’s ads', () => {
     const reads = sent(again.requests, 'full-read')
     expect(reads).toHaveLength(1)
     expect(reads[0]?.labels?.length).toBe(ITEMS_A_READ)
-    expect(new Map((await pastAdsOf(who)).map((ad) => [ad.id, ad.leadId]))).toEqual(leads)
+    // The repeats fold onto the past ads the first attempt's families call numbered.
+    const [kept] = await db.select({ plan: aiJobs.plan }).from(aiJobs).where(eq(aiJobs.id, job.id))
+    const numbered = ScanPlan.parse(kept?.plan).families?.map((ad) => ad.pastAdId) ?? []
+    const [one, two, three, four, five] = numbered
+    const repeats = (await pastAdsOf(who)).filter((ad) => ad.leadId !== null).map((ad) => [ad.id, ad.leadId] as const)
+    expect(new Map(repeats)).toEqual(
+      new Map([
+        [two, one],
+        [three, one],
+        [five, four],
+      ]),
+    )
   })
 
   it('leads each design by its first version the person hasn’t removed, and leaves no lead naming a lead', async () => {
@@ -352,19 +363,18 @@ describe('the brand scan’s ads', () => {
     await scan(who, 'sleepyowl')
     const [a, b, c, d, e] = (await pastAdsOf(who)).map((ad) => ({ pastAdId: ad.id }))
     if (!a || !b || !c || !d || !e) throw new Error('too few past ads')
-    const on = runOf(who)
     const leadOf = async (ad: { pastAdId: string }) =>
       (await db.select({ leadId: pastAds.leadId }).from(pastAds).where(eq(pastAds.id, ad.pastAdId)))[0]?.leadId
 
-    await writeLeads(on, who.brand, [{ lead: a, repeats: [b, c] }])
+    await db.transaction((tx) => writeLeads(tx, who.workspace, who.brand, [{ lead: a, repeats: [b, c] }]))
     expect(await leadOf(b)).toBe(a.pastAdId)
     // A later scan makes `a` a repeat of `d`: `b` and `c`, which named `a`, stand alone rather than name a repeat.
-    await writeLeads(on, who.brand, [{ lead: d, repeats: [a] }])
+    await db.transaction((tx) => writeLeads(tx, who.workspace, who.brand, [{ lead: d, repeats: [a] }]))
     expect([await leadOf(a), await leadOf(b), await leadOf(c), await leadOf(d)]).toEqual([d.pastAdId, null, null, null])
 
     // With `d` removed, its design is led by its first version left: `a`.
     await db.update(pastAds).set({ removedAt: new Date() }).where(eq(pastAds.id, d.pastAdId))
-    await writeLeads(on, who.brand, [{ lead: d, repeats: [a, e] }])
+    await db.transaction((tx) => writeLeads(tx, who.workspace, who.brand, [{ lead: d, repeats: [a, e] }]))
     expect([await leadOf(a), await leadOf(d), await leadOf(e)]).toEqual([null, a.pastAdId, a.pastAdId])
   })
 

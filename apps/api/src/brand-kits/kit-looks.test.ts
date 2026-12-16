@@ -110,6 +110,7 @@ describe('the looks', () => {
     expect((await ask(team, team.editor, 'PATCH', `/kit/past-ads/${lead}`, { removed: true })).status).toBe(204)
     expect(await removedOf()).toEqual({ [lead]: true, [repeat]: true, [other]: false })
     expect((await view(team)).looks?.stale).toBe(true)
+    expect((await view(team)).looks?.adsChangedAt).toEqual(expect.any(String))
     expect((await view(team)).designs.find((design) => design.id === lead)?.removed).toBe(true)
     expect((await ask(team, team.editor, 'PATCH', `/kit/past-ads/${lead}`, { removed: false })).status).toBe(204)
     expect(await removedOf()).toEqual({ [lead]: false, [repeat]: false, [other]: false })

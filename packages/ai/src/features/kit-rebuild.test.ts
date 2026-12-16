@@ -1,7 +1,7 @@
 // The kit rebuild run end to end by the feature runner, against Postgres and a seller answering as a recorded scan of
 // Rocketlane did: it works the looks out again from the past ads left in, fetching nothing and keeping the brand core;
 // and the planner's view of the looks, which leaves a removed past ad out at once, before any rebuild.
-import { and, eq, inArray, isNotNull, or } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { brandKits, pastAds } from '@dazbee/db'
@@ -9,7 +9,7 @@ import { brandKits, pastAds } from '@dazbee/db'
 import { db, memoryFiles } from '../test-ai.ts'
 import { NO_LOOKS } from './kit-rebuild.ts'
 import { plannerLooks } from './planner-looks.ts'
-import { besideKit, rebuild, runOf, scan } from './test-brand-scan.ts'
+import { besideKit, familiesAnswer, rebuild, runOf, scan } from './test-brand-scan.ts'
 import { flowWorkspace } from './test-features.ts'
 
 /** The calls a rebuild makes: only those that work the looks out. */
@@ -91,6 +91,56 @@ describe('the kit rebuild', () => {
     expect(after?.off).toEqual(stays)
     expect(after?.off).not.toContain(off.id)
     expect(after?.backOn).toEqual(stays.length > 0 ? [] : [off.name])
+  })
+
+  it('leaves the looks out of date when a past ad is removed while it runs', async () => {
+    const who = await flowWorkspace()
+    const files = memoryFiles()
+    await scan(who, 'rocketlane', {}, { files })
+    const gone = (await besideKit(who)).looks?.looks[0]?.leads[0]
+    if (!gone) throw new Error('no looks')
+    let removed = false
+    const onCall = async (fn: string) => {
+      if (fn !== 'look-card' || removed) return
+      removed = true
+      // As the kit page's remove does, while the cards are written.
+      await remove(gone)
+      await db
+        .update(brandKits)
+        .set({
+          looks: sql`${brandKits.looks} || jsonb_build_object('stale', true, 'adsChangedAt', ${new Date().toISOString()}::text)`,
+        })
+        .where(eq(brandKits.brandId, who.brand))
+    }
+    expect((await rebuild(who, 'rocketlane', {}, { files, onCall })).ended.state).toBe('done')
+    expect(removed).toBe(true)
+    expect((await besideKit(who)).looks?.stale).toBe(true)
+  })
+
+  it('keeps the kit’s repeats and looks when it finds no looks', async () => {
+    const who = await flowWorkspace()
+    const files = memoryFiles()
+    await scan(who, 'rocketlane', {}, { files })
+    const leadsOf = async () =>
+      Object.fromEntries(
+        (
+          await db
+            .select({ id: pastAds.id, leadId: pastAds.leadId })
+            .from(pastAds)
+            .where(eq(pastAds.brandId, who.brand))
+        ).map((row) => [row.id, row.leadId]),
+      )
+    const before = { leads: await leadsOf(), looks: (await besideKit(who)).looks?.looks }
+    // The families call makes the first five past ads one design, and the group call fails.
+    const { ended } = await rebuild(
+      who,
+      'rocketlane',
+      { 'design-families': familiesAnswer([[1, 2, 3, 4, 5]]), 'looks-group': 'fail' },
+      { files },
+    )
+    expect(ended.state).toBe('done')
+    expect(await leadsOf()).toEqual(before.leads)
+    expect((await besideKit(who)).looks?.looks).toEqual(before.looks)
   })
 
   it('fails without a call for a brand whose kit has no looks', async () => {

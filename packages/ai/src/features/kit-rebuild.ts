@@ -15,20 +15,17 @@ import { NO_PLAN, ScanPlan } from './brand-scan-plan.ts'
 import { removeTemporary } from './past-ads.ts'
 import type { AiFeatureDef, FeatureRun } from './types.ts'
 
-/** Why a rebuild ends without a call: the brand's kit has no looks yet. */
-export const NO_LOOKS = 'the brand has no looks to rebuild; scan its website first'
-
-/** Why a rebuild ends without a call: the brand has too few past ads read in full to find looks in. */
-export const NO_PAST_ADS = 'the brand has no past ads read in full to rebuild its looks from'
-
 /** What a rebuild loads: the brand's name, its kit's counts, and what the looks are worked out from. */
 interface RebuildState extends LooksLoaded {
   name: string
   counts: BrandLooks['counts']
 }
 
-/** The order a rebuild gives the families call its past ads in, as a scan collects them: the paid ads first. */
-const SOURCE_ORDER = sql`case ${pastAds.source} when 'meta' then 0 when 'linkedin' then 1 else 2 end`
+/** Why a rebuild ends without a call: the brand's kit has no looks yet. */
+export const NO_LOOKS = 'the brand has no looks to rebuild; scan its website first'
+
+/** Why a rebuild ends without a call: the brand has too few past ads read in full to find looks in. */
+export const NO_PAST_ADS = 'the brand has no past ads read in full to rebuild its looks from'
 
 export const kitRebuild: AiFeatureDef<KitRebuildInput, RebuildState> = {
   shape: () => ({ count: 1, reference: false }),
@@ -71,7 +68,7 @@ export const kitRebuild: AiFeatureDef<KitRebuildInput, RebuildState> = {
       await on.db.update(aiJobs).set({ plan }).where(eq(aiJobs.id, on.job))
       loaded.plan = plan
     }
-    await looksStaged(on, input.brandId, calls, loaded.plan ?? NO_PLAN, save, loaded.looks, answers)
+    await looksStaged(on, calls, loaded.plan ?? NO_PLAN, save, loaded.looks, answers)
   },
   async finished(on, input, _answers, loaded) {
     await removeTemporary(on)
@@ -80,6 +77,7 @@ export const kitRebuild: AiFeatureDef<KitRebuildInput, RebuildState> = {
     await writeKitLooks(on, input.brandId, {
       core: null,
       looks: built ? kit : null,
+      versions: loaded.looks.versions,
       counts: {
         ...loaded.counts,
         designs: designs.length,
@@ -90,6 +88,9 @@ export const kitRebuild: AiFeatureDef<KitRebuildInput, RebuildState> = {
     })
   },
 }
+
+/** The order a rebuild gives the families call its past ads in, as a scan collects them: the paid ads first. */
+const SOURCE_ORDER = sql`case ${pastAds.source} when 'meta' then 0 when 'linkedin' then 1 else 2 end`
 
 /**
  * The past ads of the brand `brand` the families call looks at: those not removed, whose picture is stored and kept

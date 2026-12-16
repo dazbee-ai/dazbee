@@ -376,6 +376,47 @@ describe('brand scans', () => {
     })
   })
 
+  it('refuses a scan while the brand’s looks are rebuilt, and a rebuild while the brand is scanned', async () => {
+    const withReadAds = async (team: Team) => {
+      await db
+        .insert(brandKits)
+        .values({ brandId: team.brand, workspaceId: team.workspace, looks: LOOKS })
+        .onConflictDoUpdate({ target: brandKits.brandId, set: { looks: LOOKS } })
+      for (const sourceId of ['post-1', 'post-2'])
+        await db.insert(pastAds).values({
+          id: newId(),
+          workspaceId: team.workspace,
+          brandId: team.brand,
+          assetId: team.picture,
+          pictureKey: `workspaces/${team.workspace}/originals/${sourceId}`,
+          source: 'instagram',
+          sourceId,
+          fullRead: { texts: [] } as never,
+        })
+    }
+    const busy = {
+      status: 409,
+      json: {
+        error: 'This brand’s kit is being scanned or rebuilt; try again when that ends',
+        refusal: 'busy',
+        nextAt: null,
+      },
+    }
+    const rebuilt = await addTeam({ allowance: 0n })
+    await withReadAds(rebuilt)
+    expect((await scanAsk(rebuilt, rebuilt.editor, 'POST', `/brands/${rebuilt.brand}/kit/rebuild`)).status).toBe(201)
+    expect(await scanAsk(rebuilt, rebuilt.editor, 'POST', scanPath(rebuilt), { website: 'harbour.example' })).toEqual(
+      busy,
+    )
+
+    const scanned = await addTeam({ allowance: 0n })
+    expect(
+      (await scanAsk(scanned, scanned.editor, 'POST', scanPath(scanned), { website: 'harbour.example' })).status,
+    ).toBe(201)
+    await withReadAds(scanned)
+    expect(await scanAsk(scanned, scanned.editor, 'POST', `/brands/${scanned.brand}/kit/rebuild`)).toEqual(busy)
+  })
+
   it('scans a brand once a day and a workspace three brands a day, saying when the next may start', async () => {
     const team = await addTeam()
     expect((await scanAsk(team, team.editor, 'POST', scanPath(team), { website: 'harbour.example' })).status).toBe(201)

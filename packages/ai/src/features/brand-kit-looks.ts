@@ -3,32 +3,35 @@
 // held, with each past ad's look; then the sheets nothing points to any more deleted.
 import { and, eq, inArray, sql } from 'drizzle-orm'
 
-import { brandKits, pastAds } from '@dazbee/db'
+import { aiJobs, brandKits, pastAds } from '@dazbee/db'
 import type { BrandCore, BrandLooks, Look } from '@dazbee/schema'
 
 import { NEVER_SAVED } from '../brand-kit/save.ts'
-import type { BuiltLook } from './brand-scan-looks.ts'
+import type { BuiltLook, LooksState } from './brand-scan-looks.ts'
 import { designLabels, drawSheet } from './design-sheets.ts'
-import { storedPictures } from './past-ads.ts'
+import { storedPictures, writeLeads } from './past-ads.ts'
 import type { FeatureRun } from './types.ts'
 
 /**
  * What a build gives the kit: the brand core, or null to keep the kit's own; the looks, or null to keep the kit's own,
- * as a build whose looks couldn't be worked out does; and its counts.
+ * as a build whose looks couldn't be worked out does; every design it found, by its versions, its lead first; and its
+ * counts.
  */
 export interface BuiltKit {
   core: BrandCore | null
   looks: BuiltLook[] | null
+  versions: LooksState['versions']
   counts: BrandLooks['counts']
 }
 
 /**
  * Writes `built` into the kit of the brand `brand`, made when missing: its looks' sheets drawn and stored, each look
  * without one when drawing fails, then, while the kit's row is held, the core and looks written, a look the person
- * switched off kept off when a new look holds most of its past ads found again, and each version of a design in a look
- * written on its past ad with the look and its fit, every other past ad of the brand in none; the names of the
- * switched-off looks that come back on are kept for the kit page to say so. A build that found no look
- * keeps the looks the kit has. A kit with no core, before or now, is left unwritten. The sheets of the looks it
+ * switched off kept off when a new look holds most of its past ads found again, each repeat written with its design's
+ * lead, and each version of a design in a look written on its past ad with the look and its fit, every other past ad
+ * of the brand in none; the names of the switched-off looks that come back on are kept for the kit page to say so, and
+ * the looks stay out of date when a past ad was removed or put back after the build's job was made. A build that found
+ * no look keeps the looks and repeats the kit has. A kit with no core, before or now, is left unwritten. The sheets of the looks it
  * replaces, and any drawn and left unwritten, are deleted unless a kit still points to them.
  */
 export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltKit): Promise<void> {
@@ -62,6 +65,10 @@ export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltK
             .from(pastAds)
             .where(and(ofBrand, inArray(pastAds.lookId, offIds)))
         : []
+    // A past ad removed or put back after the build began isn't in its looks as the person left it.
+    const [job] = await tx.select({ createdAt: aiJobs.createdAt }).from(aiJobs).where(eq(aiJobs.id, on.job))
+    const changed = before?.adsChangedAt ? new Date(before.adsChangedAt) : null
+    const stale = changed !== null && job !== undefined && changed >= job.createdAt
     const carried = carriedOff(offAds, fresh ?? [])
     const names = new Map(before?.looks.map((look) => [look.id, look.name]))
     const kit: BrandLooks = looks
@@ -71,7 +78,8 @@ export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltK
           off: carried.off,
           backOn: carried.backOn.flatMap((id) => names.get(id) ?? []),
           builtAt: new Date().toISOString(),
-          stale: false,
+          stale,
+          adsChangedAt: before?.adsChangedAt ?? null,
           counts: built.counts,
         }
       : {
@@ -81,10 +89,12 @@ export async function writeKitLooks(on: FeatureRun, brand: string, built: BuiltK
           backOn: before?.backOn ?? [],
           builtAt: before?.builtAt ?? new Date().toISOString(),
           stale: before?.stale ?? false,
+          adsChangedAt: before?.adsChangedAt ?? null,
           counts: before?.counts ?? built.counts,
         }
     await tx.update(brandKits).set({ looks: kit }).where(mine)
     if (fresh) {
+      await writeLeads(tx, on.workspace, brand, built.versions)
       await tx.update(pastAds).set({ lookId: null, fit: null }).where(ofBrand)
       for (const { look } of fresh) {
         for (const design of look.members) {

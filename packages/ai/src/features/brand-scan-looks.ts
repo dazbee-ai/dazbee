@@ -33,7 +33,7 @@ import { groupCall, groupedOf } from '../functions/looks-group.ts'
 import { type Design, designsOf, type KeptLook, keptLooks, MIN_DESIGNS } from './brand-looks.ts'
 import type { PlacedDesign, PlannedDesign, ScanPlan } from './brand-scan-plan.ts'
 import { drawGrids } from './look-grids.ts'
-import { storedPictures, temporaryPictures, writeLeads } from './past-ads.ts'
+import { storedPictures, temporaryPictures } from './past-ads.ts'
 import type { FeatureCall, FeatureRun } from './types.ts'
 
 /**
@@ -60,13 +60,15 @@ export interface BuiltLook {
 }
 
 /**
- * What a scan works its looks out from, as it goes: the designs its read past ads make, in the order the group call
- * numbers them; the looks the group call found; whether the scan's plan already says which look each design is in, as
+ * What a scan works its looks out from, as it goes: every design its read past ads make, by its versions, its lead
+ * first, for the kit's write to name each repeat's lead; the designs whose leads were read in full, in the order the
+ * group call numbers them; the looks the group call found; whether the scan's plan already says which look each design is in, as
  * a retried scan's does; the looks kept once each design was sorted into one, and the designs
  * each one's card call is shown; the looks as the kit stores them, once their cards are written; and whether they were
  * worked out, which they aren't when the group call, every assign call or every card call failed.
  */
 export interface LooksState {
+  versions: { lead: { pastAdId: string }; repeats: { pastAdId: string }[] }[]
   designs: Design<LookPastAd>[]
   grouped: GroupedLook[]
   sorted: boolean
@@ -98,7 +100,7 @@ export interface LooksLoaded {
 
 /** A scan's looks before its designs are found. */
 export function noLooks(): LooksState {
-  return { designs: [], grouped: [], sorted: false, looks: [], cards: [], kit: [], built: false }
+  return { versions: [], designs: [], grouped: [], sorted: false, looks: [], cards: [], kit: [], built: false }
 }
 
 /**
@@ -170,13 +172,12 @@ export async function familiesOfPlan(
 /**
  * Works a scan's looks on once the stage of the calls at `calls` has ended: after the families call, the designs of
  * `plan.families`, the past ads it looked at, as `plan.designs` keeps them or else as the call answered, kept with
- * `save` and written on the brand `brand`'s past ads; after the group call, the looks it found; after the assign calls,
+ * `save`; after the group call, the looks it found; after the assign calls,
  * the looks kept, from where `plan.placed` puts each design or else where the calls put them, kept with `save`, and what
  * their card calls are shown; after the card calls, the looks as the kit stores them.
  */
 export async function looksStaged(
   on: FeatureRun,
-  brand: string,
   calls: readonly number[],
   plan: {
     families?: readonly FamilyPastAd[] | undefined
@@ -197,7 +198,7 @@ export async function looksStaged(
       )
       await save({ designs })
     }
-    await planDesigns(on, brand, planned, designs, state)
+    await planDesigns(on, planned, designs, state)
   } else if (calls.includes(BRAND_SCAN_CALL.looksGroup)) {
     planLooks(answers.get(BRAND_SCAN_CALL.looksGroup), state)
     state.sorted = plan.placed !== undefined
@@ -206,13 +207,12 @@ export async function looksStaged(
 }
 
 /**
- * Writes `designs`, the designs of `planned`, the past ads the families call looked at, on the brand `brand`'s past
- * ads, and keeps them in `state` with their full reads; a design whose lead has no full read stored is left out, and so
- * is a repeat with none.
+ * Keeps `designs`, the designs of `planned`, the past ads the families call looked at, in `state`: each by its
+ * versions, and each with its full reads, a design whose lead has no full read stored left out, and so a repeat with
+ * none.
  */
 async function planDesigns(
   on: FeatureRun,
-  brand: string,
   planned: readonly FamilyPastAd[],
   designs: readonly PlannedDesign[],
   state: LooksState,
@@ -222,14 +222,10 @@ async function planDesigns(
     planned.map((ad) => ad.pastAdId),
   )
   const versions = (design: PlannedDesign) => design.members.flatMap((n) => planned[n - 1] ?? [])
-  await writeLeads(
-    on,
-    brand,
-    designs.flatMap((design) => {
-      const [lead, ...repeats] = versions(design)
-      return lead ? [{ lead, repeats }] : []
-    }),
-  )
+  state.versions = designs.flatMap((design) => {
+    const [lead, ...repeats] = versions(design)
+    return lead ? [{ lead, repeats }] : []
+  })
   const read = (ad: FamilyPastAd): LookPastAd[] => {
     const fullRead = reads.get(ad.pastAdId)
     return fullRead ? [{ ...ad, fullRead }] : []

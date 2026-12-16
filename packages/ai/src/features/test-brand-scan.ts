@@ -146,17 +146,18 @@ export async function scan(
 
 /**
  * Runs a kit rebuild of `who`'s brand, each call answered as a scan of `brand` was, each function in `answers` as it
- * says; the job, how it ended, and the requests its seller was sent.
+ * says, `onCall` run before each answer; the job, how it ended, and the requests its seller was sent.
  */
 export async function rebuild(
   who: FlowWorkspace,
   brand: Brand,
   answers: Answers = {},
-  { files = memoryFiles() }: { files?: PictureFiles } = {},
+  { files = memoryFiles(), onCall }: { files?: PictureFiles; onCall?: (fn: string) => Promise<void> } = {},
 ) {
   const requests: SellerRequest[] = []
   const seller = await recordedSeller(brand, answers, async (request) => {
     requests.push(request)
+    await onCall?.(request.call.function)
   })
   const job = await saveFlow(who, { kind: 'kit-rebuild', input: { brandId: who.brand } })
   const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside: sites.settings })

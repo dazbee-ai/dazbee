@@ -247,7 +247,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     else if (calls.includes(FULL_READ_CALL_INDEXES[0] ?? -1)) await planFamilies(on, loaded)
     else {
       const save = (part: Partial<ScanPlan>) => savePlan(on, loaded, part)
-      await looksStaged(on, input.brandId, calls, loaded.plan ?? NO_PLAN, save, loaded.looks, answers)
+      await looksStaged(on, calls, loaded.plan ?? NO_PLAN, save, loaded.looks, answers)
     }
   },
   async finished(on, input, answers, loaded) {
@@ -268,6 +268,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       writeKitLooks(on, input.brandId, {
         core: coreOf(answers.get(BRAND_SCAN_CALL.core)),
         looks: loaded.looks.built ? loaded.looks.kit : null,
+        versions: loaded.looks.versions,
         counts: countsOf(loaded),
       }),
     )

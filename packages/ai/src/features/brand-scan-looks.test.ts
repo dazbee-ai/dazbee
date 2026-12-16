@@ -35,7 +35,7 @@ describe('the group stage', () => {
         answered({ styles: ['A', 'B', 'A', 'b', 'C', 'D', 'E', 'F'].map((name) => look(name)), outliers: [] }),
       ],
     ])
-    await looksStaged(on, 'a brand', [BRAND_SCAN_CALL.looksGroup], {}, async () => {}, state, answers)
+    await looksStaged(on, [BRAND_SCAN_CALL.looksGroup], {}, async () => {}, state, answers)
     expect(state.grouped.map((each) => each.name)).toEqual(['A', 'B', 'C', 'D', 'E'])
   })
 })
@@ -68,7 +68,7 @@ describe('the card stage', () => {
       // Look A's card puts its designs 1 and 3 in one layout and 2 in the other, and names a design it wasn't shown.
       [LOOK_CARD_CALL_INDEXES[0] ?? -1, answered(madeUpCard([1, 2, 3, 9]))],
     ])
-    const stage = (calls: readonly number[]) => looksStaged(on, 'a brand', calls, {}, async () => {}, state, answers)
+    const stage = (calls: readonly number[]) => looksStaged(on, calls, {}, async () => {}, state, answers)
     await stage([BRAND_SCAN_CALL.looksGroup])
     await stage(LOOKS_ASSIGN_CALL_INDEXES)
     expect(state.cards.map((designs) => designs.map((design) => design.picture))).toEqual([
@@ -109,7 +109,7 @@ describe('the card stage', () => {
       [BRAND_SCAN_CALL.looksGroup, answered({ styles: [look('A')], outliers: [] })],
       [LOOKS_ASSIGN_CALL_INDEXES[0] ?? -1, answered({ items: [1, 2, 3].map((n) => ({ n, style: 'A', fit: 2 })) })],
     ])
-    const stage = (calls: readonly number[]) => looksStaged(on, 'a brand', calls, {}, async () => {}, state, answers)
+    const stage = (calls: readonly number[]) => looksStaged(on, calls, {}, async () => {}, state, answers)
     await stage([BRAND_SCAN_CALL.looksGroup])
     await stage(LOOKS_ASSIGN_CALL_INDEXES)
     await stage(LOOK_CARD_CALL_INDEXES)

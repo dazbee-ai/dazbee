@@ -295,7 +295,8 @@ export const MAX_LOOKS = 5
 
 /**
  * A brand kit's looks, as stored: the brand core, up to `MAX_LOOKS` looks, the looks the person switched off (by id),
- * the names of looks they had switched off that the last rebuild turned back on, when the looks were built, whether a past ad was removed since, and the scan's counts: items collected and set aside,
+ * the names of looks they had switched off that the last rebuild turned back on, when the looks were built, whether a
+ * past ad was removed or put back since, and when one last was, and the scan's counts: items collected and set aside,
  * past ads kept and how many are paid ads, designs and how many were made more than once, designs in a look and left
  * out.
  */
@@ -306,6 +307,7 @@ export const BrandLooks = z.object({
   backOn: z.array(z.string()).default([]),
   builtAt: z.iso.datetime(),
   stale: z.boolean(),
+  adsChangedAt: z.iso.datetime().nullable().default(null),
   counts: z.object({
     collected: z.number().int().nonnegative(),
     setAside: z.number().int().nonnegative(),

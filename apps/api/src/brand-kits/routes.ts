@@ -37,6 +37,7 @@ const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 50
   'no-website': ['Give the brand’s website, such as example.com', 400],
   'brand-limit': ['This brand was scanned today; scan it again tomorrow', 429],
   'workspace-limit': ['This workspace scanned as many brands as it may today; scan again tomorrow', 429],
+  busy: ['This brand’s kit is being scanned or rebuilt; try again when that ends', 409],
   'not-allowed': ['Only an Owner, Admin or Editor can use AI', 403],
   'used-up': ['This month’s AI is used up', 409],
   stopped: ['AI is paused for today. Try again tomorrow', 503],

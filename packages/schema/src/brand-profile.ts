@@ -260,9 +260,12 @@ export type StartBrandScan = z.infer<typeof StartBrandScan>
 
 /**
  * Why a scan wasn't started: scanning is off, the brand has no website, it was scanned today or its workspace scanned
- * as many brands as it may today, or saving its AI job was refused.
+ * as many brands as it may today, its looks are being rebuilt, or saving its AI job was refused.
  */
-export const BrandScanRefusal = z.union([z.enum(['off', 'no-website', 'brand-limit', 'workspace-limit']), AiJobRefusal])
+export const BrandScanRefusal = z.union([
+  z.enum(['off', 'no-website', 'brand-limit', 'workspace-limit', 'busy']),
+  AiJobRefusal,
+])
 export type BrandScanRefusal = z.infer<typeof BrandScanRefusal>
 
 /** A refused scan as the API answers it: why, in a sentence and as a refusal, and when the next may start. */

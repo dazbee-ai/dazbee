@@ -78,6 +78,10 @@ export async function setPastAdRemoved(
   removed: boolean,
 ): Promise<boolean> {
   return db.transaction(async (tx) => {
+    const kit = and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, workspace))
+    // The kit's row is held first, as a build's write holds it before it writes the past ads, so neither waits on
+    // the other.
+    await tx.select({ brandId: brandKits.brandId }).from(brandKits).where(kit).for('update')
     const done = await tx
       .update(pastAds)
       .set({ removedAt: removed ? new Date() : null })
@@ -94,8 +98,10 @@ export async function setPastAdRemoved(
     // The looks were worked out with it: they are out of date until a rebuild.
     await tx
       .update(brandKits)
-      .set({ looks: sql`jsonb_set(${brandKits.looks}, '{stale}', 'true')` })
-      .where(and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, workspace), isNotNull(brandKits.looks)))
+      .set({
+        looks: sql`${brandKits.looks} || jsonb_build_object('stale', true, 'adsChangedAt', ${new Date().toISOString()}::text)`,
+      })
+      .where(and(kit, isNotNull(brandKits.looks)))
     return true
   })
 }

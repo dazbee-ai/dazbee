@@ -7,7 +7,7 @@
 // library.
 import { and, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 
-import { assets, newId, pastAds } from '@dazbee/db'
+import { assets, newId, pastAds, type Tx } from '@dazbee/db'
 import {
   type AdRead,
   type FullRead,
@@ -220,37 +220,36 @@ export async function writeFullReads(on: FeatureRun, reads: ReadonlyMap<KeptPast
  * its first. A past ad that named one of these as its lead before stands alone again, so no lead names a lead.
  */
 export async function writeLeads(
-  on: FeatureRun,
+  tx: Tx,
+  workspace: string,
   brand: string,
   designs: readonly { lead: { pastAdId: string }; repeats: readonly { pastAdId: string }[] }[],
 ): Promise<void> {
   const ids = designs.flatMap((design) => [design.lead.pastAdId, ...design.repeats.map((ad) => ad.pastAdId)])
   if (ids.length === 0) return
-  await on.db.transaction(async (tx) => {
-    const ofBrand = and(eq(pastAds.workspaceId, on.workspace), eq(pastAds.brandId, brand))
-    const removed = new Set(
-      (
-        await tx
-          .select({ id: pastAds.id })
-          .from(pastAds)
-          .where(and(ofBrand, inArray(pastAds.id, ids), isNotNull(pastAds.removedAt)))
-      ).map((row) => row.id),
-    )
+  const ofBrand = and(eq(pastAds.workspaceId, workspace), eq(pastAds.brandId, brand))
+  const removed = new Set(
+    (
+      await tx
+        .select({ id: pastAds.id })
+        .from(pastAds)
+        .where(and(ofBrand, inArray(pastAds.id, ids), isNotNull(pastAds.removedAt)))
+    ).map((row) => row.id),
+  )
+  await tx
+    .update(pastAds)
+    .set({ leadId: null })
+    .where(and(ofBrand, or(inArray(pastAds.id, ids), inArray(pastAds.leadId, ids))))
+  for (const design of designs) {
+    const versions = [design.lead.pastAdId, ...design.repeats.map((ad) => ad.pastAdId)]
+    const lead = versions.find((id) => !removed.has(id)) ?? design.lead.pastAdId
+    const repeats = versions.filter((id) => id !== lead)
+    if (repeats.length === 0) continue
     await tx
       .update(pastAds)
-      .set({ leadId: null })
-      .where(and(ofBrand, or(inArray(pastAds.id, ids), inArray(pastAds.leadId, ids))))
-    for (const design of designs) {
-      const versions = [design.lead.pastAdId, ...design.repeats.map((ad) => ad.pastAdId)]
-      const lead = versions.find((id) => !removed.has(id)) ?? design.lead.pastAdId
-      const repeats = versions.filter((id) => id !== lead)
-      if (repeats.length === 0) continue
-      await tx
-        .update(pastAds)
-        .set({ leadId: lead })
-        .where(and(ofBrand, inArray(pastAds.id, repeats)))
-    }
-  })
+      .set({ leadId: lead })
+      .where(and(ofBrand, inArray(pastAds.id, repeats)))
+  }
 }
 
 /**

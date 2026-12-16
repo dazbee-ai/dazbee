@@ -23,7 +23,7 @@ import { KIT_CARD } from './scan-status.tsx'
 /** A scan with no progress yet: about to read the website. */
 const STARTING: BrandScanProgress = { step: 'site', colours: [], logo: null, looks: [], tiles: [] }
 /** A part of the page not filled in yet. */
-const OUTLINE = 'studio-shim bg-surface'
+const OUTLINE = 'studio-shim bg-pressed'
 /** How many colour swatches and voice words the outline holds places for. */
 const SWATCHES = 5
 const TRAITS = 4

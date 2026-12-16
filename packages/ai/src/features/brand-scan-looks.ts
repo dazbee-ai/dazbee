@@ -9,6 +9,7 @@ import {
   type CallInput,
   type CallOutput,
   type FullRead,
+  FullRead as FullReadSchema,
   type GroupedLook,
   type Look,
   LOOK_CARD_CALL_INDEXES,
@@ -30,7 +31,7 @@ import {
 import { assignCall, DESIGNS_AN_ASSIGN, EXAMPLES_A_LOOK, placedOf } from '../functions/looks-assign.ts'
 import { groupCall, groupedOf } from '../functions/looks-group.ts'
 import { type Design, designsOf, type KeptLook, keptLooks, MIN_DESIGNS } from './brand-looks.ts'
-import type { PlannedDesign } from './brand-scan-plan.ts'
+import type { PlacedDesign, PlannedDesign } from './brand-scan-plan.ts'
 import { designLabels, drawSheet } from './design-sheets.ts'
 import { storedPictures, temporaryPictures, writeLeads } from './past-ads.ts'
 import type { FeatureRun } from './types.ts'
@@ -54,13 +55,15 @@ export type ScannedLook = KeptLook<LookPastAd> & { id: string }
 
 /**
  * What a scan works its looks out from, as it goes: the designs its read past ads make, in the order the group call
- * numbers them; the looks the group call found; the looks kept once each design was sorted into one, and the designs
+ * numbers them; the looks the group call found; whether the scan's plan already says which look each design is in, as
+ * a retried scan's does; the looks kept once each design was sorted into one, and the designs
  * each one's card call is shown; the looks as the kit stores them, once their cards are written; and whether they were
  * worked out, which they aren't when the group call, every assign call or every card call failed.
  */
 export interface LooksState {
   designs: Design<LookPastAd>[]
   grouped: GroupedLook[]
+  sorted: boolean
   looks: ScannedLook[]
   cards: CardDesign[][]
   kit: Look[]
@@ -79,22 +82,26 @@ interface FamilyPastAd {
 
 /** A scan's looks before its designs are found. */
 export function noLooks(): LooksState {
-  return { designs: [], grouped: [], looks: [], cards: [], kit: [], built: false }
+  return { designs: [], grouped: [], sorted: false, looks: [], cards: [], kit: [], built: false }
 }
 
 /**
  * Works a scan's looks on once the stage of the calls at `calls` has ended: after the families call, the designs of
  * `plan.families`, the past ads it looked at, as `plan.designs` keeps them or else as the call answered, kept with
  * `save` and written on the brand `brand`'s past ads; after the group call, the looks it found; after the assign calls,
- * the looks kept and what their card calls are shown; after the card calls, the looks as the kit stores them, written
- * on the past ads.
+ * the looks kept, from where `plan.placed` puts each design or else where the calls put them, kept with `save`, and what
+ * their card calls are shown; after the card calls, the looks as the kit stores them, written on the past ads.
  */
 export async function looksStaged(
   on: FeatureRun,
   brand: string,
   calls: readonly number[],
-  plan: { families?: readonly FamilyPastAd[] | undefined; designs?: PlannedDesign[] | undefined },
-  save: (designs: PlannedDesign[]) => Promise<void>,
+  plan: {
+    families?: readonly FamilyPastAd[] | undefined
+    designs?: PlannedDesign[] | undefined
+    placed?: PlacedDesign[] | undefined
+  },
+  save: (part: { designs?: PlannedDesign[]; placed?: PlacedDesign[] }) => Promise<void>,
   state: LooksState,
   answers: ReadonlyMap<number, CallOutput>,
 ): Promise<void> {
@@ -106,11 +113,13 @@ export async function looksStaged(
       designs = designsOf(numbered, familiesOf(answers.get(BRAND_SCAN_CALL.families), planned.length)).map(
         (design) => ({ members: [design.lead, ...design.repeats].map((ad) => ad.n), varies: design.varies }),
       )
-      await save(designs)
+      await save({ designs })
     }
     await planDesigns(on, brand, planned, designs, state)
-  } else if (calls.includes(BRAND_SCAN_CALL.looksGroup)) planLooks(answers.get(BRAND_SCAN_CALL.looksGroup), state)
-  else if (calls.includes(LOOKS_ASSIGN_CALL_INDEXES[0] ?? -1)) await keepLooks(on, state, answers)
+  } else if (calls.includes(BRAND_SCAN_CALL.looksGroup)) {
+    planLooks(answers.get(BRAND_SCAN_CALL.looksGroup), state)
+    state.sorted = plan.placed !== undefined
+  } else if (calls.includes(LOOKS_ASSIGN_CALL_INDEXES[0] ?? -1)) await keepLooks(on, state, plan.placed, save, answers)
   else if (calls.includes(LOOK_CARD_CALL_INDEXES[0] ?? -1)) await storeLooks(on, brand, state, answers)
 }
 
@@ -179,11 +188,12 @@ function planLooks(output: CallOutput | undefined, state: LooksState): void {
 
 /**
  * The assign call that sorts the `turn`th `DESIGNS_AN_ASSIGN` designs of the brand `brand` into its looks, each look
- * shown by its first examples' leads; none past the last design, or when no look was found.
+ * shown by its first examples' leads; none past the last design, when no look was found, or when the scan's plan
+ * already says which look each design is in.
  */
 export function lookAssignCall(brand: string, state: LooksState, turn: number, instructions: string): CallInput | null {
   const batch = state.designs.slice(turn * DESIGNS_AN_ASSIGN, (turn + 1) * DESIGNS_AN_ASSIGN)
-  if (batch.length === 0 || state.grouped.length === 0) return null
+  if (batch.length === 0 || state.grouped.length === 0 || state.sorted) return null
   const looks = state.grouped.map((look) => ({
     name: look.name,
     whatMakesIt: look.what_makes_it,
@@ -199,21 +209,35 @@ export function lookAssignCall(brand: string, state: LooksState, turn: number, i
 }
 
 /**
- * Keeps the looks the assign calls' answers in `answers` fill with at least `MIN_DESIGNS` designs, each with a new id,
- * and what each one's card call is shown. When there were designs enough for a look but the group call or every assign
- * call failed, nothing is worked out, and the past ads keep the looks an earlier scan gave them.
+ * Keeps the looks that fill with at least `MIN_DESIGNS` designs, each with a new id, and what each one's card call is
+ * shown: each design in the look `planned` puts it in, or else where the assign calls' answers in `answers` put it,
+ * kept with `save`. When there were designs enough for a look but the group call or every assign call failed, nothing
+ * is worked out, and the past ads keep the looks an earlier scan gave them.
  */
-async function keepLooks(on: FeatureRun, state: LooksState, answers: ReadonlyMap<number, CallOutput>): Promise<void> {
-  const answered = LOOKS_ASSIGN_CALL_INDEXES.some((index) => answers.has(index))
+async function keepLooks(
+  on: FeatureRun,
+  state: LooksState,
+  planned: readonly PlacedDesign[] | undefined,
+  save: (part: { placed: PlacedDesign[] }) => Promise<void>,
+  answers: ReadonlyMap<number, CallOutput>,
+): Promise<void> {
+  const answered = planned !== undefined || LOOKS_ASSIGN_CALL_INDEXES.some((index) => answers.has(index))
   if (state.designs.length >= MIN_DESIGNS && (state.grouped.length === 0 || !answered)) return
   state.built = true
-  const names = state.grouped.map((look) => look.name)
-  const placed = new Map<number, { look: string; fit: number }>()
-  LOOKS_ASSIGN_CALL_INDEXES.forEach((index, turn) => {
-    const start = turn * DESIGNS_AN_ASSIGN
-    const count = state.designs.slice(start, start + DESIGNS_AN_ASSIGN).length
-    for (const [n, place] of placedOf(answers.get(index), count, names)) placed.set(start + n - 1, place)
-  })
+  let places = planned
+  if (!places) {
+    const names = state.grouped.map((look) => look.name)
+    const found: PlacedDesign[] = []
+    LOOKS_ASSIGN_CALL_INDEXES.forEach((index, turn) => {
+      const start = turn * DESIGNS_AN_ASSIGN
+      const count = state.designs.slice(start, start + DESIGNS_AN_ASSIGN).length
+      for (const [n, place] of placedOf(answers.get(index), count, names))
+        found.push({ design: start + n - 1, ...place })
+    })
+    places = found
+    await save({ placed: found })
+  }
+  const placed = new Map(places.map(({ design, look, fit }) => [design, { look, fit }]))
   state.looks = keptLooks(state.grouped, state.designs, placed).map((look) => ({ ...look, id: newId() }))
   state.cards = await Promise.all(state.looks.map((look) => cardDesigns(on, look)))
 }
@@ -355,5 +379,12 @@ async function fullReadsOf(on: FeatureRun, ids: readonly string[]): Promise<Map<
     .select({ id: pastAds.id, fullRead: pastAds.fullRead })
     .from(pastAds)
     .where(and(eq(pastAds.workspaceId, on.workspace), inArray(pastAds.id, [...ids])))
-  return new Map(rows.flatMap((row) => (row.fullRead ? [[row.id, row.fullRead] as const] : [])))
+  // Read again through its schema: a stored full read comes back with its keys in the database's order, not the answer's,
+  // and the card call shows it whole.
+  return new Map(
+    rows.flatMap((row) => {
+      const read = FullReadSchema.safeParse(row.fullRead)
+      return read.success ? [[row.id, read.data] as const] : []
+    }),
+  )
 }

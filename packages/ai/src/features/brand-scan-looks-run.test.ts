@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import { aiJobs } from '@dazbee/db'
 
+import type { SellerOutput } from '../sellers/seller.ts'
 import { db, memoryFiles } from '../test-ai.ts'
 import { familiesAnswer, pastAdsOf, scan, sent } from './test-brand-scan.ts'
 import { flowWorkspace } from './test-features.ts'
@@ -109,6 +110,8 @@ describe('the brand scan’s looks', () => {
         const full = lead.n <= 12
         expect(lead.view).toEqual(full ? { side: 1024, detail: 'high' } : { side: 384, detail: 'low' })
         expect(lead.label.includes('Notes read from it: ')).toBe(full)
+        // The notes read are written as the full read call answered them, its keys in their order, not the database's.
+        if (full) expect(lead.label).toContain('Notes read from it: {"picture_kind": ')
       }
     }
     // One sheet a look, stored as a JPEG apart from the job's temporary files.
@@ -125,5 +128,39 @@ describe('the brand scan’s looks', () => {
     const again = await scan(who, 'sleepyowl', { 'look-card': 'fail' })
     expect(again.ended.state).toBe('done')
     expect(new Map((await pastAdsOf(who)).map((ad) => [ad.id, [ad.lookId, ad.fit]]))).toEqual(before)
+  })
+
+  it('keeps the looks its first attempt sorted the designs into when a retried scan replays the cards', async () => {
+    const who = await flowWorkspace()
+    const families = familiesAnswer([
+      [1, 2, 3],
+      [4, 5],
+    ])
+    const crash = new AbortController()
+    const first = await scan(
+      who,
+      'sleepyowl',
+      { 'design-families': families, 'looks-assign#113': 'fail' },
+      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-profile' && crash.abort('taken-back')) },
+    ).catch((error: unknown) => error)
+    expect(first).toBe('taken-back')
+    const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))
+    if (!job) throw new Error('no job')
+
+    // Sorted again, every design would go in the first look; the cards replayed were written of the first sorting.
+    const allInA = (): SellerOutput => ({
+      kind: 'text',
+      text: '',
+      json: { items: Array.from({ length: 12 }, (_, i) => ({ n: i + 1, style: 'Look A', fit: 3 })) },
+    })
+    const again = await scan(who, 'sleepyowl', { 'design-families': families, 'looks-assign': allInA }, { job: job.id })
+    expect(again.ended.state).toBe('done')
+    const made = again.requests.map((request) => request.call.function)
+    expect(made).not.toContain('looks-assign')
+    expect(made).not.toContain('look-card')
+    // The designs the failed assign call was to sort are in no look, as in the first attempt.
+    const ads = await pastAdsOf(who)
+    expect(ads.some((ad) => ad.lookId === null)).toBe(true)
+    expect(new Set(ads.flatMap((ad) => ad.lookId ?? [])).size).toBe(2)
   })
 })

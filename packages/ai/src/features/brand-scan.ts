@@ -57,7 +57,7 @@ import {
   type LooksState,
   noLooks,
 } from './brand-scan-looks.ts'
-import { collectedItemOf, NO_PLAN, type PlannedDesign, ScanPlan } from './brand-scan-plan.ts'
+import { collectedItemOf, NO_PLAN, ScanPlan } from './brand-scan-plan.ts'
 import { drawGrids } from './look-grids.ts'
 import {
   dropSetAside,
@@ -301,7 +301,7 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
     else if (calls.includes(SCREEN_CALL_INDEXES[0] ?? -1)) await planFullReads(on, loaded)
     else if (calls.includes(FULL_READ_CALL_INDEXES[0] ?? -1)) await planFamilies(on, loaded)
     else {
-      const save = (designs: PlannedDesign[]) => savePlan(on, loaded, { ...(loaded.plan ?? NO_PLAN), designs })
+      const save = (part: Partial<ScanPlan>) => savePlan(on, loaded, part)
       await looksStaged(on, input.brandId, calls, loaded.plan ?? NO_PLAN, save, loaded.looks, answers)
     }
   },
@@ -446,7 +446,7 @@ async function planFullReads(on: FeatureRun, loaded: ScanState): Promise<void> {
         pictureKey: ad.pictureKey ?? '',
       }))
     }
-    await savePlan(on, loaded, { ...(loaded.plan ?? NO_PLAN), reads })
+    await savePlan(on, loaded, { reads })
   }
   const keptById = new Map(kept.map((ad) => [ad.pastAdId, ad]))
   for (const [index, planned] of Object.entries(reads)) {
@@ -487,7 +487,7 @@ async function planFamilies(on: FeatureRun, loaded: ScanState): Promise<void> {
         notes: notesOf(ad),
         slides: isCarousel(ad) ? ad.pictures.slice(1, 1 + MORE_SLIDES) : [],
       }))
-    await savePlan(on, loaded, { ...(loaded.plan ?? NO_PLAN), families: planned })
+    await savePlan(on, loaded, { families: planned })
   }
   if (planned.length < 2) return
   const pictures = await storedPictures(
@@ -503,8 +503,9 @@ async function planFamilies(on: FeatureRun, loaded: ScanState): Promise<void> {
   }
 }
 
-/** Keeps `plan` on the scan's job, and as what the scan goes on from. */
-async function savePlan(on: FeatureRun, loaded: ScanState, plan: ScanPlan): Promise<void> {
+/** Adds `part` to the plan kept on the scan's job, and to what the scan goes on from. */
+async function savePlan(on: FeatureRun, loaded: ScanState, part: Partial<ScanPlan>): Promise<void> {
+  const plan = { ...(loaded.plan ?? NO_PLAN), ...part }
   await on.db.update(aiJobs).set({ plan }).where(eq(aiJobs.id, on.job))
   loaded.plan = plan
 }

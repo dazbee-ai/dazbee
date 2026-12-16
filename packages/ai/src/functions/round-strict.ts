@@ -4,56 +4,37 @@
 // sheets and the brief, and picks two blueprints with each ad's words; then one picture call an ad writes the paragraph
 // the image model draws it from, from its blueprint's picture and read, its look's card and a colours line that code
 // writes. The calls' words name a look a style and a layout a kind, as the lab's did.
-import {
-  AdParagraphAnswer,
-  type AdText,
-  type AiSize,
-  answerSchema,
-  type CallInput,
-  type CallOutput,
-  type FullRead,
-  MAX_TEXT_PICTURES,
-  type PictureView,
-  StrictIdeaAnswer,
-} from '@dazbee/schema'
+import { AdParagraphAnswer,type CallInput, type CallOutput, type FullRead, StrictIdeaAnswer } from '@dazbee/schema'
 
 import { shapeOf } from '../call-size.ts'
 import { strictColours } from '../features/look-colours.ts'
 import type { PlannerLook, PlannerLooks } from '../features/planner-looks.ts'
 import { STRICT_IDEA_PROMPT, STRICT_PICTURE_PROMPT } from '../prompts/ads/round-strict.ts'
+import {
+  advertised,
+  labelled,
+  percent,
+  PHOTO_VIEW,
+  photoAndSheets,
+  picked,
+  type PlannerBrief,
+  tail,
+  textsOf,
+} from './planner-calls.ts'
 import type { AiFunctionDef } from './types.ts'
 
-/** How the product photo and a blueprint are sent, and how a design sheet is. */
-const PICTURE_VIEW = { side: 768, detail: 'high' } as const
-const SHEET_VIEW = { side: 1536, detail: 'high' } as const
+/** A strict ad as the idea call planned it. */
+export type StrictAd = StrictIdeaAnswer['ads'][number]
+
+/** Where a blueprint sits in the looks: its look, its layout and its past ad's id. */
+export interface Blueprint {
+  look: PlannerLook
+  layout: PlannerLook['layouts'][number]
+  id: string
+}
 
 /** How many ads the strict planner plans. */
 export const STRICT_ADS = 2
-
-/** The parts of a blueprint's full read its picture call reads, in the lab's order. */
-const BLUEPRINT_READ = [
-  'picture_kind',
-  'backdrop',
-  'layout',
-  'texts',
-  'devices',
-  'ad_parts',
-  'product',
-  'imagery',
-  'mood',
-] as const satisfies readonly (keyof FullRead)[]
-
-/** The parts of a look's card a blueprint's picture call reads, after its name, in the lab's order. */
-const STRICT_CARD = [
-  'look',
-  'picture_kind',
-  'colour_source',
-  'lettering',
-  'imagery',
-  'logo',
-  'keep',
-  'avoid',
-] as const satisfies readonly (keyof PlannerLook['card'])[]
 
 export const roundStrictIdea: AiFunctionDef = {
   kind: 'text',
@@ -88,27 +69,33 @@ export const roundStrictPicture: AiFunctionDef = {
   },
 }
 
-/**
- * What a planner plans for: the brand's name, the brief's words, the picked product's facts and its photo's stored
- * key, when it has one, and the canvas.
- */
-export interface PlannerBrief {
-  brand: string
-  words: string
-  facts: readonly string[]
-  photo: string | null
-  size: AiSize
-}
+/** How a blueprint is sent. */
+const BLUEPRINT_VIEW = { side: 768, detail: 'high' } as const
 
-/** A strict ad as the idea call planned it. */
-export type StrictAd = StrictIdeaAnswer['ads'][number]
+/** The parts of a blueprint's full read its picture call reads, in the lab's order. */
+const BLUEPRINT_READ = [
+  'picture_kind',
+  'backdrop',
+  'layout',
+  'texts',
+  'devices',
+  'ad_parts',
+  'product',
+  'imagery',
+  'mood',
+] as const satisfies readonly (keyof FullRead)[]
 
-/** Where a blueprint sits in the looks: its look, its layout and its past ad's id. */
-export interface Blueprint {
-  look: PlannerLook
-  layout: PlannerLook['layouts'][number]
-  id: string
-}
+/** The parts of a look's card a blueprint's picture call reads, after its name, in the lab's order. */
+const STRICT_CARD = [
+  'look',
+  'picture_kind',
+  'colour_source',
+  'lettering',
+  'imagery',
+  'logo',
+  'keep',
+  'avoid',
+] as const satisfies readonly (keyof PlannerLook['card'])[]
 
 /**
  * The strict idea call for `brief` from the looks `kit`: the brand core, the menu of looks and layouts with every
@@ -123,21 +110,7 @@ export function strictIdeaCall(kit: PlannerLooks, brief: PlannerBrief, instructi
       'kind and design looks while you pick. Give each blueprint by its id, not its label.',
     ...tail(brief),
   ]
-  const shown = [
-    ...(brief.photo ? [{ key: brief.photo, label: "The product's real photo.", view: PICTURE_VIEW }] : []),
-    ...kit.looks.flatMap((look) =>
-      look.sheet
-        ? [
-            {
-              key: look.sheet,
-              label: `Sheet of the style "${look.name}": each row is one kind, each tile one design with its label.`,
-              view: SHEET_VIEW,
-            },
-          ]
-        : [],
-    ),
-  ].slice(0, MAX_TEXT_PICTURES)
-  return labelled(instructions, parts.join('\n\n'), shown, StrictIdeaAnswer)
+  return labelled(instructions, parts.join('\n\n'), photoAndSheets(kit, brief), StrictIdeaAnswer)
 }
 
 /**
@@ -166,8 +139,8 @@ export function strictPictureCall(
     shows ? "The product's real photo is attached and this ad shows it." : 'This ad does not show the product.',
   ]
   const shown = [
-    { key: design.pictureKey, label: "The blueprint: the brand's own design to rebuild.", view: PICTURE_VIEW },
-    ...(shows && brief.photo ? [{ key: brief.photo, label: "The product's real photo.", view: PICTURE_VIEW }] : []),
+    { key: design.pictureKey, label: "The blueprint: the brand's own design to rebuild.", view: BLUEPRINT_VIEW },
+    ...(shows && brief.photo ? [{ key: brief.photo, label: "The product's real photo.", view: PHOTO_VIEW }] : []),
   ]
   return labelled(instructions, text.join('\n\n'), shown, AdParagraphAnswer)
 }
@@ -190,13 +163,6 @@ export function strictIdeaOf(output: CallOutput | undefined): StrictIdeaAnswer |
   return answer.success ? answer.data : null
 }
 
-/** The paragraph a picture call wrote, or null when it gave none. */
-export function paragraphOf(output: CallOutput | undefined): string | null {
-  if (output?.kind !== 'text') return null
-  const answer = AdParagraphAnswer.safeParse(output.json)
-  return answer.success && answer.data.prompt.trim() ? answer.data.prompt.trim() : null
-}
-
 /**
  * The menu of the looks, as JSON: each look's name, where it is used, its shares of paid ads and posts, what makes it,
  * and its layouts, each with what it is for, how it is laid out and its designs, each as its label, its past ad's id,
@@ -206,8 +172,8 @@ function menu(kit: PlannerLooks): string {
   const rows = kit.looks.map((look) => ({
     style: look.name,
     where_used: look.whereUsed,
-    share_of_its_paid_ads: `${Math.round(look.adShare * 100)}%`,
-    share_of_its_posts: `${Math.round(look.postShare * 100)}%`,
+    share_of_its_paid_ads: percent(look.adShare),
+    share_of_its_posts: percent(look.postShare),
     looks: look.card.look,
     kinds: look.layouts.map((layout) => ({
       kind: layout.name,
@@ -231,51 +197,4 @@ function menu(kit: PlannerLooks): string {
 function headline(read: FullRead): string {
   const text = read.texts.find((each) => each.role.toLowerCase().startsWith('head')) ?? read.texts[0]
   return (text?.words ?? '').split(/\s+/).filter(Boolean).join(' ')
-}
-
-/** The end of an idea call's text: the picked product's facts, whether its photo is attached, and the brief. */
-export function tail(brief: PlannerBrief): string[] {
-  return [
-    ...(brief.facts.length > 0 ? [`Picked product:\n${factsOf(brief)}`] : []),
-    brief.photo ? 'A product photo is attached.' : 'No product photo is attached.',
-    `The brief:\n${brief.words}`,
-  ]
-}
-
-/** What is advertised, as a picture call reads it: the brief, and the picked product's facts. */
-export function advertised(brief: PlannerBrief): string {
-  return `What is advertised: ${brief.words}` + (brief.facts.length > 0 ? `\nProduct facts:\n${factsOf(brief)}` : '')
-}
-
-/** The picked product's facts, a line each. */
-function factsOf(brief: PlannerBrief): string {
-  return brief.facts.map((fact) => `- ${fact}`).join('\n')
-}
-
-/** An ad's texts, a line each: its role and its words in double quotes. */
-export function textsOf(texts: readonly AdText[]): string {
-  return texts.map((text) => `- ${text.role}: "${text.words}"`).join('\n')
-}
-
-/** The parts `keys` of `value` that it has, in the order of `keys`. */
-function picked<T extends object, K extends keyof T>(value: T, keys: readonly K[]): Pick<T, K> {
-  return Object.fromEntries(keys.filter((key) => key in value).map((key) => [key, value[key]])) as Pick<T, K>
-}
-
-/** A text call with `instructions` and `prompt`, sending `shown`, each with its label and view, for `answer`. */
-function labelled(
-  instructions: string,
-  prompt: string,
-  shown: readonly { key: string; label: string; view: PictureView }[],
-  answer: Parameters<typeof answerSchema>[0],
-): CallInput {
-  return {
-    kind: 'text',
-    instructions,
-    prompt,
-    pictures: shown.map((each) => each.key),
-    labels: shown.map((each) => each.label),
-    views: shown.map((each) => each.view),
-    schema: answerSchema(answer),
-  }
 }

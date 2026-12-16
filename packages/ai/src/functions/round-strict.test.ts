@@ -5,7 +5,8 @@ import { plannerLooks } from '../features/planner-looks.ts'
 import { runOf, scan } from '../features/test-brand-scan.ts'
 import { flowWorkspace } from '../features/test-features.ts'
 import { memoryFiles } from '../test-ai.ts'
-import { type PlannerBrief, strictIdeaCall, strictPictureCall } from './round-strict.ts'
+import type { PlannerBrief } from './planner-calls.ts'
+import { strictIdeaCall, strictPictureCall } from './round-strict.ts'
 
 const PHOTO = 'workspaces/w/originals/product-photo'
 const BRIEF: PlannerBrief = {
@@ -61,6 +62,25 @@ describe('the strict idea call', () => {
     expect(call.prompt).toMatch(/\n\nNo product photo is attached\.\n\nThe brief:\n/)
     expect(call.prompt).not.toContain('Picked product:')
     expect(call.pictures).toEqual(kit.looks.map((look) => look.sheet))
+  })
+})
+
+describe('what the planner reads from the stored kit', () => {
+  it('shows the brand core, a blueprint’s read and a look’s card with their keys in the answer’s order, not the database’s', async () => {
+    const kit = await looks()
+    const call = strictIdeaCall(kit, BRIEF, '')
+    expect(call.kind === 'text' && call.prompt).toContain('Brand core:\n{\n "one_line": ')
+    const look = kit.looks[0]
+    const id = look?.layouts[0]?.pastAds[0]
+    if (!look || !id) throw new Error('no design')
+    const picture = strictPictureCall(
+      kit,
+      BRIEF,
+      { style: look.name, kind: '', blueprint: id, why: '', angle: '', shows_product: false, texts: [] },
+      '',
+    )
+    const prompt = picture?.kind === 'text' ? picture.prompt : ''
+    expect(prompt).toMatch(/"texts": \[\n {2}\{\n {3}"role": [^\n]*\n {3}"words": [^\n]*\n {3}"lettering": /)
   })
 })
 

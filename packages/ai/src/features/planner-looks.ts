@@ -5,7 +5,7 @@
 import { and, eq, inArray, isNotNull, or } from 'drizzle-orm'
 
 import { assets, brandKits, pastAds } from '@dazbee/db'
-import type { BrandCore, FullRead, Look, PastAdSource } from '@dazbee/schema'
+import { type BrandCore, BrandLooks, FullRead, type Look, type PastAdSource } from '@dazbee/schema'
 
 import { designLabels, drawSheet } from './design-sheets.ts'
 import { storedPictures } from './past-ads.ts'
@@ -46,9 +46,13 @@ export async function plannerLooks(on: FeatureRun, brand: string): Promise<Plann
     .select({ looks: brandKits.looks })
     .from(brandKits)
     .where(and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, on.workspace)))
-  if (!kit?.looks) return null
-  const { core, looks, off } = kit.looks
-  const shown = looks.flatMap((look) => look.layouts.flatMap((layout) => layout.pastAds))
+  // Read again through their schemas, as everything below is: a stored kit or full read comes back with its keys in
+  // the database's order, not the answer's, and the planner's calls show them as JSON.
+  const stored = BrandLooks.safeParse(kit?.looks)
+  if (!stored.success) return null
+  const { core, looks, off } = stored.data
+  // A look's leads hold every design of it, those its layouts leave out too: a free picture call is shown its leads.
+  const shown = looks.flatMap((look) => [...look.layouts.flatMap((layout) => layout.pastAds), ...look.leads])
   const removed = new Set(
     shown.length === 0
       ? []
@@ -80,7 +84,7 @@ export async function plannerLooks(on: FeatureRun, brand: string): Promise<Plann
       .filter((layout) => layout.pastAds.length > 0)
     if (layouts.length === 0) continue
     const lost = look.layouts.some((layout) => layout.pastAds.some((id) => removed.has(id)))
-    const leads = look.leads.filter((id) => !removed.has(id))
+    const leads = look.leads.filter((id) => designs.has(id))
     const sheet = lost ? await drawAgain(on, look.name, layouts, labels, designs) : sheetKey
     planned.push({ ...look, layouts, leads, sheet })
   }
@@ -101,9 +105,10 @@ async function designsOf(on: FeatureRun, ids: readonly string[]): Promise<Map<st
     .from(pastAds)
     .where(and(eq(pastAds.workspaceId, on.workspace), inArray(pastAds.id, [...new Set(ids)])))
   return new Map(
-    rows.flatMap(({ id, source, daysRunning, pictureKey, fullRead }) =>
-      pictureKey && fullRead ? [[id, { source, daysRunning, pictureKey, fullRead }] as const] : [],
-    ),
+    rows.flatMap(({ id, source, daysRunning, pictureKey, fullRead }) => {
+      const read = FullRead.safeParse(fullRead)
+      return pictureKey && read.success ? [[id, { source, daysRunning, pictureKey, fullRead: read.data }] as const] : []
+    }),
   )
 }
 

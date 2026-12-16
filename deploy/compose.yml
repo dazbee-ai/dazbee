@@ -175,7 +175,7 @@ services:
       STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:?set STORAGE_SECRET_ACCESS_KEY in .env}
       STORAGE_REGION: auto
       # The AI calls running at once across every job.
-      WORKER_AI_CALLS: ${WORKER_AI_CALLS:-8}
+      WORKER_AI_CALLS: ${WORKER_AI_CALLS:-16}
       # Each seller's key; a seller with none is skipped.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       MUSE_API_KEY: ${MUSE_API_KEY:-}

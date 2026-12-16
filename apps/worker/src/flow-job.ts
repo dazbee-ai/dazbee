@@ -1,7 +1,8 @@
 // Runs the AI features' jobs from the one `ai-flow` queue (ADR-0022): each attempt runs its AI feature from the
-// features list over `callAi` with the presets the job saved, up to 4 calls at once per job and at most the worker-wide limit across jobs, the pictures it makes
-// stored as the workspace's originals and recorded as assets of the job's brand.
-import { FLOW_CALLS_AT_ONCE, runFlowJob } from '@dazbee/ai'
+// features list over `callAi` with the presets the job saved, as many calls at once as its feature takes
+// (`callsAtOnce`) and at most the worker-wide limit across jobs, the pictures it makes stored as the workspace's
+// originals and recorded as assets of the job's brand.
+import { callsAtOnce, runFlowJob } from '@dazbee/ai'
 
 import { workspaceFiles } from './calls-job.ts'
 import {
@@ -29,7 +30,7 @@ async function runFlow(deps: FlowWorkerDeps, attempt: JobAttempt, calls: Limiter
   const { input: flow } = attempt
   if (flow.kind === 'calls') throw new Error('the ai-flow queue can’t run a calls job')
   // The job's own limit is taken first, so a job waiting for the worker's holds no more than its share.
-  const own = limiter(FLOW_CALLS_AT_ONCE)
+  const own = limiter(callsAtOnce(flow.kind))
   return runFlowJob(
     {
       db: deps.db,

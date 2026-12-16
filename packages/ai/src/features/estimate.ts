@@ -1,7 +1,7 @@
 // What an AI action would take before it is asked for: the hold its job would set aside, as a share of the
 // workspace's live allowance as the usage bar counts it, and about how long it takes. Both come from the feature's
 // declaration, for the shape the screen knows: its stages one after another, a stage as long as its slowest preset,
-// `FLOW_CALLS_AT_ONCE` calls at a time.
+// as many calls at a time as the worker makes of the job (`callsAtOnce`).
 import type { Db, Tx } from '@dazbee/db'
 import type { AiEstimate, AiEstimateQuery, AiFeature } from '@dazbee/schema'
 
@@ -11,7 +11,7 @@ import { presetNumbers } from '../measured.ts'
 import { presetsFor } from '../picks.ts'
 import { FEATURES } from './features.ts'
 import { featureCalls, holdOf } from './holds.ts'
-import { FLOW_CALLS_AT_ONCE } from './runner.ts'
+import { callsAtOnce } from './runner.ts'
 import type { Shape } from './types.ts'
 
 /** The action's share of the workspace's live allowance and its seconds. */
@@ -40,7 +40,7 @@ export async function actionHold(db: Db | Tx, workspace: string, query: AiEstima
 
 /**
  * About how long a job of `feature` and `shape` takes with `presets`: its stages one after another, each as long as
- * its slowest preset for every `FLOW_CALLS_AT_ONCE` calls it makes.
+ * its slowest preset for every `callsAtOnce` calls it makes.
  */
 export async function featureSeconds(
   db: Db | Tx,
@@ -57,7 +57,7 @@ export async function featureSeconds(
       if (!preset) throw new Error(`the AI function ${fn} has no preset ${name}`)
       slowest = Math.max(slowest, (await presetNumbers(db, fn, name, preset)).seconds)
     }
-    seconds += Math.ceil(stage.length / FLOW_CALLS_AT_ONCE) * slowest
+    seconds += Math.ceil(stage.length / callsAtOnce(feature)) * slowest
   }
   return seconds
 }

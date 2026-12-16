@@ -39,7 +39,7 @@ const STOP_WAIT_MS = 110_000
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is not set')
 const port = Number(process.env.WORKER_PORT ?? 8790)
-const callLimit = Number(process.env.WORKER_AI_CALLS ?? 8)
+const callLimit = Number(process.env.WORKER_AI_CALLS ?? 16)
 if (!Number.isInteger(callLimit) || callLimit < 1) throw new Error('WORKER_AI_CALLS is a whole number from 1')
 
 // Each seller whose keys are set: OPENAI_API_KEY, MUSE_API_KEY, OPENROUTER_API_KEY, ZENMUX_API_KEY,

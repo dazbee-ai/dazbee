@@ -3,7 +3,7 @@
 // brand. A call that fails for good is never charged and doesn't stop the others. The job is done once every call
 // has ended, and failed when none delivered or when a call it stands on failed or gave an answer that can't be used.
 import type { Db } from '@dazbee/db'
-import type { AiFeatureInput, AiFunction, CallInput, CallOutput } from '@dazbee/schema'
+import type { AiFeature, AiFeatureInput, AiFunction, CallInput, CallOutput } from '@dazbee/schema'
 
 import { callAi, CallFailed, type PictureFiles } from '../call.ts'
 import { presetOf, promptOf } from '../functions/ai-function.ts'
@@ -15,6 +15,14 @@ import type { FeatureCall, FeatureRun } from './types.ts'
 
 /** How many calls of one job the worker makes at once. */
 export const FLOW_CALLS_AT_ONCE = 4
+
+/** How many calls of a brand scan or a kit rebuild the worker makes at once: their many reads are short text calls. */
+export const SCAN_CALLS_AT_ONCE = 12
+
+/** How many calls of a job of `feature` the worker makes at once. */
+export function callsAtOnce(feature: AiFeature): number {
+  return feature === 'brand-scan' || feature === 'kit-rebuild' ? SCAN_CALLS_AT_ONCE : FLOW_CALLS_AT_ONCE
+}
 
 /** What a feature's job runs on. */
 export interface FlowDeps {

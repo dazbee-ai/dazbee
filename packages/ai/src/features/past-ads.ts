@@ -63,10 +63,10 @@ export interface ScreenedItem {
 const PICTURE_TIMEOUT_MS = 20_000
 
 /** How many past ads' pictures a scan fetches at once. */
-const FETCHES_AT_ONCE = 4
+const FETCHES_AT_ONCE = 16
 
 /** How many pictures for its calls to look at a scan fetches at once. */
-const PICTURES_AT_ONCE = 8
+const PICTURES_AT_ONCE = 16
 
 /** A blank grey picture, one pixel, in place of a picture that can't be fetched. */
 const BLANK_PNG = Uint8Array.from(

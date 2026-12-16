@@ -147,11 +147,10 @@ describe('the brand scan’s ads', () => {
     expect((await besideKit(who)).profile).not.toBeNull()
   })
 
-  it('rescans only the posts since the last scan that screened, keeping the posts it kept', async () => {
+  it('collects every post again on a rescan, screening only the new one and keeping the posts it kept', async () => {
     const posts = withAccount('sleepyowlcoffee')
     const who = await flowWorkspace()
-    const first = await scan(who, 'sleepyowl', { posts })
-    expect(postsRequest(first.requests)).not.toHaveProperty('since')
+    await scan(who, 'sleepyowl', { posts })
     const before = await pastAdsOf(who, 'instagram')
     expect(before.length).toBeGreaterThan(0)
 
@@ -159,12 +158,26 @@ describe('the brand scan’s ads', () => {
     const fresh = withAccount('sleepyowlcoffee', [{ code: 'fresh', display_uri: FRESH, media_type: 1, like_count: 1 }])
     const again = await scan(who, 'sleepyowl', { posts: fresh })
     expect(again.ended.state).toBe('done')
+    expect(postsRequest(again.requests)).not.toHaveProperty('since')
     expect(sent(again.requests, 'screen').map((screen) => screen.labels?.length)).toEqual([1])
-    const [started] = await db.select({ at: aiJobs.createdAt }).from(aiJobs).where(eq(aiJobs.id, first.job))
-    const since = Math.floor((started?.at.getTime() ?? 0) / 1000) - 24 * 60 * 60
-    expect(postsRequest(again.requests)).toMatchObject({ since })
     const after = await pastAdsOf(who, 'instagram')
     expect(after.map((ad) => ad.id).sort()).toEqual(before.map((ad) => ad.id).sort())
+  })
+
+  it('drops a past ad the screen now sets aside, and the picture only it showed', async () => {
+    const who = await flowWorkspace()
+    await scan(who, 'sleepyowl')
+    const [ad] = await pastAdsOf(who, 'meta')
+    if (!ad) throw new Error('no past ads')
+    await db.update(pastAds).set({ screen: null }).where(eq(pastAds.id, ad.id))
+
+    const again = await scan(who, 'sleepyowl', { screen: screenAnswer(() => false) })
+    expect(again.ended.state).toBe('done')
+    expect(sent(again.requests, 'screen').map((screen) => screen.labels?.length)).toEqual([1])
+    expect((await pastAdsOf(who, 'meta')).map((each) => each.id)).not.toContain(ad.id)
+    const [asset] = await db.select().from(assets).where(eq(assets.id, ad.assetId))
+    expect(asset?.deletedAt).not.toBeNull()
+    expect((await kitOf(who)).setAside).toContain(`meta:${ad.sourceId}`)
   })
 
   it('reads every post of another account the person corrected to, from its first post', async () => {
@@ -259,6 +272,36 @@ describe('the brand scan’s ads', () => {
     expect(kept.every((ad) => ad.fullRead?.texts[0]?.words === ad.pictureKey)).toBe(true)
   })
 
+  it('gives a retried scan’s calls the items its first attempt planned, whatever changed between them', async () => {
+    const who = await flowWorkspace()
+    const crash = new AbortController()
+    const failed = FULL_READ_CALL_INDEXES[1] ?? 0
+    const taken = scan(
+      who,
+      'sleepyowl',
+      { posts: 'fail', [`full-read#${failed}`]: 'fail' },
+      { signal: crash.signal, onCall: async (fn) => void (fn === 'brand-profile' && crash.abort('taken-back')) },
+    )
+    await expect(taken).rejects.toBe('taken-back')
+    const [job] = await db.select({ id: aiJobs.id }).from(aiJobs).where(eq(aiJobs.workspaceId, who.workspace))
+    if (!job) throw new Error('no job')
+    // Between the attempts the person removes the first past ad, and the posts list that failed now answers.
+    const [first] = await pastAdsOf(who, 'meta')
+    if (!first) throw new Error('no past ads')
+    await db.update(pastAds).set({ removedAt: new Date() }).where(eq(pastAds.id, first.id))
+
+    const again = await scan(who, 'sleepyowl', {}, { job: job.id })
+    expect(again.ended.state).toBe('done')
+    expect(sent(again.requests, 'screen')).toEqual([])
+    expect(again.requests.filter((request) => request.call.function === 'full-read').map((r) => r.call.index)).toEqual([
+      failed,
+    ])
+    expect(await pastAdsOf(who, 'instagram')).toEqual([])
+    const kept = await pastAdsOf(who)
+    expect(kept.length).toBeGreaterThan(3)
+    expect(kept.every((ad) => ad.fullRead?.texts[0]?.words === ad.pictureKey)).toBe(true)
+  })
+
   it('fetches again an ad kept before its picture was stored, deleting the picture it showed before', async () => {
     const who = await flowWorkspace()
     await scan(who, 'sleepyowl')
@@ -271,7 +314,7 @@ describe('the brand scan’s ads', () => {
     // A past ad an earlier scan kept before pictures were stored or screened.
     await db
       .update(pastAds)
-      .set({ assetId: before, pictureKey: null, screen: null, screenJob: null, fullRead: null })
+      .set({ assetId: before, pictureKey: null, screen: null, fullRead: null })
       .where(eq(pastAds.id, old.id))
 
     const again = await scan(who, 'sleepyowl')

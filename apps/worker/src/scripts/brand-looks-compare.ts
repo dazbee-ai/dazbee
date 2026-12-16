@@ -4,29 +4,65 @@
 // With --offline it reads the lab's saved ad library answer through the app's reader, for free; otherwise it asks
 // ScrapeCreators again for each brand's page ads, posts and LinkedIn ads, which costs a credit a page, with the key in
 // SCRAPECREATORS_API_KEY. Prints a table a row a brand and source, and the credits used.
+// With --screen it compares the screen instead: the app's screen calls, made through OpenAI with the key in
+// OPENAI_API_KEY on the lab's collected items and pictures, against the lab's screen (`final/screen.json`) and a
+// second run of it (`rerun517/screen.json`), and makes the app's full read of the first --reads items it keeps, to set
+// beside the lab's (`final/reads.json`). Its answers are kept in each brand's `app517` folder and read from there on
+// the next run, so a call is paid once; it stops before the spend passes --cap rupees.
 //   node apps/worker/src/scripts/brand-looks-compare.ts <lab data folder> [slug ...] [--offline]
-import { readdir, readFile } from 'node:fs/promises'
+//   node apps/worker/src/scripts/brand-looks-compare.ts <lab data folder> [slug ...] --screen [--reads 3] [--cap 20]
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 
 import {
+  type CollectedItem,
   collectedLinkedinAds,
   collectedMetaAds,
   collectedPosts,
+  fullReadCall,
+  fullReadsOf,
+  ITEMS_A_READ,
+  ITEMS_A_SCREEN,
   linkedinAdsCall,
   metaAdsOf,
+  openaiSeller,
   pageAdsCall,
   postsCall,
   presetOf,
+  promptOf,
   scrapecreatorsSeller,
+  screenCall,
+  screensOf,
 } from '@dazbee/ai'
-import type { CallInput, CallOutput } from '@dazbee/schema'
+import { type CallInput, type CallOutput, MAX_SCREENED, type PastAdSource } from '@dazbee/schema'
+
+/** One item of the lab's `collected.json`, as the comparison reads it. */
+interface LabItem {
+  id: string
+  source: PastAdSource
+  caption?: string
+  title?: string
+  cta?: string
+  format?: string
+  days_running?: number
+  carousel?: number
+  paid_partnership?: boolean
+  coauthors?: string[]
+  files: string[]
+}
 
 /** What the lab's `collected.json` holds that the comparison reads. */
 interface LabCollected {
-  brand: { slug: string; ig?: string | null; linkedin?: string | null }
+  brand: { slug: string; name?: string; ig?: string | null; linkedin?: string | null }
   page_id: string | null
-  items: { id: string; source: 'instagram' | 'meta' | 'linkedin' }[]
+  items: LabItem[]
+}
+
+/** What a screen answered of one item, as the lab and the app keep it. */
+interface Screened {
+  keep: boolean
+  kind: string
 }
 
 /** One row of the table: a brand's source, how many items each side found, and the ids only one side found. */
@@ -39,12 +75,26 @@ interface Row {
   onlyLab: string[]
 }
 
+/** What a million gpt-6-luna tokens cost, in US dollars, as OpenAI lists them, and the rupees to a dollar assumed. */
+const LUNA_PRICE = { input: 0.1, cached: 0.01, output: 0.5 }
+const RUPEES_A_DOLLAR = 88
+
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { offline: { type: 'boolean', default: false } },
+  options: {
+    offline: { type: 'boolean', default: false },
+    screen: { type: 'boolean', default: false },
+    reads: { type: 'string', default: '3' },
+    cap: { type: 'string', default: '20' },
+  },
 })
 const [folder, ...only] = positionals
-if (!folder) throw new Error('usage: brand-looks-compare.ts <lab data folder> [slug ...] [--offline]')
+if (!folder) throw new Error('usage: brand-looks-compare.ts <lab data folder> [slug ...] [--offline | --screen]')
+
+if (values.screen) {
+  await compareScreens(folder, only, Number(values.reads), Number(values.cap))
+  process.exit(0)
+}
 
 const key = process.env.SCRAPECREATORS_API_KEY
 if (!values.offline && !key)
@@ -156,5 +206,147 @@ async function readJson<T>(path: string): Promise<T | null> {
     return JSON.parse(await readFile(path, 'utf8')) as T
   } catch {
     return null
+  }
+}
+
+/**
+ * Screens each brand's lab items with the app's screen calls, compares what they keep with the lab's two runs, reads
+ * the first `reads` items the app keeps in full, and prints a row a brand and the rupees spent.
+ */
+async function compareScreens(folder: string, only: string[], reads: number, cap: number): Promise<void> {
+  const key = process.env.OPENAI_API_KEY
+  if (!key) throw new Error('OPENAI_API_KEY is not set')
+  const openai = openaiSeller(key)
+  let rupees = 0
+  /** Makes one text call of `fn`'s luna preset through OpenAI; its output, with its spend added. */
+  const ask = async (fn: 'screen' | 'full-read', input: CallInput): Promise<CallOutput> => {
+    if (rupees >= cap) throw new Error(`the spend reached the cap of ₹${cap}`)
+    const preset = presetOf(fn, 'luna')
+    if (!preset) throw new Error(`no luna preset of ${fn}`)
+    const answer = await openai.call({
+      call: { job: 'brand-looks-compare', function: fn, preset: 'luna', index: 0 },
+      model: preset.model,
+      input,
+      options: preset.settings,
+      signal: AbortSignal.timeout(300_000),
+      readPicture: async (path) => new Uint8Array(await readFile(path)),
+      references: async () => [],
+      keepRequestId: async () => undefined,
+    })
+    const used = (unit: string) =>
+      Object.entries(answer.usage)
+        .filter(([name]) => name.startsWith(unit))
+        .reduce((sum, [, n]) => sum + Number(n), 0)
+    const dollars =
+      (used('input-token') * LUNA_PRICE.input +
+        used('cached-input-token') * LUNA_PRICE.cached +
+        used('output-token') * LUNA_PRICE.output) /
+      1_000_000
+    rupees += dollars * RUPEES_A_DOLLAR
+    if (answer.output.kind !== 'text') throw new Error(`${fn} answered with no text`)
+    return answer.output
+  }
+  const promptFor = (fn: 'screen' | 'full-read') => {
+    const preset = presetOf(fn, 'luna')
+    return preset ? (promptOf(fn, preset) ?? '') : ''
+  }
+
+  const slugs =
+    only.length > 0
+      ? only
+      : (await readdir(folder, { withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => d.name)
+  console.log(['brand', 'items', 'app kept', 'lab kept', 'app=lab', 'app=rerun', 'lab=rerun'].join('\t'))
+  for (const slug of slugs) {
+    const lab = await readJson<LabCollected>(join(folder, slug, 'collected.json'))
+    const labScreen = await readJson<Record<string, Screened>>(join(folder, slug, 'final', 'screen.json'))
+    if (!lab || !labScreen) continue
+    const rerun = (await readJson<Record<string, Screened>>(join(folder, slug, 'rerun517', 'screen.json'))) ?? {}
+    const name = lab.brand.name ?? slug
+    const items = (['meta', 'linkedin', 'instagram'] as const)
+      .flatMap((source) => lab.items.filter((item) => item.source === source))
+      .slice(0, MAX_SCREENED)
+      .map((item) => itemOf(join(folder, slug), item))
+    const out = join(folder, slug, 'app517')
+    await mkdir(out, { recursive: true })
+
+    const saved = await readJson<Record<string, Screened>>(join(out, 'screen.json'))
+    const app: Record<string, Screened> = saved ?? {}
+    if (!saved) {
+      for (let from = 0; from < items.length; from += ITEMS_A_SCREEN) {
+        const batch = items.slice(from, from + ITEMS_A_SCREEN)
+        const pictures = batch.map((item) => item.pictures[0] ?? '')
+        const output = await ask('screen', screenCall(name, batch, pictures, promptFor('screen')))
+        for (const [item, screen] of screensOf(output, batch)) app[item.sourceId] = screen
+      }
+      await writeFile(join(out, 'screen.json'), JSON.stringify(app, null, 1))
+    }
+
+    const kept = (screens: Record<string, Screened>) => items.filter((item) => screens[item.sourceId]?.keep).length
+    console.log(
+      [
+        slug,
+        items.length,
+        kept(app),
+        kept(labScreen),
+        agreement(items, app, labScreen),
+        agreement(items, app, rerun),
+        agreement(items, labScreen, rerun),
+      ].join('\t'),
+    )
+    const differ = items
+      .filter((item) => app[item.sourceId] && labScreen[item.sourceId])
+      .filter((item) => app[item.sourceId]?.keep !== labScreen[item.sourceId]?.keep)
+      .map((item) => ({
+        id: item.sourceId,
+        source: item.source,
+        app: app[item.sourceId]?.kind,
+        lab: labScreen[item.sourceId]?.kind,
+        keptBy: app[item.sourceId]?.keep ? 'app' : 'lab',
+      }))
+    await writeFile(join(out, 'differ.json'), JSON.stringify(differ, null, 1))
+
+    if (reads > 0 && !(await readJson(join(out, 'reads.json')))) {
+      const toRead = items.filter((item) => app[item.sourceId]?.keep).slice(0, reads)
+      const appReads: Record<string, unknown> = {}
+      for (let from = 0; from < toRead.length; from += ITEMS_A_READ) {
+        const batch = toRead.slice(from, from + ITEMS_A_READ)
+        const pictures = batch.map((item) => item.pictures)
+        const output = await ask('full-read', fullReadCall(name, batch, pictures, promptFor('full-read')))
+        for (const [item, read] of fullReadsOf(output, batch)) appReads[item.sourceId] = read
+      }
+      await writeFile(join(out, 'reads.json'), JSON.stringify(appReads, null, 1))
+    }
+  }
+  console.log(`spent about ₹${rupees.toFixed(2)}`)
+}
+
+/** How often two screens of `items` keep or set aside alike, of the items both answered. */
+function agreement(items: readonly CollectedItem[], a: Record<string, Screened>, b: Record<string, Screened>): string {
+  const both = items.filter((item) => a[item.sourceId] && b[item.sourceId])
+  const same = both.filter((item) => a[item.sourceId]?.keep === b[item.sourceId]?.keep)
+  return both.length === 0 ? '-' : `${Math.round((100 * same.length) / both.length)}% of ${both.length}`
+}
+
+/** A lab item as the app collects it, its pictures the lab's files under `dir`. */
+function itemOf(dir: string, item: LabItem): CollectedItem {
+  const carousel = (item.carousel ?? 0) > 1 && item.files.length > 1
+  const notes = [
+    ...(item.paid_partnership ? ['paid partnership'] : []),
+    ...(item.coauthors?.length ? [`co-authors: ${item.coauthors.join(', ')}`] : []),
+    ...(item.title ? [`ad title: ${item.title}`] : []),
+    ...(item.cta ? [`button: ${item.cta}`] : []),
+  ]
+  return {
+    source: item.source,
+    sourceId: item.id,
+    picture: '',
+    link: null,
+    startedAt: null,
+    words: item.caption ?? '',
+    pictures: item.files.slice(0, 4).map((file) => join(dir, file)),
+    daysRunning: item.days_running ?? null,
+    adType: item.format ?? (carousel ? 'CAROUSEL' : 'IMAGE'),
+    caption: item.caption ?? '',
+    notes: notes.join('\n'),
   }
 }

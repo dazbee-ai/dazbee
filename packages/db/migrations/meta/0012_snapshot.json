@@ -1,5 +1,5 @@
 {
-  "id": "0c5f6fe4-839b-4311-bedc-8cff672aa9da",
+  "id": "6b5e6145-c9ed-4739-af4a-9cb9758df618",
   "prevId": "a92f01c2-fd05-4e04-ac2d-45f118ee69b9",
   "version": "7",
   "dialect": "postgresql",
@@ -1714,6 +1714,12 @@
         },
         "presets": {
           "name": "presets",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "plan": {
+          "name": "plan",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -3503,12 +3509,6 @@
         "screen": {
           "name": "screen",
           "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "screen_job": {
-          "name": "screen_job",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

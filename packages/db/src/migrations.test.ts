@@ -230,6 +230,9 @@ describe('the migrations', () => {
          values ('past-kept', 'workspace-kept', 'brand-kept', 'asset-kept', 'meta', 'ad-1', $1)`,
         [read],
       )
+      await client.query(
+        `insert into ai_jobs (id, workspace_id, member_id, kind, input) values ('job-kept', 'workspace-kept', 'member-kept', 'brand-scan', '{}')`,
+      )
     })
 
     expect(await applyMigrations(url, await firstMigrations(looksIdx + 1))).toBe(looksIdx + 1)
@@ -238,15 +241,16 @@ describe('the migrations', () => {
         `select voice, profile, looks, set_aside from brand_kits where brand_id = 'brand-kept'`,
       )
       expect(kits.rows).toEqual([{ voice: 'Warm', profile, looks: null, set_aside: [] }])
+      const jobs = await client.query(`select kind, plan from ai_jobs where id = 'job-kept'`)
+      expect(jobs.rows).toEqual([{ kind: 'brand-scan', plan: null }])
       const ads = await client.query(
-        `select read, screen, screen_job, full_read, lead_id, look_id, fit, days_running, ad_type, caption, notes
+        `select read, screen, full_read, lead_id, look_id, fit, days_running, ad_type, caption, notes
          from past_ads where id = 'past-kept'`,
       )
       expect(ads.rows).toEqual([
         {
           read,
           screen: null,
-          screen_job: null,
           full_read: null,
           lead_id: null,
           look_id: null,

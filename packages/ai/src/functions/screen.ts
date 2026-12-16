@@ -18,7 +18,7 @@ const CAPTION = 240
 
 /** What the lab tells of a Meta ad's format. */
 const META_FORMATS: Readonly<Record<string, string>> = {
-  DCO: 'dynamic ad (Meta mixes the brand’s pictures and texts)',
+  DCO: "dynamic ad (Meta mixes the brand's pictures and texts)",
   CAROUSEL: 'carousel ad',
   IMAGE: 'single image ad',
 }

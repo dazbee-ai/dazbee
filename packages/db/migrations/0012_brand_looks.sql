@@ -1,7 +1,7 @@
+ALTER TABLE "ai_jobs" ADD COLUMN "plan" jsonb;--> statement-breakpoint
 ALTER TABLE "brand_kits" ADD COLUMN "looks" jsonb;--> statement-breakpoint
 ALTER TABLE "brand_kits" ADD COLUMN "set_aside" text[] DEFAULT '{}' NOT NULL;--> statement-breakpoint
 ALTER TABLE "past_ads" ADD COLUMN "screen" jsonb;--> statement-breakpoint
-ALTER TABLE "past_ads" ADD COLUMN "screen_job" text;--> statement-breakpoint
 ALTER TABLE "past_ads" ADD COLUMN "full_read" jsonb;--> statement-breakpoint
 ALTER TABLE "past_ads" ADD COLUMN "lead_id" text;--> statement-breakpoint
 ALTER TABLE "past_ads" ADD COLUMN "look_id" text;--> statement-breakpoint

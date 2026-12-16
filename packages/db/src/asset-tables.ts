@@ -241,8 +241,6 @@ export const pastAds = pgTable(
     read: jsonb().$type<AdRead>(),
     /** The screen's answer for it: whether it is the brand's own design, what kind, what for. */
     screen: jsonb().$type<PastAdScreen>(),
-    /** The scan job whose screen it is: a retried scan screens it again in the same call. */
-    screenJob: text('screen_job'),
     /** Its full read: texts, colours, layout, devices, product, imagery; null until read. */
     fullRead: jsonb('full_read').$type<FullRead>(),
     /** For a repeat, the past ad that leads its design; null for a lead or a one-off. */

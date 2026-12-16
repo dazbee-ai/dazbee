@@ -1,7 +1,9 @@
 // The brand kit laid out as the Brand kit page's form is, for a member who may only view it: each
 // colour's swatch, name and value and each font's name and family, the brand roles first, then the
 // logo and the tone of voice, and each text style's name and settings, with nothing that changes
-// them, with the brand's accounts above, and the brand profile and past ads the scan wrote and kept below. A part the kit has nothing in is left out, but for the logo's.
+// them, with the brand's accounts above, and below the brand core and looks the scan found, or for a kit without looks
+// the brand profile and past ads the scan wrote and kept. A part the kit has nothing in is left out, but for the
+// logo's.
 import {
   type BrandAccounts,
   type BrandKit,
@@ -9,6 +11,7 @@ import {
   type BrandTextStyle,
   brandTextStyleFamily,
   inBrandRoleOrder,
+  type KitLooksView,
   type PastAdView,
 } from '@dazbee/schema'
 
@@ -19,6 +22,8 @@ import type { Messages } from '@/lib/i18n/index.ts'
 import { BrandAccounts as BrandAccountsRow } from './brand-accounts.tsx'
 import { BrandProfileCard } from './brand-profile.tsx'
 import { weightName } from './font-catalog.ts'
+import { KitCore } from './kit-core.tsx'
+import { KitLooks } from './kit-looks.tsx'
 import { kitEntryName } from './kit-names.ts'
 import { PastAds } from './past-ads.tsx'
 import { letterSpacingUnit } from './text-style-fields.ts'
@@ -47,6 +52,7 @@ export function KitView({
   profile,
   accounts,
   pastAds,
+  looks,
 }: {
   t: Messages
   workspaceId: string
@@ -58,7 +64,10 @@ export function KitView({
   accounts: BrandAccounts | null
   /** The past ads the scan kept. */
   pastAds: PastAdView[]
+  /** The brand's looks and brand core, with every design its scans kept. */
+  looks: KitLooksView
 }) {
+  const found = looks.looks
   return (
     <div className="flex flex-col gap-4">
       {accounts && (
@@ -67,8 +76,17 @@ export function KitView({
         </div>
       )}
       <KitParts t={t} workspaceId={workspaceId} brandId={brandId} kit={kit} />
-      <BrandProfileCard profile={profile} />
-      <PastAds workspaceId={workspaceId} brandId={brandId} ads={pastAds} />
+      {found ? (
+        <>
+          <KitCore workspaceId={workspaceId} brandId={brandId} core={found.core} logoAssetId={kit.logoAssetId} />
+          <KitLooks workspaceId={workspaceId} brandId={brandId} view={{ ...looks, looks: found }} />
+        </>
+      ) : (
+        <>
+          <BrandProfileCard profile={profile} />
+          <PastAds workspaceId={workspaceId} brandId={brandId} ads={pastAds} />
+        </>
+      )}
     </div>
   )
 }

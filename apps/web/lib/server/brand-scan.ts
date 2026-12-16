@@ -1,16 +1,27 @@
-// The API's brand scan calls, from the web app's server only: what a brand's scans learned, the person's edits of its
-// brand profile, its website, and its scan, read and started.
+// The API's brand scan calls, from the web app's server only: what a brand's scans learned, its looks, the person's
+// edits of its brand profile, its website, and its scan, read and started.
 import 'server-only'
 
 import { z } from 'zod'
 
-import { AccountCorrected, BrandProfile, BrandProfileView, BrandScanStatus, BrandWebsite } from '@dazbee/schema'
+import {
+  AccountCorrected,
+  BrandProfile,
+  BrandProfileView,
+  BrandScanStatus,
+  BrandWebsite,
+  KitLooksView,
+} from '@dazbee/schema'
 
 import { brandRoot, call, type CallOptions } from './api.ts'
 
 /** What the brand's scans learned: its website, its brand profile and the site's fonts Dazbee doesn't have. */
 export const getBrandProfile = (workspaceId: string, brandId: string, options?: CallOptions) =>
   call(BrandProfileView, `${brandRoot(workspaceId, brandId)}/kit/profile`, undefined, options)
+
+/** The brand's looks and brand core, and every design its scans kept, the removed ones too. */
+export const getKitLooks = (workspaceId: string, brandId: string, options?: CallOptions) =>
+  call(KitLooksView, `${brandRoot(workspaceId, brandId)}/kit/looks`, undefined, options)
 
 /** Stores the person's edit of a profile field, or with `value` undefined drops it; the profile as it then is. */
 export const editBrandProfile = (workspaceId: string, brandId: string, field: string, value: unknown) =>
@@ -40,7 +51,7 @@ export const getBrandScan = (workspaceId: string, brandId: string, options?: Cal
 export const startBrandScan = (workspaceId: string, brandId: string) =>
   call(BrandScanStatus, `${brandRoot(workspaceId, brandId)}/scan`, { method: 'POST' }, { signIn: false })
 
-/** Starts a kit rebuild: the brand style read again from the past ads left in; its AI job. */
+/** Starts a kit rebuild: the brand's looks worked out again from the past ads left in; its AI job. */
 export const startKitRebuild = (workspaceId: string, brandId: string) =>
   call(
     z.object({ job: z.string() }),
@@ -55,6 +66,15 @@ export const setPastAdRemoved = (workspaceId: string, brandId: string, pastAdId:
     z.null(),
     `${brandRoot(workspaceId, brandId)}/kit/past-ads/${encodeURIComponent(pastAdId)}`,
     { method: 'PATCH', body: { removed } },
+    { signIn: false },
+  )
+
+/** Switches one of the brand's looks off, so new drafts don't use it, or back on. */
+export const setLookOff = (workspaceId: string, brandId: string, lookId: string, off: boolean) =>
+  call(
+    z.null(),
+    `${brandRoot(workspaceId, brandId)}/kit/looks/${encodeURIComponent(lookId)}`,
+    { method: 'PUT', body: { off } },
     { signIn: false },
   )
 

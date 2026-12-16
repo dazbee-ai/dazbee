@@ -249,6 +249,18 @@ const PRESETS: Record<
     ceiling: 8000,
     prompt: '4fc1a6ae3c5ee67ad5c0b18f26c813ab54bee98f3f7c70d3f1a4a58c8f3dd7b7',
   },
+  'round-strict-idea/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'medium', tier: 'standard' },
+    ceiling: 12000,
+    prompt: '3b094eb206239297fc9e044047ed220bc813c0b48a1dd7904225a61becac639e',
+  },
+  'round-strict-picture/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 6000,
+    prompt: 'ac3f3c41b0d9182d67ae0a20c343c72bd32679704006fb419ff0cf400074742b',
+  },
 }
 
 /** Every preset of every AI function, by `function/preset`. */

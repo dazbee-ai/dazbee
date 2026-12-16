@@ -2965,6 +2965,8 @@ export const en = {
       'looks-assign': 'Looks sorting',
       'look-card': 'Look rules',
       'brand-core': 'Brand core',
+      'round-strict-idea': 'Round idea from the brand’s designs',
+      'round-strict-picture': 'Ad paragraph from a blueprint',
       'brand-style': 'Brand style',
     },
     units: {

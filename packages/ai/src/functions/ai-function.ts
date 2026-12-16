@@ -27,6 +27,7 @@ import { refineEdit } from './refine-edit.ts'
 import { refinePlan } from './refine-plan.ts'
 import { resize } from './resize.ts'
 import { roundPlan } from './round-plan.ts'
+import { roundStrictIdea, roundStrictPicture } from './round-strict.ts'
 import { screen } from './screen.ts'
 import { shop } from './shop.ts'
 import { siteScrape } from './site-scrape.ts'
@@ -58,6 +59,8 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'looks-assign': looksAssign,
   'look-card': lookCard,
   'brand-core': brandCore,
+  'round-strict-idea': roundStrictIdea,
+  'round-strict-picture': roundStrictPicture,
   'brand-style': brandStyle,
   'chat-router': chatRouter,
   ideas,

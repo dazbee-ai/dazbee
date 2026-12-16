@@ -2865,6 +2865,8 @@ export const ar: Messages = {
       'looks-assign': 'فرز المظاهر',
       'look-card': 'قواعد المظهر',
       'brand-core': 'جوهر العلامة',
+      'round-strict-idea': 'فكرة الجولة من تصاميم العلامة',
+      'round-strict-picture': 'وصف الإعلان من تصميم أساسي',
       'brand-style': 'أسلوب العلامة',
     },
     units: {

@@ -1,10 +1,11 @@
 // The looks a planner plans from, read from the brand's kit as they stand now: the looks the person switched off left
 // out, and every past ad they removed since the looks were built left out of its look's layouts at once, without a
-// rebuild; a look whose layouts lost a design is given a sheet drawn again without it, labelled as the kit's sheets are.
+// rebuild; a look whose layouts lost a design is given a sheet drawn again without it, labelled as the kit's sheets are;
+// and each design the looks place, as a planner reads it.
 import { and, eq, inArray, isNotNull, or } from 'drizzle-orm'
 
 import { assets, brandKits, pastAds } from '@dazbee/db'
-import type { BrandCore, Look } from '@dazbee/schema'
+import type { BrandCore, FullRead, Look, PastAdSource } from '@dazbee/schema'
 
 import { designLabels, drawSheet } from './design-sheets.ts'
 import { storedPictures } from './past-ads.ts'
@@ -13,10 +14,26 @@ import type { FeatureRun } from './types.ts'
 /** A look as a planner is given it: its removed past ads left out, and the key of the design sheet it is shown. */
 export type PlannerLook = Omit<Look, 'sheetKey'> & { sheet: string | null }
 
-/** The brand core and the looks a planner plans from. */
+/**
+ * A design a look places, by its lead's past ad, as a planner reads it: where it ran, how many days a paid ad had run,
+ * its stored picture and its full read.
+ */
+export interface PlannerDesign {
+  source: PastAdSource
+  daysRunning: number | null
+  pictureKey: string
+  fullRead: FullRead
+}
+
+/**
+ * The brand core and the looks a planner plans from, each design they place by its lead's past ad id with its label
+ * on the sheets (D1, D2, …). A design with no stored picture or full read is left out of its layout.
+ */
 export interface PlannerLooks {
   core: BrandCore
   looks: PlannerLook[]
+  designs: ReadonlyMap<string, PlannerDesign>
+  labels: ReadonlyMap<string, string>
 }
 
 /**
@@ -49,25 +66,50 @@ export async function plannerLooks(on: FeatureRun, brand: string): Promise<Plann
             )
         ).map((row) => row.id),
   )
+  const designs = await designsOf(
+    on,
+    shown.filter((id) => !removed.has(id)),
+  )
   // The labels stay those of the kit's own sheets, whatever is left out.
   const labels = designLabels(looks)
   const planned: PlannerLook[] = []
   for (const { sheetKey, ...look } of looks) {
     if (off.includes(look.id)) continue
     const layouts = look.layouts
-      .map((layout) => ({ ...layout, pastAds: layout.pastAds.filter((id) => !removed.has(id)) }))
+      .map((layout) => ({ ...layout, pastAds: layout.pastAds.filter((id) => designs.has(id)) }))
       .filter((layout) => layout.pastAds.length > 0)
     if (layouts.length === 0) continue
     const lost = look.layouts.some((layout) => layout.pastAds.some((id) => removed.has(id)))
     const leads = look.leads.filter((id) => !removed.has(id))
-    const sheet = lost ? await drawAgain(on, look.name, layouts, labels) : sheetKey
+    const sheet = lost ? await drawAgain(on, look.name, layouts, labels, designs) : sheetKey
     planned.push({ ...look, layouts, leads, sheet })
   }
-  return { core, looks: planned }
+  return { core, looks: planned, designs, labels }
+}
+
+/** The designs `ids` of the workspace's past ads that have a stored picture and a full read, as a planner reads them. */
+async function designsOf(on: FeatureRun, ids: readonly string[]): Promise<Map<string, PlannerDesign>> {
+  if (ids.length === 0) return new Map()
+  const rows = await on.db
+    .select({
+      id: pastAds.id,
+      source: pastAds.source,
+      daysRunning: pastAds.daysRunning,
+      pictureKey: pastAds.pictureKey,
+      fullRead: pastAds.fullRead,
+    })
+    .from(pastAds)
+    .where(and(eq(pastAds.workspaceId, on.workspace), inArray(pastAds.id, [...new Set(ids)])))
+  return new Map(
+    rows.flatMap(({ id, source, daysRunning, pictureKey, fullRead }) =>
+      pictureKey && fullRead ? [[id, { source, daysRunning, pictureKey, fullRead }] as const] : [],
+    ),
+  )
 }
 
 /**
- * The sheet of the look `name` with `layouts` drawn again, each design labelled as `labels` gives, and stored as the
+ * The sheet of the look `name` with `layouts` drawn again, each design labelled as `labels` gives, from its picture in
+ * `designs`, and stored as the
  * job's temporary file; null when it can't be drawn.
  */
 async function drawAgain(
@@ -75,16 +117,12 @@ async function drawAgain(
   name: string,
   layouts: Look['layouts'],
   labels: ReadonlyMap<string, string>,
+  designs: ReadonlyMap<string, PlannerDesign>,
 ): Promise<string | null> {
   const ids = [...new Set(layouts.flatMap((layout) => layout.pastAds))]
-  const rows = await on.db
-    .select({ id: pastAds.id, pictureKey: pastAds.pictureKey })
-    .from(pastAds)
-    .where(and(eq(pastAds.workspaceId, on.workspace), inArray(pastAds.id, ids)))
-  const keys = new Map(rows.map((row) => [row.id, row.pictureKey ?? '']))
   const bytes = await storedPictures(
     on,
-    ids.map((id) => keys.get(id) ?? ''),
+    ids.map((id) => designs.get(id)?.pictureKey ?? ''),
   )
   const pictures = new Map(ids.map((id, i) => [id, bytes[i] ?? new Uint8Array()]))
   try {

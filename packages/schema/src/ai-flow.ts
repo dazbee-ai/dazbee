@@ -243,6 +243,35 @@ const PlannedAd = z.object({
 export const RoundPlanAnswer = z.object({ brand: z.string(), ads: z.array(PlannedAd).length(4) })
 export type RoundPlanAnswer = z.infer<typeof RoundPlanAnswer>
 
+/** A text an ad prints: its role (a headline, a note, a benefit line) and its exact words. */
+export const AdText = z.object({ role: z.string(), words: z.string() })
+export type AdText = z.infer<typeof AdText>
+
+/**
+ * The strict idea call's answer: the round's idea, and two ads, each with the look and the layout it is in by name,
+ * its blueprint (the brand's own design it is built on) by its past ad's id, why and how it carries the idea, whether
+ * it shows the product, and every text it prints. The call's words name a look a style and a layout a kind.
+ */
+export const StrictIdeaAnswer = z.object({
+  idea: z.string(),
+  ads: z.array(
+    z.object({
+      style: z.string(),
+      kind: z.string(),
+      blueprint: z.string(),
+      why: z.string(),
+      angle: z.string(),
+      shows_product: z.boolean(),
+      texts: z.array(AdText),
+    }),
+  ),
+})
+export type StrictIdeaAnswer = z.infer<typeof StrictIdeaAnswer>
+
+/** A planner's picture call's answer: the paragraph an image model draws one ad from. */
+export const AdParagraphAnswer = z.object({ prompt: z.string() })
+export type AdParagraphAnswer = z.infer<typeof AdParagraphAnswer>
+
 /**
  * Parses a stored round plan (e.g. from `ai_briefs.plan`), filling in `shows_product: true` on
  * legacy rows saved before Spec B so `try-again` keeps working on older briefs.

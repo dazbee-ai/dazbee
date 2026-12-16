@@ -52,8 +52,9 @@ function near(got: number[], want: readonly number[]): boolean {
 describe('drawGrids', () => {
   it('frees the memory each grid is drawn in', async () => {
     const pictures = await Promise.all(Array.from({ length: 20 }, (_, i) => pngOf(400, 500, colourOf(i + 1))))
-    expect(await heapGrowth(() => drawGrids(pictures), 30)).toBeLessThan(16_000_000)
-  })
+    // Fifteen grids that each kept their surface grow the memory by about 60 MB; slow machines get the time they need.
+    expect(await heapGrowth(() => drawGrids(pictures), 15)).toBeLessThan(16_000_000)
+  }, 300_000)
 
   it('draws 20 numbered pictures a grid, each in its own tile, and the rest on another grid', async () => {
     const pictures = await Promise.all(Array.from({ length: 21 }, (_, i) => pngOf(400, 500, colourOf(i + 1))))

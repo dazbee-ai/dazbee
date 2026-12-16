@@ -36,6 +36,8 @@ export const AI_FUNCTIONS = [
   'looks-assign',
   'look-card',
   'brand-core',
+  'round-strict-idea',
+  'round-strict-picture',
 ] as const
 
 export const AiFunction = z.enum(AI_FUNCTIONS)

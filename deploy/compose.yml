@@ -163,7 +163,8 @@ services:
     image: ghcr.io/dazbee-ai/dazbee-worker:${WORKER_TAG:-latest}
     restart: unless-stopped
     logging: *logging
-    mem_limit: 256m
+    # A brand scan's look cards draw many pictures with CanvasKit, whose memory sits outside the V8 heap.
+    mem_limit: 1024m
     # A stop waits up to 110 s for running AI jobs, then sends the rest again for the next worker.
     stop_grace_period: 120s
     environment:

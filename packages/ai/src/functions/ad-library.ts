@@ -1,7 +1,7 @@
 // The ad library: a brand's Facebook page found by ScrapeCreators' search of Meta's ad library, then the page's
 // active image and carousel ads, up to 10 pages of them. For the looks, a scan collects every one of those: each ad
 // once (by the library's collation id), no video and no dynamic product ad, which Meta builds from a product feed,
-// longest-running first, each with its first slides, its days running and its format. The brand profile keeps the 10
+// longest-running first, each with its first slides, its days running and its format. `keptMetaAds` gives the 10
 // longest-running. It is free to the workspace: the call log keeps what it really cost.
 import { z } from 'zod'
 

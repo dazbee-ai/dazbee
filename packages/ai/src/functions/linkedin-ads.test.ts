@@ -1,4 +1,4 @@
-// Reading LinkedIn's ad library answer into the ads a brand scan keeps for its profile and collects for its looks.
+// Reading LinkedIn's ad library answer into the ads a brand scan collects for its looks, and the ten it keeps.
 import { describe, expect, it } from 'vitest'
 
 import { collectedLinkedinAds, keptLinkedinAds, MAX_COLLECTED_LINKEDIN_ADS, MAX_LINKEDIN_ADS } from './linkedin-ads.ts'
@@ -37,7 +37,7 @@ describe('collectedLinkedinAds', () => {
     })
   })
 
-  it('keeps ten for the profile, and leaves out another advertiser’s ads, videos and ads with no picture', () => {
+  it('keeps ten, and leaves out another advertiser’s ads, videos and ads with no picture', () => {
     expect(keptLinkedinAds(answerOf(40), isBrand, none)).toHaveLength(MAX_LINKEDIN_ADS)
     expect(collectedLinkedinAds(answerOf(2), isBrand, (ad) => ad.sourceId === 'ad1').map((ad) => ad.sourceId)).toEqual([
       'ad0',

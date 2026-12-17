@@ -1,6 +1,6 @@
 // The LinkedIn ads: a brand's ads in LinkedIn's ad library, read by ScrapeCreators by its company's id or name. Of
-// those, the image ads its own company runs, each once: at most 10 for the brand profile, and up to 30 that a scan
-// collects for its looks. It is free to the workspace: the call log keeps what it really cost.
+// those, the image ads its own company runs, each once: at most 10 as `keptLinkedinAds` gives them, and up to 30
+// that a scan collects for its looks. It is free to the workspace: the call log keeps what it really cost.
 import { z } from 'zod'
 
 import type { CallInput, CallOutput } from '@dazbee/schema'

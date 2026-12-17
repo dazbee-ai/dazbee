@@ -1,5 +1,5 @@
 // Choosing which of a page's ads a brand scan keeps: no video, each ad once, none whose copy was removed, the
-// longest-running first, at most ten for the profile and every one, no dynamic product ad, for the looks; and reading
+// longest-running first, at most ten kept and every one, no dynamic product ad, for the looks; and reading
 // the ad library's answer into ads.
 import { describe, expect, it } from 'vitest'
 

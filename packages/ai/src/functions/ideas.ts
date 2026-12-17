@@ -3,10 +3,10 @@
 import {
   answerSchema,
   type BrandFacts,
-  type BrandProfile,
   type CallInput,
   type IdeaAngle,
   IdeasAnswer,
+  type KitSummary,
   type RoundProduct,
 } from '@dazbee/schema'
 
@@ -18,7 +18,7 @@ import type { AiFunctionDef } from './types.ts'
 export interface IdeasInput {
   request?: string | undefined
   brand: BrandFacts
-  profile?: BrandProfile | null | undefined
+  kit?: KitSummary | null | undefined
   projectBrief?: string | null | undefined
   product?: RoundProduct | undefined
 }
@@ -40,12 +40,12 @@ export const ideas: AiFunctionDef = {
 /** Builds the metered text call for `ideas`. Never attaches project brief files. */
 export function ideasCall(input: IdeasInput, instructions: string = IDEAS_PROMPT): CallInput {
   const parts = [
-    brandText(input.brand, input.profile ?? null),
+    brandText(input.brand, input.kit ?? null),
     input.product ? formatProduct(input.product) : '',
     input.projectBrief?.trim() ? `Project brief:\n${input.projectBrief.trim()}` : '',
     input.request?.trim()
       ? `What the advertiser asks for:\n${input.request.trim()}`
-      : 'Write 6 ad angles directly from the brand profile and project brief above.',
+      : 'Write 6 ad angles directly from the brand and project brief above.',
   ]
   return {
     kind: 'text',

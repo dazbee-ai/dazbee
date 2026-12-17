@@ -93,7 +93,7 @@ describe('a board round for a brand whose kit has looks', () => {
     const board = OpenedBoard.parse((await askBrand(app, team, 'POST', '/boards', { name: 'Chat' })).json)
     const chat = BoardChatSummary.parse((await askBrand(app, team, 'POST', `/boards/${board.id}/chats`, {})).json)
     const sent = await askBrand(app, team, 'POST', `/boards/${board.id}/chats/${chat.id}/messages`, {
-      text: 'Make 4 ads for the school tiffin',
+      text: 'Make 4 ads for the whole brand, for the school tiffin',
     })
     expect(sent.status).toBe(201)
     const job = SendBoardChatMessageResponse.parse(sent.json).assistantMessage.payload.job

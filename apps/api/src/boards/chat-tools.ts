@@ -10,15 +10,17 @@ import {
   type BoardChatMessagePayload,
   type BoardContent,
   type BrandFacts,
-  type BrandProfile,
   briefTitle,
   type ChatContextItem,
   type ChatRouterAnswer,
+  CLARIFICATION_OPTION_MAX,
+  clipText,
   IdeasAnswer,
   isAiSize,
+  type KitSummary,
+  MAX_CLARIFICATION_OPTIONS,
   MAX_REFERENCES,
   type PickedFeedProduct,
-  profileValue,
   type SendBoardChatMessage,
 } from '@dazbee/schema'
 import type { Storage } from '@dazbee/storage'
@@ -114,7 +116,7 @@ export async function executeChatTool(
     takes: ReadyTake[]
     readSources: string[]
     facts: BrandFacts
-    profile: BrandProfile | null
+    kit: KitSummary | null
     projectBrief: string | null
     hasProductsFeed?: boolean
     history?: readonly { role: string; text: string }[]
@@ -127,21 +129,27 @@ export async function executeChatTool(
     takes,
     readSources,
     facts,
-    profile,
+    kit,
     projectBrief,
     hasProductsFeed = false,
     history = [],
   } = ctx
 
   // Guard multi-line brands against ambiguous briefs/ideas when no line, product, or take is named.
-  const ambiguousLines = findAmbiguousProductLines(profile, input, answer, history)
+  const ambiguousLines = findAmbiguousProductLines(kit, input, answer, history)
   if (ambiguousLines) {
     return {
       reply: 'Which product line is this for? Pick one below or attach a product from your feed.',
       payload: {
         tool: 'ask_clarification',
         ...(readSources.length > 0 ? { readSources } : {}),
-        clarificationOptions: [...ambiguousLines, 'Whole brand'],
+        // The brand's first lines as many as fit beside "Whole brand".
+        clarificationOptions: [
+          ...ambiguousLines
+            .slice(0, MAX_CLARIFICATION_OPTIONS - 1)
+            .map((line) => clipText(line, CLARIFICATION_OPTION_MAX)),
+          'Whole brand',
+        ],
         ...(hasProductsFeed ? { suggestPickProduct: true } : {}),
       },
     }
@@ -174,7 +182,7 @@ export async function executeChatTool(
       const callInput = ideasCall({
         request: requestText || undefined,
         brand: facts,
-        profile,
+        kit,
         projectBrief,
         product,
       })
@@ -459,18 +467,16 @@ function wantsProductVisualWithoutPhoto(text: string, input: SendBoardChatMessag
  * request naming neither a product line nor a picked product nor a selected take.
  */
 function findAmbiguousProductLines(
-  profile: BrandProfile | null,
+  kit: KitSummary | null,
   input: SendBoardChatMessage,
   answer: ChatRouterAnswer,
   history: readonly { role: string; text: string }[],
 ): string[] | null {
-  if (!profile || input.directAction) return null
+  if (!kit || input.directAction) return null
   if (answer.tool !== 'make_takes' && answer.tool !== 'write_ideas') return null
   if (resolveProduct(input)) return null
   if (input.context?.some((c) => c.kind === 'take' || c.kind === 'marks')) return null
-  const lines = profileValue(profile, 'productLines')
-    .map((line) => line.name.trim())
-    .filter(Boolean)
+  const lines = kit.core.product_lines.map((line) => line.name.trim()).filter(Boolean)
   if (lines.length < 2) return null
   const combined = `${input.text} ${answer.brief} ${history
     .slice(-4)

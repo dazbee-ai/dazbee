@@ -24,6 +24,7 @@ import {
   type BrandFacts,
   briefTitle,
   hasLooksOn,
+  kitSummary,
   type Member,
   parseFeatureJob,
   pictureLayerOf,
@@ -380,10 +381,10 @@ async function boardRoundInput(
   // A logo that can't be read or is missing from storage is left out, so it never fails a whole round.
   const logoKey = logo ? await logoPictureKey(db, storage, workspace, brand.id, logo) : undefined
   const [kitRow] = await db
-    .select({ profile: brandKits.profile, looks: brandKits.looks })
+    .select({ looks: brandKits.looks })
     .from(brandKits)
     .where(and(eq(brandKits.brandId, brand.id), eq(brandKits.workspaceId, workspace)))
-  const profile = kitRow?.profile ?? undefined
+  const kit = kitSummary(kitRow?.looks)
   // Read project brief text automatically on a project's board; never auto-attach project files.
   const [projectRow] = projectId
     ? await db
@@ -411,7 +412,7 @@ async function boardRoundInput(
     pictures,
     size: request.size,
     brand: facts,
-    ...(profile ? { profile } : {}),
+    ...(kit ? { kit } : {}),
     // A brief with its kit off plans with no looks either.
     ...(request.kit !== null && hasLooksOn(kitRow?.looks) ? { looks: true } : {}),
     ...(logoKey ? { logoKey } : {}),

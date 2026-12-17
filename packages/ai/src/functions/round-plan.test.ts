@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { RoundInput } from '@dazbee/schema'
 
 import { LIKED_DRAFT, ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
+import { testKit } from '../test-kit.ts'
 import { planCall } from './round-plan.ts'
 
 /** A round's input with `changes` over a plain brief. */
@@ -18,29 +19,13 @@ function roundOf(changes: Partial<RoundInput>): RoundInput {
 }
 
 describe('planCall', () => {
-  it('gives the planner the brand profile after its facts, and none for a brand never scanned', () => {
-    const text = (scanned: string) => ({ scanned })
-    const profile = {
-      oneLine: text('Coffee roasted by the harbour'),
-      audience: text('Commuters'),
-      pains: { scanned: [] },
-      positioning: text(''),
-      productLines: { scanned: [{ name: 'Beans', kind: 'physical' as const }] },
-      offersSeen: { scanned: [] },
-      voice: text(''),
-      look: text('Ink drawings on kraft paper'),
-      adKinds: { scanned: [] },
-      dos: { scanned: [] },
-      donts: { scanned: [] },
-      loudness: text('Quiet'),
-      devices: { scanned: [] },
-      finishWords: { scanned: [] },
-      scannedAt: '2026-12-15T00:00:00.000Z',
-    }
-    const scanned = planCall(roundOf({ profile }), null, ROUND_DIRECTOR)
+  it("gives the planner the brand kit's core and looks after its facts, and none for a brand never scanned", () => {
+    const scanned = planCall(roundOf({ kit: testKit() }), null, ROUND_DIRECTOR)
     const never = planCall(roundOf({}), null, ROUND_DIRECTOR)
     if (scanned.kind !== 'text' || never.kind !== 'text') throw new Error('the round plan is a text call')
-    expect(scanned.prompt).toContain('- Look: Ink drawings on kraft paper')
+    expect(scanned.prompt).toContain(
+      '- Pack studio (mostly ads, 80% of its paid ads): Pack studio: one pack on a flat colour.',
+    )
     expect(scanned.prompt.indexOf("The brand's facts:")).toBeLessThan(scanned.prompt.indexOf('What the brand is like:'))
     expect(never.prompt).not.toContain('What the brand is like:')
   })

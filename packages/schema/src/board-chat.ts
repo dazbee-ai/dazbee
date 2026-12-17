@@ -159,6 +159,10 @@ export const BoardChatMessageMeta = z.object({
 })
 export type BoardChatMessageMeta = z.infer<typeof BoardChatMessageMeta>
 
+/** The most choices a chat message offers to answer it with, and the most characters of each. */
+export const MAX_CLARIFICATION_OPTIONS = 12
+export const CLARIFICATION_OPTION_MAX = 200
+
 /** Structured payload stored on a `board_chat_messages` row. */
 export const BoardChatMessagePayload = z.object({
   context: z.array(ChatContextItem).max(20).optional(),
@@ -168,7 +172,7 @@ export const BoardChatMessagePayload = z.object({
   ideas: z.array(IdeaAngle).max(12).optional(),
   /** The feed product a message's ideas were written for; takes made from one of those ideas use it too. */
   product: PickedFeedProduct.optional(),
-  clarificationOptions: z.array(z.string().max(200)).max(12).optional(),
+  clarificationOptions: z.array(z.string().max(CLARIFICATION_OPTION_MAX)).max(MAX_CLARIFICATION_OPTIONS).optional(),
   /** Non-blocking F7 hint suggesting the user pick a real photo from the brand's Products feed. */
   suggestPickProduct: z.boolean().optional(),
   nextSteps: z.array(ChatNextStep).max(6).optional(),

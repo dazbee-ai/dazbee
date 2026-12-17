@@ -331,3 +331,49 @@ export function hasLooksOn(stored: unknown): boolean {
     )
   )
 }
+
+/**
+ * A brand kit's looks as the AI functions other than the two planners read them: the brand core, and each look switched
+ * on with its name, where the brand uses it, its share of paid ads, its rules a writer or director needs (how it looks,
+ * its colours, lettering, devices, imagery, copy, logo, what it keeps and avoids) and its layouts by name, purpose and
+ * arrangement.
+ */
+export const KitSummary = z.object({
+  core: BrandCore,
+  looks: z
+    .array(
+      z.object({
+        name: z.string(),
+        whereUsed: z.enum(LOOK_WHERE_USED),
+        adShare: z.number().min(0).max(1),
+        card: LookCardAnswer.pick({
+          look: true,
+          used_for: true,
+          colour_sets: true,
+          lettering: true,
+          imagery: true,
+          logo: true,
+          keep: true,
+          avoid: true,
+        }).extend({
+          colour_recipe: LookCardAnswer.shape.colour_recipe.pick({ most_common: true }),
+          devices: z.array(LookCardAnswer.shape.devices.element.pick({ name: true, looks: true })),
+          copy: LookCardAnswer.shape.copy.pick({ headline: true, other_texts: true, call_to_action: true }),
+        }),
+        layouts: z.array(CardLayout.pick({ name: true, for_what: true, layout: true })),
+      }),
+    )
+    .max(MAX_LOOKS),
+})
+export type KitSummary = z.infer<typeof KitSummary>
+
+/** The summary of a stored kit's looks, its switched-off looks left out; null for a kit with no looks built. */
+export function kitSummary(stored: unknown): KitSummary | null {
+  const kit = BrandLooks.safeParse(stored)
+  if (!kit.success) return null
+  return KitSummary.parse({
+    core: kit.data.core,
+    // Parsing keeps only the parts the summary holds.
+    looks: kit.data.looks.filter((look) => !kit.data.off.includes(look.id)),
+  })
+}

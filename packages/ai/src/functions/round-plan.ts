@@ -39,7 +39,7 @@ export function planCall(input: RoundInput, lead: Lead | null, director: string)
   const pictures = [...(lead ? [lead.key] : []), ...own].slice(0, MAX_REFERENCES)
   const parts = [
     `The canvas: ${shapeOf(input.size)}, ${input.size.width} × ${input.size.height} px.`,
-    brandText(input.brand, input.profile ?? null),
+    brandText(input.brand, input.kit ?? null),
     input.product ? productNote(input.product) : '',
     input.projectBrief ? `Project brief:\n${input.projectBrief}` : '',
     input.idea ? `Creative angle for all four ads:\n${input.idea}` : '',

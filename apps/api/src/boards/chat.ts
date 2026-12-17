@@ -16,6 +16,7 @@ import {
   type ChatContextItem,
   ChatRouterAnswer,
   type CreateBoardChat,
+  kitSummary,
   type LogBoardChatAction,
   type SeedBoardChatFromHome,
   type SendBoardChatMessage,
@@ -120,7 +121,7 @@ export async function sendBoardChatMessage(
     ...(isDirectPick ? { logAction: 'picked_idea' as const } : {}),
   }
 
-  const { profile, facts, projectBrief, projectName, hasProductsFeed } = await loadBrandContext(
+  const { kit, facts, projectBrief, projectName, hasProductsFeed } = await loadBrandContext(
     db,
     scope.workspaceId,
     scope.brandId,
@@ -129,7 +130,7 @@ export async function sendBoardChatMessage(
   )
   const readSources = isDirectPick
     ? []
-    : [...(profile ? ['brand profile'] : []), ...(projectBrief ? [`project brief "${projectName ?? 'Project'}"`] : [])]
+    : [...(kit ? ['brand kit'] : []), ...(projectBrief ? [`project brief "${projectName ?? 'Project'}"`] : [])]
   const takes = readyTakesOnBoard(board.content)
 
   const answer = input.directAction
@@ -137,7 +138,7 @@ export async function sendBoardChatMessage(
     : await runRouter(deps, starter, {
         message: input.text,
         brand: facts,
-        profile,
+        kit,
         projectBrief,
         context: input.context,
         takes,
@@ -151,7 +152,7 @@ export async function sendBoardChatMessage(
     takes,
     readSources,
     facts,
-    profile,
+    kit,
     projectBrief,
     hasProductsFeed,
     history: historyRows.map((m) => ({ role: m.role, text: m.text })),
@@ -353,7 +354,7 @@ async function loadBrandContext(
 ) {
   const kit = await getBrandKit(db, workspaceId, brandId)
   const [kitRow] = await db
-    .select({ profile: brandKits.profile })
+    .select({ looks: brandKits.looks })
     .from(brandKits)
     .where(and(eq(brandKits.brandId, brandId), eq(brandKits.workspaceId, workspaceId)))
   const [project] = projectId
@@ -374,7 +375,7 @@ async function loadBrandContext(
     voice: kit?.voice ?? '',
   }
   return {
-    profile: kitRow?.profile ?? null,
+    kit: kitSummary(kitRow?.looks),
     facts,
     projectBrief: project?.brief.trim() || null,
     projectName: project?.name ?? null,

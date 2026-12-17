@@ -116,8 +116,8 @@ export function tail(brief: PlannerBrief): string[] {
     `The canvas: ${shapeOf(brief.size)}, ${brief.size.width} × ${brief.size.height} px. Lay every ad out for it.`,
     ...(brief.projectBrief
       ? [
-          'The project brief, as background (who it is for, the campaign, the facts); where it differs from the brief ' +
-            `below, the brief wins:\n${brief.projectBrief}`,
+          'The project brief, as background (who it is for, the campaign, the facts); where it differs from the ' +
+            `person's brief below, the person's brief wins:\n${brief.projectBrief}`,
         ]
       : []),
     ...(brief.idea ? [`The idea for every ad of the round:\n${brief.idea}`] : []),

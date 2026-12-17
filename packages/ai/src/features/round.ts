@@ -86,7 +86,8 @@ export const round: AiFeatureDef<RoundInput | MoreLikeThisInput, RoundLooks> = {
   },
   async staged(on, input, calls, { loaded, answers }) {
     if (!loaded || !calls.some((call) => PLAN_CALLS.has(call))) return
-    await keepPlan(on, input.briefId, plannersPlan(answers, loaded, briefOf(input, answers)))
+    const brief = briefOf(input, answers)
+    await keepPlan(on, input.briefId, plannersPlan(answers, loaded, brief), brief.photo)
   },
 }
 
@@ -157,11 +158,19 @@ function leadOf(input: RoundInput | MoreLikeThisInput, answers: ReadonlyMap<numb
   }
 }
 
-/** Keeps `plan` on the workspace's brief `brief`, for Try again. */
-async function keepPlan(on: FeatureRun, brief: string, plan: StoredRoundPlan | null): Promise<void> {
+/**
+ * Keeps `plan` on the workspace's brief `brief`, for Try again, with the product photo `photo` its drafts are drawn
+ * with when the plan was made for one, which may be a reference that isn't an ad.
+ */
+async function keepPlan(
+  on: FeatureRun,
+  brief: string,
+  plan: StoredRoundPlan | null,
+  photo?: string | null,
+): Promise<void> {
   await on.db
     .update(aiBriefs)
-    .set({ plan })
+    .set({ plan, ...(photo === undefined ? {} : { productPhotoKey: photo }) })
     .where(and(eq(aiBriefs.id, brief), eq(aiBriefs.workspaceId, on.workspace)))
 }
 

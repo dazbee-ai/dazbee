@@ -247,7 +247,8 @@ export type RoundPlanAnswer = z.infer<typeof RoundPlanAnswer>
 
 /**
  * A round plan as a brief keeps it: the round planner's answer, or for a round of the two planners the round's idea
- * and its four ads, each also with the planner that planned it, its look and its blueprint's past ad id.
+ * and its four ads, each also with the planner that planned it, its look and its blueprint: its past ad's id, or
+ * "reference" for a strict ad built on the reference ad the advertiser attached.
  */
 export const StoredRoundPlan = z.object({
   brand: z.string(),

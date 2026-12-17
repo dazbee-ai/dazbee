@@ -26,10 +26,14 @@ export type RoundLooks = PlannerLooks | null
 
 type PlannerCall = FeatureCall<RoundInput, RoundLooks>
 
-/** The full read of the reference ad the advertiser attached, beside the reference read, when the kit has looks. */
+/**
+ * The full read of the reference ad the advertiser attached, beside the reference read, when the kit has looks. It is
+ * free to the workspace, as every full read is, so it is held at nothing.
+ */
 export const REFERENCE_FULL_READ: PlannerCall = {
   index: PLANNER_CALL.referenceFullRead,
   fn: 'full-read',
+  held: () => ({ kind: 'text', instructions: '', prompt: '', pictures: [] }),
   build: ({ input, loaded, prompt }) =>
     loaded && input.referenceKey ? referenceFullReadCall(input.brand.name, input.referenceKey, prompt) : null,
 }
@@ -100,7 +104,8 @@ export const PLAN_CALLS: ReadonlySet<number> = new Set([
  * brief, the project brief and the idea picked from Ideas beside them, the picked product, the advertiser's own
  * pictures, the voice they wrote in their kit, and their reference ad with its full read. A reference the reference
  * read finds isn't an ad is the product photo when no picked product has one, and one of their own pictures when one
- * does; a reference whose full read failed is left out.
+ * does; one whose reference read failed is taken as the ad the person attached it as, and one whose full read failed
+ * is left out.
  */
 export function briefOf(input: RoundInput, answers: ReadonlyMap<number, CallOutput>): PlannerBrief {
   const key = input.referenceKey ?? null

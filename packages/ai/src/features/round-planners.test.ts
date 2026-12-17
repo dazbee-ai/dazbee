@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { aiBriefs, brandKits } from '@dazbee/db'
 import { AiEstimateQuery, type FullRead } from '@dazbee/schema'
 
+import { aiFunctionDef } from '../functions/ai-function.ts'
 import { PICTURES_SENTENCE } from '../prompts/ads/draft.ts'
 import { REFERENCE_READER } from '../prompts/ads/reference.ts'
 import { ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
@@ -18,8 +19,10 @@ import {
 } from '../prompts/ads/round-strict.ts'
 import { FULL_READ_PROMPT } from '../prompts/brand/full-read.ts'
 import type { SellerRequest } from '../sellers/seller.ts'
+import { aiSettingsOf } from '../settings.ts'
 import { db, memoryFiles, newSeller } from '../test-ai.ts'
 import { actionHold } from './estimate.ts'
+import { featureCalls } from './holds.ts'
 import { plannerLooks } from './planner-looks.ts'
 import { PLANNER_CALL, ROUND_CALL } from './round-calls.ts'
 import { runOf, scan } from './test-brand-scan.ts'
@@ -290,7 +293,7 @@ describe('what a round of the two planners is planned from', () => {
     for (const idea of ideas) {
       const prompt = promptOf(idea)
       expect(prompt).toMatch(
-        /\n\nThe canvas: portrait 4:5, 1080 × 1350 px\. Lay every ad out for it\.\n\nThe project brief, as background \(who it is for, the campaign, the facts\); where it differs from the brief below, the brief wins:\nFor first-time agency owners\. Launch month\.\n\nThe idea for every ad of the round:\nYour week, already planned\n\nThe brief:\nHarbour Coffee, fresh every morning\nShow the cup\.$/,
+        /\n\nThe canvas: portrait 4:5, 1080 × 1350 px\. Lay every ad out for it\.\n\nThe project brief, as background \(who it is for, the campaign, the facts\); where it differs from the person's brief below, the person's brief wins:\nFor first-time agency owners\. Launch month\.\n\nThe idea for every ad of the round:\nYour week, already planned\n\nThe brief:\nHarbour Coffee, fresh every morning\nShow the cup\.$/,
       )
       expect(prompt).toContain('\n "voice": "Calm and dry."')
       expect(prompt).not.toContain('"ad_voice"')
@@ -364,6 +367,15 @@ describe('a round of the two planners with a reference ad', () => {
     ])
   })
 
+  it('holds the reference ad’s full read at what it charges, nothing, as every full read', async () => {
+    const reads = featureCalls('round', { count: 4, reference: true, looks: true }, {}).filter(
+      (call) => call.fn === 'full-read',
+    )
+    expect(reads).toHaveLength(1)
+    const settings = await aiSettingsOf(db)
+    expect(reads[0]?.input && aiFunctionDef('full-read').fixedCharge?.(settings, reads[0].input)).toBe(0n)
+  })
+
   it('takes a reference that the reference read finds isn’t an ad as the product photo when no product is picked', async () => {
     const { who, files, looks, blueprints, read } = await brandWithLooks()
     const reference = `workspaces/${who.workspace}/originals/reference`
@@ -395,6 +407,17 @@ describe('a round of the two planners with a reference ad', () => {
       [reference],
       [],
     ])
+
+    // Try again draws the first draft with the same photo.
+    const frame = round.frames[0]
+    if (!frame) throw new Error('no frame')
+    const again = await saveFlow(who, {
+      kind: 'try-again',
+      input: { brandId: who.brand, designId: round.designId, briefId: round.briefId, draft: 0, frame },
+    })
+    const before = seller.requests.length
+    expect((await runFlow(again, flowDeps(seller, files))).state).toBe('done')
+    expect(seller.requests.slice(before).map(picturesOf)).toEqual([[reference]])
   })
 })
 

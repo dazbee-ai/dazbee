@@ -61,7 +61,7 @@ async function looks() {
 describe('the free idea call', () => {
   it('reads the core, the looks with their shares and copy, and the brief, is told the strict two, and is sent the photo then every sheet', async () => {
     const kit = await looks()
-    const call = freeIdeaCall(kit, BRIEF, STRICT, 'the free prompt')
+    const call = freeIdeaCall(kit, BRIEF, STRICT, 'the free prompt', 2)
     if (call.kind !== 'text') throw new Error('a text call')
 
     expect(call.instructions).toMatch(/^the free prompt\n\nThis round already has two ads, /)
@@ -87,8 +87,18 @@ describe('the free idea call', () => {
 
   it('is told no strict ads when the strict planner gave none', async () => {
     const kit = await looks()
-    const call = freeIdeaCall(kit, BRIEF, null, 'the free prompt')
+    const call = freeIdeaCall(kit, BRIEF, null, 'the free prompt', 2)
     expect(call.kind === 'text' && call.instructions).toBe('the free prompt')
+  })
+
+  it('is worded for the four ads of a round with no strict ad, and told of one strict ad as one', async () => {
+    const kit = await looks()
+    const four = freeIdeaCall(kit, BRIEF, null, 'Make {n} ad{s}. {N} in all.', 4)
+    expect(four.kind === 'text' && four.instructions).toBe('Make four ads. Four in all.')
+    const first = STRICT.ads[0]
+    if (!first) throw new Error('no strict ad')
+    const three = freeIdeaCall(kit, BRIEF, { ...STRICT, ads: [first] }, 'Make {n} ad{s}.', 3)
+    expect(three.kind === 'text' && three.instructions).toMatch(/^Make three ads\.\n\nThis round already has one ad, /)
   })
 })
 

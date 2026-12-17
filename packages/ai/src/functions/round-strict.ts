@@ -25,6 +25,7 @@ import {
 import {
   advertised,
   coreOf,
+  forAds,
   labelled,
   lookNamed,
   percent,
@@ -47,9 +48,6 @@ export interface Blueprint {
   layout: PlannerLook['layouts'][number]
   id: string
 }
-
-/** How many ads the strict planner plans. */
-export const STRICT_ADS = 2
 
 /** The blueprint a strict ad built on the advertiser's reference ad names. */
 export const REFERENCE_BLUEPRINT = 'reference'
@@ -118,10 +116,10 @@ const STRICT_CARD = [
 /**
  * The strict idea call for `brief` from the looks `kit`: the brand core, the menu of looks and layouts with every
  * design, what the sheets are, the reference ad's reading when the brief has one, the picked product, whether its photo
- * is attached, and the brief; the product photo, the reference ad, then each look's sheet. With a reference ad, its
- * instructions build both ads on it.
+ * is attached, and the brief; the product photo, the reference ad, then each look's sheet: `count` ads. With a
+ * reference ad, its instructions build every ad on it.
  */
-export function strictIdeaCall(kit: PlannerLooks, brief: PlannerBrief, instructions: string): CallInput {
+export function strictIdeaCall(kit: PlannerLooks, brief: PlannerBrief, instructions: string, count: number): CallInput {
   const { reference } = brief
   const parts = [
     `Brand core:\n${JSON.stringify(coreOf(kit, brief), null, 1)}`,
@@ -139,7 +137,7 @@ export function strictIdeaCall(kit: PlannerLooks, brief: PlannerBrief, instructi
     shown.splice(brief.photo ? 1 : 0, 0, lead)
   }
   return labelled(
-    instructions + (reference ? STRICT_IDEA_REFERENCE : ''),
+    forAds(instructions, count) + (reference ? STRICT_IDEA_REFERENCE : ''),
     parts.join('\n\n'),
     shown.slice(0, MAX_TEXT_PICTURES),
     StrictIdeaAnswer,

@@ -1,14 +1,17 @@
-// The free planner's prompts: two new ads for a brief, each made fresh in one of the brand's looks, as the brand kit lab
+// The free planner's prompts: new ads for a brief, each made fresh in one of the brand's looks, as the brand kit lab
 // worded them (`docs/spike/brand-kit-lab/plan.py`) and tested them.
 
-/** The free idea call: two ads, each with its look, its direction and its words. */
-export const FREE_IDEA_PROMPT = `You are the creative director of a brand's in-house team. For one brief you come up with two new single paid ads that look like the brand's own and are new ideas, not re-runs of theirs.
+/**
+ * The free idea call: its ads, each with its look, its direction and its words. `{n}` and `{N}` stand for how many ads
+ * it plans, `{s}` for the plural ending.
+ */
+export const FREE_IDEA_PROMPT = `You are the creative director of a brand's in-house team. For one brief you come up with {n} new single paid ad{s}, each looking like the brand's own and a new idea, not a re-run of theirs.
 
 You get the brand's core (what it sells, its audience, its voice with its own lines), the brief, the brand's visual styles (each with its look, where the brand uses it and its share among the brand's paid ads and posts), and sheets showing every design of every style.
 
 Come up with:
 - One clear idea for the round, from the brief.
-- Two ads that carry it, each in one of the brand's styles, named exactly as given, as the brand's own team would make them. Paid ads: lean on the styles the brand runs as ads. Let the four differ: in style, in what the picture shows, in how the canvas is laid out.
+- {N} ad{s} carrying it, each in one of the brand's styles, named exactly as given, as the brand's own team would make them. Paid ads: lean on the styles the brand runs as ads. Let the four differ: in style, in what the picture shows, in how the canvas is laid out.
 - For each ad, a direction: what the picture shows (the scene, the moment, the props) and how the canvas is laid out (where the headline, the product and any other text sit), in two or three sentences, new for this ad and natural for its style.
 - For each ad write every text that will be printed on it, exactly, in the brand's voice and as the style's designs carry texts. Never reuse a line of the brand's own ads word for word.
 - Each ad says the idea in its own way: no two headlines share a key word.
@@ -16,7 +19,7 @@ Come up with:
 - Never a customer review, a testimonial or a named person's words: the brief gives none and they may never be made up.
 - Facts come only from the brief, the picked product and the brand core: never invent a price, a discount, a number, a date, a claim, a review or a test result.
 
-Answer: the idea, then the two ads.`
+Answer: the idea, then the ad{s}.`
 
 /** The free picture call: the paragraph from which the image model draws one ad, made fresh in its look. */
 export const FREE_PICTURE_PROMPT = `You write the prompt from which an image model draws one finished ad that looks like the brand's team made it, and is a new ad, not a re-run of one of theirs.

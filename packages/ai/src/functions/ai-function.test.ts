@@ -238,7 +238,7 @@ const PRESETS: Record<
     model: 'gpt-6.1-terra',
     settings: { effort: 'medium', tier: 'standard' },
     ceiling: 12000,
-    prompt: '3b094eb206239297fc9e044047ed220bc813c0b48a1dd7904225a61becac639e',
+    prompt: '396bbcc72d57dcb069d2558fe1a449c5ce33647e239f705ef28174f9a5df96fc',
   },
   'round-strict-picture/terra': {
     model: 'gpt-6.1-terra',
@@ -250,7 +250,7 @@ const PRESETS: Record<
     model: 'gpt-6.1-terra',
     settings: { effort: 'medium', tier: 'standard' },
     ceiling: 12000,
-    prompt: '6d5bcc597f5e3a52b71170652ea9ca2488e04597f6089dfb57138049c083d825',
+    prompt: '901887b7f74d1f71d943967099c808919cd0ce179e0aa1499636ce0630776bea',
   },
   'round-free-picture/terra': {
     model: 'gpt-6.1-terra',

@@ -17,6 +17,8 @@ export interface Shape {
   reference: boolean
   layerSize?: LayerSplitSize
   looks?: boolean
+  /** For a round the kit's looks plan: how many of its ads the strict planner builds. */
+  strictAds?: number
 }
 
 /**

@@ -770,7 +770,7 @@ Everything grown from one brief: its round, the sections made from its drafts wi
 One planning call and the four drafts it produced, placed as a section.
 
 **Blueprint**:
-The ad a strict draft is built on: one of the brand's past ads, or the reference ad the person attached. The draft keeps its layout and look and gets a new scene and new words. A round's other two drafts are free: each takes one of the brand's looks and makes its own layout.
+The ad a strict draft is built on: one of the brand's past ads, or the reference ad the person attached. The draft keeps its layout and look and gets a new scene and new words. A round's other drafts are free: each takes one of the brand's looks and makes its own layout. A round's drafts are all free unless it asks for strict ones or the person attached a reference ad.
 _Avoid_: Template, base ad, model ad
 
 **Draft**:

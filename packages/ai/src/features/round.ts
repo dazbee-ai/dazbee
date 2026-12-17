@@ -25,10 +25,11 @@ import { ROUND_CALL } from './round-calls.ts'
 import {
   briefOf,
   PLAN_CALLS,
-  PLANNER_STAGES,
   plannersPlan,
+  plannerStages,
   REFERENCE_FULL_READ,
   type RoundLooks,
+  strictAdsOf,
 } from './round-planners.ts'
 import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
 
@@ -56,23 +57,26 @@ const PLAN: RoundCall = {
 /**
  * A round: a reference read when the brief has a reference ad, the plan, which the job stands on and which is kept
  * on the brief, then four drafts. For a brand whose kit has looks: the reference ad's reads, when the brief has one,
- * then the strict idea call, which the job stands on, the strict pictures beside the free idea, the free pictures
- * beside the first two drafts, then the last two drafts, the plan kept on the brief as each stage's paragraphs come.
- * When the kit gives no look to plan from by the time the round runs, the round plan is made in the strict idea call's
- * place, and the drafts are drawn from it.
+ * then the two planners' calls, the strict drafts drawn beside the free pictures, then the free drafts, the plan kept
+ * on the brief as each stage's paragraphs come. When the kit gives no look to plan from by the time the round runs,
+ * the round plan is made in the planners' place, and the drafts are drawn from it.
  */
 export const round: AiFeatureDef<RoundInput | MoreLikeThisInput, RoundLooks> = {
-  shape: (input) => ({ count: ROUND_DRAFTS, reference: Boolean(input.referenceKey), looks: Boolean(input.looks) }),
+  shape: (input) => ({
+    count: ROUND_DRAFTS,
+    reference: Boolean(input.referenceKey),
+    looks: Boolean(input.looks),
+    strictAds: strictAdsOf(input.strictAds, Boolean(input.referenceKey)),
+  }),
   stages: (shape) => {
     const drafts = Array.from({ length: ROUND_DRAFTS }, (_, n) => roundDraft(n))
     if (!shape.looks) return [shape.reference ? [REFERENCE_READ] : [], [PLAN], drafts]
-    const [strictIdea = [], strictPictures = [], freePictures = []] = PLANNER_STAGES
-    const planned = [
-      [PLAN, ...strictIdea],
-      [...strictPictures],
-      [...freePictures, ...drafts.slice(0, 2)],
-      drafts.slice(2),
-    ]
+    const strict = shape.strictAds ?? strictAdsOf(undefined, shape.reference)
+    const [idea = [], ...pictures] = plannerStages(strict)
+    const last = pictures.pop() ?? []
+    const planned = [[PLAN, ...idea], ...pictures, [...last, ...drafts.slice(0, strict)], drafts.slice(strict)].filter(
+      (stage) => stage.length > 0,
+    )
     return shape.reference ? [[REFERENCE_READ, REFERENCE_FULL_READ], ...planned] : planned
   },
   async load(on, input) {
@@ -87,7 +91,8 @@ export const round: AiFeatureDef<RoundInput | MoreLikeThisInput, RoundLooks> = {
   async staged(on, input, calls, { loaded, answers }) {
     if (!loaded || !calls.some((call) => PLAN_CALLS.has(call))) return
     const brief = briefOf(input, answers)
-    await keepPlan(on, input.briefId, plannersPlan(answers, loaded, brief), brief.photo)
+    const strict = strictAdsOf(input.strictAds, Boolean(input.referenceKey))
+    await keepPlan(on, input.briefId, plannersPlan(answers, loaded, brief, strict), brief.photo)
   },
 }
 
@@ -138,7 +143,7 @@ function roundDraft(n: number): RoundCall {
       const brief = briefOf(input, answers)
       return draftCall(
         { ...input, productPhotoKey: brief.photo ?? undefined },
-        plannersPlan(answers, loaded, brief),
+        plannersPlan(answers, loaded, brief, strictAdsOf(input.strictAds, Boolean(input.referenceKey))),
         n,
         model,
         prompt,

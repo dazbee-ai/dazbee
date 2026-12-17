@@ -58,6 +58,20 @@ export function paragraphOf(output: CallOutput | undefined): string | null {
   return answer.success && answer.data.prompt.trim() ? answer.data.prompt.trim() : null
 }
 
+/** How many ads, in words, as an idea call is told: "one" to "four". */
+export function countWord(count: number): string {
+  return ['no', 'one', 'two', 'three', 'four'][count] ?? String(count)
+}
+
+/** An idea call's prompt for `count` ads: `{n}` and `{N}` become the count in words, `{s}` the plural ending. */
+export function forAds(prompt: string, count: number): string {
+  const word = countWord(count)
+  return prompt
+    .replaceAll('{n}', word)
+    .replaceAll('{N}', word.charAt(0).toUpperCase() + word.slice(1))
+    .replaceAll('{s}', count === 1 ? '' : 's')
+}
+
 /** The look named `name`, its case ignored, or the first look for a name the looks don't have; null for no looks. */
 export function lookNamed(kit: PlannerLooks, name: string): PlannerLook | null {
   return kit.looks.find((look) => look.name.toLowerCase() === name.toLowerCase()) ?? kit.looks[0] ?? null

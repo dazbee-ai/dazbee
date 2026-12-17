@@ -121,6 +121,11 @@ export const RoundInput = FlowJob.extend({
   kit: KitSummary.optional(),
   /** Whether the brand's kit had looks when the round started: then the strict and the free planner plan it. */
   looks: z.boolean().optional(),
+  /**
+   * How many of the round's four ads the strict planner builds on the brand's own designs when its kit has looks; the
+   * free planner makes the rest fresh. Left out: none, or two with a reference ad, which the strict ads are built on.
+   */
+  strictAds: z.number().int().min(0).max(3).optional(),
   logoKey: PictureKey.optional(),
 })
 export type RoundInput = z.infer<typeof RoundInput>

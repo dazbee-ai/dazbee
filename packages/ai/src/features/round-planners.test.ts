@@ -7,6 +7,7 @@ import { aiBriefs, brandKits } from '@dazbee/db'
 import { AiEstimateQuery, type FullRead } from '@dazbee/schema'
 
 import { aiFunctionDef } from '../functions/ai-function.ts'
+import { forAds } from '../functions/planner-calls.ts'
 import { PICTURES_SENTENCE } from '../prompts/ads/draft.ts'
 import { REFERENCE_READER } from '../prompts/ads/reference.ts'
 import { ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
@@ -54,6 +55,17 @@ const REFERENCE = 'reference'
 /** The headline of each planned ad: strict one and two, then free one and two. */
 const HEADLINES = ['Strict one', 'Strict two', 'Free one', 'Free two'] as const
 
+/** The headline of each ad of a round of four free ads. */
+const FREE_HEADLINES = ['Free one', 'Free two', 'Free three', 'Free four'] as const
+
+/** The idea calls' instructions for a round of two strict and two free ads. */
+const STRICT_TWO = forAds(STRICT_IDEA_PROMPT, 2)
+const FREE_TWO = forAds(FREE_IDEA_PROMPT, 2)
+
+/** How many ads an idea call with `instructions` was asked for by `prompt`, or 0 for another call. */
+const askedFor = (instructions: string, prompt: string) =>
+  [1, 2, 3, 4].find((count) => instructions.startsWith(forAds(prompt, count))) ?? 0
+
 /** A brand of a fresh workspace whose kit has the looks a recorded scan of Rocketlane wrote, and the scan's pictures. */
 async function brandWithLooks() {
   const who = await flowWorkspace()
@@ -84,11 +96,11 @@ async function plannersSeller(
   blueprints: readonly [string, string],
   { freeFails = false, reference }: { freeFails?: boolean; reference?: { isAd: boolean; read: FullRead } } = {},
 ) {
-  const ad = (n: number) => ({
+  const ad = (n: number, words: string = HEADLINES[n] ?? '') => ({
     why: '',
     angle: `angle ${n}`,
     shows_product: n % 2 === 0,
-    texts: [{ role: 'headline', words: HEADLINES[n] ?? '' }],
+    texts: [{ role: 'headline', words }],
   })
   const json = (value: unknown) => ({ kind: 'text' as const, text: JSON.stringify(value), json: value })
   return flowSeller(newSeller(name), (request) => {
@@ -96,21 +108,24 @@ async function plannersSeller(
     if (reference && instructions === REFERENCE_READER)
       return json({ why: '', is_ad: reference.isAd, kind: 'photographic' })
     if (reference && instructions === FULL_READ_PROMPT) return json({ items: [{ n: 1, ...reference.read }] })
-    if (instructions.startsWith(STRICT_IDEA_PROMPT)) {
+    if (askedFor(instructions, STRICT_IDEA_PROMPT)) {
       return json({
         idea: 'One view of every week',
         ads: [0, 1].map((n) => ({ ...ad(n), style: looks[n], kind: 'a kind', blueprint: blueprints[n] })),
       })
     }
-    if (instructions.startsWith(FREE_IDEA_PROMPT)) {
+    const free = askedFor(instructions, FREE_IDEA_PROMPT)
+    if (free) {
       if (freeFails) return 'fail'
-      return json({
-        idea: 'One view of every week',
-        ads: [2, 3].map((n) => ({ ...ad(n), style: looks[n - 2], direction: `direction ${n}` })),
-      })
+      const ads = Array.from({ length: free }, (_, k) => ({
+        ...ad(k, (free === 4 ? FREE_HEADLINES : HEADLINES.slice(2))[k]),
+        style: looks[k % looks.length],
+        direction: `direction ${k}`,
+      }))
+      return json({ idea: 'One view of every week', ads })
     }
     if (instructions === STRICT_PICTURE_PROMPT || instructions === FREE_PICTURE_PROMPT) {
-      const headline = HEADLINES.find((words) => promptOf(request).includes(`"${words}"`))
+      const headline = [...HEADLINES, ...FREE_HEADLINES].find((words) => promptOf(request).includes(`"${words}"`))
       return json({ prompt: `The paragraph of ${headline}.` })
     }
     return undefined
@@ -125,6 +140,7 @@ describe('a round of the two planners', () => {
     const logo = `workspaces/${who.workspace}/originals/logo`
     const round = await roundOf(who, {
       looks: true,
+      strictAds: 2,
       logoKey: logo,
       product: { name: 'Resource planner', facts: ['Plans every week'], photoKey: photo },
     })
@@ -132,8 +148,8 @@ describe('a round of the two planners', () => {
     expect((await runFlow(job, flowDeps(seller, files))).state).toBe('done')
 
     const requests = seller.requests
-    const strictIdea = requests.filter((request) => instructionsOf(request) === STRICT_IDEA_PROMPT)
-    const freeIdea = requests.filter((request) => instructionsOf(request).startsWith(FREE_IDEA_PROMPT))
+    const strictIdea = requests.filter((request) => instructionsOf(request) === STRICT_TWO)
+    const freeIdea = requests.filter((request) => instructionsOf(request).startsWith(FREE_TWO))
     expect(strictIdea).toHaveLength(1)
     expect(freeIdea).toHaveLength(1)
     expect(requests.indexOf(strictIdea[0] as SellerRequest)).toBe(0)
@@ -177,10 +193,62 @@ describe('a round of the two planners', () => {
       ['free', looks[0], null, true, 'The paragraph of Free one.'],
       ['free', looks[1], null, false, 'The paragraph of Free two.'],
     ])
+  })
+
+  it('plans four free drafts by default, standing on the free idea, with no strict call, at the hold the estimate gives', async () => {
+    const { who, files, looks, blueprints } = await brandWithLooks()
+    const seller = await plannersSeller('four-free', looks, blueprints)
+    const photo = `workspaces/${who.workspace}/originals/picked-product`
+    const round = await roundOf(who, {
+      looks: true,
+      product: { name: 'Resource planner', facts: ['Plans every week'], photoKey: photo },
+    })
+    const job = await saveFlow(who, { kind: 'round', input: round })
+    expect((await runFlow(job, flowDeps(seller, files))).state).toBe('done')
+
+    const requests = seller.requests
+    expect(requests.filter((request) => askedFor(instructionsOf(request), STRICT_IDEA_PROMPT))).toEqual([])
+    const freeIdea = requests.filter((request) => askedFor(instructionsOf(request), FREE_IDEA_PROMPT))
+    expect(freeIdea.map(instructionsOf)).toEqual([forAds(FREE_IDEA_PROMPT, 4)])
+    expect(instructionsOf(freeIdea[0] as SellerRequest)).toContain('you come up with four new single paid ads, each')
+
+    const drafts = requests.filter((request) => request.input.kind === 'picture')
+    const byHeadline = new Map(
+      drafts.map((request) => [FREE_HEADLINES.find((words) => promptOf(request).includes(words)), request]),
+    )
+    expect(FREE_HEADLINES.map((words) => promptOf(byHeadline.get(words) as SellerRequest).split('\n')[0])).toEqual(
+      FREE_HEADLINES.map((words) => `The paragraph of ${words}.`),
+    )
+    expect(FREE_HEADLINES.map((words) => picturesOf(byHeadline.get(words) as SellerRequest))).toEqual([
+      [photo],
+      [],
+      [photo],
+      [],
+    ])
+
+    expect(await chargedCalls(job)).toEqual([
+      ...[0, 1, 2, 3].map(ROUND_CALL.draft),
+      PLANNER_CALL.freeIdea,
+      ...[0, 1, 2, 3].map(PLANNER_CALL.freePicture).sort((a, b) => a - b),
+    ])
+    const plan = (await planOf(round.briefId)) as { brand: string; ads: Record<string, unknown>[] }
+    expect(plan.brand).toBe('One view of every week')
+    expect(plan.ads.map((ad) => [ad.planner, ad.prompt])).toEqual(
+      FREE_HEADLINES.map((words) => ['free', `The paragraph of ${words}.`]),
+    )
 
     // The estimate for the brand is the hold of the round it starts.
     const hold = -((await ledgerOf(job))[0]?.amount ?? 0n)
     expect(await actionHold(db, who.workspace, AiEstimateQuery.parse({ action: 'round' }), who.brand)).toBe(hold)
+  })
+
+  it('fails with no draft made when the free idea call a round of four free ads stands on fails', async () => {
+    const { who, files, looks, blueprints } = await brandWithLooks()
+    const seller = await plannersSeller('four-free-fails', looks, blueprints, { freeFails: true })
+    const round = await roundOf(who, { looks: true })
+    const job = await saveFlow(who, { kind: 'round', input: round })
+    expect((await runFlow(job, flowDeps(seller, files))).state).toBe('failed')
+    expect(seller.requests.filter((request) => request.input.kind === 'picture')).toEqual([])
   })
 
   it('draws a draft again on Try again from the same paragraph with the same pictures', async () => {
@@ -189,6 +257,7 @@ describe('a round of the two planners', () => {
     const photo = `workspaces/${who.workspace}/originals/picked-product`
     const round = await roundOf(who, {
       looks: true,
+      strictAds: 2,
       product: { name: 'Resource planner', facts: [], photoKey: photo },
     })
     await db.update(aiBriefs).set({ productPhotoKey: photo }).where(eq(aiBriefs.id, round.briefId))
@@ -215,7 +284,11 @@ describe('a round of the two planners', () => {
     const { who, files, looks, blueprints } = await brandWithLooks()
     const seller = await plannersSeller('free-fails', looks, blueprints, { freeFails: true })
     const photo = `workspaces/${who.workspace}/originals/picked-product`
-    const round = await roundOf(who, { looks: true, product: { name: 'Resource planner', facts: [], photoKey: photo } })
+    const round = await roundOf(who, {
+      looks: true,
+      strictAds: 2,
+      product: { name: 'Resource planner', facts: [], photoKey: photo },
+    })
     await db.update(aiBriefs).set({ productPhotoKey: photo }).where(eq(aiBriefs.id, round.briefId))
     expect((await runFlow(await saveFlow(who, { kind: 'round', input: round }), flowDeps(seller, files))).state).toBe(
       'done',
@@ -275,6 +348,7 @@ describe('what a round of the two planners is planned from', () => {
     const own = `workspaces/${who.workspace}/originals/own`
     const round = await roundOf(who, {
       looks: true,
+      strictAds: 2,
       size: { width: 1080, height: 1350 },
       projectBrief: 'For first-time agency owners. Launch month.',
       idea: 'Your week, already planned',
@@ -286,8 +360,7 @@ describe('what a round of the two planners is planned from', () => {
     )
 
     const ideas = seller.requests.filter(
-      (request) =>
-        instructionsOf(request) === STRICT_IDEA_PROMPT || instructionsOf(request).startsWith(FREE_IDEA_PROMPT),
+      (request) => instructionsOf(request) === STRICT_TWO || instructionsOf(request).startsWith(FREE_TWO),
     )
     expect(ideas).toHaveLength(2)
     for (const idea of ideas) {
@@ -334,8 +407,8 @@ describe('a round of the two planners with a reference ad', () => {
     const fullRead = requests.filter((request) => instructionsOf(request) === FULL_READ_PROMPT)
     expect(fullRead.map(picturesOf)).toEqual([[reference]])
     expect(fullRead[0]?.call.index).toBe(PLANNER_CALL.referenceFullRead)
-    const strictIdea = requests.filter((request) => instructionsOf(request).startsWith(STRICT_IDEA_PROMPT))
-    expect(strictIdea.map(instructionsOf)).toEqual([STRICT_IDEA_PROMPT + STRICT_IDEA_REFERENCE])
+    const strictIdea = requests.filter((request) => instructionsOf(request).startsWith(STRICT_TWO))
+    expect(strictIdea.map(instructionsOf)).toEqual([STRICT_TWO + STRICT_IDEA_REFERENCE])
     expect(promptOf(strictIdea[0] as SellerRequest)).toContain(`The reference ad's reading:\n{\n "picture_kind": `)
     expect(picturesOf(strictIdea[0] as SellerRequest).slice(0, 2)).toEqual([photo, reference])
     // The reads come before the strict idea call, which waits for them.
@@ -351,7 +424,7 @@ describe('a round of the two planners with a reference ad', () => {
       looks.find((look) => promptOf(request).includes(`"name": "${look}"`)),
     )
     expect(byLook.sort()).toEqual([...looks].sort())
-    const freeIdea = requests.find((request) => instructionsOf(request).startsWith(FREE_IDEA_PROMPT))
+    const freeIdea = requests.find((request) => instructionsOf(request).startsWith(FREE_TWO))
     expect(instructionsOf(freeIdea as SellerRequest)).toContain("two ads, built on the advertiser's reference ad")
     expect(instructionsOf(freeIdea as SellerRequest)).toContain(`- ${looks[0]} / a kind: "Strict one", angle 0\n`)
 
@@ -386,8 +459,8 @@ describe('a round of the two planners with a reference ad', () => {
     )
 
     const requests = seller.requests
-    const strictIdea = requests.find((request) => instructionsOf(request).startsWith(STRICT_IDEA_PROMPT))
-    expect(instructionsOf(strictIdea as SellerRequest)).toBe(STRICT_IDEA_PROMPT)
+    const strictIdea = requests.find((request) => instructionsOf(request).startsWith(STRICT_TWO))
+    expect(instructionsOf(strictIdea as SellerRequest)).toBe(STRICT_TWO)
     expect(promptOf(strictIdea as SellerRequest)).toContain('\n\nA product photo is attached.\n\n')
     expect(promptOf(strictIdea as SellerRequest)).not.toContain("The reference ad's reading")
     expect(picturesOf(strictIdea as SellerRequest)[0]).toBe(reference)

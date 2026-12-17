@@ -1,18 +1,21 @@
-// The strict planner's prompts: two new ads for a brief, each built on one real design of the brand, its blueprint,
+// The strict planner's prompts: new ads for a brief, each built on one real design of the brand, its blueprint,
 // as the brand kit lab worded them (`docs/spike/brand-kit-lab/plan.py`) and tested them.
 
-/** The strict idea call: the round's idea, and two ads, each with its look, layout, blueprint and words. */
-export const STRICT_IDEA_PROMPT = `You are the creative director of a brand's in-house team. For one brief you plan two new single paid ads that look like the brand's own.
+/**
+ * The strict idea call: the round's idea, and its ads, each with its look, layout, blueprint and words. `{n}` and `{N}`
+ * stand for how many ads it plans, `{s}` for the plural ending.
+ */
+export const STRICT_IDEA_PROMPT = `You are the creative director of a brand's in-house team. For one brief you plan {n} new single paid ad{s}, each looking like the brand's own.
 
 You get the brand's core (what it sells, its audience, its voice with its own lines), the brief, and a menu of the brand's visual styles. Each style says where the brand uses it and its share among the brand's paid ads and posts, and lists its kinds. A kind is one way the brand builds a creative inside that style, with what it is for, and every real design of that kind: its id, whether it was a paid ad (and how many days it ran) or a post, its purpose and its words.
 
 Plan:
 - One clear idea for the round, from the brief: who it is for, what it promises, the hook.
-- Two ads that carry that idea. For each ad pick a style, a kind in that style, and one design of that kind as its blueprint, by its id exactly as listed. The new ad will be built exactly like its blueprint, with new words and the product of the brief.
+- {N} ad{s} carrying that idea. For each ad pick a style, a kind in that style, and one design of that kind as its blueprint, by its id exactly as listed. The new ad will be built exactly like its blueprint, with new words and the product of the brief.
   - These are paid ads: take styles in about their share among the brand's paid ads. A style the brand uses only in posts takes one ad at most, and only when it suits the brief well.
   - Pick the kind whose purpose fits what the ad says (a comparison kind for a comparison, a launch kind for a launch).
   - Prefer blueprints the brand ran as ads, and among them the ones that ran longest.
-  - Two different blueprints. Make the two ads look different from each other: different kinds, or different styles, as far as each still fits the brief.
+  - A different blueprint for each ad, and ads that look different from each other: different kinds, or different styles, as far as each still fits the brief.
   - Never a kind built on a customer review, a testimonial or a named person's words: the brief gives none and they may never be made up.
   - Never a blueprint whose picture depends on something the brief does not have (people, a second product, a sale) unless the ad can drop it and still stand.
 - For each ad write every text that will be printed on it, exactly, in the brand's voice: the same text roles as its blueprint (a headline, a note, a benefit line), each about as long as the blueprint's, none it does not have.
@@ -20,7 +23,7 @@ Plan:
 - shows_product: true when the ad shows the product (a product photo is attached).
 - Facts come only from the brief, the picked product and the brand core: never invent a price, a discount, a number, a date, a claim, a review or a test result.
 
-Answer: the idea, then the two ads.`
+Answer: the idea, then the ad{s}.`
 
 /** The strict picture call: the paragraph from which the image model draws one ad, rebuilt on its blueprint. */
 export const STRICT_PICTURE_PROMPT = `You write the prompt from which an image model draws one finished ad that looks like the brand's team made it, and is a new ad, not a re-run of one of theirs.
@@ -55,16 +58,16 @@ Rules of a prompt:
 - Start: "A finished, professional <the canvas's shape> ad for <what is advertised>.".`
 
 /**
- * Added to the strict idea call's instructions when the advertiser attached a reference ad: both ads are built on it,
+ * Added to the strict idea call's instructions when the advertiser attached a reference ad: its ads are built on it,
  * each in the brand look whose rules it follows.
  */
 export const STRICT_IDEA_REFERENCE = `
 
-The advertiser attached a reference ad, shown with its reading. Build both ads on it, in place of the brand's own designs:
+The advertiser attached a reference ad, shown with its reading. Build every ad on it, in place of the brand's own designs:
 - Each ad's blueprint is "reference".
 - For each ad pick the brand's style whose rules it follows (its lettering, finish, colours and logo): the one that suits the reference's layout and the brief best. As its kind, name the reference's layout in a few words.
 - The reference may be another brand's ad: take its layout and its kind of design, never its brand, logo, words, claims or colours.
-- The two ads share the blueprint: make them differ in scene, angle and words.`
+- The ads share the blueprint: make them differ in scene, angle and words.`
 
 /** Added to a strict picture call's text when its blueprint is the reference ad the advertiser attached. */
 export const STRICT_PICTURE_REFERENCE =

@@ -35,7 +35,7 @@ async function looks() {
 describe('the strict idea call', () => {
   it('reads the core, a menu of every design by its label and id, and the brief, and is sent the photo then every sheet', async () => {
     const kit = await looks()
-    const call = strictIdeaCall(kit, BRIEF, 'the idea prompt')
+    const call = strictIdeaCall(kit, BRIEF, 'the idea prompt', 2)
     if (call.kind !== 'text') throw new Error('a text call')
 
     expect(call.instructions).toBe('the idea prompt')
@@ -60,9 +60,22 @@ describe('the strict idea call', () => {
     ])
   })
 
+  it('is worded for the ads it plans: the count in words and the plural ending', async () => {
+    const kit = await looks()
+    const worded = (count: number) => {
+      const call = strictIdeaCall(kit, BRIEF, 'Plan {n} ad{s}. {N} in all.', count)
+      return call.kind === 'text' ? call.instructions : ''
+    }
+    expect([1, 2, 3].map(worded)).toEqual([
+      'Plan one ad. One in all.',
+      'Plan two ads. Two in all.',
+      'Plan three ads. Three in all.',
+    ])
+  })
+
   it('says no photo is attached, and sends only the sheets, for a brief without one', async () => {
     const kit = await looks()
-    const call = strictIdeaCall(kit, { ...BRIEF, photo: null, facts: [] }, '')
+    const call = strictIdeaCall(kit, { ...BRIEF, photo: null, facts: [] }, '', 2)
     if (call.kind !== 'text') throw new Error('a text call')
     expect(call.prompt).toMatch(/\n\nNo product photo is attached\.\n\nThe canvas: /)
     expect(call.prompt).not.toContain('Picked product:')
@@ -73,7 +86,7 @@ describe('the strict idea call', () => {
 describe('what the planner reads from the stored kit', () => {
   it('shows the brand core, a blueprint’s read and a look’s card with their keys in the answer’s order, not the database’s', async () => {
     const kit = await looks()
-    const call = strictIdeaCall(kit, BRIEF, '')
+    const call = strictIdeaCall(kit, BRIEF, '', 2)
     expect(call.kind === 'text' && call.prompt).toContain('Brand core:\n{\n "one_line": ')
     const look = kit.looks[0]
     const id = look?.layouts[0]?.pastAds[0]

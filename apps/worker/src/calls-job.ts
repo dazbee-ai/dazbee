@@ -2,7 +2,7 @@
 // job and at most the worker-wide limit across jobs.
 import { createHash, randomUUID } from 'node:crypto'
 
-import { callAi, type JobEnd, type PictureFiles } from '@dazbee/ai'
+import { callAi, type JobEnd, type PictureFiles, type SweptJob } from '@dazbee/ai'
 import type { CallOutput, CallsInput } from '@dazbee/schema'
 import { originalKey, type Storage, temporaryFolder } from '@dazbee/storage'
 
@@ -76,6 +76,20 @@ export async function runAttempt(
   if (failure !== null) throw failure
   made.signal.throwIfAborted()
   return outputs
+}
+
+/**
+ * Deletes the temporary folder of a job the sweep ended, which its last attempt never reached the end of to delete
+ * itself; when it can't be deleted, that is logged and it is left.
+ */
+export function removeSweptTemporary(storage: Storage): (swept: SweptJob) => Promise<void> {
+  return async ({ job, workspace }) => {
+    try {
+      await storage.deleteFolder(temporaryFolder(workspace, job))
+    } catch (error) {
+      console.error(JSON.stringify({ msg: 'temporary files left', job, error: String(error) }))
+    }
+  }
 }
 
 /**

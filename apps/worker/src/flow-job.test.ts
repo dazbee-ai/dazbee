@@ -9,8 +9,9 @@ import { ensureQueue, readJob, saveJob, sweepJobs, useSeller } from '@dazbee/ai'
 import { testSeller } from '@dazbee/ai/test-sellers'
 import { aiJobs, aiPrices, assets, brands, newId } from '@dazbee/db'
 import type { RoundInput, RoundPlanAnswer } from '@dazbee/schema'
-import { originalKey } from '@dazbee/storage'
+import { originalKey, temporaryFolder } from '@dazbee/storage'
 
+import { removeSweptTemporary } from './calls-job.ts'
 import { startFlowWorker } from './flow-job.ts'
 import {
   callsOf,
@@ -176,6 +177,21 @@ describe('startFlowWorker', () => {
     expect(await sweepJobs(db, boss, queue)).toBe(1)
     expect((await waitForJob(job, 'failed')).error).toBe('its worker was lost')
     await expectSettled(job, who.workspace)
+    await boss.stop({ graceful: false })
+  })
+
+  it('deletes the temporary pictures of a job the sweep ends, which its last attempt left', async () => {
+    const queue = newQueue()
+    const who = await brandOf()
+    const boss = await newBoss()
+    await ensureQueue(boss, queue)
+    const job = await save(who, queue, roundOf(who))
+    const left = `${temporaryFolder(who.workspace, job)}${randomUUID()}`
+    await storage.put(left, PNG, 'image/png')
+    const [queued] = await boss.findJobs(queue, {})
+    await boss.deleteJob(queue, queued?.id ?? '')
+    expect(await sweepJobs(db, boss, queue, removeSweptTemporary(storage))).toBe(1)
+    expect(await storage.exists(left)).toBe(false)
     await boss.stop({ graceful: false })
   })
 

@@ -10,12 +10,13 @@ import {
   answerSchema,
   type CallInput,
   type CallOutput,
+  type FullRead,
   MAX_TEXT_PICTURES,
   type PictureView,
 } from '@dazbee/schema'
 
 import { shapeOf } from '../call-size.ts'
-import type { PlannerLooks } from '../features/planner-looks.ts'
+import type { PlannerLook, PlannerLooks } from '../features/planner-looks.ts'
 
 /** How the product photo is sent, and how a look's design sheet is. */
 export const PHOTO_VIEW = { side: 768, detail: 'high' } as const
@@ -27,7 +28,8 @@ const OWN_VIEW = { side: 768, detail: 'high' } as const
 /**
  * What a planner plans for: the brand's name, the person's words, the picked product's facts and its photo's stored
  * key, when it has one, the canvas, the project brief and the idea picked from Ideas when there are, the advertiser's
- * own pictures, and the voice the person wrote in their kit, or ''.
+ * own pictures, the voice the person wrote in their kit, or '', and the reference ad they attached, with its full
+ * read, when it is an ad and was read.
  */
 export interface PlannerBrief {
   brand: string
@@ -39,6 +41,7 @@ export interface PlannerBrief {
   idea: string | null
   pictures: readonly string[]
   voice: string
+  reference: { key: string; read: FullRead } | null
 }
 
 /** A picture a planner's call is sent, with what it is and how it is sent. */
@@ -53,6 +56,11 @@ export function paragraphOf(output: CallOutput | undefined): string | null {
   if (output?.kind !== 'text') return null
   const answer = AdParagraphAnswer.safeParse(output.json)
   return answer.success && answer.data.prompt.trim() ? answer.data.prompt.trim() : null
+}
+
+/** The look named `name`, its case ignored, or the first look for a name the looks don't have; null for no looks. */
+export function lookNamed(kit: PlannerLooks, name: string): PlannerLook | null {
+  return kit.looks.find((look) => look.name.toLowerCase() === name.toLowerCase()) ?? kit.looks[0] ?? null
 }
 
 /** A share as a whole percent, a half rounded to the even percent as the lab's Python rounds it: 1/8 is "12%". */

@@ -7,8 +7,8 @@ import { plannerLooks } from '../features/planner-looks.ts'
 import { runOf, scan } from '../features/test-brand-scan.ts'
 import { flowWorkspace } from '../features/test-features.ts'
 import { memoryFiles } from '../test-ai.ts'
-import { percent, type PlannerBrief } from './planner-calls.ts'
-import { freeIdeaCall, freePictureCall, lookNamed, shownDesigns } from './round-free.ts'
+import { lookNamed, percent, type PlannerBrief } from './planner-calls.ts'
+import { freeIdeaCall, freePictureCall, shownDesigns } from './round-free.ts'
 
 const PHOTO = 'workspaces/w/originals/product-photo'
 const BRIEF: PlannerBrief = {
@@ -21,6 +21,7 @@ const BRIEF: PlannerBrief = {
   idea: null,
   pictures: [],
   voice: '',
+  reference: null,
 }
 
 const STRICT: StrictIdeaAnswer = {

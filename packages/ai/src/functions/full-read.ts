@@ -2,7 +2,7 @@
 // (a carousel's slides or a dynamic ad's variants) at 1024 px in high detail, as the brand kit lab read them: its
 // texts, colours, layout, devices, product and imagery. It is free to the workspace: the call log keeps what it
 // really cost.
-import { answerSchema, type CallInput, type CallOutput, type FullRead, FullReadAnswer } from '@dazbee/schema'
+import { answerSchema, type CallInput, type CallOutput, FullRead, FullReadAnswer } from '@dazbee/schema'
 
 import { FULL_READ_PROMPT } from '../prompts/brand/full-read.ts'
 import { isCarousel, notesOf } from './screen.ts'
@@ -64,6 +64,31 @@ export function fullReadCall(
     views: sent.map(() => READ_VIEW),
     schema: answerSchema(FullReadAnswer),
   }
+}
+
+/**
+ * The full read of the reference ad the advertiser attached to a brief, stored at `key`, for the brand `brand`: one
+ * item, told it may be another brand's ad.
+ */
+export function referenceFullReadCall(brand: string, key: string, instructions: string): CallInput {
+  return {
+    kind: 'text',
+    instructions,
+    prompt: `Brand: ${brand}. 1 item.`,
+    pictures: [key],
+    labels: ['Item 1. Notes: a reference ad the advertiser attached, which may be another brand\'s. Caption: ""'],
+    views: [READ_VIEW],
+    schema: answerSchema(FullReadAnswer),
+  }
+}
+
+/** The full read of the reference ad, or null when the call gave none that can be read. */
+export function referenceFullReadOf(output: CallOutput | undefined): FullRead | null {
+  if (output?.kind !== 'text') return null
+  const answer = FullReadAnswer.safeParse(output.json)
+  const item = answer.success ? answer.data.items.find((each) => each.n === 1) : undefined
+  // The stored read's parts, without the item's number.
+  return item ? FullRead.parse(item) : null
 }
 
 /** What the full read's answer tells of each of `items`, by its place in them; none for an output that isn't such an answer. */

@@ -4,18 +4,24 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { aiBriefs, brandKits } from '@dazbee/db'
-import { AiEstimateQuery } from '@dazbee/schema'
+import { AiEstimateQuery, type FullRead } from '@dazbee/schema'
 
 import { PICTURES_SENTENCE } from '../prompts/ads/draft.ts'
+import { REFERENCE_READER } from '../prompts/ads/reference.ts'
 import { ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
 import { FREE_IDEA_PROMPT, FREE_PICTURE_PROMPT } from '../prompts/ads/round-free.ts'
-import { STRICT_IDEA_PROMPT, STRICT_PICTURE_PROMPT } from '../prompts/ads/round-strict.ts'
+import {
+  STRICT_IDEA_PROMPT,
+  STRICT_IDEA_REFERENCE,
+  STRICT_PICTURE_PROMPT,
+  STRICT_PICTURE_REFERENCE,
+} from '../prompts/ads/round-strict.ts'
+import { FULL_READ_PROMPT } from '../prompts/brand/full-read.ts'
 import type { SellerRequest } from '../sellers/seller.ts'
 import { db, memoryFiles, newSeller } from '../test-ai.ts'
 import { actionHold } from './estimate.ts'
 import { plannerLooks } from './planner-looks.ts'
-import { ROUND_CALL } from './round.ts'
-import { PLANNER_CALL } from './round-planners.ts'
+import { PLANNER_CALL, ROUND_CALL } from './round-calls.ts'
 import { runOf, scan } from './test-brand-scan.ts'
 import {
   chargedCalls,
@@ -39,6 +45,9 @@ const promptOf = (request: SellerRequest) => ('prompt' in request.input ? reques
 /** The pictures a request sends. */
 const picturesOf = (request: SellerRequest) => ('pictures' in request.input ? request.input.pictures : [])
 
+/** The blueprint a strict ad built on the reference ad names. */
+const REFERENCE = 'reference'
+
 /** The headline of each planned ad: strict one and two, then free one and two. */
 const HEADLINES = ['Strict one', 'Strict two', 'Free one', 'Free two'] as const
 
@@ -57,18 +66,20 @@ async function brandWithLooks() {
     looks: [first.name, second.name],
     layouts: [first.layouts[0]?.name, second.layouts[0]?.name],
     blueprints: blueprints as [string, string],
+    read: kit?.designs.get(blueprints[0])?.fullRead as FullRead,
   }
 }
 
 /**
  * A seller that answers the two planners' calls: the strict two on `blueprints`, the free two in `looks`, the first
- * of each two showing the product, and each picture call with a paragraph naming its ad's headline.
+ * of each two showing the product, and each picture call with a paragraph naming its ad's headline; with `reference`,
+ * the reference read finds the reference an ad or not, and the full read reads it as `reference.read`.
  */
 async function plannersSeller(
   name: string,
   looks: readonly string[],
   blueprints: readonly [string, string],
-  { freeFails = false } = {},
+  { freeFails = false, reference }: { freeFails?: boolean; reference?: { isAd: boolean; read: FullRead } } = {},
 ) {
   const ad = (n: number) => ({
     why: '',
@@ -79,7 +90,10 @@ async function plannersSeller(
   const json = (value: unknown) => ({ kind: 'text' as const, text: JSON.stringify(value), json: value })
   return flowSeller(newSeller(name), (request) => {
     const instructions = instructionsOf(request)
-    if (instructions === STRICT_IDEA_PROMPT) {
+    if (reference && instructions === REFERENCE_READER)
+      return json({ why: '', is_ad: reference.isAd, kind: 'photographic' })
+    if (reference && instructions === FULL_READ_PROMPT) return json({ items: [{ n: 1, ...reference.read }] })
+    if (instructions.startsWith(STRICT_IDEA_PROMPT)) {
       return json({
         idea: 'One view of every week',
         ads: [0, 1].map((n) => ({ ...ad(n), style: looks[n], kind: 'a kind', blueprint: blueprints[n] })),
@@ -295,6 +309,92 @@ describe('what a round of the two planners is planned from', () => {
     // The person's own pictures go to the planners only, never to a draft.
     const drafts = seller.requests.filter((request) => request.input.kind === 'picture')
     expect(drafts.flatMap(picturesOf)).toEqual([])
+  })
+})
+
+describe('a round of the two planners with a reference ad', () => {
+  it('builds both strict ads on the reference ad, read in full beside the reference read, each in the look it names', async () => {
+    const { who, files, looks, read } = await brandWithLooks()
+    const reference = `workspaces/${who.workspace}/originals/reference`
+    const photo = `workspaces/${who.workspace}/originals/picked-product`
+    const seller = await plannersSeller('reference', looks, [REFERENCE, REFERENCE], { reference: { isAd: true, read } })
+    const round = await roundOf(who, {
+      looks: true,
+      referenceKey: reference,
+      product: { name: 'Resource planner', facts: ['Plans every week'], photoKey: photo },
+    })
+    expect((await runFlow(await saveFlow(who, { kind: 'round', input: round }), flowDeps(seller, files))).state).toBe(
+      'done',
+    )
+
+    const requests = seller.requests
+    const fullRead = requests.filter((request) => instructionsOf(request) === FULL_READ_PROMPT)
+    expect(fullRead.map(picturesOf)).toEqual([[reference]])
+    expect(fullRead[0]?.call.index).toBe(PLANNER_CALL.referenceFullRead)
+    const strictIdea = requests.filter((request) => instructionsOf(request).startsWith(STRICT_IDEA_PROMPT))
+    expect(strictIdea.map(instructionsOf)).toEqual([STRICT_IDEA_PROMPT + STRICT_IDEA_REFERENCE])
+    expect(promptOf(strictIdea[0] as SellerRequest)).toContain(`The reference ad's reading:\n{\n "picture_kind": `)
+    expect(picturesOf(strictIdea[0] as SellerRequest).slice(0, 2)).toEqual([photo, reference])
+    // The reads come before the strict idea call, which waits for them.
+    expect(requests.indexOf(strictIdea[0] as SellerRequest)).toBe(2)
+
+    const strictPictures = requests.filter((request) => instructionsOf(request) === STRICT_PICTURE_PROMPT)
+    expect(strictPictures).toHaveLength(2)
+    strictPictures.forEach((request) => {
+      expect(picturesOf(request)[0]).toBe(reference)
+      expect(promptOf(request)).toContain(STRICT_PICTURE_REFERENCE)
+    })
+    const byLook = strictPictures.map((request) =>
+      looks.find((look) => promptOf(request).includes(`"name": "${look}"`)),
+    )
+    expect(byLook.sort()).toEqual([...looks].sort())
+    const freeIdea = requests.find((request) => instructionsOf(request).startsWith(FREE_IDEA_PROMPT))
+    expect(instructionsOf(freeIdea as SellerRequest)).toContain("two ads, built on the advertiser's reference ad")
+    expect(instructionsOf(freeIdea as SellerRequest)).toContain(`- ${looks[0]} / a kind: "Strict one", angle 0\n`)
+
+    // A draft is sent the product photo only, never the reference.
+    const drafts = requests.filter((request) => request.input.kind === 'picture')
+    expect(drafts.flatMap(picturesOf).every((key) => key === photo)).toBe(true)
+    const plan = (await planOf(round.briefId)) as { ads: Record<string, unknown>[] }
+    expect(plan.ads.map((ad) => [ad.planner, ad.look, ad.blueprint ?? null, ad.kind])).toEqual([
+      ['strict', looks[0], REFERENCE, 'a kind'],
+      ['strict', looks[1], REFERENCE, 'a kind'],
+      ['free', looks[0], null, 'free'],
+      ['free', looks[1], null, 'free'],
+    ])
+  })
+
+  it('takes a reference that the reference read finds isn’t an ad as the product photo when no product is picked', async () => {
+    const { who, files, looks, blueprints, read } = await brandWithLooks()
+    const reference = `workspaces/${who.workspace}/originals/reference`
+    const seller = await plannersSeller('not-an-ad', looks, blueprints, { reference: { isAd: false, read } })
+    const round = await roundOf(who, { looks: true, referenceKey: reference })
+    expect((await runFlow(await saveFlow(who, { kind: 'round', input: round }), flowDeps(seller, files))).state).toBe(
+      'done',
+    )
+
+    const requests = seller.requests
+    const strictIdea = requests.find((request) => instructionsOf(request).startsWith(STRICT_IDEA_PROMPT))
+    expect(instructionsOf(strictIdea as SellerRequest)).toBe(STRICT_IDEA_PROMPT)
+    expect(promptOf(strictIdea as SellerRequest)).toContain('\n\nA product photo is attached.\n\n')
+    expect(promptOf(strictIdea as SellerRequest)).not.toContain("The reference ad's reading")
+    expect(picturesOf(strictIdea as SellerRequest)[0]).toBe(reference)
+    // The strict two are built on the brand's own designs, and the drafts that show the product are sent it.
+    const strictPictures = requests.filter((request) => instructionsOf(request) === STRICT_PICTURE_PROMPT)
+    expect(strictPictures.map((request) => promptOf(request).includes(STRICT_PICTURE_REFERENCE))).toEqual([
+      false,
+      false,
+    ])
+    const drafts = requests.filter((request) => request.input.kind === 'picture')
+    const byHeadline = new Map(
+      drafts.map((request) => [HEADLINES.find((words) => promptOf(request).includes(words)), request]),
+    )
+    expect(HEADLINES.map((words) => picturesOf(byHeadline.get(words) as SellerRequest))).toEqual([
+      [reference],
+      [],
+      [reference],
+      [],
+    ])
   })
 })
 

@@ -20,6 +20,7 @@ import {
   advertised,
   coreOf,
   labelled,
+  lookNamed,
   percent,
   PHOTO_VIEW,
   photoAndSheets,
@@ -108,7 +109,7 @@ export function freeIdeaCall(
     ...tail(brief),
   ]
   return labelled(
-    instructions + (strict ? already(kit, strict) : ''),
+    instructions + (strict ? already(kit, strict, brief.reference !== null) : ''),
     parts.join('\n\n'),
     photoAndSheets(kit, brief),
     FreeIdeaAnswer,
@@ -147,11 +148,6 @@ export function freePictureCall(
     ...(shows && brief.photo ? [{ key: brief.photo, label: "The product's real photo.", view: PHOTO_VIEW }] : []),
   ]
   return labelled(instructions, text.join('\n\n'), shown, AdParagraphAnswer)
-}
-
-/** The look named `name`, its case ignored, or the first look for a name the looks don't have; null for no looks. */
-export function lookNamed(kit: PlannerLooks, name: string): PlannerLook | null {
-  return kit.looks.find((look) => look.name.toLowerCase() === name.toLowerCase()) ?? kit.looks[0] ?? null
 }
 
 /**
@@ -202,19 +198,23 @@ function looksText(kit: PlannerLooks): string {
 
 /**
  * What the free idea call is told of the round's strict two, so that its own two differ from them: each by the look
- * and the layout of the design it is built on, as the strict picture calls take it.
+ * and the layout of the design it is built on, as the strict picture calls take it, or by the look it named when
+ * the two are built on the advertiser's reference ad.
  */
-function already(kit: PlannerLooks, strict: StrictIdeaAnswer): string {
+function already(kit: PlannerLooks, strict: StrictIdeaAnswer, onReference: boolean): string {
   const ads = strict.ads
     .slice(0, STRICT_ADS)
     .map((ad) => {
-      const blueprint = blueprintOf(kit, ad.blueprint)
-      const named = blueprint ? `${blueprint.look.name} / ${blueprint.layout.name}` : `${ad.style} / ${ad.kind}`
+      const blueprint = onReference ? null : blueprintOf(kit, ad.blueprint)
+      const look = onReference ? lookNamed(kit, ad.style) : null
+      const named = blueprint
+        ? `${blueprint.look.name} / ${blueprint.layout.name}`
+        : `${look?.name ?? ad.style} / ${ad.kind}`
       return `- ${named}: "${ad.texts[0]?.words ?? ''}", ${ad.angle}`
     })
     .join('\n')
   return (
-    "\n\nThis round already has two ads, built on the brand's own designs, for this idea: " +
+    `\n\nThis round already has two ads, built on ${onReference ? "the advertiser's reference ad" : "the brand's own designs"}, for this idea: ` +
     `${strict.idea}\n${ads}\nUse the same idea. Make your two ads differ from these two: in style, or in what the picture shows ` +
     'and how the canvas is laid out; no headline of yours shares a key word with theirs.'
   )

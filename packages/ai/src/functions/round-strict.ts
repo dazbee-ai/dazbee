@@ -4,21 +4,35 @@
 // sheets and the brief, and picks two blueprints with each ad's words; then one picture call an ad writes the paragraph
 // the image model draws it from, from its blueprint's picture and read, its look's card and a colours line that code
 // writes. The calls' words name a look a style and a layout a kind, as the lab's did.
-import { AdParagraphAnswer, type CallInput, type CallOutput, type FullRead, StrictIdeaAnswer } from '@dazbee/schema'
+import {
+  AdParagraphAnswer,
+  type CallInput,
+  type CallOutput,
+  type FullRead,
+  MAX_TEXT_PICTURES,
+  StrictIdeaAnswer,
+} from '@dazbee/schema'
 
 import { shapeOf } from '../call-size.ts'
-import { strictColours } from '../features/look-colours.ts'
+import { freeColours, strictColours } from '../features/look-colours.ts'
 import type { PlannerLook, PlannerLooks } from '../features/planner-looks.ts'
-import { STRICT_IDEA_PROMPT, STRICT_PICTURE_PROMPT } from '../prompts/ads/round-strict.ts'
+import {
+  STRICT_IDEA_PROMPT,
+  STRICT_IDEA_REFERENCE,
+  STRICT_PICTURE_PROMPT,
+  STRICT_PICTURE_REFERENCE,
+} from '../prompts/ads/round-strict.ts'
 import {
   advertised,
   coreOf,
   labelled,
+  lookNamed,
   percent,
   PHOTO_VIEW,
   photoAndSheets,
   picked,
   type PlannerBrief,
+  type Shown,
   tail,
   textsOf,
 } from './planner-calls.ts'
@@ -36,6 +50,9 @@ export interface Blueprint {
 
 /** How many ads the strict planner plans. */
 export const STRICT_ADS = 2
+
+/** The blueprint a strict ad built on the advertiser's reference ad names. */
+export const REFERENCE_BLUEPRINT = 'reference'
 
 export const roundStrictIdea: AiFunctionDef = {
   kind: 'text',
@@ -100,18 +117,33 @@ const STRICT_CARD = [
 
 /**
  * The strict idea call for `brief` from the looks `kit`: the brand core, the menu of looks and layouts with every
- * design, what the sheets are, the picked product, whether its photo is attached, and the brief; the product photo,
- * then each look's sheet.
+ * design, what the sheets are, the reference ad's reading when the brief has one, the picked product, whether its photo
+ * is attached, and the brief; the product photo, the reference ad, then each look's sheet. With a reference ad, its
+ * instructions build both ads on it.
  */
 export function strictIdeaCall(kit: PlannerLooks, brief: PlannerBrief, instructions: string): CallInput {
+  const { reference } = brief
   const parts = [
     `Brand core:\n${JSON.stringify(coreOf(kit, brief), null, 1)}`,
     `The brand's styles and kinds:\n${menu(kit)}`,
     'Every design is also shown on the attached sheets, small, by its label (D1, D2, …): look at them to see how each ' +
       'kind and design looks while you pick. Give each blueprint by its id, not its label.',
+    ...(reference
+      ? [`The reference ad's reading:\n${JSON.stringify(picked(reference.read, BLUEPRINT_READ), null, 1)}`]
+      : []),
     ...tail(brief),
   ]
-  return labelled(instructions, parts.join('\n\n'), photoAndSheets(kit, brief), StrictIdeaAnswer)
+  const shown = photoAndSheets(kit, brief)
+  if (reference) {
+    const lead: Shown = { key: reference.key, label: 'The reference ad the advertiser attached.', view: BLUEPRINT_VIEW }
+    shown.splice(brief.photo ? 1 : 0, 0, lead)
+  }
+  return labelled(
+    instructions + (reference ? STRICT_IDEA_REFERENCE : ''),
+    parts.join('\n\n'),
+    shown.slice(0, MAX_TEXT_PICTURES),
+    StrictIdeaAnswer,
+  )
 }
 
 /**
@@ -125,6 +157,7 @@ export function strictPictureCall(
   ad: StrictAd,
   instructions: string,
 ): CallInput | null {
+  if (brief.reference) return referencePictureCall(kit, brief, ad, instructions)
   const blueprint = blueprintOf(kit, ad.blueprint)
   const design = blueprint && kit.designs.get(blueprint.id)
   if (!blueprint || !design) return null
@@ -141,6 +174,43 @@ export function strictPictureCall(
   ]
   const shown = [
     { key: design.pictureKey, label: "The blueprint: the brand's own design to rebuild.", view: BLUEPRINT_VIEW },
+    ...(shows && brief.photo ? [{ key: brief.photo, label: "The product's real photo.", view: PHOTO_VIEW }] : []),
+  ]
+  return labelled(instructions, text.join('\n\n'), shown, AdParagraphAnswer)
+}
+
+/**
+ * The picture call of the strict ad `ad` built on the brief's reference ad: as `strictPictureCall`, with the
+ * reference's read and picture as its blueprint, the card of the look the ad named, and that look's own colour rule,
+ * since the reference may be another brand's.
+ */
+function referencePictureCall(
+  kit: PlannerLooks,
+  brief: PlannerBrief,
+  ad: StrictAd,
+  instructions: string,
+): CallInput | null {
+  const look = lookNamed(kit, ad.style)
+  const reference = brief.reference
+  if (!look || !reference) return null
+  const shows = ad.shows_product && brief.photo !== null
+  const text = [
+    `The blueprint's reading:\n${JSON.stringify(picked(reference.read, BLUEPRINT_READ), null, 1)}`,
+    STRICT_PICTURE_REFERENCE,
+    `Style card:\n${JSON.stringify({ name: look.name, ...picked(look.card, STRICT_CARD) }, null, 1)}`,
+    freeColours(look.card, shows),
+    `The brand: ${brief.brand}.`,
+    `The canvas: ${shapeOf(brief.size)}, ${brief.size.width} × ${brief.size.height} px.`,
+    advertised(brief),
+    `The ad's texts, in reading order:\n${textsOf(ad.texts)}`,
+    shows ? "The product's real photo is attached and this ad shows it." : 'This ad does not show the product.',
+  ]
+  const shown = [
+    {
+      key: reference.key,
+      label: 'The blueprint: the reference ad the advertiser attached, to rebuild.',
+      view: BLUEPRINT_VIEW,
+    },
     ...(shows && brief.photo ? [{ key: brief.photo, label: "The product's real photo.", view: PHOTO_VIEW }] : []),
   ]
   return labelled(instructions, text.join('\n\n'), shown, AdParagraphAnswer)

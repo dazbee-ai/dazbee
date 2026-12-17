@@ -53,3 +53,19 @@ Rules of a prompt:
 - The logo only as the style card's logo line says: on the product only means no separate logo; otherwise "the <brand> logo" with its place, size and colour; no quotes around it.
 - End with four or five words for the style's finish, then "correctly spelled text".
 - Start: "A finished, professional <the canvas's shape> ad for <what is advertised>.".`
+
+/**
+ * Added to the strict idea call's instructions when the advertiser attached a reference ad: both ads are built on it,
+ * each in the brand look whose rules it follows.
+ */
+export const STRICT_IDEA_REFERENCE = `
+
+The advertiser attached a reference ad, shown with its reading. Build both ads on it, in place of the brand's own designs:
+- Each ad's blueprint is "reference".
+- For each ad pick the brand's style whose rules it follows (its lettering, finish, colours and logo): the one that suits the reference's layout and the brief best. As its kind, name the reference's layout in a few words.
+- The reference may be another brand's ad: take its layout and its kind of design, never its brand, logo, words, claims or colours.
+- The two ads share the blueprint: make them differ in scene, angle and words.`
+
+/** Added to a strict picture call's text when its blueprint is the reference ad the advertiser attached. */
+export const STRICT_PICTURE_REFERENCE =
+  "The blueprint is a reference ad the advertiser attached, which may be another brand's: take its layout, never its brand, logo, words or colours; the colours come from the style, as the colours line says."

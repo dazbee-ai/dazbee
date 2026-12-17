@@ -21,7 +21,15 @@ import { type DraftBrief, draftCall } from '../functions/draft.ts'
 import { readKind, referenceReadCall } from '../functions/reference-read.ts'
 import { type Lead, planCall } from '../functions/round-plan.ts'
 import { plannerLooks } from './planner-looks.ts'
-import { PLAN_CALLS, PLANNER_STAGES, plannersPlan, type RoundLooks } from './round-planners.ts'
+import { ROUND_CALL } from './round-calls.ts'
+import {
+  briefOf,
+  PLAN_CALLS,
+  PLANNER_STAGES,
+  plannersPlan,
+  REFERENCE_FULL_READ,
+  type RoundLooks,
+} from './round-planners.ts'
 import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
 
 /** A brief as a try-again draws from it: what a draft is made from, and its stored plan. */
@@ -29,9 +37,6 @@ type StoredBrief = DraftBrief & { plan: StoredRoundPlan | null }
 
 /** A call of a round or more like this. */
 type RoundCall = FeatureCall<RoundInput | MoreLikeThisInput, RoundLooks>
-
-/** Each call's index in a round or more like this; a try-again's one draft is call 0. */
-export const ROUND_CALL = { plan: 0, draft: (n: number) => 1 + n, referenceRead: 5 } as const
 
 /** The reference read on the brief's reference ad. */
 const REFERENCE_READ: RoundCall = {
@@ -50,10 +55,11 @@ const PLAN: RoundCall = {
 
 /**
  * A round: a reference read when the brief has a reference ad, the plan, which the job stands on and which is kept
- * on the brief, then four drafts. For a brand whose kit has looks: the strict idea call, which the job stands on, the
- * strict pictures beside the free idea, the free pictures beside the first two drafts, then the last two drafts, the
- * plan kept on the brief as each stage's paragraphs come. When the kit gives no look to plan from by the time the
- * round runs, the round plan is made in the strict idea call's place, and the drafts are drawn from it.
+ * on the brief, then four drafts. For a brand whose kit has looks: the reference ad's reads, when the brief has one,
+ * then the strict idea call, which the job stands on, the strict pictures beside the free idea, the free pictures
+ * beside the first two drafts, then the last two drafts, the plan kept on the brief as each stage's paragraphs come.
+ * When the kit gives no look to plan from by the time the round runs, the round plan is made in the strict idea call's
+ * place, and the drafts are drawn from it.
  */
 export const round: AiFeatureDef<RoundInput | MoreLikeThisInput, RoundLooks> = {
   shape: (input) => ({ count: ROUND_DRAFTS, reference: Boolean(input.referenceKey), looks: Boolean(input.looks) }),
@@ -61,7 +67,13 @@ export const round: AiFeatureDef<RoundInput | MoreLikeThisInput, RoundLooks> = {
     const drafts = Array.from({ length: ROUND_DRAFTS }, (_, n) => roundDraft(n))
     if (!shape.looks) return [shape.reference ? [REFERENCE_READ] : [], [PLAN], drafts]
     const [strictIdea = [], strictPictures = [], freePictures = []] = PLANNER_STAGES
-    return [[PLAN, ...strictIdea], [...strictPictures], [...freePictures, ...drafts.slice(0, 2)], drafts.slice(2)]
+    const planned = [
+      [PLAN, ...strictIdea],
+      [...strictPictures],
+      [...freePictures, ...drafts.slice(0, 2)],
+      drafts.slice(2),
+    ]
+    return shape.reference ? [[REFERENCE_READ, REFERENCE_FULL_READ], ...planned] : planned
   },
   async load(on, input) {
     const kit = input.looks ? await plannerLooks(on, input.brandId) : null
@@ -74,7 +86,7 @@ export const round: AiFeatureDef<RoundInput | MoreLikeThisInput, RoundLooks> = {
   },
   async staged(on, input, calls, { loaded, answers }) {
     if (!loaded || !calls.some((call) => PLAN_CALLS.has(call))) return
-    await keepPlan(on, input.briefId, plannersPlan(answers, loaded))
+    await keepPlan(on, input.briefId, plannersPlan(answers, loaded, briefOf(input, answers)))
   },
 }
 
@@ -111,19 +123,26 @@ export const tryAgain: AiFeatureDef<TryAgainInput, StoredBrief> = {
   name: (_on, _input, brief) => briefTitle(brief.words),
 }
 
-/** Draft `n` of a round, from the plan the round's planner calls made: the two planners' when it loaded looks. */
+/**
+ * Draft `n` of a round, from the plan the round's planner calls made: the two planners' when it loaded looks, with the
+ * product photo they planned for, which may be a reference that isn't an ad.
+ */
 function roundDraft(n: number): RoundCall {
   return {
     index: ROUND_CALL.draft(n),
     fn: 'draft',
-    build: ({ input, loaded, answers, model, prompt }) =>
-      draftCall(
-        { ...input, productPhotoKey: input.product?.photoKey },
-        loaded ? plannersPlan(answers, loaded) : planOf(answers),
+    build: ({ input, loaded, answers, model, prompt }) => {
+      if (!loaded)
+        return draftCall({ ...input, productPhotoKey: input.product?.photoKey }, planOf(answers), n, model, prompt)
+      const brief = briefOf(input, answers)
+      return draftCall(
+        { ...input, productPhotoKey: brief.photo ?? undefined },
+        plannersPlan(answers, loaded, brief),
         n,
         model,
         prompt,
-      ),
+      )
+    },
   }
 }
 

@@ -19,6 +19,7 @@ const BRIEF: PlannerBrief = {
   idea: null,
   pictures: [],
   voice: '',
+  reference: null,
 }
 
 /** The planner's looks of a brand that a recorded scan of Rocketlane wrote. */

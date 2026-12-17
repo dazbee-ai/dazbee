@@ -50,8 +50,8 @@ const SEEDS = walkSeeds(
   Array.from({ length: 256 }, (_, i) => i + 1),
   'GARBAGE_SEEDS',
 )
-/** The walk takes a while: each round opens a server and makes a few dozen calls. */
-const WALK_TIMEOUT = 600_000
+/** The walk takes a while: each round opens a server and makes a few dozen calls, about 330 to 600 s on CI. */
+const WALK_TIMEOUT = 900_000
 /** The design the walk opens. */
 const LAUNCH = { brand: 'brand-summer', design: 'design-launch' }
 /** Limits high enough that the walk's calls are never refused as too many. */

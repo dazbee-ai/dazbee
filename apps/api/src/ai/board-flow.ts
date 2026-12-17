@@ -413,8 +413,7 @@ async function boardRoundInput(
     size: request.size,
     brand: facts,
     ...(kit ? { kit } : {}),
-    // A brief with its kit off plans with no looks either.
-    ...(request.kit !== null && hasLooksOn(kitRow?.looks) ? { looks: true } : {}),
+    ...(hasLooksOn(kitRow?.looks) ? { looks: true } : {}),
     ...(logoKey ? { logoKey } : {}),
     ...(referenceKey ? { referenceKey } : {}),
   }

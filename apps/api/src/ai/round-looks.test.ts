@@ -1,5 +1,5 @@
 // Which board rounds the two planners plan: a round, and the chat's Make 4, for a brand whose kit has a look
-// switched on, unless the brief turns its kit off; against Postgres from Docker Compose.
+// switched on; against Postgres from Docker Compose.
 import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
@@ -73,14 +73,13 @@ async function startRound(app: ReturnType<typeof createApp>, team: Team, change:
 }
 
 describe('a board round for a brand whose kit has looks', () => {
-  it('is planned by the two planners while a look is on, and by the round plan with the kit off or every look off', async () => {
+  it('is planned by the two planners while a look is on, and by the round plan with every look off', async () => {
     const team = await addTeam()
     const app = appWithMake4()
     expect((await startRound(app, team)).looks).toBeUndefined()
 
     await kitWith(team, LOOKS)
     expect((await startRound(app, team)).looks).toBe(true)
-    expect((await startRound(app, team, { kit: null })).looks).toBeUndefined()
 
     await kitWith(team, { ...LOOKS, off: LOOKS.looks.map((look) => look.id) })
     expect((await startRound(app, team)).looks).toBeUndefined()

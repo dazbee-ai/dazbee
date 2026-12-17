@@ -42,7 +42,6 @@ function brief(over: Partial<HomeBrief> = {}): HomeBrief {
     words: 'Summer launch for busy mornings',
     pictures: [PICTURE],
     size: { width: 1080, height: 1350 },
-    kit: null,
     reference: null,
     product: coldBrew,
     ...over,

@@ -305,22 +305,6 @@ export const en = {
     speed: 'Speed',
     fast: 'Fast',
     precise: 'Precise',
-    /** The Brand kit button and its popover: the whole kit, each part picked or not. */
-    kit: {
-      on: 'Brand kit on',
-      off: 'Brand kit off',
-      use: 'Use brand kit',
-      logo: 'Logo',
-      colors: 'Colours',
-      fonts: 'Fonts',
-      voice: 'Voice',
-      empty: "This brand's kit is empty.",
-      summary: '{colors} of {allColors} colours, {fonts} of {allFonts} fonts',
-      /** The brand home's Brand kit panel (#200), opened from the capsule or from here. */
-      setUp: 'Set up brand kit',
-      editKit: 'Edit brand kit',
-      panelLead: 'Colours, fonts, logo and voice for {brand}. Changes save as you make them.',
-    },
     make: 'Make drafts',
     makeHint: 'Makes four drafts in a new design.',
     pickSize: 'Pick at least one size.',
@@ -381,7 +365,6 @@ export const en = {
         generateHint: 'Make 4 drafts straight away',
       },
       attach: 'Attach images or reference ad',
-      kitLabel: 'Brand kit',
       recents: {
         title: 'Recents',
         all: 'All',

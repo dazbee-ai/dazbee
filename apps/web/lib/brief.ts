@@ -6,7 +6,6 @@ import {
   type AiSize,
   type ChatContextItem,
   isAiSize,
-  type KitPicks,
   type SeedBoardChatFromHome,
   type SendBoardChatMessage,
   SIZE_LIMITS,
@@ -25,7 +24,6 @@ export interface HomeBrief {
   words: string
   pictures: readonly string[]
   size: AiSize
-  kit: KitPicks | null
   reference: { designId: string } | null
   product: BrandFeedProduct | null
 }
@@ -107,7 +105,6 @@ export function homeRoundJob(brief: HomeBrief, sectionId: string, takeIds: reado
     words: brief.words,
     pictures: [...brief.pictures],
     size: brief.size,
-    kit: brief.kit,
     ...(brief.reference ? { reference: brief.reference } : {}),
     ...(brief.product ? { product: pickedProductOf(brief.product) } : {}),
   }
@@ -143,7 +140,6 @@ export function homeIdeasMessage(brief: HomeBrief): SendBoardChatMessage {
   return {
     text: brief.words,
     size: brief.size,
-    ...(brief.kit ? { kit: brief.kit } : {}),
     ...(context.length > 0 ? { context } : {}),
     ...(brief.pictures.length > 0 ? { pictures: [...brief.pictures] } : {}),
     ...(brief.product ? { product: pickedProductOf(brief.product) } : {}),

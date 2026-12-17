@@ -369,7 +369,7 @@ async function boardRoundInput(
   request: StartBoardRound | StartBoardMoreLikeThis,
 ) {
   const pictures = await pictureKeys(db, workspace, brand.id, request.pictures)
-  const { colors, fonts, voice, logo } = kitParts(await getBrandKit(db, workspace, brand.id), request.kit)
+  const { colors, fonts, voice, logo } = kitParts(await getBrandKit(db, workspace, brand.id))
   const facts: BrandFacts = {
     name: colors.length > 0 || fonts.length > 0 || voice || logo ? brand.name : '',
     colors: colors.map((c) => `${c.name} ${c.value}`),

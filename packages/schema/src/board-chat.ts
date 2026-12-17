@@ -3,7 +3,7 @@
 import { z } from 'zod'
 
 import { MAX_REFERENCES } from './ai.ts'
-import { KitPicks, PickedFeedProduct } from './ai-api.ts'
+import { PickedFeedProduct } from './ai-api.ts'
 import { AiSize } from './ai-flow.ts'
 import { AssetId, Id } from './primitives.ts'
 
@@ -247,7 +247,6 @@ export type BoardChatDirectAction = z.infer<typeof BoardChatDirectAction>
 export const SendBoardChatMessage = z.object({
   text: z.string().trim().min(1).max(4000),
   size: AiSize.optional(),
-  kit: KitPicks.optional(),
   context: z.array(ChatContextItem).max(20).optional(),
   pictures: z.array(AssetId).max(MAX_REFERENCES).optional(),
   product: PickedFeedProduct.optional(),

@@ -8,7 +8,6 @@ import { AiFeature, AiJobKind, AiJobRefusal, AiJobState, AiJobView, MadePicture,
 import { AiFrameKind, AiFrameState, AiSize, FinishHolderId } from './ai-flow.ts'
 import { ApiError } from './api.ts'
 import { AssetId, Id } from './primitives.ts'
-import { BrandToken } from './variables.ts'
 
 /** How long a tab holds the layering finish's lease unless it renews it: 2 minutes. */
 export const FINISH_LEASE_SECONDS = 120
@@ -16,18 +15,6 @@ export const FINISH_LEASE_SECONDS = 120
 /** A brief's reference ad: a picture of the brand's, or one of its designs, whose cover the API draws. */
 export const BriefReference = z.union([z.object({ assetId: AssetId }), z.object({ designId: Id })])
 export type BriefReference = z.infer<typeof BriefReference>
-
-/**
- * The parts of the brand kit a brief uses: its colours and fonts by token, and whether its logo and its voice go
- * with them.
- */
-export const KitPicks = z.object({
-  colors: z.array(BrandToken).max(50),
-  fonts: z.array(BrandToken).max(50),
-  logo: z.boolean(),
-  voice: z.boolean(),
-})
-export type KitPicks = z.infer<typeof KitPicks>
 
 /** Makes AI frames editable: each frame's picture split into layers, by a layer plan of its own. */
 export const StartLayering = z.object({
@@ -250,7 +237,6 @@ const BoardBriefFields = {
   pictures: z.array(AssetId).max(MAX_REFERENCES),
   size: AiSize,
   mode: z.string().nullish().optional(),
-  kit: KitPicks.nullable().optional(),
   /** Optional feed product row picked by the user; its photo goes only to drafts with `shows_product: true`. */
   product: PickedFeedProduct.optional(),
   /** Optional creative angle (from Ideas) carried across all four drafts. */

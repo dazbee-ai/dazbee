@@ -1,7 +1,8 @@
-// Reading an Instagram posts answer into the posts a brand scan keeps.
+// Reading an Instagram posts answer into the posts a brand scan keeps, and the posts it collects for its looks.
 import { describe, expect, it } from 'vitest'
 
 import {
+  collectedPosts,
   keptPosts,
   MAX_POSTS,
   MIN_POSTS,
@@ -11,6 +12,7 @@ import {
   postsToPick,
   rankedPosts,
 } from './posts.ts'
+import { notesOf } from './screen.ts'
 import type { ScrapedAd } from './types.ts'
 
 /** A post of code `code` with a picture, as the posts answer gives it, with `fields` over its own. */
@@ -29,6 +31,35 @@ const codes = (ads: readonly ScrapedAd[]) => ads.map((ad) => ad.sourceId)
 /** Posts `names` as ads. */
 const adsOf = (...names: string[]): ScrapedAd[] =>
   names.map((name) => ({ source: 'instagram', sourceId: name, picture: '', link: '', startedAt: null, words: '' }))
+
+describe('collectedPosts', () => {
+  it('collects each photo and carousel once, newest first, with a carousel’s first four picture slides and its count, and no reel', () => {
+    const slide = (n: number, media_type = 1) => ({
+      media_type,
+      image_versions2: {
+        candidates: [{ url: `https://cdn.example/s${n}.jpg` }, { url: 'https://cdn.example/small.jpg' }],
+      },
+    })
+    const items = [
+      postOf('photo'),
+      postOf('reel', { media_type: 2 }),
+      postOf('carousel', { carousel_media: [slide(1), slide(2, 2), slide(3), slide(4), slide(5), slide(6)] }),
+      postOf('partner', { is_paid_partnership: true, coauthor_producers: [{ username: 'friend' }] }),
+      postOf('photo'),
+      postOf('removed'),
+    ]
+    const collected = collectedPosts(answerOf(items), (ad) => ad.sourceId === 'removed')
+    expect(collected.map((post) => [post.sourceId, post.adType, post.pictures, post.slides, post.notes])).toEqual([
+      ['photo', 'IMAGE', ['https://cdn.example/photo.jpg'], 0, ''],
+      ['carousel', 'CAROUSEL', [1, 3, 4, 5].map((n) => `https://cdn.example/s${n}.jpg`), 6, ''],
+      ['partner', 'IMAGE', ['https://cdn.example/partner.jpg'], 0, 'paid partnership\nco-authors: friend'],
+    ])
+    // The screen, the full read and the card are told how long the carousel is, not how many slides were kept.
+    const [, carousel] = collected
+    if (!carousel) throw new Error('no carousel')
+    expect(notesOf(carousel)).toBe('carousel of 6')
+  })
+})
 
 describe('postCandidates', () => {
   it('keeps each post once by its code, the most liked and commented on first, a comment worth three likes', () => {

@@ -1,12 +1,14 @@
 // Product picking, multi-line disambiguation, F7 photo suggestions, the picked product carried from ideas
 // to takes, and the product picked on the brand home's brief.
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { brandKits, feedRows, feeds, newId } from '@dazbee/db'
 import {
   BoardChatDetail,
   BoardChatSummary,
-  type BrandProfile,
+  type BrandLooks,
   type ChatRouterAnswer,
   type IdeaAngle,
   type IdeasAnswer,
@@ -20,29 +22,24 @@ import { createApp } from '../app.ts'
 import { appSettings, db, requestOf } from '../test-api.ts'
 import type { ChatTextRunner } from './chat-runner.ts'
 
-function multiLineProfile(): BrandProfile {
+/** The looks the brand kit lab built for The Whole Truth, as stored, with a brand core selling three product lines. */
+function multiLineLooks(): BrandLooks {
+  const { kit } = JSON.parse(
+    readFileSync(
+      new URL('../../../../packages/schema/src/fixtures/brand-looks-wholetruth.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { kit: BrandLooks }
   return {
-    oneLine: { scanned: 'Small-batch craft coffee and tea' },
-    audience: { scanned: 'Busy creative professionals' },
-    pains: { scanned: ['Afternoon slump'] },
-    positioning: { scanned: 'Smooth energy without queues' },
-    productLines: {
-      scanned: [
+    ...kit,
+    core: {
+      ...kit.core,
+      product_lines: [
         { name: 'Cold Brew Cans', kind: 'physical' },
         { name: 'Whole Bean Bags', kind: 'physical' },
         { name: 'Matcha Tins', kind: 'physical' },
       ],
     },
-    offersSeen: { scanned: [] },
-    voice: { scanned: 'Warm and crisp' },
-    look: { scanned: 'Editorial' },
-    adKinds: { scanned: [] },
-    dos: { scanned: [] },
-    donts: { scanned: [] },
-    loudness: { scanned: 'Quiet' },
-    devices: { scanned: [] },
-    finishWords: { scanned: [] },
-    scannedAt: '2026-12-15T00:00:00.000Z',
   }
 }
 
@@ -54,11 +51,11 @@ describe('product picking and line disambiguation in board chat (#492)', () => {
   it('disambiguates multi-line brands, picks feed products into RoundInput, and suggests picking a product on close-ups (F7)', async () => {
     const team = await addTeam()
 
-    // Seed multi-line brand profile and a scanned Products feed with a product photo.
+    // Seed a kit whose brand core sells three product lines, and a scanned Products feed with a product photo.
     await db
       .insert(brandKits)
-      .values({ workspaceId: team.workspace, brandId: team.brand, profile: multiLineProfile() })
-      .onConflictDoUpdate({ target: brandKits.brandId, set: { profile: multiLineProfile() } })
+      .values({ workspaceId: team.workspace, brandId: team.brand, looks: multiLineLooks() })
+      .onConflictDoUpdate({ target: brandKits.brandId, set: { looks: multiLineLooks() } })
 
     const feedId = newId()
     const rowId = newId()

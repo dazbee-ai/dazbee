@@ -19,16 +19,24 @@ export const AI_FUNCTIONS = [
   'layer-split',
   'reading',
   'site-scrape',
-  'brand-profile',
   'ad-library',
   'posts',
   'linkedin-ads',
-  'ad-read',
   'shop',
   'post-pick',
-  'brand-style',
   'chat-router',
   'ideas',
+  'screen',
+  'full-read',
+  'design-families',
+  'looks-group',
+  'looks-assign',
+  'look-card',
+  'brand-core',
+  'round-strict-idea',
+  'round-strict-picture',
+  'round-free-idea',
+  'round-free-picture',
 ] as const
 
 export const AiFunction = z.enum(AI_FUNCTIONS)
@@ -137,12 +145,26 @@ export const MAX_REFERENCES = 16
 /** A stored picture: the storage key of a workspace original. */
 export const PictureKey = z.string().min(1).max(500)
 
-/** The most pictures a text call reads. */
-export const MAX_TEXT_PICTURES = 48
+/** The most pictures a text call reads: every design of a brand, read in one call. */
+export const MAX_TEXT_PICTURES = 240
+
+/** The longest label of a text call's picture: an ad's full read. */
+export const MAX_PICTURE_LABEL = 8000
+
+/** The details a text call's picture is read at. */
+export const PICTURE_DETAILS = ['low', 'high'] as const
+
+/** How a text call's picture is sent: shrunk to fit a square of `side` pixels, and read at `detail`. */
+export const PictureView = z.object({
+  side: z.number().int().min(64).max(4096),
+  detail: z.enum(PICTURE_DETAILS),
+})
+export type PictureView = z.infer<typeof PictureView>
 
 /**
  * A text call: instructions and a prompt, with optional pictures to read, each with an optional label sent just before
- * it, and an optional JSON schema for the answer.
+ * it and an optional view (the side it is shrunk to and the detail it is read at), and an optional JSON schema for
+ * the answer. A picture with no view is sent as it is stored, read at the seller's own detail.
  */
 export const TextCall = z
   .object({
@@ -150,13 +172,18 @@ export const TextCall = z
     instructions: z.string().max(100_000),
     prompt: z.string().max(100_000),
     pictures: z.array(PictureKey).max(MAX_TEXT_PICTURES).default([]),
-    labels: z.array(z.string().max(1000)).max(MAX_TEXT_PICTURES).optional(),
+    labels: z.array(z.string().max(MAX_PICTURE_LABEL)).max(MAX_TEXT_PICTURES).optional(),
+    views: z.array(PictureView).max(MAX_TEXT_PICTURES).optional(),
     schema: z.record(z.string(), z.unknown()).optional(),
     maxOutputTokens: z.number().int().positive().max(100_000).optional(),
   })
   .refine((call) => !call.labels || call.labels.length === call.pictures.length, {
     message: 'a text call labels each of its pictures or none',
     path: ['labels'],
+  })
+  .refine((call) => !call.views || call.views.length === call.pictures.length, {
+    message: 'a text call gives each of its pictures a view or none',
+    path: ['views'],
   })
 export type TextCall = z.infer<typeof TextCall>
 

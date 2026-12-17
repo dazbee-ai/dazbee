@@ -50,12 +50,53 @@ describe('useSellersOf', () => {
   })
 })
 
+describe('useSellersOf with AI_REPLAY_ONLY', () => {
+  it('replays only the sellers it names and puts in use each other seller whose keys are set', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'dazbee-recording-'))
+    const env = {
+      AI_REPLAY_DIR: dir,
+      AI_REPLAY_ONLY: 'scrapecreators, firecrawl',
+      OPENAI_API_KEY: 'a key',
+      SCRAPECREATORS_API_KEY: 'a key',
+    }
+    expect(useSellersOf(env)).toEqual(['scrapecreators', 'firecrawl', 'openai'])
+
+    const scrape = sellerAdapter('scrapecreators')?.call({
+      call: { job: 'job', function: 'posts', preset: 'api', index: 0 },
+      model: 'scrapecreators-api',
+      input: { kind: 'text', instructions: '', prompt: '', pictures: [] },
+      options: {},
+      signal: new AbortController().signal,
+      readPicture: async () => new Uint8Array(),
+      references: async () => [],
+      keepRequestId: async () => undefined,
+    })
+    await expect(scrape).rejects.toMatchObject({ code: 'not_recorded' })
+    expect(sellerAdapter('openai')?.perMinute).toEqual({ picture: 20 })
+  })
+})
+
 describe('aiRecordingOf', () => {
   it('is off with neither folder, and gives the mode, the folder and the replay speed', () => {
     expect(aiRecordingOf({})).toBeNull()
     expect(aiRecordingOf({ AI_RECORD_DIR: 'rec' })).toEqual({ mode: 'record', dir: resolve('rec') })
     expect(aiRecordingOf({ AI_REPLAY_DIR: 'rec' })).toEqual({ mode: 'replay', dir: resolve('rec'), speed: 10 })
     expect(aiRecordingOf({ AI_REPLAY_DIR: 'rec', AI_REPLAY_SPEED: '2.5' })).toMatchObject({ speed: 2.5 })
+  })
+
+  it('gives the sellers AI_REPLAY_ONLY names, and refuses it without a replay folder or naming no seller', () => {
+    expect(aiRecordingOf({ AI_REPLAY_DIR: 'r', AI_REPLAY_ONLY: 'firecrawl,scrapecreators' })).toEqual({
+      mode: 'replay',
+      dir: resolve('r'),
+      speed: 10,
+      only: ['firecrawl', 'scrapecreators'],
+    })
+    expect(() => aiRecordingOf({ AI_REPLAY_ONLY: 'firecrawl' })).toThrow(
+      'AI_REPLAY_ONLY is set only with AI_REPLAY_DIR',
+    )
+    expect(() => aiRecordingOf({ AI_REPLAY_DIR: 'r', AI_REPLAY_ONLY: 'firecrawl,shopify' })).toThrow(
+      'AI_REPLAY_ONLY names no seller shopify',
+    )
   })
 
   it('refuses either in production, both at once, and a speed that is not above 0', () => {

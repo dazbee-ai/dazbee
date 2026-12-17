@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { CallOutput, CallsInput, referenceCount } from './ai.ts'
+import { CallOutput, CallsInput, MAX_PICTURE_LABEL, MAX_TEXT_PICTURES, referenceCount, TextCall } from './ai.ts'
 
 /** A layer split's stored output of one split layer, with no split pieces. */
 const layers = {
@@ -74,13 +74,13 @@ describe('CallsInput', () => {
     expect(parse(picture)).toBe(true)
   })
 
-  it('takes a text call of up to 48 pictures, labelled each or none', () => {
+  it('takes a text call of as many pictures as the limit, labelled each or none', () => {
     const text = { kind: 'text', instructions: 'Read.', prompt: 'Posts.' }
     const parse = (input: object) =>
       CallsInput.safeParse({ calls: [{ function: 'post-pick', preset: 'luna', input }] }).success
     const pictures = (n: number) => Array.from({ length: n }, (_, i) => `k${i}`)
-    expect(parse({ ...text, pictures: pictures(48), labels: pictures(48) })).toBe(true)
-    expect(parse({ ...text, pictures: pictures(49) })).toBe(false)
+    expect(parse({ ...text, pictures: pictures(MAX_TEXT_PICTURES), labels: pictures(MAX_TEXT_PICTURES) })).toBe(true)
+    expect(parse({ ...text, pictures: pictures(MAX_TEXT_PICTURES + 1) })).toBe(false)
     expect(parse({ ...text, pictures: pictures(2), labels: ['Post 1'] })).toBe(false)
   })
 
@@ -96,5 +96,32 @@ describe('referenceCount', () => {
   it('counts the pictures and the marked copy', () => {
     expect(referenceCount({ pictures: ['a', 'b'] })).toBe(2)
     expect(referenceCount({ pictures: ['a'], marks: 'm' })).toBe(2)
+  })
+})
+
+describe('TextCall', () => {
+  const call = (pictures: number, extra: Record<string, unknown> = {}) => ({
+    kind: 'text',
+    instructions: 'Read them.',
+    prompt: 'The pictures.',
+    pictures: Array.from({ length: pictures }, (_, i) => `originals/p${i}`),
+    ...extra,
+  })
+
+  it('takes every design of a brand in one call, each with a label as long as its full read', () => {
+    const labels = Array.from({ length: MAX_TEXT_PICTURES }, () => 'x'.repeat(MAX_PICTURE_LABEL))
+    expect(TextCall.safeParse(call(MAX_TEXT_PICTURES, { labels })).success).toBe(true)
+    expect(TextCall.safeParse(call(MAX_TEXT_PICTURES + 1)).success).toBe(false)
+    expect(TextCall.safeParse(call(1, { labels: ['x'.repeat(MAX_PICTURE_LABEL + 1)] })).success).toBe(false)
+  })
+
+  it('gives each picture its own side and detail, or none of them', () => {
+    const views = [
+      { side: 512, detail: 'low' },
+      { side: 1024, detail: 'high' },
+    ]
+    expect(TextCall.safeParse(call(2, { views })).success).toBe(true)
+    expect(TextCall.safeParse(call(3, { views })).success).toBe(false)
+    expect(TextCall.safeParse(call(1, { views: [{ side: 512, detail: 'auto' }] })).success).toBe(false)
   })
 })

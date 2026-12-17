@@ -31,6 +31,12 @@ export function referenceReadCall(key: string, reader: string): CallInput {
   }
 }
 
+/** Whether the reference read found the picture to be an ad, or null when the read failed. */
+export function readIsAd(read: CallOutput | undefined): boolean | null {
+  const answer = read?.kind === 'text' ? ReferenceReadAnswer.safeParse(read.json) : null
+  return answer?.success ? answer.data.is_ad : null
+}
+
 /** The kind of ad the reference read found, or null when the read failed. */
 export function readKind(read: CallOutput | null): string | null {
   const answer = read?.kind === 'text' ? ReferenceReadAnswer.safeParse(read.json) : null

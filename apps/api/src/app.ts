@@ -150,7 +150,7 @@ export function createApp({
     .route('/', versionRoutes({ db, storage }))
     .route('/', assetRoutes({ db, storage, outsideFetch, fromUrlPerHour }))
     .route('/', templateRoutes({ db, storage }))
-    .route('/', brandKitRoutes({ db, scans }))
+    .route('/', brandKitRoutes({ db, storage, scans }))
     .route('/', feedRoutes({ db, storage, outsideFetch }))
     .route('/', fontRoutes({ db, storage }))
     .route('/', stockRoutes({ db, storage, outsideFetch, stock, perHour: fromUrlPerHour }))

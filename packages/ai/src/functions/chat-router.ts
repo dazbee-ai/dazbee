@@ -3,10 +3,10 @@
 import {
   answerSchema,
   type BrandFacts,
-  type BrandProfile,
   type CallInput,
   type ChatContextItem,
   ChatRouterAnswer,
+  type KitSummary,
 } from '@dazbee/schema'
 
 import { brandText } from '../brand-text.ts'
@@ -32,7 +32,7 @@ export interface ChatRouterTake {
 export interface ChatRouterInput {
   message: string
   brand: BrandFacts
-  profile?: BrandProfile | null | undefined
+  kit?: KitSummary | null | undefined
   projectBrief?: string | null | undefined
   context?: ChatContextItem[] | undefined
   takes?: ChatRouterTake[] | undefined
@@ -56,7 +56,7 @@ export const chatRouter: AiFunctionDef = {
 /** Builds the metered text call for `chat-router`. */
 export function chatRouterCall(input: ChatRouterInput, instructions: string = CHAT_ROUTER_PROMPT): CallInput {
   const parts = [
-    brandText(input.brand, input.profile ?? null),
+    brandText(input.brand, input.kit ?? null),
     input.projectBrief?.trim() ? `Project brief:\n${input.projectBrief.trim()}` : '',
     formatContext(input.context ?? []),
     formatTakes(input.takes ?? []),

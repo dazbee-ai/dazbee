@@ -97,28 +97,40 @@ A board or design that does not belong to any project (`projectId` is null). It 
 _Avoid_: Scratchpad, orphan, unfiled
 
 **Brand kit**:
-A brand's logo, colours, fonts, text styles and tone of voice, applied automatically. Its colours, fonts, logo and text styles are exposed to designs as variables, `brand:<token>`: a layer's fill, text colour, font family, picture or text's look bound to one follows the brand, so changing the brand colour, logo or a text style changes every design that uses it. Its colours and fonts are its brand roles (the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body), then the brand's own.
+A brand's logo, colours, fonts, text styles and tone of voice, applied automatically, and its looks and brand core, which the AI reads. Its colours, fonts, logo and text styles are exposed to designs as variables, `brand:<token>`: a layer's fill, text colour, font family, picture or text's look bound to one follows the brand, so changing the brand colour, logo or a text style changes every design that uses it. Its colours and fonts are its brand roles (the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body), then the brand's own.
 _Avoid_: Brand guide, theme, style
 
 **Brand role**:
 One of the places every brand kit has: the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body, and the Logo, each a reserved token (`brand:primary`, `brand:heading`, `brand:logo`). A layer bound to a role follows whichever brand it is in, so a workspace template started in another brand takes that brand's colours, fonts and logo. The Logo role is the kit's logo when it is an image; an SVG logo is placed as layers, which don't follow. A role is set or not; its name is fixed.
 _Avoid_: Role (a layer's meaning in the ad), slot, theme colour
 
-**Brand profile**:
-What the AI knows about a brand in words, kept with its brand kit: the brand in one line, its audience and their pains, its positioning, product lines, offers seen, voice, look, the kinds of ad it runs, do's and don'ts, how loud its ads are, its recurring devices and the words for its finish. Written in English whatever the site's language; words it quotes keep theirs. Each field holds what the brand scan wrote and the person's edit, if any: a later scan rewrites only what it wrote, so the edit stays.
-_Avoid_: Brand brief, persona, brand DNA
-
 **Past ad**:
-One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its ad read. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor read into the brand profile.
+One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its full read. The scan keeps only what its screen finds is the brand's own design, and remembers what it set aside so it never collects it again; a past ad may be a repeat of another, and sits in a look. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor put in a look.
 _Avoid_: Reference ad, example, inspiration
 
 **Brand accounts**:
 A brand's Instagram, Facebook page and LinkedIn company, kept with its brand kit: those the brand scan found from the brand's own website's links, never from a search's first result, and the person's corrections, which every later scan reads in their place.
-_Avoid_: Socials, handles, profiles (a brand profile is something else)
+_Avoid_: Socials, handles, profiles
 
-**Ad read**:
-What one past ad does, in fields: its kind, layout, headline, hook, call to action, offer, look, mood and the like.
-_Avoid_: Ad analysis, breakdown
+**Full read**:
+What one past ad is made of, as the brand scan reads it to build the looks: every text with its role, lettering, colour and size, the colours by role, the devices, the selling parts, the product and the imagery.
+_Avoid_: Ad read, ad analysis, breakdown
+
+**Look**:
+One way a brand's own ads and posts are made, as the brand scan found it from its past ads, such as "product-focused studio ads" or "spare text-led cards". A brand has up to 5. Each has its share of the brand's paid ads, weighted by how long each ran, its rules (colours and where they come from, lettering, devices, selling parts, picture kind, finish, logo) and its layouts. A person can switch a look off so new drafts don't use it, but can't edit its words: a look is what the brand's ads show.
+_Avoid_: Style (the edit panel's tab), theme, template, family
+
+**Layout** (of a look):
+One arrangement inside a look, shared by some of its past ads, such as "headline over the product" or "review card above the product": what it is for, where the subject, texts, devices and logo sit, what it carries, and its past ads, most proven first.
+_Avoid_: Format (that is a size), kind, template
+
+**Repeat**:
+A past ad that is another version of the same design as an earlier one: the same layout and message made again for another product, in other colours, at another crop or with changed words. It is folded onto its design's lead, the version that weighs most, and counted, not read as a design of its own.
+_Avoid_: Duplicate, copy, variant
+
+**Brand core**:
+What a brand is, in words, as the brand scan writes it from its website and its own ads' and posts' words: what it sells in one line, its audience, its positioning, its product lines, the offers it shows, its voice (traits, how it writes, the words it uses and never uses, its own lines), how its paid ads' words differ, its logo and its colours. A voice the person writes in the brand kit replaces the core's.
+_Avoid_: Brand brief, persona, brand DNA
 
 **Products feed**:
 The brand feed the brand scan fills from the brand's shop, one row per thing it sells, each with its own price and photo.
@@ -757,6 +769,10 @@ Everything grown from one brief: its round, the sections made from its drafts wi
 **Round**:
 One planning call and the four drafts it produced, placed as a section.
 
+**Blueprint**:
+The ad a strict draft is built on: one of the brand's past ads, or the reference ad the person attached. The draft keeps its layout and look and gets a new scene and new words. A round's other drafts are free: each takes one of the brand's looks and makes its own layout. A round's drafts are all free unless it asks for strict ones or the person attached a reference ad.
+_Avoid_: Template, base ad, model ad
+
 **Draft**:
 A frame holding one AI-made picture. It stays with the team until it is starred.
 _Avoid_: Generation, option, candidate
@@ -806,11 +822,11 @@ What a person asks the AI for in one go: a round, more like this, try again, a r
 _Avoid_: Job kind, action, feature alone (that is what a plan unlocks)
 
 **AI function**:
-One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split, the reading, the site scrape, the ad library, the posts, the LinkedIn ads, the ad read, the brand profile and the shop read are the AI functions.
+One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split, the reading, the site scrape, the ad library, the posts, the LinkedIn ads, the screen, the full read, the design families, the looks group, the looks assign, the look card, the brand core and the shop read are among the AI functions.
 _Avoid_: Task, skill, endpoint, action
 
 **Brand scan**:
-The AI feature that reads a brand's website, ads and posts, and writes the brand profile, the brand kit's empty fields, the past ads and the Products feed. It never changes what the person set or edited. It is free to the workspace: nothing is held or charged, while each call's real cost goes to the call log. A brand is scanned at most once a day and a workspace three brands a day; a failed scan isn't counted.
+The AI feature that reads a brand's website, ads and posts, and writes the past ads, the brand kit's looks and brand core, its empty fields and the Products feed. It never changes what the person set or edited. It is free to the workspace: nothing is held or charged, while each call's real cost goes to the call log. A brand is scanned at most once a day and a workspace three brands a day; a failed scan isn't counted.
 _Avoid_: Crawl, import, onboarding scan
 
 **Preset**:

@@ -1,12 +1,12 @@
 // The brand scan's tests' fixtures: the two recorded brands, Sleepy Owl and Rocketlane, their sites standing in for
 // their own, a seller answering every call from their recorded scan, and the scan run end to end by the feature
 // runner, against Postgres. Imported by tests only.
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll } from 'vitest'
 
-import { brandKits, fontFaces, newId } from '@dazbee/db'
+import { brandKits, fontFaces, newId, pastAds } from '@dazbee/db'
 import type { BrandScanInput, UsageUnit } from '@dazbee/schema'
 
 import type { PictureFiles } from '../call.ts'
@@ -15,6 +15,7 @@ import type { RecordedCall } from '../sellers/recording.ts'
 import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest, useSeller } from '../sellers/seller.ts'
 import { addPrices, db, memoryFiles, newSeller, pngOf } from '../test-ai.ts'
 import { type FlowWorkspace, runFlow, saveFlow } from './test-features.ts'
+import type { FeatureRun } from './types.ts'
 
 /** The two recorded brands' keys. */
 export type Brand = 'sleepyowl' | 'rocketlane'
@@ -23,10 +24,10 @@ export type Brand = 'sleepyowl' | 'rocketlane'
 export type Page = { branding: Record<string, unknown>; metadata: Record<string, unknown> } & Record<string, unknown>
 
 /**
- * Each AI function's output, by its name, or by its name and the call's place (`ad-library#4`), which wins, for a
- * seller to answer with in place of the recorded one.
+ * Each AI function's output, or how to answer a request with it, by its name, or by its name and the call's place
+ * (`ad-library#4`), which wins, for a seller to answer with in place of the recorded one.
  */
-export type Answers = Partial<Record<string, SellerOutput | 'fail'>>
+export type Answers = Partial<Record<string, SellerOutput | 'fail' | ((request: SellerRequest) => SellerOutput)>>
 
 /** The two recorded brands: their names, websites and where their logos are served. */
 export const BRANDS = {
@@ -65,6 +66,17 @@ const PRICES = (
 
 /** The keys a scraper's answer names a picture's link by. */
 const PICTURE_KEYS = new Set(['image', 'original_image_url', 'resized_image_url', 'display_uri', 'url'])
+
+/** The answers of the functions no recorded scan made, made up from each request. */
+const MADE_UP: Partial<Record<string, (request: SellerRequest) => SellerOutput>> = {
+  screen: screenAnswer(),
+  'full-read': fullReadAnswer,
+  'design-families': familiesAnswer(),
+  'looks-group': groupAnswer,
+  'looks-assign': assignAnswer,
+  'look-card': cardAnswer,
+  'brand-core': () => ({ kind: 'text', text: '', json: coreAnswer() }),
+}
 
 let sites: TestSites
 
@@ -132,6 +144,31 @@ export async function scan(
   return { job, ended, requests }
 }
 
+/**
+ * Runs a kit rebuild of `who`'s brand, each call answered as a scan of `brand` was, each function in `answers` as it
+ * says, `onCall` run before each answer; the job, how it ended, and the requests its seller was sent.
+ */
+export async function rebuild(
+  who: FlowWorkspace,
+  brand: Brand,
+  answers: Answers = {},
+  { files = memoryFiles(), onCall }: { files?: PictureFiles; onCall?: (fn: string) => Promise<void> } = {},
+) {
+  const requests: SellerRequest[] = []
+  const seller = await recordedSeller(brand, answers, async (request) => {
+    requests.push(request)
+    await onCall?.(request.call.function)
+  })
+  const job = await saveFlow(who, { kind: 'kit-rebuild', input: { brandId: who.brand } })
+  const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside: sites.settings })
+  return { job, ended, requests }
+}
+
+/** A run of a feature as `who`'s workspace, outside any job's calls, for calling a feature's helpers directly. */
+export function runOf(who: FlowWorkspace): FeatureRun {
+  return { db, job: newId(), files: memoryFiles(), workspace: who.workspace, outside: sites.settings }
+}
+
 /** The recorded site of `brand`, its page changed by `change`, as the site scrape's answer. */
 export function siteWith(brand: Brand, change: (page: Page) => Page): Answers {
   const site = recordedOutput(brand, 'site-scrape')
@@ -143,6 +180,7 @@ export function siteWith(brand: Brand, change: (page: Page) => Page): Answers {
 export function recordedCalls(brand: Brand, fn: string): RecordedCall[] {
   const dir = new URL(`${fn}/`, RECORDED)
   const calls: RecordedCall[] = []
+  if (!existsSync(dir)) return calls
   for (const preset of readdirSync(dir)) {
     for (const folder of readdirSync(new URL(`${preset}/`, dir))) {
       const call = JSON.parse(readFileSync(new URL(`${preset}/${folder}/call.json`, dir), 'utf8')) as RecordedCall
@@ -177,13 +215,13 @@ export async function uploadFonts(who: FlowWorkspace, families: string[]): Promi
   }
 }
 
-/** What the scans wrote beside the brand's kit: its profile, its unmatched fonts and its accounts. */
+/** What the scans wrote beside the brand's kit: its brand core and looks, its unmatched fonts and its accounts. */
 export async function besideKit(who: FlowWorkspace) {
   const [row] = await db
-    .select({ profile: brandKits.profile, unmatchedFonts: brandKits.unmatchedFonts, accounts: brandKits.accounts })
+    .select({ looks: brandKits.looks, unmatchedFonts: brandKits.unmatchedFonts, accounts: brandKits.accounts })
     .from(brandKits)
     .where(and(eq(brandKits.brandId, who.brand), eq(brandKits.workspaceId, who.workspace)))
-  return { profile: row?.profile ?? null, unmatchedFonts: row?.unmatchedFonts ?? [], accounts: row?.accounts ?? null }
+  return { looks: row?.looks ?? null, unmatchedFonts: row?.unmatchedFonts ?? [], accounts: row?.accounts ?? null }
 }
 
 /**
@@ -202,7 +240,8 @@ async function recordedSeller(
       const { function: fn, index } = request.call
       await onCall(request)
       const recorded = recordedCalls(brand, fn).find((call) => call.callIndex === index)
-      const answer = answers[`${fn}#${index}`] ?? answers[fn] ?? recorded?.output
+      const given = answers[`${fn}#${index}`] ?? answers[fn] ?? recorded?.output ?? MADE_UP[fn]
+      const answer = typeof given === 'function' ? given(request) : given
       if (answer === 'fail') throw new SellerError('refused', { status: 400 })
       if (!answer || answer.kind !== 'text')
         throw new SellerError(`no recording of ${fn} at ${index}`, { status: 404, code: 'not_recorded' })
@@ -213,6 +252,181 @@ async function recordedSeller(
   for (const model of ['firecrawl-scrape-v2', 'scrapecreators-api', 'gpt-6-luna', 'gpt-6.1-terra'])
     await addPrices(seller, model, PRICES)
   return adapter
+}
+
+/** A brand core's answer, its one line `oneLine`. */
+export function coreAnswer(oneLine = 'A made-up brand that sells made-up things') {
+  return {
+    one_line: oneLine,
+    audience: 'People who buy made-up things',
+    positioning: 'The only made-up brand',
+    product_lines: [{ name: 'Made-up things', kind: 'physical' }],
+    offers_seen: [],
+    voice: {
+      traits: ['plain'],
+      how_it_writes: 'Short sentences',
+      uses: ['made up'],
+      never: ['hype'],
+      own_lines: ['It is made up.'],
+    },
+    ad_voice: 'The same as its posts',
+    logo: 'A black wordmark',
+    brand_colours: [{ hex: '#000000', name: 'black' }],
+  }
+}
+
+/**
+ * A screen's answer to `request` that keeps each item `keep` says, given the item's label and number; by default it
+ * keeps every item.
+ */
+export function screenAnswer(keep: (label: string, n: number) => boolean = () => true) {
+  return (request: SellerRequest): SellerOutput => {
+    const labels = request.input.kind === 'text' ? (request.input.labels ?? []) : []
+    const items = labels.map((label, i) => ({
+      n: i + 1,
+      kind: 'own_design',
+      keep: keep(label, i + 1),
+      purpose: 'product benefit',
+      shows_product: true,
+      note: 'made up',
+    }))
+    return { kind: 'text', text: '', json: { items } }
+  }
+}
+
+/** A full read's answer to `request`: each item read with its headline the key of the first picture it was sent. */
+export function fullReadAnswer(request: SellerRequest): SellerOutput {
+  if (request.input.kind !== 'text') return { kind: 'text', text: '', json: { items: [] } }
+  const { labels = [], pictures } = request.input
+  const items = labels.flatMap((label, i) => {
+    const n = /^Item (\d+)\. /.exec(label)?.[1]
+    return n ? [readOf(Number(n), pictures[i] ?? '')] : []
+  })
+  return { kind: 'text', text: '', json: { items } }
+}
+
+/** A families call's answer to any request: `families`, each its members' numbers; by default none. */
+export function familiesAnswer(families: number[][] = []) {
+  return (): SellerOutput => ({
+    kind: 'text',
+    text: '',
+    json: { families: families.map((members) => ({ members, varies: ['colours'], note: 'made up' })) },
+  })
+}
+
+/**
+ * A group call's answer to `request`: its designs in two looks, those numbered odd in "Look A" and the even in "Look
+ * B", each look's first three its examples.
+ */
+export function groupAnswer(request: SellerRequest): SellerOutput {
+  const count = request.input.kind === 'text' ? (request.input.labels ?? []).length : 0
+  const numbers = Array.from({ length: count }, (_, i) => i + 1)
+  const look = (name: string, members: number[]) => ({
+    name,
+    what_makes_it: 'made up',
+    tells_apart: 'made up',
+    examples: members.slice(0, 3),
+    members,
+  })
+  const styles = [
+    look(
+      'Look A',
+      numbers.filter((n) => n % 2 === 1),
+    ),
+    look(
+      'Look B',
+      numbers.filter((n) => n % 2 === 0),
+    ),
+  ]
+  return { kind: 'text', text: '', json: { styles, outliers: [] } }
+}
+
+/**
+ * An assign call's answer to `request`: each design it sorts in "Look A" when numbered odd in the call, the look's
+ * name in another case, else in "Look B", every one fitting clearly.
+ */
+export function assignAnswer(request: SellerRequest): SellerOutput {
+  const labels = request.input.kind === 'text' ? (request.input.labels ?? []) : []
+  const items = labels.flatMap((label) => {
+    const n = Number(/^Item (\d+) to sort$/.exec(label)?.[1] ?? 0)
+    return n > 0 ? [{ n, style: n % 2 === 1 ? 'look a' : 'Look B', fit: 3 }] : []
+  })
+  return { kind: 'text', text: '', json: { items } }
+}
+
+/**
+ * A card call's answer to `request`: a made-up look card whose two layouts hold the designs it is shown, those numbered
+ * odd in the call in the first, the others in the second.
+ */
+export function cardAnswer(request: SellerRequest): SellerOutput {
+  const labels = request.input.kind === 'text' ? (request.input.labels ?? []) : []
+  const numbers = labels.flatMap((label) => {
+    const n = Number(/^Item (\d+) \(/.exec(label)?.[1] ?? 0)
+    return n > 0 ? [n] : []
+  })
+  return { kind: 'text', text: '', json: madeUpCard(numbers) }
+}
+
+/** A made-up look card, its first layout of the designs `numbers` holds numbered odd, its second of the others. */
+export function madeUpCard(numbers: readonly number[]) {
+  const layout = (name: string, designs: number[]) => ({
+    name,
+    for_what: 'made up',
+    designs,
+    layout: 'made up',
+    pieces: 'made up',
+  })
+  return {
+    look: 'made up',
+    used_for: 'made up',
+    picture_kind: 'studio product photo',
+    colour_source: 'the product',
+    colour_recipe: { most_common: 'made up', items: 1, other_ways: [] },
+    colour_sets: [],
+    lettering: [],
+    kinds: [
+      layout(
+        'Layout one',
+        numbers.filter((n) => n % 2 === 1),
+      ),
+      layout(
+        'Layout two',
+        numbers.filter((n) => n % 2 === 0),
+      ),
+    ],
+    devices: [],
+    ad_parts: [],
+    product: 'made up',
+    imagery: 'made up',
+    copy: { headline: 'made up', other_texts: 'made up', call_to_action: 'made up', examples: [] },
+    logo: 'made up',
+    carousel: 'made up',
+    keep: [],
+    avoid: [],
+    image_description: 'made up',
+  }
+}
+
+/** A made-up full read of the item numbered `n`, its headline `headline`. */
+export function readOf(n: number, headline: string) {
+  return {
+    n,
+    picture_kind: 'studio product photo',
+    purpose: 'product benefit',
+    backdrop: 'a flat blue backdrop',
+    colours: [{ hex: '#1774FF', role: 'backdrop' }],
+    colour_scheme: 'brand colours only',
+    texts: [
+      { role: 'headline', words: headline, lettering: 'bold sans', colour: 'white', size: 'large', place: 'top' },
+    ],
+    layout: 'the product in the middle, the headline above',
+    devices: [],
+    ad_parts: [],
+    product: 'one pack',
+    imagery: 'a studio shot',
+    mood: 'calm',
+    slides: { each: [], same_across: '' },
+  }
 }
 
 /** Every link to a picture in a scraper's answer, as the ad libraries and Instagram name them. */
@@ -226,4 +440,24 @@ function pictureLinks(json: unknown): string[] {
         : []
       : pictureLinks(value),
   )
+}
+
+/** The requests a scan's seller was sent. */
+export type Requests = Awaited<ReturnType<typeof scan>>['requests']
+
+/** The text calls of `fn` a scan's seller was sent, in the order of their places. */
+export function sent(requests: Requests, fn: 'screen' | 'full-read' | 'looks-assign') {
+  return requests
+    .filter((request) => request.call.function === fn)
+    .sort((a, b) => a.call.index - b.call.index)
+    .flatMap((request) => (request.input.kind === 'text' ? [request.input] : []))
+}
+
+/** The brand's past ads, from `source` or every place, the longest-running first. */
+export async function pastAdsOf(who: FlowWorkspace, source?: 'meta' | 'instagram' | 'linkedin') {
+  return db
+    .select()
+    .from(pastAds)
+    .where(and(eq(pastAds.brandId, who.brand), source ? eq(pastAds.source, source) : undefined))
+    .orderBy(asc(pastAds.startedAt), asc(pastAds.sourceId))
 }

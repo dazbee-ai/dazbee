@@ -5,13 +5,14 @@ import { describe, expect, it } from 'vitest'
 import {
   answerSchema,
   type BrandFacts,
-  type BrandProfile,
   CHAT_TOOLS,
   type ChatContextItem,
   ChatRouterAnswer,
   type ChatTool,
+  type KitSummary,
 } from '@dazbee/schema'
 
+import { testKit } from '../test-kit.ts'
 import { chatRouter, chatRouterCall, type ChatRouterTake } from './chat-router.ts'
 
 const BRAND: BrandFacts = {
@@ -21,28 +22,8 @@ const BRAND: BrandFacts = {
   voice: 'Warm, direct, craft-focused.',
 }
 
-function makeProfile(lines: string[]): BrandProfile {
-  return {
-    oneLine: { scanned: 'Small-batch cold brew coffee cans' },
-    audience: { scanned: 'Busy creative professionals' },
-    pains: { scanned: ['Afternoon slump', 'Acidic coffee'] },
-    positioning: { scanned: 'Smooth low-acid energy without cafe queues' },
-    productLines: { scanned: lines.map((name) => ({ name, kind: 'physical' as const })) },
-    offersSeen: { scanned: ['20% off first box'] },
-    voice: { scanned: 'Warm and crisp' },
-    look: { scanned: 'Editorial product shots on warm stone' },
-    adKinds: { scanned: [] },
-    dos: { scanned: ['Zero sugar', '18-hour steep'] },
-    donts: { scanned: ['Cheap neon discounts'] },
-    loudness: { scanned: 'Quiet editorial' },
-    devices: { scanned: [] },
-    finishWords: { scanned: ['clean', 'warm'] },
-    scannedAt: '2026-12-15T00:00:00.000Z',
-  }
-}
-
-const SINGLE_LINE = makeProfile(['Cold Brew Cans'])
-const MULTI_LINE = makeProfile(['Cold Brew Cans', 'Whole Bean Bags', 'Matcha Tins'])
+const SINGLE_LINE = testKit(['Cold Brew Cans'])
+const MULTI_LINE = testKit(['Cold Brew Cans', 'Whole Bean Bags', 'Matcha Tins'])
 
 const BOARD_TAKES: ChatRouterTake[] = [
   { id: 'take-1', name: 'Take 1', sectionTitle: 'Diwali gifting', width: 1080, height: 1080 },
@@ -54,7 +35,7 @@ interface ToolCase {
   id: number
   message: string
   expectedTool: ChatTool
-  profile?: BrandProfile
+  kit?: KitSummary
   context?: ChatContextItem[]
   /** Substrings that MUST appear in the prompt sent to the model so the LLM has the signal to route correctly. */
   mustIncludePrompt: string[]
@@ -95,7 +76,7 @@ const CASES: ToolCase[] = [
   {
     id: 5,
     message: 'Ideas for our Matcha Tins launch',
-    profile: MULTI_LINE,
+    kit: MULTI_LINE,
     expectedTool: 'write_ideas',
     mustIncludePrompt: ['Matcha Tins', 'Whole Bean Bags'],
     answer: { brief: 'Matcha Tins launch', reply: 'Writing 6 Matcha Tins launch ideas.' },
@@ -126,7 +107,7 @@ const CASES: ToolCase[] = [
   {
     id: 9,
     message: 'Run 4 takes for our Whole Bean Bags holiday bundle',
-    profile: MULTI_LINE,
+    kit: MULTI_LINE,
     expectedTool: 'make_takes',
     mustIncludePrompt: ['Whole Bean Bags'],
     answer: { brief: 'Whole Bean Bags holiday bundle', reply: 'Making 4 takes now.' },
@@ -134,7 +115,7 @@ const CASES: ToolCase[] = [
   {
     id: 10,
     message: 'Make 4 takes with this product',
-    profile: MULTI_LINE,
+    kit: MULTI_LINE,
     context: [{ kind: 'product', feedId: 'f1', rowId: 'r1', label: 'Classic Cold Brew' }],
     expectedTool: 'make_takes',
     mustIncludePrompt: ['Picked product: Classic Cold Brew'],
@@ -260,7 +241,7 @@ const CASES: ToolCase[] = [
   },
   {
     id: 24,
-    message: 'Who is our target audience in the brand profile?',
+    message: 'Who is our target audience in the brand kit?',
     expectedTool: 'answer_brand',
     mustIncludePrompt: ['Busy creative professionals'],
     answer: { reply: 'Busy creative professionals looking for smooth low-acid energy.' },
@@ -269,13 +250,13 @@ const CASES: ToolCase[] = [
     id: 25,
     message: 'What should we avoid in our brand voice?',
     expectedTool: 'answer_brand',
-    mustIncludePrompt: ['Cheap neon discounts'],
-    answer: { reply: 'Avoid cheap neon discounts; stay warm and grounded.' },
+    mustIncludePrompt: ['Stock photos'],
+    answer: { reply: 'Avoid stock photos; stay warm and grounded.' },
   },
   {
     id: 26,
     message: 'Which product lines do we have?',
-    profile: MULTI_LINE,
+    kit: MULTI_LINE,
     expectedTool: 'answer_brand',
     mustIncludePrompt: ['Cold Brew Cans', 'Whole Bean Bags', 'Matcha Tins'],
     answer: { reply: 'Cold Brew Cans, Whole Bean Bags, and Matcha Tins.' },
@@ -285,7 +266,7 @@ const CASES: ToolCase[] = [
   {
     id: 27,
     message: 'Make 4 ads for our festive campaign',
-    profile: MULTI_LINE,
+    kit: MULTI_LINE,
     expectedTool: 'ask_clarification',
     mustIncludePrompt: ['Cold Brew Cans', 'Whole Bean Bags', 'Matcha Tins'],
     answer: {
@@ -345,7 +326,7 @@ describe('chatRouter', () => {
     const call = chatRouterCall({
       message: 'Make story and banner sizes for Take 1',
       brand: BRAND,
-      profile: MULTI_LINE,
+      kit: MULTI_LINE,
       projectBrief: 'Diwali gifting push — focus on corporate gift boxes.',
       context: [
         { kind: 'take', id: 'take-1', label: 'Take 1', width: 1080, height: 1080 },
@@ -371,7 +352,7 @@ describe('chatRouter', () => {
       const call = chatRouterCall({
         message: c.message,
         brand: BRAND,
-        profile: c.profile ?? SINGLE_LINE,
+        kit: c.kit ?? SINGLE_LINE,
         context: c.context,
         takes: BOARD_TAKES,
       })

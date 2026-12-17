@@ -1,11 +1,18 @@
 // Choosing which of a page's ads a brand scan keeps: no video, each ad once, none whose copy was removed, the
-// longest-running first, at most ten; and reading the ad library's answer into ads.
+// longest-running first, at most ten kept and every one, no dynamic product ad, for the looks; and reading
+// the ad library's answer into ads.
 import { describe, expect, it } from 'vitest'
 
-import { keptMetaAds, MAX_META_ADS, type MetaAd, metaAdsOf } from './ad-library.ts'
+import { collectedMetaAds, keptMetaAds, MAX_META_ADS, type MetaAd, metaAdsOf } from './ad-library.ts'
 
 /** An image ad started on day `day` of December 2026, of the collation `collation`. */
-function adOf(id: string, day: number | null, collation: string | null = null, video = false): MetaAd {
+function adOf(
+  id: string,
+  day: number | null,
+  collation: string | null = null,
+  video = false,
+  productFeed = false,
+): MetaAd {
   return {
     source: 'meta',
     sourceId: id,
@@ -13,10 +20,20 @@ function adOf(id: string, day: number | null, collation: string | null = null, v
     link: null,
     startedAt: day === null ? null : new Date(Date.UTC(2026, 11, day)),
     words: '',
+    pictures: [`https://cdn.example/${id}.jpg`],
+    slides: 0,
+    daysRunning: null,
+    adType: 'IMAGE',
+    caption: '',
+    notes: '',
     collation,
     video,
+    productFeed,
   }
 }
+
+/** A day, in milliseconds. */
+const DAY = 86_400_000
 
 const none = () => false
 
@@ -51,7 +68,8 @@ describe('metaAdsOf', () => {
         'not an ad',
       ],
     }
-    expect(metaAdsOf({ kind: 'text', text: '', json })).toEqual([
+    const now = new Date(1_750_921_200_000 + 10.5 * DAY)
+    expect(metaAdsOf({ kind: 'text', text: '', json }, now)).toEqual([
       {
         source: 'meta',
         sourceId: '1',
@@ -59,8 +77,15 @@ describe('metaAdsOf', () => {
         link: 'https://www.facebook.com/ads/library?id=1',
         startedAt: new Date(1_750_921_200_000),
         words: 'text: "Wake up." title: "Cold brew" button: "Shop now"',
+        pictures: ['https://cdn.example/card.jpg'],
+        slides: 0,
+        daysRunning: 10,
+        adType: 'DCO',
+        caption: 'Wake up.',
+        notes: 'ad title: Cold brew\nbutton: Shop now',
         collation: 'c1',
         video: false,
+        productFeed: false,
       },
       {
         source: 'meta',
@@ -69,11 +94,46 @@ describe('metaAdsOf', () => {
         link: 'https://www.facebook.com/ads/library/?id=2',
         startedAt: null,
         words: 'text: "" title: "" button: ""',
+        pictures: ['https://cdn.example/2.jpg'],
+        slides: 0,
+        daysRunning: null,
+        adType: 'VIDEO',
+        caption: '',
+        notes: '',
         collation: null,
         video: true,
+        productFeed: false,
       },
     ])
     expect(metaAdsOf({ kind: 'text', text: '', json: { message: 'no page' } })).toEqual([])
+  })
+
+  it('gives a carousel its first four slides and its count of slides, and marks a dynamic product ad', () => {
+    const card = (n: number) => ({ original_image_url: `https://cdn.example/${n}.jpg` })
+    const json = {
+      results: [
+        { ad_archive_id: '1', snapshot: { display_format: 'CAROUSEL', cards: [1, 2, 3, 4, 5].map(card) } },
+        { ad_archive_id: '2', snapshot: { display_format: 'DPA', images: [card(6)] } },
+      ],
+    }
+    const [carousel, feed] = metaAdsOf({ kind: 'text', text: '', json })
+    expect(carousel?.pictures).toEqual([1, 2, 3, 4].map((n) => `https://cdn.example/${n}.jpg`))
+    expect([carousel?.slides, feed?.slides]).toEqual([5, 0])
+    expect([carousel?.productFeed, feed?.productFeed]).toEqual([false, true])
+  })
+})
+
+describe('collectedMetaAds', () => {
+  it('collects every live image ad, each once by its collation, longest-running first, with no video and no dynamic product ad', () => {
+    const ads = [
+      ...Array.from({ length: 14 }, (_, i) => adOf(`ad${i}`, 20 - i)),
+      adOf('copy', 1, 'x'),
+      adOf('copy2', 2, 'x'),
+      adOf('video', 1, null, true),
+      adOf('feed', 1, null, false, true),
+    ]
+    const collected = collectedMetaAds(ads, (ad) => ad.sourceId === 'ad0')
+    expect(collected.map((ad) => ad.sourceId)).toEqual(['copy', ...Array.from({ length: 13 }, (_, i) => `ad${13 - i}`)])
   })
 })
 

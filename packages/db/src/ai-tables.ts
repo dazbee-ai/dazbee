@@ -31,7 +31,7 @@ import {
   DAILY_CHECK_STATES,
   GRANT_SOURCES,
   LEDGER_KINDS,
-  type RoundPlanAnswer,
+  type StoredRoundPlan,
   UPLOADED_SELLERS,
   type Usage,
   USAGE_UNITS,
@@ -205,6 +205,11 @@ export const aiJobs = pgTable(
     /** Legacy mode column (nullable, unused now that Fast and Precise are removed) and the preset of each AI function. */
     mode: text(),
     presets: jsonb().$type<Record<string, string>>(),
+    /** What its first attempt planned its calls from, such as the items each of a brand scan's screens looks at, so a
+     * retried attempt builds them alike and each replayed answer lands on what it was made for. */
+    plan: jsonb(),
+    /** How far a brand scan has got, as its page plays it, with where the pictures it shows are stored. */
+    progress: jsonb(),
     /** The tab that holds a layering job's finish, and until when unless it renews it. */
     finishHolder: text('finish_holder'),
     finishUntil: timestamp('finish_until', { withTimezone: true }),
@@ -331,7 +336,7 @@ export const aiBriefs = pgTable(
     height: integer().notNull(),
     /** Legacy mode column (nullable, unused now that Fast and Precise are removed). */
     mode: text(),
-    plan: jsonb().$type<RoundPlanAnswer>(),
+    plan: jsonb().$type<StoredRoundPlan>(),
     /** The person who wrote it. */
     createdBy: text('created_by').notNull(),
     createdAt: createdAt(),

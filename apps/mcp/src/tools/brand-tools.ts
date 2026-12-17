@@ -1,5 +1,5 @@
 // The tool that scans a brand's website: the API saves the link as the brand's website and starts the scan, which
-// fills the brand kit's empty roles and writes the brand's profile; without a link the tool answers how the latest
+// fills the brand kit's empty roles and writes the brand's looks and brand core; without a link the tool answers how the latest
 // scan went, starting one when the brand was never scanned.
 import { z } from 'zod'
 
@@ -14,7 +14,7 @@ export const BRAND_TOOLS: Tool[] = [
     name: 'brand_from_website',
     title: 'Scan a brand’s website into its kit',
     description:
-      'With a link, saves it as the brand’s website and starts a scan of it, which fills the brand kit’s empty roles (the logo, added to the brand’s images, the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body, and the tone of voice) and writes the brand’s profile; it never changes what the person set. The scan runs for about a minute. Without a link, it answers how the brand’s latest scan went, and starts one of the website the brand has when it was never scanned. A brand is scanned once a day; a failed scan may be started again with its link. Needs an access that edits, from a member who may edit the kit.',
+      'With a link, saves it as the brand’s website and starts a scan of it, which fills the brand kit’s empty roles (the logo, added to the brand’s images, the colours Primary, Secondary, Accent, Background and Text, and the fonts Heading and Body), sorts the designs of the brand’s ads and posts into looks and writes the brand’s brand core; it never changes what the person set. The scan runs for a few minutes. Without a link, it answers how the brand’s latest scan went, and starts one of the website the brand has when it was never scanned. A brand is scanned once a day; a failed scan may be started again with its link. Needs an access that edits, from a member who may edit the kit.',
     readOnly: false,
     openWorld: true,
     input: z.object({
@@ -72,11 +72,11 @@ function scanNotes(status: BrandScanStatus): string[] {
     case 'waiting':
     case 'running':
       return [
-        'The scan reads the site, then writes the brand’s profile, filling the kit’s empty roles as it goes. Call brand_from_website again for this brand, without the link, in about a minute to see how it went.',
+        'The scan reads the site and the brand’s ads and posts, fills the kit’s empty roles, sorts the brand’s designs into looks and writes its brand core. Call brand_from_website again for this brand, without the link, in a few minutes to see how it went.',
       ]
     case 'done':
       return [
-        'The scan is done: the brand kit’s empty roles were filled from the site, and the brand’s profile was written.',
+        'The scan is done: the brand kit’s empty roles were filled from the site, and the brand’s looks and brand core were written.',
       ]
     case 'failed':
       return status.failure === 'site'

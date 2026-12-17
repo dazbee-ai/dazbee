@@ -1,5 +1,5 @@
 // The draft: one ad drawn from a round plan's prompt, with the brief's pictures.
-import { type AiSize, type CallInput, MAX_REFERENCES, type RoundPlanAnswer } from '@dazbee/schema'
+import { type AiSize, type CallInput, MAX_REFERENCES, type StoredRoundPlan } from '@dazbee/schema'
 
 import { callSize, pictureLimits, shapeOf } from '../call-size.ts'
 import { DRAFT_PROMPT, PICTURES_SENTENCE } from '../prompts/ads/draft.ts'
@@ -55,18 +55,24 @@ export function withoutLogoAlone(pictures: string[], logoKey: string | undefined
  * Draft `n`'s picture call: the plan's prompt for it with the pictures sentence when the call
  * sends pictures, or `plain`, the draft preset's own prompt, filled in when the plan gave none;
  * the picked product photo is included only when `plan.ads[n].shows_product` is true, and the
- * logo is never sent on its own.
+ * logo is never sent on its own. A draft the two planners planned is sent the product photo alone,
+ * when it shows the product, and no picture otherwise, as the brand kit lab drew it.
  */
 export function draftCall(
   brief: DraftBrief,
-  plan: RoundPlanAnswer | null,
+  plan: StoredRoundPlan | null,
   n: number,
   model: string,
   plain: string,
 ): CallInput {
-  const showsProduct = plan?.ads[n]?.shows_product ?? true
-  const pictures = withoutLogoAlone(briefPictures(brief, showsProduct), brief.logoKey)
-  const planned = plan?.ads[n]?.prompt.trim()
+  const ad = plan?.ads[n]
+  const showsProduct = ad?.shows_product ?? true
+  const pictures = ad?.planner
+    ? showsProduct && brief.productPhotoKey
+      ? [brief.productPhotoKey]
+      : []
+    : withoutLogoAlone(briefPictures(brief, showsProduct), brief.logoKey)
+  const planned = ad?.prompt.trim()
   const prompt = planned
     ? [planned, ...(pictures.length > 0 ? [PICTURES_SENTENCE] : [])].join('\n\n')
     : plain

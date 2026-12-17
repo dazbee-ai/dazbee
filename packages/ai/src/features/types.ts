@@ -9,13 +9,16 @@ import type { SafeFetchSettings } from '../outside/safe-fetch.ts'
 
 /**
  * What decides which calls a job makes, known from its input and, before it is asked for, from what the screen
- * knows: how many sizes or frames it works on, whether it has a reference ad, and the size its layer splits run
- * at, for a job that splits layers.
+ * knows: how many sizes or frames it works on, whether it has a reference ad, the size its layer splits run at, for
+ * a job that splits layers, and whether a round is planned from the brand kit's looks.
  */
 export interface Shape {
   count: number
   reference: boolean
   layerSize?: LayerSplitSize
+  looks?: boolean
+  /** For a round the kit's looks plan: how many of its ads the strict planner builds. */
+  strictAds?: number
 }
 
 /**

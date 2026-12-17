@@ -1,5 +1,6 @@
-// The routes of a brand's kit: reading it and saving it whole; reading what the brand's scans learned and editing its
-// brand profile; and scanning the brand's website and reading how the scan goes.
+// The routes of a brand's kit: reading it and saving it whole; reading what the brand's scans learned and correcting
+// it; reading its looks, switching one off and rebuilding them; and scanning the brand's website and
+// reading how the scan goes, with the pictures it shows as it plays.
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
 
@@ -11,22 +12,17 @@ import {
   type BrandScanRefusal,
   type BrandScanRefused,
   CorrectAccount,
-  EditProfileField,
-  ProfileFieldName,
   SaveBrandKit,
+  SetLookOff,
   SetPastAdRemoved,
   StartBrandScan,
 } from '@dazbee/schema'
+import type { Storage } from '@dazbee/storage'
 
 import { body, type Env, error, requireWriter } from '../http.ts'
-import {
-  brandProfileView,
-  correctAccount,
-  editProfile,
-  type ProfileEditRefusal,
-  setPastAdRemoved,
-} from './brand-profile.ts'
-import { scanStatus, startBrandScan, startKitRebuild, websiteLink } from './brand-scan.ts'
+import { scanPicture, scanStatus, startBrandScan, startKitRebuild, websiteLink } from './brand-scan.ts'
+import { kitLooksView, setLookOff } from './kit-looks.ts'
+import { brandScanView, correctAccount, setPastAdRemoved } from './scan-view.ts'
 
 /** What each refusal to start a scan answers. */
 const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 503]> = {
@@ -34,28 +30,33 @@ const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 50
   'no-website': ['Give the brand’s website, such as example.com', 400],
   'brand-limit': ['This brand was scanned today; scan it again tomorrow', 429],
   'workspace-limit': ['This workspace scanned as many brands as it may today; scan again tomorrow', 429],
+  busy: ['This brand’s kit is being scanned or rebuilt; try again when that ends', 409],
   'not-allowed': ['Only an Owner, Admin or Editor can use AI', 403],
   'used-up': ['This month’s AI is used up', 409],
   stopped: ['AI is paused for today. Try again tomorrow', 503],
 }
 
-/** What a refusal to start a kit rebuild answers when the brand has nothing to rebuild from. */
-const REBUILD_REFUSED: Record<'no-profile' | 'no-past-ads', [string, 404 | 409]> = {
-  'no-profile': ['This brand has no profile yet; scan its website first', 404],
-  'no-past-ads': ['Keep at least one past ad to rebuild the kit from', 409],
-}
-
-/** What each refusal of a profile edit answers. */
-const EDIT_REFUSED: Record<ProfileEditRefusal, [string, 400 | 404]> = {
-  'no-profile': ['This brand has no profile yet; scan its website first', 404],
-  invalid: ['That is not a value this field takes', 400],
+/**
+ * What a refusal to start a kit rebuild answers when the brand has nothing to rebuild from or the day's rebuilds are
+ * used; any other refusal answers as a scan's does.
+ */
+const REBUILD_REFUSED: Record<
+  'no-looks' | 'no-past-ads' | 'brand-limit' | 'workspace-limit',
+  [string, 404 | 409 | 429]
+> = {
+  'no-looks': ['This brand has no looks yet; scan its website first', 404],
+  'no-past-ads': ['Keep at least two past ads to rebuild the looks from', 409],
+  'brand-limit': ['This brand’s looks were rebuilt today; rebuild them again tomorrow', 429],
+  'workspace-limit': ['This workspace rebuilt as many brands’ looks as it may today; rebuild again tomorrow', 429],
 }
 
 export function brandKitRoutes({
   db,
+  storage,
   scans,
 }: {
   db: Db
+  storage: Storage
   /** Where scans' AI jobs are sent, and whether scanning is on. */
   scans: { boss: PgBoss | null; queue: string; on: boolean }
 }): Hono<Env> {
@@ -76,33 +77,28 @@ export function brandKitRoutes({
     return c.json(saved)
   })
 
-  // What the brand's scans learned: its website, its brand profile and the site's fonts Dazbee doesn't have.
-  app.get('/brands/:brandId/kit/profile', async (c) => {
-    return c.json(await brandProfileView(db, c.var.membership.workspaceId, c.var.brand.id))
+  // What the brand's scans learned: its website, the site's fonts Dazbee doesn't have, its accounts, past ads and
+  // Products feed.
+  app.get('/brands/:brandId/kit/scanned', async (c) => {
+    return c.json(await brandScanView(db, c.var.membership.workspaceId, c.var.brand.id))
   })
 
-  // The person's edit of one profile field, kept above what any later scan finds.
-  app.put('/brands/:brandId/kit/profile/:field', requireWriter, async (c) => {
-    const field = ProfileFieldName.safeParse(c.req.param('field'))
-    if (!field.success) return c.json(error('No such profile field'), 404)
-    const input = await body(c.req.raw, EditProfileField)
+  // The brand's looks and every design its scans kept, as the kit page shows them.
+  app.get('/brands/:brandId/kit/looks', async (c) => {
+    return c.json(await kitLooksView(db, c.var.membership.workspaceId, c.var.brand.id))
+  })
+
+  // A look switched off, so no plan uses it, or back on; at once, without a rebuild.
+  app.put('/brands/:brandId/kit/looks/:lookId', requireWriter, async (c) => {
+    const input = await body(c.req.raw, SetLookOff)
     if (input instanceof Response) return input
-    if (input.value === undefined) return c.json(error('Give the field’s value'), 400)
-    const edited = await editProfile(db, c.var.membership.workspaceId, c.var.brand.id, field.data, input.value)
-    if (typeof edited === 'string') return c.json(error(EDIT_REFUSED[edited][0]), EDIT_REFUSED[edited][1])
-    return c.json(edited)
+    const { workspaceId } = c.var.membership
+    const done = await setLookOff(db, workspaceId, c.var.brand.id, c.req.param('lookId'), input.off)
+    return done ? c.body(null, 204) : c.json(error('No such look'), 404)
   })
 
-  // A profile field back to what the latest scan found, its edit dropped.
-  app.delete('/brands/:brandId/kit/profile/:field', requireWriter, async (c) => {
-    const field = ProfileFieldName.safeParse(c.req.param('field'))
-    if (!field.success) return c.json(error('No such profile field'), 404)
-    const reset = await editProfile(db, c.var.membership.workspaceId, c.var.brand.id, field.data, undefined)
-    if (typeof reset === 'string') return c.json(error(EDIT_REFUSED[reset][0]), EDIT_REFUSED[reset][1])
-    return c.json(reset)
-  })
-
-  // A past ad removed from every later profile, or put back.
+  // A past ad, with the other versions of a design it leads, removed from every later plan, or put back; the looks
+  // are then out of date until a rebuild.
   app.patch('/brands/:brandId/kit/past-ads/:pastAdId', requireWriter, async (c) => {
     const input = await body(c.req.raw, SetPastAdRemoved)
     if (input instanceof Response) return input
@@ -139,6 +135,19 @@ export function brandKitRoutes({
     return c.json(await scanStatus(db, workspaceId, c.var.brand.id, scans.on && scans.boss !== null))
   })
 
+  // A picture the brand's scan shows as it plays, by its place in the scan's progress, scaled down.
+  app.get('/brands/:brandId/scan/:jobId/pictures/:place', async (c) => {
+    const place = Number(c.req.param('place'))
+    if (!Number.isInteger(place) || place < 0) return c.json(error('No such picture'), 404)
+    const where = { workspace: c.var.membership.workspaceId, brand: c.var.brand.id, job: c.req.param('jobId') }
+    const picture = await scanPicture(db, storage, { ...where, place })
+    if (!picture) return c.json(error('No such picture'), 404)
+    return c.body(picture.bytes.slice(), 200, {
+      'content-type': picture.contentType,
+      'cache-control': 'private, max-age=3600',
+    })
+  })
+
   // A scan of the brand's website, saving the website given first; 201 with its status, or why it wasn't started.
   app.post('/brands/:brandId/scan', requireWriter, async (c) => {
     const input = await body(c.req.raw, StartBrandScan, { optional: true })
@@ -153,14 +162,16 @@ export function brandKitRoutes({
     )
   })
 
-  // A kit rebuild: the brand style read again from the past ads left in; 201 with its job, or why it wasn't started.
+  // A rebuild of the brand's looks from the past ads left in; 201 with its job, or why it wasn't started.
   app.post('/brands/:brandId/kit/rebuild', requireWriter, async (c) => {
     const starter = { workspace: c.var.membership.workspaceId, brand: c.var.brand, member: c.var.session.userId }
     const started = await startKitRebuild({ db, ...scans }, starter)
     if (started.ok) return c.json({ job: started.job }, 201)
     const { refusal } = started
     const [message, status] =
-      refusal === 'no-profile' || refusal === 'no-past-ads' ? REBUILD_REFUSED[refusal] : SCAN_REFUSED[refusal]
+      refusal in REBUILD_REFUSED
+        ? REBUILD_REFUSED[refusal as keyof typeof REBUILD_REFUSED]
+        : SCAN_REFUSED[refusal as BrandScanRefusal]
     return c.json({ ...error(message), refusal, nextAt: started.nextAt }, status)
   })
 

@@ -5,7 +5,8 @@
 // starts after it. On SIGTERM it stops taking jobs and waits up to 110 s for those running. Settings come
 // from the environment only, each seller's key among them. In development, AI_RECORD_DIR=<folder> also writes
 // every seller's answer to that folder, and AI_REPLAY_DIR=<folder> answers every AI call from it in place of the
-// sellers, at no cost and AI_REPLAY_SPEED (10 by default) times faster than recorded.
+// sellers, at no cost and AI_REPLAY_SPEED (10 by default) times faster than recorded; with AI_REPLAY_ONLY=<seller,...>
+// only those sellers' calls are replayed and the rest go to the sellers whose keys are set.
 import { createServer } from 'node:http'
 
 import { PgBoss } from 'pg-boss'
@@ -39,7 +40,7 @@ const STOP_WAIT_MS = 110_000
 const databaseUrl = process.env.DATABASE_URL
 if (!databaseUrl) throw new Error('DATABASE_URL is not set')
 const port = Number(process.env.WORKER_PORT ?? 8790)
-const callLimit = Number(process.env.WORKER_AI_CALLS ?? 8)
+const callLimit = Number(process.env.WORKER_AI_CALLS ?? 16)
 if (!Number.isInteger(callLimit) || callLimit < 1) throw new Error('WORKER_AI_CALLS is a whole number from 1')
 
 // Each seller whose keys are set: OPENAI_API_KEY, MUSE_API_KEY, OPENROUTER_API_KEY, ZENMUX_API_KEY,

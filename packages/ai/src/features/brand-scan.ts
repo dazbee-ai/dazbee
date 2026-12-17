@@ -1,99 +1,112 @@
-// The brand scan: the brand's website scraped; its accounts found from the site's own links; its Facebook page's
-// active image ads, its LinkedIn ads and its best Instagram posts (the photos and carousels that sell with the
-// product in the picture, as the post pick tells from each one's picture and caption) kept as past ads and each read;
-// a rescan of the same Instagram account reads only its posts since the last scan that picked, keeping the posts that
-// scan kept, and the posts no longer kept are dropped; then its brand
-// profile written from the site, those reads and the accounts, and its brand style read from the kept ads' pictures. Once its calls end, the site's branding fills the kit's
-// empty logo, colours and fonts, and the profile's voice the kit's empty voice, in one save, and the accounts found are
-// written beside the kit. The scan stands on its site and its profile: without either it fails, and what the site gave
-// is still filled in. A stage of ads that fails is left out. Beside the ads, its shop is read into the Products feed;
-// a shop that can't be read is left out too. Every call is free to the workspace.
-import { and, desc, eq, ne, sql } from 'drizzle-orm'
+// The brand scan: the brand's website scraped; its accounts found from the site's own links; every live image ad of its
+// Facebook page, its LinkedIn ads and its Instagram posts collected; each screened from its first picture, notes and
+// caption, up to 240 items with the ads first, and only those the screen keeps as the brand's own designs kept as past
+// ads, each read in full from up to three of its pictures; an item the screen set aside is remembered so no later scan
+// collects it, one stored as a past ad before is dropped, and one an earlier scan screened isn't screened again; the
+// items each screen and full read looks at are kept on the job, so a retried scan gives each call the same items;
+// the past ads read are drawn on numbered grids and the designs made more than once found, each repeat naming its
+// lead; the designs grouped into looks, each given its card; then its brand core written from the site, the words of
+// the past ads read and the site's logo, fetched once. Once its calls end, the site's branding fills the kit's empty
+// logo, colours and fonts in one save, the accounts found and the items set aside are written beside the kit, and the
+// core and the looks are written into it with each look's design sheet. As it goes, it writes its progress to its job
+// for the kit page to play: the site's colours and logo, the items collected, each kept or set aside, the designs
+// folded and grouped into looks, then done. The scan stands on its site and its core:
+// without either it fails, and what the site gave and the looks found are still written. A stage of ads that fails is
+// left out. Beside the ads, its shop is read into the Products feed; a shop that can't be read is left out too. Every
+// call is free to the workspace.
+import { and, eq, sql } from 'drizzle-orm'
 
 import { aiJobs, brandKits } from '@dazbee/db'
 import {
-  AD_READ_CALL_INDEXES,
-  type AdRead,
   BRAND_SCAN_CALL,
   type BrandAccounts,
-  BrandProfileAnswer,
+  type BrandLooks,
   type BrandScanInput,
   type CallInput,
   type CallOutput,
-  type FoundAccounts,
-  PAST_AD_SOURCES,
+  FULL_READ_CALL_INDEXES,
+  LOOKS_ASSIGN_CALL_INDEXES,
+  MAX_FULL_READS,
+  MAX_SCREENED,
   type PastAdSource,
-  POST_PICK_CALL_INDEXES,
-  STYLE_MAX_ADS,
-  styleAnswerOf,
+  SCREEN_CALL_INDEXES,
 } from '@dazbee/schema'
 
-import { keptMetaAds, metaAdsOf, pageAdsCall, pageResultsOf, pageSearchCall } from '../functions/ad-library.ts'
-import { adReadCall, READS_A_CALL } from '../functions/ad-read.ts'
-import { profileCall } from '../functions/brand-profile.ts'
-import { type StyleAd, styleCall } from '../functions/brand-style.ts'
-import { keptLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
-import { looksOf, postPickCall, POSTS_A_PICK } from '../functions/post-pick.ts'
-import {
-  keptPosts,
-  type PostCandidate,
-  postCandidates,
-  type PostLook,
-  postsCall,
-  postsHandleOf,
-  postsToPick,
-  rankedPosts,
-} from '../functions/posts.ts'
+import { collectedMetaAds, metaAdsOf, pageAdsCall, pageResultsOf, pageSearchCall } from '../functions/ad-library.ts'
+import { coreCall, coreOf } from '../functions/brand-core.ts'
+import { headlineOf, MAX_FAMILY_CREATIVES } from '../functions/design-families.ts'
+import { fullReadCall, fullReadsOf, ITEMS_A_READ, PICTURES_AN_ITEM } from '../functions/full-read.ts'
+import { collectedLinkedinAds, linkedinAdsCall } from '../functions/linkedin-ads.ts'
+import { MORE_SLIDES } from '../functions/look-card.ts'
+import { collectedPosts, postsCall } from '../functions/posts.ts'
+import { isCarousel, ITEMS_A_SCREEN, notesOf, screenCall, screensOf } from '../functions/screen.ts'
 import { shopCall, shopItemsOf } from '../functions/shop.ts'
 import { siteCall, type SiteRead, siteReadOf } from '../functions/site-scrape.ts'
-import type { ScrapedAd } from '../functions/types.ts'
+import type { CollectedItem } from '../functions/types.ts'
 import { plainName, type ScanAccounts, scanAccounts } from './brand-accounts.ts'
-import { fillKitFromScan } from './brand-scan-kit.ts'
+import { writeKitLooks } from './brand-kit-looks.ts'
+import { temporaryLogo } from './brand-logo.ts'
+import { fillKitFromScan, type LogoFile, siteColourList, siteLogoFile } from './brand-scan-kit.ts'
+import { familiesOfPlan, type LooksLoaded, looksStaged, looksStages, noLooks } from './brand-scan-looks.ts'
+import { collectedItemOf, NO_PLAN, ScanPlan } from './brand-scan-plan.ts'
 import {
-  dropPastAds,
-  keepPastAds,
+  atStep,
+  collected as collectedProgress,
+  type CollectedTile,
+  folded,
+  grouped,
+  newProgress,
+  type ProgressReport,
+  reportProgress,
+  screened as screenedProgress,
+  siteRead,
+} from './brand-scan-progress.ts'
+import {
+  dropSetAside,
+  keepScreened,
+  keptBefore,
+  keptOf,
   type KeptPastAd,
   pastAdKey,
-  planReads,
   removeTemporary,
   type StoredPastAd,
   storedPastAds,
   temporaryPictures,
-  writeReads,
+  writeFullReads,
 } from './past-ads.ts'
 import { writeProductsFeed } from './products-feed.ts'
 import type { AiFeatureDef, FeatureCall, FeatureRun } from './types.ts'
 
 /**
  * What a scan loads before its first call, and adds to as it goes: the person's corrections of the brand's accounts,
- * the brand's past ads before the scan, the Instagram account the last scan that picked posts read and when it
- * started, the posts each post pick call looks at with their stored thumbnails, by its call index, and, once each
- * place's ads are kept, the past ads kept from it and the past ads each read call reads, by its call index, in the
- * order it numbers them.
+ * the brand's past ads before the attempt, the items set aside before it, and what an earlier attempt of the job
+ * planned; once its ads are collected, the items each screen call looks at with their stored first pictures, by its
+ * call index, and the items an earlier scan kept that were collected again; the past ads each screen call kept and the
+ * items it set aside; the past ads each full read call reads with their stored pictures, by its call index; the
+ * past ads kept from each place; the past ads the families call looks at, with their grids; the site's logo's file
+ * and the stored PNG the core is shown of it; and its progress as its page plays it.
  */
-interface ScanState {
+interface ScanState extends LooksLoaded {
   corrected: BrandAccounts['corrected']
   stored: ReadonlyMap<string, StoredPastAd>
-  picked: { handle: string; at: Date } | null
-  picks: Map<number, { posts: PostCandidate[]; pictures: string[] }>
+  setAsideBefore: ReadonlySet<string>
+  collected: CollectedItem[]
+  screens: Map<number, { items: CollectedItem[]; pictures: string[] }>
+  keptBefore: KeptPastAd[]
+  screened: Map<number, KeptPastAd[]>
+  setAside: Set<string>
+  reads: Map<number, { ads: KeptPastAd[]; pictures: string[][] }>
   kept: Record<PastAdSource, KeptPastAd[]>
-  reads: Map<number, KeptPastAd[]>
+  logo: LogoFile | null
+  logoKey: string | null
+  progress: ProgressReport
 }
 
 /** Why a scan fails when its site's scrape gave no page to read. */
 export const SITE_UNREADABLE = 'the website gave no page to read'
 
-/** Why a scan fails when its profile call's answer isn't a profile. */
-const PROFILE_UNREADABLE = 'the brand profile answer could not be read'
-
-/** The call each place's ads are kept on, the call that lists them; the posts are kept once their picks end. */
-const LIST_CALLS: Readonly<Record<number, Exclude<PastAdSource, 'instagram'>>> = {
-  [BRAND_SCAN_CALL.pageAds]: 'meta',
-  [BRAND_SCAN_CALL.linkedinAds]: 'linkedin',
-}
-
-/** How far before the last scan that picked posts a rescan reads back, for posts Instagram showed late. */
-const RESCAN_OVERLAP_S = 24 * 60 * 60
+/** Why a scan fails when its core call's answer isn't a brand core. */
+const CORE_UNREADABLE = 'the brand core answer could not be read'
 
 /** The input a scraping call's hold is worked out from: free, so any target. */
 const HELD_SCRAPE: CallInput = { kind: 'scrape', target: 'held' }
@@ -101,7 +114,10 @@ const HELD_SCRAPE: CallInput = { kind: 'scrape', target: 'held' }
 /** The input a text call's hold is worked out from: free, so any words. */
 const HELD_TEXT: CallInput = { kind: 'text', instructions: '', prompt: '', pictures: [] }
 
-/** A brand scan: its site; its page search and LinkedIn ads; its page's ads and posts; their reads; its profile. */
+/**
+ * A brand scan: its site; its page search and LinkedIn ads; its page's ads and posts; their screens; their full reads;
+ * their designs, looks and cards; its core.
+ */
 export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
   shape: () => ({ count: 1, reference: false }),
   stages: () => [
@@ -136,143 +152,180 @@ export const brandScan: AiFeatureDef<BrandScanInput, ScanState> = {
       scrape(BRAND_SCAN_CALL.pageAds, 'ad-library', (_input, accounts) =>
         accounts.pageId ? pageAdsCall(accounts.pageId) : null,
       ),
-      scrape(BRAND_SCAN_CALL.posts, 'posts', (_input, accounts, loaded) =>
-        accounts.instagram ? postsCall(accounts.instagram, rescanSince(loaded, accounts.instagram)) : null,
+      scrape(BRAND_SCAN_CALL.posts, 'posts', (_input, accounts) =>
+        accounts.instagram ? postsCall(accounts.instagram) : null,
       ),
     ],
-    POST_PICK_CALL_INDEXES.map((index): FeatureCall<BrandScanInput, ScanState> => ({
+    SCREEN_CALL_INDEXES.map((index): FeatureCall<BrandScanInput, ScanState> => ({
       index,
-      fn: 'post-pick',
-      build({ loaded, prompt }) {
-        const pick = loaded.picks.get(index)
-        return pick ? postPickCall(pick.posts, pick.pictures, prompt) : null
+      fn: 'screen',
+      build({ input, loaded, prompt }) {
+        const screen = loaded.screens.get(index)
+        return screen ? screenCall(input.name, screen.items, screen.pictures, prompt) : null
       },
       held: () => HELD_TEXT,
     })),
-    PAST_AD_SOURCES.flatMap((source) =>
-      AD_READ_CALL_INDEXES[source].map((index): FeatureCall<BrandScanInput, ScanState> => ({
-        index,
-        fn: 'ad-read',
-        build({ loaded, prompt }) {
-          const ads = loaded.reads.get(index) ?? []
-          const pictures = ads.flatMap((ad) => (ad.pictureKey ? [ad.pictureKey] : []))
-          return pictures.length === ads.length && ads.length > 0 ? adReadCall(source, ads, pictures, prompt) : null
-        },
-        held: () => HELD_TEXT,
-      })),
-    ),
+    FULL_READ_CALL_INDEXES.map((index): FeatureCall<BrandScanInput, ScanState> => ({
+      index,
+      fn: 'full-read',
+      build({ input, loaded, prompt }) {
+        const read = loaded.reads.get(index)
+        return read ? fullReadCall(input.name, read.ads, read.pictures, prompt) : null
+      },
+      held: () => HELD_TEXT,
+    })),
+    ...looksStages<BrandScanInput, ScanState>((input) => input.name),
     [
       {
-        index: BRAND_SCAN_CALL.profile,
-        fn: 'brand-profile',
+        index: BRAND_SCAN_CALL.core,
+        fn: 'brand-core',
         standsOn: true,
-        unusable: (output) => (profileOf(output) ? null : PROFILE_UNREADABLE),
+        unusable: (output) => (coreOf(output) ? null : CORE_UNREADABLE),
         build({ input, loaded, answers, prompt }) {
           const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
           if (!site) return null
-          const accounts = accountsOf(input, site, loaded, answers)
-          return profileCall(
-            input.name,
-            input.website,
-            site,
-            { reads: readsOf(loaded), accounts: inUse(accounts.found, loaded.corrected) },
-            prompt,
-          )
-        },
-        held: () => HELD_TEXT,
-      },
-      {
-        index: BRAND_SCAN_CALL.style,
-        fn: 'brand-style',
-        build({ loaded, answers, prompt }) {
-          const ads = styleAdsOf(loaded)
-          if (ads.length === 0) return null
-          const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
-          return styleCall(
-            ads,
-            { colors: Object.values(site?.colors ?? {}), fonts: (site?.fonts ?? []).map((font) => font.family) },
-            prompt,
-          )
+          const items = readInOrder(loaded).map((ad) => ({
+            source: ad.source,
+            daysRunning: ad.daysRunning,
+            caption: ad.caption,
+            texts: ad.fullRead?.texts.map((text) => text.words) ?? [],
+          }))
+          return coreCall(input, site, items, loaded.logoKey, prompt)
         },
         held: () => HELD_TEXT,
       },
     ],
   ],
   async load(on, input) {
-    // An earlier attempt that stopped before its picks ended leaves its thumbnails.
+    // An earlier attempt that stopped before its calls ended leaves the pictures they looked at.
     await removeTemporary(on)
     const [kit] = await on.db
-      .select({ accounts: brandKits.accounts })
+      .select({ accounts: brandKits.accounts, setAside: brandKits.setAside })
       .from(brandKits)
       .where(and(eq(brandKits.brandId, input.brandId), eq(brandKits.workspaceId, on.workspace)))
-    const none = () => ({ meta: [], instagram: [], linkedin: [] })
+    const [job] = await on.db.select({ plan: aiJobs.plan }).from(aiJobs).where(eq(aiJobs.id, on.job))
+    const plan = ScanPlan.safeParse(job?.plan)
+    // A retried attempt plays from the start again.
+    const progress = newProgress()
+    await reportProgress(on, progress, atStep('site'))
     return {
       loaded: {
         corrected: kit?.accounts?.corrected ?? {},
         stored: await storedPastAds(on, input.brandId),
-        picked: await lastPicked(on, input.brandId),
-        picks: new Map(),
-        kept: none(),
+        setAsideBefore: new Set(kit?.setAside ?? []),
+        plan: plan.success ? plan.data : null,
+        collected: [],
+        screens: new Map(),
+        keptBefore: [],
+        screened: new Map(),
+        setAside: new Set(),
         reads: new Map(),
+        kept: { meta: [], instagram: [], linkedin: [] },
+        families: null,
+        looks: noLooks(),
+        logo: null,
+        logoKey: null,
+        progress,
       },
     }
   },
   name: (_on, input) => input.name,
-  async kept(on, input, index, output, { loaded, answers }) {
+  async kept(on, input, index, output, { loaded }) {
     if (index === BRAND_SCAN_CALL.shop) {
       await writeShop(on, input, output)
       return
     }
-    if (index === BRAND_SCAN_CALL.posts) {
-      await planPicks(on, loaded, output)
-      return
-    }
-    const source = LIST_CALLS[index]
-    if (source) {
-      const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
-      const ads = site ? scrapedAds(source, output, input, site, loaded) : []
-      await keep(on, input, loaded, source, ads)
+    const screen = loaded.screens.get(index)
+    if (screen) {
+      const screens = screensOf(output, screen.items)
+      const screened = [...screens].map(([item, answer]) => ({ item, screen: answer }))
+      const brand = { id: input.brandId, name: input.name }
+      loaded.screened.set(
+        index,
+        await keepScreened(
+          on,
+          brand,
+          screened.filter((each) => each.screen.keep),
+          loaded.stored,
+        ),
+      )
+      const setAside = screened.filter((each) => !each.screen.keep).map((each) => each.item)
+      await dropSetAside(on, setAside, loaded.stored)
+      for (const item of setAside) loaded.setAside.add(setAsideKey(item))
+      await reportProgress(on, loaded.progress, screenedProgress(loaded.screened.get(index) ?? [], setAside))
       return
     }
     const read = loaded.reads.get(index)
-    if (read) await writeReads(on, read, output)
+    if (read) {
+      await writeFullReads(on, fullReadsOf(output, read.ads))
+      return
+    }
   },
   async staged(on, input, calls, { loaded, answers }) {
-    if (!calls.includes(BRAND_SCAN_CALL.postPicks)) return
-    await removeTemporary(on)
-    const posts = answers.get(BRAND_SCAN_CALL.posts)
-    const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
-    if (!posts || !site) return
-    const looks = new Map<string, PostLook>()
-    for (const [index, pick] of loaded.picks) {
-      for (const [code, look] of looksOf(answers.get(index), pick.posts)) looks.set(code, look)
+    if (calls.includes(BRAND_SCAN_CALL.site)) {
+      await planLogo(on, loaded, answers)
+      const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
+      await reportProgress(on, loaded.progress, siteRead(site ? siteColourList(site) : [], loaded.logoKey))
+    } else if (calls.includes(BRAND_SCAN_CALL.pageAds)) {
+      await planScreens(on, input, loaded, answers)
+      await reportProgress(on, loaded.progress, collectedProgress(collectedTiles(loaded)))
+    } else if (calls.includes(SCREEN_CALL_INDEXES[0] ?? -1)) {
+      await planFullReads(on, loaded)
+      await reportProgress(on, loaded.progress, atStep('reading'))
+    } else if (calls.includes(FULL_READ_CALL_INDEXES[0] ?? -1)) await planFamilies(on, loaded)
+    else {
+      const save = (part: Partial<ScanPlan>) => savePlan(on, loaded, part)
+      await looksStaged(on, calls, loaded.plan ?? NO_PLAN, save, loaded.looks, answers)
+      if (calls.includes(BRAND_SCAN_CALL.families))
+        await reportProgress(on, loaded.progress, folded(loaded.looks.versions))
+      else if (calls.includes(LOOKS_ASSIGN_CALL_INDEXES[0] ?? -1))
+        await reportProgress(
+          on,
+          loaded.progress,
+          grouped(
+            loaded.looks.looks.map((look) => ({
+              name: look.grouped.name,
+              leads: look.members.map((member) => member.lead.pastAdId),
+            })),
+          ),
+        )
     }
-    const removed = (ad: ScrapedAd) => loaded.stored.get(pastAdKey(ad))?.removed === true
-    const { passed, others } = rankedPosts(posts, looks, removed)
-    // The account the posts call read, as it was built: a rescan of the same account keeps what was kept before.
-    const handle = accountsOf(input, site, loaded, answers).instagram
-    const before = handle && rescanSince(loaded, handle) !== null ? keptBefore(loaded) : []
-    await keep(on, input, loaded, 'instagram', keptPosts(passed, before, others))
-    const kept = new Set(loaded.kept.instagram.map((ad) => ad.pastAdId))
-    await dropPastAds(on, input.brandId, 'instagram', kept)
   },
   async finished(on, input, answers, loaded) {
     await removeTemporary(on)
     const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
-    const answer = profileOf(answers.get(BRAND_SCAN_CALL.profile))
-    if (!site && !answer) return
-    const found = site ? accountsOf(input, site, loaded, answers).found : null
-    const styleAnswer = styleAnswerOf(textJson(answers.get(BRAND_SCAN_CALL.style)))
-    const style = styleAnswer
-      ? { answer: styleAnswer, pastAds: styleAdsOf(loaded).map((ad) => ad.pastAdId), readAt: new Date().toISOString() }
-      : null
-    try {
-      await fillKitFromScan(on, { id: input.brandId, name: input.name }, { site, answer, found, style })
-    } catch (error) {
-      // The calls made stay made: the write into the kit is left out, and the scan still ends as its calls did.
-      console.error(JSON.stringify({ msg: 'brand scan write left out', brand: input.brandId, error: String(error) }))
-    }
+    if (!site) return
+    const brand = { id: input.brandId, name: input.name }
+    // Each write is left out on its own when it fails: the calls made stay made, and the scan ends as its calls did.
+    await leftOutOnError(input, 'kit', async () => {
+      await fillKitFromScan(on, brand, {
+        site,
+        found: accountsOf(input, site, loaded, answers).found,
+        logo: loaded.logo,
+      })
+      await writeSetAside(on, input, loaded.setAside)
+    })
+    await leftOutOnError(input, 'looks', () =>
+      writeKitLooks(on, input.brandId, {
+        core: coreOf(answers.get(BRAND_SCAN_CALL.core)),
+        looks: loaded.looks.built ? loaded.looks.kit : null,
+        versions: loaded.looks.versions,
+        counts: countsOf(loaded),
+      }),
+    )
+    await reportProgress(on, loaded.progress, atStep('done'))
   },
+}
+
+/** Runs the write `write` of the scan of `input`, logging it as left out when it fails. */
+async function leftOutOnError(input: BrandScanInput, what: string, write: () => Promise<void>): Promise<void> {
+  try {
+    await write()
+  } catch (error) {
+    console.error(
+      JSON.stringify({ msg: `brand scan ${what} write left out`, brand: input.brandId, error: String(error) }),
+    )
+  }
 }
 
 /**
@@ -323,145 +376,215 @@ function accountsOf(
   })
 }
 
-/** The accounts the scan reads: each the person corrected as they did, the rest as the scan found them. */
-function inUse(found: FoundAccounts, corrected: BrandAccounts['corrected']): FoundAccounts {
-  return {
-    instagram: corrected.instagram === undefined ? found.instagram : corrected.instagram,
-    facebook: corrected.facebook === undefined ? found.facebook : corrected.facebook,
-    linkedin: corrected.linkedin === undefined ? found.linkedin : corrected.linkedin,
-  }
+/**
+ * Fetches the logo the site's branding links to, once for the scan, and stores the PNG the core is shown of it as the
+ * job's temporary file; a logo that can't be fetched or drawn is left out.
+ */
+async function planLogo(on: FeatureRun, loaded: ScanState, answers: ReadonlyMap<number, CallOutput>): Promise<void> {
+  const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
+  loaded.logo = site ? await siteLogoFile(on, site) : null
+  loaded.logoKey = loaded.logo ? await temporaryLogo(on, loaded.logo.bytes) : null
 }
 
-/** Keeps `ads` as the past ads of `source`, and gives each unread one to one of the place's read calls. */
-async function keep(
+/**
+ * Collects the items the ads stage found, the ads first, and gives those to screen to the screen calls in turn, up to
+ * `ITEMS_A_SCREEN` a call, each with its first picture stored as the job's temporary file. An item the person removed,
+ * one set aside before and one an earlier scan screened are left out; the last, when kept, is kept as it was. The
+ * first attempt keeps what it gave each call on the job, and a retried one gives each call the same items again.
+ */
+async function planScreens(
   on: FeatureRun,
   input: BrandScanInput,
   loaded: ScanState,
-  source: PastAdSource,
-  ads: readonly ScrapedAd[],
+  answers: ReadonlyMap<number, CallOutput>,
 ): Promise<void> {
-  const kept = await keepPastAds(on, { id: input.brandId, name: input.name }, ads, loaded.stored)
-  loaded.kept[source] = kept
-  const plan = await planReads(on, kept, AD_READ_CALL_INDEXES[source], READS_A_CALL)
-  for (const [call, ads] of plan) loaded.reads.set(call, ads)
-}
-
-/**
- * Stores the thumbnails of the posts the posts list's `output` holds that the post pick looks at, as the job's
- * temporary files, and gives them to the pick calls in turn, up to `POSTS_A_PICK` a call: the same posts in the same
- * places on every attempt, as the list is the same.
- */
-async function planPicks(on: FeatureRun, loaded: ScanState, output: CallOutput): Promise<void> {
-  const posts = postsToPick(postCandidates(output)).slice(0, POST_PICK_CALL_INDEXES.length * POSTS_A_PICK)
-  const pictures = await temporaryPictures(
-    on,
-    posts.map((post) => post.thumbnail),
-  )
-  for (const [turn, index] of POST_PICK_CALL_INDEXES.entries()) {
-    const from = turn * POSTS_A_PICK
-    const given = posts.slice(from, from + POSTS_A_PICK)
-    if (given.length === 0) break
-    loaded.picks.set(index, { posts: given, pictures: pictures.slice(from, from + POSTS_A_PICK) })
+  const site = siteOf(answers.get(BRAND_SCAN_CALL.site))
+  if (!site) return
+  loaded.collected = collected(input, site, loaded, answers)
+  let plan = loaded.plan
+  if (!plan) {
+    const items = loaded.collected.filter(
+      (item) => loaded.stored.get(pastAdKey(item))?.removed !== true && !loaded.setAsideBefore.has(setAsideKey(item)),
+    )
+    const screenedBefore = (item: CollectedItem) => loaded.stored.get(pastAdKey(item))?.screen != null
+    const toScreen = items.filter((item) => !screenedBefore(item)).slice(0, MAX_SCREENED)
+    const screens: ScanPlan['screens'] = {}
+    for (const [turn, index] of SCREEN_CALL_INDEXES.entries()) {
+      const given = toScreen.slice(turn * ITEMS_A_SCREEN, (turn + 1) * ITEMS_A_SCREEN)
+      if (given.length > 0) screens[String(index)] = given
+    }
+    plan = { screens, keptBefore: items.filter(screenedBefore) }
+    await savePlan(on, loaded, plan)
+  }
+  loaded.keptBefore = await keptBefore(on, plan.keptBefore, loaded.stored)
+  for (const [index, items] of Object.entries(plan.screens)) {
+    loaded.screens.set(Number(index), {
+      items,
+      pictures: await temporaryPictures(
+        on,
+        items.map((item) => item.picture),
+      ),
+    })
   }
 }
 
 /**
- * The Instagram account the brand's last done scan that picked posts read, and when that scan started; null when no
- * earlier scan of the brand picked posts.
+ * The past ads kept from each place, those kept before first, and gives each without its full read to one of the full
+ * read calls, at most `MAX_FULL_READS` in all, each with its stored picture and up to two more of its pictures stored
+ * as the job's temporary files. The first attempt keeps what it gave each call on the job, and a retried one gives
+ * each call the same past ads again.
  */
-async function lastPicked(on: FeatureRun, brand: string): Promise<ScanState['picked']> {
-  const [last] = await on.db
-    .select({ at: aiJobs.createdAt, outputs: aiJobs.callOutputs })
-    .from(aiJobs)
-    .where(
-      and(
-        eq(aiJobs.workspaceId, on.workspace),
-        eq(aiJobs.kind, 'brand-scan'),
-        eq(aiJobs.state, 'done'),
-        ne(aiJobs.id, on.job),
-        sql`${aiJobs.input}->>'brandId' = ${brand}`,
-        sql`jsonb_exists(${aiJobs.callOutputs}, ${String(BRAND_SCAN_CALL.postPicks)})`,
-      ),
-    )
-    .orderBy(desc(aiJobs.createdAt))
-    .limit(1)
-  const handle = last ? postsHandleOf(last.outputs[String(BRAND_SCAN_CALL.posts)]) : null
-  return last && handle ? { handle, at: last.at } : null
+async function planFullReads(on: FeatureRun, loaded: ScanState): Promise<void> {
+  const kept = [...loaded.keptBefore, ...SCREEN_CALL_INDEXES.flatMap((index) => loaded.screened.get(index) ?? [])]
+  for (const ad of kept) loaded.kept[ad.source].push(ad)
+  let reads = loaded.plan?.reads
+  if (!reads) {
+    const unread = kept.filter((ad) => ad.pictureKey && !ad.fullRead).slice(0, MAX_FULL_READS)
+    reads = {}
+    for (const [turn, index] of FULL_READ_CALL_INDEXES.entries()) {
+      const given = unread.slice(turn * ITEMS_A_READ, (turn + 1) * ITEMS_A_READ)
+      if (given.length === 0) break
+      reads[String(index)] = given.map((ad) => ({
+        item: collectedItemOf(ad),
+        pastAdId: ad.pastAdId,
+        pictureKey: ad.pictureKey ?? '',
+      }))
+    }
+    await savePlan(on, loaded, { reads })
+  }
+  const keptById = new Map(kept.map((ad) => [ad.pastAdId, ad]))
+  for (const [index, planned] of Object.entries(reads)) {
+    const ads = planned.map(({ item, pastAdId, pictureKey }): KeptPastAd => {
+      const ad = keptById.get(pastAdId)
+      if (ad) return ad
+      const before = loaded.stored.get(pastAdKey(item))
+      return before ? { ...keptOf(item, before), pictureKey } : { ...item, pastAdId, fullRead: null, pictureKey }
+    })
+    const more = await Promise.all(ads.map((ad) => temporaryPictures(on, ad.pictures.slice(1, PICTURES_AN_ITEM))))
+    loaded.reads.set(Number(index), { ads, pictures: ads.map((ad, i) => [ad.pictureKey ?? '', ...(more[i] ?? [])]) })
+  }
 }
 
 /**
- * The time, in Unix seconds, back to which a scan reads the Instagram account `handle`'s posts: a day before the last
- * scan that picked posts of the same account; null to read as far back as a scan reads.
+ * The past ads the families call looks at: those kept that have a full read, in the order they were collected, at
+ * most `MAX_FAMILY_CREATIVES`, with their pictures drawn on numbered grids stored as the job's temporary files. The
+ * first attempt keeps them on the job, and a retried one gives the call the same past ads again. None for fewer than
+ * two.
  */
-function rescanSince(loaded: ScanState, handle: string): number | null {
-  const picked = loaded.picked
-  if (!picked || picked.handle.toLowerCase() !== handle.toLowerCase()) return null
-  return Math.max(0, Math.floor(picked.at.getTime() / 1000) - RESCAN_OVERLAP_S)
+async function planFamilies(on: FeatureRun, loaded: ScanState): Promise<void> {
+  let planned = loaded.plan?.families
+  if (!planned) {
+    planned = readInOrder(loaded)
+      .filter((ad) => ad.pictureKey)
+      .slice(0, MAX_FAMILY_CREATIVES)
+      .map((ad) => ({
+        pastAdId: ad.pastAdId,
+        pictureKey: ad.pictureKey ?? '',
+        source: ad.source,
+        daysRunning: ad.daysRunning,
+        headline: ad.fullRead ? headlineOf(ad.fullRead) : '',
+        notes: notesOf(ad),
+        slides: isCarousel(ad) ? ad.pictures.slice(1, 1 + MORE_SLIDES) : [],
+      }))
+    await savePlan(on, loaded, { families: planned })
+  }
+  loaded.families = await familiesOfPlan(on, planned)
 }
 
-/** The Instagram posts the brand kept before the scan, none the person removed, the newest first. */
-function keptBefore(loaded: ScanState): ScrapedAd[] {
-  return [...loaded.stored.values()]
-    .filter((ad) => ad.source === 'instagram' && !ad.removed)
-    .sort((a, b) => (b.startedAt?.getTime() ?? 0) - (a.startedAt?.getTime() ?? 0))
-    .map((ad) => ({
-      source: 'instagram',
-      sourceId: ad.sourceId,
-      picture: '',
-      link: ad.link ?? `https://www.instagram.com/p/${ad.sourceId}/`,
-      startedAt: ad.startedAt,
-      words: '',
-    }))
+/** Adds `part` to the plan kept on the scan's job, and to what the scan goes on from. */
+async function savePlan(on: FeatureRun, loaded: ScanState, part: Partial<ScanPlan>): Promise<void> {
+  const plan = { ...(loaded.plan ?? NO_PLAN), ...part }
+  await on.db.update(aiJobs).set({ plan }).where(eq(aiJobs.id, on.job))
+  loaded.plan = plan
 }
 
-/** The ads the call `source`'s ads are kept on found that the scan keeps, none the person removed. */
-function scrapedAds(
-  source: Exclude<PastAdSource, 'instagram'>,
-  output: CallOutput,
+/** Adds `keys` to the items the brand's kit remembers the screen set aside. */
+async function writeSetAside(on: FeatureRun, input: BrandScanInput, keys: ReadonlySet<string>): Promise<void> {
+  if (keys.size === 0) return
+  await on.db
+    .update(brandKits)
+    .set({
+      setAside: sql`array(select distinct unnest(${brandKits.setAside} || ${sql.param([...keys])}::text[]))`,
+    })
+    .where(and(eq(brandKits.brandId, input.brandId), eq(brandKits.workspaceId, on.workspace)))
+}
+
+/** The key a kit remembers an item the screen set aside by: where it came from and its id there. */
+function setAsideKey(item: Pick<CollectedItem, 'source' | 'sourceId'>): string {
+  return `${item.source}:${item.sourceId}`
+}
+
+/** The items the scan collected, in the order it screens them: the page's Meta ads, the LinkedIn ads, then the posts. */
+function collected(
   input: BrandScanInput,
   site: SiteRead,
   loaded: ScanState,
-): ScrapedAd[] {
-  const removed = (ad: ScrapedAd) => loaded.stored.get(pastAdKey(ad))?.removed === true
-  if (source === 'meta') return keptMetaAds(metaAdsOf(output), removed)
+  answers: ReadonlyMap<number, CallOutput>,
+): CollectedItem[] {
+  const removed = () => false
+  const meta = answers.get(BRAND_SCAN_CALL.pageAds)
+  const linkedin = answers.get(BRAND_SCAN_CALL.linkedinAds)
+  const posts = answers.get(BRAND_SCAN_CALL.posts)
   const company = scanAccounts({ links: site.links, names: [], pages: null, corrected: loaded.corrected }).linkedin
   // A company read by its own number runs only its own ads; one read by name is checked against the brand's names.
   const names = new Set(
     [input.name, site.brandName ?? '', company && 'name' in company ? company.name : ''].map(plainName).filter(Boolean),
   )
   const isBrand = (advertiser: string) => (company && 'id' in company ? true : names.has(plainName(advertiser)))
-  return keptLinkedinAds(output, isBrand, removed)
-}
-
-/** The reads of the past ads the scan kept from each place, in their order. */
-function readsOf(loaded: ScanState): Record<PastAdSource, AdRead[]> {
-  const of = (source: PastAdSource) => loaded.kept[source].flatMap((ad) => (ad.read ? [ad.read] : []))
-  return { meta: of('meta'), instagram: of('instagram'), linkedin: of('linkedin') }
+  return [
+    ...(meta ? collectedMetaAds(metaAdsOf(meta), removed) : []),
+    ...(linkedin ? collectedLinkedinAds(linkedin, isBrand, removed) : []),
+    ...(posts ? collectedPosts(posts, removed) : []),
+  ]
 }
 
 /**
- * The past ads the style call reads, in the order it numbers them: the kept ads of each place, Instagram first, each
- * with its picture and read, at most STYLE_MAX_ADS.
+ * The items the scan collected that have a stored picture, in the order it screens them: each to screen with the
+ * picture its screen call looks at, and each kept before with its past ad's.
  */
-function styleAdsOf(loaded: ScanState): (StyleAd & { pastAdId: string })[] {
-  return (['instagram', 'meta', 'linkedin'] as const)
+function collectedTiles(loaded: ScanState): CollectedTile[] {
+  const stored = new Map<string, { pictureKey: string; pastAdId: string | null }>()
+  for (const ad of loaded.keptBefore)
+    if (ad.pictureKey) stored.set(pastAdKey(ad), { pictureKey: ad.pictureKey, pastAdId: ad.pastAdId })
+  for (const { items, pictures } of loaded.screens.values())
+    items.forEach((item, at) => {
+      const pictureKey = pictures[at]
+      if (pictureKey) stored.set(pastAdKey(item), { pictureKey, pastAdId: null })
+    })
+  return loaded.collected.flatMap((item) => {
+    const picture = stored.get(pastAdKey(item))
+    return picture ? [{ source: item.source, sourceId: item.sourceId, ...picture }] : []
+  })
+}
+
+/** The past ads the scan kept that have a full read, in the order they were collected. */
+function readInOrder(loaded: ScanState): KeptPastAd[] {
+  const place = new Map(loaded.collected.map((item, at) => [pastAdKey(item), at]))
+  return (['meta', 'linkedin', 'instagram'] as const)
     .flatMap((source) => loaded.kept[source])
-    .flatMap((ad) =>
-      ad.pictureKey && ad.read ? [{ pastAdId: ad.pastAdId, pictureKey: ad.pictureKey, read: ad.read }] : [],
-    )
-    .slice(0, STYLE_MAX_ADS)
+    .filter((ad) => ad.fullRead)
+    .sort((a, b) => (place.get(pastAdKey(a)) ?? 0) - (place.get(pastAdKey(b)) ?? 0))
 }
 
-/** A text call's answer, when the output is one. */
-function textJson(output: CallOutput | undefined): unknown {
-  return output?.kind === 'text' ? output.json : undefined
-}
-
-/** The profile call's answer, when it is one. */
-function profileOf(output: CallOutput | undefined): BrandProfileAnswer | null {
-  if (output?.kind !== 'text') return null
-  const answer = BrandProfileAnswer.safeParse(output.json)
-  return answer.success ? answer.data : null
+/**
+ * The scan's counts, as its kit keeps them: the items collected and set aside, the past ads kept with a full read and
+ * how many are paid ads, the designs they make and how many were made more than once, and the designs in a look and
+ * left out.
+ */
+function countsOf(loaded: ScanState): BrandLooks['counts'] {
+  const kept = readInOrder(loaded)
+  const { designs, kit } = loaded.looks
+  const inLooks = kit.reduce((sum, { look }) => sum + look.members.length, 0)
+  return {
+    collected: loaded.collected.length,
+    setAside: loaded.setAside.size,
+    kept: kept.length,
+    keptAds: kept.filter((ad) => ad.source !== 'instagram').length,
+    designs: designs.length,
+    repeated: designs.filter((design) => design.repeats.length > 0).length,
+    inLooks,
+    leftOut: designs.length - inLooks,
+  }
 }
 
 /** What the site scrape's output read of the site, when it read one. */

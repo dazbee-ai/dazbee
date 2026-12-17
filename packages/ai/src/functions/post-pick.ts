@@ -1,14 +1,14 @@
 // The post pick: which of a brand's Instagram posts sell something and what each one's picture shows, told from its
 // picture and the start of its caption, up to 48 posts a call, so a brand scan keeps the posts that sell with the
 // product in the picture first. It is free to the workspace: the call log keeps what it really cost.
-import { answerSchema, type CallInput, type CallOutput, MAX_TEXT_PICTURES, PostPickAnswer } from '@dazbee/schema'
+import { answerSchema, type CallInput, type CallOutput, PostPickAnswer } from '@dazbee/schema'
 
 import { POST_PICK_PROMPT } from '../prompts/brand/post-pick.ts'
 import type { PostCandidate, PostLook } from './posts.ts'
 import type { AiFunctionDef } from './types.ts'
 
 /** How many posts one pick call looks at. */
-export const POSTS_A_PICK = MAX_TEXT_PICTURES
+export const POSTS_A_PICK = 48
 
 /** The most characters of a post's caption the pick is told. */
 const CAPTION = 200

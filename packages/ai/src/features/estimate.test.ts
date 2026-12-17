@@ -1,9 +1,12 @@
 // The estimate an AI action shows on hover, against Postgres from Docker Compose.
 import { describe, expect, it } from 'vitest'
 
-import { AiEstimateQuery } from '@dazbee/schema'
+import { AiEstimateQuery, type AiFunction } from '@dazbee/schema'
 
+import { presetOf } from '../functions/ai-function.ts'
 import { giveGrant } from '../ledger.ts'
+import { presetNumbers } from '../measured.ts'
+import { presetsFor } from '../picks.ts'
 import { db, newWorkspace } from '../test-ai.ts'
 import { actionHold, estimateAction } from './estimate.ts'
 
@@ -52,6 +55,26 @@ describe('estimateAction', () => {
     expect(await seconds({ action: 'layering' })).toBe(48 + 46)
     expect(await seconds({ action: 'layering', sizes: [story, story, story] })).toBe(48 + 2 * 46)
     expect(await seconds({ action: 'layering', sizes: [story, story, story, story, story] })).toBe(2 * 48 + 3 * 46)
+  })
+
+  it('counts a kit rebuild’s calls 12 at a time: its 20 assign calls in two turns, its 5 card calls in one', async () => {
+    const presets = await presetsFor(db)
+    const slowest = async (fn: AiFunction) => {
+      const name = presets[fn] ?? ''
+      const preset = presetOf(fn, name)
+      if (!preset) throw new Error(`no preset ${name} of ${fn}`)
+      return (await presetNumbers(db, fn, name, preset)).seconds
+    }
+    const turns = [
+      await slowest('design-families'),
+      await slowest('looks-group'),
+      2 * (await slowest('looks-assign')),
+      await slowest('look-card'),
+    ]
+    const query = AiEstimateQuery.parse({ action: 'kit-rebuild' })
+    expect((await estimateAction(db, await workspaceWith(null), query)).seconds).toBe(
+      turns.reduce((sum, seconds) => sum + seconds, 0),
+    )
   })
 
   it('holds more for more sizes', async () => {

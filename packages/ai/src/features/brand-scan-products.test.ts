@@ -261,6 +261,23 @@ function sleepyowlShopWith(change: (products: ShopifyProduct[]) => ShopifyProduc
   return { kind: 'text', text: '', json: { ...json, products: change(json.products) } }
 }
 
+/** A brand core's answer, which no recorded scan made. */
+const CORE: TextOutput = {
+  kind: 'text',
+  text: '',
+  json: {
+    one_line: 'A coffee brand',
+    audience: 'Coffee drinkers',
+    positioning: 'Cold brew first',
+    product_lines: [{ name: 'Cold Brew', kind: 'physical' }],
+    offers_seen: [],
+    voice: { traits: ['playful'], how_it_writes: 'Short', uses: [], never: [], own_lines: [] },
+    ad_voice: 'The same',
+    logo: 'An owl',
+    brand_colours: [],
+  },
+}
+
 /** A seller that answers each call as the recorded scan of `brand` did, or as `answers` says, priced. */
 async function recordedSeller(brand: Brand, answers: Answers): Promise<SellerAdapter> {
   const seller = newSeller(brand)
@@ -268,7 +285,7 @@ async function recordedSeller(brand: Brand, answers: Answers): Promise<SellerAda
     seller,
     async call(request) {
       const { function: fn } = request.call
-      const answer = answers[fn] ?? recordedOutput(brand, fn)
+      const answer = answers[fn] ?? (fn === 'brand-core' ? CORE : recordedOutput(brand, fn))
       if (answer === 'fail') throw new SellerError('refused', { status: 400 })
       return { output: answer, usage: { 'seller-credit': 1 } }
     },

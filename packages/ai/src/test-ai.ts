@@ -194,6 +194,9 @@ export function memoryFiles(): PictureFiles & { saved: Map<string, Uint8Array> }
     removeTemporary: async (folder) => {
       for (const key of saved.keys()) if (key.startsWith(`test/temporary/${folder}/`)) saved.delete(key)
     },
+    remove: async (key) => {
+      saved.delete(key)
+    },
   }
 }
 
@@ -219,7 +222,7 @@ export async function pngOf(
   const png = snapshot.encodeToBytes()
   snapshot.delete()
   paint.delete()
-  surface.delete()
+  surface.dispose()
   if (!png) throw new Error('no PNG')
   return png
 }

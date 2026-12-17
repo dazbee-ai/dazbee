@@ -2,8 +2,9 @@
 // project brief & picked product injection, and `formatIdeaAngle` formatting.
 import { describe, expect, it } from 'vitest'
 
-import { answerSchema, type BrandFacts, type BrandProfile, IdeasAnswer } from '@dazbee/schema'
+import { answerSchema, type BrandFacts, IdeasAnswer } from '@dazbee/schema'
 
+import { testKit } from '../test-kit.ts'
 import { formatIdeaAngle, ideas, ideasCall } from './ideas.ts'
 
 const BRAND: BrandFacts = {
@@ -13,23 +14,7 @@ const BRAND: BrandFacts = {
   voice: 'Warm, direct, craft-focused.',
 }
 
-const PROFILE: BrandProfile = {
-  oneLine: { scanned: 'Small-batch cold brew coffee cans' },
-  audience: { scanned: 'Busy creative professionals' },
-  pains: { scanned: ['Afternoon slump'] },
-  positioning: { scanned: 'Smooth low-acid energy without cafe queues' },
-  productLines: { scanned: [{ name: 'Cold Brew Cans', kind: 'physical' }] },
-  offersSeen: { scanned: [] },
-  voice: { scanned: 'Warm and crisp' },
-  look: { scanned: 'Editorial product shots on warm stone' },
-  adKinds: { scanned: [] },
-  dos: { scanned: ['Zero sugar'] },
-  donts: { scanned: ['Never invent prices'] },
-  loudness: { scanned: 'Quiet editorial' },
-  devices: { scanned: [] },
-  finishWords: { scanned: ['clean'] },
-  scannedAt: '2026-12-15T00:00:00.000Z',
-}
+const KIT = testKit()
 
 describe('ideas', () => {
   it('declares luna preset on gpt-6-luna with strict IdeasAnswer JSON schema', () => {
@@ -41,10 +26,10 @@ describe('ideas', () => {
     expect(schema.required).toEqual(['angles', 'note'])
   })
 
-  it('builds a text-only call including brand facts, profile, project brief, product facts, and request', () => {
+  it('builds a text-only call including brand facts, kit, project brief, product facts, and request', () => {
     const call = ideasCall({
       brand: BRAND,
-      profile: PROFILE,
+      kit: KIT,
       projectBrief: 'Diwali corporate gifting push. Highlight 6-pack boxes.',
       product: {
         name: 'Cold Brew 6-Pack',
@@ -67,13 +52,13 @@ describe('ideas', () => {
   it('supports running directly from a project brief with no extra request words', () => {
     const call = ideasCall({
       brand: BRAND,
-      profile: PROFILE,
+      kit: KIT,
       projectBrief: 'Summer cold brew trial push for first-time buyers.',
     })
     expect(call.kind).toBe('text')
     if (call.kind !== 'text') throw new Error('expected text call')
     expect(call.prompt).toContain('Summer cold brew trial push')
-    expect(call.prompt).toContain('directly from the brand profile and project brief')
+    expect(call.prompt).toContain('directly from the brand and project brief')
   })
 
   it('formats a structured IdeaAngle cleanly for RoundInput.idea and sticky notes', () => {

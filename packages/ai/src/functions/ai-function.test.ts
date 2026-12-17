@@ -28,7 +28,7 @@ const PRESETS: Record<
     model: 'gpt-6.1-terra',
     settings: { effort: 'low', tier: 'standard' },
     ceiling: 24_000,
-    prompt: '8ac4c06bbf807ffd96db6659b0e291552fc1333ba702db2fb7936ec9d8830c3b',
+    prompt: '1964373260318425cd06ff6fe6a72b8cebe3867bf1c548631f4301631b24fcc9',
   },
   'draft/gpt-image-medium': {
     model: 'gpt-image-2.5-sunburst',
@@ -77,11 +77,22 @@ const PRESETS: Record<
     ceiling: null,
     prompt: null,
   },
-  'brand-profile/terra': {
-    model: 'gpt-6.1-terra',
-    settings: { effort: 'low', tier: 'standard' },
-    ceiling: 8000,
-    prompt: '662cddb8fbec1fd9eccb80fb225dcdb5ffcdf3224592f85642c75abcb71dbcae',
+
+  'ad-library/scrapecreators-pages': {
+    model: 'scrapecreators-api',
+    settings: {
+      endpoints: {
+        search: { path: '/v1/facebook/adLibrary/search/companies', param: 'query' },
+        ads: {
+          path: '/v1/facebook/adLibrary/company/ads',
+          param: 'pageId',
+          query: { status: 'ACTIVE', media_type: 'IMAGE_AND_MEME', country: 'ALL' },
+          pages: { most: 10, items: 'results', cursor: 'cursor' },
+        },
+      },
+    },
+    ceiling: null,
+    prompt: null,
   },
   'ad-library/scrapecreators': {
     model: 'scrapecreators-api',
@@ -125,12 +136,7 @@ const PRESETS: Record<
     ceiling: null,
     prompt: null,
   },
-  'ad-read/luna': {
-    model: 'gpt-6-luna',
-    settings: { effort: 'low', tier: 'standard' },
-    ceiling: 8000,
-    prompt: 'ea4d32881a63376e8f74797c51d2485119d061b5075d13327e3661da92bb02ca',
-  },
+
   'shop/shopify-firecrawl-v2': {
     model: 'firecrawl-scrape-v2',
     settings: {
@@ -173,12 +179,7 @@ const PRESETS: Record<
     ceiling: null,
     prompt: null,
   },
-  'brand-style/terra': {
-    model: 'gpt-6.1-terra',
-    settings: { effort: 'medium', tier: 'standard' },
-    ceiling: 12000,
-    prompt: 'fcdf21dd254f6c0d4180b092a5ee714ca3c223a86933ac1a36a6afcc65302e31',
-  },
+
   'chat-router/luna': {
     model: 'gpt-6-luna',
     settings: { effort: 'low', tier: 'fast' },
@@ -190,6 +191,72 @@ const PRESETS: Record<
     settings: { effort: 'low', tier: 'fast' },
     ceiling: 4000,
     prompt: '582b4ed2ee7ac2f3b6d2e9b1e3e1f21a00ee7a7bd2f7499b016fed4cddfde354',
+  },
+  'screen/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 6000,
+    prompt: '0be294e5079a7697b7f3d3ec43be7e70ebef6430fa9e0af4941f2f1a8b767a17',
+  },
+  'full-read/luna': {
+    model: 'gpt-6-luna',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 12000,
+    prompt: '43d33ddd9856b5cf114b75d1001ef988bcbedb6e4de767c68db15791c8317ece',
+  },
+  'design-families/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'medium', tier: 'standard' },
+    ceiling: 12000,
+    prompt: 'bd8f75cfd824607e6dfdb4d2e6480791615bd108014d5eb5a4bf2e1c51471bee',
+  },
+  'looks-group/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'high', tier: 'standard' },
+    ceiling: 24000,
+    prompt: '42b671c735b01395b5782ed54aa7beb2b1c95381974bdb2e1652b21edb5e0c8b',
+  },
+  'looks-assign/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 6000,
+    prompt: '0aac864eb9d6cfa98c069679278f5c8d409ee978fc4a6d767bfb9c31dd32e901',
+  },
+  'look-card/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'medium', tier: 'standard' },
+    ceiling: 16000,
+    prompt: '5de05b28da0d29d579418a16923cb839e2d6543932077b3640ec037607b40e0b',
+  },
+  'brand-core/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 8000,
+    prompt: '4fc1a6ae3c5ee67ad5c0b18f26c813ab54bee98f3f7c70d3f1a4a58c8f3dd7b7',
+  },
+  'round-strict-idea/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'medium', tier: 'standard' },
+    ceiling: 12000,
+    prompt: '396bbcc72d57dcb069d2558fe1a449c5ce33647e239f705ef28174f9a5df96fc',
+  },
+  'round-strict-picture/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 6000,
+    prompt: '9c6085566b736fd5dd5c72d374013f6f39a6a9d5f449120a087dd04f1a838efb',
+  },
+  'round-free-idea/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'medium', tier: 'standard' },
+    ceiling: 12000,
+    prompt: '901887b7f74d1f71d943967099c808919cd0ce179e0aa1499636ce0630776bea',
+  },
+  'round-free-picture/terra': {
+    model: 'gpt-6.1-terra',
+    settings: { effort: 'low', tier: 'standard' },
+    ceiling: 6000,
+    prompt: '26902c9c3e9649c3a4ea4b8582c15dbfd696cf9f5db5e317f1372634eb5a1012',
   },
 }
 

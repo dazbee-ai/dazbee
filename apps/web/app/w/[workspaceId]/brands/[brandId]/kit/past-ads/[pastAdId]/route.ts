@@ -1,4 +1,5 @@
-// One past ad, at /w/[workspace]/brands/[brand]/kit/past-ads/[pastAdId]: removed from every later profile, or put back.
+// One past ad, at /w/[workspace]/brands/[brand]/kit/past-ads/[pastAdId]: removed from the looks' next rebuild and
+// every later plan, or put back.
 import { SetPastAdRemoved } from '@dazbee/schema'
 
 import { setPastAdRemoved } from '@/lib/server/brand-scan.ts'

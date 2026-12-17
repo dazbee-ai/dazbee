@@ -4,15 +4,18 @@ import { createHash } from 'node:crypto'
 import { AI_FUNCTIONS, type AiFunction } from '@dazbee/schema'
 
 import { adLibrary } from './ad-library.ts'
-import { adRead } from './ad-read.ts'
-import { brandProfile } from './brand-profile.ts'
-import { brandStyle } from './brand-style.ts'
+import { brandCore } from './brand-core.ts'
 import { chatRouter } from './chat-router.ts'
+import { designFamilies } from './design-families.ts'
 import { draft } from './draft.ts'
+import { fullRead } from './full-read.ts'
 import { ideas } from './ideas.ts'
 import { layerPlan } from './layer-plan.ts'
 import { layerSplit } from './layer-split.ts'
 import { linkedinAds } from './linkedin-ads.ts'
+import { lookCard } from './look-card.ts'
+import { looksAssign } from './looks-assign.ts'
+import { looksGroup } from './looks-group.ts'
 import { postPick } from './post-pick.ts'
 import { posts } from './posts.ts'
 import { reading } from './reading.ts'
@@ -20,7 +23,10 @@ import { referenceRead } from './reference-read.ts'
 import { refineEdit } from './refine-edit.ts'
 import { refinePlan } from './refine-plan.ts'
 import { resize } from './resize.ts'
+import { roundFreeIdea, roundFreePicture } from './round-free.ts'
 import { roundPlan } from './round-plan.ts'
+import { roundStrictIdea, roundStrictPicture } from './round-strict.ts'
+import { screen } from './screen.ts'
 import { shop } from './shop.ts'
 import { siteScrape } from './site-scrape.ts'
 import type { AiFunctionDef, Preset } from './types.ts'
@@ -37,14 +43,22 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'layer-split': layerSplit,
   reading,
   'site-scrape': siteScrape,
-  'brand-profile': brandProfile,
   'ad-library': adLibrary,
   posts,
   'linkedin-ads': linkedinAds,
-  'ad-read': adRead,
   shop,
   'post-pick': postPick,
-  'brand-style': brandStyle,
+  screen,
+  'full-read': fullRead,
+  'design-families': designFamilies,
+  'looks-group': looksGroup,
+  'looks-assign': looksAssign,
+  'look-card': lookCard,
+  'brand-core': brandCore,
+  'round-strict-idea': roundStrictIdea,
+  'round-strict-picture': roundStrictPicture,
+  'round-free-idea': roundFreeIdea,
+  'round-free-picture': roundFreePicture,
   'chat-router': chatRouter,
   ideas,
 } satisfies Record<AiFunction, AiFunctionDef>

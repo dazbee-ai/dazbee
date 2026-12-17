@@ -42,6 +42,7 @@ export function KitEditor({
   binding,
   wide = false,
   unmatchedFonts = [],
+  ownVoice = false,
 }: {
   workspaceId: string
   brandId: string
@@ -52,6 +53,8 @@ export function KitEditor({
   wide?: boolean
   /** The fonts the brand's site uses that Dazbee doesn't have, offered for upload on the Brand kit page. */
   unmatchedFonts?: readonly string[]
+  /** The kit has a voice its scans read, so the voice here is the person's own words, which replace it. */
+  ownVoice?: boolean
 }) {
   const t = useMessages().editor.brandKit
   const [assets, setAssets] = useState<AssetSummary[]>([])
@@ -204,13 +207,14 @@ export function KitEditor({
   const voice = (
     <section key="voice" aria-labelledby="kit-voice" className={section}>
       <h3 id="kit-voice" className={heading}>
-        {t.voice}
+        {ownVoice ? t.ownVoice : t.voice}
       </h3>
+      {ownVoice && <p className="text-small text-muted">{t.ownVoiceNote}</p>}
       <textarea
         name="voice"
         key={`voice-${kit.voice}`}
         defaultValue={kit.voice}
-        aria-label={t.voice}
+        aria-label={ownVoice ? t.ownVoice : t.voice}
         placeholder={t.voiceHint}
         maxLength={2000}
         rows={wide ? 5 : 3}

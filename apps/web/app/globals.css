@@ -464,6 +464,50 @@ body {
   }
 }
 
+/* A brand scan playing on the Brand kit page: each post and ad comes into focus where it was found, a light passes
+   over them while they are read, and the brand core's words write in once it is done. Without motion, each shows at
+   once and the light doesn't pass. */
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    scale: 0.8;
+    filter: blur(4px);
+  }
+}
+.tile-in {
+  animation: tile-in 450ms var(--ease-out) both;
+}
+@keyframes scan-sweep {
+  from {
+    translate: -10rem 0;
+  }
+  to {
+    translate: var(--sweep-to, 100vw) 0;
+  }
+}
+.scan-sweep {
+  animation: scan-sweep 2.4s linear infinite;
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    translate: 0 6px;
+  }
+}
+.word-in {
+  animation: word-in 550ms var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-in,
+  .word-in {
+    animation: none;
+  }
+  .scan-sweep {
+    display: none;
+  }
+}
+
 /* The pill under the editor's open flyout's button: a soft blob whose
    outline drifts slowly while it turns. It animates border-radius and rotate, which leave its
    transform to the spring that squishes it on arrival. Without motion it is a plain circle. */

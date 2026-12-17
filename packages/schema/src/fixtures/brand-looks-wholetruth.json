@@ -1,0 +1,1554 @@
+{
+ "kit": {
+  "core": {
+   "one_line": "The Whole Truth is an Indian clean-label food brand selling protein powders, bars, breakfast foods and snacks, including a range for kids.",
+   "audience": "Indian health enthusiasts looking for protein and recognisable ingredients, from first-time gym-goers to parents feeding active kids and adults helping ageing parents eat more protein.",
+   "positioning": "Rebuilding trust in packaged food by declaring every ingredient upfront, using real food rather than artificial flavours, and making batch-testing reports public. It also challenges food-marketing claims and explains nutrition through its journalism.",
+   "product_lines": [
+    {
+     "name": "Protein Powder",
+     "kind": "physical"
+    },
+    {
+     "name": "Plant Protein",
+     "kind": "physical"
+    },
+    {
+     "name": "Protein Bars",
+     "kind": "physical"
+    },
+    {
+     "name": "Protein Bars Pro",
+     "kind": "physical"
+    },
+    {
+     "name": "Mini Protein Bars",
+     "kind": "physical"
+    },
+    {
+     "name": "Dark Cocoa Bars",
+     "kind": "physical"
+    },
+    {
+     "name": "Energy Bars",
+     "kind": "physical"
+    },
+    {
+     "name": "Muesli",
+     "kind": "physical"
+    },
+    {
+     "name": "Nut Spreads",
+     "kind": "physical"
+    },
+    {
+     "name": "Protein Oats",
+     "kind": "physical"
+    },
+    {
+     "name": "The Whole Truth for the Next Gen: FOOD DRINK Jr. and Pre-Teen",
+     "kind": "physical"
+    },
+    {
+     "name": "The Whole Truth for the Next Gen: PROTEIN BLOCKS",
+     "kind": "physical"
+    },
+    {
+     "name": "The Whole Truth for the Next Gen: SNACKBARS",
+     "kind": "physical"
+    }
+   ],
+   "offers_seen": [
+    "Best deals of the month!",
+    "Discount auto-applied in cart.",
+    "Now at ̶₹̶2̶,̶9̶5̶0̶ ₹2,169",
+    "Earn 2% loyalty points on this order",
+    "Pay in 3 instalments at 0% interest with Snapmint",
+    "Since this is an ad anyway, here’s a coupon code for you: FUDGINGAWESOME :)",
+    "Top 5 right answers get free protein. Delivered!",
+    "Three answers that make @shashankfit wonder if we should’ve made those instead win TWT goodies."
+   ],
+   "voice": {
+    "traits": [
+     "candid",
+     "playful",
+     "curious",
+     "irreverent",
+     "empathetic"
+    ],
+    "how_it_writes": "Uses first-person plural for the brand and speaks directly to 'you'. Punchy fragments and ingredient lists sit alongside conversational stories and nutrition explainers. It makes food puns, stretches words, uses parentheses, ellipses, exclamation marks and occasional caps. Emoji and text smileys appear casually. Mostly English, with familiar Indian food words and occasional Hindi. It gets serious and gentle when discussing guilt, family or service failures.",
+    "uses": [
+     "the whole truth",
+     "real food",
+     "clean protein",
+     "That’s all!",
+     "#nothingtohide",
+     "nothing artificial",
+     "yumms",
+     "story time"
+    ],
+    "never": [
+     "Food-shaming language or guilt as a sales tactic",
+     "An evasive corporate apology",
+     "Claims of perfect-looking food"
+    ],
+    "own_lines": [
+     "Short story looong of why we exist",
+     "Real nuts. Unreal taste.",
+     "Real food is flawed.",
+     "Plant protein is incomplete? Not the whole truth.",
+     "Our protein foams. That’s proof it’s not a chemical cocktail. It’s just whey being... whey.",
+     "We’re sorry. This is no excuse for bad service. We’ll do better."
+    ]
+   },
+   "ad_voice": "Ads retain the puns, ingredient transparency and occasional story-led captions found in posts; the longest-running dessert-bar creative even shares its caption with a post. More conversion-focused ads compress the pitch into protein grams, real ingredients, exclusions, testing proof, prices and 'Order now.' Posts range more widely into nutrition education, community questions, launch teasers and candid apologies.",
+   "logo": "The site supplies a The Whole Truth logo asset, but its rendered form and colours cannot be verified from the provided text alone.",
+   "brand_colours": [
+    {
+     "hex": "#93385D",
+     "name": "Deep berry"
+    },
+    {
+     "hex": "#AB406C",
+     "name": "Berry pink"
+    },
+    {
+     "hex": "#C1FE64",
+     "name": "Lime green"
+    },
+    {
+     "hex": "#FFFFFF",
+     "name": "White"
+    },
+    {
+     "hex": "#000000",
+     "name": "Black"
+    }
+   ]
+  },
+  "looks": [
+   {
+    "id": "spare-text-led-cards",
+    "name": "Spare text-led cards",
+    "whatMakesIt": "Typography carries the message on mostly plain colour or white fields, with generous space and occasional arrows, underlines or small decorations. Layouts vary from large centred headlines to left-aligned letter-style copy. Examples: 5, 41, 51.",
+    "tellsApart": "Unlike the illustrated cards, these rely on words rather than a prominent drawn scene or diagram.",
+    "designs": 26,
+    "pastAdCount": 27,
+    "ads": 1,
+    "posts": 25,
+    "share": 0.23,
+    "adShare": 0.02,
+    "postShare": 0.53,
+    "whereUsed": "mostly posts",
+    "backdropStrengths": {
+     "pale tint": 13,
+     "saturated": 7,
+     "mid tone": 5,
+     "deep": 1
+    },
+    "longestRunningAdDays": 2,
+    "card": {
+     "look": "Plain colour or white fields give direct, conversational copy almost the whole frame, with generous empty space around it. Bold sans-serif headlines alternate with quieter left-aligned text, sometimes softened by handwriting, a small arrow or a loose underline.",
+     "used_for": "Food and nutrition education, myth-busting, brand and workplace stories, candid announcements, product launches and occasional offers.",
+     "picture_kind": "Mostly flat, typography-only digital cards, in portrait or square carousel formats. A few add small doodles, a patterned footer or product imagery.",
+     "colour_source": "a set the brand rotates",
+     "colour_recipe": {
+      "most_common": "Flat pale-tint or near-white field, generally without a footer; dark coloured or black lettering provides contrast, with a matching small arrow or handwritten accent. For example, #FFF5F2 blush carries #111111 headline text and #873F59 supporting handwriting and arrow. Usually no product or shadow is present.",
+      "items": 13,
+      "other_ways": [
+       {
+        "way": "Saturated flat field with white or contrasting coloured text and occasional hand-drawn accents; for example #A3E600 lime, #FFFFFF headline, #4546B9 handwriting and #F27D8A underline.",
+        "items": 7
+       },
+       {
+        "way": "Mid-tone flat field, often with light lettering; some covers pair a coloured upper section with a pale lower section.",
+        "items": 5
+       },
+       {
+        "way": "Deep flat field with contrasting light type.",
+        "items": 1
+       }
+      ]
+     },
+     "colour_sets": [
+      {
+       "backdrop": "#FFF5F2",
+       "second_tone": "none",
+       "headline": "#111111",
+       "body_text": "#873F59",
+       "accent": "#873F59"
+      },
+      {
+       "backdrop": "#F3F3F3",
+       "second_tone": "none",
+       "headline": "#000000",
+       "body_text": "#000000",
+       "accent": "none"
+      },
+      {
+       "backdrop": "#FFF8E8",
+       "second_tone": "none on cover",
+       "headline": "#5142D6",
+       "body_text": "#5142D6",
+       "accent": "#F36B45 and #F2CF00"
+      },
+      {
+       "backdrop": "#A3E600",
+       "second_tone": "none",
+       "headline": "#FFFFFF",
+       "body_text": "#4546B9",
+       "accent": "#F27D8A"
+      },
+      {
+       "backdrop": "#F8F7E4",
+       "second_tone": "none",
+       "headline": "#3F7D48",
+       "body_text": "#111111",
+       "accent": "#3F7D48"
+      },
+      {
+       "backdrop": "#D9320D",
+       "second_tone": "#FFB696 on alternating slides",
+       "headline": "#FFE4B8",
+       "body_text": "#FFE4B8",
+       "accent": "#FFE4B8"
+      }
+     ],
+     "lettering": [
+      {
+       "role": "Headline",
+       "looks": "Typeset sans serif, usually bold and compact or tall and condensed, with clean ends, normal spacing and sentence case; occasionally regular or light. Short lines are stacked centrally or aligned left.",
+       "colour": "Black or dark plum, green or purple on pale fields; white or cream on stronger fields.",
+       "size": "Usually 5–10% of image height per line; large display blocks occupy roughly 15–25% or more of the height.",
+       "length": "Typically 3–15 words, sometimes a longer question.",
+       "closest_google_font": "Roboto Condensed"
+      },
+      {
+       "role": "Body and explanatory paragraphs",
+       "looks": "Typeset sans serif, regular to heavy, sentence case, normally spaced; left aligned in separated paragraphs, or a short line centred below a cover headline.",
+       "colour": "#111111 or black on pale fields; sometimes a dark tone from the selected set.",
+       "size": "About 3–5% of image height.",
+       "length": "One short response to several paragraphs of 10–40 words each.",
+       "closest_google_font": "Inter"
+      },
+      {
+       "role": "Handwritten emphasis or note",
+       "looks": "Informal rounded hand lettering with irregular strokes; sentence case for commentary, sometimes oversized uppercase brush lettering for one emphatic word.",
+       "colour": "Contrasting purple, orange, burgundy, blue or white.",
+       "size": "About 3–5% of image height for notes; up to 12–13% for an emphasis word.",
+       "length": "Usually 1–10 words.",
+       "closest_google_font": "Kalam"
+      },
+      {
+       "role": "Letter-style greeting and body",
+       "looks": "Greeting in high-contrast italic serif; body in regular, evenly spaced typewriter-like monospace, all left aligned.",
+       "colour": "Plum or magenta greeting, black body.",
+       "size": "Greeting about 5%; body about 3% of image height.",
+       "length": "Greeting 1–2 words; body typically 2–3 short paragraphs.",
+       "closest_google_font": "DM Mono"
+      },
+      {
+       "role": "Offer price",
+       "looks": "Casual handwritten lettering in a small circular badge.",
+       "colour": "Purple on white.",
+       "size": "About 3% of image height.",
+       "length": "A short starting-price phrase and number.",
+       "closest_google_font": "Kalam"
+      }
+     ],
+     "devices": [
+      {
+       "name": "Right-pointing progress arrow",
+       "looks": "Usually a thin horizontal line with a simple arrowhead, centred below copy or set near the bottom-right; sometimes a thicker loose hand-drawn arrow.",
+       "items": 19
+      },
+      {
+       "name": "Hand-drawn underline",
+       "looks": "A short straight, double, wavy or zigzag stroke beneath a key phrase, in a contrasting set colour.",
+       "items": 7
+      },
+      {
+       "name": "Handwritten counterpoint",
+       "looks": "A casual, rounded note below or alongside the typeset statement, sometimes with an oversized brush-lettered emphasis word.",
+       "items": 11
+      },
+      {
+       "name": "Horizontal two-colour split",
+       "looks": "A saturated or mid-tone upper field above a pale lower panel, with a crisp straight dividing edge.",
+       "items": 3
+      }
+     ],
+     "ad_parts": [
+      {
+       "name": "Sale framing and offer",
+       "looks": "Diagonal violet ribbons with repeated white sale wording and small LIVE pills; a white starting-price circle and violet savings footer appear on the shown product slide.",
+       "place": "Ribbons at top and bottom of an interior text slide; price at upper left of the product and offer band across the bottom of the product slide.",
+       "items": 1
+      }
+     ],
+     "product": "Usually none. In the single paid carousel, a later slide shows a large upright pouch left of centre beside a filled glass and scoop on an orange tabletop; item 26 uses a dense repeating miniature-pack pattern behind its headline.",
+     "imagery": "Predominantly clean, flat digital typography with no people, texture or photographic setting. Small arrows, underlines and occasional simple line doodles provide movement; the exceptional sale slide uses brightly lit frontal product photography against yellow and orange.",
+     "copy": {
+      "headline": "Direct, conversational claims, questions or candid admissions, usually 3–15 words. Examples: “Food that's reallyyyy tasty!”, “Plant protein is an ‘incomplete’ protein.” and “The truth is we lied to you.”",
+      "other_texts": "A cover often has one short response, handwritten aside or continuation prompt; explanatory slides use separated paragraphs, numbered points or examples. The tone ranges from factual and reassuring to blunt, playful or apologetic.",
+      "call_to_action": "Most covers have no sales button; arrows invite the reader to continue. The one paid carousel has an external “Order now” button and an offer on a later slide; the letter-style launch includes an offer and call to action on its closing slide.",
+      "examples": [
+       "Food that's reallyyyy tasty!",
+       "Plant protein is an “incomplete” protein.",
+       "The truth is we lied to you."
+      ]
+     },
+     "logo": "Usually absent from the text covers. Occasionally the wordmark is integrated into a statement or shown on a later slide; the sale carousel also shows it on the product pack.",
+     "carousel": "Most examples are carousels. A cover poses a question, makes a provocative claim or opens a candid letter; shown follow-on slides explain, answer or build the story in short paragraphs or large sequential statements. A consistent palette, type treatment and often a small progress arrow carry the sequence, though some carousels change background colour between slides. The sale carousel moves from a text hook and sale announcement to a photographed product and offer.",
+     "keep": [
+      "Let the words dominate a flat, mostly plain field.",
+      "Leave substantial empty space around a compact central headline or a single left-aligned column.",
+      "Use clean, high-contrast sans-serif type with clear paragraph breaks and a conversational voice.",
+      "Choose one coherent pale-and-dark or strong-colour-and-light palette per creative.",
+      "Use an occasional small arrow, handwritten aside or underline, not a full decorative frame."
+     ],
+     "avoid": [
+      "Crowded layouts, dense icon grids and multiple competing promotional badges.",
+      "Making product photography or lifestyle people the default background.",
+      "Heavy textures, gradients, elaborate illustrations and ornamental effects.",
+      "Treating every card as a sale ad or forcing a logo and button onto every cover.",
+      "Overdecorating the plain educational and letter-style cards."
+     ],
+     "image_description": "A spare portrait or square social card on a flat pale cream, blush or light grey field. Put a direct statement in large clean bold sans-serif type, centred with generous empty space, or use a left-aligned column of short paragraphs. Use black or one deep accent colour; optionally add a small handwritten note, loose underline or thin right-pointing arrow. Keep the finish crisp and graphic, with no people or photographic background."
+    },
+    "layouts": [
+     {
+      "name": "Centred statement or question",
+      "for_what": "Education, myth-busting, brand stories, announcements and the sale hook.",
+      "layout": "A large statement or question sits in the middle or upper-middle, usually within the central 60–80% of the width. A smaller answer or handwritten aside can sit beneath it; a small arrow is centred below or placed at bottom right. Most have no visible logo. Item 26 exceptionally puts its oversized statement over a repeated pack pattern.",
+      "pieces": "A short hook, optional handwritten counterpoint, underline, doodle or progress arrow; the sale carousel adds ribbons and a product scene on later slides.",
+      "pastAds": [
+       "1015890904933274",
+       "DU23axZCuV0",
+       "DfmUCMmipyr",
+       "De_1AFeCnPr",
+       "DcBG1HICnHl",
+       "Dbx5JByCAZH",
+       "DbaDJcJCrKZ",
+       "DaPl8J7Ck82",
+       "DXi3pPoiqLo",
+       "DW_ADnCikl3",
+       "DUz29RpCnb5",
+       "DSVB7UOCl6U",
+       "DSUcwu5imKs",
+       "DP009BOE6s0",
+       "Dg4Bi2CE5XO"
+      ]
+     },
+     {
+      "name": "Left-aligned text or letter",
+      "for_what": "Education, reassurance and product launch context.",
+      "layout": "A single text column starts roughly 8–10% from the left and occupies most of the width, with substantial blank space above and below. The letter covers place a small coloured italic greeting above monospaced paragraphs in the lower half and a thin arrow at bottom right; the grey explainers use bold black paragraphs without decoration.",
+      "pieces": "Separated paragraph blocks; sometimes an italic greeting, typewriter-style body and small progress arrow.",
+      "pastAds": [
+       "DdJNx-tCl5-",
+       "Da0CsVbivVx",
+       "DaUiGNkikYd",
+       "DY9j6S3iiuJ",
+       "DX3FPzvihFM",
+       "DXqqFGMChx-"
+      ]
+     },
+     {
+      "name": "Two-colour topic cover",
+      "for_what": "Introduce a brand viewpoint, product question or business story.",
+      "layout": "A strong-colour upper field takes roughly two-thirds of the frame, with a pale lower panel. A short light headline is centred in the upper field, sometimes with a handwritten subline; a small handwritten continuation prompt and right arrow sit towards the lower right.",
+      "pieces": "A clean horizontal colour split, short topic title and handwritten teaser in the lower panel.",
+      "pastAds": [
+       "DWydsW9ioFn",
+       "DWrAZbJiqAP",
+       "DWi2pAxCium"
+      ]
+     },
+     {
+      "name": "Left-aligned story statement",
+      "for_what": "Tell a candid workplace or product-development story.",
+      "layout": "A large left-aligned statement occupies the upper or middle portion, with ample surrounding space. A small note, arrow or coloured lower edge anchors the bottom; item 22 incorporates the brand mark into its opening sentence.",
+      "pieces": "Story-led headline, small explanatory or teaser line, directional arrow and occasional sparse decorative marks.",
+      "pastAds": [
+       "DcvKEBoimP0",
+       "DTM9TQlCmAe"
+      ]
+     }
+    ],
+    "leads": [
+     "1015890904933274",
+     "DU23axZCuV0",
+     "DfmUCMmipyr",
+     "De_1AFeCnPr",
+     "DdJNx-tCl5-",
+     "DcvKEBoimP0",
+     "DcBG1HICnHl",
+     "Dbx5JByCAZH",
+     "DbaDJcJCrKZ",
+     "Da0CsVbivVx",
+     "DaUiGNkikYd",
+     "DaPl8J7Ck82",
+     "DY9j6S3iiuJ",
+     "DX3FPzvihFM",
+     "DXqqFGMChx-",
+     "DXi3pPoiqLo",
+     "DW_ADnCikl3",
+     "DWydsW9ioFn",
+     "DWrAZbJiqAP",
+     "DWi2pAxCium",
+     "DUz29RpCnb5",
+     "DTM9TQlCmAe",
+     "DSVB7UOCl6U",
+     "DSUcwu5imKs",
+     "DP009BOE6s0",
+     "Dg4Bi2CE5XO"
+    ],
+    "sheetKey": null
+   },
+   {
+    "id": "product-focused-studio-ads",
+    "name": "Product-focused studio ads",
+    "whatMakesIt": "Pack photography anchors a promotional headline on a controlled backdrop, sometimes accompanied by ingredients, hands, comparison charts, benefit icons or review cards. Backgrounds and product arrangements vary. Examples: 7, 8, 65.",
+    "tellsApart": "Unlike the lifestyle-photo ads, these present the pack as a designed sales display, often with explicit claims or comparison devices.",
+    "designs": 21,
+    "pastAdCount": 35,
+    "ads": 17,
+    "posts": 4,
+    "share": 0.41,
+    "adShare": 0.65,
+    "postShare": 0.09,
+    "whereUsed": "mostly ads",
+    "backdropStrengths": {
+     "saturated": 10,
+     "pale tint": 5,
+     "deep": 3,
+     "mid tone": 3
+    },
+    "longestRunningAdDays": 191,
+    "card": {
+     "look": "A large, readable pack anchors a brightly coloured studio set, with a short condensed headline and often real ingredients arranged around it. Casual handwritten annotations, simple line icons and occasional comparison grids or review cards make the polished photography feel conversational.",
+     "used_for": "Product and flavour launches, ingredient and protein benefits, testing and transparency education, customer reviews, comparisons and occasional sales or limited drops.",
+     "picture_kind": "Mostly studio pack photography or realistic pack renders combined with typeset copy and hand-drawn graphics; some creatives are comparison infographics or illustrated pack shots.",
+     "colour_source": "the product",
+     "colour_recipe": {
+      "most_common": "Saturated, product- or flavour-related backdrop, usually a flat or subtly graduated studio wall with a matching floor; use white or cream lettering, a contrasting dark footer where needed, and crisp directional light with a grounded pack shadow. For example, the strawberry creative uses crimson #B70D32 to red #E31638, white #FFFFFF text and a pale pink pack; 10 of 21 designs have saturated backdrops.",
+      "items": 10,
+      "other_ways": [
+       {
+        "way": "Pale tint of the pack palette, with dark contrasting text and sometimes a deeper matching footer or wave; for example #FFF5F2 with #E5CED1 and #92395F.",
+        "items": 5
+       },
+       {
+        "way": "Deep backdrop, often brown, with cream or white lettering and warmly lit ingredients; for example #35160F with a honey-coloured tabletop.",
+        "items": 3
+       },
+       {
+        "way": "Mid-tone product-related backdrop and floor, with light lettering and a darker matching benefit strip; for example #B99778 with #8A7463.",
+        "items": 3
+       }
+      ]
+     },
+     "colour_sets": [
+      {
+       "backdrop": "#B70D32",
+       "second_tone": "#E31638",
+       "headline": "#FFFFFF",
+       "body_text": "#FFFFFF",
+       "accent": "#55A757"
+      },
+      {
+       "backdrop": "#F9DDE1",
+       "second_tone": "#E14D53",
+       "headline": "#321F26",
+       "body_text": "#FFFFFF",
+       "accent": "#B33B3D"
+      },
+      {
+       "backdrop": "#FFF5F2",
+       "second_tone": "#E5CED1",
+       "headline": "#090808",
+       "body_text": "#090808",
+       "accent": "#92395F"
+      },
+      {
+       "backdrop": "#35160F",
+       "second_tone": "#B85F25",
+       "headline": "#FFFFFF",
+       "body_text": "#24201D",
+       "accent": "#EAAE38"
+      },
+      {
+       "backdrop": "#D02FA0",
+       "second_tone": "#FFFFFF",
+       "headline": "#FFFFFF",
+       "body_text": "#222222",
+       "accent": "#F2B83E"
+      },
+      {
+       "backdrop": "#F26A00",
+       "second_tone": "#17472E",
+       "headline": "#FFFFFF",
+       "body_text": "#FFFFFF",
+       "accent": "#F4C941"
+      }
+     ],
+     "lettering": [
+      {
+       "role": "Headline",
+       "looks": "Typeset bold, tall condensed sans serif; mostly sentence or title case, tight spacing, often broken into two lines. Occasionally a word is crossed out or underlined.",
+       "colour": "White or cream on saturated and dark fields; black, berry or deep green on pale fields.",
+       "size": "Usually 6–10% of image height per line; occasionally larger.",
+       "length": "3–9 words",
+       "closest_google_font": "Roboto Condensed"
+      },
+      {
+       "role": "Kicker and handwritten note",
+       "looks": "Casual rounded hand-lettering, medium to bold, mixed case, slightly irregular; sometimes paired with a drawn underline or arrow.",
+       "colour": "White, cream or a contrasting product-related accent.",
+       "size": "About 3–4% of image height.",
+       "length": "1–8 words",
+       "closest_google_font": "Kalam"
+      },
+      {
+       "role": "Benefit label",
+       "looks": "Hand-lettered rounded script beside line icons, or bold condensed sans in a footer or comparison grid.",
+       "colour": "White on strong colour; berry, green or near-black on pale fields.",
+       "size": "About 3–4% of image height.",
+       "length": "2–5 words per claim",
+       "closest_google_font": "Kalam"
+      },
+      {
+       "role": "Review and explanatory body",
+       "looks": "Typeset regular sans serif, mixed case, left aligned in review cards; comparison numbers use much bolder condensed lettering.",
+       "colour": "Near-black on white; white on saturated comparison fields.",
+       "size": "About 2–3.5% of image height; key numbers about 6–7%.",
+       "length": "A short sentence or 2–5 words per comparison label.",
+       "closest_google_font": "Roboto"
+      }
+     ],
+     "devices": [
+      {
+       "name": "Hand-drawn underline",
+       "looks": "A short, slightly imperfect line or double stroke beneath an important word or number, usually in the text or accent colour.",
+       "items": 11
+      },
+      {
+       "name": "Benefit line icons",
+       "looks": "Small, thin single-colour outline symbols, often circular and crossed out, aligned beside short claims.",
+       "items": 8
+      },
+      {
+       "name": "Curved arrow",
+       "looks": "A fine, informal drawn arrow linking a note or number to a product or statement.",
+       "items": 6
+      },
+      {
+       "name": "Full-width benefit strip",
+       "looks": "A dark green, taupe or other contrasting horizontal band near the bottom with light claims and sometimes icons.",
+       "items": 6
+      },
+      {
+       "name": "Emphasis rays or sparkles",
+       "looks": "A few short hand-drawn strokes or small four-point glints beside a headline or pack.",
+       "items": 5
+      }
+     ],
+     "ad_parts": [
+      {
+       "name": "Benefit icon list or strip",
+       "looks": "Two to four compact claims paired with simple outline icons, describing protein or excluded ingredients.",
+       "place": "Stacked at upper left or arranged horizontally in a bottom band.",
+       "items": 8
+      },
+      {
+       "name": "Comparison",
+       "looks": "Brand product versus a generic alternative, with a central rule or two outlined columns and aligned numbers, checks or crosses.",
+       "place": "Middle and lower portions beneath the headline.",
+       "items": 2
+      },
+      {
+       "name": "Customer review card",
+       "looks": "White rectangle with bold reviewer name, small date, green verification mark, five gold stars and dark testimonial text.",
+       "place": "Upper left or across the upper width.",
+       "items": 2
+      },
+      {
+       "name": "Offer or scarcity callout",
+       "looks": "Compact savings or price badge, sale strip or oversized remaining-pack count.",
+       "place": "Near the upper offer message or alongside the product.",
+       "items": 3
+      },
+      {
+       "name": "Protein quantity badge",
+       "looks": "Cream notched ribbon with a large green protein quantity and smaller descriptor.",
+       "place": "Hanging from the top right.",
+       "items": 1
+      }
+     ],
+     "product": "Usually an upright, front-facing pouch in the middle or lower half, about one-third to one-half of frame width, with packaging text and flavour graphics visible. Bar creatives show wrappers flat, angled or in a lineup; some pair the wrapper with the unwrapped bar. Lineups use multiple smaller packs; a few educational variants omit the product.",
+     "imagery": "Polished, crisp studio photography or realistic pack renders on controlled seamless sets. Soft-to-directional light gives pouches and ingredients visible contact shadows; nuts, fruit, cocoa, powder scoops and drinks make the flavour tangible. Some scenes include a cropped hand, arm or athlete rather than a full lifestyle setting. Comparisons combine pack cut-outs with clean vector graphics.",
+     "copy": {
+      "headline": "Short, direct claims, puns or paired sentences, often 3–9 words. Examples: “3 new bars desserts!” with “bars” crossed out; “Real food goes bad.”; “Berry good on taste. Even better on gains.”",
+      "other_texts": "Usually one handwritten subline or two to four concise benefit claims; reviews and comparisons carry more structured detail. Conversational wording includes deliberate letter stretching and ingredient-specific wordplay.",
+      "call_to_action": "The 17 paid ads have platform buttons labelled Order now or Shop now; these buttons are generally not drawn inside the artwork.",
+      "examples": []
+     },
+     "logo": "Most often the wordmark is printed on the product pack rather than added as a separate large logo. A few educational, comparison and sale layouts include a small standalone mark.",
+     "carousel": "In the shown launch carousel, the cover announces three flavours in coloured horizontal bands, with flavour names left and corresponding packs right. The next shown slides each feature one flavour: title at top, large wrapper in the middle and a handwritten taste or protein line below. Condensed type, illustrated packs and flavour-specific colours stay consistent. A six-slide oats carousel is also identified, but only its cover is shown.",
+     "keep": [
+      "Make the pack or product lineup clearly legible and visually central.",
+      "Choose a controlled backdrop tied to the pack or flavour, often boldly saturated.",
+      "Use a large condensed sans headline with ample clear space around it.",
+      "Add restrained hand-drawn lettering, underlines, arrows or simple benefit icons where relevant.",
+      "Light the product and ingredients as a polished studio still life with believable shadows."
+     ],
+     "avoid": [
+      "Generic lifestyle scenery or busy backgrounds that obscure the pack.",
+      "Decorative serif headlines or long blocks of promotional copy.",
+      "Applying the same fixed backdrop colour to every flavour.",
+      "Crowding every design with all devices, badges and claims at once.",
+      "Inventing a prominent in-image button when the call to action is supplied by the ad platform."
+     ],
+     "image_description": "A polished product-focused studio ad on a saturated, flavour-related backdrop with a matching floor. Place a large, readable front-facing pouch in the middle or lower half, surrounded by a few real ingredients and a drink. Set a short white condensed sans-serif headline above it, with one casual handwritten note or underline. Add a few fine line benefit icons or a dark footer only if useful. Crisp directional light and realistic contact shadows keep the composition clean, vivid and appetising."
+    },
+    "layouts": [
+     {
+      "name": "Headline and hero product",
+      "for_what": "Flavour and ingredient benefits, launches and product stories.",
+      "layout": "A headline occupies the upper quarter, centred or left aligned. One prominent pack or a pair fills the middle to lower half, with ingredients, a drink, a hand or a cropped person around it; some have a narrow benefit strip across the bottom. Logo is normally on the pack.",
+      "pieces": "Ingredient still life, action or cropped person; optional handwritten callout, protein badge and benefit icons.",
+      "pastAds": [
+       "1443962160976601",
+       "2254192765422012",
+       "28418284064489722",
+       "1605411321047956",
+       "1089525167019599",
+       "1398300515618206",
+       "1023327220781604",
+       "1790321602001960",
+       "1103294825858232",
+       "Dg7OZGYCv2O",
+       "DSwsSxNivK6"
+      ]
+     },
+     {
+      "name": "Product lineup and claim",
+      "for_what": "Multiple-flavour launches, range-wide testing and transparency claims.",
+      "layout": "Headline sits high, with several packs arranged below as a row, held up by hands, or distributed in horizontal colour bands. Item 1 places flavour names left and wrappers right; item 3 leaves generous pale space below its pack row.",
+      "pieces": "Multiple pack variants, one shared claim, sometimes a list of benefits or flavour labels.",
+      "pastAds": [
+       "1881432285844411",
+       "1078679771589075",
+       "1674970551080495",
+       "DYjWTGViull"
+      ]
+     },
+     {
+      "name": "Two-sided comparison",
+      "for_what": "Education and proof against generic alternatives.",
+      "layout": "Headline and handwritten subhead occupy the top. Products or pack lineup sit in the middle, with a divided two-column comparison or check-and-cross chart below.",
+      "pieces": "Vertical divider, paired products or brand-versus-others columns, aligned claims, checks, crosses and prominent numbers.",
+      "pastAds": [
+       "1075243678570222",
+       "1748965016158006"
+      ]
+     },
+     {
+      "name": "Review above product",
+      "for_what": "Customer social proof.",
+      "layout": "A white review card occupies the upper left or most of the upper width. The product and ingredient still life fill the middle; a small handwritten arrow or callout points to the product.",
+      "pieces": "Reviewer name, date, green verification check, five gold stars and a short testimonial.",
+      "pastAds": [
+       "1560370745394449",
+       "4719557288266856"
+      ]
+     },
+     {
+      "name": "Offer or limited drop",
+      "for_what": "Sale savings and limited availability.",
+      "layout": "Offer message or large availability count leads near the top; pack and supporting sales information appear below, with a contrasting strip or product panel.",
+      "pieces": "Price or savings badge, countdown-style numerals, sale details and product.",
+      "pastAds": [
+       "910187275486332",
+       "Dg96t6YoWOn"
+      ]
+     }
+    ],
+    "leads": [
+     "1881432285844411",
+     "1075243678570222",
+     "1078679771589075",
+     "1560370745394449",
+     "1443962160976601",
+     "1748965016158006",
+     "4719557288266856",
+     "2254192765422012",
+     "28418284064489722",
+     "1605411321047956",
+     "1089525167019599",
+     "1398300515618206",
+     "1023327220781604",
+     "1674970551080495",
+     "1790321602001960",
+     "1103294825858232",
+     "910187275486332",
+     "Dg7OZGYCv2O",
+     "DYjWTGViull",
+     "Dg96t6YoWOn",
+     "DSwsSxNivK6"
+    ],
+    "sheetKey": null
+   },
+   {
+    "id": "playful-cutouts-and-doodles",
+    "name": "Playful cutouts and doodles",
+    "whatMakesIt": "Product or people cutouts sit on colourful graphic fields with playful lettering, hand-drawn bursts, squiggles and sometimes a contrasting brand footer. Some designs feature packs and ingredients; others feature children. Examples: 14, 54, 75.",
+    "tellsApart": "Unlike the more restrained product studio ads, these use exuberant doodles, playful lettering and graphic colour blocks as dominant elements.",
+    "designs": 15,
+    "pastAdCount": 30,
+    "ads": 9,
+    "posts": 6,
+    "share": 0.18,
+    "adShare": 0.22,
+    "postShare": 0.13,
+    "whereUsed": "ads and posts",
+    "backdropStrengths": {
+     "saturated": 10,
+     "mid tone": 3,
+     "pale tint": 2
+    },
+    "longestRunningAdDays": 61,
+    "card": {
+     "look": "Bright photographic cutouts of snacks, drinks or children sit against vivid colour fields, surrounded by loose marker-like bursts and squiggles. Bold condensed claims mix with irregular hand lettering, often above a contrasting blue-violet product or brand strip.",
+     "used_for": "Launching children’s snacks and drinks, explaining ingredients and protein benefits, introducing flavours and ranges, and promoting a limited drop or build-your-own box.",
+     "picture_kind": "Bright studio product or lifestyle photography combined with flat graphic fields, hand-drawn lettering and doodles; some slides arrange photographed ingredients as an infographic.",
+     "colour_source": "a set the brand rotates",
+     "colour_recipe": {
+      "most_common": "Use a saturated flat or studio-colour field, with a contrasting blue-violet strip where needed. For example, item 6 uses magenta #D9239C, a #5140D7 strip and white #FFFFFF headline, labels and burst; the cut-out food casts soft directional shadows. Other saturated fields include orange, coral and blue. The backdrop need not match the wrapper exactly.",
+      "items": 10,
+      "other_ways": [
+       {
+        "way": "Mid-tone coloured studio field, sometimes with a cream tabletop and blue footer; item 2 uses lavender #C6A9DE with #5146D5, white and yellow accents.",
+        "items": 3
+       },
+       {
+        "way": "Pale tinted field with contrasting lettering and doodles; item 1’s cover uses lavender #D8B6F4, blue #4D42C8 and orange #F04422, with a soft product shadow.",
+        "items": 2
+       }
+      ]
+     },
+     "colour_sets": [
+      {
+       "backdrop": "#C6A9DE",
+       "second_tone": "#5146D5",
+       "headline": "#4939C3",
+       "body_text": "#4939C3",
+       "accent": "#F4D400"
+      },
+      {
+       "backdrop": "#F65A3A",
+       "second_tone": "#5148D8",
+       "headline": "#FFFFFF",
+       "body_text": "#F7F5E9",
+       "accent": "#F4E500"
+      },
+      {
+       "backdrop": "#D9239C",
+       "second_tone": "#5140D7",
+       "headline": "#FFFFFF",
+       "body_text": "#FFFFFF",
+       "accent": "#FFFFFF"
+      },
+      {
+       "backdrop": "#FF9637",
+       "second_tone": "#FF9637",
+       "headline": "#FFFDF4",
+       "body_text": "#4D42C8",
+       "accent": "#F5F2D7"
+      },
+      {
+       "backdrop": "#3737D8",
+       "second_tone": "#3737D8",
+       "headline": "#FFD21A",
+       "body_text": "#E8B9F0",
+       "accent": "#F4D5FA"
+      },
+      {
+       "backdrop": "#52DCE2",
+       "second_tone": "#51E500",
+       "headline": "#4535B8",
+       "body_text": "#4535B8",
+       "accent": "#C6F12E"
+      }
+     ],
+     "lettering": [
+      {
+       "role": "Benefit headline",
+       "looks": "Typeset bold condensed sans, clean straight strokes, mostly sentence case; centered and commonly split over two lines.",
+       "colour": "Usually white or blue-violet",
+       "size": "About 8–16% of image height; occasionally larger",
+       "length": "3–7 words",
+       "closest_google_font": "Roboto Condensed"
+      },
+      {
+       "role": "Product-name headline",
+       "looks": "Hand-lettered display sans, tall irregular rounded strokes, mostly uppercase, with uneven character widths and relaxed spacing.",
+       "colour": "Blue-violet or yellow",
+       "size": "About 6–12% of image height",
+       "length": "1–3 words",
+       "closest_google_font": "Patrick Hand"
+      },
+      {
+       "role": "Kicker and supporting claim",
+       "looks": "Casual hand-lettered rounded sans, medium weight, mixed or uppercase, loosely spaced; sometimes curved around a person.",
+       "colour": "White or blue-violet",
+       "size": "About 2–7% of image height",
+       "length": "1–9 words",
+       "closest_google_font": "Kalam"
+      },
+      {
+       "role": "Ingredient and flavour labels",
+       "looks": "Informal hand-lettered narrow sans, irregular uppercase or mixed case; stacked, angled or linked with plus signs.",
+       "colour": "Blue-violet or white, occasionally yellow or coral",
+       "size": "About 3–8% of image height",
+       "length": "1–4 words per label",
+       "closest_google_font": "Patrick Hand"
+      },
+      {
+       "role": "Handwritten note",
+       "looks": "Loose rounded marker lettering, mixed case, sometimes with an underline or curling pointer.",
+       "colour": "Blue-violet, white or a bright accent",
+       "size": "About 3–5% of image height",
+       "length": "2–5 words",
+       "closest_google_font": "Kalam"
+      },
+      {
+       "role": "Explanatory body",
+       "looks": "Typeset regular sans, compact and left aligned when a longer explanation is needed.",
+       "colour": "White",
+       "size": "About 3–5% of image height",
+       "length": "A short paragraph or two list items",
+       "closest_google_font": "Roboto"
+      }
+     ],
+     "devices": [
+      {
+       "name": "Marker bursts and rays",
+       "looks": "Open jagged crowns, zigzags or short uneven strokes in yellow, pink, white or orange, placed beside the subject.",
+       "items": 15
+      },
+      {
+       "name": "Blue-violet strip",
+       "looks": "A hard-edged horizontal band across the bottom or lower portion, contrasting with the main colour field.",
+       "items": 7
+      },
+      {
+       "name": "Ingredient equation",
+       "looks": "Two thick hand-drawn strokes form an equals sign between a food or ingredient display and its components or prepared drink.",
+       "items": 6
+      },
+      {
+       "name": "Hand-drawn underline",
+       "looks": "A loose straight or zigzag stroke under a key word or claim, often yellow, coral or white.",
+       "items": 6
+      },
+      {
+       "name": "Cloud or starburst label",
+       "looks": "Scalloped or jagged bright shape, sometimes outlined in blue, holding a short handwritten age or exclusivity note.",
+       "items": 5
+      }
+     ],
+     "ad_parts": [
+      {
+       "name": "Product-and-brand footer",
+       "looks": "Blue-violet strip with a small pack or pouch at left and white brand lockup or product wording at right.",
+       "place": "Bottom or lower portion",
+       "items": 6
+      },
+      {
+       "name": "Ingredient breakdown",
+       "looks": "Bar or ingredient-filled glass linked to individual ingredients or a prepared drink with a hand-drawn equals sign.",
+       "place": "Middle of the creative or a later carousel slide",
+       "items": 6
+      },
+      {
+       "name": "Website-exclusive badge",
+       "looks": "Yellow scalloped cloud with blue handwritten wording and outline.",
+       "place": "Lower right, overlapping or just above the footer",
+       "items": 2
+      },
+      {
+       "name": "Box offer",
+       "looks": "Quantity options and a handwritten flavour list in a divided blue-violet strip.",
+       "place": "Bottom",
+       "items": 1
+      },
+      {
+       "name": "Testing checklist",
+       "looks": "Two short points with circled X icons beside a hand-drawn report and starburst.",
+       "place": "Lower left and right of a blue-violet variant",
+       "items": 1
+      }
+     ],
+     "product": "Packs are photographed face-on or overhead, often upright or slightly tilted with legible wrappers. A hero pack may take a third to half the frame height; on child-led layouts, smaller packs sit at lower left or are held by the child. Drinks, unwrapped bars and separate ingredients also serve as the central demonstration.",
+     "imagery": "Crisp commercial studio photography with bright, even light and soft cast shadows. People are expressive and naturally posed against coloured seamless backdrops; food is shown overhead or straight-on, with nuts, dates, cocoa, glasses and pale tabletops as props. The finish is clean and cut-out-like rather than atmospheric.",
+     "copy": {
+      "headline": "Short, direct benefit or launch claims, often 3–7 words; product names can be oversized and hand-lettered. Examples from longer-running ads: “6 g protein in every block.”, “The perfect tiffin snack.”, and “Real food your child can drink.”",
+      "other_texts": "Usually one short supporting claim plus flavour, age or ingredient labels; ingredient slides use a stacked list with plus signs. Tone is conversational, upbeat and plainspoken.",
+      "call_to_action": "The paid ads specify an external “Order now” button; the pictured creative itself generally has no drawn CTA button.",
+      "examples": []
+     },
+     "logo": "Often white in the right side of a blue-violet footer, paired with the small boxed “FOR THE NEXT GEN” line. Product-led covers may show the logo only on the wrapper; some launch layouts place a small blue lockup at top right.",
+     "carousel": "Covers introduce a product, range or benefit with a prominent pack or child. Shown follow-up slides isolate flavours, state a protein claim, arrange ingredients as an equation, or show production. Bright fields, real product photography, blue-violet and white lettering, and hand-drawn accents carry across; individual slides can change colour and layout. Unshown slides are not specified.",
+     "keep": [
+      "One vivid, simple colour field with generous space around the subject.",
+      "A real photographed product, ingredient arrangement or expressive child as the focal point.",
+      "Bold condensed benefit type paired with irregular hand-lettered product names or notes.",
+      "Loose, high-contrast marker bursts, rays or squiggles that frame the subject.",
+      "When using a footer, make it a flat blue-violet band with a small pack and clear white branding."
+     ],
+     "avoid": [
+      "Muted luxury palettes, dark moody lighting or elaborate environmental scenes.",
+      "Polished vector icons and perfectly geometric ornament in place of loose doodles.",
+      "Dense paragraphs, fine serif typography or many competing type styles.",
+      "Crowding every space with props, badges or decorative marks.",
+      "Adding a drawn CTA button when the ad’s action is supplied by the platform."
+     ],
+     "image_description": "Bright studio photographs of a snack, drink or happy child sit on a saturated orange, magenta, lavender or blue field. Put a short bold condensed headline near the top and the main subject in the middle, with loose handwritten labels and colourful marker zigzags, rays or underlines around it. A contrasting blue-violet strip may anchor the bottom with a small pack and white lettering. Keep the composition spacious, crisp, playful and softly shadowed."
+    },
+    "layouts": [
+     {
+      "name": "Product launch and flavour hero",
+      "for_what": "Launch, range, flavour, product benefit or limited offer",
+      "layout": "Product name or claim sits at the top; one pack, a pouch and drink, or a row of three packs occupies the middle and lower half. Flavour names or a short claim sit beneath; bursts and rays frame the product. Some covers use a tabletop or ingredient spill instead of a footer.",
+      "pieces": "Tilted or upright pack shots, visible ingredients, flavour labels and, for a range, repeated packs arranged in columns.",
+      "pastAds": [
+       "1824438518753701",
+       "2697001107424953",
+       "DaXB9Rbii2d",
+       "DaSoynuCKwi",
+       "DVh59-rihFL",
+       "DVgKUhvCvMm",
+       "1703325181269274"
+      ]
+     },
+     {
+      "name": "Children with the product",
+      "for_what": "Product benefit, launch or box offer",
+      "layout": "A large headline fills the top quarter; one or more children occupy the middle, holding, eating or preparing the product. Doodles surround them. Frequently a blue-violet band takes roughly the bottom fifth to quarter, carrying a pack at left and a white logo or claim at right.",
+      "pieces": "Expressive child or family photo, product-in-use moment, short benefit line and sometimes a cloud-shaped website-exclusive badge.",
+      "pastAds": [
+       "1654125643006969",
+       "1741673663568104",
+       "4642330406089377",
+       "1678589883996259",
+       "DaXtGn5KoHt",
+       "DU5t1nfCsbW"
+      ]
+     },
+     {
+      "name": "Ingredient equation",
+      "for_what": "Ingredient education and product transparency",
+      "layout": "A headline sits at the top. In the middle, a bar or glass of ingredients at left is linked by a large equals sign to ingredients or a prepared drink at right. A blue-violet strip below carries the pack and product name or logo.",
+      "pieces": "Photographed ingredient components, handwritten labels or explanatory note, plus signs and a prominent rough equals sign.",
+      "pastAds": [
+       "1454306553353291",
+       "1181284724352519"
+      ]
+     }
+    ],
+    "leads": [
+     "1824438518753701",
+     "1654125643006969",
+     "1741673663568104",
+     "4642330406089377",
+     "2697001107424953",
+     "1454306553353291",
+     "1181284724352519",
+     "1678589883996259",
+     "DaXtGn5KoHt",
+     "DaXB9Rbii2d",
+     "DaSoynuCKwi",
+     "DVh59-rihFL",
+     "DVgKUhvCvMm",
+     "DU5t1nfCsbW",
+     "1703325181269274"
+    ],
+    "sheetKey": null
+   },
+   {
+    "id": "illustrated-editorial-cards",
+    "name": "Illustrated editorial cards",
+    "whatMakesIt": "Drawn imagery carries the story alongside short editorial text on flat backgrounds. The artwork ranges from simple diagrams and line drawings to foliage frames and comic scenes. Examples: 24, 27, 36.",
+    "tellsApart": "Unlike the spare text-led cards, these give substantial space to an illustration, character, decorative scene or diagram.",
+    "designs": 11,
+    "pastAdCount": 11,
+    "ads": 0,
+    "posts": 11,
+    "share": 0.1,
+    "adShare": 0.0,
+    "postShare": 0.23,
+    "whereUsed": "posts only",
+    "backdropStrengths": {
+     "pale tint": 7,
+     "saturated": 2,
+     "a photo": 1,
+     "mid tone": 1
+    },
+    "longestRunningAdDays": 0,
+    "card": {
+     "look": "Playful editorial illustrations carry a question, explanation or short story on an open, usually pale-coloured card. Bold condensed type often meets casual handwritten notes, with simple outlines, spot colours and plenty of breathing room.",
+     "used_for": "Organic carousel posts for education about food, protein, hair and fitness; engagement through riddles and stories; and an occasional announcement.",
+     "picture_kind": "Primarily flat, hand-drawn editorial illustration and simple infographics, ranging from isolated line drawings and diagrams to botanical frames and textured comic scenes.",
+     "colour_source": "a set the brand rotates",
+     "colour_recipe": {
+      "most_common": "Flat pale-tint field, usually cream or off-white, with no separate footer; use darker coloured lettering and a few related illustration accents. For example, item 2 combines #F8F7E5, dusty pink #C77F92, burgundy #873F59 and pale pink #F2AFC0 with black outlines. Illustrations are flat, with little or no shadow; item 3 uses a simple beige oval beneath the subject.",
+      "items": 7,
+      "other_ways": [
+       {
+        "way": "Saturated flat field: turquoise #00A9B3 with black and white type and a lighter turquoise explanation panel, or coral #EE4D61 with black and white type and a darker red ground.",
+        "items": 2
+       },
+       {
+        "way": "Mid-tone teal #55B5AD cover with cream lettering and a pale diagram; later slides switch to off-white with a teal footer.",
+        "items": 1
+       },
+       {
+        "way": "Scene-based warm cream and tan palette with pale-blue speech boxes and sketchy black outlines. The backdrop measurement classifies this as a photo, although the shown panel reads as an illustrated scene.",
+        "items": 1
+       }
+      ]
+     },
+     "colour_sets": [
+      {
+       "backdrop": "#FFF9F3",
+       "second_tone": "#E4E1CB",
+       "headline": "#80505A",
+       "body_text": "#80505A",
+       "accent": "#D98FA0"
+      },
+      {
+       "backdrop": "#F8F7E5",
+       "second_tone": "#F2AFC0",
+       "headline": "#C77F92",
+       "body_text": "#873F59",
+       "accent": "#111111"
+      },
+      {
+       "backdrop": "#F8F3E4",
+       "second_tone": "#6F8651",
+       "headline": "#A2A83F",
+       "body_text": "#A2A83F",
+       "accent": "#F4DF53"
+      },
+      {
+       "backdrop": "#FFF0D5",
+       "second_tone": "#FFF0D5",
+       "headline": "#49301F",
+       "body_text": "#49301F",
+       "accent": "#C97516"
+      },
+      {
+       "backdrop": "#CEDBCB",
+       "second_tone": "#F0F7E9",
+       "headline": "#111111",
+       "body_text": "#174F36",
+       "accent": "#B7FF45"
+      },
+      {
+       "backdrop": "#00A9B3",
+       "second_tone": "#48C1C7",
+       "headline": "#000000",
+       "body_text": "#000000",
+       "accent": "#FFFFFF"
+      }
+     ],
+     "lettering": [
+      {
+       "role": "Headline or riddle clue",
+       "looks": "Typeset sans serif, bold to heavy and condensed, mostly sentence case with tight line spacing; usually one or two lines.",
+       "colour": "Dark brown, black, dusty pink, olive or cream, chosen for contrast with the card.",
+       "size": "About 8–10% of frame height per line; smaller instructional slide headings about 4.5–6%.",
+       "length": "Usually 3–8 words; a riddle may be just one word and blanks.",
+       "closest_google_font": "Roboto Condensed"
+      },
+      {
+       "role": "Handwritten subhead and body",
+       "looks": "Informal rounded hand-lettered sans, medium weight, gently irregular strokes and mixed case; sometimes arranged in short verse-like lines.",
+       "colour": "Burgundy, dark green, black or cream.",
+       "size": "About 3–4.5% of frame height per line.",
+       "length": "A short subhead of 3–8 words or an explanation of roughly 15–30 words.",
+       "closest_google_font": "Kalam"
+      },
+      {
+       "role": "Typeset body and instructions",
+       "looks": "Clean sans serif, regular to medium weight, sentence case; sometimes condensed and set in separated short blocks.",
+       "colour": "Black or olive on pale backgrounds.",
+       "size": "About 3–4.5% of frame height per line.",
+       "length": "Typically 5–25 words.",
+       "closest_google_font": "Roboto Condensed"
+      },
+      {
+       "role": "Label and navigation prompt",
+       "looks": "Small casual handwritten mixed case or narrow uppercase marker lettering; numerals can sit in simple circles.",
+       "colour": "Dark green, burgundy, white or teal.",
+       "size": "About 2–4% of frame height.",
+       "length": "Usually 1–5 words.",
+       "closest_google_font": "Kalam"
+      },
+      {
+       "role": "Comic dialogue",
+       "looks": "Loose hand-lettered uppercase with changing emphasis for the person; contrasting widely spaced typeset sans for the computer character.",
+       "colour": "Black on white or pale blue.",
+       "size": "About 4.5–5.5% of frame height per line.",
+       "length": "About 3–8 words per speech box.",
+       "closest_google_font": "Comic Neue"
+      }
+     ],
+     "devices": [
+      {
+       "name": "Hand-drawn arrows and chevrons",
+       "looks": "Thin curved pointers or small right-facing marks directing attention to a drawing or the next slide.",
+       "items": 5
+      },
+      {
+       "name": "Loose underlines",
+       "looks": "Simple hand-drawn strokes beneath a word or phrase, sometimes doubled or paired with a heading rule.",
+       "items": 4
+      },
+      {
+       "name": "Tropical foliage frame",
+       "looks": "Overlapping cropped leaves in olive, green, mauve and yellow, with dark veins and scratchy texture around a cream centre.",
+       "items": 2
+      },
+      {
+       "name": "Sparkles and emphasis rays",
+       "looks": "Small pink hand-drawn stars or short radiating strokes around the illustration.",
+       "items": 2
+      },
+      {
+       "name": "Number markers",
+       "looks": "Small circled numerals identifying myths or successive illustrated steps.",
+       "items": 2
+      }
+     ],
+     "ad_parts": [],
+     "product": "No branded product pack is visible. Illustrations instead feature food, generic bottles or containers and everyday objects, typically large in the middle or lower half; several cards show no product at all.",
+     "imagery": "Mostly isolated, flat editorial drawings with dark or coloured outlines and restrained pastel fills, on plain fields without realistic lighting. Some have rough pencil-like edges or small flat ground shadows; others are clean line art. The botanical cards use scratched leaf textures, while one comic uses a detailed warm dining scene and expressive characters.",
+     "copy": {
+      "headline": "Conversational hooks, questions, myths and puns, usually 3–8 words. Examples: “Your hair isn’t the problem.”; “Plucking grey hair = More grey hair”; “Ditch the store-bought dressings!”",
+      "other_texts": "Typically one short handwritten subhead, explanation or verse accompanies the hook; instructional slides add several brief labels. Riddles can have only a clue.",
+      "call_to_action": "No purchase buttons are shown. Some carousels use a small swipe prompt, arrow or invitation to try the next step.",
+      "examples": []
+     },
+     "logo": "Usually absent from the shown covers. Item 11 has a small white brand wordmark at top right; item 8 uses a small lime circular TBT mark at bottom left.",
+     "carousel": "All 11 designs are carousels. Covers introduce a riddle, myth, problem, announcement or story; the visible following slides supply more clues, corrections, steps, recipes or story beats. Each series retains its own palette, lettering treatment and illustration style, while the drawings and text change; some add small arrows or a footer to lead onward.",
+     "keep": [
+      "Let a drawn subject or diagram carry the idea alongside brief editorial copy.",
+      "Start with a flat pale cream, off-white or sage field and a restrained set of contrasting spot colours.",
+      "Use bold condensed sans lettering for major hooks and casual handwritten lettering for explanations where appropriate.",
+      "Keep generous open space and a clear separation between text and the main drawing.",
+      "Use simple outlines and occasional loose arrows, rays or underlines rather than polished commercial ornament."
+     ],
+     "avoid": [
+      "Photorealistic product hero shots, glossy 3D effects or elaborate lighting.",
+      "Dense sales badges, prices, review cards and purchase buttons.",
+      "Treating every creative as the same rigid template or forcing a logo onto every card.",
+      "Crowding pale editorial cards with decorative elements that compete with the story."
+     ],
+     "image_description": "A playful illustrated editorial card on a flat warm cream or pale sage background. Pair a large, simple hand-drawn subject or diagram with a short bold condensed sans-serif hook and smaller casual handwritten notes. Use dark outlines, muted pink, green or orange spot colours, generous empty space and an occasional loose arrow or sparkle. Flat fills and slightly imperfect drawn details give it a friendly, thoughtful finish."
+    },
+    "layouts": [
+     {
+      "name": "Illustrated explainer or clue",
+      "for_what": "Education, practical instructions and engagement.",
+      "layout": "Give a short hook the upper or lower third and place a large, readily understood illustration or diagram in the remaining central area. Explainer slides add a short correction, labels or numbered steps; keep generous margins. Item 1 reverses the pattern with a central doodle above its bottom clue and an inset frame. Item 8 adds a small badge at bottom left.",
+      "pieces": "Myth-and-truth text, visual riddles, labelled ingredients, simple diagrams, arrows and occasional numbered markers.",
+      "pastAds": [
+       "Dg1qnGjiHG-",
+       "DfrrJVqChQt",
+       "DdN9ix6ipRo",
+       "Dc77YP2imGp",
+       "DanFmzlCj9G"
+      ]
+     },
+     {
+      "name": "Illustrated story",
+      "for_what": "Reflective education and stories about food, fitness and everyday habits.",
+      "layout": "Pair a few lines of copy with an expressive scene or oversized subject occupying the middle and lower frame. The comic version puts dialogue across the top and characters below; the mascot version uses an oversized headline across the middle and a small character on the lower ground.",
+      "pieces": "Short verse, changing character poses, scale exaggeration or comic speech bubbles.",
+      "pastAds": [
+       "DfMX_E6in-W",
+       "DdqvzQpihHN",
+       "DbC4E0iihb8",
+       "DfSAaPhiADY"
+      ]
+     },
+     {
+      "name": "Foliage-framed message",
+      "for_what": "Engagement and a protein-related announcement.",
+      "layout": "Keep a broad cream reading area in the centre, with condensed olive text either left aligned or centred. Large overlapping leaves crop into the edges; on the announcement cover they surround a cream rectangular panel taking most of the middle.",
+      "pieces": "Textured tropical leaves, a small food doodle or a handwritten word correction.",
+      "pastAds": [
+       "DdBnm-Piptd",
+       "Dc_F9mxCqE9"
+      ]
+     }
+    ],
+    "leads": [
+     "Dg1qnGjiHG-",
+     "DfrrJVqChQt",
+     "DfMX_E6in-W",
+     "DdqvzQpihHN",
+     "DdN9ix6ipRo",
+     "DdBnm-Piptd",
+     "Dc_F9mxCqE9",
+     "Dc77YP2imGp",
+     "DbC4E0iihb8",
+     "DanFmzlCj9G",
+     "DfSAaPhiADY"
+    ],
+    "sheetKey": null
+   },
+   {
+    "id": "everyday-product-scenes",
+    "name": "Everyday product scenes",
+    "whatMakesIt": "Full-frame photographs place products in recognisable settings or in use, with little graphic intervention beyond a short headline, arrow or sale banner. Scenes range from a breakfast table to a desk, suitcase or pocket. Examples: 19, 72, 74.",
+    "tellsApart": "Unlike the product studio ads, the surrounding everyday scene or interaction is the main visual rather than an isolated pack display.",
+    "designs": 6,
+    "pastAdCount": 7,
+    "ads": 5,
+    "posts": 1,
+    "share": 0.07,
+    "adShare": 0.11,
+    "postShare": 0.02,
+    "whereUsed": "mostly ads",
+    "backdropStrengths": {
+     "mid tone": 3,
+     "pale tint": 2,
+     "saturated": 1
+    },
+    "longestRunningAdDays": 62,
+    "card": {
+     "look": "Full-frame lifestyle photographs put packaged food into an immediately recognisable everyday moment, from a work desk to a jeans pocket. A short, oversized condensed headline sits directly over the scene, sometimes joined by a hand-drawn accent or a narrow promotional band.",
+     "used_for": "Snack benefits and eating occasions, travel and sale promotions, and a playful breakfast-product teaser.",
+     "picture_kind": "Staged lifestyle and food photography, shot overhead or as a close-cropped person-in-use scene, with minimal text and graphic overlays.",
+     "colour_source": "the photo's scene",
+     "colour_recipe": {
+      "most_common": "Use a mid-tone photographic surface or clothing as the backdrop, with other tones supplied by props and packaging rather than a separate footer. Set the headline in contrasting black or white and borrow a small accent from the scene or wrapper; use natural-looking directional light and visible shadows. For example, the desk scene uses warm wood #E5C39E, black #080706 lettering and a pink #D94859 underline. Three of six items have mid-tone backdrops.",
+      "items": 3,
+      "other_ways": [
+       {
+        "way": "A pale-tint scene or surface, such as blush #F6DCD8 around a suitcase, with a black headline and an optional dark-green #087754 sale banner.",
+        "items": 2
+       },
+       {
+        "way": "A more saturated warm scene, as in the golden-yellow #F6C96F breakfast table, with dark-brown #49301F hand lettering and sun-cast shadows.",
+        "items": 1
+       }
+      ]
+     },
+     "colour_sets": [
+      {
+       "backdrop": "#E5C39E",
+       "second_tone": "#F4EEE5",
+       "headline": "#080706",
+       "body_text": "",
+       "accent": "#D94859"
+      },
+      {
+       "backdrop": "#F4ED83",
+       "second_tone": "#E9D1B8",
+       "headline": "#111111",
+       "body_text": "#FFFFFF",
+       "accent": "#D3189E"
+      },
+      {
+       "backdrop": "#F2F0E9",
+       "second_tone": "#315373",
+       "headline": "#111111",
+       "body_text": "#FFFFFF",
+       "accent": "#C918A0"
+      },
+      {
+       "backdrop": "#F6DCD8",
+       "second_tone": "#087754",
+       "headline": "#111111",
+       "body_text": "#FFFFFF",
+       "accent": "#E84B77"
+      },
+      {
+       "backdrop": "#758A7D",
+       "second_tone": "#F8F0E6",
+       "headline": "#FFFFFF",
+       "body_text": "#006642",
+       "accent": "#E84170"
+      },
+      {
+       "backdrop": "#F6C96F",
+       "second_tone": "#F5E7C8",
+       "headline": "#49301F",
+       "body_text": "",
+       "accent": "#D96A47"
+      }
+     ],
+     "lettering": [
+      {
+       "role": "Headline",
+       "looks": "Typeset, very bold condensed sans serif with fairly tight spacing and blunt stroke ends; mostly sentence or title case, stacked over two or three lines.",
+       "colour": "Usually near-black #111111; white #FFFFFF on darker photography.",
+       "size": "About 7–11% of image height",
+       "length": "3–5 words",
+       "closest_google_font": "Roboto Condensed"
+      },
+      {
+       "role": "Product-name band",
+       "looks": "Typeset bold condensed sans serif, title case, centered on a full-width band.",
+       "colour": "White #FFFFFF on magenta #D3189E or #C918A0",
+       "size": "About 4–7% of image height",
+       "length": "4 words",
+       "closest_google_font": "Roboto Condensed"
+      },
+      {
+       "role": "Sale banner and date",
+       "looks": "Bold condensed sans for the offer, with a looser handwritten uppercase month and small uppercase LIVE in a rounded capsule.",
+       "colour": "White #FFFFFF on dark green #087754, or green #006642 on cream #F8F0E6; white LIVE on pink.",
+       "size": "About 2–4% of image height",
+       "length": "One short offer plus a date and one-word status",
+       "closest_google_font": "Roboto Condensed"
+      },
+      {
+       "role": "Hand-lettered emphasis or teaser",
+       "looks": "Informal rounded hand lettering, slightly irregular and loosely spaced; white mixed case inside a magenta capsule, or dark-brown uppercase directly over the image.",
+       "colour": "#FFFFFF or #49301F",
+       "size": "About 4–6% of image height",
+       "length": "1–3 words",
+       "closest_google_font": "Kalam"
+      }
+     ],
+     "devices": [
+      {
+       "name": "Double underline",
+       "looks": "Two thin, slightly irregular pink or magenta strokes under an important headline word.",
+       "items": 2
+      },
+      {
+       "name": "Curved arrow",
+       "looks": "A simple hand-drawn magenta or green curved line with an arrowhead, linking the text and product area.",
+       "items": 2
+      },
+      {
+       "name": "Product-name band",
+       "looks": "Vivid magenta full-width strip with a centered white product name.",
+       "items": 2
+      },
+      {
+       "name": "Highlighted phrase",
+       "looks": "Rounded magenta capsule carrying loose white hand lettering within a black headline.",
+       "items": 1
+      },
+      {
+       "name": "Pixelated reveal",
+       "looks": "Large square mosaic blocks deliberately obscure the central bowl.",
+       "items": 1
+      }
+     ],
+     "ad_parts": [
+      {
+       "name": "Sale and date banner",
+       "looks": "Rounded green or cream panel with a sale lock-up, dashed divider, short deal line, event dates and a small pink LIVE capsule.",
+       "place": "Near the top or bottom of the image.",
+       "items": 2
+      }
+     ],
+     "product": "Real packaged bars, pouches or breakfast food appear as part of the activity rather than as a detached packshot. They are held, partly unwrapped, placed on a desk, tucked into a pocket or arranged in a suitcase; normally medium to large and clearly identifiable, though the breakfast package is cropped at the edge.",
+     "imagery": "Bright, polished lifestyle photography with natural-looking light, tactile surfaces and visible shadows. Overhead arrangements use wood, cloth, food and everyday objects; person-led shots crop out the face and focus on hands, clothing and the product.",
+     "copy": {
+      "headline": "Short, conversational statements about a situation or benefit, sometimes a literal pun. Examples: “4pm hunger pangs”, “Perfect for 4pm hunger pangs”, and “Perfect On-The-Go Snack”.",
+      "other_texts": "Usually just the headline; two product-benefit designs add a product-name band, and two sale designs add a deal line and dates.",
+      "call_to_action": "No visible CTA button in the artwork. All five paid ads have an external Meta “Order now” button.",
+      "examples": []
+     },
+     "logo": "The brand name is primarily visible on the product packaging. The two sale creatives also carry a prominent sale-specific lock-up in their promotional banner.",
+     "carousel": "The shown breakfast carousel opens with a pixelated bowl and a teasing handwritten message. The next two shown slides crop progressively closer into the same scene; the warm table, checked cloth, cropped package and obscured bowl remain consistent. Only three of the five slides are shown.",
+     "keep": [
+      "Make the photograph fill the frame and place the product in a believable everyday situation.",
+      "Use a short, heavy condensed headline over a relatively quiet part of the photograph.",
+      "Keep packaging visible and integrated into the action or setting.",
+      "Use natural-looking light, tangible texture and real shadows.",
+      "Limit graphics to a small hand-drawn mark or a functional product or sale band."
+     ],
+     "avoid": [
+      "Detached studio packshots with no recognisable setting.",
+      "Dense paragraphs, complex diagrams or multiple competing benefit badges.",
+      "Decorative display typography or elaborate graphic backgrounds.",
+      "Overly polished people shots where faces or fashion distract from the product interaction.",
+      "Adding a sale banner, pixelation or hand-drawn arrow to every execution."
+     ],
+     "image_description": "A full-frame, sunlit lifestyle photograph shows packaged food naturally placed in a familiar setting or held in use. Use warm wood, pale fabric or textured denim, with real props and clear shadows. Place a short, very bold condensed black or white headline in open space near the top. Optionally add a small hand-drawn coloured underline or arrow, or a simple narrow band. Keep the composition casual, bright and photographic, with very little graphic clutter."
+    },
+    "layouts": [
+     {
+      "name": "Product in an everyday setting",
+      "for_what": "An eating occasion, a travel offer or a breakfast teaser.",
+      "layout": "An overhead desk, suitcase or breakfast table fills the frame. The product sits across the middle or lower-right, with packaging sometimes cropped at an edge; a short message occupies open space at upper left or sits on the central subject. The sale version adds a compact banner at the top.",
+      "pieces": "Recognisable contextual props; the sale version adds an arrow and offer banner, while the teaser obscures a central bowl with pixelation.",
+      "pastAds": [
+       "1488483580092156",
+       "1829118968141886",
+       "Dg2KG0JCI4U"
+      ]
+     },
+     {
+      "name": "Product held or pocketed",
+      "for_what": "A portable-snack benefit or a sale.",
+      "layout": "A face-cropped torso fills the portrait frame. The product is held near the middle or tucked into jeans in the lower middle; a large headline sits on the shirt in the upper third. Two designs use a full-width product-name band near the bottom, while the sale design uses a rounded banner.",
+      "pieces": "Visible hand or pocket interaction, clothing texture, and an optional hand-drawn underline, arrow or small accent rays.",
+      "pastAds": [
+       "1817699832838564",
+       "2079635363439697",
+       "1174424744977443"
+      ]
+     }
+    ],
+    "leads": [
+     "1488483580092156",
+     "1817699832838564",
+     "2079635363439697",
+     "1829118968141886",
+     "1174424744977443",
+     "Dg2KG0JCI4U"
+    ],
+    "sheetKey": null
+   }
+  ],
+  "off": [],
+  "backOn": [],
+  "builtAt": "2026-12-16T12:00:00.000Z",
+  "stale": false,
+  "adsChangedAt": null,
+  "counts": {
+   "collected": 144,
+   "setAside": 34,
+   "kept": 110,
+   "keptAds": 57,
+   "designs": 79,
+   "repeated": 15,
+   "inLooks": 79,
+   "leftOut": 0
+  }
+ },
+ "screen": {
+  "kind": "own_design",
+  "keep": true,
+  "purpose": "offer",
+  "shows_product": true,
+  "note": "Limited-drop countdown and product pack with playful rolling joke prompt."
+ },
+ "read": {
+  "picture_kind": "photo with graphics",
+  "purpose": "engagement",
+  "backdrop": "White background (#FFFFFF); a large rounded-corner golden-yellow product panel occupies the lower portion.",
+  "colours": [
+   {
+    "hex": "#FFFFFF",
+    "role": "backdrop"
+   },
+   {
+    "hex": "#FBC65F",
+    "role": "panel"
+   },
+   {
+    "hex": "#C8790B",
+    "role": "accent"
+   },
+   {
+    "hex": "#4A2D1A",
+    "role": "headline"
+   },
+   {
+    "hex": "#F5EBD4",
+    "role": "product"
+   }
+  ],
+  "colour_scheme": "one brand colour with neutrals",
+  "texts": [
+   {
+    "role": "kicker",
+    "words": "limited drop!",
+    "lettering": "Hand-lettered script, lowercase, slanted, medium weight",
+    "colour": "#C8790B",
+    "size": "about 9%",
+    "place": "Centered near the top."
+   },
+   {
+    "role": "label",
+    "words": "0 4 2 0",
+    "lettering": "Large bold sans serif numerals, dark brown, each numeral in its own thin golden-yellow outlined square",
+    "colour": "#4A2D1A",
+    "size": "about 14%",
+    "place": "Centered beneath the kicker."
+   },
+   {
+    "role": "headline",
+    "words": "packs left!",
+    "lettering": "Bold sans serif, lowercase, dark brown",
+    "colour": "#4A2D1A",
+    "size": "about 6%",
+    "place": "Centered immediately below the number boxes."
+   },
+   {
+    "role": "label",
+    "words": "Dates Cinnamon Protein Oats - Pack of 750 g",
+    "lettering": "Bold condensed sans serif, title case, golden orange",
+    "colour": "#C8790B",
+    "size": "about 7%",
+    "place": "Left aligned above the product panel."
+   },
+   {
+    "role": "handwritten note",
+    "words": "rolled oats",
+    "lettering": "Hand-lettered rounded lowercase inside an orange circular badge",
+    "colour": "#FFFFFF",
+    "size": "about 4%",
+    "place": "Badge overlapping the left side of the product image."
+   },
+   {
+    "role": "logo text",
+    "words": "The Whole Truth",
+    "lettering": "Small printed package logo; mixed case, dark brown and orange",
+    "colour": "#4A2D1A",
+    "size": "about 2%",
+    "place": "On the front of the product pack."
+   }
+  ],
+  "layout": "Portrait layout. White field with centered headline stack in the upper half; product-name line sits left-aligned above a wide yellow panel in the lower half. Pack is centered within the panel, with a small circular badge to its left and a share icon at the panel’s upper-right edge. The panel and pack are partly cut off by the bottom crop.",
+  "devices": [
+   {
+    "name": "number boxes",
+    "looks": "Four square, slightly irregular golden-orange outlines, each framing one large numeral."
+   },
+   {
+    "name": "rolled oats badge",
+    "looks": "Orange circular sticker with white hand-drawn lettering and a simple oat/leaf mark."
+   },
+   {
+    "name": "share icon",
+    "looks": "Small orange circle with a white three-node share symbol, overlapping the panel’s top-right corner."
+   },
+   {
+    "name": "emphasis rays",
+    "looks": "Short hand-drawn orange strokes beside the product pack."
+   }
+  ],
+  "ad_parts": [],
+  "product": "Single upright pouch pack, medium-sized and centered in the yellow panel; front-facing product cut-out, cropped at the bottom of the image.",
+  "imagery": "Clean product cut-out on a flat warm-yellow panel; pouch has cream and orange packaging. Minimal graphic treatment.",
+  "mood": "playful, urgent, witty, warm",
+  "slides": {
+   "each": [],
+   "same_across": ""
+  }
+ }
+}

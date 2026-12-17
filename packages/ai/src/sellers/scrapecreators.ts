@@ -2,18 +2,22 @@
 // names several, the one the call names), the call's target sent as the parameter they name beside their fixed
 // parameters, its answer given back as JSON and billed the credits it says it charged, one when it doesn't say. An
 // endpoint whose settings name pages is read page after page by its cursor, its items joined into the first answer's
-// and its credits added up, for up to a minute and a half; a later page that fails ends the reading with the pages
-// read, and so does a page whose last item is older than the call's `since`, when the settings name the field an
-// item's time is in. Written from ScrapeCreators' docs (docs.scrapecreators.com) as read on 15 Dec 2026: the key in the
+// and its credits added up, for up to a minute and a half; it goes on while a page gives a cursor and says there is
+// more, or, for an endpoint with no such flag, while a page gives a cursor and holds items. A later page that fails
+// ends the reading with the pages read, and so does a page whose last item is older than the call's `since`, when the
+// settings name the field an item's time is in. Written from ScrapeCreators' docs (docs.scrapecreators.com) as read on 15 Dec 2026: the key in the
 // `x-api-key` header, a 402 when the credits are used up, no rate limit, and a failed request costs nothing.
 import { type SellerAdapter, type SellerAnswer, SellerError, type SellerRequest } from './seller.ts'
 
-/** How an endpoint is read in pages, and the field of an item its time is in, in Unix seconds, if any. */
+/**
+ * How an endpoint is read in pages: the flag that says there is more, if the endpoint gives one, and the field of an
+ * item its time is in, in Unix seconds, if any.
+ */
 interface Pages {
   most: number
   items: string
   cursor: string
-  more: string
+  more?: string
   time?: string
 }
 
@@ -83,7 +87,8 @@ async function read(fetchOf: typeof fetch, apiKey: string, request: SellerReques
   const until = Date.now() + PAGES_MS
   for (let read = 1; read < pages.most && Date.now() < until; read++) {
     const cursor = last[pages.cursor]
-    if (last[pages.more] !== true || typeof cursor !== 'string' || cursor === '') break
+    if (typeof cursor !== 'string' || cursor === '') break
+    if (pages.more === undefined ? !nonEmpty(last[pages.items]) : last[pages.more] !== true) break
     if (olderThan(last[pages.items], pages.time, input.since)) break
     try {
       last = await page(cursor)
@@ -110,6 +115,11 @@ function olderThan(items: unknown, time: string | undefined, since: number | und
   const last: unknown = items.at(-1)
   const at = last && typeof last === 'object' ? (last as Record<string, unknown>)[time] : undefined
   return typeof at === 'number' && at < since
+}
+
+/** Whether a page's items are a list with something in it. */
+function nonEmpty(items: unknown): boolean {
+  return Array.isArray(items) && items.length > 0
 }
 
 /** The credits an answer says it charged, one when it doesn't say. */
@@ -150,6 +160,12 @@ function pagesOf(value: unknown): Pages | null {
   if (!value || typeof value !== 'object') return null
   const { most, items, cursor, more, time } = value as Record<string, unknown>
   if (typeof most !== 'number' || most < 1 || typeof items !== 'string') return null
-  if (typeof cursor !== 'string' || typeof more !== 'string') return null
-  return { most: Math.floor(most), items, cursor, more, ...(typeof time === 'string' ? { time } : {}) }
+  if (typeof cursor !== 'string' || (more !== undefined && typeof more !== 'string')) return null
+  return {
+    most: Math.floor(most),
+    items,
+    cursor,
+    ...(typeof more === 'string' ? { more } : {}),
+    ...(typeof time === 'string' ? { time } : {}),
+  }
 }

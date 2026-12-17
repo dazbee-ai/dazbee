@@ -122,9 +122,9 @@ describe('INSTRUCTIONS', () => {
     expect(INSTRUCTIONS).toContain('list_fonts')
   })
 
-  it('tells of brand_from_website, which scans a brand’s website into its kit and profile', () => {
+  it('tells of brand_from_website, which scans a brand’s website into its kit, looks and brand core', () => {
     expect(INSTRUCTIONS).toContain(
-      'brand_from_website scans a brand’s website, filling its brand kit’s empty logo, colours, fonts and voice and writing the brand’s profile',
+      'brand_from_website scans a brand’s website, filling its brand kit’s empty logo, colours and fonts and writing the brand’s looks and brand core',
     )
   })
 

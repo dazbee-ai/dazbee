@@ -134,7 +134,7 @@ services:
     environment:
       DATABASE_URL: postgres://dazbee:dazbee-local@postgres:5432/dazbee
       WORKER_PORT: '8790'
-      WORKER_AI_CALLS: '8'
+      WORKER_AI_CALLS: '16'
       # The sellers' keys, from the git-ignored .env next to this file; a seller with no key is skipped.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       MUSE_API_KEY: ${MUSE_API_KEY:-}

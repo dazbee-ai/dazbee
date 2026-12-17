@@ -1,23 +1,29 @@
 // Brand scans as the kit page, brand creation and agents start them: the brand's website saved when one is given,
 // the day's limits checked (one scan a brand and three a workspace, on the India day, failed and cancelled scans not
-// counted), and the scan's AI job saved; and the brand's latest scan, stage by stage, as they read it. Scanning is off
-// without the scrapers' keys, and then no scan is saved.
-import { and, desc, eq, isNotNull, isNull, notInArray, sql } from 'drizzle-orm'
+// counted), and the scan's AI job saved; and the brand's latest scan, stage by stage and how far it has got, as they
+// read it, with the pictures it shows scaled down. Scanning is off without the scrapers' keys, and then no scan is
+// saved.
+import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from 'drizzle-orm'
 import type { PgBoss } from 'pg-boss'
 
-import { saveJob, SITE_UNREADABLE } from '@dazbee/ai'
+import { pictureTypeOf, saveJob, SITE_UNREADABLE } from '@dazbee/ai'
 import { aiCalls, aiJobs, brandKits, brands, type Db, pastAds, type Tx } from '@dazbee/db'
 import {
   BRAND_SCAN_CALL,
   BRAND_SCAN_STAGE_CALLS,
   BRAND_SCAN_STAGES,
+  BrandScanProgress,
   type BrandScanRefusal,
   type BrandScanStageState,
   type BrandScanStatus,
   type CallState,
+  type KitLooksView,
   MAX_URL_LENGTH,
+  StoredScanProgress,
 } from '@dazbee/schema'
+import type { Storage } from '@dazbee/storage'
 
+import { makeThumbnail, type Thumbnail } from '../assets/thumbnails.ts'
 import { logError } from '../log.ts'
 
 /** What starting a scan runs on: the database, the pg-boss jobs are sent to, its queue, and whether scanning is on. */
@@ -40,8 +46,8 @@ export interface ScanStarter {
 export type ScanStart =
   { ok: true; status: BrandScanStatus } | { ok: false; refusal: BrandScanRefusal; nextAt: string | null }
 
-/** Why a kit rebuild wasn't started: as a scan, or the brand has no profile, or no past ad to read. */
-export type RebuildRefusal = BrandScanRefusal | 'no-profile' | 'no-past-ads'
+/** Why a kit rebuild wasn't started: as a scan, or the brand has no looks, or too few past ads read in full. */
+export type RebuildRefusal = BrandScanRefusal | 'no-looks' | 'no-past-ads'
 
 /** How many scans a day a brand may have, and a workspace. */
 export const SCANS_A_DAY = { brand: 1, workspace: 3 } as const
@@ -66,8 +72,9 @@ class Refused extends Error {
 
 /**
  * Starts a scan of the brand's website, saving `website` as it first when given, as an https link when it names no
- * scheme. Refused while scanning is off, for a brand with no website, past the day's limits, and when saving its AI
- * job is refused; a refused start writes nothing. Runs in `db`'s transaction, or one of its own.
+ * scheme. Refused while scanning is off, for a brand with no website, past the day's limits, while a rebuild of the
+ * brand's looks is waiting or running, and when saving its AI job is refused; a refused start writes nothing. Runs in
+ * `db`'s transaction, or one of its own.
  */
 export async function startBrandScan(
   { db, boss, queue, on }: BrandScans,
@@ -88,6 +95,7 @@ export async function startBrandScan(
       if (!saved) throw new Refused('no-website')
       const limit = await dayLimit(inner, starter.workspace, starter.brand.id)
       if (limit) throw new Refused(limit.refusal, limit.nextAt)
+      if (await going(inner, starter.workspace, starter.brand.id, 'kit-rebuild')) throw new Refused('busy')
       const job = await saveJob(inner, boss, {
         workspace: starter.workspace,
         member: starter.member,
@@ -106,14 +114,15 @@ export async function startBrandScan(
 }
 
 /** How many kit rebuilds a day a brand may have, and a workspace. */
-export const REBUILDS_A_DAY = { brand: 3, workspace: 10 } as const
+export const REBUILDS_A_DAY = { brand: 1, workspace: 10 } as const
 
 /** A started kit rebuild's job, or why it wasn't started and when the next may start. */
 export type RebuildStart = { ok: true; job: string } | { ok: false; refusal: RebuildRefusal; nextAt: string | null }
 
 /**
- * Starts a kit rebuild: the brand style read again from the brand's past ads as they stand. Refused while scanning is
- * off, past the day's limits, and when saving its AI job is refused; a refused start writes nothing.
+ * Starts a kit rebuild: the brand's looks worked out again from its past ads as they stand. Refused while scanning is
+ * off, for a brand with no looks or fewer than two past ads read in full and not removed, past the day's limits, while
+ * a scan of the brand is waiting or running, and when saving its AI job is refused; a refused start writes nothing.
  */
 export async function startKitRebuild(
   { db, boss, queue, on }: BrandScans,
@@ -122,13 +131,14 @@ export async function startKitRebuild(
   if (!on || !boss) return { ok: false, refusal: 'off', nextAt: null }
   try {
     return await db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`kit-rebuild:${starter.workspace}`}))`)
+      // The scan's own lock, so a scan and a rebuild of the brand never both start.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`brand-scan:${starter.workspace}`}))`)
       const [kit] = await tx
-        .select({ profile: brandKits.profile })
+        .select({ looks: brandKits.looks })
         .from(brandKits)
         .where(and(eq(brandKits.brandId, starter.brand.id), eq(brandKits.workspaceId, starter.workspace)))
-      if (!kit?.profile) throw new Refused('no-profile')
-      const [readable] = await tx
+      if (!kit?.looks) throw new Refused('no-looks')
+      const readable = await tx
         .select({ id: pastAds.id })
         .from(pastAds)
         .where(
@@ -137,13 +147,14 @@ export async function startKitRebuild(
             eq(pastAds.workspaceId, starter.workspace),
             isNull(pastAds.removedAt),
             isNotNull(pastAds.pictureKey),
-            isNotNull(pastAds.read),
+            isNotNull(pastAds.fullRead),
           ),
         )
-        .limit(1)
-      if (!readable) throw new Refused('no-past-ads')
+        .limit(2)
+      if (readable.length < 2) throw new Refused('no-past-ads')
       const limit = await dayLimit(tx, starter.workspace, starter.brand.id, 'kit-rebuild', REBUILDS_A_DAY)
       if (limit) throw new Refused(limit.refusal, limit.nextAt)
+      if (await going(tx, starter.workspace, starter.brand.id, KIND)) throw new Refused('busy')
       const job = await saveJob(tx, boss, {
         workspace: starter.workspace,
         member: starter.member,
@@ -173,6 +184,12 @@ export async function scanNewBrand(db: Db, scans: Omit<BrandScans, 'db'>, starte
   }
 }
 
+/** Whether a rebuild of the brand's looks is going, and when the next may start once the day's rebuilds are used. */
+export async function rebuildState(db: Db | Tx, workspace: string, brand: string): Promise<KitLooksView['rebuild']> {
+  const limit = await dayLimit(db, workspace, brand, 'kit-rebuild', REBUILDS_A_DAY)
+  return { going: await going(db, workspace, brand, 'kit-rebuild'), nextAt: limit?.nextAt ?? null }
+}
+
 /** The brand's latest scan as the kit page and agents read it; `on` says whether scanning is on. */
 export async function scanStatus(db: Db | Tx, workspace: string, brand: string, on: boolean): Promise<BrandScanStatus> {
   const none: BrandScanStatus = {
@@ -183,6 +200,7 @@ export async function scanStatus(db: Db | Tx, workspace: string, brand: string, 
     createdAt: null,
     endedAt: null,
     nextAt: null,
+    progress: null,
   }
   if (!on) return none
   const nextAt = (await dayLimit(db, workspace, brand))?.nextAt ?? null
@@ -193,12 +211,15 @@ export async function scanStatus(db: Db | Tx, workspace: string, brand: string, 
       error: aiJobs.error,
       createdAt: aiJobs.createdAt,
       endedAt: aiJobs.endedAt,
+      progress: aiJobs.progress,
     })
     .from(aiJobs)
     .where(ofBrand(workspace, brand))
     .orderBy(desc(aiJobs.createdAt))
     .limit(1)
   if (!job) return { ...none, nextAt }
+  // Read as the page sees it, which leaves out where the pictures are stored: the page asks for each by its place.
+  const progress = BrandScanProgress.safeParse(job.progress)
   const tries = await db
     .select({ index: aiCalls.callIndex, state: aiCalls.state })
     .from(aiCalls)
@@ -231,6 +252,7 @@ export async function scanStatus(db: Db | Tx, workspace: string, brand: string, 
     createdAt: job.createdAt.toISOString(),
     endedAt: job.endedAt?.toISOString() ?? null,
     nextAt,
+    progress: progress.success ? progress.data : null,
   }
 }
 
@@ -278,7 +300,45 @@ async function dayLimit(
   return null
 }
 
+/** Whether a job of `kind` for the brand is waiting or running. */
+async function going(db: Db | Tx, workspace: string, brand: string, kind: typeof KIND | 'kit-rebuild') {
+  const [job] = await db
+    .select({ id: aiJobs.id })
+    .from(aiJobs)
+    .where(
+      and(
+        eq(aiJobs.workspaceId, workspace),
+        eq(aiJobs.kind, kind),
+        sql`${aiJobs.input}->>'brandId' = ${brand}`,
+        inArray(aiJobs.state, ['waiting', 'running']),
+      ),
+    )
+    .limit(1)
+  return job !== undefined
+}
+
 /** The brand's scans, of every state. */
+/**
+ * The picture at `place` in the progress of the brand's scan `job`, scaled down; null when the scan isn't the brand's,
+ * has no picture there, or its picture is gone, as a scan's pictures are once it ends.
+ */
+export async function scanPicture(
+  db: Db,
+  storage: Storage,
+  { workspace, brand, job, place }: { workspace: string; brand: string; job: string; place: number },
+): Promise<Thumbnail | null> {
+  const [row] = await db
+    .select({ progress: aiJobs.progress })
+    .from(aiJobs)
+    .where(and(eq(aiJobs.id, job), ofBrand(workspace, brand)))
+  const progress = StoredScanProgress.safeParse(row?.progress)
+  const key = progress.success ? progress.data.pictures[place] : undefined
+  if (!key?.startsWith(`workspaces/${workspace}/`)) return null
+  const bytes = await storage.get(key)
+  const type = bytes ? pictureTypeOf(bytes) : null
+  return bytes && type ? makeThumbnail(bytes, type) : null
+}
+
 function ofBrand(workspace: string, brand: string) {
   return and(eq(aiJobs.workspaceId, workspace), eq(aiJobs.kind, KIND), sql`${aiJobs.input}->>'brandId' = ${brand}`)
 }

@@ -10,13 +10,14 @@ import {
   integer,
   jsonb,
   pgTable,
+  smallint,
   text,
   timestamp,
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
-import type { AdRead, BrandAccounts, BrandProfile, BrandTextStyle, PastAdSource } from '@dazbee/schema'
+import type { BrandAccounts, BrandLooks, BrandTextStyle, FullRead, PastAdScreen, PastAdSource } from '@dazbee/schema'
 
 import { boards, brands, designs, projects, workspaces } from './tables.ts'
 
@@ -177,15 +178,21 @@ export const brandKits = pgTable(
     logoAssetId: text('logo_asset_id').references(() => assets.id, { onDelete: 'set null' }),
     voice: text().notNull().default(''),
     textStyles: jsonb('text_styles').$type<BrandTextStyle[]>().notNull().default([]),
-    // The brand profile its latest brand scan wrote, with the person's edits; null before the first scan.
-    profile: jsonb().$type<BrandProfile>(),
+    // No code reads or writes it.
+    profile: jsonb().$type<unknown>(),
     // The site's fonts the latest scan found and Dazbee's font catalog doesn't have, for the person to upload.
     unmatchedFonts: text('unmatched_fonts').array().notNull().default([]),
     // The brand's accounts its latest scan found from its website, and the person's corrections; null before both.
     accounts: jsonb().$type<BrandAccounts>(),
     // Whether the person deleted the Products feed a scan made, so that no scan makes it again.
     productsFeedDeleted: boolean('products_feed_deleted').notNull().default(false),
-    // When the kit was last saved; a row a scan made before any save holds the epoch. Writing the profile, the
+    // The brand's looks and brand core its latest scan or rebuild built, with the looks the person switched off; null
+    // before the first.
+    looks: jsonb().$type<BrandLooks>(),
+    // The items a scan's screen set aside as not the brand's own design, as `<source>:<source id>`, so that no later
+    // scan collects them again.
+    setAside: text('set_aside').array().notNull().default([]),
+    // When the kit was last saved; a row a scan made before any save holds the epoch. Writing the
     // unmatched fonts, the accounts or the Products feed's deletion never changes it.
     updatedAt: updatedAt(),
   },
@@ -200,8 +207,8 @@ export const brandKits = pgTable(
 
 /**
  * One of a brand's own ads or posts a brand scan kept: its picture, an asset of the brand tagged past-ad, where it came
- * from and its id there (the ad library's ad id or the post's code), its link, when it started running, its ad read
- * once read, and when the person removed it. A removed past ad is never added again nor read into a profile.
+ * from and its id there (the ad library's ad id or the post's code), its link, when it started running, its screen
+ * and full read, and when the person removed it. A removed past ad is never added again nor put in a look.
  */
 export const pastAds = pgTable(
   'past_ads',
@@ -214,7 +221,7 @@ export const pastAds = pgTable(
     assetId: text('asset_id')
       .notNull()
       .references(() => assets.id, { onDelete: 'cascade' }),
-    /** The stored original of its picture, as the ad read is sent it; null for one kept before it was stored. */
+    /** The stored original of its picture, as the full read is sent it; null for one kept before it was stored. */
     pictureKey: text('picture_key'),
     source: text({ enum: ['meta', 'instagram', 'linkedin'] })
       .$type<PastAdSource>()
@@ -222,7 +229,25 @@ export const pastAds = pgTable(
     sourceId: text('source_id').notNull(),
     link: text(),
     startedAt: timestamp('started_at', { withTimezone: true }),
-    read: jsonb().$type<AdRead>(),
+    /** No code reads or writes it. */
+    read: jsonb().$type<unknown>(),
+    /** The screen's answer for it: whether it is the brand's own design, what kind, what for. */
+    screen: jsonb().$type<PastAdScreen>(),
+    /** Its full read: texts, colours, layout, devices, product, imagery; null until read. */
+    fullRead: jsonb('full_read').$type<FullRead>(),
+    /** For a repeat, the past ad that leads its design; null for a lead or a one-off. */
+    leadId: text('lead_id').references((): AnyPgColumn => pastAds.id, { onDelete: 'set null' }),
+    /** The look its design was put in, by the look's id; null when in none. Its look also lists it. */
+    lookId: text('look_id'),
+    /** How well its design fits its look, from 1 (barely) to 3 (clearly), as the grouping answers it; null when in none. */
+    fit: smallint(),
+    /** How many days a paid ad had run when it was collected; null for a post. */
+    daysRunning: integer('days_running'),
+    /** What the ad was where it ran, such as image, carousel or meme; null when not known. */
+    adType: text('ad_type'),
+    /** Its caption or ad text, and the notes collected with it (title, button, paid partnership). */
+    caption: text(),
+    notes: text(),
     /** The scan job, and its read call, that an unread past ad was given to: a retried scan reads it in the same call. */
     readJob: text('read_job'),
     readCall: integer('read_call'),

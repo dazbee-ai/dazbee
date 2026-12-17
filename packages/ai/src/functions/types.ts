@@ -40,7 +40,7 @@ export interface AiFunctionDef {
 
 /**
  * One of a brand's own ads or posts as a scrape found it: where it came from and its id there, the link to its
- * picture, its own link, when it started running, and its words, as the ad read is told them.
+ * picture, its own link, when it started running, and its words, as the screen and full read are told them.
  */
 export interface ScrapedAd {
   source: PastAdSource
@@ -49,4 +49,23 @@ export interface ScrapedAd {
   link: string | null
   startedAt: Date | null
   words: string
+}
+
+/** The most pictures of one ad or post a scan collects: a carousel's first slides. */
+export const MAX_SLIDES = 4
+
+/**
+ * One of a brand's own ads or posts as a scan collects it for its looks: as a scrape found it, with the links to its
+ * pictures (its picture first, then a carousel's next slides, at most `MAX_SLIDES`), how many slides a carousel has
+ * (0 for one that isn't), how many days a paid ad had run,
+ * what it was where it ran (such as IMAGE, CAROUSEL or DCO), its caption or ad text, and the notes found with it (its
+ * title, its button, a paid partnership).
+ */
+export interface CollectedItem extends ScrapedAd {
+  pictures: string[]
+  slides: number
+  daysRunning: number | null
+  adType: string | null
+  caption: string
+  notes: string
 }

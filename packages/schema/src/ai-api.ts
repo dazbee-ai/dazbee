@@ -8,7 +8,6 @@ import { AiFeature, AiJobKind, AiJobRefusal, AiJobState, AiJobView, MadePicture,
 import { AiFrameKind, AiFrameState, AiSize, FinishHolderId } from './ai-flow.ts'
 import { ApiError } from './api.ts'
 import { AssetId, Id } from './primitives.ts'
-import { BrandToken } from './variables.ts'
 
 /** How long a tab holds the layering finish's lease unless it renews it: 2 minutes. */
 export const FINISH_LEASE_SECONDS = 120

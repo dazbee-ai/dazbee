@@ -108,7 +108,7 @@ describe('the brand scan’s looks', () => {
       expect(inLook).toHaveLength(leads.length)
       for (const lead of leads) {
         const full = lead.n <= 12
-        expect(lead.view).toEqual(full ? { side: 1024, detail: 'high' } : { side: 384, detail: 'low' })
+        expect(lead.view).toEqual(full ? { side: 768, detail: 'high' } : { side: 384, detail: 'low' })
         expect(lead.label.includes('Notes read from it: ')).toBe(full)
         // The notes read are written as the full read call answered them, its keys in their order, not the database's.
         if (full) expect(lead.label).toContain('Notes read from it: {"picture_kind": ')

@@ -5,7 +5,7 @@ import { plannerLooks } from '../features/planner-looks.ts'
 import { runOf, scan } from '../features/test-brand-scan.ts'
 import { flowWorkspace } from '../features/test-features.ts'
 import { memoryFiles } from '../test-ai.ts'
-import type { PlannerBrief } from './planner-calls.ts'
+import { percent, type PlannerBrief } from './planner-calls.ts'
 import { strictIdeaCall, strictPictureCall } from './round-strict.ts'
 
 const PHOTO = 'workspaces/w/originals/product-photo'
@@ -15,6 +15,10 @@ const BRIEF: PlannerBrief = {
   facts: ['Name: Resource planner', 'Plans every consultant’s week in one view'],
   photo: PHOTO,
   size: { width: 1024, height: 1024 },
+  projectBrief: null,
+  idea: null,
+  pictures: [],
+  voice: '',
 }
 
 /** The planner's looks of a brand that a recorded scan of Rocketlane wrote. */
@@ -40,9 +44,9 @@ describe('the strict idea call', () => {
     if (!id || !design) throw new Error('no design')
     expect(call.prompt).toContain(`"${kit.labels.get(id)} = ${id} · `)
     expect(call.prompt).toContain(`· ${design.fullRead.purpose} · `)
-    expect(call.prompt).toContain(`"share_of_its_paid_ads": "${Math.round((kit.looks[0]?.adShare ?? 0) * 100)}%"`)
+    expect(call.prompt).toContain(`"share_of_its_paid_ads": "${percent(kit.looks[0]?.adShare ?? 0)}"`)
     expect(call.prompt).toMatch(
-      /Picked product:\n- Name: Resource planner\n- Plans every consultant’s week in one view\n\nA product photo is attached\.\n\nThe brief:\nLaunch week for the new resource planner$/,
+      /Picked product:\n- Name: Resource planner\n- Plans every consultant’s week in one view\n\nA product photo is attached\.\n\nThe canvas: square, 1024 × 1024 px\. Lay every ad out for it\.\n\nThe brief:\nLaunch week for the new resource planner$/,
     )
 
     expect(call.pictures).toEqual([PHOTO, ...kit.looks.map((look) => look.sheet)])
@@ -59,7 +63,7 @@ describe('the strict idea call', () => {
     const kit = await looks()
     const call = strictIdeaCall(kit, { ...BRIEF, photo: null, facts: [] }, '')
     if (call.kind !== 'text') throw new Error('a text call')
-    expect(call.prompt).toMatch(/\n\nNo product photo is attached\.\n\nThe brief:\n/)
+    expect(call.prompt).toMatch(/\n\nNo product photo is attached\.\n\nThe canvas: /)
     expect(call.prompt).not.toContain('Picked product:')
     expect(call.pictures).toEqual(kit.looks.map((look) => look.sheet))
   })

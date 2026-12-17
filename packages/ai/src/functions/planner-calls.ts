@@ -1,6 +1,8 @@
 // What the strict and the free planner's calls share, as the brand kit lab wrote it (`docs/spike/brand-kit-lab/plan.py`):
 // the brief as both planners read it, the product photo and the looks' sheets their idea calls are sent, and how a
-// call's text and its labelled pictures are put together.
+// call's text and its labelled pictures are put together. Past the lab, an idea call also reads the canvas, the
+// project brief and an idea picked from Ideas, is sent the advertiser's own pictures, and reads the voice the person
+// wrote in their kit in place of the brand core's.
 import {
   AdParagraphAnswer,
   type AdText,
@@ -12,15 +14,20 @@ import {
   type PictureView,
 } from '@dazbee/schema'
 
+import { shapeOf } from '../call-size.ts'
 import type { PlannerLooks } from '../features/planner-looks.ts'
 
 /** How the product photo is sent, and how a look's design sheet is. */
 export const PHOTO_VIEW = { side: 768, detail: 'high' } as const
 const SHEET_VIEW = { side: 1536, detail: 'high' } as const
 
+/** How the advertiser's own pictures are sent to an idea call. */
+const OWN_VIEW = { side: 768, detail: 'high' } as const
+
 /**
- * What a planner plans for: the brand's name, the brief's words, the picked product's facts and its photo's stored
- * key, when it has one, and the canvas.
+ * What a planner plans for: the brand's name, the person's words, the picked product's facts and its photo's stored
+ * key, when it has one, the canvas, the project brief and the idea picked from Ideas when there are, the advertiser's
+ * own pictures, and the voice the person wrote in their kit, or ''.
  */
 export interface PlannerBrief {
   brand: string
@@ -28,6 +35,10 @@ export interface PlannerBrief {
   facts: readonly string[]
   photo: string | null
   size: AiSize
+  projectBrief: string | null
+  idea: string | null
+  pictures: readonly string[]
+  voice: string
 }
 
 /** A picture a planner's call is sent, with what it is and how it is sent. */
@@ -52,7 +63,21 @@ export function percent(share: number): string {
   return `${half && rounded % 2 !== 0 ? rounded - 1 : rounded}%`
 }
 
-/** The pictures an idea call is sent: the product photo, when the brief has one, then each look's design sheet. */
+/**
+ * The brand core as an idea call reads it: with the voice the person wrote in their kit in place of the core's voice
+ * and of how its ads sound, when they wrote one.
+ */
+export function coreOf(kit: PlannerLooks, brief: PlannerBrief): object {
+  if (!brief.voice.trim()) return kit.core
+  const core: Record<string, unknown> = { ...kit.core, voice: brief.voice.trim() }
+  delete core.ad_voice
+  return core
+}
+
+/**
+ * The pictures an idea call is sent: the product photo, when the brief has one, each look's design sheet, then the
+ * advertiser's own pictures.
+ */
 export function photoAndSheets(kit: PlannerLooks, brief: PlannerBrief): Shown[] {
   return [
     ...(brief.photo ? [{ key: brief.photo, label: "The product's real photo.", view: PHOTO_VIEW }] : []),
@@ -67,14 +92,27 @@ export function photoAndSheets(kit: PlannerLooks, brief: PlannerBrief): Shown[] 
           ]
         : [],
     ),
+    ...brief.pictures.map((key) => ({ key, label: "The advertiser's own picture.", view: OWN_VIEW })),
   ].slice(0, MAX_TEXT_PICTURES)
 }
 
-/** The end of an idea call's text: the picked product's facts, whether its photo is attached, and the brief. */
+/**
+ * The end of an idea call's text: the picked product's facts, whether its photo is attached, the canvas, the project
+ * brief as background, the idea picked from Ideas, and the person's words last, which win where the project brief
+ * differs.
+ */
 export function tail(brief: PlannerBrief): string[] {
   return [
     ...(brief.facts.length > 0 ? [`Picked product:\n${factsOf(brief)}`] : []),
     brief.photo ? 'A product photo is attached.' : 'No product photo is attached.',
+    `The canvas: ${shapeOf(brief.size)}, ${brief.size.width} × ${brief.size.height} px. Lay every ad out for it.`,
+    ...(brief.projectBrief
+      ? [
+          'The project brief, as background (who it is for, the campaign, the facts); where it differs from the brief ' +
+            `below, the brief wins:\n${brief.projectBrief}`,
+        ]
+      : []),
+    ...(brief.idea ? [`The idea for every ad of the round:\n${brief.idea}`] : []),
     `The brief:\n${brief.words}`,
   ]
 }

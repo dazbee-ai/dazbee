@@ -243,6 +243,61 @@ describe('a round of the two planners', () => {
   })
 })
 
+describe('what a round of the two planners is planned from', () => {
+  it('reads the canvas, the project brief, the idea and the person’s words last, their voice in the core’s place, their pictures, and no look they switched off', async () => {
+    const { who, files, looks, blueprints } = await brandWithLooks()
+    const [kit] = await db.select({ looks: brandKits.looks }).from(brandKits).where(eq(brandKits.brandId, who.brand))
+    // The second look is switched off: the planners plan both their ads in the first.
+    const offLook = kit?.looks?.looks.find((look) => look.name === looks[1])
+    if (!kit?.looks || !offLook) throw new Error('no second look')
+    await db
+      .update(brandKits)
+      .set({ looks: { ...kit.looks, off: [offLook.id] } })
+      .where(eq(brandKits.brandId, who.brand))
+    const seller = await plannersSeller('inputs', [looks[0] ?? '', looks[0] ?? ''], [blueprints[0], blueprints[0]])
+    const own = `workspaces/${who.workspace}/originals/own`
+    const round = await roundOf(who, {
+      looks: true,
+      size: { width: 1080, height: 1350 },
+      projectBrief: 'For first-time agency owners. Launch month.',
+      idea: 'Your week, already planned',
+      pictures: [own],
+      brand: { name: 'Rocketlane', colors: [], fonts: [], voice: 'Calm and dry.' },
+    })
+    expect((await runFlow(await saveFlow(who, { kind: 'round', input: round }), flowDeps(seller, files))).state).toBe(
+      'done',
+    )
+
+    const ideas = seller.requests.filter(
+      (request) =>
+        instructionsOf(request) === STRICT_IDEA_PROMPT || instructionsOf(request).startsWith(FREE_IDEA_PROMPT),
+    )
+    expect(ideas).toHaveLength(2)
+    for (const idea of ideas) {
+      const prompt = promptOf(idea)
+      expect(prompt).toMatch(
+        /\n\nThe canvas: portrait 4:5, 1080 × 1350 px\. Lay every ad out for it\.\n\nThe project brief, as background \(who it is for, the campaign, the facts\); where it differs from the brief below, the brief wins:\nFor first-time agency owners\. Launch month\.\n\nThe idea for every ad of the round:\nYour week, already planned\n\nThe brief:\nHarbour Coffee, fresh every morning\nShow the cup\.$/,
+      )
+      expect(prompt).toContain('\n "voice": "Calm and dry."')
+      expect(prompt).not.toContain('"ad_voice"')
+      expect(prompt).not.toContain(offLook.name)
+      expect(picturesOf(idea).at(-1)).toBe(own)
+      expect(picturesOf(idea)).not.toContain(offLook.sheetKey)
+    }
+    const paragraphs = seller.requests.filter(
+      (request) => instructionsOf(request) === STRICT_PICTURE_PROMPT || instructionsOf(request) === FREE_PICTURE_PROMPT,
+    )
+    expect(paragraphs).toHaveLength(4)
+    for (const paragraph of paragraphs) {
+      expect(promptOf(paragraph)).toContain('The canvas: portrait 4:5, 1080 × 1350 px.')
+      expect(picturesOf(paragraph)).not.toContain(own)
+    }
+    // The person's own pictures go to the planners only, never to a draft.
+    const drafts = seller.requests.filter((request) => request.input.kind === 'picture')
+    expect(drafts.flatMap(picturesOf)).toEqual([])
+  })
+})
+
 describe('more like this for a brand whose kit has looks', () => {
   it('keeps the round plan of old', async () => {
     const { who, files, looks, blueprints } = await brandWithLooks()

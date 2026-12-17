@@ -12,6 +12,7 @@ import type { PlannerLook, PlannerLooks } from '../features/planner-looks.ts'
 import { STRICT_IDEA_PROMPT, STRICT_PICTURE_PROMPT } from '../prompts/ads/round-strict.ts'
 import {
   advertised,
+  coreOf,
   labelled,
   percent,
   PHOTO_VIEW,
@@ -104,7 +105,7 @@ const STRICT_CARD = [
  */
 export function strictIdeaCall(kit: PlannerLooks, brief: PlannerBrief, instructions: string): CallInput {
   const parts = [
-    `Brand core:\n${JSON.stringify(kit.core, null, 1)}`,
+    `Brand core:\n${JSON.stringify(coreOf(kit, brief), null, 1)}`,
     `The brand's styles and kinds:\n${menu(kit)}`,
     'Every design is also shown on the attached sheets, small, by its label (D1, D2, …): look at them to see how each ' +
       'kind and design looks while you pick. Give each blueprint by its id, not its label.',

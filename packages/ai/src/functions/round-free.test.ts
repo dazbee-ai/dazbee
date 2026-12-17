@@ -7,7 +7,7 @@ import { plannerLooks } from '../features/planner-looks.ts'
 import { runOf, scan } from '../features/test-brand-scan.ts'
 import { flowWorkspace } from '../features/test-features.ts'
 import { memoryFiles } from '../test-ai.ts'
-import type { PlannerBrief } from './planner-calls.ts'
+import { percent, type PlannerBrief } from './planner-calls.ts'
 import { freeIdeaCall, freePictureCall, lookNamed, shownDesigns } from './round-free.ts'
 
 const PHOTO = 'workspaces/w/originals/product-photo'
@@ -17,6 +17,10 @@ const BRIEF: PlannerBrief = {
   facts: ['Name: Resource planner'],
   photo: PHOTO,
   size: { width: 1024, height: 1024 },
+  projectBrief: null,
+  idea: null,
+  pictures: [],
+  voice: '',
 }
 
 const STRICT: StrictIdeaAnswer = {
@@ -72,10 +76,10 @@ describe('the free idea call', () => {
     const look = kit.looks[0]
     if (!look) throw new Error('no look')
     expect(call.prompt).toContain(`The brand's styles:\n[\n {\n  "style": ${JSON.stringify(look.name)},`)
-    expect(call.prompt).toContain(`"share_of_its_paid_ads": "${Math.round(look.adShare * 100)}%"`)
-    expect(call.prompt).toContain(`"share_of_its_posts": "${Math.round(look.postShare * 100)}%"`)
+    expect(call.prompt).toContain(`"share_of_its_paid_ads": "${percent(look.adShare)}"`)
+    expect(call.prompt).toContain(`"share_of_its_posts": "${percent(look.postShare)}"`)
     expect(call.prompt).toMatch(
-      /A product photo is attached\.\n\nThe brief:\nLaunch week for the new resource planner$/,
+      /A product photo is attached\.\n\nThe canvas: square, 1024 × 1024 px\. Lay every ad out for it\.\n\nThe brief:\nLaunch week for the new resource planner$/,
     )
     expect(call.pictures).toEqual([PHOTO, ...kit.looks.map((each) => each.sheet)])
   })

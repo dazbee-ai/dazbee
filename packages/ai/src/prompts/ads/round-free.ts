@@ -42,4 +42,4 @@ Rules of a prompt:
 - Lettering: describe each text's lettering by its look (weight, width, case, serif or sans, hand-lettered or typeset), colour and size, never by a font name; then each text by its role with its exact words in double quotes, in reading order.
 - The logo only as the style card's logo line says: on the product only means no separate logo; otherwise "the <brand> logo" with its place, size and colour; no quotes around it.
 - End with four or five words for the style's finish, then "correctly spelled text".
-- Start: "A finished, professional square ad for <what is advertised>.".`
+- Start: "A finished, professional <the canvas's shape> ad for <what is advertised>.".`

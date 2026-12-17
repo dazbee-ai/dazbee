@@ -87,7 +87,11 @@ export const PLAN_CALLS: ReadonlySet<number> = new Set([
   PLANNER_CALL.freePicture(1),
 ])
 
-/** What the two planners plan the round's input for. */
+/**
+ * What the two planners plan the round's input for: the person's words as the brief, the project brief and the idea
+ * picked from Ideas beside them, the picked product, the advertiser's own pictures and the voice they wrote in their
+ * kit.
+ */
 export function briefOf(input: RoundInput): PlannerBrief {
   return {
     brand: input.brand.name,
@@ -95,6 +99,10 @@ export function briefOf(input: RoundInput): PlannerBrief {
     facts: input.product ? [`Name: ${input.product.name}`, ...input.product.facts] : [],
     photo: input.product?.photoKey ?? null,
     size: input.size,
+    projectBrief: input.projectBrief ?? null,
+    idea: input.idea ?? null,
+    pictures: input.pictures,
+    voice: input.brand.voice,
   }
 }
 

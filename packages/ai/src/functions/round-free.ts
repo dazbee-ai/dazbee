@@ -18,6 +18,7 @@ import type { PlannerLook, PlannerLooks } from '../features/planner-looks.ts'
 import { FREE_IDEA_PROMPT, FREE_PICTURE_PROMPT } from '../prompts/ads/round-free.ts'
 import {
   advertised,
+  coreOf,
   labelled,
   percent,
   PHOTO_VIEW,
@@ -101,7 +102,7 @@ export function freeIdeaCall(
   instructions: string,
 ): CallInput {
   const parts = [
-    `Brand core:\n${JSON.stringify(kit.core, null, 1)}`,
+    `Brand core:\n${JSON.stringify(coreOf(kit, brief), null, 1)}`,
     `The brand's styles:\n${looksText(kit)}`,
     'Every design of every style is shown on the attached sheets, one sheet per style.',
     ...tail(brief),

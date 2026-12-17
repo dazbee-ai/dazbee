@@ -5,7 +5,8 @@
 // starts after it. On SIGTERM it stops taking jobs and waits up to 110 s for those running. Settings come
 // from the environment only, each seller's key among them. In development, AI_RECORD_DIR=<folder> also writes
 // every seller's answer to that folder, and AI_REPLAY_DIR=<folder> answers every AI call from it in place of the
-// sellers, at no cost and AI_REPLAY_SPEED (10 by default) times faster than recorded.
+// sellers, at no cost and AI_REPLAY_SPEED (10 by default) times faster than recorded; with AI_REPLAY_ONLY=<seller,...>
+// only those sellers' calls are replayed and the rest go to the sellers whose keys are set.
 import { createServer } from 'node:http'
 
 import { PgBoss } from 'pg-boss'

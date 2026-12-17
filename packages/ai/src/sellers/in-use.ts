@@ -1,5 +1,6 @@
 // Puts in use the adapter of every seller whose keys the environment sets; in development, each wrapped to record
-// its answers (AI_RECORD_DIR), or in their place replay sellers that answer from a recording (AI_REPLAY_DIR).
+// its answers (AI_RECORD_DIR), or in their place replay sellers that answer from a recording (AI_REPLAY_DIR), for every
+// seller or only those AI_REPLAY_ONLY names.
 import { resolve } from 'node:path'
 
 import type { CostReport } from '../daily-check.ts'
@@ -15,10 +16,12 @@ import { type SellerAdapter, useSeller } from './seller.ts'
 import { zenmuxCostReport, zenmuxSeller } from './zenmux.ts'
 
 /**
- * A development worker's AI recording: every seller's answers written to `dir` as they come, or every call answered
- * from the recording in `dir`, `speed` times faster than it was recorded.
+ * A development worker's AI recording: every seller's answers written to `dir` as they come, or the calls of every
+ * seller, or only of the sellers `only` names, answered from the recording in `dir`, `speed` times faster than it
+ * was recorded.
  */
-export type AiRecording = { mode: 'record'; dir: string } | { mode: 'replay'; dir: string; speed: number }
+export type AiRecording =
+  { mode: 'record'; dir: string } | { mode: 'replay'; dir: string; speed: number; only?: readonly string[] }
 
 /** Each seller: its name, its key settings, all of which it needs, and its adapter on their values. */
 const SELLERS: { seller: string; keys: string[]; adapter: (values: string[]) => SellerAdapter }[] = [
@@ -45,22 +48,24 @@ const REPLAY_SPEED = 10
 
 /**
  * Puts in use each seller whose keys `env` all sets, each recording its answers when AI_RECORD_DIR is set; with
- * AI_REPLAY_DIR set, a replay seller under every seller's name in their place, reading no key. The sellers put in
+ * AI_REPLAY_DIR set, a replay seller under every seller's name in their place, reading no key, or with AI_REPLAY_ONLY
+ * also set, a replay seller under each name it gives and each other seller whose keys `env` sets. The sellers put in
  * use. Throws as `aiRecordingOf` does.
  */
 export function useSellersOf(env: NodeJS.ProcessEnv = process.env): string[] {
   const recording = aiRecordingOf(env)
+  const replayed = recording?.mode === 'replay' ? (recording.only ?? SELLERS.map((s) => s.seller)) : []
   if (recording?.mode === 'replay') {
-    const names = SELLERS.map((s) => s.seller)
-    for (const seller of replaySellers(names, recording.dir, recording.speed)) useSeller(seller)
-    return names
+    for (const seller of replaySellers([...replayed], recording.dir, recording.speed)) useSeller(seller)
+    if (!recording.only) return [...replayed]
   }
-  const used: string[] = []
-  for (const { keys, adapter } of SELLERS) {
+  const used: string[] = [...replayed]
+  for (const { seller: name, keys, adapter } of SELLERS) {
+    if (replayed.includes(name)) continue
     const values = keys.map((key) => env[key] ?? '')
     if (values.some((value) => !value)) continue
     const seller = adapter(values)
-    useSeller(recording ? recordingSeller(seller, recording.dir) : seller)
+    useSeller(recording?.mode === 'record' ? recordingSeller(seller, recording.dir) : seller)
     used.push(seller.seller)
   }
   return used
@@ -68,19 +73,26 @@ export function useSellersOf(env: NodeJS.ProcessEnv = process.env): string[] {
 
 /**
  * The AI recording `env` turns on: AI_RECORD_DIR records, AI_REPLAY_DIR replays at AI_REPLAY_SPEED (10 by
- * default); null when neither is set. Throws for either with NODE_ENV=production, for both at once, and for a
- * speed that is not a number above 0.
+ * default) the sellers AI_REPLAY_ONLY names, comma-separated, or every seller without it; null when neither folder
+ * is set. Throws for either with NODE_ENV=production, for both at once, for a speed that is not a number above 0,
+ * and for AI_REPLAY_ONLY without AI_REPLAY_DIR or naming no seller of ours.
  */
 export function aiRecordingOf(env: NodeJS.ProcessEnv = process.env): AiRecording | null {
   const record = env.AI_RECORD_DIR
   const replay = env.AI_REPLAY_DIR
+  const only = env.AI_REPLAY_ONLY
+  if (only && !replay) throw new Error('AI_REPLAY_ONLY is set only with AI_REPLAY_DIR')
   if (!record && !replay) return null
   if (env.NODE_ENV === 'production') throw new Error('AI_RECORD_DIR and AI_REPLAY_DIR are never set in production')
   if (record && replay) throw new Error('AI_RECORD_DIR and AI_REPLAY_DIR are not set together')
   if (record) return { mode: 'record', dir: resolve(record) }
   const speed = Number(env.AI_REPLAY_SPEED || REPLAY_SPEED)
   if (!(speed > 0)) throw new Error('AI_REPLAY_SPEED is a number above 0')
-  return { mode: 'replay', dir: resolve(replay ?? ''), speed }
+  if (!only) return { mode: 'replay', dir: resolve(replay ?? ''), speed }
+  const names = only.split(',').map((name) => name.trim())
+  const unknown = names.filter((name) => !SELLERS.some((s) => s.seller === name))
+  if (unknown.length > 0) throw new Error(`AI_REPLAY_ONLY names no seller ${unknown.join(', ')}`)
+  return { mode: 'replay', dir: resolve(replay ?? ''), speed, only: names }
 }
 
 /**

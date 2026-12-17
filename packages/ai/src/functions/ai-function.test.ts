@@ -77,12 +77,7 @@ const PRESETS: Record<
     ceiling: null,
     prompt: null,
   },
-  'brand-profile/terra': {
-    model: 'gpt-6.1-terra',
-    settings: { effort: 'low', tier: 'standard' },
-    ceiling: 8000,
-    prompt: '662cddb8fbec1fd9eccb80fb225dcdb5ffcdf3224592f85642c75abcb71dbcae',
-  },
+
   'ad-library/scrapecreators-pages': {
     model: 'scrapecreators-api',
     settings: {
@@ -189,12 +184,7 @@ const PRESETS: Record<
     ceiling: null,
     prompt: null,
   },
-  'brand-style/terra': {
-    model: 'gpt-6.1-terra',
-    settings: { effort: 'medium', tier: 'standard' },
-    ceiling: 12000,
-    prompt: 'fcdf21dd254f6c0d4180b092a5ee714ca3c223a86933ac1a36a6afcc65302e31',
-  },
+
   'chat-router/luna': {
     model: 'gpt-6-luna',
     settings: { effort: 'low', tier: 'fast' },

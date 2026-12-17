@@ -1,5 +1,5 @@
 // The `ideas` AI function (Spec B #485/#490): writes 6 distinct ad angles in one fast metered
-// text call from brand facts, profile, optional project brief, optional picked product, and user words.
+// text call from brand facts, the kit's core and looks, optional project brief, optional picked product, and user words.
 import {
   answerSchema,
   type BrandFacts,

@@ -1,7 +1,7 @@
-// What a brand's scans learned, as the kit page reads it beside the kit: the brand's website, its brand profile, the
-// site's fonts Dazbee doesn't have, the accounts found and the past ads kept; and the person's corrections: a profile
-// field's edit set or dropped, an account corrected, a past ad removed or put back. Writing any of these never changes
-// when the kit was last saved, so an open kit editor's save is never refused for it.
+// What a brand's scans learned, as the kit page reads it beside the kit: the brand's website, the site's fonts Dazbee
+// doesn't have, the accounts found, the past ads kept and the Products feed; and the person's corrections: an account
+// corrected, a past ad removed or put back. Writing any of these never changes when the kit was last saved, so an open
+// kit editor's save is never refused for it.
 import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm'
 
 import { assets, brandKits, brands, type Db, feedRows, feeds, pastAds } from '@dazbee/db'
@@ -9,22 +9,15 @@ import {
   type BrandAccount,
   type BrandAccountKind,
   type BrandAccounts,
-  type BrandProfile,
-  type BrandProfileView,
+  type BrandScanView,
   NO_ACCOUNTS,
-  type ProfileFieldName,
-  profileWithEdit,
 } from '@dazbee/schema'
 
-/** Why an edit of the profile wasn't stored: the brand has no profile yet, or the value isn't one the field takes. */
-export type ProfileEditRefusal = 'no-profile' | 'invalid'
-
-/** The brand's website, its profile, the site's fonts its catalog doesn't have, its accounts, past ads and Products feed. */
-export async function brandProfileView(db: Db, workspace: string, brand: string): Promise<BrandProfileView> {
+/** The brand's website, the site's fonts its catalog doesn't have, its accounts, past ads and Products feed. */
+export async function brandScanView(db: Db, workspace: string, brand: string): Promise<BrandScanView> {
   const [row] = await db
     .select({
       website: brands.website,
-      profile: brandKits.profile,
       unmatchedFonts: brandKits.unmatchedFonts,
       accounts: brandKits.accounts,
     })
@@ -58,7 +51,6 @@ export async function brandProfileView(db: Db, workspace: string, brand: string)
     .groupBy(feeds.id)
   return {
     website: row?.website ?? null,
-    profile: row?.profile ?? null,
     unmatchedFonts: row?.unmatchedFonts ?? [],
     accounts: row?.accounts ?? null,
     pastAds: ads.map((ad) => ({ ...ad, startedAt: ad.startedAt?.toISOString() ?? null })),
@@ -67,8 +59,8 @@ export async function brandProfileView(db: Db, workspace: string, brand: string)
 }
 
 /**
- * Removes the brand's past ad, with the other versions of the design it leads, from every later profile and plan, or
- * puts them back, marking the kit's looks out of date; false when the brand has no such ad.
+ * Removes the brand's past ad, with the other versions of the design it leads, from the looks' next rebuild and every later
+ * plan, or puts them back, marking the kit's looks out of date; false when the brand has no such ad.
  */
 export async function setPastAdRemoved(
   db: Db,
@@ -138,27 +130,4 @@ export async function correctAccount(
     })
     .returning({ accounts: brandKits.accounts })
   return row?.accounts ?? NO_ACCOUNTS
-}
-
-/**
- * Stores `value` as the person's edit of the profile's field, or drops the field's edit when `value` is undefined, so
- * the field reads its latest scanned text again. The kit's row is held while the profile is read and written, so a
- * scan writing the profile meanwhile waits for it, and reads the edit.
- */
-export async function editProfile(
-  db: Db,
-  workspace: string,
-  brand: string,
-  field: ProfileFieldName,
-  value: unknown,
-): Promise<BrandProfile | ProfileEditRefusal> {
-  return db.transaction(async (tx) => {
-    const mine = and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, workspace))
-    const [row] = await tx.select({ profile: brandKits.profile }).from(brandKits).where(mine).for('update')
-    if (!row?.profile) return 'no-profile'
-    const profile = profileWithEdit(row.profile, field, value)
-    if (!profile) return 'invalid'
-    await tx.update(brandKits).set({ profile }).where(mine)
-    return profile
-  })
 }

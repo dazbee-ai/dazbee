@@ -1,8 +1,8 @@
 'use client'
 
 // The past ads on the Brand kit page: the brand's own ads and posts the scan kept, longest-running first, in a grid
-// that fades in as they arrive. Each can be removed from every later profile, with Undo while the page is open. The
-// first row shows; Show all opens the rest in place. A Reviewer sees the grid with nothing to change.
+// that fades in as they arrive. Each can be removed from the looks' next rebuild and every later plan, with Undo while
+// the page is open. The first row shows; Show all opens the rest in place. A Reviewer sees the grid with nothing to change.
 import { useState } from 'react'
 
 import type { PastAdView } from '@dazbee/schema'
@@ -27,15 +27,12 @@ export function PastAds({
   brandId,
   ads,
   remove,
-  rebuild,
 }: {
   workspaceId: string
   brandId: string
   ads: PastAdView[]
   /** Removes a past ad or puts it back; left out for a member who may only view them. */
   remove?: ((id: string, removed: boolean) => Promise<string | null>) | undefined
-  /** Rebuilds the kit's style from the past ads left in; left out for a member who may only view them. */
-  rebuild?: { start: () => Promise<string | null>; going: boolean } | undefined
 }) {
   const t = useMessages().library.kitPage.pastAds
   const locale = useLocale()
@@ -69,18 +66,6 @@ export function PastAds({
             <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
               {all ? t.showFewer : t.showAll}
             </Button>
-          )}
-          {rebuild && (
-            <Tooltip label={t.rebuildHint}>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={rebuild.going}
-                onClick={() => void rebuild.start().then((reason) => setError(reason))}
-              >
-                {rebuild.going ? t.rebuilding : t.rebuild}
-              </Button>
-            </Tooltip>
           )}
         </div>
       </div>

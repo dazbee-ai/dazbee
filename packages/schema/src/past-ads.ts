@@ -2,7 +2,7 @@
 // does in fields, as the ad read call answers it and as a past ad keeps it.
 import { z } from 'zod'
 
-import { clipText } from './brand-profile.ts'
+import { clipText } from './clip-text.ts'
 
 /** Where a past ad came from: the Meta ad library, the brand's Instagram posts, or the LinkedIn ad library. */
 export const PAST_AD_SOURCES = ['meta', 'instagram', 'linkedin'] as const

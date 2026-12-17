@@ -2,12 +2,11 @@
 // colour's swatch, name and value and each font's name and family, the brand roles first, then the
 // logo and the tone of voice, and each text style's name and settings, with nothing that changes
 // them, with the brand's accounts and the brand core and looks the scan found above, or for a kit without looks the
-// brand profile and past ads the scan wrote and kept below. A part the kit has nothing in is left out, but for the
+// past ads the scan kept below. A part the kit has nothing in is left out, but for the
 // logo's.
 import {
   type BrandAccounts,
   type BrandKit,
-  type BrandProfile,
   type BrandTextStyle,
   brandTextStyleFamily,
   inBrandRoleOrder,
@@ -20,7 +19,6 @@ import { hexOf, hexText } from '@/lib/colour.ts'
 import type { Messages } from '@/lib/i18n/index.ts'
 
 import { BrandAccounts as BrandAccountsRow } from './brand-accounts.tsx'
-import { BrandProfileCard } from './brand-profile.tsx'
 import { weightName } from './font-catalog.ts'
 import { KitCore } from './kit-core.tsx'
 import { KitLooks } from './kit-looks.tsx'
@@ -49,7 +47,6 @@ export function KitView({
   workspaceId,
   brandId,
   kit,
-  profile,
   accounts,
   pastAds,
   looks,
@@ -58,8 +55,6 @@ export function KitView({
   workspaceId: string
   brandId: string
   kit: BrandKit
-  /** The brand profile the scan wrote, or null before one. */
-  profile: BrandProfile | null
   /** The accounts the scan found and the person corrected, null before both. */
   accounts: BrandAccounts | null
   /** The past ads the scan kept. */
@@ -82,12 +77,7 @@ export function KitView({
         </>
       )}
       <KitParts t={t} workspaceId={workspaceId} brandId={brandId} kit={kit} ownVoice={found !== null} />
-      {!found && (
-        <>
-          <BrandProfileCard profile={profile} />
-          <PastAds workspaceId={workspaceId} brandId={brandId} ads={pastAds} />
-        </>
-      )}
+      {!found && <PastAds workspaceId={workspaceId} brandId={brandId} ads={pastAds} />}
     </div>
   )
 }

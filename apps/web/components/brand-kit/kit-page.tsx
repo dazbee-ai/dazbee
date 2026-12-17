@@ -2,17 +2,16 @@
 
 // The Brand kit page's form: the scan of the brand's website at the top, then the brand core and looks the scan found,
 // then the kit's whole form laid out wide (logo, colours, fonts, voice and text styles, each change saved as it is
-// made), its voice there the person's own words, which replace the core's; a kit without looks shows the brand profile
-// the scan wrote and the past ads it kept below the form. While a scan runs it plays in place of the core and looks,
+// made), its voice there the person's own words, which replace the core's; a kit without looks shows the past ads the
+// scan kept below the form. While a scan runs it plays in place of the core and looks,
 // until the looks it wrote are read, which then take its place, the core's words writing in. A kit that can't be read
 // shows an error and a reload instead.
 import { useEffect, useState } from 'react'
 
-import type { BrandProfileView, BrandScanStatus, KitLooksView, StoredBrandKit } from '@dazbee/schema'
+import type { BrandScanStatus, BrandScanView, KitLooksView, StoredBrandKit } from '@dazbee/schema'
 
 import { brandPath } from '@/lib/brand-routes.ts'
 
-import { BrandProfileCard } from './brand-profile.tsx'
 import { KitCore } from './kit-core.tsx'
 import { KitEditor, useKitSaver } from './kit-editor.tsx'
 import { KitLooks } from './kit-looks.tsx'
@@ -40,7 +39,7 @@ export function KitPage({
   /** The kit as the page came with it, shown until the shared copy has it; null when it couldn't be read. */
   kit: StoredBrandKit | null
   /** The brand's latest scan and what its scans learned, as the page came with them. */
-  scan: { status: BrandScanStatus; view: BrandProfileView }
+  scan: { status: BrandScanStatus; view: BrandScanView }
   /** The brand's looks and brand core, as the page came with them. */
   looks: KitLooksView
 }) {
@@ -117,16 +116,7 @@ export function KitPage({
         ownVoice={found !== null}
       />
       {!found && !building && (
-        <>
-          <BrandProfileCard profile={scan.view.profile} edit={scan.edit} scanning={scanning} />
-          <PastAds
-            workspaceId={workspaceId}
-            brandId={brandId}
-            ads={scan.view.pastAds}
-            remove={scan.removePastAd}
-            rebuild={{ start: scan.rebuildKit, going: scan.rebuilding }}
-          />
-        </>
+        <PastAds workspaceId={workspaceId} brandId={brandId} ads={scan.view.pastAds} remove={scan.removePastAd} />
       )}
     </div>
   )

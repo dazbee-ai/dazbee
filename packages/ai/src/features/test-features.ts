@@ -21,10 +21,8 @@ import {
   workspaces,
 } from '@dazbee/db'
 import {
-  type AdRead,
   AI_FUNCTIONS,
   type AiFeatureInput,
-  type BrandStyleAnswer,
   type CallInput,
   type LayerPlanAnswer,
   type RoundInput,
@@ -42,8 +40,6 @@ import { REFERENCE_READER } from '../prompts/ads/reference.ts'
 import { REFINE_EDITOR } from '../prompts/ads/refine-editor.ts'
 import { AD_READ_PROMPT } from '../prompts/brand/ad-read.ts'
 import { BRAND_CORE_PROMPT } from '../prompts/brand/brand-core.ts'
-import { BRAND_PROFILE_PROMPT } from '../prompts/brand/brand-profile.ts'
-import { BRAND_STYLE_PROMPT } from '../prompts/brand/brand-style.ts'
 import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest, useSeller } from '../sellers/seller.ts'
 import { addPrices, db, memoryFiles, pngOf, RUPEE } from '../test-ai.ts'
 import { DATABASE_URL } from '../test-database.ts'
@@ -193,7 +189,7 @@ export async function planOf(brief: string) {
 
 /**
  * A seller named `seller` that answers each call as `answer` says, and otherwise as its prompt asks: a round plan,
- * a reference read, a refine plan, a layer plan, a reading, a brand profile or ad reads, a 16 px picture, or two
+ * a reference read, a refine plan, a layer plan, a reading, a brand core or ad reads, a 16 px picture, or two
  * layers. It is put in use and priced, in tokens, pictures and GPU seconds, for every model the flow's steps run.
  */
 export async function flowSeller(
@@ -355,74 +351,9 @@ const CORE = {
   brand_colours: [{ hex: '#123456', name: 'navy' }],
 }
 
-/** A brand profile's answer, for the brand profile's calls. */
-export const PROFILE = {
-  one_line: 'Coffee roasted by the harbour.',
-  audience: 'Commuters.',
-  pains: [],
-  positioning: 'Fresh and local.',
-  product_lines: [{ name: 'Beans', kind: 'physical' }],
-  offers_seen: [],
-  voice: 'Warm and short.',
-  look: 'Blue and white.',
-  ad_kinds: [],
-  dos: [],
-  donts: [],
-  loudness: 'Quiet.',
-  devices: [],
-  finish_words: [],
-}
-
-/** A brand style's answer, for the brand style's calls. */
-export const STYLE: BrandStyleAnswer = {
-  summary: 'A cup on flat blue, a short white headline.',
-  fixed_colours: [{ hex: '#1D4ED8', name: 'Harbour blue', role: 'backdrops' }],
-  colour_sets: [
-    {
-      name: 'Blue',
-      backdrop: '#1D4ED8',
-      second_tone: '#93C5FD',
-      headline: '#FFFFFF',
-      small_text: '#FFFFFF',
-      accent: '#FACC15',
-      ads: [1],
-    },
-  ],
-  colour_rule: 'One flat colour an ad.',
-  type_roles: [],
-  text_styles: [],
-  layouts: [{ name: 'Cup hero', ads: [1], recipe: 'Headline on top.', product: 'cut out', when: 'always' }],
-  devices: [],
-  photography: 'Studio cups.',
-  copy: 'A headline.',
-  always: [],
-  never: [],
-}
-
-/** An ad read of a past ad, for tests that store one. */
-export const AD_READ: AdRead = {
-  adKind: 'product hero',
-  layout: 'headline on top, cup below',
-  headline: 'Fresh by the harbour',
-  hookType: 'claim',
-  hook: 'Fresh coffee',
-  cta: '',
-  offer: '',
-  look: 'studio photo',
-  subject: 'a cup',
-  productView: 'whole',
-  people: '',
-  colours: ['blue', 'white'],
-  textAmount: 'a headline',
-  typeStyle: 'bold sans',
-  mood: 'calm',
-  devices: [],
-  sellsSomething: true,
-}
-
 /**
- * Stores a past ad of `who`'s brand from `source`, its picture saved in `files`, read as AD_READ and read in full with
- * one headline, removed when `removed`; its id.
+ * Stores a past ad of `who`'s brand from `source`, its picture saved in `files`, read in full with one
+ * headline, removed when `removed`; its id.
  */
 export async function storePastAd(
   who: FlowWorkspace,
@@ -451,7 +382,6 @@ export async function storePastAd(
     pictureKey,
     source,
     sourceId: id,
-    read: AD_READ,
     fullRead: { texts: [{ role: 'headline', words: 'Fresh by the harbour' }] } as never,
     removedAt: removed ? new Date() : null,
   })
@@ -466,8 +396,6 @@ function textAnswer(instructions: string): unknown {
   if (instructions.startsWith(PLANNER_PROMPT)) return LAYER_PLAN
   if (instructions === READING_PROMPT) return { blocks: [] }
   if (instructions === BRAND_CORE_PROMPT) return CORE
-  if (instructions === BRAND_PROFILE_PROMPT) return PROFILE
-  if (instructions === BRAND_STYLE_PROMPT) return STYLE
   if (instructions === AD_READ_PROMPT) return { reads: [] }
   return PLAN
 }

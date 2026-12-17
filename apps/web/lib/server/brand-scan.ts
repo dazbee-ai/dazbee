@@ -1,36 +1,19 @@
-// The API's brand scan calls, from the web app's server only: what a brand's scans learned, its looks, the person's
-// edits of its brand profile, its website, and its scan, read and started, with the pictures it shows as it plays.
+// The API's brand scan calls, from the web app's server only: what a brand's scans learned, its looks, its website, and its scan, read and started, with the pictures it shows as it plays.
 import 'server-only'
 
 import { z } from 'zod'
 
-import {
-  AccountCorrected,
-  BrandProfile,
-  BrandProfileView,
-  BrandScanStatus,
-  BrandWebsite,
-  KitLooksView,
-} from '@dazbee/schema'
+import { AccountCorrected, BrandScanStatus, BrandScanView, BrandWebsite, KitLooksView } from '@dazbee/schema'
 
 import { ApiFailure, brandRoot, call, callBytes, type CallOptions } from './api.ts'
 
-/** What the brand's scans learned: its website, its brand profile and the site's fonts Dazbee doesn't have. */
-export const getBrandProfile = (workspaceId: string, brandId: string, options?: CallOptions) =>
-  call(BrandProfileView, `${brandRoot(workspaceId, brandId)}/kit/profile`, undefined, options)
+/** What the brand's scans learned: its website, the site's fonts Dazbee doesn't have, its accounts and past ads. */
+export const getBrandScanView = (workspaceId: string, brandId: string, options?: CallOptions) =>
+  call(BrandScanView, `${brandRoot(workspaceId, brandId)}/kit/scanned`, undefined, options)
 
 /** The brand's looks and brand core, and every design its scans kept, the removed ones too. */
 export const getKitLooks = (workspaceId: string, brandId: string, options?: CallOptions) =>
   call(KitLooksView, `${brandRoot(workspaceId, brandId)}/kit/looks`, undefined, options)
-
-/** Stores the person's edit of a profile field, or with `value` undefined drops it; the profile as it then is. */
-export const editBrandProfile = (workspaceId: string, brandId: string, field: string, value: unknown) =>
-  call(
-    BrandProfile,
-    `${brandRoot(workspaceId, brandId)}/kit/profile/${encodeURIComponent(field)}`,
-    value === undefined ? { method: 'DELETE' } : { method: 'PUT', body: { value } },
-    { signIn: false },
-  )
 
 /** Saves the brand's website, without scanning it. */
 export const setBrandWebsite = (workspaceId: string, brandId: string, website: string) =>

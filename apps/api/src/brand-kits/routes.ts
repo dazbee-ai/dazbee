@@ -1,5 +1,5 @@
-// The routes of a brand's kit: reading it and saving it whole; reading what the brand's scans learned and editing its
-// brand profile; reading its looks, switching one off and rebuilding them; and scanning the brand's website and
+// The routes of a brand's kit: reading it and saving it whole; reading what the brand's scans learned and correcting
+// it; reading its looks, switching one off and rebuilding them; and scanning the brand's website and
 // reading how the scan goes, with the pictures it shows as it plays.
 import { Hono } from 'hono'
 import type { PgBoss } from 'pg-boss'
@@ -12,8 +12,6 @@ import {
   type BrandScanRefusal,
   type BrandScanRefused,
   CorrectAccount,
-  EditProfileField,
-  ProfileFieldName,
   SaveBrandKit,
   SetLookOff,
   SetPastAdRemoved,
@@ -22,15 +20,9 @@ import {
 import type { Storage } from '@dazbee/storage'
 
 import { body, type Env, error, requireWriter } from '../http.ts'
-import {
-  brandProfileView,
-  correctAccount,
-  editProfile,
-  type ProfileEditRefusal,
-  setPastAdRemoved,
-} from './brand-profile.ts'
 import { scanPicture, scanStatus, startBrandScan, startKitRebuild, websiteLink } from './brand-scan.ts'
 import { kitLooksView, setLookOff } from './kit-looks.ts'
+import { brandScanView, correctAccount, setPastAdRemoved } from './scan-view.ts'
 
 /** What each refusal to start a scan answers. */
 const SCAN_REFUSED: Record<BrandScanRefusal, [string, 400 | 403 | 409 | 429 | 503]> = {
@@ -56,12 +48,6 @@ const REBUILD_REFUSED: Record<
   'no-past-ads': ['Keep at least two past ads to rebuild the looks from', 409],
   'brand-limit': ['This brand’s looks were rebuilt today; rebuild them again tomorrow', 429],
   'workspace-limit': ['This workspace rebuilt as many brands’ looks as it may today; rebuild again tomorrow', 429],
-}
-
-/** What each refusal of a profile edit answers. */
-const EDIT_REFUSED: Record<ProfileEditRefusal, [string, 400 | 404]> = {
-  'no-profile': ['This brand has no profile yet; scan its website first', 404],
-  invalid: ['That is not a value this field takes', 400],
 }
 
 export function brandKitRoutes({
@@ -91,30 +77,10 @@ export function brandKitRoutes({
     return c.json(saved)
   })
 
-  // What the brand's scans learned: its website, its brand profile and the site's fonts Dazbee doesn't have.
-  app.get('/brands/:brandId/kit/profile', async (c) => {
-    return c.json(await brandProfileView(db, c.var.membership.workspaceId, c.var.brand.id))
-  })
-
-  // The person's edit of one profile field, kept above what any later scan finds.
-  app.put('/brands/:brandId/kit/profile/:field', requireWriter, async (c) => {
-    const field = ProfileFieldName.safeParse(c.req.param('field'))
-    if (!field.success) return c.json(error('No such profile field'), 404)
-    const input = await body(c.req.raw, EditProfileField)
-    if (input instanceof Response) return input
-    if (input.value === undefined) return c.json(error('Give the field’s value'), 400)
-    const edited = await editProfile(db, c.var.membership.workspaceId, c.var.brand.id, field.data, input.value)
-    if (typeof edited === 'string') return c.json(error(EDIT_REFUSED[edited][0]), EDIT_REFUSED[edited][1])
-    return c.json(edited)
-  })
-
-  // A profile field back to what the latest scan found, its edit dropped.
-  app.delete('/brands/:brandId/kit/profile/:field', requireWriter, async (c) => {
-    const field = ProfileFieldName.safeParse(c.req.param('field'))
-    if (!field.success) return c.json(error('No such profile field'), 404)
-    const reset = await editProfile(db, c.var.membership.workspaceId, c.var.brand.id, field.data, undefined)
-    if (typeof reset === 'string') return c.json(error(EDIT_REFUSED[reset][0]), EDIT_REFUSED[reset][1])
-    return c.json(reset)
+  // What the brand's scans learned: its website, the site's fonts Dazbee doesn't have, its accounts, past ads and
+  // Products feed.
+  app.get('/brands/:brandId/kit/scanned', async (c) => {
+    return c.json(await brandScanView(db, c.var.membership.workspaceId, c.var.brand.id))
   })
 
   // The brand's looks and every design its scans kept, as the kit page shows them.

@@ -8,14 +8,7 @@
 import { and, eq, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm'
 
 import { assets, newId, pastAds, type Tx } from '@dazbee/db'
-import {
-  type AdRead,
-  type FullRead,
-  MAX_UPLOAD_BYTES,
-  PAST_AD_TAG,
-  type PastAdScreen,
-  type PastAdSource,
-} from '@dazbee/schema'
+import { type FullRead, MAX_UPLOAD_BYTES, PAST_AD_TAG, type PastAdScreen, type PastAdSource } from '@dazbee/schema'
 
 import type { CollectedItem, ScrapedAd } from '../functions/types.ts'
 import { outsidePictureType } from '../outside/outside-picture.ts'
@@ -36,19 +29,17 @@ export interface StoredPastAd {
   startedAt: Date | null
   assetId: string
   pictureKey: string | null
-  read: AdRead | null
   screen: PastAdScreen | null
   fullRead: FullRead | null
   removed: boolean
 }
 
 /**
- * An item the scan kept, as a past ad: its row's id, its ad read and full read when it has them, and its picture's
+ * An item the scan kept, as a past ad: its row's id, its full read when it has one, and its picture's
  * stored original.
  */
 export interface KeptPastAd extends CollectedItem {
   pastAdId: string
-  read: AdRead | null
   fullRead: FullRead | null
   pictureKey: string | null
 }
@@ -90,7 +81,6 @@ export async function storedPastAds(on: FeatureRun, brand: string): Promise<Map<
       sourceId: pastAds.sourceId,
       link: pastAds.link,
       startedAt: pastAds.startedAt,
-      read: pastAds.read,
       screen: pastAds.screen,
       fullRead: pastAds.fullRead,
       removedAt: pastAds.removedAt,
@@ -362,12 +352,12 @@ async function addPastAd(
     }
     return row.id
   })
-  return { ...ad, pastAdId, read: null, fullRead: null, pictureKey }
+  return { ...ad, pastAdId, fullRead: null, pictureKey }
 }
 
 /** `item` kept as the past ad `before` is. */
 export function keptOf(item: CollectedItem, before: StoredPastAd): KeptPastAd {
-  return { ...item, pastAdId: before.id, read: before.read, fullRead: before.fullRead, pictureKey: before.pictureKey }
+  return { ...item, pastAdId: before.id, fullRead: before.fullRead, pictureKey: before.pictureKey }
 }
 
 /** Runs `task` on each of `items`, at most `atOnce` at a time; their results, in order. */

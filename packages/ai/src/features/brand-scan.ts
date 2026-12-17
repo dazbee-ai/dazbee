@@ -458,9 +458,7 @@ async function planFullReads(on: FeatureRun, loaded: ScanState): Promise<void> {
       const ad = keptById.get(pastAdId)
       if (ad) return ad
       const before = loaded.stored.get(pastAdKey(item))
-      return before
-        ? { ...keptOf(item, before), pictureKey }
-        : { ...item, pastAdId, read: null, fullRead: null, pictureKey }
+      return before ? { ...keptOf(item, before), pictureKey } : { ...item, pastAdId, fullRead: null, pictureKey }
     })
     const more = await Promise.all(ads.map((ad) => temporaryPictures(on, ad.pictures.slice(1, PICTURES_AN_ITEM))))
     loaded.reads.set(Number(index), { ads, pictures: ads.map((ad, i) => [ad.pictureKey ?? '', ...(more[i] ?? [])]) })

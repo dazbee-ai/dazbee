@@ -232,7 +232,7 @@ export const LookCardAnswer = z.object({
 })
 export type LookCardAnswer = z.infer<typeof LookCardAnswer>
 
-/** What a product line of the brand is; the same kinds as the brand profile's, which this replaces. */
+/** What a product line of the brand is: a thing you hold, software, or a service. */
 export const LINE_KINDS = ['physical', 'software', 'service'] as const
 
 /** The core step's answer: what the brand is, sells and sounds like. */

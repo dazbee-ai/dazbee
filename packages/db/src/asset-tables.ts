@@ -21,7 +21,6 @@ import type {
   AdRead,
   BrandAccounts,
   BrandLooks,
-  BrandProfile,
   BrandTextStyle,
   FullRead,
   PastAdScreen,
@@ -187,8 +186,8 @@ export const brandKits = pgTable(
     logoAssetId: text('logo_asset_id').references(() => assets.id, { onDelete: 'set null' }),
     voice: text().notNull().default(''),
     textStyles: jsonb('text_styles').$type<BrandTextStyle[]>().notNull().default([]),
-    // The brand profile its latest brand scan wrote, with the person's edits; null before the first scan.
-    profile: jsonb().$type<BrandProfile>(),
+    // A brand profile an earlier kind of scan wrote; no code reads or writes it.
+    profile: jsonb().$type<unknown>(),
     // The site's fonts the latest scan found and Dazbee's font catalog doesn't have, for the person to upload.
     unmatchedFonts: text('unmatched_fonts').array().notNull().default([]),
     // The brand's accounts its latest scan found from its website, and the person's corrections; null before both.
@@ -201,7 +200,7 @@ export const brandKits = pgTable(
     // The items a scan's screen set aside as not the brand's own design, as `<source>:<source id>`, so that no later
     // scan collects them again.
     setAside: text('set_aside').array().notNull().default([]),
-    // When the kit was last saved; a row a scan made before any save holds the epoch. Writing the profile, the
+    // When the kit was last saved; a row a scan made before any save holds the epoch. Writing the
     // unmatched fonts, the accounts or the Products feed's deletion never changes it.
     updatedAt: updatedAt(),
   },
@@ -217,7 +216,7 @@ export const brandKits = pgTable(
 /**
  * One of a brand's own ads or posts a brand scan kept: its picture, an asset of the brand tagged past-ad, where it came
  * from and its id there (the ad library's ad id or the post's code), its link, when it started running, its ad read
- * once read, and when the person removed it. A removed past ad is never added again nor read into a profile.
+ * once read, and when the person removed it. A removed past ad is never added again nor put in a look.
  */
 export const pastAds = pgTable(
   'past_ads',

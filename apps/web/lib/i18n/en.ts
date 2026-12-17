@@ -163,7 +163,7 @@ export const en = {
       /** The scan of the brand's website, at the top of the page. */
       scan: {
         firstTitle: 'Read your brand from its website',
-        firstLine: 'Logo, colours, fonts, past ads and a brand profile',
+        firstLine: 'Logo, colours, fonts, past ads and the looks of their ads',
         siteLabel: 'The brand’s website',
         sitePlaceholder: 'yourbrand.com',
         scanSite: 'Scan your website',
@@ -204,45 +204,16 @@ export const en = {
           repeats: '×{n}',
         },
       },
-      /** The brand profile: what the scan learned of the brand, each field the person can correct. */
-      profile: {
-        title: 'Brand profile',
-        fields: {
-          oneLine: 'In one line',
-          audience: 'Who buys',
-          pains: 'What bothers them',
-          positioning: 'Why them',
-          productLines: 'What it sells',
-          offersSeen: 'Offers seen',
-          voice: 'Voice',
-          look: 'Look',
-          adKinds: 'Ads it runs',
-          dos: 'Do',
-          donts: 'Don’t',
-          loudness: 'How loud its ads are',
-          devices: 'Recurring touches',
-          finishWords: 'Finish',
-        },
-        kinds: { physical: 'Physical', software: 'Software', service: 'Service' },
-        kind: 'Kind',
-        add: 'Add',
-        remove: 'Remove {item}',
-        reset: 'Back to what the scan found',
-        saveFailed: 'Couldn’t save it: {reason}',
-      },
       /** The brand's own ads and posts the scan kept. */
       pastAds: {
         title: 'Past ads',
         sources: { meta: 'Meta', instagram: 'Instagram', linkedin: 'LinkedIn' },
-        remove: 'Remove from the profile',
+        remove: 'Remove from the looks',
         removed: 'Removed',
         undo: 'Undo',
         showAll: 'Show all',
         showFewer: 'Show fewer',
         open: 'Open the ad',
-        rebuild: 'Rebuild kit',
-        rebuilding: 'Rebuilding…',
-        rebuildHint: 'Read the look of your ads again from the ones left here',
       },
       /** The brand core and the looks the scan found in the brand's ads and posts. */
       looks: {
@@ -2951,7 +2922,6 @@ export const en = {
       reading: 'Reading',
       image: 'Image',
       'site-scrape': 'Site scrape',
-      'brand-profile': 'Brand profile',
       'ad-library': 'Ad library',
       posts: 'Posts',
       'linkedin-ads': 'LinkedIn ads',
@@ -2969,7 +2939,6 @@ export const en = {
       'round-strict-picture': 'Ad paragraph from a blueprint',
       'round-free-idea': 'Two fresh ads in the brand’s looks',
       'round-free-picture': 'Ad paragraph from a look',
-      'brand-style': 'Brand style',
     },
     units: {
       'input-token': 'Input tokens',

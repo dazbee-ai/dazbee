@@ -2,14 +2,13 @@
 // site's branding, in one optimistic save once the scan's calls end; and the site's fonts Dazbee doesn't have and the
 // accounts found, written beside the kit without changing when it was last saved. The kit's voice is the person's
 // own: a scan never writes it.
-import { and, eq, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 
 import { brandKits } from '@dazbee/db'
 import {
   type BrandKit,
   type BrandRole,
   brandRolesOf,
-  type BrandStyle,
   type Color,
   type FontFamily,
   type FoundAccounts,
@@ -102,11 +101,6 @@ export async function logoFile(outside: SafeFetchSettings, link: string): Promis
     log(JSON.stringify({ msg: 'brand scan logo not fetched', error: String(error) }))
     return null
   }
-}
-
-/** Writes a rebuilt style into the profile the brand's kit row holds; left out when it holds none. */
-export async function writeStyle(on: FeatureRun, brand: string, style: BrandStyle): Promise<void> {
-  await writeBesideKit(on, brand, { style })
 }
 
 /** The logo's link as one to fetch: a relative path made absolute against the page it was found on. */
@@ -269,32 +263,18 @@ function parseColor(text: string | undefined): Color | null {
   return `#${two(r ?? 0)}${two(g ?? 0)}${two(b ?? 0)}ff`.toUpperCase()
 }
 
-/**
- * Writes the unmatched fonts on the brand's kit row, made when missing, as never saved; a style is written into the
- * profile the row holds, and left out when it holds none. The row is held while the profile is read and written, so an
- * edit the person stores meanwhile is kept.
- */
-async function writeBesideKit(
-  on: FeatureRun,
-  brand: string,
-  change: { style?: BrandStyle; unmatchedFonts?: string[] },
-): Promise<void> {
-  if (Object.keys(change).length === 0) return
-  const mine = and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, on.workspace))
-  await on.db.transaction(async (tx) => {
-    await tx
-      .insert(brandKits)
-      .values({ brandId: brand, workspaceId: on.workspace, updatedAt: NEVER_SAVED })
-      .onConflictDoNothing()
-    const [row] = await tx.select({ profile: brandKits.profile }).from(brandKits).where(mine).for('update')
-    const before = row?.profile ?? null
-    const profile = change.style && before ? { ...before, style: change.style } : undefined
-    const set = {
-      ...(profile ? { profile } : {}),
-      ...(change.unmatchedFonts ? { unmatchedFonts: change.unmatchedFonts } : {}),
-    }
-    if (Object.keys(set).length > 0) await tx.update(brandKits).set(set).where(mine)
-  })
+/** Writes the unmatched fonts on the brand's kit row, made when missing, as never saved. */
+async function writeBesideKit(on: FeatureRun, brand: string, change: { unmatchedFonts?: string[] }): Promise<void> {
+  if (!change.unmatchedFonts) return
+  await on.db
+    .insert(brandKits)
+    .values({
+      brandId: brand,
+      workspaceId: on.workspace,
+      updatedAt: NEVER_SAVED,
+      unmatchedFonts: change.unmatchedFonts,
+    })
+    .onConflictDoUpdate({ target: brandKits.brandId, set: { unmatchedFonts: change.unmatchedFonts } })
 }
 
 /** Writes the accounts the scan found on the brand's kit row, made when missing, keeping the person's corrections. */

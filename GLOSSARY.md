@@ -104,17 +104,13 @@ _Avoid_: Brand guide, theme, style
 One of the places every brand kit has: the colours Primary, Secondary, Accent, Background and Text, the fonts Heading and Body, and the Logo, each a reserved token (`brand:primary`, `brand:heading`, `brand:logo`). A layer bound to a role follows whichever brand it is in, so a workspace template started in another brand takes that brand's colours, fonts and logo. The Logo role is the kit's logo when it is an image; an SVG logo is placed as layers, which don't follow. A role is set or not; its name is fixed.
 _Avoid_: Role (a layer's meaning in the ad), slot, theme colour
 
-**Brand profile**:
-What the AI knows about a brand in words, kept with its brand kit: the brand in one line, its audience and their pains, its positioning, product lines, offers seen, voice, look, the kinds of ad it runs, do's and don'ts, how loud its ads are, its recurring devices and the words for its finish. Written in English whatever the site's language; words it quotes keep theirs. Each field holds what the brand scan wrote and the person's edit, if any: a later scan rewrites only what it wrote, so the edit stays.
-_Avoid_: Brand brief, persona, brand DNA
-
 **Past ad**:
 One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its ad read. The scan keeps only what its screen finds is the brand's own design, and remembers what it set aside so it never collects it again; a past ad may be a repeat of another, and sits in a look. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor put in a look.
 _Avoid_: Reference ad, example, inspiration
 
 **Brand accounts**:
 A brand's Instagram, Facebook page and LinkedIn company, kept with its brand kit: those the brand scan found from the brand's own website's links, never from a search's first result, and the person's corrections, which every later scan reads in their place.
-_Avoid_: Socials, handles, profiles (a brand profile is something else)
+_Avoid_: Socials, handles, profiles
 
 **Ad read**:
 What one past ad does, in fields: its kind, layout, headline, hook, call to action, offer, look, mood and the like. Its full read, which the looks are built from, also holds every text with its role, lettering, colour and size, the colours by role, the devices, the selling parts, the product and the imagery.
@@ -826,7 +822,7 @@ What a person asks the AI for in one go: a round, more like this, try again, a r
 _Avoid_: Job kind, action, feature alone (that is what a plan unlocks)
 
 **AI function**:
-One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split, the reading, the site scrape, the ad library, the posts, the LinkedIn ads, the ad read, the brand profile and the shop read are the AI functions.
+One thing the AI is asked to do: a kind of AI call with the words it is given and the shape of its answer. The round plan, the reference read, the draft, the refine plan, the refine edit, the resize, the layer plan, the layer split, the reading, the site scrape, the ad library, the posts, the LinkedIn ads, the screen, the full read, the design families, the looks group, the looks assign, the look card, the brand core and the shop read are among the AI functions.
 _Avoid_: Task, skill, endpoint, action
 
 **Brand scan**:

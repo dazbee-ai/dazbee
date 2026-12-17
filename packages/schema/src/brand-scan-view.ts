@@ -1,10 +1,10 @@
-// What a brand's scans learned, as the kit page reads it beside the kit and corrects it: the brand's website, its
-// brand profile, the site's fonts Dazbee doesn't have, the accounts found, the past ads kept and the Products feed.
+// What a brand's scans learned, as the kit page reads it beside the kit and corrects it: the brand's website, the
+// site's fonts Dazbee doesn't have, the accounts found, the past ads kept, the Products feed, and the looks.
 import { z } from 'zod'
 
 import { BrandAccounts } from './brand-accounts.ts'
 import { BrandLooks, Look } from './brand-looks.ts'
-import { BrandProfile, BrandScanRefused, BrandScanStatus } from './brand-profile.ts'
+import { BrandScanRefused, BrandScanStatus } from './brand-scan.ts'
 import { PastAdSource } from './past-ads.ts'
 
 /** A past ad as the kit page shows it: its picture's asset, where it came from, its link and when it started. */
@@ -18,20 +18,19 @@ export const PastAdView = z.object({
 export type PastAdView = z.infer<typeof PastAdView>
 
 /**
- * The brand's website and what its scans learned: the brand profile, null before a scan wrote one; the site's fonts
- * Dazbee's font catalog doesn't have, for the person to upload; the accounts found and corrected, null before both;
- * the past ads kept, longest-running first, without those the person removed; and the Products feed a scan made, by
- * its id and how many products it holds, null when there is none.
+ * The brand's website and what its scans learned: the site's fonts Dazbee's font catalog doesn't have, for the person
+ * to upload; the accounts found and corrected, null before both; the past ads kept, longest-running first, without
+ * those the person removed; and the Products feed a scan made, by its id and how many products it holds, null when
+ * there is none.
  */
-export const BrandProfileView = z.object({
+export const BrandScanView = z.object({
   website: z.string().nullable(),
-  profile: BrandProfile.nullable(),
   unmatchedFonts: z.array(z.string()),
   accounts: BrandAccounts.nullable(),
   pastAds: z.array(PastAdView),
   productsFeed: z.object({ id: z.string(), products: z.number().int().nonnegative() }).nullable(),
 })
-export type BrandProfileView = z.infer<typeof BrandProfileView>
+export type BrandScanView = z.infer<typeof BrandScanView>
 
 /**
  * A design a scan kept, as the kit page shows it: its lead past ad's id and its picture's asset, where it ran, its link,
@@ -67,7 +66,7 @@ export type KitLooksView = z.infer<typeof KitLooksView>
 export const SetLookOff = z.object({ off: z.boolean() })
 export type SetLookOff = z.infer<typeof SetLookOff>
 
-/** Removes a past ad, with the other versions of a design it leads, from every later profile, or puts it back. */
+/** Removes a past ad, with the other versions of a design it leads, from the looks' next rebuild and every later plan, or puts it back. */
 export const SetPastAdRemoved = z.object({ removed: z.boolean() })
 export type SetPastAdRemoved = z.infer<typeof SetPastAdRemoved>
 

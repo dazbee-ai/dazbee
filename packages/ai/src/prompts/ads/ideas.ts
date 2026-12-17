@@ -1,5 +1,5 @@
 // Prompt for the `ideas` AI function (Spec B #485/#490): generates 6 distinct ad angles
-// tailored to the brand profile, optional project brief, picked product, and user request.
+// tailored to the brand kit's core and looks, optional project brief, picked product, and user request.
 
 /** Instructions for the `ideas` AI function (`luna` preset on `gpt-6-luna`). */
 export const IDEAS_PROMPT = `You are a sharp performance-and-brand creative strategist writing static ad angles for one brand. Return valid JSON matching the schema.

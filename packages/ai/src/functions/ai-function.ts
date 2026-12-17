@@ -6,8 +6,6 @@ import { AI_FUNCTIONS, type AiFunction } from '@dazbee/schema'
 import { adLibrary } from './ad-library.ts'
 import { adRead } from './ad-read.ts'
 import { brandCore } from './brand-core.ts'
-import { brandProfile } from './brand-profile.ts'
-import { brandStyle } from './brand-style.ts'
 import { chatRouter } from './chat-router.ts'
 import { designFamilies } from './design-families.ts'
 import { draft } from './draft.ts'
@@ -46,7 +44,6 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'layer-split': layerSplit,
   reading,
   'site-scrape': siteScrape,
-  'brand-profile': brandProfile,
   'ad-library': adLibrary,
   posts,
   'linkedin-ads': linkedinAds,
@@ -64,7 +61,6 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'round-strict-picture': roundStrictPicture,
   'round-free-idea': roundFreeIdea,
   'round-free-picture': roundFreePicture,
-  'brand-style': brandStyle,
   'chat-router': chatRouter,
   ideas,
 } satisfies Record<AiFunction, AiFunctionDef>

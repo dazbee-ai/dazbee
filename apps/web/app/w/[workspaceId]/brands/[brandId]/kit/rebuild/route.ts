@@ -1,4 +1,4 @@
-// The kit rebuild, at /w/[workspace]/brands/[brand]/kit/rebuild: the brand style read again from the past ads left in.
+// The kit rebuild, at /w/[workspace]/brands/[brand]/kit/rebuild: the looks built again from the past ads left in.
 import { startKitRebuild } from '@/lib/server/brand-scan.ts'
 import { apiErrorResponse } from '@/lib/server/projects.ts'
 

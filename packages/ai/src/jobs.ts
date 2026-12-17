@@ -332,26 +332,37 @@ export async function isCancelled(db: Db, job: string): Promise<boolean> {
   return row?.state === 'cancelled'
 }
 
+/** A job the sweep ended, as `sweepJobs` tells its caller. */
+export interface SweptJob {
+  job: string
+  workspace: string
+}
+
 /**
  * Ends every AI job of `queue` not yet ended whose pg-boss job will never run again (it failed with no retry left, was
  * completed or cancelled without the job ending, or is gone): a cancelled one as cancelled, any other as
- * failed, with its running calls unknown and its hold given back. Gives how many it ended.
+ * failed, with its running calls unknown and its hold given back, then `ended` told of it. Gives how many it ended.
  */
-export async function sweepJobs(db: Db, boss: PgBoss, queue: string): Promise<number> {
+export async function sweepJobs(
+  db: Db,
+  boss: PgBoss,
+  queue: string,
+  ended: (swept: SweptJob) => Promise<void> = async () => {},
+): Promise<number> {
   const open = await db
     .select({ id: aiJobs.id, queueJobId: aiJobs.queueJobId })
     .from(aiJobs)
     .where(
       and(eq(aiJobs.queue, queue), isNull(aiJobs.endedAt), inArray(aiJobs.state, ['waiting', 'running', 'cancelled'])),
     )
-  let ended = 0
+  let count = 0
   for (const job of open) {
     if (!job.queueJobId) continue
     const [queued] = await boss.findJobs(queue, { id: job.queueJobId })
     if (queued && !QUEUE_ENDED.includes(queued.state)) continue
     const swept = await db.transaction(async (tx) => {
       const [row] = await tx.select().from(aiJobs).where(eq(aiJobs.id, job.id)).for('update')
-      if (!row || row.endedAt || row.queueJobId !== job.queueJobId) return false
+      if (!row || row.endedAt || row.queueJobId !== job.queueJobId) return null
       await tx
         .update(aiCalls)
         .set({ state: 'unknown', error: 'its worker was lost', endedAt: new Date() })
@@ -362,11 +373,13 @@ export async function sweepJobs(db: Db, boss: PgBoss, queue: string): Promise<nu
         row.workspaceId,
         row.state === 'cancelled' ? {} : { state: 'failed', error: 'its worker was lost' },
       )
-      return true
+      return { job: row.id, workspace: row.workspaceId }
     })
-    if (swept) ended++
+    if (!swept) continue
+    count++
+    await ended(swept)
   }
-  return ended
+  return count
 }
 
 /** A job of `kind` with `input` as its job kind's schema reads it; throws on an input it refuses. */

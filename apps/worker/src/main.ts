@@ -24,7 +24,7 @@ import {
 import { openDatabase } from '@dazbee/db'
 import { openStorage, storageSettings } from '@dazbee/storage'
 
-import { startCallsWorker } from './calls-job.ts'
+import { removeSweptTemporary, startCallsWorker } from './calls-job.ts'
 import { startFlowWorker } from './flow-job.ts'
 import { limiter } from './job-worker.ts'
 
@@ -69,7 +69,9 @@ const flow = await startFlowWorker({ db, boss, storage, queue: FLOW_QUEUE, callL
 if (!(await boss.getQueue(SWEEP_QUEUE))) await boss.createQueue(SWEEP_QUEUE)
 await boss.schedule(SWEEP_QUEUE, '*/5 * * * *')
 await boss.work(SWEEP_QUEUE, async () => {
-  const ended = (await sweepJobs(db, boss, CALLS_QUEUE)) + (await sweepJobs(db, boss, FLOW_QUEUE))
+  const removeTemporary = removeSweptTemporary(storage)
+  const ended =
+    (await sweepJobs(db, boss, CALLS_QUEUE, removeTemporary)) + (await sweepJobs(db, boss, FLOW_QUEUE, removeTemporary))
   if (ended > 0) console.warn(JSON.stringify({ msg: 'AI jobs swept', ended }))
 })
 if (!(await boss.getQueue(SETTLE_QUEUE))) await boss.createQueue(SETTLE_QUEUE)

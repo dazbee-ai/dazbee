@@ -97,6 +97,7 @@ export {
   spentToday,
   startAttempt,
   sweepJobs,
+  type SweptJob,
 } from './jobs.ts'
 export { currencyRate, type Priced, pricesOf, priceUsage } from './price-list.ts'
 export {

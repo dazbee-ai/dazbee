@@ -1,6 +1,6 @@
 ---
 name: try-it
-description: Use a built ticket's change in the running app the way a person would, with a fresh agent in the browser, before its PR is opened. Use after building a ticket that changes the screen, or when asked to try a change in the app.
+description: Use a built ticket's change in the running app the way a person would, with a fresh agent in the browser, before its PR is opened or, for a spec's ticket, before the spec's next ticket starts. Use after building a ticket that changes the screen, or when asked to try a change in the app.
 ---
 
 # Try it
@@ -29,10 +29,10 @@ The copy runs no worker, so its AI jobs wait. For screen work on the AI flow, ru
 3. **Verify** each problem by reproducing it yourself in the browser. Done when every problem left is one you reproduced.
 
 4. **Sort** each problem and act on it:
-   - **It breaks an acceptance criterion, or sits in code this ticket changed** (`git diff main...<commit>`): fix it on the ticket's branch with a test that fails without the fix, restart the copy on the new commit, and brief a fresh agent again with only the steps that failed. When a step still fails after two rounds of fixes, bring it to the owner.
+   - **It breaks an acceptance criterion, or sits in code this ticket changed** (`git diff main...<commit>`, or for a spec's ticket the diff of that ticket's own commits): fix it on the ticket's branch (a spec's ticket: the spec's branch) with a test that fails without the fix, restart the copy on the new commit, and brief a fresh agent again with only the steps that failed. When a step still fails after two rounds of fixes, bring it to the owner.
    - **It comes from code this ticket didn't change:** list it under "Found while trying it" in the PR body, for the owner to decide whether it becomes an issue.
    - **It is a design or wording question, or a case the ticket doesn't define:** bring these to the owner in one numbered round, each with your recommendation, worded so "yes" accepts it.
    - **It doesn't reproduce:** give it one line in the PR body.
    - Done when every problem is fixed, listed or with the owner.
 
-5. **Record and stop.** Add a "Tried in the app" list to the PR body: each acceptance criterion, its result and its screenshot's file name. Run `bash .claude/skills/try-it/app.sh stop <ticket number>`, which also removes the copy's worktree, database and bucket; the screenshots stay in `.try-it/<ticket number>/` in the main checkout. Done when the copy is stopped and the PR body has the list.
+5. **Record and stop.** Add a "Tried in the app" list to the PR body (a spec's ticket: under that ticket's heading in the spec's PR body): each acceptance criterion, its result and its screenshot's file name. Run `bash .claude/skills/try-it/app.sh stop <ticket number>`, which also removes the copy's worktree, database and bucket; the screenshots stay in `.try-it/<ticket number>/` in the main checkout. Done when the copy is stopped and the PR body has the list.

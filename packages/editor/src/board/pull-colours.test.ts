@@ -4,6 +4,7 @@ import { BoardState } from '@dazbee/doc/board-sync'
 import { loadCanvasKit } from '@dazbee/renderer/node'
 import { blankBoardContent, type BoardChange, type BoardContent } from '@dazbee/schema'
 
+import { heapGrowth } from '../canvas/test-images.ts'
 import { buildPullColoursChanges, mainColours, samplePixels } from './pull-colours.ts'
 
 const ck = await loadCanvasKit()
@@ -46,6 +47,19 @@ describe('mainColours & samplePixels', () => {
     expect(sampled?.length).toBe(64 * 32 * 4)
     expect(mainColours(sampled ?? new Uint8Array())).toEqual(['#2E5E3A'])
     expect(samplePixels(ck, new Uint8Array([1, 2, 3]))).toBeNull()
+  })
+
+  it('frees the memory each picture is sampled in', async () => {
+    const surface = ck.MakeSurface(64, 64)
+    if (!surface) throw new Error('no surface')
+    surface.getCanvas().clear(ck.Color(46, 94, 58, 1))
+    const snapshot = surface.makeImageSnapshot()
+    const png = snapshot.encodeToBytes()
+    snapshot.delete()
+    surface.dispose()
+    if (!png) throw new Error('no png')
+    // Each picture is sampled on 64 × 64 × 4 bytes: 10,000 samples would keep 164 MB if they were not freed.
+    expect(await heapGrowth(() => samplePixels(ck, png), 10_000)).toBeLessThan(16_000_000)
   })
 })
 

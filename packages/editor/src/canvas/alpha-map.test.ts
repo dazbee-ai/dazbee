@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { loadCanvasKit } from '@dazbee/renderer/node'
 
 import { alphaMap, opacityAt } from './alpha-map.ts'
+import { heapGrowth } from './test-images.ts'
 
 const ck = await loadCanvasKit()
 
@@ -38,6 +39,13 @@ describe('alphaMap', () => {
   it('keeps a small image at its own size', () => {
     const map = alphaMap(ck, halfImage(40, 20, 1))
     expect([map.width, map.height]).toEqual([40, 20])
+  })
+
+  it('frees the memory each alpha map is drawn in', async () => {
+    const image = halfImage(512, 512, 1)
+    // Each map is drawn on 256 × 256 × 4 bytes: 600 maps would keep 157 MB if they were not freed.
+    expect(await heapGrowth(() => alphaMap(ck, image), 600)).toBeLessThan(16_000_000)
+    image.delete()
   })
 })
 

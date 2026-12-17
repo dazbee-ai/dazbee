@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { loadCanvasKit } from '@dazbee/renderer/node'
 import { readImageHeader } from '@dazbee/schema'
 
-import { pngOf } from '../test-ai.ts'
+import { heapGrowth, pngOf } from '../test-ai.ts'
 import { patchesOf, REFERENCE_PATCHES, referenceSize, sizedReference } from './reference-size.ts'
 
 describe('patchesOf', () => {
@@ -76,5 +76,15 @@ describe('sizedReference', () => {
     image.delete()
     // A copy is within the patches, so it is sent as it is.
     expect(await sizedReference(sent)).toBe(sent)
+  })
+
+  it('frees the memory each copy is drawn in', async () => {
+    const ck = await loadCanvasKit()
+    const decoded = ck.MakeImageFromEncoded(await pngOf(769, 769, [200, 120, 40, 255]))
+    const photo = decoded?.encodeToBytes(ck.ImageFormat.JPEG, 90)
+    decoded?.delete()
+    if (!photo) throw new Error('no JPEG')
+    // Each copy is drawn on 768 × 768 × 4 bytes: 64 copies would keep 151 MB if they were not freed.
+    expect(await heapGrowth(() => sizedReference(photo), 64)).toBeLessThan(16_000_000)
   })
 })

@@ -25,7 +25,7 @@ export async function pictureAsPng(bytes: Uint8Array): Promise<Uint8Array | null
       snapshot.delete()
     }
   } finally {
-    surface?.delete()
+    surface?.dispose()
     image.delete()
   }
 }

@@ -44,9 +44,18 @@ export function briefPictures(brief: DraftBrief, includeProduct = true): string[
 }
 
 /**
+ * `pictures`, or none when the kit logo is the only one: an edit call given a logo alone draws the
+ * whole ad hazy, so such a draft is drawn from its prompt alone.
+ */
+export function withoutLogoAlone(pictures: string[], logoKey: string | undefined): string[] {
+  return pictures.length === 1 && pictures[0] === logoKey ? [] : pictures
+}
+
+/**
  * Draft `n`'s picture call: the plan's prompt for it with the pictures sentence when the call
  * sends pictures, or `plain`, the draft preset's own prompt, filled in when the plan gave none;
- * the picked product photo is included only when `plan.ads[n].shows_product` is true.
+ * the picked product photo is included only when `plan.ads[n].shows_product` is true, and the
+ * logo is never sent on its own.
  */
 export function draftCall(
   brief: DraftBrief,
@@ -56,7 +65,7 @@ export function draftCall(
   plain: string,
 ): CallInput {
   const showsProduct = plan?.ads[n]?.shows_product ?? true
-  const pictures = briefPictures(brief, showsProduct)
+  const pictures = withoutLogoAlone(briefPictures(brief, showsProduct), brief.logoKey)
   const planned = plan?.ads[n]?.prompt.trim()
   const prompt = planned
     ? [planned, ...(pictures.length > 0 ? [PICTURES_SENTENCE] : [])].join('\n\n')

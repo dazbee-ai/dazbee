@@ -4,7 +4,7 @@ import { emojiTestFont, TEST_EMOJI, variableTestFont } from '@dazbee/fonts/test-
 import { loadCanvasKit } from '@dazbee/renderer/node'
 import { readImageHeader } from '@dazbee/schema'
 
-import { fontFile } from '../test-files.ts'
+import { fontFile, heapGrowth } from '../test-files.ts'
 import { fontPreview, fontScripts, readFontInfo, withoutSvgTable } from './font-file.ts'
 import { previewText } from './preview-text.ts'
 
@@ -224,6 +224,14 @@ describe('fontPreview', () => {
     await expect(fontPreview(new Uint8Array(100), { family: 'X', weight: 400, style: 'normal' })).rejects.toThrow(
       /can't read/,
     )
+  })
+
+  it('frees the memory each preview is drawn in', async () => {
+    const font = fontFile('NotoSans-Bold.ttf')
+    const family = 'Noto Sans Noto Sans Noto Sans Noto Sans Noto Sans'
+    // Each preview is drawn on 640 × 48 × 4 bytes: 1,300 previews would keep 160 MB if they were not freed.
+    const drawn = () => fontPreview(font, { family, weight: 700, style: 'normal' })
+    expect(await heapGrowth(drawn, 1300)).toBeLessThan(16_000_000)
   })
 })
 

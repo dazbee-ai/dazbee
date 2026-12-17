@@ -55,7 +55,7 @@ export function alphaMap(
     for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3] ?? 0
     return { width, height, imageWidth, imageHeight, alpha }
   } finally {
-    surface.delete()
+    surface.dispose()
   }
 }
 

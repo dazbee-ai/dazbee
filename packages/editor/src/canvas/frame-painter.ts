@@ -96,7 +96,7 @@ export function framePainter({ ck, resources, measure, current, changes }: Frame
     const nextH = Math.max(surfaceH, height)
     const next = ck.MakeSurface(nextW, nextH)
     if (!next) return null
-    surface?.delete()
+    surface?.dispose()
     surface = next
     surfaceW = nextW
     surfaceH = nextH
@@ -207,7 +207,7 @@ export function framePainter({ ck, resources, measure, current, changes }: Frame
 
   function destroy() {
     destroyed = true
-    surface?.delete()
+    surface?.dispose()
     surface = null
     surfaceW = 0
     surfaceH = 0

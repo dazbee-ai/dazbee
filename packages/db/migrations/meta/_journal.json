@@ -99,6 +99,13 @@
       "when": 1797459409905,
       "tag": "0013_scan_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797495192551,
+      "tag": "0014_wipe_old_kits",
+      "breakpoints": true
     }
   ]
 }

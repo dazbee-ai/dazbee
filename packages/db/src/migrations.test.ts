@@ -273,6 +273,47 @@ describe('the migrations', () => {
     })
   })
 
+  it('0014_wipe_old_kits removes every brand kit and past ad, and keeps a placed past-ad picture drawable', async () => {
+    const beforeIdx = journal.entries.findIndex((e) => e.tag === '0013_scan_progress')
+    const wipeIdx = journal.entries.findIndex((e) => e.tag === '0014_wipe_old_kits')
+    expect(wipeIdx).toBe(beforeIdx + 1)
+
+    const url = await freshDatabase()
+    expect(await applyMigrations(url, await firstMigrations(beforeIdx + 1))).toBe(beforeIdx + 1)
+    await withClient(url, async (client) => {
+      await writeRows(client)
+      await client.query(
+        `insert into assets (id, workspace_id, brand_id, sha256, content_type, byte_size, width, height, name, tags)
+         values ('asset-past', 'workspace-kept', 'brand-kept', $1, 'image/png', 10, 10, 10, 'Ad.png', '{past-ad}'),
+                ('asset-logo', 'workspace-kept', 'brand-kept', $2, 'image/png', 10, 10, 10, 'Logo.png', '{}')`,
+        ['b'.repeat(64), 'c'.repeat(64)],
+      )
+      await client.query(
+        `insert into brand_kits (brand_id, workspace_id, voice, logo_asset_id, colors)
+         values ('brand-kept', 'workspace-kept', 'Warm', 'asset-logo', '[{"token":"primary","name":"Primary","value":"#112233"}]')`,
+      )
+      await client.query(
+        `insert into past_ads (id, workspace_id, brand_id, asset_id, source, source_id)
+         values ('past-kept', 'workspace-kept', 'brand-kept', 'asset-past', 'meta', 'ad-1')`,
+      )
+    })
+
+    expect(await applyMigrations(url, await firstMigrations(wipeIdx + 1))).toBe(wipeIdx + 1)
+    await withClient(url, async (client) => {
+      expect((await client.query(`select brand_id from brand_kits`)).rows).toEqual([])
+      expect((await client.query(`select id from past_ads`)).rows).toEqual([])
+      const assets = await client.query(
+        `select id, deleted_at is not null as deleted from assets where id like 'asset-%' order by id`,
+      )
+      expect(assets.rows).toEqual([
+        { id: 'asset-kept', deleted: false },
+        { id: 'asset-logo', deleted: false },
+        { id: 'asset-past', deleted: true },
+      ])
+    })
+    expect(await withClient(url, readRows)).toEqual(expectedRows())
+  })
+
   // From the second migration on: each runs over rows written under the ones before it.
   for (const [index, { tag }] of journal.entries.entries()) {
     if (index === 0) continue

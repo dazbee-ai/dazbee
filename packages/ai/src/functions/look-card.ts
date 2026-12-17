@@ -1,5 +1,5 @@
 // The card call: one look's rules and the kinds of design inside it, written from every design of the look, as the
-// brand kit lab wrote them: the clearest and most proven designs first at 1024 px in high detail with their notes and
+// brand kit lab wrote them: the clearest and most proven designs first at 768 px in high detail with their notes and
 // full reads, each repeated one with two more of its versions and the first two carousels with their next slides, then
 // the rest small. It is free to the workspace: the call log keeps what it really cost.
 import {
@@ -27,7 +27,7 @@ export const CARD_CAROUSELS = 2
 export const MORE_SLIDES = 2
 
 /** The side and detail of the pictures shown in full, and of those shown small. */
-const FULL_VIEW = { side: 1024, detail: 'high' } as const
+const FULL_VIEW = { side: 768, detail: 'high' } as const
 const SMALL_VIEW = { side: 384, detail: 'low' } as const
 
 /**
@@ -61,7 +61,7 @@ export const lookCard: AiFunctionDef = {
   // It looks at every design of the look with some reasoning: a couple of minutes for a big look.
   timeoutMs: 300_000,
   presets: {
-    // Up to about 40 pictures at 1024 px in high detail and the rest small, about 30,000 tokens in and 5,000 out with
+    // Up to about 40 pictures at 768 px in high detail and the rest small, about 27,000 tokens in and 5,000 out with
     // reasoning.
     terra: {
       model: 'gpt-6.1-terra',

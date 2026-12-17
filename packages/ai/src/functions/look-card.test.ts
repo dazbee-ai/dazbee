@@ -53,7 +53,7 @@ describe('cardCall', () => {
     expect(call.pictures.at(-1)).toBe('picture 13')
     expect(call.labels?.at(-1)).toBe('Item 13 (note 13; made 2 times (words))')
     expect(call.views?.at(-1)).toEqual({ side: 384, detail: 'low' })
-    expect(call.views?.slice(0, -1).every((view) => view.side === 1024 && view.detail === 'high')).toBe(true)
+    expect(call.views?.slice(0, -1).every((view) => view.side === 768 && view.detail === 'high')).toBe(true)
   })
 })
 

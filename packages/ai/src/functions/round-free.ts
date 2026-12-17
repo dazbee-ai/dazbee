@@ -27,30 +27,11 @@ import {
   tail,
   textsOf,
 } from './planner-calls.ts'
+import { blueprintOf, STRICT_ADS } from './round-strict.ts'
 import type { AiFunctionDef } from './types.ts'
 
-/** How many of its look's designs a free picture call is shown, and how. */
-const SHOWN_DESIGNS = 3
-const DESIGN_VIEW = { side: 512, detail: 'high' } as const
-
-/** The parts of a look's card a free picture call reads, after its name, in the lab's order. */
-const FREE_CARD = [
-  'look',
-  'used_for',
-  'picture_kind',
-  'colour_source',
-  'colour_recipe',
-  'colour_sets',
-  'lettering',
-  'devices',
-  'ad_parts',
-  'product',
-  'imagery',
-  'copy',
-  'logo',
-  'keep',
-  'avoid',
-] as const satisfies readonly (keyof PlannerLook['card'])[]
+/** A free ad as the idea call planned it. */
+export type FreeAd = FreeIdeaAnswer['ads'][number]
 
 export const roundFreeIdea: AiFunctionDef = {
   kind: 'text',
@@ -85,8 +66,28 @@ export const roundFreePicture: AiFunctionDef = {
   },
 }
 
-/** A free ad as the idea call planned it. */
-export type FreeAd = FreeIdeaAnswer['ads'][number]
+/** How many of its look's designs a free picture call is shown, and how. */
+const SHOWN_DESIGNS = 3
+const DESIGN_VIEW = { side: 512, detail: 'high' } as const
+
+/** The parts of a look's card a free picture call reads, after its name, in the lab's order. */
+const FREE_CARD = [
+  'look',
+  'used_for',
+  'picture_kind',
+  'colour_source',
+  'colour_recipe',
+  'colour_sets',
+  'lettering',
+  'devices',
+  'ad_parts',
+  'product',
+  'imagery',
+  'copy',
+  'logo',
+  'keep',
+  'avoid',
+] as const satisfies readonly (keyof PlannerLook['card'])[]
 
 /**
  * The free idea call for `brief` from the looks `kit`, told the round's strict two when the strict planner gave them:
@@ -106,7 +107,7 @@ export function freeIdeaCall(
     ...tail(brief),
   ]
   return labelled(
-    instructions + (strict ? already(strict) : ''),
+    instructions + (strict ? already(kit, strict) : ''),
     parts.join('\n\n'),
     photoAndSheets(kit, brief),
     FreeIdeaAnswer,
@@ -198,11 +199,18 @@ function looksText(kit: PlannerLooks): string {
   )
 }
 
-/** What the free idea call is told of the round's strict two, so that its own two differ from them. */
-function already(strict: StrictIdeaAnswer): string {
+/**
+ * What the free idea call is told of the round's strict two, so that its own two differ from them: each by the look
+ * and the layout of the design it is built on, as the strict picture calls take it.
+ */
+function already(kit: PlannerLooks, strict: StrictIdeaAnswer): string {
   const ads = strict.ads
-    .slice(0, 2)
-    .map((ad) => `- ${ad.style} / ${ad.kind}: "${ad.texts[0]?.words ?? ''}", ${ad.angle}`)
+    .slice(0, STRICT_ADS)
+    .map((ad) => {
+      const blueprint = blueprintOf(kit, ad.blueprint)
+      const named = blueprint ? `${blueprint.look.name} / ${blueprint.layout.name}` : `${ad.style} / ${ad.kind}`
+      return `- ${named}: "${ad.texts[0]?.words ?? ''}", ${ad.angle}`
+    })
     .join('\n')
   return (
     "\n\nThis round already has two ads, built on the brand's own designs, for this idea: " +

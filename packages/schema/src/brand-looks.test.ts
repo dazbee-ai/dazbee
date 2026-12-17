@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { BrandLooks, FullRead, MAX_LOOKS, PastAdScreen } from './brand-looks.ts'
+import { BrandLooks, FullRead, hasLooksOn, MAX_LOOKS, PastAdScreen } from './brand-looks.ts'
 
 const lab = JSON.parse(readFileSync(new URL('./fixtures/brand-looks-wholetruth.json', import.meta.url), 'utf8')) as {
   kit: BrandLooks
@@ -28,5 +28,15 @@ describe('BrandLooks', () => {
       id: `look-${i}`,
     }))
     expect(BrandLooks.safeParse({ ...lab.kit, looks: six }).success).toBe(false)
+  })
+})
+
+describe('hasLooksOn', () => {
+  it('is true while a look switched on has a design in a layout, and false with every look off, no designs or no kit', () => {
+    expect(hasLooksOn(lab.kit)).toBe(true)
+    expect(hasLooksOn({ ...lab.kit, off: lab.kit.looks.map((look) => look.id) })).toBe(false)
+    const empty = lab.kit.looks.map((look) => ({ ...look, layouts: look.layouts.map((l) => ({ ...l, pastAds: [] })) }))
+    expect(hasLooksOn({ ...lab.kit, looks: empty })).toBe(false)
+    expect(hasLooksOn(null)).toBe(false)
   })
 })

@@ -16,6 +16,11 @@ import {
 import type { PlannerLooks } from './planner-looks.ts'
 import type { FeatureCall } from './types.ts'
 
+/** What a round of the two planners loads: the brand kit's looks as the planners read them, or none. */
+export type RoundLooks = PlannerLooks | null
+
+type PlannerCall = FeatureCall<RoundInput, RoundLooks>
+
 /** Each planner call's place in a round of the two planners, after the round's own calls. */
 export const PLANNER_CALL = {
   strictIdea: 6,
@@ -23,11 +28,6 @@ export const PLANNER_CALL = {
   freeIdea: 9,
   freePicture: (n: number) => 10 + n,
 } as const
-
-/** What a round of the two planners loads: the brand kit's looks as the planners read them, or none. */
-export type RoundLooks = PlannerLooks | null
-
-type PlannerCall = FeatureCall<RoundInput, RoundLooks>
 
 /** The strict idea call, which the round stands on. */
 const STRICT_IDEA: PlannerCall = {
@@ -112,7 +112,8 @@ export function plannersPlan(answers: ReadonlyMap<number, CallOutput>, kit: Roun
     const paragraph = paragraphOf(answers.get(PLANNER_CALL.strictPicture(n)))
     const blueprint = ad && kit ? blueprintOf(kit, ad.blueprint) : null
     return {
-      kind: blueprint?.layout.name ?? ad?.kind ?? '',
+      // A stored plan's ad always names its kind: the lab's plan named a strict ad's kind by its blueprint's layout.
+      kind: blueprint?.layout.name || ad?.kind || 'strict',
       shows_product: ad?.shows_product ?? false,
       idea: ad?.angle ?? '',
       arrangement: ad?.why ?? '',
@@ -127,7 +128,7 @@ export function plannersPlan(answers: ReadonlyMap<number, CallOutput>, kit: Roun
     const ad: FreeAd | undefined = free?.ads[n]
     const look = ad && kit ? lookNamed(kit, ad.style) : null
     return {
-      kind: look?.name ?? ad?.style ?? '',
+      kind: 'free',
       shows_product: ad?.shows_product ?? false,
       idea: ad?.angle ?? '',
       arrangement: ad?.direction ?? '',

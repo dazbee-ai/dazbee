@@ -2,11 +2,10 @@
 // workspace's live allowance as the usage bar counts it, and about how long it takes. Both come from the feature's
 // declaration, for the shape the screen knows: its stages one after another, a stage as long as its slowest preset,
 // as many calls at a time as the worker makes of the job (`callsAtOnce`).
-import { and } from 'drizzle-orm'
-import { eq, isNotNull } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import { brandKits, type Db, type Tx } from '@dazbee/db'
-import type { AiEstimate, AiEstimateQuery, AiFeature } from '@dazbee/schema'
+import { type AiEstimate, type AiEstimateQuery, type AiFeature, hasLooksOn } from '@dazbee/schema'
 
 import { presetOf } from '../functions/ai-function.ts'
 import { allowanceOf, drawsFirst, grantsOf, layerSize } from '../ledger.ts'
@@ -80,14 +79,14 @@ export async function featureSeconds(
 
 /**
  * The shape of the job the query's action would start: its sizes or frames, whether it has a reference ad, the size
- * the workspace's layer splits run at, and, for a round, whether the brand `brand`'s kit has looks.
+ * the workspace's layer splits run at, and, for a round, whether the brand `brand`'s kit has a look switched on to plan from.
  */
 async function shapeOf(db: Db | Tx, workspace: string, query: AiEstimateQuery, brand?: string): Promise<Shape> {
   const shape = { count: query.sizes.length, reference: query.reference, layerSize: await layerSize(db, workspace) }
   if (query.action !== 'round' || !brand) return shape
   const [kit] = await db
-    .select({ id: brandKits.brandId })
+    .select({ looks: brandKits.looks })
     .from(brandKits)
-    .where(and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, workspace), isNotNull(brandKits.looks)))
-  return { ...shape, looks: Boolean(kit) }
+    .where(and(eq(brandKits.brandId, brand), eq(brandKits.workspaceId, workspace)))
+  return { ...shape, looks: hasLooksOn(kit?.looks) }
 }

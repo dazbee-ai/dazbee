@@ -61,8 +61,13 @@ describe('the free idea call', () => {
 
     expect(call.instructions).toMatch(/^the free prompt\n\nThis round already has two ads, /)
     expect(call.instructions).toContain(`for this idea: ${STRICT.idea}\n`)
-    expect(call.instructions).toContain('- Studio objects / Headline over object: "Plan the week", calm planning\n')
-    expect(call.instructions).toContain('- Text cards / Quote card: "No more spreadsheets", a customer’s words\n')
+    // Each strict ad is named by the look and layout of the design it is built on, the first design's for an id the
+    // looks don't place, whatever names the strict idea call wrote.
+    const first = kit.looks[0]
+    const named = `${first?.name} / ${first?.layouts[0]?.name}`
+    expect(call.instructions).toContain(`- ${named}: "Plan the week", calm planning\n`)
+    expect(call.instructions).toContain(`- ${named}: "No more spreadsheets", a customer’s words\n`)
+    expect(call.instructions).not.toContain('Studio objects')
     expect(call.prompt).toContain(`Brand core:\n${JSON.stringify(kit.core, null, 1)}`)
     const look = kit.looks[0]
     if (!look) throw new Error('no look')
@@ -113,6 +118,7 @@ describe('a free picture call', () => {
       /- headline: "Your week, sorted"\n\nThe product's real photo is attached and this ad shows it\.$/,
     )
     expect(call.pictures).toEqual([...shown.map((id) => kit.designs.get(id)?.pictureKey), PHOTO])
+    expect(call.labels).toEqual([...shown.map(() => 'A real design in this style.'), "The product's real photo."])
     expect(call.views).toEqual([...shown.map(() => ({ side: 512, detail: 'high' })), { side: 768, detail: 'high' }])
 
     const without = freePictureCall(kit, { ...BRIEF, photo: null }, ad, '')

@@ -320,3 +320,14 @@ export const BrandLooks = z.object({
   }),
 })
 export type BrandLooks = z.infer<typeof BrandLooks>
+
+/** Whether a stored kit's looks give a planner something to plan from: a look switched on with a design in a layout. */
+export function hasLooksOn(stored: unknown): boolean {
+  const looks = BrandLooks.safeParse(stored)
+  return (
+    looks.success &&
+    looks.data.looks.some(
+      (look) => !looks.data.off.includes(look.id) && look.layouts.some((layout) => layout.pastAds.length > 0),
+    )
+  )
+}

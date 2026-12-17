@@ -23,6 +23,7 @@ import {
   type AiJobRefusal,
   type BrandFacts,
   briefTitle,
+  hasLooksOn,
   type Member,
   parseFeatureJob,
   pictureLayerOf,
@@ -411,7 +412,7 @@ async function boardRoundInput(
     size: request.size,
     brand: facts,
     ...(profile ? { profile } : {}),
-    ...(kitRow?.looks ? { looks: true } : {}),
+    ...(hasLooksOn(kitRow?.looks) ? { looks: true } : {}),
     ...(logoKey ? { logoKey } : {}),
     ...(referenceKey ? { referenceKey } : {}),
   }

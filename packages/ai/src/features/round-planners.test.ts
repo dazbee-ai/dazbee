@@ -3,10 +3,11 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
-import { aiBriefs } from '@dazbee/db'
+import { aiBriefs, brandKits } from '@dazbee/db'
 import { AiEstimateQuery } from '@dazbee/schema'
 
 import { PICTURES_SENTENCE } from '../prompts/ads/draft.ts'
+import { ROUND_DIRECTOR } from '../prompts/ads/round-director.ts'
 import { FREE_IDEA_PROMPT, FREE_PICTURE_PROMPT } from '../prompts/ads/round-free.ts'
 import { STRICT_IDEA_PROMPT, STRICT_PICTURE_PROMPT } from '../prompts/ads/round-strict.ts'
 import type { SellerRequest } from '../sellers/seller.ts'
@@ -22,6 +23,7 @@ import {
   flowSeller,
   flowWorkspace,
   ledgerOf,
+  PLAN,
   planOf,
   roundOf,
   runFlow,
@@ -49,14 +51,25 @@ async function brandWithLooks() {
   const [first, second] = kit?.looks ?? []
   const blueprints = [first?.layouts[0]?.pastAds[0], second?.layouts[0]?.pastAds[0]]
   if (!first || !second || !blueprints[0] || !blueprints[1]) throw new Error('no looks')
-  return { who, files, looks: [first.name, second.name], blueprints: blueprints as [string, string] }
+  return {
+    who,
+    files,
+    looks: [first.name, second.name],
+    layouts: [first.layouts[0]?.name, second.layouts[0]?.name],
+    blueprints: blueprints as [string, string],
+  }
 }
 
 /**
  * A seller that answers the two planners' calls: the strict two on `blueprints`, the free two in `looks`, the first
  * of each two showing the product, and each picture call with a paragraph naming its ad's headline.
  */
-async function plannersSeller(name: string, looks: readonly string[], blueprints: readonly [string, string]) {
+async function plannersSeller(
+  name: string,
+  looks: readonly string[],
+  blueprints: readonly [string, string],
+  { freeFails = false } = {},
+) {
   const ad = (n: number) => ({
     why: '',
     angle: `angle ${n}`,
@@ -73,6 +86,7 @@ async function plannersSeller(name: string, looks: readonly string[], blueprints
       })
     }
     if (instructions.startsWith(FREE_IDEA_PROMPT)) {
+      if (freeFails) return 'fail'
       return json({
         idea: 'One view of every week',
         ads: [2, 3].map((n) => ({ ...ad(n), style: looks[n - 2], direction: `direction ${n}` })),
@@ -88,7 +102,7 @@ async function plannersSeller(name: string, looks: readonly string[], blueprints
 
 describe('a round of the two planners', () => {
   it('plans two strict and two free drafts, tells the free idea the strict two, and sends each draft only the product photo it shows', async () => {
-    const { who, files, looks, blueprints } = await brandWithLooks()
+    const { who, files, looks, layouts, blueprints } = await brandWithLooks()
     const seller = await plannersSeller('two-planners', looks, blueprints)
     const photo = `workspaces/${who.workspace}/originals/picked-product`
     const logo = `workspaces/${who.workspace}/originals/logo`
@@ -108,8 +122,8 @@ describe('a round of the two planners', () => {
     expect(requests.indexOf(strictIdea[0] as SellerRequest)).toBe(0)
     const told = instructionsOf(freeIdea[0] as SellerRequest)
     expect(told).toContain('for this idea: One view of every week\n')
-    expect(told).toContain(`- ${looks[0]} / a kind: "Strict one", angle 0\n`)
-    expect(told).toContain(`- ${looks[1]} / a kind: "Strict two", angle 1\n`)
+    expect(told).toContain(`- ${looks[0]} / ${layouts[0]}: "Strict one", angle 0\n`)
+    expect(told).toContain(`- ${looks[1]} / ${layouts[1]}: "Strict two", angle 1\n`)
 
     // Each draft is drawn from its own paragraph, with the product photo when it shows the product and no picture
     // otherwise: never the logo, never the brief's other pictures.
@@ -178,5 +192,65 @@ describe('a round of the two planners', () => {
     const original = first.find((request) => promptOf(request).includes('Free one'))
     expect(promptOf(redrawn[0] as SellerRequest)).toBe(promptOf(original as SellerRequest))
     expect(picturesOf(redrawn[0] as SellerRequest)).toEqual([photo])
+  })
+
+  it('keeps every plan it can read when the free idea call fails, so Try again redraws a strict draft from its paragraph', async () => {
+    const { who, files, looks, blueprints } = await brandWithLooks()
+    const seller = await plannersSeller('free-fails', looks, blueprints, { freeFails: true })
+    const photo = `workspaces/${who.workspace}/originals/picked-product`
+    const round = await roundOf(who, { looks: true, product: { name: 'Resource planner', facts: [], photoKey: photo } })
+    await db.update(aiBriefs).set({ productPhotoKey: photo }).where(eq(aiBriefs.id, round.briefId))
+    expect((await runFlow(await saveFlow(who, { kind: 'round', input: round }), flowDeps(seller, files))).state).toBe(
+      'done',
+    )
+    const plan = (await planOf(round.briefId)) as { ads: Record<string, unknown>[] }
+    expect(plan.ads.map((ad) => [ad.planner, ad.kind === '' ? 'no kind' : 'kind'])).toEqual([
+      ['strict', 'kind'],
+      ['strict', 'kind'],
+      ['free', 'kind'],
+      ['free', 'kind'],
+    ])
+
+    const frame = round.frames[0]
+    if (!frame) throw new Error('no frame')
+    const again = await saveFlow(who, {
+      kind: 'try-again',
+      input: { brandId: who.brand, designId: round.designId, briefId: round.briefId, draft: 0, frame },
+    })
+    const before = seller.requests.length
+    expect((await runFlow(again, flowDeps(seller, files))).state).toBe('done')
+    const [redrawn] = seller.requests.slice(before)
+    expect(promptOf(redrawn as SellerRequest)).toBe(`The paragraph of Strict one.\n\n${PICTURES_SENTENCE}`)
+    expect(picturesOf(redrawn as SellerRequest)).toEqual([photo])
+  })
+
+  it('makes the round plan in the strict idea call’s place when every look is switched off by the time it runs', async () => {
+    const { who, files, looks, blueprints } = await brandWithLooks()
+    const [kit] = await db.select({ looks: brandKits.looks }).from(brandKits).where(eq(brandKits.brandId, who.brand))
+    if (!kit?.looks) throw new Error('no looks')
+    const off = kit.looks.looks.map((look) => look.id)
+    await db
+      .update(brandKits)
+      .set({ looks: { ...kit.looks, off } })
+      .where(eq(brandKits.brandId, who.brand))
+    const seller = await plannersSeller('all-off', looks, blueprints)
+    const round = await roundOf(who, { looks: true })
+    expect((await runFlow(await saveFlow(who, { kind: 'round', input: round }), flowDeps(seller, files))).state).toBe(
+      'done',
+    )
+    expect(seller.requests.map(instructionsOf).filter(Boolean)).toEqual([ROUND_DIRECTOR])
+    expect(await planOf(round.briefId)).toEqual(PLAN)
+  })
+})
+
+describe('more like this for a brand whose kit has looks', () => {
+  it('keeps the round plan of old', async () => {
+    const { who, files, looks, blueprints } = await brandWithLooks()
+    const seller = await plannersSeller('more-looks', looks, blueprints)
+    const round = { ...(await roundOf(who, { looks: true })), likedKey: `workspaces/${who.workspace}/originals/liked` }
+    const job = await saveFlow(who, { kind: 'more-like-this', input: round })
+    expect((await runFlow(job, flowDeps(seller, files))).state).toBe('done')
+    expect(seller.requests.map(instructionsOf).filter(Boolean)).toEqual([ROUND_DIRECTOR])
+    expect(await chargedCalls(job)).toEqual([0, 1, 2, 3, 4])
   })
 })

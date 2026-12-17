@@ -9,7 +9,6 @@ import { assets, type Db } from '@dazbee/db'
 import {
   type BrandSummary,
   type BriefReference,
-  type KitPicks,
   LAYERING_CALL,
   type StartAiJob,
   type StoredBrandKit,
@@ -81,15 +80,9 @@ export async function startFlowJob(
   )
 }
 
-/** The parts of `kit` a brief uses: the whole kit when it names no picks, and none of it when its kit is off. */
-export function kitParts(kit: StoredBrandKit, picks: KitPicks | null | undefined) {
-  if (picks === undefined) return { colors: kit.colors, fonts: kit.fonts, voice: kit.voice, logo: kit.logoAssetId }
-  return {
-    colors: kit.colors.filter((c) => picks?.colors.includes(c.token)),
-    fonts: kit.fonts.filter((f) => picks?.fonts.includes(f.token)),
-    voice: picks?.voice ? kit.voice : '',
-    logo: picks?.logo ? kit.logoAssetId : null,
-  }
+/** The parts of `kit` a brief uses: its colours, fonts, voice and logo. */
+export function kitParts(kit: StoredBrandKit) {
+  return { colors: kit.colors, fonts: kit.fonts, voice: kit.voice, logo: kit.logoAssetId }
 }
 
 /** The brand's design `reference.designId` drawn as a picture of its cover, and the original key it is stored at. */

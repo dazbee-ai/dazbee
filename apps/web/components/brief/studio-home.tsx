@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from 'react'
 
-import type { BrandSummary, ProjectSummary, StoredBrandKit } from '@dazbee/schema'
+import type { BrandSummary, ProjectSummary } from '@dazbee/schema'
 
 import { RulerCanvas } from '@/components/library/canvas-rulers.tsx'
 import { SearchDialog } from '@/components/library/search-dialog.tsx'
@@ -20,7 +20,6 @@ export function StudioHome({
   workspaceId,
   brand,
   initialProjects,
-  kit,
   references,
   recents,
   startBlank,
@@ -28,7 +27,6 @@ export function StudioHome({
   workspaceId: string
   brand: BrandSummary
   initialProjects: ProjectSummary[]
-  kit: StoredBrandKit | null
   references: HomeReferenceDesign[]
   recents: HomeRecentEntry[]
   startBlank: () => Promise<void>
@@ -84,7 +82,6 @@ export function StudioHome({
             brandId={brand.id}
             brandName={brand.name}
             projects={projects}
-            kit={kit}
             references={references}
             selectedProjectId={selectedProjectId}
             onSelectProject={setSelectedProjectId}

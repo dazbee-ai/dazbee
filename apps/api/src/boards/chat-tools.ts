@@ -258,7 +258,6 @@ export async function executeChatTool(
           pictures: collectAssetIds(input),
           ...(product ? { product } : {}),
           size: input.size ?? DEFAULT_SIZE,
-          ...(input.kit ? { kit: input.kit } : {}),
         },
       )
       if (!started.ok) throw chatRefusal(started.refusal)
@@ -295,7 +294,6 @@ export async function executeChatTool(
           pictures: collectAssetIds(input),
           ...(product ? { product } : {}),
           size: input.size ?? safeAiSize(target.width, target.height),
-          ...(input.kit ? { kit: input.kit } : {}),
         },
       )
       if (!started.ok) throw chatRefusal(started.refusal)

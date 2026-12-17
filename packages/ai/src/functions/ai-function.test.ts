@@ -136,12 +136,7 @@ const PRESETS: Record<
     ceiling: null,
     prompt: null,
   },
-  'ad-read/luna': {
-    model: 'gpt-6-luna',
-    settings: { effort: 'low', tier: 'standard' },
-    ceiling: 8000,
-    prompt: 'ea4d32881a63376e8f74797c51d2485119d061b5075d13327e3661da92bb02ca',
-  },
+
   'shop/shopify-firecrawl-v2': {
     model: 'firecrawl-scrape-v2',
     settings: {

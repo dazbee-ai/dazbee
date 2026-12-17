@@ -22,7 +22,6 @@ export const AI_FUNCTIONS = [
   'ad-library',
   'posts',
   'linkedin-ads',
-  'ad-read',
   'shop',
   'post-pick',
   'chat-router',

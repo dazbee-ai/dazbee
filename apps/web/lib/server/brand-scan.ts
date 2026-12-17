@@ -1,4 +1,5 @@
-// The API's brand scan calls, from the web app's server only: what a brand's scans learned, its looks, its website, and its scan, read and started, with the pictures it shows as it plays.
+// The API's brand scan calls, from the web app's server only: what a brand's scans learned, its looks, its website,
+// and its scan, read and started, with the pictures it shows as it plays.
 import 'server-only'
 
 import { z } from 'zod'
@@ -57,7 +58,7 @@ export const startKitRebuild = (workspaceId: string, brandId: string) =>
     { signIn: false },
   )
 
-/** Removes a past ad from every later profile, or puts it back. */
+/** Removes a past ad from the looks' next rebuild and every later plan, or puts it back. */
 export const setPastAdRemoved = (workspaceId: string, brandId: string, pastAdId: string, removed: boolean) =>
   call(
     z.null(),

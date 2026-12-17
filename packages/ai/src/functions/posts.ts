@@ -38,7 +38,7 @@ export const posts: AiFunctionDef = {
   fixedCharge: () => 0n,
 }
 
-/** The most characters of a post's caption the ad read is told. */
+/** The most characters of a post's caption the screen and full read are told. */
 const WORDS = 200
 
 /** A text ScrapeCreators may give in some other shape, or not at all. */

@@ -17,15 +17,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
-import type {
-  AdRead,
-  BrandAccounts,
-  BrandLooks,
-  BrandTextStyle,
-  FullRead,
-  PastAdScreen,
-  PastAdSource,
-} from '@dazbee/schema'
+import type { BrandAccounts, BrandLooks, BrandTextStyle, FullRead, PastAdScreen, PastAdSource } from '@dazbee/schema'
 
 import { boards, brands, designs, projects, workspaces } from './tables.ts'
 
@@ -186,7 +178,7 @@ export const brandKits = pgTable(
     logoAssetId: text('logo_asset_id').references(() => assets.id, { onDelete: 'set null' }),
     voice: text().notNull().default(''),
     textStyles: jsonb('text_styles').$type<BrandTextStyle[]>().notNull().default([]),
-    // A brand profile an earlier kind of scan wrote; no code reads or writes it.
+    // No code reads or writes it.
     profile: jsonb().$type<unknown>(),
     // The site's fonts the latest scan found and Dazbee's font catalog doesn't have, for the person to upload.
     unmatchedFonts: text('unmatched_fonts').array().notNull().default([]),
@@ -215,8 +207,8 @@ export const brandKits = pgTable(
 
 /**
  * One of a brand's own ads or posts a brand scan kept: its picture, an asset of the brand tagged past-ad, where it came
- * from and its id there (the ad library's ad id or the post's code), its link, when it started running, its ad read
- * once read, and when the person removed it. A removed past ad is never added again nor put in a look.
+ * from and its id there (the ad library's ad id or the post's code), its link, when it started running, its screen
+ * and full read, and when the person removed it. A removed past ad is never added again nor put in a look.
  */
 export const pastAds = pgTable(
   'past_ads',
@@ -229,7 +221,7 @@ export const pastAds = pgTable(
     assetId: text('asset_id')
       .notNull()
       .references(() => assets.id, { onDelete: 'cascade' }),
-    /** The stored original of its picture, as the ad read is sent it; null for one kept before it was stored. */
+    /** The stored original of its picture, as the full read is sent it; null for one kept before it was stored. */
     pictureKey: text('picture_key'),
     source: text({ enum: ['meta', 'instagram', 'linkedin'] })
       .$type<PastAdSource>()
@@ -237,7 +229,8 @@ export const pastAds = pgTable(
     sourceId: text('source_id').notNull(),
     link: text(),
     startedAt: timestamp('started_at', { withTimezone: true }),
-    read: jsonb().$type<AdRead>(),
+    /** No code reads or writes it. */
+    read: jsonb().$type<unknown>(),
     /** The screen's answer for it: whether it is the brand's own design, what kind, what for. */
     screen: jsonb().$type<PastAdScreen>(),
     /** Its full read: texts, colours, layout, devices, product, imagery; null until read. */

@@ -224,7 +224,7 @@ export const ar: Messages = {
       pastAds: {
         title: 'إعلانات سابقة',
         sources: { meta: 'Meta', instagram: 'Instagram', linkedin: 'LinkedIn' },
-        remove: 'أزله من الأساليب',
+        remove: 'أزله من الهوية',
         removed: 'أزيل',
         undo: 'تراجع',
         showAll: 'اعرض الكل',
@@ -2826,7 +2826,6 @@ export const ar: Messages = {
       'ad-library': 'مكتبة الإعلانات',
       posts: 'المنشورات',
       'linkedin-ads': 'إعلانات LinkedIn',
-      'ad-read': 'قراءة الإعلان',
       shop: 'المتجر',
       'post-pick': 'اختيار المنشورات',
       screen: 'الفرز',

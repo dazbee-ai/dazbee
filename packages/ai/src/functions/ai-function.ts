@@ -4,7 +4,6 @@ import { createHash } from 'node:crypto'
 import { AI_FUNCTIONS, type AiFunction } from '@dazbee/schema'
 
 import { adLibrary } from './ad-library.ts'
-import { adRead } from './ad-read.ts'
 import { brandCore } from './brand-core.ts'
 import { chatRouter } from './chat-router.ts'
 import { designFamilies } from './design-families.ts'
@@ -47,7 +46,6 @@ export const AI_FUNCTION_DEFS: Record<string, AiFunctionDef> = {
   'ad-library': adLibrary,
   posts,
   'linkedin-ads': linkedinAds,
-  'ad-read': adRead,
   shop,
   'post-pick': postPick,
   screen,

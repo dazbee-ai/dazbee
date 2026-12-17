@@ -18,7 +18,7 @@ import type { FeatureRun } from './types.ts'
 
 /**
  * A past ad as the brand had it before the scan: its id, where it came from and its id there, its link and when it
- * started, its picture's asset and stored original, its ad read, its screen, its full read, and whether the person
+ * started, its picture's asset and stored original, its screen, its full read, and whether the person
  * removed it or deleted its picture.
  */
 export interface StoredPastAd {

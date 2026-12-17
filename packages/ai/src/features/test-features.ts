@@ -38,7 +38,6 @@ import { PLANNER_PROMPT } from '../prompts/ads/layer-planner.ts'
 import { READING_PROMPT } from '../prompts/ads/reading.ts'
 import { REFERENCE_READER } from '../prompts/ads/reference.ts'
 import { REFINE_EDITOR } from '../prompts/ads/refine-editor.ts'
-import { AD_READ_PROMPT } from '../prompts/brand/ad-read.ts'
 import { BRAND_CORE_PROMPT } from '../prompts/brand/brand-core.ts'
 import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest, useSeller } from '../sellers/seller.ts'
 import { addPrices, db, memoryFiles, pngOf, RUPEE } from '../test-ai.ts'
@@ -189,7 +188,7 @@ export async function planOf(brief: string) {
 
 /**
  * A seller named `seller` that answers each call as `answer` says, and otherwise as its prompt asks: a round plan,
- * a reference read, a refine plan, a layer plan, a reading, a brand core or ad reads, a 16 px picture, or two
+ * a reference read, a refine plan, a layer plan, a reading, a brand core, a 16 px picture, or two
  * layers. It is put in use and priced, in tokens, pictures and GPU seconds, for every model the flow's steps run.
  */
 export async function flowSeller(
@@ -396,7 +395,6 @@ function textAnswer(instructions: string): unknown {
   if (instructions.startsWith(PLANNER_PROMPT)) return LAYER_PLAN
   if (instructions === READING_PROMPT) return { blocks: [] }
   if (instructions === BRAND_CORE_PROMPT) return CORE
-  if (instructions === AD_READ_PROMPT) return { reads: [] }
   return PLAN
 }
 

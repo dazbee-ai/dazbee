@@ -34,7 +34,7 @@ export const linkedinAds: AiFunctionDef = {
   fixedCharge: () => 0n,
 }
 
-/** The most characters of an ad's own text the ad read is told. */
+/** The most characters of an ad's own text the screen and full read are told. */
 const WORDS = 300
 
 /** A text ScrapeCreators may give in some other shape, or not at all. */

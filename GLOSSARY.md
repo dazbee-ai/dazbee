@@ -105,16 +105,16 @@ One of the places every brand kit has: the colours Primary, Secondary, Accent, B
 _Avoid_: Role (a layer's meaning in the ad), slot, theme colour
 
 **Past ad**:
-One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its ad read. The scan keeps only what its screen finds is the brand's own design, and remembers what it set aside so it never collects it again; a past ad may be a repeat of another, and sits in a look. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor put in a look.
+One of the brand's own ads or posts the brand scan kept: an asset in its library tagged past-ad, with its full read. The scan keeps only what its screen finds is the brand's own design, and remembers what it set aside so it never collects it again; a past ad may be a repeat of another, and sits in a look. A brand scan keeps the longest-running image and carousel ads of the brand's Facebook page, its LinkedIn image ads and its last Instagram posts. A past ad the person removed is never added back nor put in a look.
 _Avoid_: Reference ad, example, inspiration
 
 **Brand accounts**:
 A brand's Instagram, Facebook page and LinkedIn company, kept with its brand kit: those the brand scan found from the brand's own website's links, never from a search's first result, and the person's corrections, which every later scan reads in their place.
 _Avoid_: Socials, handles, profiles
 
-**Ad read**:
-What one past ad does, in fields: its kind, layout, headline, hook, call to action, offer, look, mood and the like. Its full read, which the looks are built from, also holds every text with its role, lettering, colour and size, the colours by role, the devices, the selling parts, the product and the imagery.
-_Avoid_: Ad analysis, breakdown
+**Full read**:
+What one past ad is made of, as the brand scan reads it to build the looks: every text with its role, lettering, colour and size, the colours by role, the devices, the selling parts, the product and the imagery.
+_Avoid_: Ad read, ad analysis, breakdown
 
 **Look**:
 One way a brand's own ads and posts are made, as the brand scan found it from its past ads, such as "product-focused studio ads" or "spare text-led cards". A brand has up to 5. Each has its share of the brand's paid ads, weighted by how long each ran, its rules (colours and where they come from, lettering, devices, selling parts, picture kind, finish, logo) and its layouts. A person can switch a look off so new drafts don't use it, but can't edit its words: a look is what the brand's ads show.

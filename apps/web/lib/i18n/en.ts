@@ -208,7 +208,7 @@ export const en = {
       pastAds: {
         title: 'Past ads',
         sources: { meta: 'Meta', instagram: 'Instagram', linkedin: 'LinkedIn' },
-        remove: 'Remove from the looks',
+        remove: 'Remove from the kit',
         removed: 'Removed',
         undo: 'Undo',
         showAll: 'Show all',
@@ -2925,7 +2925,6 @@ export const en = {
       'ad-library': 'Ad library',
       posts: 'Posts',
       'linkedin-ads': 'LinkedIn ads',
-      'ad-read': 'Ad read',
       shop: 'Shop',
       'post-pick': 'Post pick',
       screen: 'Screen',

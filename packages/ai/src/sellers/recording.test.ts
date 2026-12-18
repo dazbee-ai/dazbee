@@ -158,8 +158,8 @@ describe('recordingSeller & replaySellers', () => {
       }),
       dir,
     )
-    await rec.call(requestOf('reading/luna', 1, 'job-a'))
-    await rec.call(requestOf('reading/luna', 2, 'job-b'))
+    await rec.call(requestOf('reading/luna', 1))
+    await rec.call(requestOf('reading/luna', 2))
     const [replay] = replaySellers(['replay'], dir, 1000)
     if (!replay) throw new Error('no replay')
     expect(await textOf(replay, requestOf('reading/luna', 2, 'other'))).toBe('two')

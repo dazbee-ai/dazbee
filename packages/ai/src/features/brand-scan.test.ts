@@ -107,11 +107,12 @@ describe('brand scan core & kit filling', () => {
     if (saved === 'changed') throw new Error('unexpected conflict')
     await uploadFonts(who, ['Geist'])
     const files = memoryFiles()
+    // The looks' sheets can't be stored; the logo, an SVG saved after the core is asked for too, can.
     let cored = false
     const failing = {
       ...files,
       save: async (bytes: Uint8Array, type: string) => {
-        if (cored) throw new Error('storage is down')
+        if (cored && type !== 'image/svg+xml') throw new Error('storage is down')
         return files.save(bytes, type)
       },
     }

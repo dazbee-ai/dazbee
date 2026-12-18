@@ -110,7 +110,7 @@ describe('agent accesses & Settings routes', () => {
       expect(stored).not.toContain(raw.slice('dazbee_at_'.length))
     }
 
-    // Lookup, expiry boundary, rejection of refresh/fake tokens, and 1-minute lastUsedAt throttle.
+    // Lookup, rejection of refresh/fake tokens, 1-minute lastUsedAt throttle, and the expiry boundary, whose lookup notes a use.
     expect(await findAccessOfToken(db, first.accessToken, now)).toEqual({
       id: accessId,
       userId: editor.id,
@@ -121,8 +121,6 @@ describe('agent accesses & Settings routes', () => {
     })
     expect(await findAccessOfToken(db, first.refreshToken, now)).toBeNull()
     expect(await findAccessOfToken(db, `dazbee_at_${'x'.repeat(43)}`, now)).toBeNull()
-    expect(await findAccessOfToken(db, first.accessToken, new Date(now.getTime() + HOUR - 1))).not.toBeNull()
-    expect(await findAccessOfToken(db, first.accessToken, new Date(now.getTime() + HOUR))).toBeNull()
 
     const lastUsed = async () =>
       (await listAccesses(db, workspaceId, editor.id)).find((a) => a.id === accessId)?.lastUsedAt
@@ -132,6 +130,8 @@ describe('agent accesses & Settings routes', () => {
     const later = new Date(now.getTime() + MINUTE)
     await findAccessOfToken(db, first.accessToken, later)
     expect(await lastUsed()).toBe(later.toISOString())
+    expect(await findAccessOfToken(db, first.accessToken, new Date(now.getTime() + HOUR - 1))).not.toBeNull()
+    expect(await findAccessOfToken(db, first.accessToken, new Date(now.getTime() + HOUR))).toBeNull()
 
     // Refresh rotates, prunes expired tokens while keeping swapped refresh token, and enforces 30s grace vs reuse kill.
     const afterExpiry = new Date(now.getTime() + 2 * HOUR)

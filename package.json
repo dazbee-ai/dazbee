@@ -15,7 +15,7 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,mts,cjs,css}\"",
     "test": "turbo run test && pnpm --filter @dazbee/pixels test:speed",
     "test:unit": "turbo run test --filter=!@dazbee/db --filter=!@dazbee/storage --filter=!@dazbee/ai --filter=!@dazbee/api --filter=!@dazbee/sync --filter=!@dazbee/worker --filter=!@dazbee/load-test --filter=!@dazbee/matchers --filter=!@dazbee/pixels",
-    "test:integration": "turbo run test --filter=@dazbee/db --filter=@dazbee/storage --filter=@dazbee/ai --filter=@dazbee/api --filter=@dazbee/sync --filter=@dazbee/worker --filter=@dazbee/load-test",
+    "test:integration": "turbo run test --continue --filter=@dazbee/db --filter=@dazbee/storage --filter=@dazbee/ai --filter=@dazbee/api --filter=@dazbee/sync --filter=@dazbee/worker --filter=@dazbee/load-test",
     "test:pixels": "turbo run test --filter=@dazbee/matchers --filter=@dazbee/pixels && pnpm --filter @dazbee/pixels test:speed"
   },
   "devDependencies": {

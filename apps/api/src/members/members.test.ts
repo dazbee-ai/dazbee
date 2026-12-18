@@ -106,6 +106,7 @@ describe('members and role authorization', () => {
     expect((await call(t.admin.as, 'DELETE', `/members/${t.admin.id}`)).status).toBe(403)
 
     // WorkOS error rolls back removal so retry succeeds
+    const removing = workos.invites.removeMember.bind(workos.invites)
     vi.spyOn(workos.invites, 'removeMember').mockRejectedValueOnce(new Error('WorkOS is down'))
     vi.spyOn(console, 'log').mockImplementation(() => {})
     expect((await call(t.owner.as, 'DELETE', `/members/${t.reviewer.id}`)).status).toBe(500)
@@ -118,7 +119,6 @@ describe('members and role authorization', () => {
     })
 
     // Concurrent removal removes once (204 + 404)
-    const removing = workos.invites.removeMember.bind(workos.invites)
     vi.spyOn(workos.invites, 'removeMember').mockImplementation(async (...args) => {
       await new Promise((resolve) => setTimeout(resolve, 40))
       return removing(...args)

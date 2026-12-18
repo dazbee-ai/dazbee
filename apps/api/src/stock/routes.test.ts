@@ -96,6 +96,7 @@ describe('stock photo routes', { timeout: 30_000 }, () => {
     const failed = await search({ q: 'shoe' })
     expect(failed.status).toBe(502)
     expect(JSON.stringify(failed.json)).not.toContain(KEY)
+    clock.now += 60_000
     expect((await search({ q: 'shoe' })).status).toBe(200)
 
     // Validation, Reviewer 403, per-member cap, and disabled 503

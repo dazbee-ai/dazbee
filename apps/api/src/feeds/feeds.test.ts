@@ -94,7 +94,8 @@ describe('feeds routes', () => {
     const rows = await storedRows(copy.id)
     expect([rows[0]?.values.price, rows[0]?.editedAt, rows[1]?.values.product]).toEqual(['₹999', null, 'Mug'])
     const [feed] = await db.select({ removed: feeds.removedSourceKeys }).from(feeds).where(eq(feeds.id, copy.id))
-    expect(feed?.removed).toEqual([])
+    // Only the scanned row past the most a feed holds is left out.
+    expect(feed?.removed).toHaveLength(1)
   })
 
   it('prevents future scans from recreating a deleted Products feed while allowing other feed deletes', async () => {

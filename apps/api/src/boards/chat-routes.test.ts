@@ -542,6 +542,7 @@ describe('board chat routes & tools', () => {
         })
       ).json,
     )
-    expect(seeded.messages[0]?.payload.context).toEqual([chip])
+    // The brief and its answer are the newest messages of the board's open chat.
+    expect(seeded.messages.at(-2)?.payload.context).toEqual([chip])
   })
 })

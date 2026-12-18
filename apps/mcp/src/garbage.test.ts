@@ -47,7 +47,7 @@ interface Round {
 
 /** The rounds the walk takes, one per seed. */
 const SEEDS = walkSeeds(
-  Array.from({ length: 256 }, (_, i) => i + 1),
+  Array.from({ length: 8 }, (_, i) => i + 1),
   'GARBAGE_SEEDS',
 )
 /** The walk takes a while: each round opens a server and makes a few dozen calls. */

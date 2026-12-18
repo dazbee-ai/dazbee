@@ -2,8 +2,8 @@
  * Dazbee's Studio design tokens: ink, crisp stone/charcoal surfaces, cobalt accent, glass overlays.
  * Themes change only these variables, through html[data-theme]: a script in the layout sets it
  * from the person's pick or the system before first paint. Components use the semantic names, never raw colours.
- * tokens.test.ts checks every text token against the surfaces it sits on at 4.5:1 or more, and text
- * on glass, and on the tints laid on glass, over a white, a black and two bright ads.
+ * Every text token reads at 4.5:1 or more on the surfaces it sits on, and so does text on glass, and on
+ * the tints laid on glass, over a white, a black and two bright ads.
  */
 :root,
 [data-theme='dark'] {

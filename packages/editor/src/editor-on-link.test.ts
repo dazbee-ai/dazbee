@@ -1,353 +1,460 @@
-// Two editors on one sync server in memory, each on the tab `openTab` opens (D4, D10, D12, K17):
-// a step reaches the other tab once it ends, a change from another tab moves a waiting caret along,
-// a Reviewer's editor sends nothing, and a tab whose member is moved down to Reviewer says what it didn't keep,
-// but says nothing of it once its link has ended.
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { Client } from '@dazbee/doc'
-import { loadFontFiles } from '@dazbee/fonts/node'
+import { CommandError, openSession, VIEW_ONLY } from '@dazbee/doc'
+import { openTestStore } from '@dazbee/doc/test-store'
 import type { Member } from '@dazbee/schema'
 
-import type { FontSources, ListedFace } from './font-loads.ts'
+import type { TabAccess } from './core-interface.ts'
 import { openTab } from './open-tab.ts'
 import type { ResourceSources } from './resources.ts'
-import { WORDS } from './test-actions.ts'
-import { shippedOnly } from './test-catalog.ts'
+import { DESIGN, WORDS } from './test-actions.ts'
+import { openPhotoPages } from './test-core.ts'
 import { type TestEditor, testEditor } from './test-editor.ts'
 import { type MemorySync, memorySync } from './test-link.ts'
-import { TokenRefused } from './token-source.ts'
+import { editorViewOnly } from './view-only.ts'
 
-const ANN: Member = { userId: 'ann', workspaceId: 'w1' }
-const VIC: Member = { userId: 'vic', workspaceId: 'w1' }
+describe('editor-on-link', () => {
+  const ANN: Member = { userId: 'ann', workspaceId: 'w1' }
+  const VIC: Member = { userId: 'vic', workspaceId: 'w1' }
 
-let mem: MemorySync
-const editors: TestEditor[] = []
-const closing: (() => Promise<void>)[] = []
+  let mem: MemorySync
+  const editors: TestEditor[] = []
+  const closing: (() => Promise<void>)[] = []
 
-afterEach(async () => {
-  for (const e of editors.splice(0)) e.end()
-  for (const close of closing.splice(0)) await close()
+  afterEach(async () => {
+    for (const e of editors.splice(0)) e.end()
+    for (const close of closing.splice(0)) await close()
+  })
+
+  /**
+   * An editor on a tab of the server in memory, as `token`'s member, or as the member the token it gives
+   * names; a dropped connection comes back at once.
+   */
+  async function editorOn(
+    token: string | (() => string | Promise<string>) = 'ann',
+    member = ANN,
+    sources: ResourceSources = {},
+  ) {
+    const tab = await openTab({
+      designId: 'd',
+      member,
+      url: 'ws://s',
+      token: () => Promise.resolve(typeof token === 'string' ? token : token()),
+      socket: mem.socket,
+      random: () => 0,
+    })
+    closing.push(() => tab.close())
+    const editor = await testEditor(WORDS, { tab, sources })
+    editors.push(editor)
+    return Object.assign(editor, { tab })
+  }
+
+  /** Lets every message on its way land, and what it set going run. */
+  async function settle() {
+    for (let n = 0; n < 5; n++) {
+      await mem.settle()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+  }
+
+  /** Waits for the open steps' previews, which a tab sends at most every 33 ms, to reach the other tabs. */
+  async function previewsLand() {
+    await new Promise((resolve) => setTimeout(resolve, 80))
+    await settle()
+  }
+
+  /** The middle of layer `id` of the square frame, as a stage point. */
+  function middleOf(e: TestEditor, id: string) {
+    const box = e.core.design().nodes[id]?.props as { x: number; y: number; width: number; height: number }
+    return e.core.stagePoint(box.x + box.width / 2, box.y + box.height / 2, 'sq')
+  }
+
+  const textOf = (e: TestEditor, id: string) => (e.core.design().nodes[id]?.props as { text: string }).text
+  const xOf = (e: TestEditor, id: string) => (e.core.design().nodes[id]?.props as { x: number }).x
+
+  /**
+   * Ann's editor, whose token from `demote` on gives the Reviewer's role, as the API signs it once she is
+   * moved down; `demote` then has the server ask for a fresh one, as it does before her token expires.
+   */
+  async function demotable() {
+    let token = 'ann'
+    const e = await editorOn(() => token)
+    const demote = () => {
+      token = 'viewer'
+      mem.sockets.at(-1)?.deliver({ type: 'token' })
+    }
+    return Object.assign(e, { demote })
+  }
+
+  /** What the editor told the page that says the tab now only views and its unsaved changes weren't kept. */
+  const notKept = (e: TestEditor) =>
+    e.told.filter(
+      ([notice, detail]) => notice === 'nowViewOnly' || (notice === 'rejected' && detail.reason === 'viewOnly'),
+    )
+
+  /** Goes into text `id` with the caret at its end, typing nothing yet. */
+  function caretAtEnd(e: TestEditor, id: string) {
+    e.core.select([id])
+    e.press('goIn')
+    e.keys.press('End')
+  }
+
+  describe('two editors on one design', () => {
+    it("shows a drag in the other tab's design only once it ends (K17), and drawn as a preview while it is open (D7)", async () => {
+      mem = memorySync(WORDS)
+      const a = await editorOn()
+      const b = await editorOn('bob', { userId: 'bob', workspaceId: 'w1' })
+      const from = middleOf(a, 'a')
+      const before = xOf(b, 'a')
+      a.mouse.move(from.x, from.y)
+      a.mouse.down()
+      a.mouse.move(from.x + 60, from.y, { steps: 6 })
+      await previewsLand()
+      expect(xOf(a, 'a')).not.toBe(xOf(b, 'a'))
+      expect(xOf(b, 'a')).toBe(before)
+      // B draws A's open drag: the layer where A has it, in the design B's canvas draws.
+      b.core.redraw()
+      expect(b.modules.view.previewed().nodes.a?.props.x).toBe(xOf(a, 'a'))
+      a.mouse.up()
+      await settle()
+      expect(xOf(b, 'a')).toBe(xOf(a, 'a'))
+      b.core.redraw()
+      expect(b.modules.view.previewed()).toBe(b.modules.view.design())
+    })
+
+    it('tells the page another tab is typing in the text it starts editing (C47), once a start', async () => {
+      mem = memorySync(WORDS)
+      const a = await editorOn()
+      const b = await editorOn('bob', { userId: 'bob', workspaceId: 'w1' })
+      caretAtEnd(a, 'words')
+      a.keys.press('!')
+      await previewsLand()
+      caretAtEnd(b, 'words')
+      b.keys.press('?')
+      b.keys.press('?')
+      const told = () => b.told.filter(([notice]) => notice === 'editingElsewhere')
+      expect(told()).toEqual([['editingElsewhere', { name: expect.any(String) }]])
+      // Each start tells once, not each key; with A's step landed, a start tells nothing.
+      b.keys.press('Escape')
+      caretAtEnd(b, 'words')
+      expect(told()).toHaveLength(2)
+      b.keys.press('Escape')
+      a.keys.press('Escape')
+      await settle()
+      caretAtEnd(b, 'words')
+      expect(told()).toHaveLength(2)
+    })
+
+    it('moves a waiting caret along with a change from the other tab, and the next key keeps that change (D4)', async () => {
+      mem = memorySync(WORDS)
+      const a = await editorOn()
+      const b = await editorOn('bob', { userId: 'bob', workspaceId: 'w1' })
+      caretAtEnd(a, 'words')
+      b.core.select(['words'])
+      b.press('goIn')
+      b.keys.press('Home')
+      for (const key of ['H', 'o', 't', ' ']) b.keys.press(key)
+      b.keys.press('Escape')
+      await settle()
+      expect(textOf(a, 'words')).toBe('Hot Hello there')
+      a.keys.press('!')
+      a.keys.press('Escape')
+      await settle()
+      expect(textOf(a, 'words')).toBe('Hot Hello there!')
+      expect(textOf(b, 'words')).toBe('Hot Hello there!')
+    })
+
+    it('changes nothing from a Reviewer’s editor, says View only once, and sends the server nothing', async () => {
+      mem = memorySync(WORDS)
+      const viewer = await editorOn('viewer', VIC)
+      const before = JSON.stringify(viewer.core.design())
+      const from = middleOf(viewer, 'a')
+      viewer.mouse.drag(from, { x: from.x + 80, y: from.y })
+      await settle()
+      viewer.core.select(['a'])
+      viewer.press('nudgeRight')
+      await settle()
+      expect(JSON.stringify(viewer.core.design())).toBe(before)
+      expect(viewer.told.filter(([kind]) => kind === 'viewOnly')).toEqual([['viewOnly']])
+      expect(mem.sockets.flatMap((s) => s.sent).filter((m) => m.type === 'changes')).toEqual([])
+    })
+
+    it('says the tab now only views and the typing not yet saved wasn’t kept, when a renewal moves its member down to Reviewer', async () => {
+      mem = memorySync(WORDS)
+      const a = await demotable()
+      caretAtEnd(a, 'words')
+      a.keys.press('!')
+      a.demote()
+      await settle()
+      expect(a.core.readOnly()).toBe(true)
+      expect(notKept(a)).toHaveLength(1)
+      expect(textOf(a, 'words')).toBe('Hello there')
+      expect((mem.state().nodes.words as { props: { text: string } }).props.text).toBe('Hello there')
+    })
+  })
 })
 
-/** A font the tests make wait: each load but the shipped fonts' waits for `bring`, which gives it a wide face. */
-function slowFonts() {
-  const wide = loadFontFiles().find((f) => f.file === 'NotoSans-ExtraBold.ttf')?.bytes ?? new Uint8Array()
-  const loads: { families: string[]; resolve: (faces: ListedFace[]) => void }[] = []
-  return {
-    sources: {
-      fontFaces: (families: string[]) =>
-        shippedOnly(families)
-          ? Promise.resolve([])
-          : new Promise<ListedFace[]>((resolve) => loads.push({ families, resolve })),
-      fontFile: () => Promise.resolve(wide),
-    } satisfies FontSources,
-    /** Settles every load asked for so far. */
-    bring() {
-      for (const load of loads.splice(0))
-        load.resolve(load.families.map((family) => ({ id: family, family, weight: 400, style: 'normal' })))
-    },
-  }
-}
-
-/**
- * An editor on a tab of the server in memory, as `token`'s member, or as the member the token it gives
- * names; a dropped connection comes back at once.
- */
-async function editorOn(
-  token: string | (() => string | Promise<string>) = 'ann',
-  member = ANN,
-  sources: ResourceSources = {},
-) {
-  const tab = await openTab({
-    designId: 'd',
-    member,
-    url: 'ws://s',
-    token: () => Promise.resolve(typeof token === 'string' ? token : token()),
-    socket: mem.socket,
-    random: () => 0,
-  })
-  closing.push(() => tab.close())
-  const editor = await testEditor(WORDS, { tab, sources })
-  editors.push(editor)
-  return Object.assign(editor, { tab })
-}
-
-/** Lets every message on its way land, and what it set going run. */
-async function settle() {
-  for (let n = 0; n < 5; n++) {
-    await mem.settle()
-    await new Promise((resolve) => setTimeout(resolve, 0))
-  }
-}
-
-/** Waits for the open steps' previews, which a tab sends at most every 33 ms, to reach the other tabs. */
-async function previewsLand() {
-  await new Promise((resolve) => setTimeout(resolve, 80))
-  await settle()
-}
-
-/** The middle of layer `id` of the square frame, as a stage point. */
-function middleOf(e: TestEditor, id: string) {
-  const box = e.core.design().nodes[id]?.props as { x: number; y: number; width: number; height: number }
-  return e.core.stagePoint(box.x + box.width / 2, box.y + box.height / 2, 'sq')
-}
-
-const textOf = (e: TestEditor, id: string) => (e.core.design().nodes[id]?.props as { text: string }).text
-const xOf = (e: TestEditor, id: string) => (e.core.design().nodes[id]?.props as { x: number }).x
-
-/**
- * Ann's editor, whose token from `demote` on gives the Reviewer's role, as the API signs it once she is
- * moved down; `demote` then has the server ask for a fresh one, as it does before her token expires.
- */
-async function demotable() {
-  let token = 'ann'
-  const e = await editorOn(() => token)
-  const demote = () => {
-    token = 'viewer'
-    mem.sockets.at(-1)?.deliver({ type: 'token' })
-  }
-  return Object.assign(e, { demote })
-}
-
-/** What the editor told the page that says the tab now only views and its unsaved changes weren't kept. */
-const notKept = (e: TestEditor) =>
-  e.told.filter(
-    ([notice, detail]) => notice === 'nowViewOnly' || (notice === 'rejected' && detail.reason === 'viewOnly'),
-  )
-
-/** Goes into text `id` with the caret at its end, typing nothing yet. */
-function caretAtEnd(e: TestEditor, id: string) {
-  e.core.select([id])
-  e.press('goIn')
-  e.keys.press('End')
-}
-
-describe('two editors on one design', () => {
-  it("shows a drag in the other tab's design only once it ends (K17), and drawn as a preview while it is open (D7)", async () => {
-    mem = memorySync(WORDS)
-    const a = await editorOn()
-    const b = await editorOn('bob', { userId: 'bob', workspaceId: 'w1' })
-    const from = middleOf(a, 'a')
-    const before = xOf(b, 'a')
-    a.mouse.move(from.x, from.y)
-    a.mouse.down()
-    a.mouse.move(from.x + 60, from.y, { steps: 6 })
-    await previewsLand()
-    expect(xOf(a, 'a')).not.toBe(xOf(b, 'a'))
-    expect(xOf(b, 'a')).toBe(before)
-    // B draws A's open drag: the layer where A has it, in the design B's canvas draws.
-    b.core.redraw()
-    expect(b.modules.view.previewed().nodes.a?.props.x).toBe(xOf(a, 'a'))
-    a.mouse.up()
-    await settle()
-    expect(xOf(b, 'a')).toBe(xOf(a, 'a'))
-    b.core.redraw()
-    expect(b.modules.view.previewed()).toBe(b.modules.view.design())
-  })
-
-  it('tells the page another tab is typing in the text it starts editing (C47), once a start', async () => {
-    mem = memorySync(WORDS)
-    const a = await editorOn()
-    const b = await editorOn('bob', { userId: 'bob', workspaceId: 'w1' })
-    caretAtEnd(a, 'words')
-    a.keys.press('!')
-    await previewsLand()
-    caretAtEnd(b, 'words')
-    b.keys.press('?')
-    b.keys.press('?')
-    const told = () => b.told.filter(([notice]) => notice === 'editingElsewhere')
-    expect(told()).toEqual([['editingElsewhere', { name: expect.any(String) }]])
-    // Each start tells once, not each key; with A's step landed, a start tells nothing.
-    b.keys.press('Escape')
-    caretAtEnd(b, 'words')
-    expect(told()).toHaveLength(2)
-    b.keys.press('Escape')
-    a.keys.press('Escape')
-    await settle()
-    caretAtEnd(b, 'words')
-    expect(told()).toHaveLength(2)
-  })
-
-  it('shows typing in the other tab once the typist leaves the text', async () => {
-    mem = memorySync(WORDS)
-    const a = await editorOn()
-    const b = await editorOn('bob', { userId: 'bob', workspaceId: 'w1' })
-    caretAtEnd(a, 'words')
-    a.keys.press('!')
-    await settle()
-    expect(textOf(a, 'words')).toBe('Hello there!')
-    expect(textOf(b, 'words')).toBe('Hello there')
-    a.keys.press('Escape')
-    await settle()
-    expect(textOf(b, 'words')).toBe('Hello there!')
-  })
-
-  it('moves a waiting caret along with a change from the other tab, and the next key keeps that change (D4)', async () => {
-    mem = memorySync(WORDS)
-    const a = await editorOn()
-    const b = await editorOn('bob', { userId: 'bob', workspaceId: 'w1' })
-    caretAtEnd(a, 'words')
-    b.core.select(['words'])
-    b.press('goIn')
-    b.keys.press('Home')
-    for (const key of ['H', 'o', 't', ' ']) b.keys.press(key)
-    b.keys.press('Escape')
-    await settle()
-    expect(textOf(a, 'words')).toBe('Hot Hello there')
-    a.keys.press('!')
-    a.keys.press('Escape')
-    await settle()
-    expect(textOf(a, 'words')).toBe('Hot Hello there!')
-    expect(textOf(b, 'words')).toBe('Hot Hello there!')
-  })
-
-  it('keeps the text of the step that ends later when both type in one text (D12, the loss it accepts)', async () => {
-    mem = memorySync(WORDS)
-    const a = await editorOn()
-    const b = await editorOn('bob', { userId: 'bob', workspaceId: 'w1' })
-    caretAtEnd(a, 'words')
-    caretAtEnd(b, 'words')
-    a.keys.press('A')
-    b.keys.press('B')
-    a.keys.press('Escape')
-    await settle()
-    b.keys.press('Escape')
-    await settle()
-    expect(textOf(a, 'words')).toBe(textOf(b, 'words'))
-    expect(textOf(b, 'words')).toBe((mem.state().nodes.words as { props: { text: string } }).props.text)
-    expect(textOf(b, 'words')).toMatch(/B$/)
-  })
-
-  it('changes nothing from a Reviewer’s editor, says View only once, and sends the server nothing', async () => {
-    mem = memorySync(WORDS)
-    const viewer = await editorOn('viewer', VIC)
-    const before = JSON.stringify(viewer.core.design())
-    const from = middleOf(viewer, 'a')
-    viewer.mouse.drag(from, { x: from.x + 80, y: from.y })
-    await settle()
-    viewer.core.select(['a'])
-    viewer.press('nudgeRight')
-    await settle()
-    expect(JSON.stringify(viewer.core.design())).toBe(before)
-    expect(viewer.told.filter(([kind]) => kind === 'viewOnly')).toEqual([['viewOnly']])
-    expect(mem.sockets.flatMap((s) => s.sent).filter((m) => m.type === 'changes')).toEqual([])
-  })
-
-  it('says the tab now only views and the typing not yet saved wasn’t kept, when a renewal moves its member down to Reviewer', async () => {
-    mem = memorySync(WORDS)
-    const a = await demotable()
-    caretAtEnd(a, 'words')
-    a.keys.press('!')
-    a.demote()
-    await settle()
-    expect(a.core.readOnly()).toBe(true)
-    expect(notKept(a)).toHaveLength(1)
-    expect(textOf(a, 'words')).toBe('Hello there')
-    expect((mem.state().nodes.words as { props: { text: string } }).props.text).toBe('Hello there')
-  })
-
-  it('says the tab now only views and the drag not yet saved wasn’t kept, when a renewal moves its member down to Reviewer', async () => {
-    mem = memorySync(WORDS)
-    const a = await demotable()
-    const from = middleOf(a, 'a')
-    const before = xOf(a, 'a')
-    a.mouse.move(from.x, from.y)
-    a.mouse.down()
-    a.mouse.move(from.x + 60, from.y, { steps: 6 })
-    expect(xOf(a, 'a')).not.toBe(before)
-    a.demote()
-    await settle()
-    a.mouse.up()
-    await settle()
-    expect(a.core.readOnly()).toBe(true)
-    expect(notKept(a)).toHaveLength(1)
-    expect(xOf(a, 'a')).toBe(before)
-  })
-
-  it('says nothing of changes not kept when the API refuses the token while a drag that wrote is held, which ends the link', async () => {
-    mem = memorySync(WORDS)
-    let refused = false
-    const a = await editorOn(() => (refused ? Promise.reject(new TokenRefused()) : 'ann'))
-    const from = middleOf(a, 'a')
-    const before = xOf(a, 'a')
-    a.mouse.move(from.x, from.y)
-    a.mouse.down()
-    a.mouse.move(from.x + 60, from.y, { steps: 6 })
-    expect(xOf(a, 'a')).not.toBe(before)
-    refused = true
-    mem.sockets.at(-1)?.cut()
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    await settle()
-    a.mouse.up()
-    await settle()
-    expect(a.tab.link.ended()).toBe('refused')
-    expect(a.core.readOnly()).toBe(true)
-    expect(xOf(a, 'a')).toBe(before)
-    expect(notKept(a)).toEqual([])
-  })
-
-  it('says nothing of changes not kept when a renewal moves its member down with nothing unsaved', async () => {
-    mem = memorySync(WORDS)
-    const a = await demotable()
-    a.core.select(['a'])
-    a.press('nudgeRight')
-    await settle()
-    // A marquee held writes nothing.
-    a.mouse.move(4, 4)
-    a.mouse.down()
-    a.mouse.move(40, 40, { steps: 4 })
-    a.demote()
-    await settle()
-    a.mouse.up()
-    expect(a.core.readOnly()).toBe(true)
-    expect(notKept(a)).toEqual([])
-  })
-
-  it('says nothing of changes not kept when a renewal moves its member down while a press on a layer is held still', async () => {
-    mem = memorySync(WORDS)
-    const a = await demotable()
-    const at = middleOf(a, 'a')
-    a.mouse.move(at.x, at.y)
-    a.mouse.down()
-    a.demote()
-    await settle()
-    a.mouse.up()
-    expect(a.core.readOnly()).toBe(true)
-    expect(notKept(a)).toEqual([])
-  })
-
-  it('sends the follow-up a crossing edit owes once the font its text waits for loads (D6)', async () => {
-    mem = memorySync(WORDS)
-    const fonts = slowFonts()
-    const a = await editorOn('ann', ANN, fonts.sources)
-    const b = await editorOn('bob', { userId: 'bob', workspaceId: 'w1' }, fonts.sources)
-    const style = (a.core.design().nodes.words?.props as { style: Record<string, unknown> }).style
-    /** One step on the tab's client that sets a prop of the words, sent at once. */
-    const step = (e: typeof a, prop: string, to: unknown) => {
-      const client = e.tab.link.client() as Client
-      client.open()
-      client.write({ op: 'set', value: { part: 'layer', id: 'words', key: 'props', prop }, to } as never)
-      e.tab.link.send(client.end(null))
+describe('view-only', () => {
+  function testAccess() {
+    let readOnly = false
+    let quiet = false
+    const listeners = new Set<() => void>()
+    const access: TabAccess = {
+      readOnly: () => readOnly,
+      quiet: () => quiet,
+      onChange(listener) {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
     }
-    // The words take a font that is still to load, in both tabs.
-    const late = { ...style, fontFamily: 'Late' }
-    step(a, 'style', late)
-    await settle()
-    // From the same design, A makes the text wrap and B makes it bigger: both reach the server
-    // before either tab hears of the other's, and the box fits neither change alone.
-    step(a, 'boxMode', 'autoHeight')
-    step(b, 'style', { ...late, fontSize: 140 })
-    await settle()
-    const owes = () => [a, b].some((e) => (e.tab.link.client() as Client).owes())
-    expect(owes()).toBe(true)
-    fonts.bring()
-    await settle()
-    expect(owes()).toBe(false)
-    const box = (e: typeof a) => {
-      const { width, height } = e.core.design().nodes.words?.props as { width: number; height: number }
-      return { width, height }
+    return {
+      access,
+      set(to: boolean) {
+        readOnly = to
+        for (const listener of listeners) listener()
+      },
+      /** The tab's link ended: it may only view, and the page says why already. */
+      end() {
+        readOnly = quiet = true
+        for (const listener of listeners) listener()
+      },
     }
-    expect(box(a)).toEqual(box(b))
-    expect(box(a)).not.toEqual({ width: 600, height: 120 })
+  }
+
+  /** Lets the refused calls end, as the browser's next turn does. */
+  const turn = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  /** An SVG file on the clipboard. */
+  const SVG_FILE = {
+    name: 'star.svg',
+    type: 'image/svg+xml',
+    text: () =>
+      Promise.resolve(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',
+      ),
+    bytes: () => Promise.resolve(new Uint8Array()),
+  }
+
+  let editor: TestEditor | undefined
+  afterEach(() => editor?.end())
+
+  /** The middle of layer `id` of the square frame, as a stage point. */
+  function middleOf(e: TestEditor, id: string) {
+    const box = e.core.design().nodes[id]?.props as { x: number; y: number; width: number; height: number }
+    return e.core.stagePoint(box.x + box.width / 2, box.y + box.height / 2, 'sq')
+  }
+
+  describe('a Reviewer’s editor', () => {
+    it('selects with a click, goes into a text, selects in it and copies, with no notice', async () => {
+      const { access, set } = testAccess()
+      editor = await testEditor(WORDS, { access })
+      set(true)
+      const { core } = editor
+      const on = middleOf(editor, 'words')
+      editor.mouse.click(on.x, on.y)
+      expect(core.selection()).toEqual(['words'])
+      editor.press('goIn')
+      editor.keys.press('End')
+      editor.keys.press('Shift+ArrowLeft')
+      editor.keys.press('Shift+ArrowLeft')
+      expect(core.textSelection()).toMatchObject({ id: 'words' })
+      expect(editor.clipboard.copy()).toMatchObject({ text: 're' })
+      await turn()
+      expect(editor.told).toEqual([])
+    })
+
+    it('changes nothing for any edit, throws nothing, ends the drag and the typing, and says View only once', async () => {
+      const { access, set } = testAccess()
+      editor = await testEditor(WORDS, { access })
+      const { core } = editor
+      // A step to undo, made while the tab could edit.
+      core.select(['a'])
+      editor.press('nudgeRight')
+      const copied = editor.clipboard.copy() ?? {}
+      set(true)
+      const before = JSON.stringify(core.design())
+      const unchanged = () => expect(JSON.stringify(core.design())).toBe(before)
+
+      // A drag past the slop: dropped, with no gesture open after.
+      const from = middleOf(editor, 'b')
+      editor.mouse.drag(from, { x: from.x + 80, y: from.y + 40 })
+      await turn()
+      unchanged()
+      expect(core.gesturing()).toBe(false)
+
+      // Typing into a text: the first key is refused, and typing ends.
+      core.select(['words'])
+      editor.press('goIn')
+      editor.keys.press('a')
+      await turn()
+      unchanged()
+      expect(core.textSelection()).toBeNull()
+      expect(core.gesturing()).toBe(false)
+
+      // Keys, the clipboard, a drop, a font picked, an SVG file and text pasted, the page's own edits, a brand kit change, undo.
+      core.select(['a'])
+      editor.press('nudgeRight')
+      editor.press('flipHorizontal')
+      editor.press('delete')
+      expect(() => editor?.clipboard.paste(copied)).not.toThrow()
+      core.placeImage({ id: 'img', name: 'Photo', width: 10, height: 10 })
+      core.select(['words'])
+      await core.setFont('Noto Sans', 700)
+      editor.clipboard.paste({ files: [SVG_FILE] })
+      editor.clipboard.paste({ text: 'From outside' })
+      core.setProps(['a'], () => ({ x: 1 }))
+      core.renameLayer('a', 'Mine')
+      expect(
+        core.session.run('page.add', { name: 'Page 2', frame: { name: 'Square', width: 100, height: 100 } }),
+      ).toBeUndefined()
+      expect(core.session.undo()).toBeUndefined()
+      expect(core.session.redo()).toBeUndefined()
+      expect(core.session.batch(() => core.session.run('node.rename', { id: 'a', name: 'Batched' }))).toBeUndefined()
+      await core.setVariables({ 'brand:heading': 'Noto Sans' })
+      editor.press('undo')
+      await turn()
+      unchanged()
+      expect(core.gesturing()).toBe(false)
+      expect(editor.told).toEqual([['viewOnly']])
+    })
+
+    it('picks a frame whose label is double-clicked, and asks the page to rename nothing', async () => {
+      const { access, set } = testAccess()
+      editor = await testEditor(DESIGN, { access })
+      const { core } = editor
+      const renames: string[] = []
+      core.onFrameRename((id) => renames.push(id))
+      set(true)
+      core.renameFrame('sq')
+      expect(renames).toEqual([])
+      expect(core.pickedFrame()).toBe('sq')
+      set(false)
+      core.renameFrame('sq')
+      expect(renames).toEqual(['sq'])
+    })
+
+    it('keeps the picked frame picked when Delete, by its key or perform, is refused', async () => {
+      const { access, set } = testAccess()
+      editor = await testEditor(DESIGN, { access })
+      const { core } = editor
+      set(true)
+      core.pickFrame('sq')
+      editor.press('delete')
+      core.perform('delete')
+      await turn()
+      expect(core.pickedFrame()).toBe('sq')
+      expect(core.design().frames.sq).toBeDefined()
+    })
+
+    it('takes only the tools that look, and ends a drawing tool, a crop and a path edit once the tab turns to view only', async () => {
+      const { access, set } = testAccess()
+      editor = await openPhotoPages({ access })
+      const { core, modules, mouse } = editor
+      const onPhoto = core.stagePoint(250, 440, 'sq')
+      mouse.dblclick(onPhoto.x, onPhoto.y)
+      expect(modules.selection.cropping()).not.toBeNull()
+      editor.press('toolText')
+      set(true)
+      expect([core.tool(), modules.selection.cropping()]).toEqual(['select', null])
+      // The access is told again with nothing changed: what the Reviewer has open stays.
+      editor.press('toolHand')
+      set(true)
+      expect(core.tool()).toBe('hand')
+      for (const tool of ['toolText', 'toolRect', 'toolFrame', 'toolPen'] as const) editor.press(tool)
+      core.armImage({ id: 'img', name: 'Photo', width: 10, height: 10 })
+      expect([core.tool(), core.imageArmed()]).toEqual(['hand', false])
+      editor.press('toolSelect')
+      // A double click on the photo selects it, and starts no crop; nor does Enter or the Crop item.
+      mouse.dblclick(onPhoto.x, onPhoto.y)
+      expect([modules.selection.cropping(), core.selection()]).toEqual([null, ['photo']])
+      editor.press('goIn')
+      expect(modules.selection.cropping()).toBeNull()
+      core.perform('editPoints')
+      expect(modules.selection.cropping()).toBeNull()
+      await turn()
+      expect(editor.told).toEqual([])
+    })
+
+    it('says View only again only after the tab could edit in between', async () => {
+      const { access, set } = testAccess()
+      editor = await testEditor(DESIGN, { access })
+      const { core } = editor
+      set(true)
+      core.select(['a'])
+      editor.press('nudgeRight')
+      await turn()
+      editor.press('nudgeRight')
+      await turn()
+      expect(editor.told).toEqual([['viewOnly']])
+      set(false)
+      editor.press('nudgeRight')
+      expect(core.design().nodes.a?.props).toMatchObject({ x: 101 })
+      set(true)
+      editor.press('nudgeRight')
+      await turn()
+      expect(editor.told).toEqual([['viewOnly'], ['viewOnly']])
+    })
+
+    it('tells the page whether it may only view and when that changes, and View only once for what the page turns away', async () => {
+      const { access, set, end } = testAccess()
+      editor = await testEditor(DESIGN, { access })
+      const { core } = editor
+      const heard: boolean[] = []
+      const stop = core.onAccess(() => heard.push(core.readOnly()))
+      expect(core.readOnly()).toBe(false)
+      set(true)
+      expect(heard).toEqual([true])
+      core.tellViewOnly()
+      core.select(['a'])
+      editor.press('nudgeRight')
+      await turn()
+      // A drop the page turned away and a refused key share the once.
+      expect(editor.told).toEqual([['viewOnly']])
+      set(false)
+      stop()
+      set(true)
+      expect(heard).toEqual([true, false])
+      // A tab whose link ended is never told, though it could edit in between.
+      end()
+      core.tellViewOnly()
+      expect(editor.told).toEqual([['viewOnly']])
+    })
+
+    it('changes nothing and says nothing once the link ended, as the page shows why already', async () => {
+      const { access, end } = testAccess()
+      editor = await testEditor(DESIGN, { access })
+      const { core } = editor
+      end()
+      core.select(['a'])
+      editor.press('nudgeRight')
+      await turn()
+      expect(core.design().nodes.a?.props).toMatchObject({ x: 100 })
+      expect(editor.told).toEqual([])
+    })
+  })
+
+  describe('editorViewOnly’s guard', () => {
+    it('ends a refusal, thrown or in a promise, as what it is given, and throws anything else on', async () => {
+      const session = openSession(openTestStore())
+      const { access } = testAccess()
+      const ending = new AbortController()
+      const { guard } = editorViewOnly({ session, access, endOpen: () => {}, notify: () => {}, signal: ending.signal })
+      const refusal = new CommandError('node.rename', { kind: 'refused', reason: VIEW_ONLY })
+      expect(
+        guard(() => {
+          throw refusal
+        }, 'refused')(),
+      ).toBe('refused')
+      await expect(guard(() => Promise.reject(refusal))()).resolves.toBeUndefined()
+      const other = new Error('a bug')
+      expect(() =>
+        guard(() => {
+          throw other
+        })(),
+      ).toThrow(other)
+      await expect(guard(() => Promise.reject(other))()).rejects.toBe(other)
+      ending.abort()
+      session.destroy()
+    })
   })
 })

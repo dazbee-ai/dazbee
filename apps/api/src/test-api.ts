@@ -18,7 +18,7 @@ import { fakeWorkos } from './sign-in/test-workos.ts'
 import { DATABASE_URL } from './test-database.ts'
 import { sha256 } from './test-files.ts'
 
-const database = openDatabase(DATABASE_URL)
+const database = openDatabase(DATABASE_URL, { max: 4 })
 export const db = database.db
 
 // Two workspaces with a brand each, fresh for every run so runs never see each other's rows.
@@ -207,7 +207,6 @@ export async function uploadImage(
 }
 
 beforeAll(async () => {
-  await storage.ensureBucket()
   await db.insert(workspaces).values([
     { ...workspace, workosOrganizationId: organizationOf(workspace.id) },
     { ...other, workosOrganizationId: organizationOf(other.id) },

@@ -6,28 +6,30 @@
 FROM node:26.13.0-slim AS base
 WORKDIR /repo
 
-# The workspace's manifests and lockfile, and the CanvasKit package its install fetches the build
-# into, so the install below is rebuilt only when one of them changes.
-FROM base AS manifests
-COPY . .
-RUN find . -path ./packages/canvaskit -prune -o -type f \
-      ! -name package.json ! -name pnpm-lock.yaml ! -name pnpm-workspace.yaml -exec rm {} +
+FROM base AS pnpm
+COPY package.json ./
+RUN --mount=type=cache,id=npm,target=/root/.npm,sharing=locked \
+    npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
 
-FROM base AS install
-COPY --from=manifests /repo ./
-RUN npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")" && \
-    pnpm install --frozen-lockfile --prod --filter @dazbee/sync...
-
-FROM base AS sources
-COPY --from=install /repo ./
-COPY packages packages
-# The bundled icons' and stickers' drawings (packages/graphics/sets) are the MCP server's alone.
-RUN rm -r packages/graphics/sets
-COPY apps/sync apps/sync
+# The workspace's manifests and lockfile, so the install below is rebuilt only when one of them changes.
+FROM pnpm AS install
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents apps/*/package.json packages/*/package.json tests/*/package.json tools/*/package.json ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
+    pnpm install --frozen-lockfile --prod --store-dir /pnpm/store --filter @dazbee/sync...
 
 FROM base
 LABEL org.opencontainers.image.source=https://github.com/dazbee-ai/dazbee
-COPY --from=sources /repo ./
+COPY --from=install /repo ./
+# Only the workspace packages the sync server depends on, so unrelated edits never change its layers.
+COPY --parents \
+  packages/db \
+  packages/doc \
+  packages/fonts \
+  packages/schema \
+  packages/sync-token \
+  ./
+COPY apps/sync apps/sync
 ENV NODE_ENV=production SYNC_PORT=1234
 EXPOSE 1234
 USER node

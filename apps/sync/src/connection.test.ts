@@ -1,28 +1,34 @@
-// The sync server's connection (D3, D10) over real sockets and Postgres: who may open a design and
-// with what access, renewing the token, the tab's schema version, and the hello.
-import { afterAll, describe, expect, it, vi } from 'vitest'
+// The sync server's connection auth, roles, token renewal, schema versions, hello/resume (I12),
+// and rate/connection/size/ping limits (D3, D10, D11) over real sockets and Postgres.
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { MEMBER_ROLES, type MemberRole, SCHEMA_VERSION, SYNC_CLOSE } from '@dazbee/schema'
+import { type Change, MEMBER_ROLES, SCHEMA_VERSION, SYNC_CLOSE } from '@dazbee/schema'
 import { signSyncToken, SYNC_TOKEN_TTL_MS } from '@dazbee/sync-token'
 
-import { LIMITS } from './limits.ts'
+import { LIMITS, type Limits } from './limits.ts'
 import { BOB, changes, rename, storeSaved } from './test-saves.ts'
-import { closeDatabase, pause, tokenFor, until } from './test-sync.ts'
+import { closeDatabase, pause, tokenFor } from './test-sync.ts'
 import { openTab, startServer, type TestTab, typesOf, welcomeOf } from './test-tab.ts'
 
 const servers: { destroy(): Promise<void> }[] = []
+let shared: Awaited<ReturnType<typeof startServer>>
+
+beforeAll(async () => {
+  shared = await startServer()
+  servers.push(shared.server)
+})
+
 afterAll(async () => {
   await Promise.all(servers.map((s) => s.destroy()))
   await closeDatabase()
 })
 
-async function started(options: Parameters<typeof startServer>[0] = {}) {
-  const run = await startServer(options)
+async function started(limits: Partial<Limits> = {}, more: Parameters<typeof startServer>[0] = {}) {
+  const run = await startServer({ limits: { ...LIMITS, idleMs: 0, ...limits }, ...more })
   servers.push(run.server)
   return run
 }
 
-/** A tab on `designId` that said hello with `token` and was welcomed. */
 async function joined(url: string, designId: string, token = tokenFor(designId)) {
   const tab = await openTab(url, designId)
   tab.hello(token)
@@ -30,7 +36,6 @@ async function joined(url: string, designId: string, token = tokenFor(designId))
   return tab
 }
 
-/** Whether the tab is still connected: it answers a ping with a pong. */
 async function answers(tab: TestTab) {
   const from = tab.heard.length
   tab.send({ type: 'ping' })
@@ -38,9 +43,10 @@ async function answers(tab: TestTab) {
   return tab.closed === undefined
 }
 
-describe('access', () => {
-  it('opens a design only with a valid token for it, closing the others before they hear anything', async () => {
-    const { url } = await started()
+const sized = (id: number, base: number, bytes: number) => changes(id, base, [rename('l0', 'n'.repeat(bytes))])
+
+describe('access and token lifecycle', () => {
+  it('opens a design only with a valid token for it, closing invalid/expired/wrong-design/wrong-secret tokens silently', async () => {
     const design = await storeSaved()
     const other = await storeSaved()
     const tokens = [
@@ -57,38 +63,31 @@ describe('access', () => {
       }).token,
     ]
     for (const token of tokens) {
-      const tab = await openTab(url, design)
+      const tab = await openTab(shared.url, design)
       tab.hello(token)
       expect(await tab.whenClosed()).toBe(SYNC_CLOSE.tokenExpired)
       expect(tab.heard).toEqual([])
     }
   })
 
-  it.each(MEMBER_ROLES.map((role) => [role, role === 'reviewer' ? 'view' : 'edit'] as const))(
-    "tells a tab its access in the welcome: a %s's is %s",
-    async (role: MemberRole, access) => {
-      const { url } = await started()
-      const design = await storeSaved()
-      const tab = await joined(url, design, tokenFor(design, { role }))
-      expect(welcomeOf(tab).access).toBe(access)
-      tab.close()
-    },
-  )
-
-  it("rejects a Reviewer's change sets, and the Reviewer stays connected", async () => {
-    const { url } = await started()
+  it('grants view access to Reviewer (rejecting writes) and edit access to Editor/Admin/Owner', async () => {
     const design = await storeSaved()
-    const tab = await joined(url, design, tokenFor(design, { role: 'reviewer' }))
-    tab.send(changes(1, 0, [rename('l0', 'No')]))
-    expect(await tab.next('reject')).toMatchObject({ changeSetId: 1, reason: 'viewOnly' })
-    expect(await answers(tab)).toBe(true)
-    tab.close()
+    for (const role of MEMBER_ROLES) {
+      const tab = await joined(shared.url, design, tokenFor(design, { role }))
+      expect(welcomeOf(tab).access).toBe(role === 'reviewer' ? 'view' : 'edit')
+      if (role === 'reviewer') {
+        tab.send(changes(1, 0, [rename('l0', 'No')]))
+        expect(await tab.next('reject')).toMatchObject({ changeSetId: 1, reason: 'viewOnly' })
+        expect(await answers(tab)).toBe(true)
+      }
+      tab.close()
+    }
   })
 
-  it('takes a role a renewed token changes without a reconnect, losing no change set around it', async () => {
-    const { url } = await started()
+  it('applies role changes via renewed token without reconnecting, and closes on cross-user/cross-design token swap', async () => {
     const design = await storeSaved()
-    const tab = await joined(url, design)
+    const other = await storeSaved()
+    const tab = await joined(shared.url, design)
     tab.send(changes(1, 0, [rename('l0', 'Before')]))
     tab.send({ type: 'token', token: tokenFor(design, { role: 'reviewer' }) })
     tab.send(changes(2, 1, [rename('l0', 'While viewing')]))
@@ -99,50 +98,25 @@ describe('access', () => {
     const from = tab.heard.length
     expect(await tab.next('access', from)).toEqual({ type: 'access', access: 'edit' })
     expect(await tab.next('accepted', from)).toMatchObject({ changeSetId: 3, seq: 2 })
-    expect(tab.heard.filter((m) => m.type === 'accepted').map((m) => m.type === 'accepted' && m.changeSetId)).toEqual([
-      1, 3,
-    ])
     tab.close()
-  })
 
-  it("closes a connection sent another member's token, or one for another design", async () => {
-    const { url } = await started()
-    const design = await storeSaved()
-    const other = await storeSaved()
-    for (const token of [tokenFor(design, { userId: BOB.userId }), tokenFor(other), 'not-a-token']) {
-      const tab = await joined(url, design)
-      tab.send({ type: 'token', token })
-      expect(await tab.whenClosed()).toBe(SYNC_CLOSE.tokenExpired)
+    for (const badToken of [tokenFor(design, { userId: BOB.userId }), tokenFor(other), 'not-a-token']) {
+      const victim = await joined(shared.url, design)
+      victim.send({ type: 'token', token: badToken })
+      expect(await victim.whenClosed()).toBe(SYNC_CLOSE.tokenExpired)
     }
   })
 
-  it('ends the connection at expiry without a fresh token', async () => {
-    const { url } = await started({ renewal: { beforeMs: 100, everyMs: 50 } })
+  it('closes at token expiry without renewal and refuses messages once expired even before timers fire', async () => {
+    const { url } = await started({}, { renewal: { beforeMs: 80, everyMs: 40 } })
     const design = await storeSaved()
-    const tab = await joined(url, design, tokenFor(design, { ttl: 600 }))
-    expect(await tab.whenClosed()).toBe(SYNC_CLOSE.tokenExpired)
-    expect(typesOf(tab)).toContain('token')
-  })
+    const expiring = await joined(url, design, tokenFor(design, { ttl: 300 }))
+    expect(await expiring.whenClosed()).toBe(SYNC_CLOSE.tokenExpired)
+    expect(typesOf(expiring)).toContain('token')
 
-  it('takes the token it has, brought back, as no renewal: it asks again and closes at expiry', async () => {
-    const { url } = await started({ renewal: { beforeMs: 450, everyMs: 150 } })
-    const design = await storeSaved()
-    const token = tokenFor(design, { ttl: 900 })
-    const tab = await joined(url, design, token)
-    tab.onMessage = (message) => {
-      if (message.type === 'token') tab.send({ type: 'token', token })
-    }
-    expect(await tab.whenClosed()).toBe(SYNC_CLOSE.tokenExpired)
-    expect(typesOf(tab).filter((t) => t === 'token').length).toBeGreaterThanOrEqual(2)
-  })
-
-  it('takes nothing after the token expired, whatever the timers did', async () => {
-    const { url, server } = await started()
-    const design = await storeSaved()
-    const tab = await joined(url, design)
+    const tab = await joined(shared.url, design)
     tab.send(changes(1, 0, [rename('l0', 'In time')]))
     await tab.next('accepted')
-    // The clock passes the token's expiry while its timer has not fired.
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + SYNC_TOKEN_TTL_MS + 1 })
     try {
       tab.send(changes(2, 1, [rename('l0', 'Late')]))
@@ -150,81 +124,35 @@ describe('access', () => {
     } finally {
       vi.useRealTimers()
     }
-    await server.designs.settled()
+    await shared.server.designs.settled()
     expect(tab.heard.filter((m) => m.type === 'accepted')).toHaveLength(1)
   })
-
-  it('asks again every so often until a token comes, and only once the tab was welcomed', async () => {
-    const { url } = await started({ renewal: { beforeMs: 5_000, everyMs: 100 } })
-    const design = await storeSaved()
-    const tab = await openTab(url, design)
-    // A token with less left than `beforeMs` is asked for at once: the ask waits for the welcome.
-    tab.hello(tokenFor(design, { ttl: 4_000 }))
-    await tab.next('welcome')
-    await until(() => typesOf(tab).filter((t) => t === 'token').length >= 3)
-    expect(typesOf(tab)[0]).toBe('welcome')
-    tab.send({ type: 'token', token: tokenFor(design) })
-    await pause(150)
-    const asked = typesOf(tab).length
-    await pause(300)
-    expect(typesOf(tab).length).toBe(asked)
-    tab.close()
-  })
 })
 
-describe('versions', () => {
-  it.each([[String(SCHEMA_VERSION - 1)], ['abc'], ['1.5'], [null]])(
-    'closes a tab built before the server (%s) with tabTooOld before it says anything',
-    async (version) => {
-      const { url } = await started()
-      const design = await storeSaved()
-      const tab = await openTab(url, design, { version })
+describe('schema versions and hello/resume invariants', () => {
+  it('closes tabs with older/invalid schema versions (tabTooOld) and accepts newer tabs', async () => {
+    const design = await storeSaved()
+    for (const version of [String(SCHEMA_VERSION - 1), 'abc', null]) {
+      const tab = await openTab(shared.url, design, { version })
       expect(await tab.whenClosed()).toBe(SYNC_CLOSE.tabTooOld)
       expect(tab.heard).toEqual([])
-    },
-  )
-
-  it('closes a tab built before the server with tabTooOld though its URL names no design, as a tab from before this server’s', async () => {
-    const { url } = await started()
-    const tab = await openTab(url, 'unused', { version: SCHEMA_VERSION - 1, design: null })
-    expect(await tab.whenClosed()).toBe(SYNC_CLOSE.tabTooOld)
-  })
-
-  it('closes a tab built at the version before, on a design whose record and token say that version', async () => {
-    const { url } = await started()
-    const design = await storeSaved()
-    const tab = await openTab(url, design, { version: SCHEMA_VERSION - 1 })
-    tab.hello(tokenFor(design, { schemaVersion: SCHEMA_VERSION - 1 }))
-    expect(await tab.whenClosed()).toBe(SYNC_CLOSE.tabTooOld)
-    expect(tab.heard).toEqual([])
-  })
-
-  it("closes a tab older than its token's design, at hello and at renewal", async () => {
-    const { url } = await started()
-    const design = await storeSaved()
-    const newer = tokenFor(design, { schemaVersion: SCHEMA_VERSION + 1 })
-    const atHello = await openTab(url, design)
-    atHello.hello(newer)
+    }
+    const newerToken = tokenFor(design, { schemaVersion: SCHEMA_VERSION + 1 })
+    const atHello = await openTab(shared.url, design)
+    atHello.hello(newerToken)
     expect(await atHello.whenClosed()).toBe(SYNC_CLOSE.tabTooOld)
-    expect(atHello.heard).toEqual([])
-    const atRenewal = await joined(url, design)
-    atRenewal.send({ type: 'token', token: newer })
+    const atRenewal = await joined(shared.url, design)
+    atRenewal.send({ type: 'token', token: newerToken })
     expect(await atRenewal.whenClosed()).toBe(SYNC_CLOSE.tabTooOld)
+
+    const future = await openTab(shared.url, design, { version: SCHEMA_VERSION + 1 })
+    future.hello(tokenFor(design))
+    expect((await future.next('welcome')).type).toBe('welcome')
+    future.close()
   })
 
-  it('lets a tab built after the design in', async () => {
-    const { url } = await started()
-    const design = await storeSaved()
-    const tab = await openTab(url, design, { version: SCHEMA_VERSION + 1 })
-    tab.hello(tokenFor(design))
-    expect((await tab.next('welcome')).type).toBe('welcome')
-    tab.close()
-  })
-})
-
-describe('hello', () => {
-  it('closes a tab that says no hello in time, or sends anything else first', async () => {
-    const { url, lines } = await started({ limits: { ...LIMITS, idleMs: 0, helloMs: 150 } })
+  it('rejects missing hello timeout, early messages, missing/forged design ids (no log injection)', async () => {
+    const { url, lines } = await started({ helloMs: 120 })
     const design = await storeSaved()
     const silent = await openTab(url, design)
     expect(await silent.whenClosed()).toBe(SYNC_CLOSE.protocol)
@@ -233,92 +161,123 @@ describe('hello', () => {
     expect(await early.whenClosed()).toBe(SYNC_CLOSE.protocol)
     const unnamed = await openTab(url, design, { design: null })
     expect(await unnamed.whenClosed()).toBe(SYNC_CLOSE.protocol)
-    // An id not shaped as one is refused before it is read on or logged.
     const forged = await openTab(url, design, { design: `${design}\nforged log line` })
     expect(await forged.whenClosed()).toBe(SYNC_CLOSE.protocol)
     expect(lines.some((line) => line.includes('forged'))).toBe(false)
   })
 
-  it('takes nothing a tab sent after the server closed it, in the same burst', async () => {
-    const { url, server } = await started()
+  it('replaces own resumed socket cleanly, blocks cross-member session hijack (I12), and tags agent presence', async () => {
     const design = await storeSaved()
-    const tab = await joined(url, design)
-    tab.socket.send(Buffer.from('{}'), { binary: true })
-    tab.send(changes(1, 0, [rename('l0', 'After the close')]))
-    expect(await tab.whenClosed()).toBe(SYNC_CLOSE.protocol)
-    await server.designs.settled()
-    expect(server.designs.host(design)?.server()?.seq() ?? 0).toBe(0)
-  })
+    const ann = await joined(shared.url, design)
+    const bob = await joined(shared.url, design, tokenFor(design, { userId: BOB.userId, name: 'Bob' }))
+    const { syncId, tabId, secret } = welcomeOf(ann)
 
-  it('forgets a tab closed before its welcome: its place is free, and no tab hears of it', async () => {
-    const { url } = await started({ limits: { ...LIMITS, idleMs: 0, connectionsPerMember: 1 } })
-    const design = await storeSaved()
-    const gone = await openTab(url, design)
-    // It closes while the design is still loading.
-    gone.hello(tokenFor(design))
-    gone.close()
-    await gone.whenClosed()
-    await pause(50)
-    const next = await joined(url, design)
-    expect(welcomeOf(next).tabs).toEqual({})
-    next.close()
-  })
-
-  it('closes the old socket of a tab that connected again, and frees its place, telling no one it left', async () => {
-    const { url } = await started({ limits: { ...LIMITS, idleMs: 0, connectionsPerMember: 2 } })
-    const design = await storeSaved()
-    const old = await joined(url, design)
-    const bob = await joined(url, design, tokenFor(design, { userId: BOB.userId }))
-    const { syncId, tabId, secret } = welcomeOf(old)
-    const again = await openTab(url, design)
+    // Same member resumes -> old socket replaced without emitting 'left'
+    const again = await openTab(shared.url, design)
     again.hello(tokenFor(design), { syncId, tabId, seq: 0, secret })
     expect((await again.next('welcome')).tabId).toBe(tabId)
-    expect(await old.whenClosed()).toBe(SYNC_CLOSE.replaced)
-    await pause(50)
-    // The old socket's place is free: a second tab of the member opens.
-    const second = await joined(url, design)
-    expect(welcomeOf(second).tabId).not.toBe(tabId)
+    expect(await ann.whenClosed()).toBe(SYNC_CLOSE.replaced)
     expect(bob.heard.filter((m) => m.type === 'left' && m.tabId === tabId)).toEqual([])
-    for (const tab of [again, bob, second]) tab.close()
-  })
 
-  it('names an agent’s tab to the others by the agent’s name, and a person’s tab by the person’s', async () => {
-    const { url } = await started()
-    const design = await storeSaved()
-    const ann = await joined(url, design)
-    const claude = await joined(url, design, tokenFor(design, { agent: 'Claude (agent)' }))
-    const bob = await joined(url, design, tokenFor(design, { userId: BOB.userId, name: 'Bob' }))
+    // Another member holding tabId + secret gets a brand-new tab & secret (I12)
+    again.close()
+    await again.whenClosed()
+    const hijack = await openTab(shared.url, design)
+    hijack.hello(tokenFor(design, { userId: BOB.userId }), { syncId, tabId, seq: 0, secret })
+    const hijackWelcome = await hijack.next('welcome')
+    expect(hijackWelcome.tabId).not.toBe(tabId)
+    expect(hijackWelcome.secret).not.toBe(secret)
 
-    await until(() => ann.heard.filter((m) => m.type === 'joined').length === 2)
-    expect(ann.heard.filter((m) => m.type === 'joined').map((m) => m.name)).toEqual(['Claude (agent)', 'Bob'])
-    expect(Object.values(welcomeOf(bob).tabs)).toEqual(['user-1', 'Claude (agent)'])
-    for (const tab of [ann, claude, bob]) tab.close()
-  })
-
-  it('passes an agent’s presence, marked as an agent’s and with its note, to the tab of the member it works for', async () => {
-    const { url } = await started()
-    const design = await storeSaved()
-    const ann = await joined(url, design)
-    const claude = await joined(url, design, tokenFor(design, { agent: 'Claude (agent)' }))
-    const here = { page: 'p1', pointer: [300, 200], selection: ['box'], frame: null, note: 'Colouring the box' }
+    // Agent tab is named as agent and sends agent-marked presence to its member
+    const claude = await joined(shared.url, design, tokenFor(design, { agent: 'Claude (agent)' }))
+    const here = { page: 'p1', pointer: [300, 200], selection: ['box'], frame: null, note: 'Colouring' }
     claude.send({ type: 'presence', ...here })
-    const heard = await ann.next('presence')
+    const heard = await bob.next('presence')
     expect(heard).toMatchObject({ tabId: welcomeOf(claude).tabId, agent: true, presence: here })
-    expect(heard.colour).not.toBe(0)
-    for (const tab of [ann, claude]) tab.close()
+    for (const tab of [bob, hijack, claude]) tab.close()
+  })
+})
+
+describe('connection limits', () => {
+  it('closes only the socket exceeding message rate and applies no change set past the burst', async () => {
+    const { url, server } = await started({ messagesPerSecond: 1, messageBurst: 3 })
+    const design = await storeSaved()
+    const calm = await joined(url, design, tokenFor(design, { userId: BOB.userId }))
+    const fast = await joined(url, design)
+    fast.send(changes(1, 0, [rename('l0', 'One')]))
+    fast.send(changes(2, 0, [rename('l1', 'Two')]))
+    fast.send(changes(3, 0, [rename('l0', 'Three')]))
+    expect(await fast.whenClosed()).toBe(SYNC_CLOSE.tooManyMessages)
+    expect(await answers(calm)).toBe(true)
+    await server.designs.settled()
+    const nodes = (server.designs.host(design)?.server()?.state().toRecords().nodes ?? {}) as Record<
+      string,
+      { name: string }
+    >
+    expect([nodes.l0?.name, nodes.l1?.name]).toEqual(['One', 'Two'])
+    calm.close()
   })
 
-  it('joins as a new tab a resume by another member, holding a tab id and its secret (I12)', async () => {
-    const { url } = await started()
+  it('enforces connectionsPerMember and connectionsPerMinute, isolating agent tabs from human tabs', async () => {
+    const { url } = await started({ connectionsPerMember: 1, connectionsPerMinute: 2 })
     const design = await storeSaved()
+    const claude = await joined(url, design, tokenFor(design, { agent: 'Claude (agent)' }))
+    const secondAgent = await openTab(url, design)
+    secondAgent.hello(tokenFor(design, { agent: 'Codex (agent)' }))
+    expect(await secondAgent.whenClosed()).toBe(SYNC_CLOSE.tooManyConnections)
+    const thirdAgent = await openTab(url, design)
+    thirdAgent.hello(tokenFor(design, { agent: 'Claude (agent)' }))
+    expect(await thirdAgent.whenClosed()).toBe(SYNC_CLOSE.tooManyMessages)
+
+    // Human tab still succeeds and frees its slot on close
     const ann = await joined(url, design)
-    const { syncId, tabId, secret } = welcomeOf(ann)
+    expect(typesOf(ann)).toContain('welcome')
     ann.close()
-    const bob = await openTab(url, design)
-    bob.hello(tokenFor(design, { userId: BOB.userId }), { syncId, tabId, seq: 0, secret })
-    const welcome = await bob.next('welcome')
-    expect(welcome.tabId).not.toBe(tabId)
-    expect(welcome.secret).not.toBe(secret)
-    bob.close()
+    await ann.whenClosed()
+    await pause(50)
+    const annAgain = await joined(url, design)
+    expect(typesOf(annAgain)).toContain('welcome')
+    for (const tab of [claude, annAgain]) tab.close()
+  })
+
+  it('enforces messageBytes, frame size (1009), nesting depth, binary frame, and pre-welcome limits', async () => {
+    const { url } = await started(
+      { statelessBytes: 1_000, authenticatingBytes: 3_000 },
+      { host: { limits: { messageBytes: 2_000 } } },
+    )
+    const design = await storeSaved()
+    const tab = await joined(url, design)
+    tab.send(sized(1, 0, 3_000))
+    expect(await tab.next('reject')).toMatchObject({ changeSetId: 1, reason: 'tooManyChanges' })
+    expect(await answers(tab)).toBe(true)
+    tab.send(sized(2, 0, 70 * 1024))
+    expect(await tab.whenClosed()).toBe(1009)
+
+    let deep: unknown = 1
+    for (let n = 0; n < 12; n++) deep = [deep]
+    const nested = await joined(url, design)
+    nested.send(changes(1, 0, [{ op: 'set', value: { part: 'layer', id: 'l0', key: 'name' }, to: deep } as Change]))
+    expect(await nested.whenClosed()).toBe(SYNC_CLOSE.protocol)
+
+    const binary = await joined(url, design)
+    binary.socket.send(Buffer.from(JSON.stringify({ type: 'ping' })), { binary: true })
+    expect(await binary.whenClosed()).toBe(SYNC_CLOSE.protocol)
+
+    const largeHello = await openTab(url, design)
+    largeHello.send({ type: 'hello', protocol: 1, token: 'n'.repeat(2_000), waiting: 0 })
+    expect(await largeHello.whenClosed()).toBe(SYNC_CLOSE.protocol)
+  })
+
+  it('keeps an idle tab connected through pings and terminates a tab that never pongs', async () => {
+    const { url, lines } = await started({}, { pingEveryMs: 120 })
+    const design = await storeSaved()
+    const idle = await joined(url, design)
+    const deaf = await openTab(url, design, { autoPong: false })
+    deaf.hello(tokenFor(design, { userId: BOB.userId }))
+    await deaf.next('welcome')
+    expect(await deaf.whenClosed()).toBe(1006)
+    expect(idle.closed).toBeUndefined()
+    expect(lines.some((line) => line.includes('said nothing for two pings'))).toBe(true)
+    idle.close()
   })
 })

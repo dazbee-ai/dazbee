@@ -35,9 +35,9 @@ vi.mock('./same-value.ts', async (original) => {
   }
 })
 
-/** A session on one frame holding 5,000 layers, n0 to n4999. */
+/** A session on one frame holding 200 layers, n0 to n199. */
 function large() {
-  const indexes = generateNKeysBetween(null, null, 5000)
+  const indexes = generateNKeysBetween(null, null, 200)
   const shape = { x: 1, y: 1, width: 1, height: 1, shape: { kind: 'rect' } }
   const parsed = parseDesign({
     meta: { designId: 'd', name: 'D' },

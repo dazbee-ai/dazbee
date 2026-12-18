@@ -46,7 +46,18 @@ export const storage = openStorage(
 // CI's storage starts empty, and the worker's tests may run before any other makes the bucket.
 beforeAll(() => storage.ensureBucket())
 
-afterAll(close)
+let sharedSaveBoss: Promise<PgBoss> | undefined
+
+/** A shared pg-boss instance for enqueuing test jobs without starting/stopping a pool per call. */
+export function saveBoss(): Promise<PgBoss> {
+  sharedSaveBoss ??= newBoss()
+  return sharedSaveBoss
+}
+
+afterAll(async () => {
+  if (sharedSaveBoss) await (await sharedSaveBoss).stop({ graceful: false })
+  await close()
+})
 
 /** A queue no other test uses. */
 export const newQueue = () => `ai-calls-${newId()}`

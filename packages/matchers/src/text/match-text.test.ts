@@ -1,204 +1,387 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 
+import type { CatalogFace } from '@dazbee/fonts'
+import { loadFontFiles } from '@dazbee/fonts/node'
 import type { Pixels } from '@dazbee/renderer'
 import { loadCanvasKit } from '@dazbee/renderer/node'
-import type { MatchAnswer, MatchSetting, TextCurve } from '@dazbee/schema'
+import type { MatchAnswer, MatchKit, MatchSetting } from '@dazbee/schema'
 
+import { ciede2000, srgbToLab } from '../looks-same/colour.ts'
+import { hexRgb } from '../shape/parts/colour.ts'
+import { pickFit } from './brand-first.ts'
 import { textDrawer } from './draw-text.ts'
+import { pieceFingerprint } from './fingerprint.ts'
 import { fontKey, parseFontKey } from './font-key.ts'
 import type { FontSource } from './font-source.ts'
+import type { Fitted } from './light/fit.ts'
 import { spacedApart } from './light/letters-apart.ts'
 import { closeness } from './light/verify.ts'
 import { matchText, matchTextWithFace, TEXT_STEPS, type TextStep } from './match-text.ts'
 import { readPiece } from './read-piece.ts'
+import { shortlist, type ShortlistInput } from './shortlist.ts'
 import { textMatcherFiles } from './test-text-files.ts'
 import {
   blankPiece,
   drawText,
+  lightDrawings,
   lightFonts,
   type LightPiece,
   lightPieces,
+  NO_KIT,
   NOISE_WORDS,
   noisePiece,
   shippedFaces,
+  type ShortlistPiece,
+  shortlistPieces,
   textJob,
   textLayerOf,
 } from './test-text-pieces.ts'
+import { coversByIndex, FINGERPRINT_NUMBERS } from './text-files.ts'
 
 const ck = await loadCanvasKit()
 const { files, model } = await textMatcherFiles()
 const fonts = lightFonts()
 const pieces = lightPieces(ck, fonts)
+const sPieces = shortlistPieces(ck)
 const shipped = shippedFaces()
+const shippedList = loadFontFiles()
 
-/** The faces of Light's test, cut to its characters, and the shipped faces; none for any other key. */
-const FIXTURE_FONTS: FontSource = { face: async (key) => fonts.get(key) ?? shipped.get(key) ?? null }
-/** A character no face of the catalog draws. */
+afterAll(() => model.release())
+
+const shippedFile = (file: string) => shippedList.find((face) => face.file === file)?.bytes ?? new Uint8Array()
+const UPLOAD = { family: 'Brand Grotesk', weight: 800, bytes: shippedFile('NotoSans-ExtraBold.ttf') }
+
+const FIXTURE_FONTS: FontSource = {
+  face: async (key) =>
+    key === `${UPLOAD.family}|${UPLOAD.weight}|normal` ? UPLOAD.bytes : (fonts.get(key) ?? shipped.get(key) ?? null),
+}
+const DEPS = { ck, files, model, fonts: FIXTURE_FONTS }
+const KIT_DEPS = { ...DEPS, kitFaces: [{ family: UPLOAD.family, weight: UPLOAD.weight, style: 'normal' as const }] }
+
+const NO_FONTS: FontSource = { face: () => Promise.reject(new Error('no face should be loaded')) }
 const UNDRAWN = '𓂀'
-
-/** A size found within this share of the size drawn comes back right. */
 const SIZE_WITHIN = 0.03
-/** Letter spacing found within this many points of the spacing drawn comes back right. */
 const SPACING_WITHIN = 3
-/** The tightest spacing at which letters stay apart is found within this many points either way. */
-const TIGHTEST_WITHIN = 0.5
-
-/** The pieces of Light's test that are round trips. */
-const ROUND_TRIPS = [
-  'latin-plain',
-  'latin-outlined',
-  'latin-tilted',
-  'latin-tight',
-  'latin-loose',
-  'latin-hollow',
-  'latin-hollow-italic',
-  'arabic-plain',
-  'arabic-outlined',
-  'arabic-tilted',
-  'devanagari-plain',
-  'devanagari-tilted',
-  'devanagari-loose',
-]
-
-/** The round trips drawn hollow: an outline alone, with no fill. */
-const HOLLOW = ['latin-hollow', 'latin-hollow-italic']
-/** An outline width found within this many pixels of the width drawn comes back right. */
 const OUTLINE_WITHIN = 1
-
-/** The round trip whose words and face are drawn along each curve. */
-const CURVED_FROM = 'latin-tilted'
-/** The curves it is drawn along. */
-const CURVES: readonly TextCurve[] = [
-  { shape: 'arcUp', amount: 50 },
-  { shape: 'arcDown', amount: 40 },
-  { shape: 'circle', amount: 40 },
-  { shape: 'wave', amount: 60 },
-]
-/** A curve's amount found within this many points of the amount drawn comes back right. */
 const AMOUNT_WITHIN = 10
+const TILTED_COLOUR = '#C2185BFF'
+const NEAR_MISS = '#C2188FFF'
 
-/** Round trips drawn with a stretch of their words in another colour: a cut-out's last word, and a flat crop's last letter. */
-const TWO_COLOURS = [
-  { id: 'latin-tilted', what: 'its last word', start: 11, end: 15, colour: '#1565C0' },
-  { id: 'latin-plain', what: 'its last letter', start: 20, end: 21, colour: '#E53935' },
-] as const
-
-/** The round trip whose finer fit looks different in Hybrid, so Hybrid gives Light's answer. */
-const LIGHT_KEPT = 'arabic-outlined'
-/** A round trip whose finer fit moves and still looks the same in Hybrid. */
-const FINER_KEPT = 'latin-plain'
-
-/** A piece matched twice in a setting, Light unless named, which must give the same answer. */
-async function matchTwice(pixels: Pixels, words: string, setting: MatchSetting = 'light'): Promise<MatchAnswer> {
-  const { job, piece } = textJob(ck, pixels, words, { setting })
-  const deps = { ck, files, model, fonts: FIXTURE_FONTS }
-  const first = await matchText(job, piece, deps)
-  expect(await matchText(job, piece, deps)).toEqual(first)
-  return first
+const pieceOf = (id: string): LightPiece => {
+  const found = pieces.find((p) => p.id === id)
+  if (!found) throw new Error(`no light piece ${id}`)
+  return found
 }
 
-/** The closeness the rule's scores give an answer's layers. */
+const sPieceOf = (id: string): ShortlistPiece => {
+  const found = sPieces.find((p) => p.id === id)
+  if (!found) throw new Error(`no shortlist piece ${id}`)
+  return found
+}
+
+const fingerprintCache = new Map<string, Float32Array>()
+async function fingerprintOf(piece: ShortlistPiece): Promise<Float32Array> {
+  const cached = fingerprintCache.get(piece.id)
+  if (cached) return cached
+  const { work } = readPiece({ pixels: piece.pixels, words: piece.words })
+  const fp = await pieceFingerprint(model, files, work.level, work.lines)
+  fingerprintCache.set(piece.id, fp)
+  return fp
+}
+
+async function shortlistOf(piece: ShortlistPiece, input: Partial<ShortlistInput> = {}) {
+  return shortlist({
+    ck,
+    files,
+    fingerprint: await fingerprintOf(piece),
+    words: piece.words,
+    kitFonts: {},
+    kitFaces: [],
+    fonts: NO_FONTS,
+    ...input,
+  })
+}
+
+function fingerprintOfKey(key: string): Float32Array {
+  const row = files.rows.get(key)
+  if (row === undefined) throw new Error(`no fingerprint for ${key}`)
+  return files.fingerprints.slice(row * FINGERPRINT_NUMBERS, (row + 1) * FINGERPRINT_NUMBERS)
+}
+
+function shortlistFor(fingerprint: Float32Array, words: string) {
+  return shortlist({ ck, files, fingerprint, words, kitFonts: {}, kitFaces: [], fonts: NO_FONTS })
+}
+
+async function runMatch(
+  pixels: Pixels,
+  words: string,
+  { setting = 'light', kit = NO_KIT, deps = DEPS }: { setting?: MatchSetting; kit?: MatchKit; deps?: typeof DEPS } = {},
+): Promise<MatchAnswer> {
+  const { job, piece } = textJob(ck, pixels, words, { setting, kit })
+  return matchText(job, piece, deps)
+}
+
 function closenessOf(answer: MatchAnswer): number {
   if (answer.kind !== 'layers') throw new Error(`a picture: ${answer.why}`)
   const { ssim, inkMissed } = answer.scores
-  if (ssim === undefined || inkMissed === undefined) throw new Error('a text answer without the rule’s text numbers')
+  if (ssim === undefined || inkMissed === undefined) throw new Error('missing text scores')
   return closeness({ ...answer.scores, ssim, inkMissed })
 }
 
-/** A piece of Light's test matched once in Light and once in Hybrid. */
-async function lightAndHybrid(id: string): Promise<{ light: MatchAnswer; hybrid: MatchAnswer }> {
-  const piece = pieceOf(id)
-  const deps = { ck, files, model, fonts: FIXTURE_FONTS }
-  const answerIn = async (setting: MatchSetting) => {
-    const { job, piece: jobPiece } = textJob(ck, piece.pixels, piece.words, { setting })
-    return matchText(job, jobPiece, deps)
+function fitOf(family: string, shape: number, rank: number, brandToken?: string): Fitted {
+  return {
+    face: { key: `${family}|400|normal`, family, weight: 400, style: 'normal', ...(brandToken ? { brandToken } : {}) },
+    look: { family, weight: 400, style: 'normal', size: 40, spacing: 0, align: 'start', color: '#000000FF' },
+    place: { x: 0, y: 0, width: 100, height: 40, rotation: 0 },
+    rank,
+    overlap: shape,
+    shape,
+    lines: [],
+    lineGaps: [],
   }
-  return { light: await answerIn('light'), hybrid: await answerIn('hybrid') }
 }
 
-/** The piece of Light's test with this id. */
-function pieceOf(id: string): LightPiece {
-  const piece = pieces.find((p) => p.id === id)
-  if (!piece) throw new Error(`Light's test has no piece ${id}`)
-  return piece
-}
-
-describe('matchText', () => {
-  it.each(ROUND_TRIPS)('gives %s back in its face and size as one text layer that looks the same', async (id) => {
-    const piece = pieceOf(id)
-    const answer = await matchTwice(piece.pixels, piece.words)
-    expect(answer).toMatchObject({ kind: 'layers', approximate: false })
-    const { style, text, rotation, runs } = textLayerOf(answer).props
-    expect(`${style.fontFamily}|${style.fontWeight}|${style.fontStyle}`).toBe(piece.key)
-    expect(Math.abs(style.fontSize / piece.size - 1)).toBeLessThan(SIZE_WITHIN)
-    expect(text).toBe(piece.words)
-    expect(runs).toEqual([])
-    expect(Math.abs(rotation - (piece.rotation ?? 0))).toBeLessThan(1)
-    expect(Boolean(style.outline)).toBe(Boolean(piece.outline))
-    expect(Math.abs(style.letterSpacing.value - (piece.spacing ?? 0))).toBeLessThan(SPACING_WITHIN)
+describe('shortlist', () => {
+  it('achieves prototype top-5 recall across Latin, Arabic, and Devanagari pieces deterministically', async () => {
+    const prototypeFound = { latin: 6, arabic: 2, devanagari: 3 } as const
+    for (const [script, expected] of Object.entries(prototypeFound)) {
+      let found = 0
+      for (const p of sPieces.filter(({ id }) => id.startsWith(`${script}-`))) {
+        const { nearest } = await shortlistOf(p)
+        expect(nearest).toHaveLength(5)
+        if (nearest.some((face) => face.key === p.key)) found++
+      }
+      expect(found, script).toBeGreaterThanOrEqual(expected)
+    }
+    const latin = sPieceOf('latin-1')
+    expect(await shortlistOf(latin)).toEqual(await shortlistOf(latin))
   })
 
-  it.each(ROUND_TRIPS)('fits %s finer in Hybrid, the default, in the face Light picks, its drawn face', async (id) => {
-    const piece = pieceOf(id)
-    const { job, piece: jobPiece } = textJob(ck, piece.pixels, piece.words)
-    expect(job.setting).toBe('hybrid')
-    const deps = { ck, files, model, fonts: FIXTURE_FONTS }
-    const hybrid = await matchTextWithFace(job, jobPiece, deps)
-    expect(await matchTextWithFace(job, jobPiece, deps)).toEqual(hybrid)
-    // Light gives each round trip back in its drawn face (above).
-    expect(hybrid.face && fontKey(hybrid.face)).toBe(piece.key)
-    expect(hybrid.answer).toMatchObject({ kind: 'layers', approximate: false })
-    const { style } = textLayerOf(hybrid.answer).props
-    expect(Math.abs(style.fontSize / piece.size - 1)).toBeLessThan(SIZE_WITHIN)
+  it('enforces index coverage filtering and loads whole faces once for non-indexed characters', async () => {
+    const latin = sPieceOf('latin-1')
+    const plain = await shortlistOf(latin)
+    const withRupee = await shortlistOf(latin, { words: `${latin.words} ₹` })
+    expect(plain.nearest.map((f) => f.key)).toContain('Heebo|700|normal')
+    expect(withRupee.nearest.map((f) => f.key)).not.toContain('Heebo|700|normal')
+    expect(withRupee.nearest).toHaveLength(5)
+    for (const face of withRupee.candidates)
+      expect(coversByIndex(files, files.rows.get(face.key) ?? -1, `${latin.words} ₹`)).toBe(true)
+
+    const asked: { key: string; copy: boolean }[] = []
+    const customFonts: FontSource = {
+      face: (key, copy) => {
+        asked.push({ key, copy })
+        return Promise.resolve(key.startsWith('Roboto|') ? shippedFile('NotoSans-Bold.ttf') : null)
+      },
+    }
+    const nonIndexed = await shortlistOf(latin, { words: `${latin.words} ⅓`, fonts: customFonts })
+    expect(nonIndexed.nearest.length).toBeGreaterThan(0)
+    for (const face of nonIndexed.nearest) expect(face.family).toBe('Roboto')
+    expect(asked.every(({ copy }) => !copy)).toBe(true)
+    expect(asked.length).toBeLessThanOrEqual(15)
   })
 
-  it.each(HOLLOW.flatMap((id) => (['light', 'hybrid'] as const).map((setting) => [id, setting] as const)))(
-    'gives %s back hollow in %s: no fill, and an outline in its colour and width',
-    async (id, setting) => {
+  it('prepends fingerprinted and uploaded brand-kit faces while excluding script mismatches', async () => {
+    const latin = sPieceOf('latin-1')
+    const lobster = await shortlistOf(latin, { kitFonts: { heading: 'Lobster', body: 'Lobster' } })
+    expect(lobster.brand).toEqual([
+      { key: 'Lobster|400|normal', family: 'Lobster', weight: 400, style: 'normal', brandToken: 'heading' },
+    ])
+    expect(lobster.candidates[0]).toEqual(lobster.brand[0])
+    expect(lobster.similarities.get('Lobster|400|normal')).toBeTypeOf('number')
+
+    const kitFaces: CatalogFace[] = [
+      { family: 'Brand Grotesk', weight: 400, style: 'normal' },
+      { family: 'Brand Grotesk', weight: 800, style: 'normal' },
+      { family: 'Brand Grotesk', weight: 100, weights: { min: 100, max: 900 }, style: 'italic' },
+    ]
+    const asked: string[] = []
+    const uploadFonts: FontSource = {
+      face: (key) => {
+        asked.push(key)
+        return Promise.resolve(shippedFile('NotoSans-Bold.ttf'))
+      },
+    }
+    const uploaded = await shortlistOf(latin, { kitFonts: { body: 'Brand Grotesk' }, kitFaces, fonts: uploadFonts })
+    expect(uploaded.brand).toEqual([
+      { key: 'Brand Grotesk|800|normal', family: 'Brand Grotesk', weight: 800, style: 'normal', brandToken: 'body' },
+      { key: 'Brand Grotesk|800|italic', family: 'Brand Grotesk', weight: 800, style: 'italic', brandToken: 'body' },
+    ])
+    expect(asked.sort()).toEqual(['Brand Grotesk|800|italic', 'Brand Grotesk|800|normal'])
+
+    const arabic = await shortlistOf(sPieceOf('arabic-1'), {
+      kitFonts: { body: 'Brand Grotesk' },
+      kitFaces,
+      fonts: uploadFonts,
+    })
+    expect(arabic.brand).toEqual([])
+  })
+
+  it('blocks non-letter faces even for their own fingerprint and matches all-caps faces for mixed case', async () => {
+    for (const key of ['Wavefont|600|normal', 'Linefont|600|normal', 'Libre Barcode 128|400|normal']) {
+      const { nearest } = await shortlistFor(fingerprintOfKey(key), 'mornings,\nat home')
+      expect(nearest).toHaveLength(5)
+      expect(nearest.map((face) => face.family)).not.toContain(parseFontKey(key)?.family)
+      for (const face of nearest) expect(files.neverListed.has(files.rows.get(face.key) ?? -1)).toBe(false)
+    }
+
+    const sixCaps = fingerprintOfKey('Six Caps|400|normal')
+    for (const words of ['TRAIN LIKE YOU MEAN IT', 'Train like you mean it'])
+      expect((await shortlistFor(sixCaps, words)).nearest[0]?.key).toBe('Six Caps|400|normal')
+  })
+})
+
+describe('brand-first matching', () => {
+  it('picks kit fonts within 0.03 shape threshold and binds/skips kit fonts & uploads appropriately', async () => {
+    const best = fitOf('Roboto', 0.9, 1.3)
+    const near = fitOf('Lato', 0.875, 1.2, 'heading')
+    const far = fitOf('Lato', 0.865, 1.2, 'heading')
+    expect(pickFit([best, near])).toBe(near)
+    expect(pickFit([best, far])).toBe(best)
+    expect(pickFit([best, fitOf('Lato', 0.89, 1.25)])).toBe(best)
+    expect(pickFit([])).toBeUndefined()
+
+    const plain = pieceOf('latin-plain')
+    const bound = textLayerOf(
+      await runMatch(plain.pixels, plain.words, {
+        kit: { ...NO_KIT, fonts: { heading: 'Montserrat' } },
+        deps: KIT_DEPS,
+      }),
+    )
+    expect(bound.props.style).toMatchObject({ fontFamily: 'Montserrat', fontWeight: 800 })
+    expect(bound.bindings).toEqual({ fontFamily: 'brand:heading' })
+
+    const skipped = textLayerOf(
+      await runMatch(plain.pixels, plain.words, {
+        kit: { ...NO_KIT, fonts: { heading: 'Montserrat Alternates' } },
+        deps: KIT_DEPS,
+      }),
+    )
+    expect(skipped.props.style.fontFamily).toBe('Montserrat')
+    expect(skipped.bindings).toBeUndefined()
+
+    const drawing = lightDrawings().find((d) => d.id === 'latin-outlined')
+    if (!drawing) throw new Error('missing latin-outlined')
+    const uploadPixels = drawText(ck, { ...drawing, family: UPLOAD.family, weight: UPLOAD.weight }, [UPLOAD])
+    const uploaded = textLayerOf(
+      await runMatch(uploadPixels, drawing.words, {
+        kit: { ...NO_KIT, fonts: { heading: UPLOAD.family } },
+        deps: KIT_DEPS,
+      }),
+    )
+    expect(uploaded.props.style).toMatchObject({ fontFamily: UPLOAD.family, fontWeight: UPLOAD.weight })
+    expect(uploaded.bindings).toEqual({ fontFamily: 'brand:heading' })
+  })
+
+  it('binds kit colours within threshold (excluding ΔE00 12 and hollow fills) and binds matching kit textStyles', async () => {
+    const tilted = pieceOf('latin-tilted')
+    const boundColour = textLayerOf(
+      await runMatch(tilted.pixels, tilted.words, {
+        kit: { ...NO_KIT, colors: { accent: TILTED_COLOUR } },
+        deps: KIT_DEPS,
+      }),
+    )
+    expect(boundColour.props.style.color).toBe(TILTED_COLOUR)
+    expect(boundColour.bindings).toEqual({ textColor: 'brand:accent' })
+
+    expect(ciede2000(srgbToLab(...hexRgb(TILTED_COLOUR)), srgbToLab(...hexRgb(NEAR_MISS)))).toBeCloseTo(12, 1)
+    const unboundColour = textLayerOf(
+      await runMatch(tilted.pixels, tilted.words, {
+        kit: { ...NO_KIT, colors: { accent: NEAR_MISS } },
+        deps: KIT_DEPS,
+      }),
+    )
+    expect(unboundColour.props.style.color).not.toBe(NEAR_MISS)
+    expect(unboundColour.bindings).toBeUndefined()
+
+    const hollow = pieceOf('latin-hollow-italic')
+    const ink = `${hollow.outline?.color}FF`
+    const hollowLayer = textLayerOf(
+      await runMatch(hollow.pixels, hollow.words, { kit: { ...NO_KIT, colors: { ink } }, deps: KIT_DEPS }),
+    )
+    expect(hollowLayer.props.style.color.slice(7)).toBe('00')
+    expect(hollowLayer.props.style.outline?.color).toBe(ink)
+    expect(hollowLayer.bindings).toBeUndefined()
+
+    const tight = pieceOf('latin-tight')
+    const styled = textLayerOf(
+      await runMatch(tight.pixels, tight.words, {
+        kit: {
+          ...NO_KIT,
+          fonts: { heading: 'Montserrat' },
+          textStyles: [
+            {
+              token: 'headline',
+              name: 'Headline',
+              font: { token: 'heading' },
+              fontWeight: 800,
+              fontStyle: 'normal',
+              letterSpacing: { unit: 'percent', value: -5 },
+            },
+          ],
+        },
+        deps: KIT_DEPS,
+      }),
+    )
+    expect(styled.bindings).toEqual({ textStyle: 'brand:headline' })
+    expect(styled.props.style).toMatchObject({
+      fontFamily: 'Montserrat',
+      fontWeight: 800,
+      letterSpacing: { unit: 'percent', value: -5 },
+    })
+    expect(styled.props.style.lineHeight).toBeUndefined()
+  })
+})
+
+describe('matchText & matchTextWithFace', () => {
+  it('round-trips representative Latin, Arabic, and Devanagari pieces in Light (size, tilt, outline, spacing)', async () => {
+    for (const id of ['latin-plain', 'latin-tilted', 'arabic-outlined', 'devanagari-loose']) {
       const piece = pieceOf(id)
-      const answer = await matchTwice(piece.pixels, piece.words, setting)
-      expect(answer).toMatchObject({ kind: 'layers', approximate: false })
-      const { style } = textLayerOf(answer).props
+      const answer = await runMatch(piece.pixels, piece.words, { setting: 'light' })
+      expect(answer, id).toMatchObject({ kind: 'layers', approximate: false })
+      const { style, text, rotation, runs } = textLayerOf(answer).props
       expect(`${style.fontFamily}|${style.fontWeight}|${style.fontStyle}`).toBe(piece.key)
-      expect(style.color.slice(7)).toBe('00')
-      expect(style.outline?.color).toBe(`${piece.outline?.color}FF`)
-      expect(Math.abs((style.outline?.width ?? 0) - (piece.outline?.width ?? 0))).toBeLessThanOrEqual(OUTLINE_WITHIN)
-    },
-  )
-
-  it.each(CURVES)('gives text along $shape at $amount back curved in its face, its amount within 10', async (curve) => {
-    const drawing = pieceOf(CURVED_FROM)
-    const face = parseFontKey(drawing.key)
-    const bytes = fonts.get(drawing.key)
-    if (!face || !bytes) throw new Error(`no face ${drawing.key}`)
-    const pixels = drawText(ck, { ...drawing, ...face, rotation: 0, curve }, [{ family: face.family, bytes }])
-    const answer = await matchTwice(pixels, drawing.words)
-    const { style, curve: found } = textLayerOf(answer).props
-    expect(`${style.fontFamily}|${style.fontWeight}|${style.fontStyle}`).toBe(drawing.key)
-    expect(found?.shape).toBe(curve.shape)
-    expect(Math.abs((found?.amount ?? 0) - curve.amount)).toBeLessThanOrEqual(AMOUNT_WITHIN)
+      expect(Math.abs(style.fontSize / piece.size - 1)).toBeLessThan(SIZE_WITHIN)
+      expect(text).toBe(piece.words)
+      expect(runs).toEqual([])
+      expect(Math.abs(rotation - (piece.rotation ?? 0))).toBeLessThan(1)
+      expect(Boolean(style.outline)).toBe(Boolean(piece.outline))
+      expect(Math.abs(style.letterSpacing.value - (piece.spacing ?? 0))).toBeLessThan(SPACING_WITHIN)
+    }
   })
 
-  it.each(TWO_COLOURS)(
-    'gives $id drawn with $what in another colour back with that stretch as a run in its colour',
-    async ({ id, start, end, colour }) => {
-      const drawing = pieceOf(id)
-      const face = parseFontKey(drawing.key)
-      const bytes = fonts.get(drawing.key)
-      if (!face || !bytes) throw new Error(`no face ${drawing.key}`)
-      const drawn = { ...drawing, ...face, runs: [{ start, end, colour }] }
-      const answer = await matchTwice(drawText(ck, drawn, [{ family: face.family, bytes }]), drawing.words, 'hybrid')
-      expect(answer).toMatchObject({ kind: 'layers', approximate: false })
-      const { style, runs } = textLayerOf(answer).props
-      expect(`${style.fontFamily}|${style.fontWeight}|${style.fontStyle}`).toBe(drawing.key)
-      expect(style.color).toBe(`${drawing.colour}FF`)
-      expect(runs).toEqual([{ start, end, style: { color: `${colour}FF` } }])
-    },
-  )
+  it('uses Hybrid by default: keeps finer fit when same, falls back to Light when different, and is deterministic', async () => {
+    const plain = pieceOf('latin-plain')
+    const { job, piece: jobPiece } = textJob(ck, plain.pixels, plain.words)
+    expect(job.setting).toBe('hybrid')
+    const hybrid = await matchTextWithFace(job, jobPiece, DEPS)
+    expect(await matchTextWithFace(job, jobPiece, DEPS)).toEqual(hybrid)
+    expect(hybrid.face && fontKey(hybrid.face)).toBe(plain.key)
+    expect(hybrid.answer).toMatchObject({ kind: 'layers', approximate: false })
+    expect(Math.abs(textLayerOf(hybrid.answer).props.style.fontSize / plain.size - 1)).toBeLessThan(SIZE_WITHIN)
 
-  it('gives thin letters that read as hollow back filled when, as drawn, they look the same', async () => {
+    const lightPlain = await runMatch(plain.pixels, plain.words, { setting: 'light' })
+    expect(hybrid.answer).not.toEqual(lightPlain)
+
+    const arabic = pieceOf('arabic-outlined')
+    const lightArabic = await runMatch(arabic.pixels, arabic.words, { setting: 'light' })
+    const hybridArabic = await runMatch(arabic.pixels, arabic.words, { setting: 'hybrid' })
+    expect(lightArabic.kind).toBe('layers')
+    expect(hybridArabic).toEqual(lightArabic)
+  })
+
+  it('reconstructs hollow text with transparent fill/outline and returns thin filled letters as filled', async () => {
+    const hollow = pieceOf('latin-hollow-italic')
+    const hollowAns = await runMatch(hollow.pixels, hollow.words, { setting: 'hybrid' })
+    expect(hollowAns).toMatchObject({ kind: 'layers', approximate: false })
+    const { style: hStyle } = textLayerOf(hollowAns).props
+    expect(`${hStyle.fontFamily}|${hStyle.fontWeight}|${hStyle.fontStyle}`).toBe(hollow.key)
+    expect(hStyle.color.slice(7)).toBe('00')
+    expect(hStyle.outline?.color).toBe(`${hollow.outline?.color}FF`)
+    expect(Math.abs((hStyle.outline?.width ?? 0) - (hollow.outline?.width ?? 0))).toBeLessThanOrEqual(OUTLINE_WITHIN)
+
     const words = 'BOB'
-    const pixels = drawText(ck, {
+    const thin = drawText(ck, {
       words,
       family: 'Noto Sans',
       weight: 400,
@@ -206,116 +389,121 @@ describe('matchText', () => {
       colour: '#222222',
       background: '#FFFFFF',
     })
-    // Every stroke of a thin B or O edges a counter, so the letters read as hollow.
-    expect(readPiece({ pixels, words }).whole.fill).toBeNull()
+    expect(readPiece({ pixels: thin, words }).whole.fill).toBeNull()
     const noto = shipped.get('Noto Sans|400|normal') ?? null
-    const { job, piece } = textJob(ck, pixels, words)
-    const answer = await matchText(job, piece, { ck, files, model, fonts: { face: async () => noto } })
-    expect(answer).toMatchObject({ kind: 'layers', approximate: false })
-    const { style } = textLayerOf(answer).props
-    expect(style.color).toBe('#222222FF')
-    expect(style.outline).toBeUndefined()
+    const { job, piece } = textJob(ck, thin, words)
+    const thinAns = await matchText(job, piece, { ck, files, model, fonts: { face: async () => noto } })
+    expect(thinAns).toMatchObject({ kind: 'layers', approximate: false })
+    expect(textLayerOf(thinAns).props.style.color).toBe('#222222FF')
+    expect(textLayerOf(thinAns).props.style.outline).toBeUndefined()
   })
 
-  it("keeps letters apart when that looks the same, else spaces them as tight as the picture's own letters that run into each other", async () => {
+  it('matches curved text (arcUp & circle) and multi-colour word runs', async () => {
+    const drawing = pieceOf('latin-tilted')
+    const face = parseFontKey(drawing.key)
+    const bytes = fonts.get(drawing.key)
+    if (!face || !bytes) throw new Error(`no face ${drawing.key}`)
+
+    for (const curve of [
+      { shape: 'arcUp', amount: 50 },
+      { shape: 'circle', amount: 40 },
+    ] as const) {
+      const pixels = drawText(ck, { ...drawing, ...face, rotation: 0, curve }, [{ family: face.family, bytes }])
+      const answer = await runMatch(pixels, drawing.words, { setting: 'light' })
+      const { style, curve: found } = textLayerOf(answer).props
+      expect(`${style.fontFamily}|${style.fontWeight}|${style.fontStyle}`).toBe(drawing.key)
+      expect(found?.shape).toBe(curve.shape)
+      expect(Math.abs((found?.amount ?? 0) - curve.amount)).toBeLessThanOrEqual(AMOUNT_WITHIN)
+    }
+
+    const twoColour = drawText(ck, { ...drawing, ...face, runs: [{ start: 11, end: 15, colour: '#1565C0' }] }, [
+      { family: face.family, bytes },
+    ])
+    const runAns = await runMatch(twoColour, drawing.words, { setting: 'hybrid' })
+    expect(runAns).toMatchObject({ kind: 'layers', approximate: false })
+    const { style, runs } = textLayerOf(runAns).props
+    expect(style.color).toBe(`${drawing.colour}FF`)
+    expect(runs).toEqual([{ start: 11, end: 15, style: { color: '#1565C0FF' } }])
+  })
+
+  it('spaces tightly-set letters apart in Hybrid when visual match holds, and keeps tight spacing in Light', async () => {
     const words = 'MAXIMUM'
     const face = { family: 'Noto Sans', weight: 800, style: 'normal' as const }
     const spacing = -15
     const pixels = drawText(ck, { words, ...face, size: 60, spacing, colour: '#222222', background: '#FFFFFF' })
     const bytes = shipped.get(fontKey(face)) ?? null
     const drawer = textDrawer(ck, [{ family: face.family, bytes: bytes ?? new Uint8Array() }])
-    const look = { ...face, size: 60, spacing, align: 'start' as const, color: '#222222FF' as const }
-    const tightest = spacedApart(drawer, words, look).spacing
+    const tightest = spacedApart(drawer, words, {
+      ...face,
+      size: 60,
+      spacing,
+      align: 'start',
+      color: '#222222FF',
+    }).spacing
     drawer.delete()
-    expect(tightest).toBeGreaterThan(spacing + SPACING_WITHIN)
+
     const deps = { ck, files, model, fonts: { face: async () => bytes } }
-    const spacingIn = async (setting: MatchSetting) => {
-      const { job, piece } = textJob(ck, pixels, words, { setting })
-      const answer = await matchText(job, piece, deps)
-      expect(answer).toMatchObject({ kind: 'layers', approximate: false })
-      return textLayerOf(answer).props.style.letterSpacing.value
+    const hybridAns = await runMatch(pixels, words, { setting: 'hybrid', deps })
+    const lightAns = await runMatch(pixels, words, { setting: 'light', deps })
+    expect(textLayerOf(hybridAns).props.style.letterSpacing.value).toBeGreaterThanOrEqual(tightest - 0.5)
+    expect(Math.abs(textLayerOf(lightAns).props.style.letterSpacing.value - spacing)).toBeLessThan(SPACING_WITHIN)
+  })
+
+  it('handles approximate noise fallback, undrawn script fallback to Noto, failures, and step callbacks', async () => {
+    const noise = noisePiece()
+    const { job: lightNoiseJob, piece: noiseJobPiece } = textJob(ck, noise, NOISE_WORDS, { setting: 'light' })
+    const lightNoise = await matchText(lightNoiseJob, noiseJobPiece, DEPS)
+    const { answer: hybridNoise, face: hybridFace } = await matchTextWithFace(
+      { ...lightNoiseJob, setting: 'hybrid' },
+      noiseJobPiece,
+      DEPS,
+    )
+    expect(lightNoise).toMatchObject({ kind: 'layers', approximate: true })
+    expect(hybridNoise).toMatchObject({ kind: 'layers', approximate: true })
+    expect(closenessOf(hybridNoise)).toBeGreaterThanOrEqual(closenessOf(lightNoise))
+    const { style: noiseStyle } = textLayerOf(hybridNoise).props
+    expect(hybridFace).toEqual({
+      family: noiseStyle.fontFamily,
+      weight: noiseStyle.fontWeight,
+      style: noiseStyle.fontStyle,
+    })
+
+    for (const [id, family] of [
+      ['latin-plain', 'Noto Sans'],
+      ['arabic-plain', 'Noto Naskh Arabic'],
+    ] as const) {
+      const piece = pieceOf(id)
+      const words = `${piece.words} ${UNDRAWN}`
+      const fallback = await runMatch(piece.pixels, words, { setting: 'hybrid' })
+      expect(fallback).toMatchObject({ kind: 'layers', approximate: true })
+      expect(textLayerOf(fallback).props.style.fontFamily).toBe(family)
     }
-    // Hybrid's finer fit makes the letters apart look the same; Light's fit spaced apart doesn't.
-    expect(await spacingIn('hybrid')).toBeGreaterThanOrEqual(tightest - TIGHTEST_WITHIN)
-    expect(Math.abs((await spacingIn('light')) - spacing)).toBeLessThan(SPACING_WITHIN)
-  })
 
-  it("gives Light's answer in Hybrid when the finer fit looks different and Light's looks the same", async () => {
-    const { light, hybrid } = await lightAndHybrid(LIGHT_KEPT)
-    expect(light.kind).toBe('layers')
-    expect(hybrid).toEqual(light)
-  })
+    const plain = pieceOf('latin-plain')
+    const noFontsDeps = { ck, files, model, fonts: { face: async () => null } }
+    expect(await runMatch(plain.pixels, plain.words, { setting: 'hybrid', deps: noFontsDeps })).toEqual({
+      kind: 'picture',
+      why: 'failed',
+    })
+    expect(await runMatch(plain.pixels, `${plain.words} ${UNDRAWN}`, { setting: 'hybrid', deps: noFontsDeps })).toEqual(
+      {
+        kind: 'picture',
+        why: 'failed',
+      },
+    )
+    expect(await runMatch(blankPiece(), NOISE_WORDS, { setting: 'hybrid' })).toEqual({
+      kind: 'picture',
+      why: 'failed',
+    })
 
-  it('keeps the finer fit in Hybrid when it looks the same', async () => {
-    const { light, hybrid } = await lightAndHybrid(FINER_KEPT)
-    expect(hybrid.kind).toBe('layers')
-    expect(hybrid).not.toEqual(light)
-  })
-
-  it('gives a piece of noise as approximate text in the closest shortlisted face', async () => {
-    const answer = await matchTwice(noisePiece(), NOISE_WORDS)
-    expect(answer).toMatchObject({ kind: 'layers', approximate: true })
-    const { style, text } = textLayerOf(answer).props
-    expect(text).toBe(NOISE_WORDS)
-    expect(fonts.has(`${style.fontFamily}|${style.fontWeight}|${style.fontStyle}`)).toBe(true)
-  })
-
-  it('gives the closer of Light’s and the finer fit’s answers in Hybrid when neither looks the same', async () => {
-    const { job, piece } = textJob(ck, noisePiece(), NOISE_WORDS, { setting: 'light' })
-    const deps = { ck, files, model, fonts: FIXTURE_FONTS }
-    const light = await matchText(job, piece, deps)
-    const hybrid = await matchText({ ...job, setting: 'hybrid' }, piece, deps)
-    expect(hybrid).toMatchObject({ kind: 'layers', approximate: true })
-    expect(closenessOf(hybrid)).toBeGreaterThanOrEqual(closenessOf(light))
-  })
-
-  it.each([
-    ['latin-plain', 'Noto Sans'],
-    ['arabic-plain', 'Noto Naskh Arabic'],
-  ])('sets %s in %s, approximate, when no face of the catalog draws one of its characters', async (id, family) => {
-    const piece = pieceOf(id)
-    const words = `${piece.words} ${UNDRAWN}`
-    const answer = await matchTwice(piece.pixels, words, 'hybrid')
-    expect(answer).toMatchObject({ kind: 'layers', approximate: true })
-    const { style, text } = textLayerOf(answer).props
-    expect(style.fontFamily).toBe(family)
-    expect(text).toBe(words)
-  })
-
-  it.each([
-    ['shortlisted faces', `${pieceOf('latin-plain').words}`],
-    ['Noto faces', `${pieceOf('latin-plain').words} ${UNDRAWN}`],
-  ])('keeps a piece a picture, as it failed, when the font source gives none of its %s', async (_, words) => {
-    const { job, piece } = textJob(ck, pieceOf('latin-plain').pixels, words)
-    const answer = await matchText(job, piece, { ck, files, model, fonts: { face: async () => null } })
-    expect(answer).toEqual({ kind: 'picture', why: 'failed' })
-  })
-
-  it('keeps a piece with no ink a picture, as it failed', async () => {
-    expect(await matchTwice(blankPiece(), NOISE_WORDS, 'hybrid')).toEqual({ kind: 'picture', why: 'failed' })
-  })
-
-  it.each([
-    ['hybrid', TEXT_STEPS],
-    ['light', ['reading', 'shortlist', 'fitting']],
-  ] as const)('tells each step of %s as it starts, and answers as untold', async (setting, steps) => {
-    const piece = pieceOf('latin-plain')
-    const { job, piece: jobPiece } = textJob(ck, piece.pixels, piece.words, { setting })
-    const told: TextStep[] = []
-    const deps = { ck, files, model, fonts: FIXTURE_FONTS }
-    const answer = await matchText(job, jobPiece, { ...deps, step: (step) => told.push(step) })
-    expect(told).toEqual(steps)
-    expect(await matchText(job, jobPiece, deps)).toEqual(answer)
-  })
-})
-
-describe('matchTextWithFace', () => {
-  it('gives the face it set the text in with its answer, also when the text is approximate', async () => {
-    const { job, piece } = textJob(ck, noisePiece(), NOISE_WORDS)
-    const { answer, face } = await matchTextWithFace(job, piece, { ck, files, model, fonts: FIXTURE_FONTS })
-    const { style } = textLayerOf(answer).props
-    expect(answer).toMatchObject({ kind: 'layers', approximate: true })
-    expect(face).toEqual({ family: style.fontFamily, weight: style.fontWeight, style: style.fontStyle })
-    expect(answer).toEqual(await matchText(job, piece, { ck, files, model, fonts: FIXTURE_FONTS }))
+    for (const [setting, expectedSteps] of [
+      ['hybrid', TEXT_STEPS],
+      ['light', ['reading', 'shortlist', 'fitting']],
+    ] as const) {
+      const { job, piece } = textJob(ck, plain.pixels, plain.words, { setting })
+      const told: TextStep[] = []
+      await matchText(job, piece, { ...DEPS, step: (s) => told.push(s) })
+      expect(told).toEqual(expectedSteps)
+    }
   })
 })

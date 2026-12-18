@@ -16,14 +16,18 @@ export const ASSETS_DIR = join(import.meta.dirname, '..', 'assets')
 export const REFERENCE_DIR = join(import.meta.dirname, '..', 'reference')
 export const OUTPUT_DIR = join(import.meta.dirname, '..', 'output')
 
-/** The shipped fonts and every fixture image, as bytes. */
+let cachedImages: Record<string, Uint8Array> | undefined
+let cachedFonts: ReturnType<typeof loadFontFiles> | undefined
+
+/** The shipped fonts and every fixture image, as bytes (read once per worker process). */
 export function fixtureResources(): ResourceBytes {
-  const images = Object.fromEntries(
+  cachedImages ??= Object.fromEntries(
     readdirSync(ASSETS_DIR)
       .filter((f) => /\.(jpg|png)$/.test(f))
       .map((f) => [f.replace(/\.(jpg|png)$/, ''), new Uint8Array(readFileSync(join(ASSETS_DIR, f)))]),
   )
-  return { fonts: loadFontFiles(), fallbackFamilies: [...FALLBACK_FAMILIES], images }
+  cachedFonts ??= loadFontFiles()
+  return { fonts: [...cachedFonts], fallbackFamilies: [...FALLBACK_FAMILIES], images: { ...cachedImages } }
 }
 
 /**

@@ -148,7 +148,6 @@ export function harness(
     addEventListener: (type: string, listener: (e: unknown) => void, options?: { capture?: boolean }) =>
       onWindow.push({ type, listener, capture: options?.capture ?? false }),
   })
-  // The tab's visibility is dom-input-hidden.test.ts's.
   vi.stubGlobal('document', { addEventListener: () => {} })
   const deps: DomInputDeps = {
     canvas: canvas as unknown as HTMLCanvasElement,

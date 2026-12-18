@@ -1,6 +1,6 @@
 // What `initialize` tells an agent about working in Dazbee. Where a layer sits and how it turns are as the renderer
 // draws it (`packages/renderer`'s scene and draw): in its frame's pixels wherever it is nested, turned clockwise
-// about its centre with the layers it holds; `instructions.test.ts` draws both.
+// about its centre with the layers it holds.
 import { MAX_DESIGN_CALLS_WAITING } from './limits.ts'
 
 /** The instructions an agent gets when it connects. */

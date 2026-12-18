@@ -1,5 +1,5 @@
 // An input generator for every command, the variants of an input the sweep runs
-// (commands/sweep.test.ts): valid extremes, wrong targets and junk, and the commands with a bug
+// (commands/restore-sweep.test.ts): valid extremes, wrong targets and junk, and the commands with a bug
 // that faults are made with.
 import { afterAll, beforeAll } from 'vitest'
 import { z } from 'zod'

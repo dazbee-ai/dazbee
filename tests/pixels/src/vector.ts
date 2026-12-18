@@ -8,7 +8,7 @@ import { PDFiumLibrary } from '@hyzyla/pdfium'
 import { Resvg } from '@resvg/resvg-js'
 
 import type { CanvasKit } from '@dazbee/canvaskit'
-import { renderDesign, renderVector, type ResourceBytes } from '@dazbee/renderer'
+import { renderDesign, renderVector, type ResourceBytes, type ResourceCache } from '@dazbee/renderer'
 
 import { type Pixels, REFERENCE_DIR } from './pixels.ts'
 
@@ -51,10 +51,11 @@ export async function renderThreeWays(
   json: unknown,
   frameId: string,
   bytes: ResourceBytes,
+  cache?: ResourceCache,
 ): Promise<ThreeWays> {
-  const cpu = overWhite(renderDesign(ck, json, frameId, bytes))
-  const pdf = await rasterisePdf(pdfium, renderVector(ck, json, frameId, bytes, 'pdf'))
-  const svg = rasteriseSvg(renderVector(ck, json, frameId, bytes, 'svg'))
+  const cpu = overWhite(renderDesign(ck, json, frameId, bytes, cache))
+  const pdf = await rasterisePdf(pdfium, renderVector(ck, json, frameId, bytes, 'pdf', cache))
+  const svg = rasteriseSvg(renderVector(ck, json, frameId, bytes, 'svg', cache))
   return { cpu, pdf, svg }
 }
 

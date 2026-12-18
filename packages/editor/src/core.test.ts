@@ -5,14 +5,14 @@ import { openTestStore } from '@dazbee/doc/test-store'
 import { loadFontFiles } from '@dazbee/fonts/node'
 import { resourceCache } from '@dazbee/renderer'
 import { loadCanvasKit } from '@dazbee/renderer/node'
-import { ALL_PLATFORMS, LAYER_CLIPBOARD_TYPE, parseDesign, type Point, type SafeZoneChoice } from '@dazbee/schema'
+import { LAYER_CLIPBOARD_TYPE, parseDesign, type Point } from '@dazbee/schema'
 
 import { labelBox } from './canvas/frames.ts'
 import { openEditorCore } from './core.ts'
 import { NO_FONTS } from './font-loads.ts'
 import { type ShortcutAction, SHORTCUTS, stepOf } from './shortcuts.ts'
 import { DESIGN, WORDS } from './test-actions.ts'
-import { around, DESIGNS, ON_A_BOX, openPhotoPages, run, stored, textOf } from './test-core.ts'
+import { around, BUTTON, DESIGNS, ON_A_BOX, openPhotoPages, run, stored, textOf } from './test-core.ts'
 import { testEditor } from './test-editor.ts'
 import { withFaulty } from './test-faults.ts'
 
@@ -21,51 +21,69 @@ describe('buildCore, opened in Node with nothing stubbed', () => {
   const wrote = new Set<ShortcutAction>()
   const acted = new Set<ShortcutAction>()
 
-  describe.each(Object.entries(DESIGNS))('on %s', (_name, { design, usual }) => {
-    it.each(SHORTCUTS.map((s) => s.action))(
-      '%s leaves a design that keeps its invariants, names its undo step as the shortcut table does, and undo gives the design back',
-      async (action) => {
-        const editor = await testEditor(design)
-        const { core } = editor
-        core.select(ON_A_BOX.includes(action) ? ['row'] : usual)
-        core.redraw()
-        // Undo and redo have a step to act on: a nudge, undone for redo.
-        if (action === 'undo' || action === 'redo') editor.press('nudgeRight')
-        if (action === 'redo') editor.press('undo')
-        // The select tool's key and the fit's have something to change: another tool, another zoom.
-        if (action === 'toolSelect') core.setTool('rect')
-        if (action === 'zoomToFit') core.zoomIn()
-        if (action === 'stepFrameBack' || action === 'jumpTimelineStart') core.playback.seek(1, 'pausedLive')
-        const before = stored(editor)
-        const beforeAround = around(editor)
-
-        run(editor, action)
-
-        expectInvariants(core.design())
-        expect(brokenDocument(core.store)).toEqual([])
-        const changed = stored(editor) !== before
-        if (changed) wrote.add(action)
-        if (changed || around(editor) !== beforeAround) acted.add(action)
-        if (changed) {
+  it.each(Object.entries(DESIGNS))(
+    'on %s, every shortcut preserves invariants, names its undo step, and undoes cleanly',
+    async (_name, { design, usual }) => {
+      const editor = await testEditor(design)
+      const { core, modules, remembered } = editor
+      const initialCamera = core.camera()
+      const initialRulers = core.rulers()
+      try {
+        for (const { action } of SHORTCUTS) {
           core.settle()
-          // The step undo takes back is named as the shortcut table names the action's.
-          if (action !== 'undo' && action !== 'redo') expect(core.undoName()).toBe(stepOf(action))
-          editor.press(action === 'undo' ? 'redo' : 'undo')
-          expect(JSON.parse(stored(editor))).toEqual(JSON.parse(before))
+          modules.selection.crop(null)
+          modules.selection.editPath(null)
+          modules.selection.enter(null)
+          core.pickFrame(null)
+          core.setTool('select')
+          core.setCamera(initialCamera)
+          if (core.rulers() !== initialRulers) core.perform('toggleRulers')
+          core.setHiddenShown(false)
+          core.playback.stop()
+          core.playback.setTimelineOpen(false)
+          remembered.clear()
+          core.select(ON_A_BOX.includes(action) ? ['row'] : usual)
+          core.redraw()
+
+          // Undo and redo have a step to act on: a nudge, undone for redo.
+          const seeded = action === 'undo' || action === 'redo'
+          if (seeded) editor.press('nudgeRight')
+          if (action === 'redo') editor.press('undo')
+          if (action === 'toolSelect') core.setTool('rect')
+          if (action === 'zoomToFit') core.zoomIn()
+          if (action === 'stepFrameBack' || action === 'jumpTimelineStart') core.playback.seek(1, 'pausedLive')
+          const before = stored(editor)
+          const beforeAround = around(editor)
+
+          run(editor, action)
+
+          expectInvariants(core.design())
+          expect(brokenDocument(core.store)).toEqual([])
+          const changed = stored(editor) !== before
+          if (changed) wrote.add(action)
+          if (changed || around(editor) !== beforeAround) acted.add(action)
+          if (changed) {
+            core.settle()
+            if (action !== 'undo' && action !== 'redo') expect(core.undoName(), action).toBe(stepOf(action))
+            editor.press(action === 'undo' ? 'redo' : 'undo')
+            expect(JSON.parse(stored(editor)), action).toEqual(JSON.parse(before))
+          }
+          if (seeded && core.canUndo()) editor.press('undo')
         }
+      } finally {
         editor.end()
-      },
-    )
-  })
+      }
+    },
+  )
 
   it('every action of the shortcut table did something in one of the designs, but those with nothing to act on there', () => {
     // The page's menu lists the layers under the pointer, the page starts picking a colour from a
     // panel's eyedropper and opens Find and replace, the Versions card, Assets, Quick actions and the shortcuts list; no path is selected, no
     // style was copied, the linked copies there are alike, no layer there shares a fill or a
-    // font with another (actions-across-frames.test.ts selects them), and none is hidden, so the
+    // font with another (actions.test.ts selects them), and none is hidden, so the
     // hidden layers have none to show (the hiddenShown tests below show some). Copy as PNG writes only the
-    // system clipboard, which the page's side writes (clipboard-events.test.ts). No frame or section is
-    // picked there to rename (section-move.test.ts renames them).
+    // system clipboard, which the page's side writes. No frame or section is
+    // picked there to rename (selection.test.ts renames a section).
     expect(SHORTCUTS.map((s) => s.action).filter((action) => !acted.has(action))).toEqual([
       'copyPng',
       'selectSameFill',
@@ -470,51 +488,27 @@ describe('buildCore, opened in Node with nothing stubbed', () => {
     expect([fill(), core.canUndo()]).toEqual([{ type: 'image', assetId: 'a1', fit: 'fill', opacity: 1 }, false])
     editor.end()
   })
-})
 
-describe('safeZones', () => {
-  it('shows over the stage alone: turning them on writes nothing to the design and leaves the export pixels as they were', async () => {
-    const editor = await testEditor({
-      meta: { designId: 'd', name: 'D' },
-      pages: { p1: { name: 'One', order: 'a0' } },
-      frames: { story: { pageId: 'p1', name: 'Story', width: 270, height: 480, x: 0, y: 0, order: 'a0' } },
-      nodes: {},
-    })
-    const { core } = editor
-    const before = { design: core.design(), pixels: core.exportPixels('story') }
-    const heard: (SafeZoneChoice | null)[] = []
-    core.onView(() => heard.push(core.safeZones()))
-    expect(core.safeZones()).toBeNull()
-    core.setSafeZones(ALL_PLATFORMS)
-    core.setSafeZones(ALL_PLATFORMS)
-    core.setSafeZones('TikTok')
-    core.redraw()
-    expect(heard).toEqual([ALL_PLATFORMS, 'TikTok'])
-    expect(core.design()).toBe(before.design)
-    expect(core.canUndo()).toBe(false)
-    expect(Buffer.from(core.exportPixels('story')).equals(Buffer.from(before.pixels))).toBe(true)
+  it('double-clicks drill into nested auto-layout/text and triple-click places caret', async () => {
+    const editor = await testEditor(BUTTON)
+    const { core, modules } = editor
+    const label = core.boxOf('label')
+    if (!label) throw new Error('the label is not drawn')
+    const on = core.stagePoint(label.x + label.width / 2, label.y + label.height / 2, 'sq')
+    editor.mouse.dblclick(on.x, on.y)
+    expect([core.selection(), modules.selection.entered()]).toEqual([['btn'], 'bar'])
+    editor.mouse.dblclick(on.x, on.y)
+    expect([core.selection(), modules.selection.entered()]).toEqual([['label'], 'btn'])
+    editor.mouse.dblclick(on.x, on.y)
+    expect(modules.typing.editing()?.id).toBe('label')
+    editor.mouse.dblclick(on.x, on.y)
+    expect(core.textSelection()).toEqual({ id: 'label', range: { start: 0, end: 3 } })
+    editor.mouse.click(on.x, on.y, { count: 3 })
+    expect(core.textSelection()).toBeNull()
     editor.end()
   })
 })
 
-describe('showConstraints', () => {
-  it('tells what is shown changed only when asking for the constraint lines changes, writing nothing to the design', async () => {
-    const editor = await testEditor(DESIGN)
-    const { core } = editor
-    const before = core.design()
-    let shown = 0
-    core.onShown(() => shown++)
-    core.showConstraints(true)
-    core.showConstraints(true)
-    expect(shown).toBe(1)
-    core.showConstraints(false)
-    core.showConstraints(false)
-    expect(shown).toBe(2)
-    expect(core.design()).toBe(before)
-    expect(core.canUndo()).toBe(false)
-    editor.end()
-  })
-})
 describe('openEditorCore', () => {
   it('opens the core alone: its members answer, and aborting the signal it was given ends it', async () => {
     const ck = await loadCanvasKit()

@@ -46,7 +46,7 @@ test('tries again when the server never answers', async () => {
   const hung = createServer(() => {})
   await new Promise((resolve) => hung.listen(0, '127.0.0.1', resolve))
   const url = `http://127.0.0.1:${hung.address().port}/canvaskit.wasm`
-  await assert.rejects(download(url, { attempts: 2, wait: 1, timeout: 200 }), /failed/)
+  await assert.rejects(download(url, { attempts: 2, wait: 1, timeout: 50 }), /failed/)
   hung.closeAllConnections()
   await new Promise((resolve) => hung.close(resolve))
 })

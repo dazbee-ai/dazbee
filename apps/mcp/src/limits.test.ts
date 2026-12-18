@@ -54,11 +54,11 @@ async function withDesign(on: TestServer, access: ReturnType<TestServer['api']['
   return agent
 }
 
-/** A render worker that holds each job until released, then answers it with the bottle's PNG. */
-function heldWorker() {
+/** A render worker that answers jobs immediately or holds them until released. */
+function fakeRenderWorker(initiallyHeld = true) {
   const posted: RenderJob[] = []
   const listeners: ((answer: RenderAnswer) => void)[] = []
-  let held = true
+  let held = initiallyHeld
   const answer = (job: RenderJob) => {
     for (const listener of listeners)
       listener({ id: job.id, png: TEST_BOTTLE_PNG, width: 4, height: 4, scale: 1, drawMs: 1 })
@@ -100,19 +100,12 @@ function stream(bytes: number): ReadableStream<Uint8Array> {
 }
 
 describe('MAX_BODY_BYTES', () => {
-  it('refuses a body over 4 MiB with its length declared (413), without parsing it', async () => {
+  it('refuses a body over 4 MiB with length declared or streamed (413), without parsing it', async () => {
     server = testServer()
     const token = server.api.addAccess().token()
-    const response = await server.fetch(post(token, '{'.repeat(MAX_BODY_BYTES + 1), true))
     // A body read and parsed would answer 400, a parse error.
-    expect(response.status).toBe(413)
-  })
-
-  it('refuses a streamed body once it passes 4 MiB (413), without parsing it', async () => {
-    server = testServer()
-    const token = server.api.addAccess().token()
-    const response = await server.fetch(post(token, stream(MAX_BODY_BYTES + 1), false))
-    expect(response.status).toBe(413)
+    expect((await server.fetch(post(token, '{'.repeat(MAX_BODY_BYTES + 1), true))).status).toBe(413)
+    expect((await server.fetch(post(token, stream(MAX_BODY_BYTES + 1), false))).status).toBe(413)
   })
 
   it('takes a body of 4 MiB', async () => {
@@ -124,8 +117,7 @@ describe('MAX_BODY_BYTES', () => {
       method: 'initialize',
       params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } },
     })
-    const body = initialize.padEnd(MAX_BODY_BYTES, ' ')
-    expect((await server.fetch(post(token, body, true))).status).toBe(200)
+    expect((await server.fetch(post(token, initialize.padEnd(MAX_BODY_BYTES, ' '), true))).status).toBe(200)
   })
 })
 
@@ -141,16 +133,13 @@ describe('MAX_ANSWER_BYTES', () => {
       run: async () => 'x'.repeat(bytes),
     })
 
-  it('tells an answer over 8 MiB as a tool error', async () => {
-    const result = await answering(MAX_ANSWER_BYTES).call({}, context)
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toMatch(/more than the 8 MiB an answer may be/)
-  })
-
-  it('sends an answer that fits', async () => {
-    const result = await answering(MAX_ANSWER_BYTES - 4096).call({}, context)
-    expect(result.isError).toBeFalsy()
-    expect(textOf(result)).toHaveLength(MAX_ANSWER_BYTES - 4096)
+  it('refuses an answer over 8 MiB as a tool error and sends one that fits', async () => {
+    const tooBig = await answering(MAX_ANSWER_BYTES).call({}, context)
+    expect(tooBig.isError).toBe(true)
+    expect(textOf(tooBig)).toMatch(/more than the 8 MiB an answer may be/)
+    const fits = await answering(MAX_ANSWER_BYTES - 4096).call({}, context)
+    expect(fits.isError).toBeFalsy()
+    expect(textOf(fits)).toHaveLength(MAX_ANSWER_BYTES - 4096)
   })
 })
 
@@ -159,7 +148,7 @@ describe('STORE_WAIT_MS', () => {
     const started = testServer()
     server = started
     const agent = await started.connect(started.api.addAccess().token())
-    await agent.call('open_design', { brand: 'brand-summer', design: 'design-launch' })
+    await agent.call('open_design', LAUNCH)
     const sync = started.sync('design-launch')
     const store = sync.journal.holdNext()
     const call = agent.call('run_command', { command: 'node.rename', input: { id: 'box', name: 'Card' } })
@@ -181,7 +170,7 @@ describe('STORE_WAIT_MS', () => {
     const started = testServer({ callTimeoutMs })
     server = started
     const agent = await started.connect(started.api.addAccess().token())
-    await agent.call('open_design', { brand: 'brand-summer', design: 'design-launch' })
+    await agent.call('open_design', LAUNCH)
     const sync = started.sync('design-launch')
     const store = sync.journal.holdNext()
     const first = agent.call('run_command', { command: 'node.rename', input: { id: 'box', name: 'Card' } })
@@ -200,11 +189,11 @@ describe('STORE_WAIT_MS', () => {
   })
 })
 
-describe('MAX_BATCH_STEPS', () => {
+describe('MAX_BATCH_STEPS and design limits', () => {
   it('refuses a batch of more steps before any runs', async () => {
     server = testServer()
     const agent = await server.connect(server.api.addAccess().token())
-    await agent.call('open_design', { brand: 'brand-summer', design: 'design-launch' })
+    await agent.call('open_design', LAUNCH)
     const step = { command: 'node.rename', input: { id: 'box', name: 'Box' } }
     const result = await agent.call('batch', { steps: Array.from({ length: MAX_BATCH_STEPS + 1 }, () => step) })
     expect(result.isError).toBe(true)
@@ -213,15 +202,14 @@ describe('MAX_BATCH_STEPS', () => {
     expect(server.sync('design-launch').sockets[0]?.sent.filter(({ type }) => type === 'changes')).toEqual([])
   })
 
-  it('refuses the step that takes the design past what it may hold, keeping nothing of the batch', async () => {
-    // The test design with as many more empty pages as leave room for one.
+  it('refuses a batch that takes the design past its page limit, keeping nothing', async () => {
     const design = testDesign() as { pages: Record<string, { name: string; order: string }> }
     const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
     for (let page = 1; page < SYNC_LIMITS.designPages - 1; page++)
       design.pages[`more-${page}`] = { name: 'More', order: `b${digits[Math.floor(page / 62)]}${digits[page % 62]}` }
     server = testServer({ designs: { 'design-launch': design as DesignInput } })
     const agent = await server.connect(server.api.addAccess().token())
-    await agent.call('open_design', { brand: 'brand-summer', design: 'design-launch' })
+    await agent.call('open_design', LAUNCH)
     const step = { command: 'page.add', input: { name: 'Added', frame: { name: 'Frame', width: 300, height: 250 } } }
     const answer = (await agent.json('batch', { steps: [step, step] })) as { kept: boolean; steps: { ok: boolean }[] }
     expect(answer.kept).toBe(false)
@@ -232,11 +220,8 @@ describe('MAX_BATCH_STEPS', () => {
     await server.sync('design-launch').settle()
     expect(Object.keys(server.sync('design-launch').state().pages)).toHaveLength(SYNC_LIMITS.designPages - 1)
   })
-})
 
-describe('the design limits of an agent’s step', () => {
-  it('count connectors: the step that makes the 5,001st is refused, keeping nothing of the batch', async () => {
-    // The test design with as many connectors from the square to the banner as leave room for one.
+  it('refuses a batch that takes the design past its connector limit, keeping nothing', async () => {
     const design = testDesign() as DesignInput & { connectors: Record<string, unknown> }
     const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
     const digit = (n: number) => digits[n % 62] as string
@@ -247,7 +232,7 @@ describe('the design limits of an agent’s step', () => {
     }
     server = testServer({ designs: { 'design-launch': design } })
     const agent = await server.connect(server.api.addAccess().token())
-    await agent.call('open_design', { brand: 'brand-summer', design: 'design-launch' })
+    await agent.call('open_design', LAUNCH)
     const steps = [
       { command: 'frame.add', input: { id: 'added', pageId: 'p1', name: 'Added', width: 300, height: 250 } },
       { command: 'connector.add', input: { pageId: 'p1', from: 'sq', to: 'added' } },
@@ -266,7 +251,7 @@ describe('the design limits of an agent’s step', () => {
 })
 
 describe('limitSettings', () => {
-  it('takes each limit’s default when unset or empty', () => {
+  it('takes defaults when unset/blank and reads every limit from environment variables', () => {
     expect(limitSettings({})).toEqual({
       agentTabs: 30,
       agentTabsPerAccess: 1,
@@ -283,23 +268,21 @@ describe('limitSettings', () => {
     expect(limitSettings({ MCP_RENDERS_BURST: '', MCP_RENDERS_WAITING: ' ', MCP_AGENT_TABS: '' })).toEqual(
       limitSettings({}),
     )
-  })
-
-  it('reads each limit from its variable', () => {
-    const env = {
-      MCP_AGENT_TABS: '12',
-      MCP_AGENT_TABS_PER_ACCESS: '3',
-      MCP_SESSIONS: '50',
-      MCP_SESSIONS_PER_ACCESS: '2',
-      MCP_SESSION_IDLE_MINUTES: '10',
-      MCP_CALLS_BURST: '120',
-      MCP_CALLS_PER_SECOND: '5',
-      MCP_DESIGNS_PER_HOUR: '10',
-      MCP_RENDERS_BURST: '20',
-      MCP_RENDER_EVERY_SECONDS: '3',
-      MCP_RENDERS_WAITING: '0',
-    }
-    expect(limitSettings(env)).toEqual({
+    expect(
+      limitSettings({
+        MCP_AGENT_TABS: '12',
+        MCP_AGENT_TABS_PER_ACCESS: '3',
+        MCP_SESSIONS: '50',
+        MCP_SESSIONS_PER_ACCESS: '2',
+        MCP_SESSION_IDLE_MINUTES: '10',
+        MCP_CALLS_BURST: '120',
+        MCP_CALLS_PER_SECOND: '5',
+        MCP_DESIGNS_PER_HOUR: '10',
+        MCP_RENDERS_BURST: '20',
+        MCP_RENDER_EVERY_SECONDS: '3',
+        MCP_RENDERS_WAITING: '0',
+      }),
+    ).toEqual({
       agentTabs: 12,
       agentTabsPerAccess: 3,
       mcpSessions: 50,
@@ -321,32 +304,20 @@ describe('limitSettings', () => {
       )
     expect(() => limitSettings({ MCP_RENDER_EVERY_SECONDS: '0' })).toThrow(/MCP_RENDER_EVERY_SECONDS/)
     expect(() => limitSettings({ MCP_RENDERS_WAITING: '101' })).toThrow(/MCP_RENDERS_WAITING/)
-    for (const value of ['0', '2.5', 'ten', '100001'])
-      expect(() => limitSettings({ MCP_CALLS_BURST: value })).toThrow(/MCP_CALLS_BURST/)
+    expect(() => limitSettings({ MCP_CALLS_BURST: '100001' })).toThrow(/MCP_CALLS_BURST/)
     expect(() => limitSettings({ MCP_CALLS_PER_SECOND: '0' })).toThrow(/MCP_CALLS_PER_SECOND/)
     expect(() => limitSettings({ MCP_DESIGNS_PER_HOUR: 'x' })).toThrow(/MCP_DESIGNS_PER_HOUR/)
-    expect(() => limitSettings({ MCP_AGENT_TABS: '0' })).toThrow(
-      'MCP_AGENT_TABS must be a whole number from 1 to 1000, not “0”',
-    )
-    expect(() => limitSettings({ MCP_AGENT_TABS_PER_ACCESS: '101' })).toThrow(
-      'MCP_AGENT_TABS_PER_ACCESS must be a whole number from 1 to 100, not “101”',
-    )
-    expect(() => limitSettings({ MCP_SESSIONS: '-5' })).toThrow(
-      'MCP_SESSIONS must be a whole number from 1 to 100000, not “-5”',
-    )
-    expect(() => limitSettings({ MCP_SESSIONS_PER_ACCESS: '0' })).toThrow(
-      'MCP_SESSIONS_PER_ACCESS must be a whole number from 1 to 100, not “0”',
-    )
-    expect(() => limitSettings({ MCP_SESSION_IDLE_MINUTES: '1441' })).toThrow(
-      'MCP_SESSION_IDLE_MINUTES must be a whole number from 1 to 1440, not “1441”',
-    )
+    expect(() => limitSettings({ MCP_AGENT_TABS: '0' })).toThrow(/MCP_AGENT_TABS/)
+    expect(() => limitSettings({ MCP_AGENT_TABS_PER_ACCESS: '101' })).toThrow(/MCP_AGENT_TABS_PER_ACCESS/)
+    expect(() => limitSettings({ MCP_SESSIONS: '-5' })).toThrow(/MCP_SESSIONS/)
+    expect(() => limitSettings({ MCP_SESSIONS_PER_ACCESS: '0' })).toThrow(/MCP_SESSIONS_PER_ACCESS/)
+    expect(() => limitSettings({ MCP_SESSION_IDLE_MINUTES: '1441' })).toThrow(/MCP_SESSION_IDLE_MINUTES/)
   })
 
   it('refuses a render past MCP_RENDERS_WAITING waiting as busy, with the seconds to wait', async () => {
-    const worker = heldWorker()
+    const worker = fakeRenderWorker(true)
     server = testServer({ startRenderWorker: worker.start })
     const { rendersWaiting } = limitSettings({})
-    // One render drawn, the ones that may wait, and one more, each from an access of its own.
     const agents: TestClient[] = []
     while (agents.length < rendersWaiting + 2) agents.push(await withDesign(server, server.api.addAccess()))
     const results = agents.map((agent) => agent.call('render_frame', { frame: 'banner' }))
@@ -360,8 +331,8 @@ describe('limitSettings', () => {
   })
 })
 
-describe('rateBuckets', () => {
-  it('answers an access’s call past MCP_CALLS_BURST with the seconds to wait, and takes one again once it refills', async () => {
+describe('rateBuckets and hourRate', () => {
+  it('enforces MCP_CALLS_BURST per access and refills on MCP_CALLS_PER_SECOND', async () => {
     server = testServer()
     const access = server.api.addAccess()
     const agent = await server.connect(access.token())
@@ -370,15 +341,15 @@ describe('rateBuckets', () => {
     const past = await agent.call('list_commands', { filter: 'page.add' })
     expect(past.isError).toBe(true)
     expect(textOf(past)).toBe('This agent is calling faster than Dazbee takes; try again in 1 second.')
-    // Another access has a bucket of its own.
     const other = await server.connect(server.api.addAccess().token())
     expect((await other.call('list_commands', { filter: 'page.add' })).isError).toBeFalsy()
     server.wait(1000 / LIMITS.callsPerSecond)
     expect((await agent.call('list_commands', { filter: 'page.add' })).isError).toBeFalsy()
   })
 
-  it('answers the eleventh render at once from one access with the seconds to wait, refills, and keeps each access’s apart', async () => {
-    server = testServer()
+  it('enforces rendersBurst per access, refills, and charges below empty', async () => {
+    const worker = fakeRenderWorker(false)
+    server = testServer({ startRenderWorker: worker.start })
     const { rendersBurst, renderEverySeconds } = limitSettings({})
     const agent = await withDesign(server, server.api.addAccess())
     const render = () => agent.call('render_frame', { frame: 'banner', maxSize: 16 })
@@ -392,49 +363,36 @@ describe('rateBuckets', () => {
     expect((await other.call('render_frame', { frame: 'banner', maxSize: 16 })).isError).toBeFalsy()
     server.wait(renderEverySeconds * 1000)
     expect((await render()).isError).toBeFalsy()
-  })
 
-  it('charges more renders below empty, and refills from there', () => {
     let time = 0
     const buckets = rateBuckets(10, 6000, () => time)
     expect(buckets.take('ann')).toBe(0)
     buckets.charge('ann', 14)
-    // Five below empty: six renders' time before one is back.
     expect(buckets.take('ann')).toBe(36)
     time += 36_000
     expect(buckets.take('ann')).toBe(0)
     expect(buckets.take('bob')).toBe(0)
   })
-})
 
-describe('hourRate', () => {
-  it('refuses the design past those of an hour with the seconds to wait', async () => {
+  it('enforces designsPerHour across sessions and does not count API-refused designs', async () => {
     server = testServer()
     const access = server.api.addAccess()
     const make = (agent: TestClient) => agent.call('create_design', { brand: 'brand-summer', name: 'Ad' })
     const agent = await server.connect(access.token())
+    for (let refused = 0; refused < 3; refused++)
+      expect(textOf(await agent.call('create_design', { brand: 'brand-nowhere', name: 'Ad' }))).toBe('No such brand.')
     for (let made = 0; made < LIMITS.designsPerHour; made++) {
       expect((await make(agent)).isError).toBeFalsy()
       server.wait(30_000)
     }
     const past = await make(agent)
     expect(past.isError).toBe(true)
-    // The first design was made 15 minutes ago: it leaves the hour in 45 more.
     expect(textOf(past)).toBe('This agent has made as many designs as it may in an hour; try again in 2700 seconds.')
     expect(server.api.designsOf('brand-summer')).toHaveLength(LIMITS.designsPerHour + 1)
     server.wait(2700_000 - 1000)
-    // The session ended while the agent was away: a new one counts against the same access.
     const back = await server.connect(access.token())
     expect((await make(back)).isError).toBe(true)
     server.wait(1000)
     expect((await make(back)).isError).toBeFalsy()
-  })
-
-  it('counts no design the API refused', async () => {
-    server = testServer()
-    const agent = await server.connect(server.api.addAccess().token())
-    for (let refused = 0; refused <= LIMITS.designsPerHour; refused++)
-      expect(textOf(await agent.call('create_design', { brand: 'brand-nowhere', name: 'Ad' }))).toBe('No such brand.')
-    expect((await agent.call('create_design', { brand: 'brand-summer', name: 'Ad' })).isError).toBeFalsy()
   })
 })

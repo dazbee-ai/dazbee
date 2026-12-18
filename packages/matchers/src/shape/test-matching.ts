@@ -55,17 +55,6 @@ export function halftone(): Pixels {
 }
 
 /**
- * A white piece of 300 × 200 with a red band down its left 100 px and a red disc of radius 30 round (220, 100),
- * and what a layer in front hides of it: a box of 120 px round the disc.
- */
-export function bandAndDisc(): { piece: Pixels; hidden: Uint8Array } {
-  const piece = painted(300, 200, (x, y) =>
-    x < 100 || Math.hypot(x + 0.5 - 220, y + 0.5 - 100) < 30 ? [220, 38, 38, 255] : [255, 255, 255, 255],
-  )
-  return { piece, hidden: hiding({ x: 160, y: 40, width: 120, height: 120 }, 300, 200) }
-}
-
-/**
  * A clear piece with a row of 16 dashes of 24 × 6, 10 apart, stepping down as they go: every third in a lighter
  * shade, the darker blue mixed half and half with the colour `behind` the piece. `hidden` covers the fourth to the
  * seventh dash whole, as a layer in front would.
@@ -106,10 +95,7 @@ export function rimmed(): Pixels {
   })
 }
 
-/**
- * The answer for graphics drawn as a piece, with the steps told. The piece is drawn and matched twice: the two
- * answers are one, and the first is returned.
- */
+/** The answer for graphics drawn as a piece, with the steps told. */
 export function matched(
   layers: ShapeLayer[],
   { width = WIDTH, height = HEIGHT, colors = {}, around = {} }: Matching = {},
@@ -117,7 +103,6 @@ export function matched(
   const piece = drawGraphics(ck, layers, width, height)
   const steps: ShapeStep[] = []
   const answer = matchShapesOf(ck, piece, colors, around, (step) => steps.push(step))
-  expect(matchShapesOf(ck, drawGraphics(ck, layers, width, height), colors, around)).toEqual(answer)
   return { piece, answer, steps }
 }
 

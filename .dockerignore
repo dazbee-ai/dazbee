@@ -1,5 +1,5 @@
-# What the images' builds never read: installed and built files, which each build makes itself, and
-# settings and secrets, which a running container gets from its environment.
+# What the images' builds never read: installed and built files, which each build makes itself,
+# tests and fixtures, Python and prototype folders, and settings/secrets injected at runtime.
 **/node_modules
 **/.next
 **/.turbo
@@ -9,13 +9,33 @@
 .git
 .github
 .claude
+.impeccable
+.ruff_cache
 .vscode
 .try-it
 reference
+prototypes
+python
 deploy
 docs
 **/.env*
 packages/canvaskit/bin
 packages/canvaskit/.skia
+packages/matchers/.files
+packages/matchers/fixtures
+packages/ai/src/features/fixtures
 apps/web/public/vendor
-tests/pixels/output
+
+# Keep only workspace package.json manifests in test/tool/landing folders so `pnpm install --frozen-lockfile` succeeds.
+tests/**
+!tests/*/package.json
+tools/**
+!tools/*/package.json
+apps/landing/**
+!apps/landing/package.json
+
+# Test files are verified in CI's test jobs and never imported by production code.
+**/*.test.ts
+**/*.test.tsx
+**/*.test.mjs
+**/*.test.js

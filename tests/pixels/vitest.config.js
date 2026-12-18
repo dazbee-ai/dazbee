@@ -3,11 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 import preset from '@dazbee/config/vitest'
 
 /** The speed checks, which time work and so run alone, after every other test (`vitest.speed.config.js`). */
-export const SPEED_CHECKS = [
-  'src/extrusion-speed.test.ts',
-  'src/flow-drag-speed.test.ts',
-  'src/frame-resize-speed.test.ts',
-]
+export const SPEED_CHECKS = ['src/speed.test.ts']
 
 export default defineConfig({
   ...preset,

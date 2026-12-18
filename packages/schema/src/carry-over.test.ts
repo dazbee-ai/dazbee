@@ -52,74 +52,14 @@ const textAt15 = () => ({
   },
 })
 
-describe('carryOverLayer', () => {
-  it('carries letter spacing stored as pixels over to pixels with their unit, in the style and each run', () => {
-    expect(carryOverLayer(storedText())).toMatchObject({
-      props: {
-        style: { letterSpacing: { unit: 'px', value: 2 } },
-        runs: [{ start: 0, end: 2, style: { letterSpacing: { unit: 'px', value: -1 }, fontSize: 30 } }],
-      },
-    })
-  })
-
-  it('gives back the same object for a layer that needs no carrying over, and never changes the one given', () => {
-    const shape = minimal().nodes.r1
-    expect(carryOverLayer(shape)).toBe(shape)
-    const current = {
-      ...storedText(),
-      props: { ...storedText().props, style: { fontSize: 1, letterSpacing: { unit: 'percent', value: 2 } }, runs: [] },
-    }
-    expect(carryOverLayer(current)).toBe(current)
-    const stored = storedText()
-    carryOverLayer(stored)
-    expect(stored.props.style.letterSpacing).toBe(2)
-    for (const odd of [null, 3, 'text', { type: 'text' }, { type: 'text', props: { style: 'x', runs: 'y' } }])
-      expect(carryOverLayer(odd)).toBe(odd)
-  })
-
-  it('reads a text stored at version 20 unchanged, with no extrusion', () => {
-    const at15 = textAt15()
-    const image = { type: 'image', assetId: 'photo', fit: 'tile', tileScale: 0.5, opacity: 1 }
-    const style = { fontFamily: 'Noto Sans', fontWeight: 700, fontStyle: 'normal', fontSize: 40, color: '#111111FF' }
-    const stored = {
-      ...at15,
-      props: {
-        ...at15.props,
-        style: { ...style, letterSpacing: { unit: 'percent', value: 0 }, image, raise: 10 },
-        runs: [{ start: 0, end: 3, style: { color: '#FF0000FF', image: { ...image, fit: 'fill' }, turn: 5 } }],
-        bounce: { style: 'random', amount: 30, seed: 2 },
-        curve: { shape: 'wave', amount: 20 },
-      },
-    }
-    expect(carryOverLayer(stored)).toBe(stored)
-    const parsed = parseLayer(stored)
-    expect(parsed).toEqual({ success: true, layer: structuredClone(stored) })
-    expect(parsed.success && parsed.layer.props).not.toHaveProperty('extrusion')
-  })
-
-  it('reads a text stored at version 19 unchanged, with no image fill', () => {
-    const at15 = textAt15()
-    const stored = {
-      ...at15,
-      props: {
-        ...at15.props,
-        style: { ...at15.props.style, raise: 20 },
-        runs: [{ start: 0, end: 3, style: { color: '#FF0000FF', raise: -30, turn: 5 } }],
-        curve: { shape: 'arcDown', amount: 20 },
-        straightBox: { width: 7.5, height: 3 },
-      },
-    }
-    expect(carryOverLayer(stored)).toBe(stored)
-    const parsed = parseLayer(stored)
-    expect(parsed).toEqual({ success: true, layer: structuredClone(stored) })
-    const text = parsed.success && parsed.layer.type === 'text' ? parsed.layer.props : null
-    expect(text?.style).not.toHaveProperty('image')
-    expect(text?.runs[0]?.style).not.toHaveProperty('image')
-  })
-
-  it('reads a text stored at version 18 unchanged, with no raise', () => {
-    const at15 = textAt15()
-    const stored = {
+const versionedText = (version: 15 | 16 | 17 | 18 | 19 | 20) => {
+  const at15 = textAt15()
+  if (version === 15) return at15
+  if (version === 16) return { ...at15, props: { ...at15.props, curve: { shape: 'wave', amount: 30 } } }
+  if (version === 17)
+    return { ...at15, props: { ...at15.props, boxMode: 'fixed', curve: { shape: 'circle', amount: 50 } } }
+  if (version === 18)
+    return {
       ...at15,
       props: {
         ...at15.props,
@@ -130,43 +70,79 @@ describe('carryOverLayer', () => {
         straightBox: { width: 7.5, height: 3 },
       },
     }
-    expect(carryOverLayer(stored)).toBe(stored)
-    const parsed = parseLayer(stored)
-    expect(parsed).toEqual({ success: true, layer: structuredClone(stored) })
-    const text = parsed.success && parsed.layer.type === 'text' ? parsed.layer.props : null
-    expect(text?.style).not.toHaveProperty('raise')
-    expect(text?.runs[0]?.style).not.toHaveProperty('raise')
+  if (version === 19)
+    return {
+      ...at15,
+      props: {
+        ...at15.props,
+        style: { ...at15.props.style, raise: 20 },
+        runs: [{ start: 0, end: 3, style: { color: '#FF0000FF', raise: -30, turn: 5 } }],
+        curve: { shape: 'arcDown', amount: 20 },
+        straightBox: { width: 7.5, height: 3 },
+      },
+    }
+  const image = { type: 'image', assetId: 'photo', fit: 'tile', tileScale: 0.5, opacity: 1 }
+  const style = { fontFamily: 'Noto Sans', fontWeight: 700, fontStyle: 'normal', fontSize: 40, color: '#111111FF' }
+  return {
+    ...at15,
+    props: {
+      ...at15.props,
+      style: { ...style, letterSpacing: { unit: 'percent', value: 0 }, image, raise: 10 },
+      runs: [{ start: 0, end: 3, style: { color: '#FF0000FF', image: { ...image, fit: 'fill' }, turn: 5 } }],
+      bounce: { style: 'random', amount: 30, seed: 2 },
+      curve: { shape: 'wave', amount: 20 },
+    },
+  }
+}
+
+describe('carryOverLayer', () => {
+  it('carries bare-pixel letter spacing over in style and runs without mutating input, and leaves current or odd values as-is', () => {
+    const stored = storedText()
+    expect(carryOverLayer(stored)).toMatchObject({
+      props: {
+        style: { letterSpacing: { unit: 'px', value: 2 } },
+        runs: [{ start: 0, end: 2, style: { letterSpacing: { unit: 'px', value: -1 }, fontSize: 30 } }],
+      },
+    })
+    expect(stored.props.style.letterSpacing).toBe(2)
+
+    const shape = minimal().nodes.r1
+    expect(carryOverLayer(shape)).toBe(shape)
+    const current = {
+      ...storedText(),
+      props: { ...storedText().props, style: { fontSize: 1, letterSpacing: { unit: 'percent', value: 2 } }, runs: [] },
+    }
+    expect(carryOverLayer(current)).toBe(current)
+    for (const odd of [null, 3, 'text', { type: 'text' }, { type: 'text', props: { style: 'x', runs: 'y' } }])
+      expect(carryOverLayer(odd)).toBe(odd)
   })
 
-  it('reads a text stored at version 17 unchanged, with no straight box', () => {
-    const curve = { shape: 'circle', amount: 50 }
-    const stored = { ...textAt15(), props: { ...textAt15().props, boxMode: 'fixed', curve } }
-    expect(carryOverLayer(stored)).toBe(stored)
-    const parsed = parseLayer(stored)
-    expect(parsed).toEqual({ success: true, layer: structuredClone(stored) })
-    expect(parsed.success && parsed.layer.props).not.toHaveProperty('straightBox')
-  })
-
-  it('reads a text stored at version 16 unchanged, with no bounce or letter turn', () => {
-    const stored = { ...textAt15(), props: { ...textAt15().props, curve: { shape: 'wave', amount: 30 } } }
-    expect(carryOverLayer(stored)).toBe(stored)
-    const parsed = parseLayer(stored)
-    expect(parsed).toEqual({ success: true, layer: structuredClone(stored) })
-    expect(parsed.success && parsed.layer.props).not.toHaveProperty('bounce')
-    expect(parsed.success && parsed.layer.type === 'text' && parsed.layer.props.style).not.toHaveProperty('turn')
-  })
-
-  it('reads a text stored at version 15 unchanged, with no curve', () => {
-    const stored = textAt15()
-    expect(carryOverLayer(stored)).toBe(stored)
-    const parsed = parseLayer(stored)
-    expect(parsed).toEqual({ success: true, layer: textAt15() })
-    expect(parsed.success && parsed.layer.props).not.toHaveProperty('curve')
-  })
+  it.each([
+    [15, ['curve'], []],
+    [16, ['bounce'], ['turn']],
+    [17, ['straightBox'], []],
+    [18, [], ['raise']],
+    [19, [], ['image']],
+    [20, ['extrusion'], []],
+  ] as const)(
+    'reads a text stored at version %i unchanged, with no newer fields',
+    (version, absentProps, absentStyle) => {
+      const stored = versionedText(version)
+      expect(carryOverLayer(stored)).toBe(stored)
+      const parsed = parseLayer(stored)
+      expect(parsed).toEqual({ success: true, layer: structuredClone(stored) })
+      if (!parsed.success || parsed.layer.type !== 'text') throw new Error('expected text layer')
+      for (const key of absentProps) expect(parsed.layer.props).not.toHaveProperty(key)
+      for (const key of absentStyle) {
+        expect(parsed.layer.props.style).not.toHaveProperty(key)
+        expect(parsed.layer.props.runs[0]?.style).not.toHaveProperty(key)
+      }
+    },
+  )
 })
 
-describe('carryOverLayers', () => {
-  it('carries over every layer of a record of layers, keeping the record when none changes', () => {
+describe('carryOverLayers & carryOverTextStyle', () => {
+  it('carries over records of layers while preserving unchanged entries and records', () => {
     const nodes = { r1: minimal().nodes.r1, t1: storedText() }
     const carried = carryOverLayers(nodes)
     expect(carried.r1).toBe(nodes.r1)
@@ -174,10 +150,8 @@ describe('carryOverLayers', () => {
     const plain = { r1: minimal().nodes.r1 }
     expect(carryOverLayers(plain)).toBe(plain)
   })
-})
 
-describe('carryOverTextStyle', () => {
-  it('carries a copied text look holding letter spacing as pixels over, and leaves any other value', () => {
+  it('carries copied text styles holding pixel letter spacing over and leaves other values unchanged', () => {
     expect(carryOverTextStyle({ fontFamily: 'Inter', letterSpacing: 1.5 })).toEqual({
       fontFamily: 'Inter',
       letterSpacing: { unit: 'px', value: 1.5 },

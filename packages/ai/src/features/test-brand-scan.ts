@@ -6,14 +6,15 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { and, asc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll } from 'vitest'
 
-import { brandKits, fontFaces, newId, pastAds } from '@dazbee/db'
+import { aiPrices, brandKits, fontFaces, newId, pastAds } from '@dazbee/db'
+import { loadCanvasKit } from '@dazbee/renderer/node'
 import type { BrandScanInput, UsageUnit } from '@dazbee/schema'
 
 import type { PictureFiles } from '../call.ts'
 import { PUBLIC_ADDRESS, type TestSites, testSites } from '../outside/test-sites.ts'
 import type { RecordedCall } from '../sellers/recording.ts'
 import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest, useSeller } from '../sellers/seller.ts'
-import { addPrices, db, memoryFiles, newSeller, pngOf } from '../test-ai.ts'
+import { db, memoryFiles, newSeller, pngOf } from '../test-ai.ts'
 import { type FlowWorkspace, runFlow, saveFlow } from './test-features.ts'
 import type { FeatureRun } from './types.ts'
 
@@ -91,23 +92,40 @@ beforeAll(async () => {
   sites.serve(BRANDS.rocketlane.logo.host, BRANDS.rocketlane.logo.path, (_request, response) =>
     response.writeHead(200, { 'content-type': 'image/svg+xml' }).end(LOGO_SVG),
   )
-  // Every picture the recorded ads and posts link to, each a small picture of its own.
+  // Every picture the recorded ads and posts link to, each a small picture of its own using one shared surface.
+  const ck = await loadCanvasKit()
+  const surface = ck.MakeSurface(8, 8)
+  if (!surface) throw new Error('no surface')
+  const paint = new ck.Paint()
+  const canvas = surface.getCanvas()
+  const rect = ck.XYWHRect(0, 0, 8, 8)
   let made = 0
-  for (const brand of Object.keys(BRANDS) as Brand[]) {
-    for (const fn of ['ad-library', 'linkedin-ads', 'posts']) {
-      for (const call of recordedCalls(brand, fn)) {
-        if (call.output.kind !== 'text') continue
-        for (const link of pictureLinks(call.output.json)) {
-          const url = new URL(link)
-          made++
-          const picture = await pngOf(8, 8, [made % 256, Math.floor(made / 256), 90, 255])
-          sites.resolveTo(url.hostname, [PUBLIC_ADDRESS])
-          sites.serve(url.hostname, `${url.pathname}${url.search}`, (_request, response) =>
-            response.writeHead(200, { 'content-type': 'image/png' }).end(picture),
-          )
+  try {
+    for (const brand of Object.keys(BRANDS) as Brand[]) {
+      for (const fn of ['ad-library', 'linkedin-ads', 'posts']) {
+        for (const call of recordedCalls(brand, fn)) {
+          if (call.output.kind !== 'text') continue
+          for (const link of pictureLinks(call.output.json)) {
+            const url = new URL(link)
+            made++
+            paint.setColor(ck.Color(made % 256, Math.floor(made / 256), 90, 1))
+            canvas.clear(ck.TRANSPARENT)
+            canvas.drawRect(rect, paint)
+            const snap = surface.makeImageSnapshot()
+            const picture = snap.encodeToBytes()
+            snap.delete()
+            if (!picture) throw new Error('no PNG')
+            sites.resolveTo(url.hostname, [PUBLIC_ADDRESS])
+            sites.serve(url.hostname, `${url.pathname}${url.search}`, (_request, response) =>
+              response.writeHead(200, { 'content-type': 'image/png' }).end(picture),
+            )
+          }
         }
       }
     }
+  } finally {
+    paint.delete()
+    surface.dispose()
   }
 })
 afterAll(() => sites.close())
@@ -126,11 +144,13 @@ export async function scan(
     onCall,
     job: saved,
     signal,
+    outside = sites.settings,
   }: {
     files?: PictureFiles
     onCall?: (fn: string) => Promise<void>
     job?: string
     signal?: AbortSignal
+    outside?: TestSites['settings']
   } = {},
 ) {
   const requests: SellerRequest[] = []
@@ -140,7 +160,7 @@ export async function scan(
   })
   const input: BrandScanInput = { brandId: who.brand, name: BRANDS[brand].name, website: BRANDS[brand].website }
   const job = saved ?? (await saveFlow(who, { kind: 'brand-scan', input }))
-  const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside: sites.settings }, signal)
+  const ended = await runFlow(job, { db, files, sellers: [seller.seller], outside }, signal)
   return { job, ended, requests }
 }
 
@@ -176,18 +196,26 @@ export function siteWith(brand: Brand, change: (page: Page) => Page): Answers {
   return { 'site-scrape': { ...site, json: change(site.json as Page) } }
 }
 
-/** The recorded calls of `fn` in the scan of `brand`, in their order. */
+const recordedCache = new Map<string, RecordedCall[]>()
+
+/** The recorded calls of `fn` in the scan of `brand`, in their order (cached per process). */
 export function recordedCalls(brand: Brand, fn: string): RecordedCall[] {
+  const key = `${brand}:${fn}`
+  const hit = recordedCache.get(key)
+  if (hit) return hit
   const dir = new URL(`${fn}/`, RECORDED)
   const calls: RecordedCall[] = []
-  if (!existsSync(dir)) return calls
-  for (const preset of readdirSync(dir)) {
-    for (const folder of readdirSync(new URL(`${preset}/`, dir))) {
-      const call = JSON.parse(readFileSync(new URL(`${preset}/${folder}/call.json`, dir), 'utf8')) as RecordedCall
-      if (call.job === `recorded-${brand}`) calls.push(call)
+  if (existsSync(dir)) {
+    for (const preset of readdirSync(dir)) {
+      for (const folder of readdirSync(new URL(`${preset}/`, dir))) {
+        const call = JSON.parse(readFileSync(new URL(`${preset}/${folder}/call.json`, dir), 'utf8')) as RecordedCall
+        if (call.job === `recorded-${brand}`) calls.push(call)
+      }
     }
   }
-  return calls.sort((a, b) => a.callIndex - b.callIndex)
+  calls.sort((a, b) => a.callIndex - b.callIndex)
+  recordedCache.set(key, calls)
+  return calls
 }
 
 /** The recorded output of `fn` in the scan of `brand`, at its place `index` or its first, which holds no pictures. */
@@ -249,8 +277,19 @@ async function recordedSeller(
     },
   }
   useSeller(adapter)
-  for (const model of ['firecrawl-scrape-v2', 'scrapecreators-api', 'gpt-6-luna', 'gpt-6.1-terra'])
-    await addPrices(seller, model, PRICES)
+  const models = ['firecrawl-scrape-v2', 'scrapecreators-api', 'gpt-6-luna', 'gpt-6.1-terra']
+  await db.insert(aiPrices).values(
+    models.flatMap((model) =>
+      PRICES.map((p) => ({
+        seller,
+        model,
+        unit: p.unit,
+        currency: 'USD',
+        pricePerMillion: p.pricePerMillion,
+        fee: 0,
+      })),
+    ),
+  )
   return adapter
 }
 

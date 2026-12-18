@@ -6,25 +6,39 @@
 FROM node:26.13.0-slim AS base
 WORKDIR /repo
 
+FROM base AS pnpm
+COPY package.json ./
+RUN --mount=type=cache,id=npm,target=/root/.npm,sharing=locked \
+    npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+
 # The workspace's manifests and lockfile, and the CanvasKit package its install fetches the build
 # into, so the install below is rebuilt only when one of them changes.
-FROM base AS manifests
-COPY . .
-RUN find . -path ./packages/canvaskit -prune -o -type f \
-      ! -name package.json ! -name pnpm-lock.yaml ! -name pnpm-workspace.yaml -exec rm {} +
-
-FROM base AS install
-COPY --from=manifests /repo ./
-RUN npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")" && \
-    pnpm install --frozen-lockfile --filter @dazbee/web...
+FROM pnpm AS install
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents apps/*/package.json packages/*/package.json tests/*/package.json tools/*/package.json ./
+COPY packages/canvaskit packages/canvaskit
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
+    pnpm install --frozen-lockfile --store-dir /pnpm/store --filter @dazbee/web...
 
 FROM install AS build
-COPY packages packages
+COPY --parents \
+  packages/config \
+  packages/doc \
+  packages/editor \
+  packages/export \
+  packages/fonts \
+  packages/graphics \
+  packages/matchers \
+  packages/renderer \
+  packages/schema \
+  packages/svg \
+  ./
 COPY apps/web apps/web
 # The commit the build is of: Next's deploymentId, and what <html data-build> names.
 ARG BUILD_ID=dev
 ENV BUILD_ID=$BUILD_ID NEXT_TELEMETRY_DISABLED=1
-RUN pnpm --filter @dazbee/web build
+RUN --mount=type=cache,id=nextjs,target=/repo/apps/web/.next/cache \
+    pnpm --filter @dazbee/web build
 
 FROM base
 LABEL org.opencontainers.image.source=https://github.com/dazbee-ai/dazbee

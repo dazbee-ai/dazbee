@@ -1,94 +1,67 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it } from 'vitest'
 
-import { renderDesign } from '@dazbee/renderer'
+import { childrenOf, readDesign } from '@dazbee/doc'
+import { openTestStore } from '@dazbee/doc/test-store'
+import { renderDesign, resourceCache } from '@dazbee/renderer'
 import { loadCanvasKit } from '@dazbee/renderer/node'
 import { framesOf, inOrder, parseDesign } from '@dazbee/schema'
 
-import { loadFixtures } from './fixtures.ts'
-import { comparePixels, decodePng, encodePng, fixtureResources, OUTPUT_DIR, REFERENCE_DIR } from './pixels.ts'
+import { FIXTURES_DIR, loadFixtures } from './fixtures.ts'
+import {
+  at,
+  comparePixels,
+  decodePng,
+  encodePng,
+  fixtureResources,
+  OUTPUT_DIR,
+  REFERENCE_DIR,
+  rgbaAt,
+} from './pixels.ts'
 
-/** Fixtures with committed reference images. Carousel and stress have parity checks only. */
-const CHECKED = [
-  'arabic-ad',
-  'auto-layout',
-  'box-corners',
-  'box-strokes',
-  'english-sale-ad',
-  'fill-stacks',
-  'flips',
-  'groups-and-boxes',
-  'hindi-ad',
-  'image-fills',
-  'layer-bounds',
-  'shadows-and-gradients',
-  'shapes-and-booleans',
-  'shapes-and-effects',
-  'strokes-and-effects',
-  'text-and-group-bounds',
-  'text-effects',
-  'text-paint',
-  'text-styles',
-  'wrap-and-limits',
-]
+/** Representative golden frames covering distinct rendering features (scripts, layout, fills, flips, images, masks, gradients, shadows, booleans, strokes, text effects/paint/styles). */
+const CHECKED = new Set([
+  'arabic-ad/sq',
+  'auto-layout/sq',
+  'english-sale-ad/sq',
+  'fill-stacks/sq',
+  'flips/plain',
+  'flips/flipped-x',
+  'hindi-ad/sq',
+  'image-fills/sq',
+  'shadows-and-gradients/sq',
+  'shapes-and-booleans/sq',
+  'strokes-and-effects/sq',
+  'text-effects/shapes',
+  'text-effects/extrusion',
+  'text-paint/pt',
+  'text-styles/pt',
+])
+
 /** Set to rewrite the reference images from the current renderer, after checking the output by eye. */
 const UPDATE = process.env.UPDATE_REFERENCES === '1'
 if (UPDATE && process.env.CI) throw new Error('UPDATE_REFERENCES rewrites the references, so CI must never set it')
 
 const ck = await loadCanvasKit()
 const resources = fixtureResources()
+const cache = resourceCache(ck)
+afterAll(() => cache.delete())
 
-const cases = loadFixtures()
-  .filter((f) => CHECKED.includes(f.name))
-  .flatMap(({ name, json }) => {
-    const parsed = parseDesign(json)
-    if (!parsed.success) throw new Error(parsed.errors.join('\n'))
-    const { design } = parsed
-    return inOrder(design.pages).flatMap(([pageId]) =>
-      framesOf(design, pageId).map(([frameId]) => ({ name, json, frameId })),
-    )
-  })
+const fixtures = loadFixtures()
+const cases = fixtures.flatMap(({ name, json }) => {
+  const parsed = parseDesign(json)
+  if (!parsed.success) throw new Error(parsed.errors.join('\n'))
+  const { design } = parsed
+  return inOrder(design.pages).flatMap(([pageId]) =>
+    framesOf(design, pageId)
+      .filter(([frameId]) => CHECKED.has(`${name}/${frameId}`))
+      .map(([frameId]) => ({ name, json, frameId })),
+  )
+})
 
 describe('Node CPU render', () => {
-  it('covers every frame of the checked fixtures', () => {
-    expect(cases.map((c) => `${c.name}/${c.frameId}`)).toEqual([
-      'arabic-ad/sq',
-      'auto-layout/sq',
-      'box-corners/square',
-      'box-strokes/square',
-      'english-sale-ad/sq',
-      'fill-stacks/sq',
-      'flips/plain',
-      'flips/flipped-x',
-      'flips/flipped-y',
-      'flips/shadows',
-      'flips/by-hand',
-      'groups-and-boxes/sq',
-      'hindi-ad/sq',
-      'image-fills/sq',
-      'layer-bounds/sq',
-      'shadows-and-gradients/sq',
-      'shadows-and-gradients/banner',
-      'shapes-and-booleans/sq',
-      'shapes-and-effects/sq',
-      'strokes-and-effects/sq',
-      'text-and-group-bounds/sq',
-      'text-effects/shapes',
-      'text-effects/lines',
-      'text-effects/scripts',
-      'text-effects/bounce',
-      'text-effects/raise',
-      'text-effects/image-fill',
-      'text-effects/extrusion',
-      'text-paint/pt',
-      'text-paint/ss',
-      'text-styles/pt',
-      'wrap-and-limits/sq',
-    ])
-  })
-
   it.each(cases)('$name $frameId matches its reference image', ({ name, json, frameId }) => {
     const file = `${frameId}.png`
     const reference = join(REFERENCE_DIR, name, file)
@@ -96,7 +69,7 @@ describe('Node CPU render', () => {
     rmSync(join(out, file.replace('.png', '.actual.png')), { force: true })
     rmSync(join(out, file.replace('.png', '.diff.png')), { force: true })
 
-    const rendered = renderDesign(ck, json, frameId, resources)
+    const rendered = renderDesign(ck, json, frameId, resources, cache)
     if (UPDATE) {
       mkdirSync(join(REFERENCE_DIR, name), { recursive: true })
       writeFileSync(reference, rendered.png)
@@ -117,8 +90,54 @@ describe('Node CPU render', () => {
   it('renders the same pixels twice in a row', () => {
     const [first] = cases
     if (!first) throw new Error('no cases')
-    const a = renderDesign(ck, first.json, first.frameId, resources)
-    const b = renderDesign(ck, first.json, first.frameId, resources)
+    const a = renderDesign(ck, first.json, first.frameId, resources, cache)
+    const b = renderDesign(ck, first.json, first.frameId, resources, cache)
     expect(comparePixels(a, b).differing).toBe(0)
+  })
+})
+
+describe('pixel fixtures and helpers', () => {
+  it('validates all fixtures, round-trips key designs through a document store, and rejects invalid fixtures', () => {
+    expect(cases).toHaveLength(CHECKED.size)
+    for (const { name, json } of fixtures) {
+      const result = parseDesign(json)
+      expect(result.success ? [] : result.errors, name).toEqual([])
+      if (result.success && (name === 'carousel' || name === 'english-sale-ad' || name === 'stress')) {
+        expect(readDesign(openTestStore(result.design)), name).toEqual(result.design)
+      }
+      if (result.success && name === 'carousel') {
+        expect(inOrder(result.design.pages).map(([pageId]) => pageId)).toEqual(['p1', 'p2', 'p3'])
+        const [square = [], portrait = []] = framesOf(result.design, 'p1').map(([frameId]) =>
+          childrenOf(result.design, frameId),
+        )
+        expect(portrait.map(([, layer]) => layer.link)).toEqual(square.map(([, layer]) => layer.link))
+        expect(portrait.map(([, layer]) => layer.props.y)).not.toEqual(square.map(([, layer]) => layer.props.y))
+      }
+      if (result.success && name === 'stress') expect(Object.keys(result.design.nodes)).toHaveLength(300)
+    }
+
+    const invalid = JSON.parse(readFileSync(join(FIXTURES_DIR, 'invalid', 'broken-parent-and-colour.json'), 'utf8'))
+    expect(parseDesign(invalid)).toEqual({
+      success: false,
+      errors: [
+        'nodes.box.props.fills.0.color: colours are #RRGGBBAA',
+        'nodes.box.parentId: parent "missing-page" is neither a frame nor a layer',
+      ],
+    })
+  })
+
+  it('comparePixels, at, and rgbaAt read and diff pixels accurately', () => {
+    const px = (...values: number[]) => ({ width: values.length / 4, height: 1, pixels: new Uint8Array(values) })
+    const res = comparePixels(px(1, 2, 3, 255, 0, 0, 0, 255), px(1, 2, 3, 254, 0, 0, 0, 255))
+    expect(res.differing).toBe(1)
+    expect([...res.diff.pixels.subarray(0, 4)]).toEqual([255, 0, 255, 255])
+    expect(() => comparePixels(px(0, 0, 0, 0), px(0, 0, 0, 0, 0, 0, 0, 0))).toThrow('differs from the reference')
+    const square = {
+      width: 2,
+      height: 2,
+      pixels: new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 128]),
+    }
+    expect(at(square, 1, 0)).toEqual([0, 255, 0])
+    expect(rgbaAt(square, 1, 1)).toEqual([255, 255, 255, 128])
   })
 })

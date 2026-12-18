@@ -1,5 +1,5 @@
 // A design as the sync server welcomes a tab to it, and a tab opening it from that welcome: what the
-// big carousel's size check (big-carousel.test.ts) and `scripts/measure-doc.ts` measure.
+// big carousel's size check (editor-integration.test.ts) and `scripts/measure-doc.ts` measure.
 import { type ClientStore, clientStore, openClient, openSession, type Session } from '@dazbee/doc'
 import { firstSaved, openServer, type Who } from '@dazbee/doc/sync'
 import { type Design, PROTOCOL, type ServerMessage } from '@dazbee/schema'

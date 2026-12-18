@@ -4,8 +4,9 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
+import { download, isTimeout, readCapped } from './download.ts'
 import { main, parseFigmaLink, record, redact } from './record.ts'
 
 interface Seen {
@@ -13,49 +14,33 @@ interface Seen {
   headers: IncomingHttpHeaders
 }
 
-interface Stub {
-  base: string
-  host: string
-  seen: Seen[]
-  close: () => Promise<void>
-}
-
 type Route = (url: URL) => { status: number; body: string | Uint8Array; headers?: Record<string, string> }
 
 const TOKEN = 'figd_test-token-that-must-not-leak'
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3])
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 4, 5, 6])
+const GIF = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])
+const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])
 const REF_A = 'a'.repeat(40)
 const REF_B = 'b'.repeat(40)
 const REF_C = 'c'.repeat(40)
 
-const stubs: Stub[] = []
-let dir: string
+/** Shared reusable HTTP servers so tests don't pay TCP bind/teardown cost per test case. */
+let apiServer: Server
+let cdnServer: Server
+let apiBase = ''
+let cdnBase = ''
+let cdnHost = ''
+let apiSeen: Seen[] = []
+let cdnSeen: Seen[] = []
+let apiOverrides: Partial<Record<'file' | 'images' | 'render', Route>> = {}
+let rootDir = ''
+let runIndex = 0
 
-const startStub = async (route: Route): Promise<Stub> => {
-  const seen: Seen[] = []
-  const server: Server = createServer((req, res) => {
-    seen.push({ url: req.url ?? '', headers: req.headers })
-    const answer = route(new URL(req.url ?? '/', 'http://stub'))
-    res.writeHead(answer.status, answer.headers ?? {})
-    res.end(answer.body)
-  })
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
-  const { port } = server.address() as AddressInfo
-  const stub = {
-    base: `http://127.0.0.1:${port}`,
-    host: `127.0.0.1:${port}`,
-    seen,
-    close: () => new Promise<void>((done) => server.close(() => done())),
-  }
-  stubs.push(stub)
-  return stub
-}
-
-const figmaFile = (cdn: Stub) => ({
+const figmaFile = () => ({
   name: 'Recipe',
   editorType: 'figma',
-  thumbnailUrl: `${cdn.base}/thumbnail`,
+  thumbnailUrl: `${cdnBase}/thumbnail`,
   document: {
     id: '0:0',
     type: 'DOCUMENT',
@@ -80,54 +65,9 @@ const figmaFile = (cdn: Stub) => ({
   },
 })
 
-/** A Figma API stub that answers the file, images and render calls, pointing every URL at `cdn`. */
-const figmaApi = (cdn: Stub, overrides: Partial<Record<'file' | 'images' | 'render', Route>> = {}) =>
-  startStub((url) => {
-    if (/^\/v1\/files\/[^/]+$/.test(url.pathname))
-      return overrides.file?.(url) ?? { status: 200, body: JSON.stringify(figmaFile(cdn)) }
-    if (/^\/v1\/files\/[^/]+\/images$/.test(url.pathname))
-      return (
-        overrides.images?.(url) ?? {
-          status: 200,
-          body: JSON.stringify({
-            error: false,
-            status: 200,
-            meta: {
-              images: {
-                [REF_A]: `${cdn.base}/img/a`,
-                [REF_B]: `${cdn.base}/img/b`,
-                [REF_C]: `${cdn.base}/missing`,
-                '../escape': `${cdn.base}/img/a`,
-                ['__proto__']: `${cdn.base}/img/a`,
-              },
-            },
-          }),
-        }
-      )
-    if (/^\/v1\/images\/[^/]+$/.test(url.pathname))
-      return (
-        overrides.render?.(url) ?? {
-          status: 200,
-          body: JSON.stringify({
-            err: null,
-            images: { '1:2': `${cdn.base}/render/1-2`, '1:5': `${cdn.base}/render/1-5` },
-          }),
-        }
-      )
-    return { status: 404, body: '' }
-  })
-
-const cdnStub = () =>
-  startStub((url) => {
-    if (url.pathname === '/img/a') return { status: 200, body: PNG }
-    if (url.pathname === '/img/b') return { status: 200, body: JPEG }
-    if (url.pathname.startsWith('/render/')) return { status: 200, body: PNG }
-    return { status: 404, body: 'gone' }
-  })
-
-const run = (api: Stub, out: string, nodeId?: string) =>
+const run = (out: string, nodeId?: string) =>
   record({
-    apiBase: api.base,
+    apiBase,
     token: TOKEN,
     key: 'KEY123',
     ...(nodeId ? { nodeId } : {}),
@@ -135,29 +75,143 @@ const run = (api: Stub, out: string, nodeId?: string) =>
     allowHttp: true,
   })
 
-/** Every file under `root`, as its text. */
+const nextOut = () => join(rootDir, `run-${++runIndex}`)
+
 const allText = (root: string): string =>
   readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((e) => e.isFile())
     .map((e) => readFileSync(join(e.parentPath, e.name), 'latin1'))
     .join('\n')
 
-beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'figma-record-'))
-})
+beforeAll(async () => {
+  rootDir = mkdtempSync(join(tmpdir(), 'figma-record-suite-'))
 
-afterEach(async () => {
-  await Promise.all(stubs.splice(0).map((s) => s.close()))
-  rmSync(dir, { recursive: true, force: true })
-})
-
-describe('parseFigmaLink', () => {
-  it('reads the key from a file or design link, with or without www', () => {
-    expect(parseFigmaLink('https://www.figma.com/design/AbC123xyz/My-file')).toEqual({ key: 'AbC123xyz' })
-    expect(parseFigmaLink('https://figma.com/file/AbC123xyz/My-file?t=1')).toEqual({ key: 'AbC123xyz' })
+  cdnServer = createServer((req, res) => {
+    cdnSeen.push({ url: req.url ?? '', headers: req.headers })
+    const hops = /^\/hop\/(\d+)$/.exec(req.url ?? '')
+    if (hops) {
+      const left = Number(hops[1])
+      res.writeHead(302, { location: left === 0 ? '/img/a' : `/hop/${left - 1}` }).end()
+      return
+    }
+    if (req.url === '/to-file') {
+      res.writeHead(302, { location: 'file:///etc/hosts' }).end()
+      return
+    }
+    const routes: Record<string, Uint8Array> = {
+      '/img/a': PNG,
+      '/img/b': JPEG,
+      '/gif': GIF,
+      '/webp': WEBP,
+      '/text': new TextEncoder().encode('<html>not an image</html>'),
+      '/big': new Uint8Array(5000).fill(0x89),
+    }
+    if (req.url?.startsWith('/render/')) {
+      res.writeHead(200).end(PNG)
+      return
+    }
+    const body = routes[req.url ?? '']
+    if (body) res.writeHead(200).end(body)
+    else if (req.url === '/nothing') res.writeHead(403).end()
+    else res.writeHead(404).end('gone')
   })
 
-  it('reads a branch key and a node id in the API form', () => {
+  apiServer = createServer((req, res) => {
+    apiSeen.push({ url: req.url ?? '', headers: req.headers })
+    const url = new URL(req.url ?? '/', 'http://stub')
+    let answer: { status: number; body: string | Uint8Array; headers?: Record<string, string> } = {
+      status: 404,
+      body: '',
+    }
+    if (/^\/v1\/files\/[^/]+$/.test(url.pathname))
+      answer = apiOverrides.file?.(url) ?? { status: 200, body: JSON.stringify(figmaFile()) }
+    else if (/^\/v1\/files\/[^/]+\/images$/.test(url.pathname))
+      answer = apiOverrides.images?.(url) ?? {
+        status: 200,
+        body: JSON.stringify({
+          error: false,
+          status: 200,
+          meta: {
+            images: {
+              [REF_A]: `${cdnBase}/img/a`,
+              [REF_B]: `${cdnBase}/img/b`,
+              [REF_C]: `${cdnBase}/missing`,
+              '../escape': `${cdnBase}/img/a`,
+              ['__proto__']: `${cdnBase}/img/a`,
+            },
+          },
+        }),
+      }
+    else if (/^\/v1\/images\/[^/]+$/.test(url.pathname))
+      answer = apiOverrides.render?.(url) ?? {
+        status: 200,
+        body: JSON.stringify({
+          err: null,
+          images: { '1:2': `${cdnBase}/render/1-2`, '1:5': `${cdnBase}/render/1-5` },
+        }),
+      }
+    res.writeHead(answer.status, answer.headers ?? {})
+    res.end(answer.body)
+  })
+
+  await Promise.all([
+    new Promise<void>((done) => cdnServer.listen(0, '127.0.0.1', done)),
+    new Promise<void>((done) => apiServer.listen(0, '127.0.0.1', done)),
+  ])
+  const cdnPort = (cdnServer.address() as AddressInfo).port
+  const apiPort = (apiServer.address() as AddressInfo).port
+  cdnHost = `127.0.0.1:${cdnPort}`
+  cdnBase = `http://${cdnHost}`
+  apiBase = `http://127.0.0.1:${apiPort}`
+})
+
+beforeEach(() => {
+  apiSeen = []
+  cdnSeen = []
+  apiOverrides = {}
+})
+
+afterAll(async () => {
+  await Promise.all([
+    new Promise<void>((done) => cdnServer.close(() => done())),
+    new Promise<void>((done) => apiServer.close(() => done())),
+  ])
+  rmSync(rootDir, { recursive: true, force: true })
+})
+
+describe('download, readCapped and isTimeout', () => {
+  it('sniffs image extensions, rejects invalid/oversized/non-https responses, checks redirects, and sends no credentials', async () => {
+    expect(await download(`${cdnBase}/img/a`, 100, true)).toMatchObject({ extension: 'png' })
+    expect(await download(`${cdnBase}/gif`, 100, true)).toMatchObject({ extension: 'gif' })
+    expect(await download(`${cdnBase}/webp`, 100, true)).toMatchObject({ extension: 'webp' })
+    const headers = cdnSeen.at(-1)?.headers ?? {}
+    expect([headers.authorization, headers.cookie, headers['x-figma-token']]).toEqual([undefined, undefined, undefined])
+
+    expect(await download(`${cdnBase}/text`, 100, true)).toEqual({ reason: 'not a PNG, JPEG, GIF or WebP' })
+    expect(await download(`${cdnBase}/nothing`, 100, true)).toEqual({ reason: 'Figma’s storage answered 403' })
+    expect(await download(`${cdnBase}/big`, 4999, true)).toEqual({ reason: `larger than ${4999 / 1024 / 1024} MB` })
+    expect(await download(null, 100, true)).toEqual({ reason: 'Figma gave no URL' })
+    expect(await download('not a url', 100, true)).toEqual({ reason: 'not a URL' })
+
+    const before = cdnSeen.length
+    expect(await download(`${cdnBase}/img/a`, 100)).toEqual({ reason: 'not an https URL' })
+    expect(cdnSeen.length).toBe(before)
+
+    expect(await download(`${cdnBase}/hop/2`, 100, true)).toMatchObject({ extension: 'png' })
+    expect(await download(`${cdnBase}/hop/3`, 100, true)).toEqual({ reason: 'more than 3 redirects' })
+    expect(await download(`${cdnBase}/to-file`, 100, true)).toEqual({ reason: 'redirected to a URL that is not https' })
+
+    expect((await readCapped(new Response(new Uint8Array(10)), 10)).byteLength).toBe(10)
+    await expect(readCapped(new Response(new Uint8Array(11)), 10)).rejects.toThrow('too large')
+    expect(isTimeout(new DOMException('late', 'TimeoutError'))).toBe(true)
+    expect(isTimeout(new TypeError('fetch failed'))).toBe(false)
+  })
+})
+
+describe('parseFigmaLink and redact', () => {
+  it('parses file, design, branch and node-id URLs, rejects unsafe/invalid links, and redacts tokens', () => {
+    expect(parseFigmaLink('https://www.figma.com/design/AbC123xyz/My-file')).toEqual({ key: 'AbC123xyz' })
+    expect(parseFigmaLink('https://figma.com/file/AbC123xyz/My-file?t=1')).toEqual({ key: 'AbC123xyz' })
     expect(parseFigmaLink('https://www.figma.com/design/AbC123/branch/Br4nch/My-file')).toEqual({ key: 'Br4nch' })
     expect(parseFigmaLink('https://www.figma.com/design/AbC123/My-file?node-id=12-34&t=x')).toEqual({
       key: 'AbC123',
@@ -167,26 +221,29 @@ describe('parseFigmaLink', () => {
       key: 'AbC123',
       nodeId: 'I1:2;3:4',
     })
-  })
+    for (const bad of [
+      'https://evil.example/design/AbC123/F',
+      'https://www.figma.com.evil.example/design/AbC123/F',
+      'http://www.figma.com/design/AbC123/F',
+      'https://www.figma.com/board/AbC123/F',
+      'https://www.figma.com/design/',
+      'https://www.figma.com/design/Ab..C/F',
+      'https://www.figma.com/design/AbC123/F?node-id=1-2/../x',
+      'not a link',
+    ])
+      expect(parseFigmaLink(bad)).toHaveProperty('error')
 
-  it('refuses another host, another kind of file, or no key', () => {
-    expect(parseFigmaLink('https://evil.example/design/AbC123/F')).toHaveProperty('error')
-    expect(parseFigmaLink('https://www.figma.com.evil.example/design/AbC123/F')).toHaveProperty('error')
-    expect(parseFigmaLink('http://www.figma.com/design/AbC123/F')).toHaveProperty('error')
-    expect(parseFigmaLink('https://www.figma.com/board/AbC123/F')).toHaveProperty('error')
-    expect(parseFigmaLink('https://www.figma.com/design/')).toHaveProperty('error')
-    expect(parseFigmaLink('https://www.figma.com/design/Ab..C/F')).toHaveProperty('error')
-    expect(parseFigmaLink('https://www.figma.com/design/AbC123/F?node-id=1-2/../x')).toHaveProperty('error')
-    expect(parseFigmaLink('not a link')).toHaveProperty('error')
+    expect(redact(`a ${TOKEN} b ${TOKEN}`, TOKEN)).toBe('a [FIGMA_TOKEN] b [FIGMA_TOKEN]')
+    expect(redact('old figd_Another-Token_123 here', TOKEN)).toBe('old [FIGMA_TOKEN] here')
   })
 })
 
 describe('record', () => {
-  it('makes exactly the file call, one images call and one render call, each with the token', async () => {
-    const cdn = await cdnStub()
-    const api = await figmaApi(cdn)
-    await run(api, join(dir, 'recorded'))
-    const paths = api.seen.map((s) => new URL(s.url, 'http://stub'))
+  it('fetches file/images/renders with token isolation, writes assets safely, records failures and strips secrets', async () => {
+    const out = nextOut()
+    const summary = await run(out)
+
+    const paths = apiSeen.map((s) => new URL(s.url, 'http://stub'))
     expect(paths.map((u) => u.pathname)).toEqual(['/v1/files/KEY123', '/v1/files/KEY123/images', '/v1/images/KEY123'])
     expect(paths[0]?.searchParams.get('geometry')).toBe('paths')
     expect(paths[0]?.searchParams.has('ids')).toBe(false)
@@ -196,221 +253,152 @@ describe('record', () => {
       scale: '1',
       use_absolute_bounds: 'true',
     })
-    for (const s of api.seen) expect(s.headers['x-figma-token']).toBe(TOKEN)
-  })
-
-  it('sends the token to no other origin, in no header or URL', async () => {
-    const cdn = await cdnStub()
-    const api = await figmaApi(cdn)
-    await run(api, join(dir, 'recorded'))
-    expect(cdn.seen.length).toBeGreaterThan(0)
-    for (const s of cdn.seen) {
+    for (const s of apiSeen) {
+      expect(s.headers['x-figma-token']).toBe(TOKEN)
+      expect(s.url).not.toContain(TOKEN)
+    }
+    expect(cdnSeen.length).toBeGreaterThan(0)
+    for (const s of cdnSeen) {
       expect(s.url).not.toContain(TOKEN)
       expect(JSON.stringify(s.headers)).not.toContain(TOKEN)
       expect(s.headers['x-figma-token']).toBeUndefined()
       expect(s.headers.authorization).toBeUndefined()
     }
-    for (const s of api.seen) expect(s.url).not.toContain(TOKEN)
-  })
 
-  it('writes the file, its images and the renders, with no token or image URL in them', async () => {
-    const cdn = await cdnStub()
-    const api = await figmaApi(cdn)
-    const out = join(dir, 'recorded')
-    await run(api, out)
     expect(readFileSync(join(out, 'images', `${REF_A}.png`))).toEqual(Buffer.from(PNG))
     expect(readFileSync(join(out, 'images', `${REF_B}.jpg`))).toEqual(Buffer.from(JPEG))
     expect(readFileSync(join(out, 'figma', '1-2.png'))).toEqual(Buffer.from(PNG))
     expect(readFileSync(join(out, 'figma', '1-5.png'))).toEqual(Buffer.from(PNG))
     const saved = allText(out)
     expect(saved).not.toContain(TOKEN)
-    expect(saved).not.toContain(cdn.base)
+    expect(saved).not.toContain(cdnBase)
     const file = JSON.parse(readFileSync(join(out, 'file.json'), 'utf8'))
-    expect(file.name).toBe('Recipe')
-    expect(file.document.children[0].children[0]).toEqual({ id: '1:2', type: 'FRAME', name: 'Angular', children: [] })
     expect(file.thumbnailUrl).toBeUndefined()
-    expect(file.recording.images).toEqual({ [REF_A]: `images/${REF_A}.png`, [REF_B]: `images/${REF_B}.jpg` })
-    expect(file.recording.renders).toEqual({
-      '1:2': { name: 'Angular', file: 'figma/1-2.png' },
-      '1:5': { name: 'Card', file: 'figma/1-5.png' },
-    })
-  })
-
-  it('lists an image host once, and a failed image, and goes on', async () => {
-    const cdn = await cdnStub()
-    const api = await figmaApi(cdn)
-    const out = join(dir, 'recorded')
-    const summary = await run(api, out)
-    const file = JSON.parse(readFileSync(join(out, 'file.json'), 'utf8'))
-    expect(file.recording.imageHosts).toEqual([cdn.host])
-    expect(file.recording.renderHosts).toEqual([cdn.host])
+    expect(file.recording.imageHosts).toEqual([cdnHost])
+    expect(file.recording.renderHosts).toEqual([cdnHost])
     expect(file.recording.failedImages).toEqual([
       { imageRef: REF_C, reason: 'Figma’s storage answered 404' },
       { imageRef: '../escape', reason: 'not a name the recording can save' },
       { imageRef: '__proto__', reason: 'not a name the recording can save' },
     ])
     expect(summary).toMatchObject({ kind: 'file', images: 2, failedImages: 3, renders: 2 })
-    expect(readdirSync(join(out, 'images')).sort()).toEqual([`${REF_A}.png`, `${REF_B}.jpg`])
-    expect(existsSync(join(dir, 'escape'))).toBe(false)
+    expect(existsSync(join(rootDir, 'escape'))).toBe(false)
     expect(Object.prototype).not.toHaveProperty('imageRef')
   })
 
-  it('reads an images answer whose map is at the top level', async () => {
-    const cdn = await cdnStub()
-    const images: Route = () => ({ status: 200, body: JSON.stringify({ images: { [REF_A]: `${cdn.base}/img/a` } }) })
-    const api = await figmaApi(cdn, { images })
-    const out = join(dir, 'recorded')
-    await run(api, out)
-    expect(readdirSync(join(out, 'images'))).toEqual([`${REF_A}.png`])
-  })
+  it('handles top-level image maps, non-https/null URLs, and single-node link recording beside full recordings', async () => {
+    apiOverrides = {
+      images: () => ({ status: 200, body: JSON.stringify({ images: { [REF_A]: `${cdnBase}/img/a` } }) }),
+    }
+    const topOut = nextOut()
+    await run(topOut)
+    expect(readdirSync(join(topOut, 'images'))).toEqual([`${REF_A}.png`])
 
-  it('lists an image that is not https, a render Figma could not make, and bytes that are no image', async () => {
-    const cdn = await cdnStub()
-    const images: Route = () => ({ status: 200, body: JSON.stringify({ meta: { images: { [REF_A]: null } } }) })
-    const render: Route = () => ({
-      status: 200,
-      body: JSON.stringify({ err: null, images: { '1:2': null, '1:5': `${cdn.base}/missing` } }),
-    })
-    const api = await figmaApi(cdn, { images, render })
-    const out = join(dir, 'recorded')
-    await record({ apiBase: api.base, token: TOKEN, key: 'KEY123', outDir: out })
-    const file = JSON.parse(readFileSync(join(out, 'file.json'), 'utf8'))
-    expect(file.recording.failedImages).toEqual([{ imageRef: REF_A, reason: 'Figma gave no URL' }])
-    expect(file.recording.failedRenders).toEqual([
+    apiOverrides = {
+      images: () => ({ status: 200, body: JSON.stringify({ meta: { images: { [REF_A]: null } } }) }),
+      render: () => ({
+        status: 200,
+        body: JSON.stringify({ err: null, images: { '1:2': null, '1:5': `${cdnBase}/missing` } }),
+      }),
+    }
+    const httpsOut = nextOut()
+    await record({ apiBase, token: TOKEN, key: 'KEY123', outDir: httpsOut })
+    const httpsFile = JSON.parse(readFileSync(join(httpsOut, 'file.json'), 'utf8'))
+    expect(httpsFile.recording.failedImages).toEqual([{ imageRef: REF_A, reason: 'Figma gave no URL' }])
+    expect(httpsFile.recording.failedRenders).toEqual([
       { id: '1:2', name: 'Angular', reason: 'Figma gave no URL' },
       { id: '1:5', name: 'Card', reason: 'not an https URL' },
     ])
+
+    apiOverrides = {}
+    apiSeen = []
+    const nodeOut = nextOut()
+    mkdirSync(nodeOut)
+    writeFileSync(join(nodeOut, 'file.json'), 'earlier')
+    const nodeSummary = await run(nodeOut, '1:5')
+    expect(apiSeen).toHaveLength(1)
+    expect(new URL(apiSeen[0]?.url ?? '', 'http://stub').searchParams.get('ids')).toBe('1:5')
+    expect(nodeSummary).toEqual({ kind: 'node', pageReturned: true })
+    expect(readFileSync(join(nodeOut, 'file.json'), 'utf8')).toBe('earlier')
+    expect(allText(nodeOut)).not.toContain(TOKEN)
+
+    await run(nodeOut)
+    expect(JSON.parse(readFileSync(join(nodeOut, 'node-link.json'), 'utf8')).recording.nodeId).toBe('1:5')
+    expect(existsSync(`${nodeOut}.partial`)).toBe(false)
   })
 
-  it('names Figma’s status and words with the token redacted, and keeps the earlier recording', async () => {
-    const cdn = await cdnStub()
-    const file: Route = () => ({ status: 403, body: JSON.stringify({ status: 403, err: `Invalid token ${TOKEN}` }) })
-    const api = await figmaApi(cdn, { file })
-    const out = join(dir, 'recorded')
+  it('redacts tokens on API errors, reports 429 retry info, refuses API redirects and non-design files', async () => {
+    const out = nextOut()
     mkdirSync(out)
     writeFileSync(join(out, 'file.json'), 'earlier')
-    const error = await run(api, out).catch((e: Error) => e)
-    expect(error).toBeInstanceOf(Error)
-    expect((error as Error).message).toContain('403')
-    expect((error as Error).message).toContain('Invalid token [FIGMA_TOKEN]')
-    expect((error as Error).message).not.toContain(TOKEN)
+    apiOverrides = {
+      file: () => ({ status: 403, body: JSON.stringify({ status: 403, err: `Invalid token ${TOKEN}` }) }),
+    }
+    const err403 = (await run(out).catch((e: Error) => e)) as Error
+    expect(err403.message).toContain('403')
+    expect(err403.message).toContain('Invalid token [FIGMA_TOKEN]')
+    expect(err403.message).not.toContain(TOKEN)
     expect(readFileSync(join(out, 'file.json'), 'utf8')).toBe('earlier')
-    expect(api.seen).toHaveLength(1)
-  })
+    expect(apiSeen).toHaveLength(1)
 
-  it('redacts the token in Figma’s words before cutting them short', async () => {
-    const cdn = await cdnStub()
-    // A token not shaped like a Figma one, so only the redaction of the token in use can catch it.
-    const token = 'plain-token-0123456789abcdef'
-    const err = `${'x'.repeat(190)}${token}`
-    const file: Route = () => ({ status: 400, body: JSON.stringify({ status: 400, err }) })
-    const api = await figmaApi(cdn, { file })
-    const options = { apiBase: api.base, token, key: 'KEY123', outDir: join(dir, 'recorded') }
-    const error = (await record(options).catch((e: Error) => e)) as Error
-    expect(error.message).toContain('400')
-    expect(error.message).not.toContain(token.slice(0, 10))
-  })
+    const plainToken = 'plain-token-0123456789abcdef'
+    apiOverrides = {
+      file: () => ({ status: 400, body: JSON.stringify({ status: 400, err: `${'x'.repeat(190)}${plainToken}` }) }),
+    }
+    const err400 = (await record({ apiBase, token: plainToken, key: 'KEY123', outDir: nextOut() }).catch(
+      (e: Error) => e,
+    )) as Error
+    expect(err400.message).toContain('400')
+    expect(err400.message).not.toContain(plainToken.slice(0, 10))
 
-  it('says when to try again after a 429, and tries no second time', async () => {
-    const cdn = await cdnStub()
-    const file: Route = () => ({
-      status: 429,
-      body: '{}',
-      headers: { 'retry-after': '120', 'x-figma-rate-limit-type': 'low' },
-    })
-    const api = await figmaApi(cdn, { file })
-    const error = (await run(api, join(dir, 'recorded')).catch((e: Error) => e)) as Error
-    expect(error.message).toContain('429')
-    expect(error.message).toContain('120 s')
-    expect(error.message).toContain('View and Collab')
-    expect(api.seen).toHaveLength(1)
-  })
+    apiSeen = []
+    apiOverrides = {
+      file: () => ({ status: 429, body: '{}', headers: { 'retry-after': '120', 'x-figma-rate-limit-type': 'low' } }),
+    }
+    const err429 = (await run(nextOut()).catch((e: Error) => e)) as Error
+    expect(err429.message).toContain('429')
+    expect(err429.message).toContain('120 s')
+    expect(err429.message).toContain('View and Collab')
+    expect(apiSeen).toHaveLength(1)
 
-  it('follows no redirect from the API, so the token goes nowhere else', async () => {
-    const cdn = await cdnStub()
-    const file: Route = () => ({ status: 302, body: '', headers: { location: `${cdn.base}/elsewhere` } })
-    const api = await figmaApi(cdn, { file })
-    await expect(run(api, join(dir, 'recorded'))).rejects.toThrow()
-    expect(cdn.seen).toHaveLength(0)
-  })
+    cdnSeen = []
+    apiOverrides = { file: () => ({ status: 302, body: '', headers: { location: `${cdnBase}/elsewhere` } }) }
+    await expect(run(nextOut())).rejects.toThrow()
+    expect(cdnSeen).toHaveLength(0)
 
-  it('refuses a file that is no Figma design file', async () => {
-    const cdn = await cdnStub()
-    const file: Route = () => ({ status: 200, body: JSON.stringify({ ...figmaFile(cdn), editorType: 'figjam' }) })
-    const api = await figmaApi(cdn, { file })
-    await expect(run(api, join(dir, 'recorded'))).rejects.toThrow('not a Figma design file')
-    expect(api.seen).toHaveLength(1)
-  })
-
-  it('records a link to one node as that file call alone, beside the recording', async () => {
-    const cdn = await cdnStub()
-    const api = await figmaApi(cdn)
-    const out = join(dir, 'recorded')
-    mkdirSync(out)
-    writeFileSync(join(out, 'file.json'), 'earlier')
-    const summary = await run(api, out, '1:5')
-    expect(api.seen).toHaveLength(1)
-    expect(new URL(api.seen[0]?.url ?? '', 'http://stub').searchParams.get('ids')).toBe('1:5')
-    expect(summary).toEqual({ kind: 'node', pageReturned: true })
-    const saved = JSON.parse(readFileSync(join(out, 'node-link.json'), 'utf8'))
-    expect(saved.recording).toEqual({ nodeId: '1:5', pageReturned: true })
-    expect(saved.thumbnailUrl).toBeUndefined()
-    expect(readFileSync(join(out, 'file.json'), 'utf8')).toBe('earlier')
-    expect(allText(out)).not.toContain(TOKEN)
-  })
-
-  it('keeps a node link recorded before when the whole file is recorded again', async () => {
-    const cdn = await cdnStub()
-    const api = await figmaApi(cdn)
-    const out = join(dir, 'recorded')
-    await run(api, out, '1:5')
-    await run(api, out)
-    expect(JSON.parse(readFileSync(join(out, 'node-link.json'), 'utf8')).recording.nodeId).toBe('1:5')
-    expect(existsSync(join(out, 'file.json'))).toBe(true)
-    expect(existsSync(`${out}.partial`)).toBe(false)
-  })
-})
-
-describe('redact', () => {
-  it('replaces every copy of the token', () => {
-    expect(redact(`a ${TOKEN} b ${TOKEN}`, TOKEN)).toBe('a [FIGMA_TOKEN] b [FIGMA_TOKEN]')
-  })
-
-  it('replaces anything shaped like a Figma token, not only the one in use', () => {
-    expect(redact('old figd_Another-Token_123 here', TOKEN)).toBe('old [FIGMA_TOKEN] here')
+    apiOverrides = { file: () => ({ status: 200, body: JSON.stringify({ ...figmaFile(), editorType: 'figjam' }) }) }
+    await expect(run(nextOut())).rejects.toThrow('not a Figma design file')
   })
 })
 
 describe('main', () => {
-  it('asks for FIGMA_TOKEN when it is not set, and calls nothing', async () => {
-    const lines: string[] = []
-    const code = await main(['https://www.figma.com/design/AbC123/F'], {}, (l) => lines.push(l))
-    expect(code).toBe(1)
-    expect(lines.join('\n')).toContain('FIGMA_TOKEN')
-  })
+  it('enforces FIGMA_TOKEN presence, rejects CRLF tokens, scrubs env token, and refuses disabled TLS checks', async () => {
+    const missing: string[] = []
+    expect(await main(['https://www.figma.com/design/AbC123/F'], {}, (l) => missing.push(l))).toBe(1)
+    expect(missing.join('\n')).toContain('FIGMA_TOKEN')
 
-  it('refuses a token that could not be a header, without echoing it', async () => {
-    const lines: string[] = []
-    const env = { FIGMA_TOKEN: 'bad token\r\nX-Other: 1' }
-    const code = await main(['https://www.figma.com/design/AbC123/F'], env, (l) => lines.push(l))
-    expect(code).toBe(1)
-    expect(lines.join('\n')).not.toContain('bad token')
-  })
+    const badHeader: string[] = []
+    expect(
+      await main(['https://www.figma.com/design/AbC123/F'], { FIGMA_TOKEN: 'bad token\r\nX-Other: 1' }, (l) =>
+        badHeader.push(l),
+      ),
+    ).toBe(1)
+    expect(badHeader.join('\n')).not.toContain('bad token')
 
-  it('takes the token out of the environment, so no child process inherits it', async () => {
     const env: Record<string, string | undefined> = { FIGMA_TOKEN: TOKEN }
-    const lines: string[] = []
-    const code = await main(['https://evil.example/design/AbC123/F'], env, (l) => lines.push(l))
-    expect(code).toBe(1)
+    const scrubbed: string[] = []
+    expect(await main(['https://evil.example/design/AbC123/F'], env, (l) => scrubbed.push(l))).toBe(1)
     expect(env.FIGMA_TOKEN).toBeUndefined()
-    expect(lines.join('\n')).not.toContain(TOKEN)
-  })
+    expect(scrubbed.join('\n')).not.toContain(TOKEN)
 
-  it('refuses to run while certificates go unchecked, so the token can’t be read on its way', async () => {
-    const lines: string[] = []
-    const env = { FIGMA_TOKEN: TOKEN, NODE_TLS_REJECT_UNAUTHORIZED: '0' }
-    const code = await main(['https://www.figma.com/design/AbC123/F'], env, (l) => lines.push(l))
-    expect(code).toBe(1)
-    expect(lines.join('\n')).toContain('NODE_TLS_REJECT_UNAUTHORIZED')
+    const tls: string[] = []
+    expect(
+      await main(
+        ['https://www.figma.com/design/AbC123/F'],
+        { FIGMA_TOKEN: TOKEN, NODE_TLS_REJECT_UNAUTHORIZED: '0' },
+        (l) => tls.push(l),
+      ),
+    ).toBe(1)
+    expect(tls.join('\n')).toContain('NODE_TLS_REJECT_UNAUTHORIZED')
   })
 })

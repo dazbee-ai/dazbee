@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { MATCH_COPY_VERSION } from '@dazbee/fonts'
 import { ApiError, BrandSummary, DesignSummary, TemplateSummary } from '@dazbee/schema'
 
+import { logError, logEvent } from './log.ts'
 import { addPerson, app, brand, call, request, sibling, workspace } from './test-api.ts'
 import { createDesign, InvalidContent } from './workspace/designs.ts'
 
@@ -150,11 +151,39 @@ function callRoute(as: string, route: string) {
   return request(as, method, filled, method === 'GET' || method === 'HEAD' ? undefined : {})
 }
 
-describe('health', () => {
-  it('answers that the API is up, and which build it runs', async () => {
+describe('health and logging', () => {
+  it('answers health with build and writes JSON logs with emails and SQL params redacted', async () => {
     const answer = await app.request('/health')
     expect(answer.status).toBe(200)
     expect(await answer.json()).toEqual({ ok: true, build: 'test-build' })
+
+    const lines: unknown[] = []
+    const spy = vi.spyOn(console, 'log').mockImplementation((line: string) => void lines.push(JSON.parse(line)))
+    try {
+      logEvent('sign-in-refused', { reason: 'early-access' })
+      logError(
+        'unexpected-error',
+        new Error('Failed query: select * from users where email = $1\nparams: ada@example.com', {
+          cause: new Error('no reply from bo@example.com'),
+        }),
+        { route: '/me' },
+      )
+      logError('invite-unread', 'WorkOS is down for carol@example.com')
+    } finally {
+      spy.mockRestore()
+    }
+    expect(lines).toEqual([
+      { event: 'sign-in-refused', reason: 'early-access' },
+      {
+        event: 'unexpected-error',
+        route: '/me',
+        error: 'Error: Failed query: select * from users where email = $1\nparams: <left out>',
+        cause: 'Error: no reply from <email>',
+        stack: expect.stringContaining('app.test.ts'),
+      },
+      { event: 'invite-unread', error: 'WorkOS is down for <email>' },
+    ])
+    expect(JSON.stringify(lines)).not.toContain('example.com')
   })
 })
 

@@ -23,7 +23,7 @@ Measured on 2026-10-30 at the merge of #18. "One core" means the cloud container
 ## How each was measured
 
 - **Parity and drift:** `tests/pixels` Playwright suite (#6). Each fixture is rendered in Chromium on the CPU and on WebGL (SwiftShader), and compared with the Node render. The drift table goes to the CI summary and the `webgl-vs-cpu` artifact on every run.
-- **Shaping and caret:** `tests/pixels/src/shaping.test.ts` and `caret.test.ts` (#7) run against hb-shape 8.3.0.
+- **Shaping and caret:** `tests/pixels/src/shaping.test.ts` and `text-editing.test.ts` (#7) run against hb-shape 8.3.0.
 - **Live editing:** `tests/e2e/specs/live-editing.spec.ts` (#8), two Chromium contexts through Hocuspocus and Postgres in Docker Compose. Screenshots and `latency.json` are in the `live-editing` CI artifact.
 - **Server:** `taskset -c 0 node tests/pixels/scripts/measure-server.ts` renders every fixture page in every size three times, plus all 100 carousel renders. Peak memory is the process's max RSS.
 - **Document:** `taskset -c 0 node tests/pixels/scripts/measure-doc.ts` builds the carousel (`tests/pixels/src/big-carousel.ts`), with six layers per card and every size but the first overriding every layer's layout.

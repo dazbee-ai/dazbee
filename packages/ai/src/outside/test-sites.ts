@@ -43,6 +43,8 @@ export interface TestSites {
   visits: TestVisit[]
   /** How many connections to the sites are open now. */
   openConnections(): number
+  /** Clears registered handlers, DNS answers, and recorded visits/connections. */
+  reset(): void
   close(): Promise<void>
 }
 
@@ -120,6 +122,13 @@ export async function testSites(): Promise<TestSites> {
     lookups,
     visits,
     openConnections: () => open,
+    reset: () => {
+      handlers.clear()
+      answers.clear()
+      connected.length = 0
+      lookups.clear()
+      visits.length = 0
+    },
     close: () =>
       new Promise((done) => {
         server.closeAllConnections()

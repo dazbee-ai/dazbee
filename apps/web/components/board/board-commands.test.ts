@@ -1,3 +1,5 @@
+// Board commands, actions, and paste safety: copy/cut/paste, brand asset ownership filtering, view-only blocking,
+// javascript: URL rejection, single-undo link refresh, and concurrent addLinkAt deduplication.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BoardState } from '@dazbee/doc/board-sync'
@@ -5,8 +7,21 @@ import type { BoardEngine } from '@dazbee/editor/board'
 import { blankBoardContent, BOARD_CLIPBOARD_TYPE, type BoardChange, type BoardContent } from '@dazbee/schema'
 
 import type { BoardLink } from '@/lib/board/board-link.ts'
+import { en } from '@/lib/i18n/en.ts'
 
+import { createBoardActions } from './board-actions.ts'
 import { createBoardCommands, notTheBoards } from './board-commands.ts'
+import { pastedLink, pictureFiles } from './board-paste.ts'
+
+vi.mock('@/lib/upload-asset.ts', async (original) => ({
+  ...(await original<typeof import('@/lib/upload-asset.ts')>()),
+  sendAsset: async (_w: string, _b: string, file: File) => ({
+    id: file.name,
+    width: 200,
+    height: 100,
+    name: file.name,
+  }),
+}))
 
 function board(): BoardContent {
   return {
@@ -28,9 +43,15 @@ afterEach(() => vi.unstubAllGlobals())
 
 const settled = () => new Promise((resolve) => setTimeout(resolve))
 
-function setUp({ access = 'edit', boardId = 'board' }: { access?: 'edit' | 'view'; boardId?: string } = {}) {
-  const state = { content: board(), selected: ['n'] as readonly string[], renaming: null as string | null, told: 0 }
+function setUp({
+  access = 'edit',
+  boardId = 'board',
+  content = board(),
+  readingLinks = new Set<string>(),
+}: { access?: 'edit' | 'view'; boardId?: string; content?: BoardContent; readingLinks?: Set<string> } = {}) {
+  const state = { content, selected: ['n'] as readonly string[], renaming: null as string | null, told: 0, edits: 0 }
   const engine = {
+    noteFit: () => 90,
     snapshot: () => ({
       selectedIds: state.selected,
       camera: { x: 0, y: 0, zoom: 1 },
@@ -45,6 +66,7 @@ function setUp({ access = 'edit', boardId = 'board' }: { access?: 'edit' | 'view
       const next = BoardState.fromRecords(state.content)
       next.apply(changes, 'strict')
       state.content = next.toContent()
+      state.edits += 1
       return 1
     },
   } as unknown as BoardLink
@@ -65,7 +87,21 @@ function setUp({ access = 'edit', boardId = 'board' }: { access?: 'edit' | 'view
     pngNotCopied: () => undefined,
     picturesLeftOut: () => (state.told += 1),
   })
-  return { state, commands }
+  const actions = createBoardActions({
+    readingLinks,
+    workspaceId: 'w',
+    brandId: 'brand',
+    userName: 'Ravi',
+    t: en,
+    linkRef: { current: link },
+    engineRef: { current: engine },
+    pageIdRef: { current: 'p1' },
+    canEdit: access === 'edit',
+    setOpenCommentId: () => undefined,
+    setPendingCommentAt: () => undefined,
+    setToastError: () => undefined,
+  })
+  return { state, commands, actions }
 }
 
 function clipboard() {
@@ -80,45 +116,23 @@ function clipboard() {
   }
 }
 
-describe('createBoardCommands', () => {
-  it('handles copy, cut, same-board/cross-board paste, and prefers newer in-app copy over stale clipboard data', async () => {
+describe('board commands, actions, and paste safety', () => {
+  it('handles copy/cut/cross-board paste, brand asset ownership filtering, and view-only mutation blocking', async () => {
     const { state, commands } = setUp()
     const c1 = clipboard()
-    expect(commands.copyTo(c1.transfer, false)).toBe(true)
-    expect(c1.data.get('text/plain')).toBe('Hi')
-    expect(commands.pasteFrom(c1.transfer)).toBe(true)
-    await settled()
-    expect(state.content.notes[state.selected[0] ?? '']).toMatchObject({ x: 1124, y: 104, text: 'Hi' })
-
-    // Cut removes original and pastes onto another board stamped with pasting user
-    state.selected = ['n']
-    const c2 = clipboard()
-    commands.copyTo(c2.transfer, true)
+    expect(commands.copyTo(c1.transfer, true)).toBe(true)
     expect(state.content.notes.n).toBeUndefined()
-    expect(c2.data.has(BOARD_CLIPBOARD_TYPE)).toBe(true)
+
     const other = setUp({ boardId: 'other' })
-    expect(other.commands.pasteFrom(c2.transfer)).toBe(true)
+    expect(other.commands.pasteFrom(c1.transfer)).toBe(true)
     await settled()
     const pasted = Object.entries(other.state.content.notes).filter(([id]) => id !== 'm' && id !== 'n')
     expect(pasted.map(([, note]) => [note.text, note.author])).toEqual([['Hi', 'Ravi']])
 
-    // Newer menu Copy beats older clipboard payload and works on empty clipboard
-    await new Promise((resolve) => setTimeout(resolve, 2))
-    state.selected = ['s1']
-    commands.run('copy')
-    commands.pasteFrom(c1.transfer)
-    await settled()
-    expect(Object.keys(state.content.sections)).toHaveLength(2)
-    commands.pasteFrom(clipboard().transfer)
-    await settled()
-    expect(Object.keys(state.content.sections)).toHaveLength(3)
-  })
-
-  it('filters pasted pictures by brand asset ownership and notifies when any are left out', async () => {
-    const { state, commands } = setUp()
-    const picture = (assetId: string) => ({ name: 'P', x: 0, y: 0, width: 10, height: 10, order: 'a5', assetId })
-    const { transfer, data } = clipboard()
-    data.set(
+    // Filters cross-board pasted pictures by brand ownership
+    const pic = (assetId: string) => ({ name: 'P', x: 0, y: 0, width: 10, height: 10, order: 'a5', assetId })
+    const c2 = clipboard()
+    c2.data.set(
       BOARD_CLIPBOARD_TYPE,
       JSON.stringify({
         kind: 'dazbee.board',
@@ -129,54 +143,95 @@ describe('createBoardCommands', () => {
         sections: {},
         notes: {},
         connectors: {},
-        pictures: { a: picture('mine'), b: picture('theirs') },
+        pictures: { a: pic('mine'), b: pic('theirs') },
       }),
     )
-    commands.pasteFrom(transfer)
+    commands.pasteFrom(c2.transfer)
     await settled()
     expect(Object.values(state.content.pictures).map((p) => p.assetId)).toEqual(['mine'])
     expect(state.told).toBe(1)
-  })
 
-  it('blocks mutations and paste on view-only tabs, and supports rename, lock, and tidyUp for editors', async () => {
-    const { transfer } = clipboard()
-    setUp().commands.copyTo(transfer, false)
+    // Blocks all mutations and paste on view-only tabs
     const viewing = setUp({ access: 'view' })
-    expect(viewing.commands.pasteFrom(transfer)).toBe(false)
-    for (const action of ['delete', 'lock', 'nudgeLeft', 'alignLeft', 'cut', 'duplicate', 'undo'] as const)
-      expect([action, viewing.commands.run(action)]).toEqual([action, false])
-    await settled()
+    expect(viewing.commands.pasteFrom(c1.transfer)).toBe(false)
+    for (const action of ['delete', 'lock', 'nudgeLeft', 'cut', 'duplicate', 'undo'] as const)
+      expect(viewing.commands.run(action)).toBe(false)
     expect(Object.keys(viewing.state.content.notes)).toEqual(['m', 'n'])
-
-    const { state, commands } = setUp()
-    state.selected = ['s1']
-    expect(commands.run('rename')).toBe(true)
-    expect(state.renaming).toBe('s1')
-    expect(commands.run('lock')).toBe(true)
-    expect(state.content.sections.s1?.locked).toBe(true)
-
-    const tidy = setUp()
-    tidy.state.selected = ['s1', 'n']
-    expect(tidy.commands.run('tidyUp')).toBe(true)
-    expect([tidy.state.content.notes.n?.x, tidy.state.content.notes.n?.y]).toEqual([624, 0])
-    expect(tidy.state.content.notes.m).toMatchObject({ x: 40, y: 80 })
   })
-})
 
-describe('notTheBoards', () => {
-  it('yields keys when defaultPrevented, overlay open, inside note field, or clipboard-copying highlighted text', () => {
+  it('yields keyboard shortcuts inside overlays/note fields and rejects non-HTTP(S) pasted links', () => {
     const page = (open: boolean, highlighted = '') => ({
       querySelector: () => (open ? ({} as Element) : null),
       getSelection: () => ({ toString: () => highlighted }) as Selection,
     })
     const key = { defaultPrevented: false, target: null }
     const noteField = { hasAttribute: (name: string) => name === 'data-stage-keys' } as unknown as EventTarget
+    expect([
+      notTheBoards(key, page(false)),
+      notTheBoards({ ...key, defaultPrevented: true }, page(false)),
+      notTheBoards(key, page(true)),
+      notTheBoards({ ...key, target: noteField }, page(false)),
+      notTheBoards(key, page(false, 'reply'), { clipboard: true }),
+    ]).toEqual([false, true, true, true, true])
 
-    expect(notTheBoards(key, page(false))).toBe(false)
-    expect(notTheBoards({ ...key, defaultPrevented: true }, page(false))).toBe(true)
-    expect(notTheBoards(key, page(true))).toBe(true)
-    expect(notTheBoards({ ...key, target: noteField }, page(false))).toBe(true)
-    expect(notTheBoards(key, page(false, 'a reply'), { clipboard: true })).toBe(true)
-    expect(notTheBoards(key, page(false, 'a reply'))).toBe(false)
+    expect(pastedLink('  https://tablestories.test/summer?a=1 \n')).toBe('https://tablestories.test/summer?a=1')
+    expect([pastedLink('javascript:alert(1)'), pastedLink('ftp://a.test/f'), pastedLink('see https://a.test')]).toEqual(
+      [null, null, null],
+    )
+    const png = new File(['a'], 'a.png', { type: 'image/png' })
+    const pdf = new File(['b'], 'b.pdf', { type: 'application/pdf' })
+    expect(pictureFiles({ files: [png, pdf] as unknown as FileList })).toEqual([png])
+  })
+
+  it('steps multi-file uploads, refreshes link cards in 1 undo step, and deduplicates concurrent addLinkAt fetches', async () => {
+    const up = setUp({ content: blankBoardContent() })
+    await up.actions.uploadPicturesAt([new File(['a'], 'a.png'), new File(['b'], 'b.png')], { x: 500, y: 300 })
+    expect(Object.values(up.state.content.pictures).map(({ x, y }) => [x, y])).toEqual([
+      [400, 250],
+      [432, 282],
+    ])
+
+    const calls: string[] = []
+    let release = () => {}
+    const gate = new Promise<void>((r) => (release = r))
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      calls.push(init.body)
+      await gate
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ url: 'https://example.com/', title: 'New', site: 'example.com', assetId: null }),
+      }
+    })
+
+    const readingLinks = new Set<string>()
+    const first = setUp({ content: blankBoardContent(), readingLinks })
+    const second = setUp({ content: blankBoardContent(), readingLinks })
+    const p1 = first.actions.addLinkAt('https://example.com/', { x: 0, y: 0 })
+    const p2 = second.actions.addLinkAt('https://example.com/', { x: 0, y: 0 })
+    release()
+    await Promise.all([p1, p2])
+    expect([calls.length, Object.keys(first.state.content.notes).length]).toEqual([1, 1])
+
+    const card = {
+      x: 0,
+      y: 0,
+      width: 250,
+      height: 200,
+      order: 'a1',
+      text: 'Old',
+      pageId: 'p1',
+      kind: 'link' as const,
+      url: 'https://example.com/',
+      site: 'old.example',
+      assetId: 'old',
+    }
+    const ref = setUp({ content: { ...blankBoardContent(), notes: { c: card } } })
+    await ref.actions.rereadLink('c')
+    expect([ref.state.edits, ref.state.content.notes.c?.text, ref.state.content.notes.c?.assetId]).toEqual([
+      1,
+      'New',
+      undefined,
+    ])
   })
 })

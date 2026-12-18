@@ -282,16 +282,20 @@ const FAMILIES: Record<string, string> = {
   'Jost[wght].ttf': 'Jost',
 }
 
+let cachedPatternFamilies: { family: string; bytes: Uint8Array }[] | undefined
+
 /** The shipped fonts, the styles' families, every stand-in picture and the kit's values. */
 export function patternBytes(kit: BrandKit = STRIDE_KIT): ResourceBytes {
   const shipped = fixtureResources()
-  const dir = join(ASSETS_DIR, 'fonts')
-  const families = readdirSync(dir)
-    .filter((file) => file.endsWith('.ttf'))
-    .map((file) => ({ family: FAMILIES[file] ?? file, bytes: new Uint8Array(readFileSync(join(dir, file))) }))
+  if (!cachedPatternFamilies) {
+    const dir = join(ASSETS_DIR, 'fonts')
+    cachedPatternFamilies = readdirSync(dir)
+      .filter((file) => file.endsWith('.ttf'))
+      .map((file) => ({ family: FAMILIES[file] ?? file, bytes: new Uint8Array(readFileSync(join(dir, file))) }))
+  }
   return {
     ...shipped,
-    fonts: [...shipped.fonts, ...families],
+    fonts: [...shipped.fonts, ...cachedPatternFamilies],
     variables: brandVariables(kit, kit.logoAssetId ? { id: kit.logoAssetId, contentType: 'image/png' } : undefined),
   }
 }
@@ -306,6 +310,8 @@ export function emptyDesign(): DesignInput {
   }
 }
 
+const sharedCache = resourceCache(ck)
+
 /**
  * Builds a pattern in a style at `sizes` in a new design, as apply_pattern does: one frame a size, in one agent
  * batch, with the warnings the batch's frames are told.
@@ -316,18 +322,13 @@ export async function builtPattern(
   sizes: readonly { width: number; height: number }[],
   { kit = STRIDE_KIT, content = CONTENT[pattern] ?? { headline: '' }, bytes = patternBytes(kit) } = {},
 ): Promise<{ session: Session; result: AgentBatchWarned; bytes: ResourceBytes }> {
-  const cache = resourceCache(ck)
-  try {
-    const measure = textMeasure(ck, cache.resources(bytes))
-    const set = buildPatterns(pattern, { style, kit, content, measure }, sizes)
-    const layers = sizes.map((size, i) => ({ frame: size, layers: set[i] ?? { nodes: {}, roots: [] } }))
-    let next = 0
-    const steps = patternSteps('p1', layers, () => `id${(next++).toString(36)}`)
-    const session = openSession(plainStore(emptyDesign()))
-    const fonts = { fontsLoaded: async () => {}, bytes: () => bytes }
-    const result = await whenWarned(runAgentBatchWithWarnings(ck, session, steps, fonts, cache))
-    return { session, result, bytes }
-  } finally {
-    cache.delete()
-  }
+  const measure = textMeasure(ck, sharedCache.resources(bytes))
+  const set = buildPatterns(pattern, { style, kit, content, measure }, sizes)
+  const layers = sizes.map((size, i) => ({ frame: size, layers: set[i] ?? { nodes: {}, roots: [] } }))
+  let next = 0
+  const steps = patternSteps('p1', layers, () => `id${(next++).toString(36)}`)
+  const session = openSession(plainStore(emptyDesign()))
+  const fonts = { fontsLoaded: async () => {}, bytes: () => bytes }
+  const result = await whenWarned(runAgentBatchWithWarnings(ck, session, steps, fonts, sharedCache))
+  return { session, result, bytes }
 }

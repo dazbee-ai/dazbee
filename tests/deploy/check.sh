@@ -38,7 +38,8 @@ repo=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$stack"
 
 compose() { docker compose -f deploy/compose.yml --project-directory . --profile blue --profile green "$@"; }
-deploy() { deploy/deploy.sh --dir "$stack" --local "$1"; }
+# The probe's requests finish in <50 ms every 100 ms, so 2 s still exercises 20 full cycles per swap.
+deploy() { DRAIN_SECONDS=2 deploy/deploy.sh --dir "$stack" --local "$1"; }
 fail() {
   echo "FAILED: $*" >&2
   exit 1
@@ -106,7 +107,7 @@ env_file "${settings[@]}" MODAL_ENVIRONMENT=check DEPLOY_SSH_KEY=not-a-setting >
 # The image tags the stack's .env holds beyond the example.
 grep '_TAG=' .env >> env.next
 cp .env env.before
-"$repo/deploy/deploy.sh" --dir "$stack" --from "$repo/deploy" --env env.next --local "$commit"
+DRAIN_SECONDS=2 "$repo/deploy/deploy.sh" --dir "$stack" --from "$repo/deploy" --env env.next --local "$commit"
 [ ! -e env.next ] || fail 'the .env given was not moved into place'
 cmp env.before .env.previous || fail '.env.previous is not the .env it replaced'
 rm env.before
@@ -185,7 +186,12 @@ expect_live web green
 
 step "4. A new commit whose sync, MCP and worker images differ only in the commit they name, as CI builds them"
 images_of "$NEXT"
-for app in sync mcp worker; do rebuild "$app" "$NEXT" "ENV BUILD_ID=$NEXT"; done
+rebuild_pids=()
+for app in sync mcp worker; do
+  rebuild "$app" "$NEXT" "ENV BUILD_ID=$NEXT" &
+  rebuild_pids+=($!)
+done
+for pid in "${rebuild_pids[@]}"; do wait "$pid"; done
 sync_container=$(container_of sync)
 mcp_container=$(container_of mcp)
 worker_container=$(container_of worker)

@@ -1,24 +1,26 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
+import type { CanvasKit } from '@dazbee/canvaskit'
 import { FALLBACK_FAMILIES } from '@dazbee/fonts'
 import { loadFontFiles } from '@dazbee/fonts/node'
 
 import { identityPose } from '../animation/pose.ts'
 import { renderFrameAt, renderFrameSequence } from '../animation-seam.ts'
 import { loadCanvasKit } from '../node.ts'
+import type { ResourceBytes } from '../resources.ts'
 import { expandedPoseBounds } from './animation-draw.ts'
 
-const ck = await loadCanvasKit()
-const fonts = loadFontFiles()
-const bytes = { fonts, fallbackFamilies: [...FALLBACK_FAMILIES], images: {} }
+let ck: CanvasKit
+let bytes: ResourceBytes
+const noFonts: ResourceBytes = { fonts: [], fallbackFamilies: [], images: {} }
 
-function pixelAlpha(pixels: Uint8Array, width: number, x: number, y: number): number {
-  return pixels[(y * width + x) * 4 + 3] ?? 0
-}
+beforeAll(async () => {
+  ck = await loadCanvasKit()
+  bytes = { fonts: loadFontFiles(), fallbackFamilies: [...FALLBACK_FAMILIES], images: {} }
+})
 
-function pixelRed(pixels: Uint8Array, width: number, x: number, y: number): number {
-  return pixels[(y * width + x) * 4] ?? 0
-}
+const pixelAlpha = (pixels: Uint8Array, width: number, x: number, y: number) => pixels[(y * width + x) * 4 + 3] ?? 0
+const pixelRed = (pixels: Uint8Array, width: number, x: number, y: number) => pixels[(y * width + x) * 4] ?? 0
 
 function solidPng(r: number, g: number, b: number): Uint8Array {
   const surface = ck.MakeSurface(16, 16)
@@ -39,8 +41,8 @@ function solidPng(r: number, g: number, b: number): Uint8Array {
   }
 }
 
-describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinetic text)', () => {
-  it('renders transforms, wipe/iris reveals, and active-span visibility deterministically', () => {
+describe('CPU animated rendering', () => {
+  it('renders transforms and active-span visibility deterministically', () => {
     const design = {
       meta: { designId: 'd-draw', name: 'Draw' },
       pages: { p1: { name: 'P', order: 'a0' } },
@@ -83,20 +85,17 @@ describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinet
       },
     }
 
-    // At t = 0.0 (before trimStart 0.5): box is hidden -> pixel (50, 50) is black
-    const at0 = renderFrameAt(ck, design, 'f1', 0, 'live', bytes)
+    const at0 = renderFrameAt(ck, design, 'f1', 0, 'live', noFonts)
     expect(pixelRed(at0.pixels, at0.width, 50, 50)).toBe(0)
 
-    // At t = 1.5 (after transform dx +80): box moved from x=20..80 to x=100..160
-    const at15 = renderFrameAt(ck, design, 'f1', 1.5, 'live', bytes)
-    const at15Repeat = renderFrameAt(ck, design, 'f1', 1.5, 'live', bytes)
+    const at15 = renderFrameAt(ck, design, 'f1', 1.5, 'live', noFonts)
+    const at15Repeat = renderFrameAt(ck, design, 'f1', 1.5, 'live', noFonts)
     expect(pixelRed(at15.pixels, at15.width, 50, 50)).toBe(0)
     expect(pixelRed(at15.pixels, at15.width, 130, 50)).toBe(255)
-    // Exact 0 differing pixels on repeated renders
     expect(Buffer.compare(at15.pixels, at15Repeat.pixels)).toBe(0)
   })
 
-  it('draws progressive strokeDraw, animated Masks, and RSXform kinetic text without errors or leaks', async () => {
+  it('draws progressive strokeDraw, animated masks, motion path, loop/reveal clips, and kinetic text across a CPU sequence', async () => {
     const design = {
       meta: { designId: 'd-rich', name: 'Rich Motion' },
       pages: { p1: { name: 'P', order: 'a0' } },
@@ -128,9 +127,7 @@ describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinet
             mask: 'alpha',
             shape: { kind: 'ellipse' },
             fills: [{ type: 'solid', color: '#FFFFFFFF' }],
-            motion: {
-              clips: [{ id: 'm1', kind: 'transform', start: 0, duration: 1, dx: 100, dy: 0, ease: 'none' }],
-            },
+            motion: { clips: [{ id: 'm1', kind: 'transform', start: 0, duration: 1, dx: 100, dy: 0, ease: 'none' }] },
           },
         },
         photo: {
@@ -161,8 +158,39 @@ describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinet
             height: 10,
             shape: { kind: 'path', d: 'M 0 5 L 200 5' },
             strokes: [{ paint: { type: 'solid', color: '#00FF00FF' }, width: 6 }],
+            motion: { clips: [{ id: 's1', kind: 'enter', style: 'strokeDraw', start: 0, duration: 1, ease: 'none' }] },
+          },
+        },
+        orbit: {
+          type: 'graphic',
+          parentId: 'f1',
+          link: 'lk-o',
+          index: 'a3',
+          name: 'Orbit',
+          props: {
+            x: 10,
+            y: 10,
+            width: 20,
+            height: 20,
+            shape: { kind: 'ellipse' },
+            fills: [{ type: 'solid', color: '#F59E0BFF' }],
             motion: {
-              clips: [{ id: 's1', kind: 'enter', style: 'strokeDraw', start: 0, duration: 1, ease: 'none' }],
+              clips: [
+                { id: 'w1', kind: 'enter', style: 'wipeReveal', start: 0, duration: 0.4, ease: 'power2.out' },
+                { id: 'lp1', kind: 'loop', style: 'pulse', start: 0.2, duration: 0.5, ease: 'sine.inOut' },
+              ],
+              path: {
+                points: [
+                  { x: 0, y: 0, inX: 0, inY: 0, outX: 40, outY: -20 },
+                  { x: 120, y: 0, inX: -40, inY: 20, outX: 0, outY: 0 },
+                ],
+                closed: false,
+                autoRotate: true,
+                rotateOffset: 0,
+                start: 0,
+                duration: 1,
+                ease: 'power2.inOut',
+              },
             },
           },
         },
@@ -170,7 +198,7 @@ describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinet
           type: 'text',
           parentId: 'f1',
           link: 'lk-t',
-          index: 'a3',
+          index: 'a4',
           name: 'Title',
           props: {
             x: 20,
@@ -179,33 +207,43 @@ describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinet
             height: 30,
             text: 'HELLO WORLD',
             style: { fontFamily: 'Noto Sans', fontSize: 20, color: '#0000FFFF' },
-            motion: {
-              clips: [{ id: 'k1', kind: 'enter', style: 'wordRise', start: 0, duration: 1, split: 'words' }],
-            },
+            motion: { clips: [{ id: 'k1', kind: 'enter', style: 'wordRise', start: 0, duration: 1, split: 'words' }] },
           },
         },
       },
     }
 
-    // At t=0: mask is at x=10..90 so (50,50) is opaque red and (150,50) is transparent
     const start = renderFrameAt(ck, design, 'f1', 0, 'live', bytes)
     expect(pixelAlpha(start.pixels, start.width, 50, 50)).toBeGreaterThan(200)
     expect(pixelAlpha(start.pixels, start.width, 150, 50)).toBe(0)
 
-    // At t=1: mask moved +100 to x=110..190 so (50,50) is transparent and (150,50) is opaque red!
     const end = renderFrameAt(ck, design, 'f1', 1, 'live', bytes)
     expect(pixelAlpha(end.pixels, end.width, 50, 50)).toBe(0)
     expect(pixelAlpha(end.pixels, end.width, 150, 50)).toBeGreaterThan(200)
 
-    // Sequence renders all 10 frames reusing one CPU surface
     let count = 0
-    const meta = await renderFrameSequence(ck, design, 'f1', bytes, { fps: 10, duration: 1 }, () => {
-      count++
-    })
+    const checksums: number[] = []
+    const meta = await renderFrameSequence(
+      ck,
+      design,
+      'f1',
+      bytes,
+      { fps: 10, duration: 1 },
+      ({ index, width, height, pixels }) => {
+        expect(pixels.byteLength).toBe(width * height * 4)
+        count++
+        if (index === 0 || index === 5 || index === 9) {
+          let sum = 0
+          for (let p = 0; p < pixels.length; p += 16) sum += pixels[p] ?? 0
+          checksums.push(sum)
+        }
+      },
+    )
     expect(meta.totalFrames).toBe(10)
     expect(count).toBe(10)
+    expect(checksums[1]).not.toBe(checksums[0])
+    expect(checksums[2]).not.toBe(checksums[1])
 
-    // Non-positive fps is rejected cleanly
     await expect(renderFrameSequence(ck, design, 'f1', bytes, { fps: 0, duration: 1 }, () => {})).rejects.toThrow(
       /invalid fps/i,
     )
@@ -216,19 +254,7 @@ describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinet
     const imageTextDesign = {
       meta: { designId: 'd-img-kin', name: 'Image Kinetic' },
       pages: { p1: { name: 'P', order: 'a0' } },
-      frames: {
-        f1: {
-          pageId: 'p1',
-          name: 'F',
-          width: 240,
-          height: 80,
-          x: 0,
-          y: 0,
-          fills: [],
-          order: 'a0',
-          timeline: { duration: 1, fps: 24, loop: true },
-        },
-      },
+      frames: { f1: { pageId: 'p1', name: 'F', width: 240, height: 80, x: 0, y: 0, fills: [], order: 'a0' } },
       nodes: {
         title: {
           type: 'text',
@@ -255,17 +281,12 @@ describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinet
         },
       },
     }
-
-    // Mid-typewriter (t = 0.5): visible characters must render green from the image fill, not vanish!
     const mid = renderFrameAt(ck, imageTextDesign, 'f1', 0.5, 'live', greenBytes)
     let greenPixels = 0
-    for (let i = 0; i < mid.pixels.length; i += 4) {
+    for (let i = 0; i < mid.pixels.length; i += 4)
       if ((mid.pixels[i + 1] ?? 0) > 200 && (mid.pixels[i + 3] ?? 0) > 200) greenPixels++
-    }
     expect(greenPixels).toBeGreaterThan(50)
 
-    // Underlined kinetic text at t = 0 (all words hidden with holdBefore): zero pixels should draw,
-    // including the whitespace underline between words!
     const underlinedDesign = {
       ...imageTextDesign,
       nodes: {
@@ -301,39 +322,23 @@ describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinet
     }
     const hidden = renderFrameAt(ck, underlinedDesign, 'f1', 0, 'live', bytes)
     let nonZeroAlpha = 0
-    for (let i = 3; i < hidden.pixels.length; i += 4) {
-      if ((hidden.pixels[i] ?? 0) > 0) nonZeroAlpha++
-    }
+    for (let i = 3; i < hidden.pixels.length; i += 4) if ((hidden.pixels[i] ?? 0) > 0) nonZeroAlpha++
     expect(nonZeroAlpha).toBe(0)
   })
 
   it('clamps extreme skew in expandedPoseBounds and clips evenDimensions padding without bgColor', async () => {
-    const pose = { ...identityPose(), skewX: 90, skewY: -90 }
-    const box = { x: 0, y: 0, width: 100, height: 100 }
-    const bounds = expandedPoseBounds(box, box, pose)
-    expect(Number.isFinite(bounds.width)).toBe(true)
-    expect(Number.isFinite(bounds.height)).toBe(true)
-    expect(bounds.width).toBeLessThan(1e5)
-    expect(bounds.height).toBeLessThan(1e5)
+    const bounds = expandedPoseBounds(
+      { x: 0, y: 0, width: 100, height: 100 },
+      { x: 0, y: 0, width: 100, height: 100 },
+      { ...identityPose(), skewX: 90, skewY: -90 },
+    )
+    expect(Number.isFinite(bounds.width) && bounds.width < 1e5).toBe(true)
+    expect(Number.isFinite(bounds.height) && bounds.height < 1e5).toBe(true)
 
-    // Odd frame size (101x101) with overflowing red rect and evenDimensions: true, no bgColor ->
-    // padding column x=101 must stay transparent (clipped to frame.width x frame.height).
     const oddDesign = {
       meta: { designId: 'd-odd', name: 'Odd' },
       pages: { p1: { name: 'P', order: 'a0' } },
-      frames: {
-        f1: {
-          pageId: 'p1',
-          name: 'F',
-          width: 101,
-          height: 101,
-          x: 0,
-          y: 0,
-          fills: [],
-          order: 'a0',
-          timeline: { duration: 1, fps: 24, loop: false },
-        },
-      },
+      frames: { f1: { pageId: 'p1', name: 'F', width: 101, height: 101, x: 0, y: 0, fills: [], order: 'a0' } },
       nodes: {
         bleed: {
           type: 'graphic',
@@ -358,16 +363,13 @@ describe('CPU animated rendering (transforms, reveals, stroke draw, masks, kinet
       ck,
       oddDesign,
       'f1',
-      bytes,
+      noFonts,
       { fps: 10, duration: 0.1, evenDimensions: true },
       (frame) => {
         insideRed = pixelRed(frame.pixels, frame.width, 50, 50)
         padAlpha = pixelAlpha(frame.pixels, frame.width, 101, 50)
       },
     )
-    expect(meta.width).toBe(102)
-    expect(meta.height).toBe(102)
-    expect(insideRed).toBe(255)
-    expect(padAlpha).toBe(0)
+    expect([meta.width, meta.height, insideRed, padAlpha]).toEqual([102, 102, 255, 0])
   })
 })

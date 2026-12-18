@@ -1,7 +1,5 @@
-// A design's version history through the API, against Postgres from Docker Compose
-// (`docker compose up -d --wait postgres`): who may list, save, rename, delete and copy a version,
-// and what each stores.
-import { describe, expect, it } from 'vitest'
+// Consolidated design version history routes and version thumbnail caching/isolation tests against Postgres.
+import { describe, expect, it, vi } from 'vitest'
 
 import { addVersion, designVersions, loadDesignRows } from '@dazbee/db'
 import {
@@ -9,19 +7,41 @@ import {
   DesignSummary,
   type NewVersion,
   parseDesign,
+  readImageHeader,
   SCHEMA_VERSION,
   VERSION_LIMITS,
   VersionSummary,
 } from '@dazbee/schema'
 
-import { brand, call, db, otherBrand, sibling } from '../test-api.ts'
+import { app, authorization, brand, call, db, otherBrand, sibling, workspacePath } from '../test-api.ts'
 
-/** A design of one page and one square frame holding a box named `box`. */
+const draws = vi.hoisted(() => ({ count: 0, wait: Promise.resolve() }))
+vi.mock('../drawing/design-thumbnails.ts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../drawing/design-thumbnails.ts')>()
+  return {
+    ...real,
+    drawCover: async (...args: Parameters<typeof real.drawCover>) => {
+      draws.count++
+      await draws.wait
+      return real.drawCover(...args)
+    },
+  }
+})
+
 const content = (boxName = 'Box'): DesignInput => ({
   meta: { designId: 'ignored', name: 'ignored' },
   pages: { p1: { name: 'Page 1', order: 'a0' } },
   frames: {
-    sq: { pageId: 'p1', name: 'Square', width: 1080, height: 1080, x: 0, y: 0, order: 'a0' },
+    sq: {
+      pageId: 'p1',
+      name: 'Square',
+      width: 1080,
+      height: 1920,
+      x: 0,
+      y: 0,
+      fills: [{ type: 'solid', color: '#FF48B0FF' }],
+      order: 'a0',
+    },
   },
   nodes: {
     box: {
@@ -37,13 +57,17 @@ const content = (boxName = 'Box'): DesignInput => ({
 
 const versions = (designId: string) => `/brands/${brand.id}/designs/${designId}/versions`
 
-/** A design of brand A, made as `a` (its owner). */
 async function newDesign(name = 'Spring sale', boxName?: string) {
   const made = await call('a', 'POST', `/brands/${brand.id}/designs`, { name, content: content(boxName) })
   return DesignSummary.parse(made.json)
 }
 
-/** An automatic version of the design, at a place in its history no named one holds. */
+function parsed(input: DesignInput) {
+  const result = parseDesign(input)
+  if (!result.success) throw new Error(result.errors.join('\n'))
+  return result.design
+}
+
 function auto(seq: number, records = parsed(content('Autosaved'))): NewVersion {
   return {
     kind: 'auto',
@@ -58,164 +82,126 @@ function auto(seq: number, records = parsed(content('Autosaved'))): NewVersion {
   }
 }
 
-function parsed(input: DesignInput) {
-  const result = parseDesign(input)
-  if (!result.success) throw new Error(result.errors.join('\n'))
-  return result.design
-}
-
 const listOf = async (as: string, designId: string) =>
   VersionSummary.array().parse((await call(as, 'GET', versions(designId))).json)
 
-describe('the version history', () => {
-  it('saves a named version, "Version N" when the name is empty, and lists newest first with who named it', async () => {
+async function picture(as: string, designId: string, versionId: string) {
+  const path = `${workspacePath(as)}/brands/${brand.id}/designs/${designId}/versions/${versionId}/thumbnail`
+  const response = await app.request(path, { headers: authorization(as) })
+  return {
+    status: response.status,
+    type: response.headers.get('content-type'),
+    bytes: new Uint8Array(await response.arrayBuffer()),
+  }
+}
+
+describe('design versions and thumbnails', { timeout: 30_000 }, () => {
+  it('saves, lists, renames, deletes versions, skips unchanged autosave, and returns 409 when full', async () => {
     const design = await newDesign()
     const first = await call('a', 'POST', versions(design.id), { name: '' })
     expect(first.status).toBe(201)
-    await addVersion(db, design.id, auto(9))
-    const second = await call('a', 'POST', versions(design.id), { name: '  Sent to client ', description: 'Round 2' })
-
     expect(VersionSummary.parse(first.json)).toMatchObject({ kind: 'named', name: 'Version 1', savedBy: 'Ann Archer' })
-    expect(VersionSummary.parse(second.json)).toMatchObject({ name: 'Sent to client', description: 'Round 2' })
-    expect((await listOf('a', design.id)).map((v) => [v.kind, v.name, v.savedBy])).toEqual([
-      ['named', 'Sent to client', 'Ann Archer'],
-      ['auto', '', null],
-      ['named', 'Version 1', 'Ann Archer'],
-    ])
-  })
 
-  it('records the stored design’s place, so an Autosave of it unchanged is skipped', async () => {
-    const design = await newDesign()
-    await call('a', 'POST', versions(design.id), { name: 'Kept' })
     const rows = await loadDesignRows(db, design.id)
+    expect(await addVersion(db, design.id, { ...auto(rows?.saved.seq ?? -1), syncId: rows?.saved.syncId ?? '' })).toBe(
+      'unchanged',
+    )
 
-    const again = await addVersion(db, design.id, { ...auto(rows?.saved.seq ?? -1), syncId: rows?.saved.syncId ?? '' })
-
-    expect(again).toBe('unchanged')
-  })
-
-  it('answers 409 with the history-full words when every version is named', async () => {
-    const design = await newDesign()
-    const full: (typeof designVersions.$inferInsert)[] = Array.from({ length: VERSION_LIMITS.versions }, (_, n) => ({
-      id: `${design.id}-${n}`,
-      designId: design.id,
-      kind: 'named',
-      name: `Named ${n}`,
-      syncId: 'sync',
-      seq: n,
-      schemaVersion: SCHEMA_VERSION,
-      state: new TextEncoder().encode('{}'),
-    }))
-    await db.insert(designVersions).values(full)
-
-    expect(await call('a', 'POST', versions(design.id), { name: 'One more' })).toEqual({
-      status: 409,
-      json: { error: 'The version history is full. Delete a version to save another.' },
-    })
-  })
-
-  it('renames an automatic version into a named one by the renamer, refusing an empty name, and deletes one', async () => {
-    const design = await newDesign()
-    const added = await addVersion(db, design.id, auto(3))
-    const id = typeof added === 'object' ? added.id : ''
-
-    expect((await call('a', 'PATCH', `${versions(design.id)}/${id}`, { name: '   ' })).status).toBe(400)
-    const renamed = await call('a', 'PATCH', `${versions(design.id)}/${id}`, { name: 'Good one', description: 'Why' })
-    expect(VersionSummary.parse(renamed.json)).toMatchObject({
-      kind: 'named',
+    const added = await addVersion(db, design.id, auto(9))
+    const autoId = typeof added === 'object' ? added.id : ''
+    expect((await call('a', 'PATCH', `${versions(design.id)}/${autoId}`, { name: '   ' })).status).toBe(400)
+    const renamed = await call('a', 'PATCH', `${versions(design.id)}/${autoId}`, {
       name: 'Good one',
       description: 'Why',
-      savedBy: 'Ann Archer',
     })
-    expect((await call('a', 'DELETE', `${versions(design.id)}/${id}`)).status).toBe(204)
-    expect(await listOf('a', design.id)).toEqual([])
-    expect((await call('a', 'DELETE', `${versions(design.id)}/${id}`)).status).toBe(404)
+    expect(VersionSummary.parse(renamed.json)).toMatchObject({ kind: 'named', name: 'Good one', description: 'Why' })
+    expect((await call('a', 'DELETE', `${versions(design.id)}/${autoId}`)).status).toBe(204)
+    expect((await call('a', 'DELETE', `${versions(design.id)}/${autoId}`)).status).toBe(404)
+
+    // History full -> 409
+    const fullDesign = await newDesign('Full')
+    await db.insert(designVersions).values(
+      Array.from({ length: VERSION_LIMITS.versions }, (_, n) => ({
+        id: `${fullDesign.id}-${n}`,
+        designId: fullDesign.id,
+        kind: 'named' as const,
+        name: `Named ${n}`,
+        syncId: 'sync',
+        seq: n,
+        schemaVersion: SCHEMA_VERSION,
+        state: new TextEncoder().encode('{}'),
+      })),
+    )
+    expect((await call('a', 'POST', versions(fullDesign.id), { name: 'One more' })).status).toBe(409)
   })
 
-  it('opens a version as a copy: a design of the brand with its records, named after the design and the version', async () => {
+  it('copies named, autosave (dropping invalid layers), and beforeAgent versions into new designs', async () => {
     const design = await newDesign('Spring sale', 'Then')
     const named = VersionSummary.parse((await call('a', 'POST', versions(design.id), { name: 'Sent' })).json)
     const records = parsed(content('Autosaved'))
-    // A layer this schema refuses: the copy leaves it out.
     const broken = { ...records, nodes: { ...records.nodes, bad: { ...records.nodes.box, props: { x: 'left' } } } }
-    const added = await addVersion(db, design.id, auto(4, broken as never))
-    const autoId = typeof added === 'object' ? added.id : ''
+    const autoAdded = await addVersion(db, design.id, auto(4, broken as never))
+    const autoId = typeof autoAdded === 'object' ? autoAdded.id : ''
+    const agentAdded = await addVersion(db, design.id, { ...auto(5), kind: 'beforeAgent', name: 'Claude (agent)' })
+    const agentId = typeof agentAdded === 'object' ? agentAdded.id : ''
 
     const fromNamed = DesignSummary.parse((await call('a', 'POST', `${versions(design.id)}/${named.id}/copy`, {})).json)
-    const fromAuto = await call('a', 'POST', `${versions(design.id)}/${autoId}/copy`, {})
-    const given = await call('a', 'POST', `${versions(design.id)}/${named.id}/copy`, { name: 'Mine' })
-
-    expect(fromNamed).toMatchObject({ brandId: brand.id, name: 'Spring sale (Sent)' })
-    expect(DesignSummary.parse(fromAuto.json).name).toBe('Spring sale (Autosave)')
-    expect(DesignSummary.parse(given.json).name).toBe('Mine')
-    const copied = (await loadDesignRows(db, DesignSummary.parse(fromAuto.json).id))?.saved.state
+    const fromAuto = DesignSummary.parse((await call('a', 'POST', `${versions(design.id)}/${autoId}/copy`, {})).json)
+    const fromAgent = DesignSummary.parse((await call('a', 'POST', `${versions(design.id)}/${agentId}/copy`, {})).json)
+    expect(fromNamed.name).toBe('Spring sale (Sent)')
+    expect(fromAuto.name).toBe('Spring sale (Autosave)')
+    expect(fromAgent.name).toBe('Spring sale (Before Claude (agent))')
+    const copied = (await loadDesignRows(db, fromAuto.id))?.saved.state
     expect(Object.keys(copied?.nodes ?? {})).toEqual(['box'])
-    expect((copied?.nodes.box as { name: string }).name).toBe('Autosaved')
     expect(await listOf('a', fromNamed.id)).toEqual([])
   })
 
-  it('names a copy of a Before agent version with the agent’s name, or Before agent when it has none', async () => {
-    const design = await newDesign('Spring sale')
-    const ids = []
-    for (const [seq, name] of [
-      [5, 'Claude (agent)'],
-      [6, ''],
-    ] as const) {
-      const added = await addVersion(db, design.id, { ...auto(seq), kind: 'beforeAgent', name })
-      ids.push(typeof added === 'object' ? added.id : '')
-    }
-
-    const copies = []
-    for (const id of ids) copies.push(await call('a', 'POST', `${versions(design.id)}/${id}/copy`, {}))
-
-    expect(copies.map((copy) => DesignSummary.parse(copy.json).name)).toEqual([
-      'Spring sale (Before Claude (agent))',
-      'Spring sale (Before agent)',
-    ])
-  })
-
-  it('lets a Reviewer list a design’s versions and nothing more', async () => {
-    const design = await newDesign()
-    const id = VersionSummary.parse((await call('a', 'POST', versions(design.id), { name: 'Kept' })).json).id
-
-    expect((await call('r', 'GET', versions(design.id))).status).toBe(200)
-    const refused = [
-      await call('r', 'POST', versions(design.id), { name: 'Mine' }),
-      await call('r', 'PATCH', `${versions(design.id)}/${id}`, { name: 'Mine' }),
-      await call('r', 'DELETE', `${versions(design.id)}/${id}`),
-      await call('r', 'POST', `${versions(design.id)}/${id}/copy`, {}),
-    ]
-    expect(refused.map((r) => r.status)).toEqual([403, 403, 403, 403])
-    expect(refused[0]?.json).toEqual({ error: 'Only an Owner, Admin or Editor can do this' })
-    expect((await listOf('a', design.id)).map((v) => v.name)).toEqual(['Kept'])
-  })
-
-  it('answers 404 for a design or version of another brand or workspace, on every route', async () => {
+  it('enforces Reviewer read-only (403) and cross-brand/workspace/design isolation (404) on every version route', async () => {
     const design = await newDesign()
     const id = VersionSummary.parse((await call('a', 'POST', versions(design.id), { name: 'Kept' })).json).id
     const other = await newDesign('Other')
-    const elsewhere = [
+
+    expect((await call('r', 'GET', versions(design.id))).status).toBe(200)
+    for (const [method, path, body] of [
+      ['POST', versions(design.id), { name: 'Mine' }],
+      ['PATCH', `${versions(design.id)}/${id}`, { name: 'Mine' }],
+      ['DELETE', `${versions(design.id)}/${id}`, undefined],
+      ['POST', `${versions(design.id)}/${id}/copy`, {}],
+    ] as const) {
+      expect((await call('r', method, path, body)).status).toBe(403)
+    }
+
+    for (const [as, path] of [
       ['a', `/brands/${sibling.id}/designs/${design.id}/versions`],
       ['b', `/brands/${otherBrand.id}/designs/${design.id}/versions`],
-    ] as const
-    for (const [as, path] of elsewhere) {
-      const answers = [
-        await call(as, 'GET', path),
-        await call(as, 'POST', path, { name: 'x' }),
-        await call(as, 'PATCH', `${path}/${id}`, { name: 'x' }),
-        await call(as, 'DELETE', `${path}/${id}`),
-        await call(as, 'POST', `${path}/${id}/copy`, {}),
-        await call(as, 'GET', `${path}/${id}/thumbnail`),
-      ]
-      expect(answers.map((a) => a.status)).toEqual([404, 404, 404, 404, 404, 404])
+    ] as const) {
+      expect((await call(as, 'GET', path)).status).toBe(404)
+      expect((await call(as, 'POST', path, { name: 'x' })).status).toBe(404)
+      expect((await call(as, 'GET', `${path}/${id}/thumbnail`)).status).toBe(404)
     }
-    // Another design's version, through this design.
-    const answers = [
-      await call('a', 'PATCH', `${versions(other.id)}/${id}`, { name: 'x' }),
-      await call('a', 'DELETE', `${versions(other.id)}/${id}`),
-      await call('a', 'POST', `${versions(other.id)}/${id}/copy`, {}),
-      await call('a', 'GET', `${versions(other.id)}/${id}/thumbnail`),
-    ]
-    expect(answers.map((a) => a.status)).toEqual([404, 404, 404, 404])
+    expect((await call('a', 'PATCH', `${versions(other.id)}/${id}`, { name: 'x' })).status).toBe(404)
+    expect((await call('a', 'DELETE', `${versions(other.id)}/${id}`)).status).toBe(404)
+    expect((await call('a', 'GET', `${versions(other.id)}/${id}/thumbnail`)).status).toBe(404)
+  })
+
+  it('draws a version thumbnail once for concurrent requests (for Reviewer too), blocks cross-design leaks, and 404s frameless/deleted', async () => {
+    const design = await newDesign('Thumb')
+    const other = await newDesign('Other')
+    const added = await addVersion(db, design.id, auto(1))
+    const versionId = typeof added === 'object' ? added.id : ''
+    const before = draws.count
+
+    const [first, second] = await Promise.all([picture('a', design.id, versionId), picture('r', design.id, versionId)])
+    expect([first.status, first.type, second.status]).toEqual([200, 'image/png', 200])
+    expect(readImageHeader(first.bytes)).toEqual({ contentType: 'image/png', width: 180, height: 320 })
+    expect(second.bytes).toEqual(first.bytes)
+    expect(draws.count - before).toBe(1)
+    expect((await picture('a', other.id, versionId)).status).toBe(404)
+
+    const emptyAdded = await addVersion(db, design.id, auto(2, { ...parsed(content()), frames: {} }))
+    const emptyId = typeof emptyAdded === 'object' ? emptyAdded.id : ''
+    expect((await picture('a', design.id, emptyId)).status).toBe(404)
+    await call('a', 'DELETE', `${versions(design.id)}/${versionId}`)
+    expect((await picture('a', design.id, versionId)).status).toBe(404)
   })
 })

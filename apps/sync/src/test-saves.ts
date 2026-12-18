@@ -50,14 +50,23 @@ export function records(layers = 2): DesignRecords {
   }
 }
 
+let seeded: Promise<void> | undefined
+
+function ensureSeeded(): Promise<void> {
+  seeded ??= (async () => {
+    await migrateDatabase(db)
+    await db.insert(workspaces).values({ id: who.workspaceId, name: 'Workspace' }).onConflictDoNothing()
+    await db
+      .insert(brands)
+      .values({ id: `brand-${run}`, workspaceId: who.workspaceId, name: 'Brand' })
+      .onConflictDoNothing()
+  })()
+  return seeded
+}
+
 /** A design stored with its first state, as the API will write it at create: its id. */
 export async function storeSaved(state: DesignRecords = records()): Promise<string> {
-  await migrateDatabase(db)
-  await db.insert(workspaces).values({ id: who.workspaceId, name: 'Workspace' }).onConflictDoNothing()
-  await db
-    .insert(brands)
-    .values({ id: `brand-${run}`, workspaceId: who.workspaceId, name: 'Brand' })
-    .onConflictDoNothing()
+  await ensureSeeded()
   const id = `design-${randomUUID().slice(0, 8)}`
   await db.insert(designs).values({
     id,

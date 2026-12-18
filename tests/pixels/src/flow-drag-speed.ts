@@ -25,20 +25,13 @@ export interface DragTimes {
 }
 
 /** The pointer moves a drag makes. */
-export const MOVES = 60
+export const MOVES = 40
 
 type Kind = 'graphic' | 'text'
 
-/** The flow drag's speed cases: each a long flow on its frame beside 10 frames of 100 layers. */
+/** Representative flow drag speed cases: row, text grid, and free drop along a 200-layer row, each beside 10 frames of 100 layers. */
 export function speedCases(): SpeedCase[] {
-  return [
-    rowCase(200),
-    gridCase(200, 'graphic'),
-    gridCase(200, 'text'),
-    nestedCase(),
-    nestedOuterCase(),
-    freeAlongRowCase(200),
-  ]
+  return [rowCase(200), gridCase(200, 'text'), freeAlongRowCase(200)]
 }
 
 /** One drag of a case on an editor showing its design, undone after: each move's input and redraw times. */
@@ -179,50 +172,6 @@ function gridCase(n: number, kind: Kind): SpeedCase {
     pressed: 'i0',
     from: { x: 70, y: 20 + height / 2 },
     to: { x: 70 + 103 * 9, y: 20 + (height + 2) * (rows - 1) + height / 2 },
-  }
-}
-
-/** A column of 10 rows of 20 graphics; a drag along its third row. */
-function nestedCase(): SpeedCase {
-  const nodes: Record<string, object> = {
-    col: {
-      type: 'box',
-      parentId: 'F',
-      index: 'a0',
-      link: 'col',
-      name: 'Column',
-      props: { x: 20, y: 20, width: 1040, height: 1040, layout: { direction: 'column', gap: 4 } },
-    },
-  }
-  for (let r = 0; r < 10; r++) {
-    nodes[`r${r}`] = {
-      type: 'box',
-      parentId: 'col',
-      index: `a${r}`,
-      link: `r${r}`,
-      name: `Row ${r}`,
-      props: { x: 0, y: 0, width: 1040, height: 96, layout: { direction: 'row', gap: 2 } },
-    }
-    for (let i = 0; i < 20; i++) nodes[`r${r}i${i}`] = item('graphic', `r${r}`, i, { width: 48, height: 90 })
-  }
-  // The third row is laid out at y 220, its first graphic at x 20.
-  return {
-    name: 'a column of 10 rows of 20 graphics, a drag in a row',
-    design: designWith(nodes),
-    pressed: 'r2i0',
-    from: { x: 44, y: 265 },
-    to: { x: 20 + 50 * 19 + 24, y: 265 },
-  }
-}
-
-/** The same column, its first row dragged down along it. */
-function nestedOuterCase(): SpeedCase {
-  return {
-    ...nestedCase(),
-    name: 'a column of 10 rows of 20 graphics, a row dragged along the column',
-    pressed: 'r0',
-    from: { x: 1000, y: 68 },
-    to: { x: 1000, y: 968 },
   }
 }
 

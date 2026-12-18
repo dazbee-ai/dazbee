@@ -45,7 +45,11 @@ readonly APPS=(api sync web mcp worker)
 # How long a new container has to pass its health check.
 readonly HEALTH_SECONDS=60
 # How long the old colour runs once the router sends to the new one, for the requests it holds to end.
-readonly DRAIN_SECONDS=5
+readonly DRAIN_SECONDS=${DRAIN_SECONDS:-5}
+[[ $DRAIN_SECONDS =~ ^[0-9]+$ ]] || {
+  echo "DRAIN_SECONDS must be a whole number: $DRAIN_SECONDS" >&2
+  exit 2
+}
 readonly KEEP_IMAGES=3
 
 dir=/opt/dazbee
@@ -313,18 +317,30 @@ if [ -n "$env_file" ]; then
   log 'the .env is the one given; the one before is .env.previous'
 fi
 
-for app in "${APPS[@]}"; do
-  image=$REGISTRY/dazbee-$app:$commit
-  if $pull; then
-    log "pulling $image"
-    docker pull -q "$image" > /dev/null
-  else
+if $pull; then
+  log "pulling ${APPS[*]} on $commit"
+  pull_pids=()
+  for app in "${APPS[@]}"; do
+    docker pull -q "$REGISTRY/dazbee-$app:$commit" > /dev/null &
+    pull_pids+=($!)
+  done
+  pull_failed=0
+  for pid in "${pull_pids[@]}"; do
+    wait "$pid" || pull_failed=1
+  done
+  [ "$pull_failed" = 0 ] || {
+    echo "could not pull all images for $commit" >&2
+    exit 1
+  }
+else
+  for app in "${APPS[@]}"; do
+    image=$REGISTRY/dazbee-$app:$commit
     docker image inspect "$image" > /dev/null || {
       echo "$image is not on this machine" >&2
       exit 1
     }
-  fi
-done
+  done
+fi
 
 start_images_env
 [ -f live/upstreams.caddy ] || write_upstreams "$(live_colour web)" "$(live_colour api)"

@@ -75,11 +75,12 @@ jobs:
               echo skip=true >> "$GITHUB_OUTPUT"
             fi
           fi
-      # The deploy/ folder of the commit deployed, so a rollback runs with its own compose file.
+      # Only deploy/ of the commit deployed, so a rollback runs with its own compose file without cloning the repo.
       - if: steps.commit.outputs.skip != 'true'
         uses: actions/checkout@v7
         with:
           ref: ${{ env.COMMIT }}
+          sparse-checkout: deploy
       # The server's address, key and host key are secrets, so the logs show them masked; ssh names
       # the server only as `server`, and says nothing below an error.
       - if: steps.commit.outputs.skip != 'true'
@@ -103,17 +104,13 @@ jobs:
             LogLevel ERROR
             ServerAliveInterval 15
           EOF
-      # A deploy still running on the server, after a job that was cancelled or lost its connection,
-      # finishes first.
+      # Wait for any deploy still running on the server (after a cancelled job or dropped connection),
+      # then stage deploy/ while holding the lock; deploy.sh puts this copy over deploy/.
       - if: steps.commit.outputs.skip != 'true'
-        name: Wait for a deploy still running
-        run: ssh server 'mkdir -p /opt/dazbee/live && flock -w 900 /opt/dazbee/live/deploy.lock true'
-      # deploy.sh puts this copy in place over deploy/ once no other deploy runs.
-      - if: steps.commit.outputs.skip != 'true'
-        name: Copy deploy/
+        name: Wait and copy deploy/
         run: |
           tar -C deploy -cf - . |
-            ssh server 'rm -rf /opt/dazbee/deploy.next && mkdir /opt/dazbee/deploy.next && tar -xf - -C /opt/dazbee/deploy.next'
+            ssh server 'mkdir -p /opt/dazbee/live && flock -w 900 /opt/dazbee/live/deploy.lock bash -c "rm -rf /opt/dazbee/deploy.next && mkdir /opt/dazbee/deploy.next && tar -xf - -C /opt/dazbee/deploy.next"'
       # The .env from the environment's variables and secrets, each named here (tests/deploy/check.sh checks
       # this list against deploy/env.example), which deploy.sh puts in place once no other deploy runs. A
       # commit from before deploy/env-file.sh keeps the server's .env as it is.
@@ -190,16 +187,18 @@ jobs:
           ENV_OPTION: ${{ steps.env.outputs.option }}
         run: |
           run="live/deploys/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          # The commit, checked above, the run's files and the process id are meant to expand here, on the runner.
+          # The commit, checked above, the run's files and ENV_OPTION are meant to expand here, on the runner.
+          # Launch deploy.sh detached in its own session inside a subshell so it reparents to PID 1 (avoiding
+          # a zombie that would keep `tail --pid` alive), then stream its log and return its status in one SSH call.
           # shellcheck disable=SC2029
-          pid=$(ssh server "cd /opt/dazbee && mkdir -p live/deploys && : > $run.log &&
-            { ls -t live/deploys/* | tail -n +41 | xargs -r rm --;
-              setsid bash -c 'bash deploy.next/deploy.sh --from deploy.next $ENV_OPTION $COMMIT > $run.log 2>&1; echo \$? > $run.status' > /dev/null 2>&1 < /dev/null & echo \$!; }")
-          [[ $pid =~ ^[0-9]+$ ]]
-          # shellcheck disable=SC2029
-          ssh server "tail -n +1 -f --pid=$pid /opt/dazbee/$run.log"
-          # shellcheck disable=SC2029
-          exit "$(ssh server "cat /opt/dazbee/$run.status")"
+          ssh server "set -e
+            cd /opt/dazbee && mkdir -p live/deploys && : > $run.log
+            ls -t live/deploys/* | tail -n +41 | xargs -r rm --
+            pid=\$(setsid bash -c 'bash deploy.next/deploy.sh --from deploy.next $ENV_OPTION $COMMIT > $run.log 2>&1; echo \$? > $run.status' > /dev/null 2>&1 < /dev/null & echo \$!)
+            [[ \$pid =~ ^[0-9]+$ ]]
+            tail -n +1 -f --pid=\$pid /opt/dazbee/$run.log
+            status=\$(cat /opt/dazbee/$run.status 2>/dev/null || echo 1)
+            exit \"\${status:-1}\""
 
   layering:
     needs: deploy
@@ -226,11 +225,12 @@ jobs:
             echo 'The commit must be a full commit id: 40 lowercase hex digits.' >&2
             exit 1
           }
-      # The commit with main's history, to compare it with the commit the app was last deployed from.
+      # The commit with main's history, checking out only python/ to compare with the last deployed commit.
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.COMMIT }}
           fetch-depth: 0
+          sparse-checkout: python
       # The app is deployed when python/layering changed since the commit of the last run whose step "Deploy to
       # Modal" succeeded, so a change in a commit whose own deploy was skipped (CI failed, or a newer commit came)
       # still goes out with the next deploy; and on every run by hand.
@@ -241,12 +241,14 @@ jobs:
         run: |
           deployed=""
           if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
-            for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?status=completed&per_page=50"               --jq '.workflow_runs[].id'); do
-              if [ -n "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq                 '.jobs[] | select(.name == "layering") | .steps[] | select(.name == "Deploy to Modal" and .conclusion == "success") | .name')" ]; then
-                deployed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq .head_sha)
+            while read -r run sha; do
+              if [ -n "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq \
+                '.jobs[] | select(.name == "layering") | .steps[] | select(.name == "Deploy to Modal" and .conclusion == "success") | .name')" ]; then
+                deployed=$sha
                 break
               fi
-            done
+            done < <(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?status=completed&per_page=50" \
+              --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
           fi
           if [ -z "$deployed" ] || ! git merge-base --is-ancestor "$deployed" HEAD ||
             ! git diff --quiet "$deployed" HEAD -- python/layering; then
@@ -256,6 +258,9 @@ jobs:
           fi
       - if: steps.changed.outputs.deploy == 'true'
         uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
       # The image is built on Modal; a change to it, such as ComfyUI's version or the weights, builds it again.
       - if: steps.changed.outputs.deploy == 'true'
         name: Deploy to Modal

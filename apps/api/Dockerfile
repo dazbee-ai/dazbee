@@ -6,29 +6,40 @@
 FROM node:26.13.0-slim AS base
 WORKDIR /repo
 
+FROM base AS pnpm
+COPY package.json ./
+RUN --mount=type=cache,id=npm,target=/root/.npm,sharing=locked \
+    npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+
 # The workspace's manifests and lockfile, and the CanvasKit package its install fetches the build
 # into, so the install below is rebuilt only when one of them changes.
-FROM base AS manifests
-COPY . .
-RUN find . -path ./packages/canvaskit -prune -o -type f \
-      ! -name package.json ! -name pnpm-lock.yaml ! -name pnpm-workspace.yaml -exec rm {} +
-
-FROM base AS install
-COPY --from=manifests /repo ./
-RUN npm install -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")" && \
-    pnpm install --frozen-lockfile --prod --filter @dazbee/api...
-
-FROM base AS sources
-COPY --from=install /repo ./
-COPY packages packages
-# The bundled icons' and stickers' drawings (packages/graphics/sets) are the MCP server's alone; the API's
-# stickers:upload, illustrations:upload and artwork:upload scripts read only the lists in packages/graphics/src.
-RUN rm -r packages/graphics/sets
-COPY apps/api apps/api
+FROM pnpm AS install
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY --parents apps/*/package.json packages/*/package.json tests/*/package.json tools/*/package.json ./
+COPY packages/canvaskit packages/canvaskit
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store,sharing=locked \
+    pnpm install --frozen-lockfile --prod --store-dir /pnpm/store --filter @dazbee/api...
 
 FROM base
 LABEL org.opencontainers.image.source=https://github.com/dazbee-ai/dazbee
-COPY --from=sources /repo ./
+COPY --from=install /repo ./
+# Only the workspace packages the API depends on; packages/graphics/sets is the MCP server's alone,
+# while the API's upload scripts read only the lists in packages/graphics/src.
+COPY --parents \
+  packages/ai \
+  packages/db \
+  packages/doc \
+  packages/fonts \
+  packages/graphics/src \
+  packages/matchers \
+  packages/renderer \
+  packages/schema \
+  packages/session-token \
+  packages/storage \
+  packages/svg \
+  packages/sync-token \
+  ./
+COPY apps/api apps/api
 ENV NODE_ENV=production API_PORT=8787
 EXPOSE 8787
 USER node

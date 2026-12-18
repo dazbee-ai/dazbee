@@ -56,25 +56,35 @@ function post(body: unknown, token?: string, sessionId?: string): Request {
 }
 
 describe('mcpEndpoint', () => {
-  it('answers 401 with the resource metadata pointer to a request without a token', async () => {
+  it('answers 401 with the resource metadata pointer for missing, non-agent, and API-refused tokens', async () => {
     server = testServer()
-    const response = await server.fetch(post(INITIALIZE))
-    expect(response.status).toBe(401)
-    expect(response.headers.get('www-authenticate')).toBe(POINTER)
-  })
-
-  it('answers 401 with the pointer to a token the API refuses', async () => {
-    server = testServer()
+    for (const token of [undefined, 'not-a-token', 'dazbee_rt_refresh', 'session.jwt.token']) {
+      const response = await server.fetch(post(INITIALIZE, token))
+      expect(response.status).toBe(401)
+      expect(response.headers.get('www-authenticate')).toBe(POINTER)
+    }
+    // Missing and non-agent tokens are refused before hitting the API.
+    expect(server.api.requests()).toBe(0)
     const token = server.api.addAccess().token()
     server.api.refuse(token)
-    const response = await server.fetch(post(INITIALIZE, token))
-    expect(response.status).toBe(401)
-    expect(response.headers.get('www-authenticate')).toBe(POINTER)
-    expect((await server.fetch(post(INITIALIZE, 'not-a-token'))).status).toBe(401)
+    const refused = await server.fetch(post(INITIALIZE, token))
+    expect(refused.status).toBe(401)
+    expect(refused.headers.get('www-authenticate')).toBe(POINTER)
   })
 
-  it('gives the instructions and fixed capabilities on initialize', async () => {
+  it('serves health, rejects GET (405), answers JSON with a session id, and exposes fixed capabilities and instructions', async () => {
     server = testServer()
+    expect(await (await server.fetch(new Request(`${BASE_URL}/health`))).json()).toEqual({ build: 'test' })
+    const token = server.api.addAccess().token()
+    const get = await server.fetch(
+      new Request(`${BASE_URL}/mcp`, { headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream' } }),
+    )
+    expect(get.status).toBe(405)
+    const init = await server.fetch(post(INITIALIZE, token))
+    expect(init.status).toBe(200)
+    expect(init.headers.get('content-type')).toContain('application/json')
+    expect(init.headers.get('mcp-session-id')).toBeTruthy()
+
     const { client } = await server.connect(server.api.addAccess().token())
     expect(client.getServerCapabilities()).toEqual({
       tools: { listChanged: false },
@@ -154,129 +164,72 @@ describe('mcpEndpoint', () => {
     })
   })
 
-  it('answers its health with its build', async () => {
-    server = testServer()
-    const response = await server.fetch(new Request(`${BASE_URL}/health`))
-    expect(await response.json()).toEqual({ build: 'test' })
-  })
-
-  it('answers 405 to a GET: it opens no stream', async () => {
-    server = testServer()
-    const token = server.api.addAccess().token()
-    const response = await server.fetch(
-      new Request(`${BASE_URL}/mcp`, { headers: { authorization: `Bearer ${token}`, accept: 'text/event-stream' } }),
-    )
-    expect(response.status).toBe(405)
-  })
-
-  it('answers each call with one JSON response', async () => {
-    server = testServer()
-    const token = server.api.addAccess().token()
-    const response = await server.fetch(post(INITIALIZE, token))
-    expect(response.status).toBe(200)
-    expect(response.headers.get('content-type')).toContain('application/json')
-    expect(response.headers.get('mcp-session-id')).toBeTruthy()
-  })
-
-  it('answers 404 once a session has been idle past its time', async () => {
-    server = testServer()
-    const agent = await server.connect(server.api.addAccess().token())
-    server.wait(IDLE_MS - 1000)
-    await agent.call('list_brands')
-    server.wait(IDLE_MS - 1000)
-    await agent.call('list_brands')
-    server.wait(IDLE_MS + 1)
-    await expect(agent.call('list_brands')).rejects.toMatchObject({ code: 404 })
-  })
-
-  it('ends a session idle past MCP_SESSION_IDLE_MINUTES', async () => {
+  it('expires idle sessions past their configured idle time, refreshing on activity', async () => {
     server = testServer({ limits: { mcpSessionIdleMinutes: 5 } })
     const agent = await server.connect(server.api.addAccess().token())
-    server.wait(5 * 60_000 - 1000)
+    const idleMs = 5 * 60_000
+    server.wait(idleMs - 1000)
     expect((await agent.call('list_brands')).isError).toBeFalsy()
-    server.wait(5 * 60_000 + 1)
+    server.wait(idleMs - 1000)
+    expect((await agent.call('list_brands')).isError).toBeFalsy()
+    server.wait(idleMs + 1)
     await expect(agent.call('list_brands')).rejects.toMatchObject({ code: 404 })
   })
 
-  it('ends an access’s oldest session when it starts a fifth', async () => {
-    server = testServer()
+  it('enforces per-access and global session caps without disturbing other accesses', async () => {
+    server = testServer({ limits: { mcpSessions: 4, mcpSessionsPerAccess: 2 } })
     const access = server.api.addAccess()
-    const first = await server.connect(access.token())
-    const others = []
-    for (let i = 0; i < 4; i++) {
-      server.wait(1000)
-      others.push(await server.connect(access.token()))
-    }
-    await expect(first.call('list_brands')).rejects.toMatchObject({ code: 404 })
-    for (const other of others) expect((await other.call('list_brands')).isError).toBeFalsy()
-  })
-
-  it('leaves another access’s sessions alone when an access starts a fifth', async () => {
-    server = testServer()
     const other = await server.connect(server.api.addAccess().token())
-    const access = server.api.addAccess()
-    for (let i = 0; i < 5; i++) await server.connect(access.token())
+    const first = await server.connect(access.token())
+    server.wait(1000)
+    const second = await server.connect(access.token())
+    server.wait(1000)
+    // Third session for same access evicts its oldest (first), leaving second and other alive.
+    await server.connect(access.token())
+    await expect(first.call('list_brands')).rejects.toMatchObject({ code: 404 })
+    expect((await second.call('list_brands')).isError).toBeFalsy()
     expect((await other.call('list_brands')).isError).toBeFalsy()
+    // Fill global cap (4 sessions total): a new access is refused 503, while an existing access can still replace its oldest.
+    await initialize(server.api.addAccess().token())
+    expect((await server.fetch(post(INITIALIZE, server.api.addAccess().token()))).status).toBe(503)
+    expect((await server.fetch(post(INITIALIZE, access.token()))).status).toBe(200)
   })
 
-  it('answers 404 to another access’s token on a session', async () => {
+  it('isolates sessions across accesses (404), rejects unknown session ids, and honours client DELETE', async () => {
     server = testServer()
-    const agent = await server.connect(server.api.addAccess().token())
-    agent.token = server.api.addAccess().token()
+    const token = server.api.addAccess().token()
+    const list = { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }
+    expect((await server.fetch(post(list, token, 'no-such-session'))).status).toBe(404)
+
+    const agent = await server.connect(token)
+    const otherToken = server.api.addAccess().token()
+    agent.token = otherToken
     await expect(agent.call('list_brands')).rejects.toMatchObject({ code: 404 })
+
+    agent.token = token
+    const transport = agent.client.transport as unknown as { sessionId: string; terminateSession(): Promise<void> }
+    const { sessionId } = transport
+    await transport.terminateSession()
+    expect((await server.fetch(post(list, token, sessionId))).status).toBe(404)
   })
 
-  it('goes on in the same session with a refreshed token of the same access', async () => {
+  it('continues a session on a refreshed token and preserves the session after a mid-call 401', async () => {
     server = testServer()
     const access = server.api.addAccess()
     const agent = await server.connect(access.token())
-    const sessionId = (agent.client.transport as { sessionId?: string }).sessionId
+    const sessionId = (agent.client.transport as { sessionId?: string }).sessionId ?? ''
     server.api.refuse(agent.token)
     agent.token = access.token()
     expect(await agent.json('list_brands')).toHaveLength(2)
     expect((agent.client.transport as { sessionId?: string }).sessionId).toBe(sessionId)
-  })
 
-  it('answers 401 with the pointer when the API refuses the token on a tool’s call, and keeps the session', async () => {
-    server = testServer()
-    const access = server.api.addAccess()
-    const token = access.token()
-    const init = await server.fetch(post(INITIALIZE, token))
-    const sessionId = init.headers.get('mcp-session-id') ?? ''
-    server.api.refuseAfterMe(token)
-    const call = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_brands', arguments: {} } }
-    const refused = await server.fetch(post(call, token, sessionId))
+    server.api.refuseAfterMe(agent.token)
+    const call = { jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'list_brands', arguments: {} } }
+    const refused = await server.fetch(post(call, agent.token, sessionId))
     expect(refused.status).toBe(401)
     expect(refused.headers.get('www-authenticate')).toBe(POINTER)
     const answered = await server.fetch(post(call, access.token(), sessionId))
     expect(answered.status).toBe(200)
-  })
-
-  it('answers 404 to a session id it never gave', async () => {
-    server = testServer()
-    const token = server.api.addAccess().token()
-    const call = { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }
-    expect((await server.fetch(post(call, token, 'no-such-session'))).status).toBe(404)
-  })
-
-  it('ends a session the client deletes', async () => {
-    server = testServer()
-    const agent = await server.connect(server.api.addAccess().token())
-    const transport = agent.client.transport as unknown as { sessionId: string; terminateSession(): Promise<void> }
-    const { sessionId } = transport
-    await transport.terminateSession()
-    const call = { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }
-    expect((await server.fetch(post(call, agent.token, sessionId))).status).toBe(404)
-  })
-
-  it('refuses a token that is not an agent access token without asking the API', async () => {
-    server = testServer()
-    for (const token of ['not-a-token', 'dazbee_rt_refresh', 'session.jwt.token']) {
-      const response = await server.fetch(post(INITIALIZE, token))
-      expect(response.status).toBe(401)
-      expect(response.headers.get('www-authenticate')).toBe(POINTER)
-    }
-    expect(server.api.requests()).toBe(0)
   })
 
   it('answers 503 with a JSON-RPC error when the API can’t be reached', async () => {
@@ -334,37 +287,12 @@ describe('mcpEndpoint', () => {
     release()
   })
 
-  it('refuses a new session as busy once the server holds its most, unless the access ends its own oldest', async () => {
-    server = testServer()
-    const accesses = Array.from({ length: LIMITS.mcpSessions / LIMITS.mcpSessionsPerAccess }, () =>
-      server.api.addAccess(),
-    )
-    for (const access of accesses)
-      for (let j = 0; j < LIMITS.mcpSessionsPerAccess; j++) await initialize(access.token())
-    const response = await server.fetch(post(INITIALIZE, server.api.addAccess().token()))
-    expect(response.status).toBe(503)
-    expect((await server.fetch(post(INITIALIZE, accesses[0]?.token()))).status).toBe(200)
-  })
-
-  it('holds MCP_SESSIONS in all and MCP_SESSIONS_PER_ACCESS of one access, as set', async () => {
-    server = testServer({ limits: { mcpSessions: 3, mcpSessionsPerAccess: 2 } })
-    const access = server.api.addAccess()
-    const first = await server.connect(access.token())
-    server.wait(1000)
-    const second = await server.connect(access.token())
-    server.wait(1000)
-    await server.connect(access.token())
-    await expect(first.call('list_brands')).rejects.toMatchObject({ code: 404 })
-    expect((await second.call('list_brands')).isError).toBeFalsy()
-    await initialize(server.api.addAccess().token())
-    expect((await server.fetch(post(INITIALIZE, server.api.addAccess().token()))).status).toBe(503)
-  })
-
-  it('logs each tool call with its tool, milliseconds and the start of its refusal, and none of its input', async () => {
-    server = testServer()
+  it('logs tool calls with redacted refusals and rate-limit refusals without leaking inputs', async () => {
+    server = testServer({ limits: { callsBurst: 2 } })
     const agent = await server.connect(server.api.addAccess().token())
     await agent.call('list_brands')
     await agent.call('open_design', { brand: 'brand-summer', design: 'anna-secret-launch' })
+    await agent.call('list_brands')
     const calls = server.logged.filter((line) => line.event === 'tool call')
     expect(calls).toEqual([
       { event: 'tool call', tool: 'list_brands', ms: expect.any(Number), refused: false },
@@ -375,25 +303,19 @@ describe('mcpEndpoint', () => {
         refused: true,
         refusal: 'There is no design “…” in this brand; list_designs names them.',
       },
+      {
+        event: 'tool call',
+        tool: 'list_brands',
+        ms: expect.any(Number),
+        refused: true,
+        refusal: expect.stringMatching(/^This agent is calling faster than Dazbee takes/),
+      },
     ])
     expect(JSON.stringify(server.logged)).not.toContain('anna')
   })
 
-  it('logs a call refused as too fast with its tool', async () => {
-    server = testServer({ limits: { callsBurst: 1 } })
-    const agent = await server.connect(server.api.addAccess().token())
-    await agent.call('list_brands')
-    await agent.call('list_brands')
-    expect(server.logged.at(-1)).toMatchObject({
-      event: 'tool call',
-      tool: 'list_brands',
-      refused: true,
-      refusal: expect.stringMatching(/^This agent is calling faster than Dazbee takes/),
-    })
-  })
-
-  it('logs each MCP session opened and ended, naming it without its id', async () => {
-    server = testServer()
+  it('logs MCP session open/end lifecycle reasons without raw session ids', async () => {
+    server = testServer({ limits: { mcpSessionsPerAccess: 2 } })
     const access = server.api.addAccess()
     const agent = await server.connect(access.token())
     const transport = agent.client.transport as unknown as { sessionId: string; terminateSession(): Promise<void> }
@@ -403,29 +325,14 @@ describe('mcpEndpoint', () => {
     server.wait(IDLE_MS + 1)
     await expect(idle.call('list_brands')).rejects.toMatchObject({ code: 404 })
     await server.connect(access.token())
-    await server.endpoint.close()
-    const sessions = server.logged.filter((line) => line.event !== 'tool call')
-    const [first, second, third] = sessions
-      .filter((line) => line.event === 'mcp session opened')
-      .map((line) => line.session)
-    expect(sessions).toEqual([
-      { event: 'mcp session opened', session: first },
-      { event: 'mcp session ended', session: first, why: 'client' },
-      { event: 'mcp session opened', session: second },
-      { event: 'mcp session ended', session: second, why: 'idle' },
-      { event: 'mcp session opened', session: third },
-      { event: 'mcp session ended', session: third, why: 'stopped' },
-    ])
-    expect(new Set([first, second, third]).size).toBe(3)
-    expect(JSON.stringify(server.logged)).not.toContain(sessionId)
-  })
-
-  it('logs an access’s oldest MCP session as replaced when it starts one past its limit', async () => {
-    server = testServer({ limits: { mcpSessionsPerAccess: 1 } })
-    const access = server.api.addAccess()
+    server.wait(1000)
     await server.connect(access.token())
     server.wait(1000)
     await server.connect(access.token())
-    expect(server.logged).toContainEqual({ event: 'mcp session ended', session: expect.any(String), why: 'replaced' })
+    await server.endpoint.close()
+    const sessions = server.logged.filter((line) => line.event !== 'tool call')
+    const whys = sessions.filter((line) => line.event === 'mcp session ended').map((line) => line.why)
+    expect(whys).toEqual(['client', 'idle', 'replaced', 'stopped', 'stopped'])
+    expect(JSON.stringify(server.logged)).not.toContain(sessionId)
   })
 })

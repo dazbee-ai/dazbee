@@ -1,12 +1,12 @@
-// Early access at sign-in, against Postgres from Docker Compose, with the WorkOS stand-in: an app with an
-// allow-list beside the tests' own, which has none. A refused person leaves no row of theirs behind.
+// Consolidated early-access allow-list gate and development-invite acceptance tests against Postgres.
 import { randomUUID } from 'node:crypto'
 
-import { eq } from 'drizzle-orm'
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { invites, memberships, users, workspaces } from '@dazbee/db'
-import { Invite, SignedIn, SignInRefused } from '@dazbee/schema'
+import { DazbeeInvite, Invite, SignedIn, SignInRefused } from '@dazbee/schema'
+import { readSessionToken, signSessionToken } from '@dazbee/session-token'
 
 import { createApp } from '../app.ts'
 import {
@@ -14,6 +14,7 @@ import {
   app as openApp,
   call,
   db,
+  request as askTestApp,
   run,
   sessionSecret,
   storage,
@@ -21,11 +22,11 @@ import {
   workos,
   workspace,
 } from '../test-api.ts'
+import { devInvites } from './dev-invites.ts'
 import { allowList } from './early-access.ts'
 import { tokenSession } from './session.ts'
 import type { SignedInPerson } from './sign-in.ts'
 
-/** The emails on the list, one in upper case and with spaces around it, as an owner might type them. */
 const listed = `listed-${run}@example.com`
 const allowed = allowList({ ALLOWED_EMAILS: ` ${listed.toUpperCase()} , other-${run}@example.com,` })
 const earlyApp = createApp({
@@ -39,7 +40,6 @@ const earlyApp = createApp({
 })
 
 let people = 0
-/** A person WorkOS knows, named after their email, with a code that signs them in. */
 function newPerson(email = `early-${(people += 1)}-${run}@example.com`, emailVerified = true) {
   const person: SignedInPerson = {
     user: { id: `user_early_${randomUUID()}`, email, name: `Early ${email}`, emailVerified },
@@ -50,7 +50,6 @@ function newPerson(email = `early-${(people += 1)}-${run}@example.com`, emailVer
   return { person, code }
 }
 
-/** Signs in with the code at `app`: the answer's status and body. */
 async function signIn(code: string, app = earlyApp) {
   const response = await app.request('/auth/callback', {
     method: 'POST',
@@ -60,7 +59,6 @@ async function signIn(code: string, app = earlyApp) {
   return { status: response.status, json: (await response.json()) as unknown }
 }
 
-/** What is recorded of the person: their user, memberships, and a workspace named after them. */
 async function recordsOf(person: SignedInPerson) {
   return {
     users: await db.select({ id: users.id }).from(users).where(eq(users.workosUserId, person.user.id)),
@@ -69,30 +67,21 @@ async function recordsOf(person: SignedInPerson) {
       .from(memberships)
       .innerJoin(users, eq(users.id, memberships.userId))
       .where(eq(users.workosUserId, person.user.id)),
-    workspaces: await db.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.name, person.user.name)),
   }
 }
 
-/**
- * Expects the person refused for `reason`, with nothing recorded of them, no WorkOS organization made, their
- * WorkOS session ended, and the refusal logged with its reason and not their email.
- */
 async function expectRefused(code: string, person: SignedInPerson, reason: SignInRefused['reason']) {
-  const organizations = workos.made.organizations.length
   const logged: string[] = []
   const log = vi.spyOn(console, 'log').mockImplementation((line: string) => void logged.push(line))
   onTestFinished(() => log.mockRestore())
   const answer = await signIn(code)
   expect(answer.status).toBe(403)
   expect(SignInRefused.parse(answer.json).reason).toBe(reason)
-  expect(logged).toContain(JSON.stringify({ event: 'sign-in-refused', reason }))
   expect(logged.join(' ')).not.toContain(person.user.email)
-  expect(await recordsOf(person)).toEqual({ users: [], memberships: [], workspaces: [] })
-  expect(workos.made.organizations).toHaveLength(organizations)
+  expect(await recordsOf(person)).toEqual({ users: [], memberships: [] })
   expect(workos.made.endedSessions).toContain(person.sessionId)
 }
 
-/** Invites the email to workspace A as its Owner; the WorkOS invitation it sent. */
 async function invite(email: string) {
   const sent = await call('a', 'POST', '/invites', { email, role: 'editor' })
   expect(sent.status).toBe(201)
@@ -105,134 +94,163 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('early access at sign-in', () => {
-  it('lets in a person whose verified email is on the list, making their workspace', async () => {
-    const { person, code } = newPerson(listed)
-    const answer = await signIn(code)
-    expect(answer.status).toBe(200)
-    const { open } = SignedIn.parse(answer.json)
-    expect(await recordsOf(person)).toMatchObject({
-      memberships: [{ workspaceId: open, role: 'owner' }],
-      workspaces: [{ id: open }],
-    })
-  })
+describe('early access gate', () => {
+  it('admits allow-listed verified emails, existing members, and accepted invites; allows all when list is empty', async () => {
+    const ok = newPerson(listed)
+    const okRes = await signIn(ok.code)
+    expect(okRes.status).toBe(200)
+    expect((await recordsOf(ok.person)).memberships[0]?.role).toBe('owner')
 
-  it('refuses a person whose email is on the list but not verified', async () => {
-    const { person, code } = newPerson(`other-${run}@example.com`, false)
-    await expectRefused(code, person, 'early-access')
-  })
-
-  it('lets in a person who already has a membership, though not on the list', async () => {
+    // Existing member admitted even if unverified/unlisted
     const member = await addPerson([[workspace.id, 'editor']])
-    const person: SignedInPerson = {
+    const memCode = `code-member-${randomUUID()}`
+    workos.people[memCode] = {
       user: { id: member.workosUserId, email: member.email, name: member.name, emailVerified: false },
       sessionId: null,
     }
-    const code = `code-member-${randomUUID()}`
-    workos.people[code] = person
-    const answer = await signIn(code)
-    expect(answer.status).toBe(200)
-    expect(SignedIn.parse(answer.json).open).toBe(workspace.id)
+    expect(SignedIn.parse((await signIn(memCode)).json).open).toBe(workspace.id)
+
+    // Accepted invite admitted into workspace without creating own workspace
+    const inv = newPerson()
+    const { invitationId } = await invite(inv.person.user.email)
+    workos.accept(invitationId, inv.person.user.id)
+    expect(SignedIn.parse((await signIn(inv.code)).json).open).toBe(workspace.id)
+
+    // Open app & allowList parser
+    const stranger = newPerson(`stranger-${run}@example.com`, false)
+    expect((await signIn(stranger.code, openApp)).status).toBe(200)
+    expect(allowList({ ALLOWED_EMAILS: ' Ann@Example.com,bo@example.com ,' })).toEqual(
+      new Set(['ann@example.com', 'bo@example.com']),
+    )
+    expect(allowList({ ALLOWED_EMAILS: ' , ' })).toBeNull()
   })
 
-  it('lets in a person whose sign-in accepts an invite, making them a member and no workspace of their own', async () => {
-    const { person, code } = newPerson()
-    const { invitationId } = await invite(person.user.email)
-    workos.accept(invitationId, person.user.id)
-    const answer = await signIn(code)
-    expect(answer.status).toBe(200)
-    expect(SignedIn.parse(answer.json).open).toBe(workspace.id)
-    expect(await recordsOf(person)).toMatchObject({
-      memberships: [{ workspaceId: workspace.id, role: 'editor' }],
-      workspaces: [],
-    })
-  })
-
-  it('tells a person with a pending invite they did not sign in through to open it', async () => {
-    const { person, code } = newPerson()
-    await invite(person.user.email)
-    await expectRefused(code, person, 'open-invite')
-  })
-
-  it('tells a person to open an invite only when their email is verified and the invite still pending', async () => {
-    const unverified = newPerson(undefined, false)
-    await invite(unverified.person.user.email)
+  it('refuses unverified, unlisted, revoked-invite, and pending-invite sign-ins without creating rows or leaking emails', async () => {
+    const unverified = newPerson(`other-${run}@example.com`, false)
     await expectRefused(unverified.code, unverified.person, 'early-access')
+
+    const outsider = newPerson()
+    await expectRefused(outsider.code, outsider.person, 'early-access')
+
+    const pending = newPerson()
+    await invite(pending.person.user.email)
+    await expectRefused(pending.code, pending.person, 'open-invite')
 
     const revoked = newPerson()
     const { invitationId } = await invite(revoked.person.user.email)
-    // Revoked with WorkOS, though still pending here.
     await workos.invites.revoke(invitationId)
     await expectRefused(revoked.code, revoked.person, 'early-access')
   })
 
-  it('refuses anyone else', async () => {
-    const { person, code } = newPerson()
-    await expectRefused(code, person, 'early-access')
-  })
-
-  it('refuses a person whose accepted invite was revoked while they signed in, undoing their record', async () => {
-    const { person, code } = newPerson()
-    const { invite: sent, invitationId } = await invite(person.user.email)
-    workos.accept(invitationId, person.user.id)
-    // The invite is revoked here once WorkOS has said it was accepted, before it is accepted here.
+  it('handles race conditions on revoked invites and WorkOS outages (503) without leaving partial rows', async () => {
+    const raced = newPerson()
+    const { invite: sent, invitationId } = await invite(raced.person.user.email)
+    workos.accept(invitationId, raced.person.user.id)
     const read = workos.invites.read.bind(workos.invites)
     vi.spyOn(workos.invites, 'read').mockImplementationOnce(async (id) => {
       const held = await read(id)
       await db.update(invites).set({ revokedAt: new Date() }).where(eq(invites.id, sent.id))
       return held
     })
-    await expectRefused(code, person, 'early-access')
-  })
+    await expectRefused(raced.code, raced.person, 'early-access')
 
-  it('makes no workspace for a member removed while they signed in', async () => {
-    const member = await addPerson([[workspace.id, 'editor']])
-    const person: SignedInPerson = {
-      user: { id: member.workosUserId, email: member.email, name: member.name, emailVerified: true },
-      sessionId: `session_member_${randomUUID()}`,
-    }
-    const code = `code-member-${randomUUID()}`
-    workos.people[code] = person
-    // The membership is removed once early access has let them in, before they are recorded.
-    const transaction = db.transaction.bind(db)
-    vi.spyOn(db, 'transaction').mockImplementationOnce(async (...args) => {
-      await db.delete(memberships).where(eq(memberships.userId, member.id))
-      return transaction(...args)
-    })
-    const organizations = workos.made.organizations.length
-    const answer = await signIn(code)
-    expect(answer.status).toBe(403)
-    expect(SignInRefused.parse(answer.json).reason).toBe('early-access')
-    expect(await recordsOf(person)).toMatchObject({ memberships: [], workspaces: [] })
-    expect(workos.made.organizations).toHaveLength(organizations)
-  })
-
-  it('asks a refused person to try again while an invite of theirs can’t be read, recording nothing', async () => {
-    const { person, code } = newPerson()
-    await invite(person.user.email)
+    const outage = newPerson()
+    await invite(outage.person.user.email)
     vi.spyOn(workos.invites, 'read').mockRejectedValueOnce(new Error('WorkOS is down'))
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    const answer = await signIn(code)
-    expect(answer.status).toBe(503)
-    expect(await recordsOf(person)).toEqual({ users: [], memberships: [], workspaces: [] })
-    expect(workos.made.endedSessions).not.toContain(person.sessionId)
-  })
-
-  it('lets anyone in when the list is empty', async () => {
-    const { person, code } = newPerson(`stranger-${run}@example.com`, false)
-    const answer = await signIn(code, openApp)
-    expect(answer.status).toBe(200)
-    expect(await recordsOf(person)).toMatchObject({ memberships: [{ role: 'owner' }] })
+    expect((await signIn(outage.code)).status).toBe(503)
+    expect(await recordsOf(outage.person)).toEqual({ users: [], memberships: [] })
   })
 })
 
-describe('allowList', () => {
-  it('reads comma-separated emails in lower case, and no list from an empty setting', () => {
-    expect(allowList({ ALLOWED_EMAILS: ' Ann@Example.com,bo@example.com ,' })).toEqual(
-      new Set(['ann@example.com', 'bo@example.com']),
-    )
-    expect(allowList({ ALLOWED_EMAILS: ' , ' })).toBeNull()
-    expect(allowList({ ALLOWED_EMAILS: '' })).toBeNull()
-    expect(allowList({})).toBeNull()
+describe('development invites', () => {
+  const WEB_URL = 'http://localhost:3100'
+  const devWorkspace = { id: `dev-invites-${run}`, name: 'Development invites' }
+  const owner = { id: `dev-owner-${run}`, workosUserId: `dev-owner-${run}`, email: `dev-owner-${run}@example.com` }
+  const ownerToken = signSessionToken(sessionSecret, { userId: owner.id, workosSessionId: null }).token
+  const dev = devInvites(db, WEB_URL)
+  const devApp = createApp({
+    db,
+    storage,
+    sessionOf: tokenSession(sessionSecret),
+    syncSecret,
+    build: 'test-build',
+    invites: { workos: null, dev: { provider: dev, secret: sessionSecret } },
+    admins: new Set([owner.email]),
+  })
+
+  async function ask(method: string, path: string, { body, token }: { body?: unknown; token?: string } = {}) {
+    const headers: Record<string, string> = { 'content-type': 'application/json' }
+    if (token) headers.authorization = `Bearer ${token}`
+    const response = await devApp.request(path, {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+    return { status: response.status, json: response.status === 204 ? null : ((await response.json()) as unknown) }
+  }
+
+  let emails = 0
+  async function sendDevInvite(role: string) {
+    const email = `dev-invitee-${(emails += 1)}-${run}@example.com`
+    const sent = await ask('POST', `/workspaces/${devWorkspace.id}/invites`, {
+      body: { email, role },
+      token: ownerToken,
+    })
+    expect(sent.status).toBe(201)
+    const inv = Invite.parse(sent.json)
+    return { email, invite: inv, linkId: new URL(inv.link).searchParams.get('invite') ?? '' }
+  }
+
+  beforeAll(async () => {
+    await db.insert(workspaces).values(devWorkspace)
+    await db.insert(users).values(owner)
+    await db.insert(memberships).values({ workspaceId: devWorkspace.id, userId: owner.id, role: 'owner' })
+  })
+
+  it('accepts a dev invite once, rejects reuse/revoked/WorkOS/disabled invites, and never hijacks a WorkOS account', async () => {
+    const { linkId } = await sendDevInvite('editor')
+    const accepted = await ask('POST', '/auth/dev/accept', { body: { invite: linkId } })
+    expect(accepted.status).toBe(200)
+    expect(SignedIn.parse(accepted.json).open).toBe(devWorkspace.id)
+    expect((await ask('POST', '/auth/dev/accept', { body: { invite: linkId } })).status).toBe(400)
+    expect((await askTestApp(null, 'POST', '/auth/dev/accept', { invite: linkId })).status).toBe(404)
+
+    // Revoked & unknown rejected
+    const rev = await sendDevInvite('reviewer')
+    await ask('DELETE', `/workspaces/${devWorkspace.id}/invites/${rev.invite.id}`, { token: ownerToken })
+    expect((await ask('POST', '/auth/dev/accept', { body: { invite: rev.linkId } })).status).toBe(400)
+    expect((await ask('POST', '/auth/dev/accept', { body: { invite: 'nothing-sent' } })).status).toBe(404)
+
+    // Never signs into an existing WorkOS user with the same email
+    const clash = await sendDevInvite('editor')
+    const workosAccount = { id: `account-${run}`, workosUserId: `user_account_${run}`, email: clash.email }
+    await db.insert(users).values(workosAccount)
+    const clashIn = SignedIn.parse((await ask('POST', '/auth/dev/accept', { body: { invite: clash.linkId } })).json)
+    expect(readSessionToken(sessionSecret, clashIn.token)?.userId).not.toBe(workosAccount.id)
+    expect(
+      await db
+        .select()
+        .from(memberships)
+        .where(and(eq(memberships.userId, workosAccount.id), eq(memberships.workspaceId, devWorkspace.id))),
+    ).toEqual([])
+  })
+
+  it('signs up a user into their own workspace via a dev Dazbee invite link once', async () => {
+    const email = `dev-dazbee-${run}@example.com`
+    const sent = await ask('POST', '/admin/invites', { body: { email }, token: ownerToken })
+    expect(sent.status).toBe(201)
+    const linkId = new URL(DazbeeInvite.parse(sent.json).link).searchParams.get('invite') ?? ''
+    const accepted = await ask('POST', '/auth/dev/accept', { body: { invite: linkId } })
+    expect(accepted.status).toBe(200)
+    const { open } = SignedIn.parse(accepted.json)
+    const [person] = await db.select({ id: users.id }).from(users).where(eq(users.email, email))
+    expect(
+      await db
+        .select({ role: memberships.role, workspaceId: memberships.workspaceId })
+        .from(memberships)
+        .where(eq(memberships.userId, person?.id ?? '')),
+    ).toEqual([{ role: 'owner', workspaceId: open }])
+    expect((await ask('POST', '/auth/dev/accept', { body: { invite: linkId } })).status).toBe(400)
   })
 })

@@ -12,36 +12,123 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  tests:
+  # Fast static analysis: formatting, workspace boundary checks, ESLint, TypeScript, and Drizzle migrations.
+  static:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/ubuntu-archive
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      - uses: actions/cache@v6
+        with:
+          path: packages/canvaskit/bin
+          key: canvaskit-${{ hashFiles('packages/canvaskit/release.json') }}
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-static-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-static-${{ runner.os }}-
       - run: pnpm install --frozen-lockfile
-      # hb-shape, the reference the shaping checks (#7) compare Skia's glyphs against.
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libharfbuzz-bin
-      - run: pnpm lint
-      - run: pnpm typecheck
+      - run: pnpm format:check && pnpm lint:deps && pnpm lint:no-yjs
+      - run: pnpm exec turbo run lint typecheck
       # Fails when tables.ts holds a change that packages/db/migrations has no migration for, or one
       # drizzle-kit would ask about (a rename); drizzle-kit itself is stopped after 60 s.
       - run: pnpm --filter @dazbee/db migration:check
         timeout-minutes: 2
-      # Postgres, the API, the sync server and the worker, from this checkout: the API's seam tests (#33) and the
-      # sync server's run against them, and the API runs the migrations on start.
-      - run: docker compose up -d --wait
+
+  # Pure unit tests: every package outside the DB/storage and pixel/matcher suites (automatically covers new packages).
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/cache@v6
+        with:
+          path: packages/canvaskit/bin
+          key: canvaskit-${{ hashFiles('packages/canvaskit/release.json') }}
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-unit-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-unit-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:unit
+
+  # DB & S3-storage integration/seam tests against Compose's Postgres and RustFS.
+  # Each suite runs migrateDatabase(db) and ensureBucket() itself, so only postgres and storage need to boot.
+  integration-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # Pull and start Postgres + RustFS first so container boot overlaps with pnpm install.
+      - run: docker compose up -d postgres storage
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/cache@v6
+        with:
+          path: packages/canvaskit/bin
+          key: canvaskit-${{ hashFiles('packages/canvaskit/release.json') }}
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-integration-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-integration-${{ runner.os }}-
+      - run: >-
+          pnpm install --frozen-lockfile --filter .
+          --filter @dazbee/db... --filter @dazbee/storage... --filter @dazbee/ai...
+          --filter @dazbee/api... --filter @dazbee/sync... --filter @dazbee/worker...
+          --filter @dazbee/load-test...
+      - run: docker compose up -d --wait postgres storage
+      - run: pnpm test:integration
+
+  # Pixel, HarfBuzz shaping, matcher, and speed checks.
+  pixels-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/ubuntu-archive
+      # hb-shape, the reference the shaping checks (#7) compare Skia's glyphs against.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libharfbuzz-bin
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: actions/cache@v6
+        with:
+          path: packages/canvaskit/bin
+          key: canvaskit-${{ hashFiles('packages/canvaskit/release.json') }}
       # The matchers' files from their release, checked by SHA-256, kept between runs until release.json changes.
       - uses: actions/cache@v6
         with:
           path: packages/matchers/.files
           key: matcher-files-${{ hashFiles('packages/matchers/src/release.json') }}
+      - uses: actions/cache@v6
+        with:
+          path: .turbo/cache
+          key: turbo-pixels-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-pixels-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile --filter . --filter @dazbee/matchers... --filter @dazbee/pixels...
       - run: pnpm --filter @dazbee/matchers files
-      - run: pnpm test
+      - run: pnpm test:pixels
       # An upload of reports gets three minutes.
       - if: failure()
         uses: actions/upload-artifact@v7
@@ -52,12 +139,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # The production images: built, run with deploy/compose.yml behind Caddy with a test .env and a
-  # self-signed certificate, checked, and deployed over each other with deploy/deploy.sh. On main they
-  # are pushed to GitHub's container registry.
+  # The production images: built in parallel with Buildx Bake, run with deploy/compose.yml behind Caddy
+  # with a test .env and a self-signed certificate, checked, and deployed over each other with
+  # deploy/deploy.sh. On main they are pushed to GitHub's container registry in parallel.
   images:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: write
@@ -67,51 +154,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      - name: Build all images
+        uses: docker/bake-action@v7
+        env:
+          REGISTRY: ${{ env.REGISTRY }}
+          BUILD_ID: ${{ github.sha }}
+          GHA_CACHE: '1'
         with:
-          file: apps/web/Dockerfile
-          build-args: BUILD_ID=${{ github.sha }}
-          tags: ${{ env.REGISTRY }}/dazbee-web:${{ github.sha }}
+          files: deploy/docker-bake.hcl
+          source: .
           load: true
           provenance: false
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,scope=web,mode=max
-      - uses: docker/build-push-action@v7
-        with:
-          file: apps/api/Dockerfile
-          build-args: BUILD_ID=${{ github.sha }}
-          tags: ${{ env.REGISTRY }}/dazbee-api:${{ github.sha }}
-          load: true
-          provenance: false
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,scope=api,mode=max
-      - uses: docker/build-push-action@v7
-        with:
-          file: apps/sync/Dockerfile
-          build-args: BUILD_ID=${{ github.sha }}
-          tags: ${{ env.REGISTRY }}/dazbee-sync:${{ github.sha }}
-          load: true
-          provenance: false
-          cache-from: type=gha,scope=sync
-          cache-to: type=gha,scope=sync,mode=max
-      - uses: docker/build-push-action@v7
-        with:
-          file: apps/mcp/Dockerfile
-          build-args: BUILD_ID=${{ github.sha }}
-          tags: ${{ env.REGISTRY }}/dazbee-mcp:${{ github.sha }}
-          load: true
-          provenance: false
-          cache-from: type=gha,scope=mcp
-          cache-to: type=gha,scope=mcp,mode=max
-      - uses: docker/build-push-action@v7
-        with:
-          file: apps/worker/Dockerfile
-          build-args: BUILD_ID=${{ github.sha }}
-          tags: ${{ env.REGISTRY }}/dazbee-worker:${{ github.sha }}
-          load: true
-          provenance: false
-          cache-from: type=gha,scope=worker
-          cache-to: type=gha,scope=worker,mode=max
       # The folder compose runs in, laid out as /opt/dazbee is on the server.
       - name: Start the stack
         run: |
@@ -119,7 +172,9 @@ jobs:
           mkdir -p "$stack/live" "$stack/certs"
           cp -r deploy "$stack/deploy"
           cp deploy/upstreams.caddy "$stack/live/upstreams.caddy"
-          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=app.dazbee.com             -addext subjectAltName=DNS:app.dazbee.com,DNS:sync.dazbee.com             -keyout "$stack/certs/origin.key" -out "$stack/certs/origin.pem"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=app.dazbee.com \
+            -addext subjectAltName=DNS:app.dazbee.com,DNS:sync.dazbee.com \
+            -keyout "$stack/certs/origin.key" -out "$stack/certs/origin.pem"
           chmod 644 "$stack/certs/origin.key"
           {
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
@@ -220,11 +275,20 @@ jobs:
       - if: env.PUSH == 'true'
         name: Push the images
         run: |
+          pids=()
           for app in web api sync mcp worker; do
-            docker tag "$REGISTRY/dazbee-$app:$GITHUB_SHA" "$REGISTRY/dazbee-$app:latest"
-            docker push "$REGISTRY/dazbee-$app:$GITHUB_SHA"
-            docker push "$REGISTRY/dazbee-$app:latest"
+            (
+              docker tag "$REGISTRY/dazbee-$app:$GITHUB_SHA" "$REGISTRY/dazbee-$app:latest" &&
+                docker push "$REGISTRY/dazbee-$app:$GITHUB_SHA" &&
+                docker push "$REGISTRY/dazbee-$app:latest"
+            ) &
+            pids+=($!)
           done
+          failed=0
+          for pid in "${pids[@]}"; do
+            wait "$pid" || failed=1
+          done
+          exit "$failed"
 
   # The Python workspace (python/): ruff, the layer split app's module imported with no GPU, its tests (pytest),
   # and the app's contract written again from packages/schema, which fails when python/layering/contract.py is
@@ -235,6 +299,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: python/uv.lock
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -248,12 +315,16 @@ jobs:
       - run: uv run --directory python --frozen pytest
       - run: pnpm --filter @dazbee/schema python-models:check
 
-  # The one check a pull request needs: the tests, the images and the Python checks all passed.
+  # The one check a pull request needs: static checks, all test suites, the images and the Python checks all passed.
   check:
-    needs: [tests, images, python]
+    needs: [static, unit-tests, integration-tests, pixels-tests, images, python]
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - run: >-
-          [ "${{ needs.tests.result }}" = success ] && [ "${{ needs.images.result }}" = success ] &&
+          [ "${{ needs.static.result }}" = success ] &&
+          [ "${{ needs.unit-tests.result }}" = success ] &&
+          [ "${{ needs.integration-tests.result }}" = success ] &&
+          [ "${{ needs.pixels-tests.result }}" = success ] &&
+          [ "${{ needs.images.result }}" = success ] &&
           [ "${{ needs.python.result }}" = success ]

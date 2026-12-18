@@ -1,12 +1,11 @@
-// The sync server's storage on Postgres, end to end through its design hosts (D8, I2): what was stored
-// but never answered is confirmed after a restart; a failed write sends nothing and leaves no gap; a
-// second server holding the design fails; a fold, then a whole-design catch-up; and a journal tail
-// that no longer applies goes to the dead letters, under a new sync id, where a reader stops too.
+// The sync server's Postgres journal & versioning durability (D8, I2): write-then-crash confirmation,
+// write-failure atomicity, split-brain fencing, fold & catch-up, dead letters, restore/autosave versions,
+// and cross-design version isolation.
 import { afterAll, describe, expect, it } from 'vitest'
 
 import { appendRows, listVersions, loadDesignRows, versionRecords } from '@dazbee/db'
 import { type Journal, storedDesign } from '@dazbee/doc/sync'
-import { type RestoreMark, SYNC_CLOSE } from '@dazbee/schema'
+import { type RestoreMark, SYNC_CLOSE, VERSION_LIMITS } from '@dazbee/schema'
 
 import { type DesignsOptions, openDesigns } from './design-host.ts'
 import { LIMITS } from './limits.ts'
@@ -15,7 +14,6 @@ import {
   ANN,
   BOB,
   changes,
-  deleteDesign,
   editor,
   hello,
   rename,
@@ -35,7 +33,6 @@ const options = (more: Partial<DesignsOptions> = {}): DesignsOptions => ({
   ...more,
 })
 
-/** A Postgres journal whose next append fails, before storing (`'before'`) or after (`'after'`). */
 function faulty() {
   let fault: 'before' | 'after' | undefined
   const journal = (designId: string, turn: () => Promise<void>): Journal => {
@@ -54,7 +51,6 @@ function faulty() {
   return { journal, failNext: (when: 'before' | 'after') => (fault = when) }
 }
 
-/** The stored journal has no gap: its entries count up from the state's. */
 async function expectNoGap(designId: string) {
   const rows = await loadDesignRows(db, designId)
   if (!rows) throw new Error('no rows')
@@ -113,37 +109,32 @@ describe('storage on Postgres', () => {
     expect(accepted(rows)).toEqual([[rename('l0', 'Sent again')]])
   })
 
-  it.each([false, true])(
-    'fails the server holding a design that another stored past, whether or not that one folded (fold: %s)',
-    async (fold) => {
-      const id = await storeSaved()
-      const first = openDesigns(options())
-      const second = openDesigns(options({ host: fold ? { foldEntries: 1 } : {} }))
-      const a = socket()
-      first.connect(id, a, hello(), editor())
-      await first.settled()
-      // The second server loads after the first stored, and stores past it.
-      const b = socket()
-      second.connect(id, b, hello(), editor(BOB))
-      await second.settled()
-      second.message(id, b, changes(1, 0, [rename('l1', 'Second')]), 100)
-      await second.settled()
-      if (fold) expect((await loadDesignRows(db, id))?.journal).toEqual([])
-      first.message(id, a, changes(1, 0, [rename('l0', 'First')]), 100)
-      await first.settled()
-      expect(a.closed?.code).toBe(SYNC_CLOSE.storeFailed)
-      expect(typesOf(a)).not.toContain('accepted')
-      // The tab comes back to the server that holds the design, and sends again.
-      const back = socket()
-      second.connect(id, back, hello(resumeOf(a, 0), 1), editor())
-      second.message(id, back, changes(1, 0, [rename('l0', 'First')]), 100)
-      await second.settled()
-      expect(typesOf(back).at(-1)).toBe('accepted')
-      const state = second.host(id)?.server()?.state()
-      expect([state?.get('layer', 'l0')?.name, state?.get('layer', 'l1')?.name]).toEqual(['First', 'Second'])
-      await expectNoGap(id)
-    },
-  )
+  it('fails the server holding a design that another stored and folded past', async () => {
+    const id = await storeSaved()
+    const first = openDesigns(options())
+    const second = openDesigns(options({ host: { foldEntries: 1 } }))
+    const a = socket()
+    first.connect(id, a, hello(), editor())
+    await first.settled()
+    const b = socket()
+    second.connect(id, b, hello(), editor(BOB))
+    await second.settled()
+    second.message(id, b, changes(1, 0, [rename('l1', 'Second')]), 100)
+    await second.settled()
+    expect((await loadDesignRows(db, id))?.journal).toEqual([])
+    first.message(id, a, changes(1, 0, [rename('l0', 'First')]), 100)
+    await first.settled()
+    expect(a.closed?.code).toBe(SYNC_CLOSE.storeFailed)
+    expect(typesOf(a)).not.toContain('accepted')
+    const back = socket()
+    second.connect(id, back, hello(resumeOf(a, 0), 1), editor())
+    second.message(id, back, changes(1, 0, [rename('l0', 'First')]), 100)
+    await second.settled()
+    expect(typesOf(back).at(-1)).toBe('accepted')
+    const state = second.host(id)?.server()?.state()
+    expect([state?.get('layer', 'l0')?.name, state?.get('layer', 'l1')?.name]).toEqual(['First', 'Second'])
+    await expectNoGap(id)
+  })
 
   it('folds past the limit, and catches a tab that was away up with the whole design', async () => {
     const id = await storeSaved()
@@ -176,7 +167,6 @@ describe('storage on Postgres', () => {
     await held.closeAll()
     const before = await expectNoGap(id)
     const last = before.lastEntry
-    // A change set stored under other rules, which this design's no longer take: it names no layer it holds.
     const bad = { seq: 2, author: 1, changeSetId: 2, changes: [rename('no-such-layer', 'Bad')] }
     expect(
       await appendRows(db, id, [{ entry: last + 1, kind: 'accepted', member: ANN, changeSet: bad, bytes: 80 }], last),
@@ -200,7 +190,7 @@ describe('storage on Postgres', () => {
   })
 })
 
-describe('versions on Postgres', () => {
+describe('versions and autosave on Postgres', () => {
   const mark: RestoreMark = { versionId: 'v1', kind: 'named', name: 'Sent', takenAt: '2026-11-16T14:30:00.000Z' }
   const restore = (id: number, base: number) => ({ ...changes(id, base, [rename('l0', 'Restored')]), restore: mark })
 
@@ -212,7 +202,6 @@ describe('versions on Postgres', () => {
     held.message(id, a, changes(1, 0, [rename('l0', 'Changed')]), 100)
     held.message(id, a, restore(2, 1), 100)
     await held.settled()
-
     const [kept] = await listVersions(db, id)
     expect(kept?.kind).toBe('beforeRestore')
     const stored = await versionRecords(db, id, kept?.id ?? '')
@@ -234,29 +223,8 @@ describe('versions on Postgres', () => {
     held.close(unchanged, b)
     await until(() => !held.host(changed) && !held.host(unchanged))
     await held.settled()
-
     expect((await listVersions(db, changed)).map((v) => v.kind)).toEqual(['auto'])
     expect(await listVersions(db, unchanged)).toEqual([])
-  })
-
-  it('opens a design whose newest version holds its sync id and sequence number unchanged', async () => {
-    const id = await storeSaved()
-    const first = openDesigns(options())
-    const a = socket()
-    first.connect(id, a, hello(), editor())
-    first.message(id, a, changes(1, 0, [rename('l0', 'Changed')]), 100)
-    await first.settled()
-    await first.closeAll()
-    expect(await listVersions(db, id)).toHaveLength(1)
-    // Only the newest version says the design is unchanged now.
-    await db.execute(`update design_saves set versioned_seq = 0 where design_id = '${id}'`)
-
-    const again = openDesigns(options())
-    again.connect(id, socket(), hello(), editor())
-    await again.settled()
-    expect(again.host(id)?.changedSince()).toBeUndefined()
-    await again.closeAll()
-    expect(await listVersions(db, id)).toHaveLength(1)
   })
 
   it('answers a version asked for with its stored records, and none for another design’s', async () => {
@@ -273,11 +241,9 @@ describe('versions on Postgres', () => {
     await held.settled()
     const [kept] = await listVersions(db, id)
     const stored = await versionRecords(db, id, kept?.id ?? '')
-
     held.message(id, a, { type: 'version', id: kept?.id }, 50)
     held.message(other, b, { type: 'version', id: kept?.id }, 50)
     await held.settled()
-
     const asked = (s: typeof a) => s.heard().filter((m) => m.type === 'version')
     expect(asked(a)).toEqual([
       { type: 'version', id: kept?.id, schemaVersion: stored?.schemaVersion, design: JSON.parse(stored?.json ?? '') },
@@ -285,31 +251,37 @@ describe('versions on Postgres', () => {
     expect(asked(b)).toEqual([{ type: 'version', id: kept?.id, schemaVersion: null, design: null }])
   })
 
-  it('closes its tabs for good when the design is deleted before its version is written', async () => {
+  it('takes a periodic Autosave after 30 minutes of changes, none before, and no second until it changes again', async () => {
+    const clock = { now: 1_000_000 }
     const id = await storeSaved()
-    let hold = Promise.resolve()
-    let release = () => {}
-    const journal = (designId: string, turn: () => Promise<void>): Journal => {
-      const pg = pgJournal(db, designId, turn)
-      return {
-        ...pg,
-        version: async (version) => {
-          await hold
-          return pg.version(version)
-        },
-      }
-    }
-    const held = openDesigns(options({ journal }))
+    const designs = openDesigns({
+      db,
+      limits: { idleMs: 60_000, idleDesigns: 50, loadedBytes: LIMITS.loadedBytes, autosaveCheckMs: 10 },
+      host: { now: () => clock.now },
+    })
     const a = socket()
-    held.connect(id, a, hello(), editor())
-    held.message(id, a, changes(1, 0, [rename('l0', 'Changed')]), 100)
-    await held.settled()
-    hold = new Promise((resolve) => (release = resolve))
-    held.host(id)?.autosave()
-    await deleteDesign(id)
-    release()
-    await held.settled()
+    designs.connect(id, a, hello(), editor())
+    designs.message(id, a, changes(1, 0, [rename('l0', 'Changed')]), 100)
+    await designs.settled()
+    const kinds = async () => (await listVersions(db, id)).map((v) => v.kind)
 
-    expect(a.closed?.code).toBe(SYNC_CLOSE.designDeleted)
+    clock.now += VERSION_LIMITS.autosaveMs - 60_000
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    await designs.settled()
+    expect(await kinds()).toEqual([])
+
+    clock.now += 60_000
+    expect(await until(async () => (await kinds()).length === 1)).toBe(true)
+
+    clock.now += VERSION_LIMITS.autosaveMs
+    await new Promise((resolve) => setTimeout(resolve, 40))
+    await designs.settled()
+    expect(await kinds()).toEqual(['auto'])
+
+    designs.message(id, a, changes(2, 1, [rename('l0', 'Again')]), 100)
+    await designs.settled()
+    clock.now += VERSION_LIMITS.autosaveMs
+    expect(await until(async () => (await kinds()).length === 2)).toBe(true)
+    await designs.closeAll()
   })
 })

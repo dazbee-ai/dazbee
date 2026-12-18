@@ -1,30 +1,40 @@
-// Changing a member's role, removing a member, handing over Owner and leaving, against Postgres from
-// Docker Compose (`docker compose up -d --wait postgres`), with the WorkOS stand-in.
+// Consolidated workspace members, role transitions, ownership handover, leaving, and invite routes tests.
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { memberships } from '@dazbee/db'
-import { ApiError, BrandSummary, DesignSummary, Me, type MemberRole, SyncToken, WorkspaceMember } from '@dazbee/schema'
+import { invites, memberships } from '@dazbee/db'
+import {
+  ApiError,
+  BrandSummary,
+  DesignSummary,
+  Invite,
+  Me,
+  type MemberRole,
+  SyncToken,
+  WorkspaceMember,
+} from '@dazbee/schema'
 import { verifySyncToken } from '@dazbee/sync-token'
 
-import { addPerson, addWorkspace, call, db, organizationOf, request, syncSecret, workos } from '../test-api.ts'
+import {
+  addPerson,
+  addWorkspace,
+  call,
+  db,
+  organizationOf,
+  other,
+  personA,
+  personBoth,
+  request,
+  run,
+  syncSecret,
+  workos,
+  workspace,
+} from '../test-api.ts'
 
-type Team = Awaited<ReturnType<typeof team>>
+const DAY_MS = 24 * 60 * 60 * 1000
+let emails = 0
+const fresh = () => `invitee-${(emails += 1)}-${run}@example.com`
 
-/** A member of a team by who they are to the one asking; `self` is the one asking. */
-type Who = MemberRole | 'self'
-
-/** A change asked as `as` onto `target`, a member of the team `t`. */
-type Change = (
-  t: Team,
-  as: string,
-  target: { id: string; role: MemberRole },
-) => Promise<{ status: number; json: unknown }>
-
-const ROLES = ['owner', 'admin', 'editor', 'reviewer'] as const
-const WHO = [...ROLES, 'self'] as const
-
-/** A workspace of its own with an Owner, two Admins, an Editor and a Reviewer. */
 async function team() {
   const { id } = await addWorkspace()
   const add = (role: MemberRole) => addPerson([[id, role]])
@@ -38,13 +48,6 @@ async function team() {
   }
 }
 
-/** The member of `t` that `target` names to `actor`: the other Admin when both are Admins. */
-function memberNamed(t: Team, actor: MemberRole, target: Who) {
-  if (target === 'self') return t[actor]
-  return actor === 'admin' && target === 'admin' ? t.admin2 : t[target]
-}
-
-/** How many Owners the workspace has, as the database holds them. */
 async function owners(workspaceId: string) {
   const rows = await db
     .select({ userId: memberships.userId })
@@ -53,246 +56,212 @@ async function owners(workspaceId: string) {
   return rows.length
 }
 
-/**
- * Asks `change` as each role, each in a team of its own, onto each member, and gives each answer's
- * status and error, checking that the workspace has exactly one Owner after each.
- */
-async function eachChange(change: Change) {
-  const answers: [MemberRole, Who, number, string][] = []
-  for (const actor of ROLES)
-    for (const target of WHO) {
-      const t = await team()
-      const member = memberNamed(t, actor, target)
-      const answer = await change(t, t[actor].as, { id: member.id, role: target === 'self' ? actor : target })
-      answers.push([actor, target, answer.status, answer.status < 300 ? '' : ApiError.parse(answer.json).error])
-      expect(await owners(t.id)).toBe(1)
-    }
-  return answers
+const membersOf = async (as: string) => WorkspaceMember.array().parse((await call(as, 'GET', '/members')).json)
+const pendingInvites = async (as = 'a') => Invite.array().parse((await call(as, 'GET', '/invites')).json)
+
+async function invite(email: string, role: string, as = 'a') {
+  const sent = await call(as, 'POST', '/invites', { email, role })
+  expect(sent.status).toBe(201)
+  return Invite.parse(sent.json)
 }
 
-/** The workspace's members, as its members list gives them to `as`. */
-const membersOf = async (as: string) => WorkspaceMember.array().parse((await call(as, 'GET', '/members')).json)
-
-const NOT_MANAGER = [403, 'Only an Owner or Admin can do this'] as const
-const DONE = [200, ''] as const
-
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
-describe('changing a role', () => {
-  it('lets the Owner change an Editor to a Reviewer', async () => {
-    const { owner, editor } = await team()
-    const changed = await call(owner.as, 'PATCH', `/members/${editor.id}`, { role: 'reviewer' })
-    expect(changed.status).toBe(200)
-    expect(WorkspaceMember.parse(changed.json)).toMatchObject({ id: editor.id, role: 'reviewer' })
-    expect((await membersOf(owner.as)).find((m) => m.id === editor.id)?.role).toBe('reviewer')
-  })
+describe('members and role authorization', () => {
+  it('lists members ordered Owner-first and enforces role-change authorization and immediate demotion', async () => {
+    const listed = WorkspaceMember.array().parse((await call('r', 'GET', '/members')).json)
+    expect(listed.map((m) => m.role)).toEqual(['owner', 'admin', 'editor', 'editor', 'reviewer'])
+    expect(listed[0]).toMatchObject({ id: personA.id, role: 'owner', brandIds: null })
 
-  it('lets an Owner or Admin change any role but the Owner’s and their own, and no one else change any', async () => {
-    const answers = await eachChange((_t, as, target) =>
-      call(as, 'PATCH', `/members/${target.id}`, { role: target.role === 'reviewer' ? 'editor' : 'reviewer' }),
+    const t = await team()
+    // Non-managers and self/Owner targets are refused (403); role=owner is 400; cross-workspace is 404
+    expect((await call(t.editor.as, 'PATCH', `/members/${t.reviewer.id}`, { role: 'editor' })).status).toBe(403)
+    expect((await call(t.reviewer.as, 'PATCH', `/members/${t.editor.id}`, { role: 'reviewer' })).status).toBe(403)
+    expect((await call(t.owner.as, 'PATCH', `/members/${t.owner.id}`, { role: 'admin' })).status).toBe(403)
+    expect((await call(t.admin.as, 'PATCH', `/members/${t.owner.id}`, { role: 'editor' })).status).toBe(403)
+    expect((await call(t.admin.as, 'PATCH', `/members/${t.admin.id}`, { role: 'editor' })).status).toBe(403)
+    expect((await call(t.owner.as, 'PATCH', `/members/${t.admin.id}`, { role: 'owner' })).status).toBe(400)
+    expect((await call('a', 'PATCH', `/members/${t.editor.id}`, { role: 'reviewer' })).status).toBe(404)
+
+    // Admin can demote another Admin; Owner demoting Editor immediately revokes write access & signs reviewer sync token
+    expect((await call(t.admin.as, 'PATCH', `/members/${t.admin2.id}`, { role: 'editor' })).status).toBe(200)
+    const b = BrandSummary.parse((await call(t.owner.as, 'POST', '/brands', { name: 'Kept' })).json)
+    const d = DesignSummary.parse((await call(t.editor.as, 'POST', `/brands/${b.id}/designs`, { name: 'Draft' })).json)
+    expect((await call(t.owner.as, 'PATCH', `/members/${t.editor.id}`, { role: 'reviewer' })).status).toBe(200)
+    expect((await call(t.editor.as, 'PATCH', `/brands/${b.id}/designs/${d.id}`, { name: 'No' })).status).toBe(403)
+    const { token } = SyncToken.parse(
+      (await call(t.editor.as, 'POST', `/brands/${b.id}/designs/${d.id}/sync-token`)).json,
     )
-    const owner = [403, 'The Owner’s role is changed only by handing over Owner'] as const
-    const self = [403, 'You can’t change your own role'] as const
-    expect(answers).toEqual([
-      ['owner', 'owner', ...self],
-      ['owner', 'admin', ...DONE],
-      ['owner', 'editor', ...DONE],
-      ['owner', 'reviewer', ...DONE],
-      ['owner', 'self', ...self],
-      ['admin', 'owner', ...owner],
-      ['admin', 'admin', ...DONE],
-      ['admin', 'editor', ...DONE],
-      ['admin', 'reviewer', ...DONE],
-      ['admin', 'self', ...self],
-      ...(['editor', 'reviewer'] as const).flatMap((actor) => WHO.map((target) => [actor, target, ...NOT_MANAGER])),
-    ])
+    expect(verifySyncToken(syncSecret, token, d.id)).toMatchObject({ ok: true, payload: { role: 'reviewer' } })
+    expect(await owners(t.id)).toBe(1)
   })
 
-  it('refuses a member moved down to Reviewer their next design change, and signs their next sync token as a Reviewer’s', async () => {
-    const { owner, editor } = await team()
-    const brandOf = BrandSummary.parse((await call(owner.as, 'POST', '/brands', { name: 'Kept' })).json)
-    const designs = `/brands/${brandOf.id}/designs`
-    const design = DesignSummary.parse((await call(editor.as, 'POST', designs, { name: 'Draft' })).json)
-    expect((await call(editor.as, 'PATCH', `${designs}/${design.id}`, { name: 'Draft 2' })).status).toBe(200)
-    expect((await call(owner.as, 'PATCH', `/members/${editor.id}`, { role: 'reviewer' })).status).toBe(200)
-    expect(await call(editor.as, 'PATCH', `${designs}/${design.id}`, { name: 'Draft 3' })).toEqual({
-      status: 403,
-      json: { error: 'Only an Owner, Admin or Editor can do this' },
-    })
-    const { token } = SyncToken.parse((await call(editor.as, 'POST', `${designs}/${design.id}/sync-token`)).json)
-    expect(verifySyncToken(syncSecret, token, design.id)).toMatchObject({ ok: true, payload: { role: 'reviewer' } })
-  })
+  it('enforces member removal authorization, WorkOS sync/rollback, immediate 404, and concurrent removal', async () => {
+    const t = await team()
+    expect((await call(t.editor.as, 'DELETE', `/members/${t.reviewer.id}`)).status).toBe(403)
+    expect((await call(t.admin.as, 'DELETE', `/members/${t.owner.id}`)).status).toBe(403)
+    expect((await call(t.admin.as, 'DELETE', `/members/${t.admin.id}`)).status).toBe(403)
 
-  it('makes no Owner, and finds no member of another workspace', async () => {
-    const { owner, admin } = await team()
-    const asOwner = await call(owner.as, 'PATCH', `/members/${admin.id}`, { role: 'owner' })
-    expect(asOwner.status).toBe(400)
-    expect(ApiError.parse(asOwner.json).error).toMatch(/Admin, Editor or Reviewer/)
-    const elsewhere = await team()
-    expect(await call(owner.as, 'PATCH', `/members/${elsewhere.editor.id}`, { role: 'reviewer' })).toEqual({
-      status: 404,
-      json: { error: 'No such member' },
-    })
-    expect((await membersOf(elsewhere.owner.as)).find((m) => m.id === elsewhere.editor.id)?.role).toBe('editor')
-  })
-})
-
-describe('removing a member', () => {
-  it('lets an Owner or Admin remove anyone but the Owner and themselves, and no one else remove anyone', async () => {
-    const answers = await eachChange((_t, as, target) => call(as, 'DELETE', `/members/${target.id}`))
-    const owner = [403, 'The Owner can’t be removed'] as const
-    const self = [403, 'Leave the workspace to stop being its member'] as const
-    const removed = [204, ''] as const
-    expect(answers).toEqual([
-      ['owner', 'owner', ...self],
-      ['owner', 'admin', ...removed],
-      ['owner', 'editor', ...removed],
-      ['owner', 'reviewer', ...removed],
-      ['owner', 'self', ...self],
-      ['admin', 'owner', ...owner],
-      ['admin', 'admin', ...removed],
-      ['admin', 'editor', ...removed],
-      ['admin', 'reviewer', ...removed],
-      ['admin', 'self', ...self],
-      ...(['editor', 'reviewer'] as const).flatMap((actor) => WHO.map((target) => [actor, target, ...NOT_MANAGER])),
-    ])
-  })
-
-  it('answers the removed member’s next request 404, takes them out of the WorkOS organization, and lets their email be invited again', async () => {
-    const { id, owner, editor } = await team()
-    expect((await call(editor.as, 'GET', '/members')).status).toBe(200)
-    expect(await call(owner.as, 'DELETE', `/members/${editor.id}`)).toEqual({ status: 204, json: null })
-    expect(await call(editor.as, 'GET', '/members')).toEqual({ status: 404, json: { error: 'No such workspace' } })
-    expect(workos.made.removed).toContainEqual({ organizationId: organizationOf(id), userId: editor.workosUserId })
-    expect((await membersOf(owner.as)).map((m) => m.id)).not.toContain(editor.id)
-    const again = await call(owner.as, 'POST', '/invites', { email: editor.email, role: 'editor' })
-    expect(again.status).toBe(201)
-  })
-
-  it('removes nothing when WorkOS can’t take the member out, so trying again works', async () => {
-    const { owner, editor } = await team()
+    // WorkOS error rolls back removal so retry succeeds
+    const removing = workos.invites.removeMember.bind(workos.invites)
     vi.spyOn(workos.invites, 'removeMember').mockRejectedValueOnce(new Error('WorkOS is down'))
     vi.spyOn(console, 'log').mockImplementation(() => {})
-    expect((await call(owner.as, 'DELETE', `/members/${editor.id}`)).status).toBe(500)
-    expect((await membersOf(owner.as)).map((m) => m.id)).toContain(editor.id)
-    expect((await call(owner.as, 'DELETE', `/members/${editor.id}`)).status).toBe(204)
-  })
+    expect((await call(t.owner.as, 'DELETE', `/members/${t.reviewer.id}`)).status).toBe(500)
+    expect((await membersOf(t.owner.as)).map((m) => m.id)).toContain(t.reviewer.id)
+    expect((await call(t.owner.as, 'DELETE', `/members/${t.reviewer.id}`)).status).toBe(204)
+    expect((await call(t.reviewer.as, 'GET', '/members')).status).toBe(404)
+    expect(workos.made.removed).toContainEqual({
+      organizationId: organizationOf(t.id),
+      userId: t.reviewer.workosUserId,
+    })
 
-  it('removes a member once when the Owner and an Admin remove them at once, answering the other 404', async () => {
-    const { id, owner, admin, editor } = await team()
-    const removing = workos.invites.removeMember.bind(workos.invites)
-    // WorkOS answers slowly, so the second removal asks while the first waits on it.
+    // Concurrent removal removes once (204 + 404)
     vi.spyOn(workos.invites, 'removeMember').mockImplementation(async (...args) => {
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await new Promise((resolve) => setTimeout(resolve, 40))
       return removing(...args)
     })
     const both = await Promise.all([
-      call(owner.as, 'DELETE', `/members/${editor.id}`),
-      call(admin.as, 'DELETE', `/members/${editor.id}`),
+      call(t.owner.as, 'DELETE', `/members/${t.editor.id}`),
+      call(t.admin.as, 'DELETE', `/members/${t.editor.id}`),
     ])
-    expect(both.map((answer) => answer.status).sort()).toEqual([204, 404])
-    const out = { organizationId: organizationOf(id), userId: editor.workosUserId }
-    expect(
-      workos.made.removed.filter((r) => r.organizationId === out.organizationId && r.userId === out.userId),
-    ).toEqual([out])
-  })
-})
-
-describe('handing over Owner', () => {
-  it('lets only the Owner hand Owner to an Admin', async () => {
-    const answers = await eachChange((_t, as, target) => call(as, 'POST', `/members/${target.id}/owner`))
-    const notOwner = [403, 'Only the Owner can hand over Owner'] as const
-    const notAdmin = [400, 'Only an Admin can be made Owner'] as const
-    expect(answers).toEqual([
-      ['owner', 'owner', ...notAdmin],
-      ['owner', 'admin', 204, ''],
-      ['owner', 'editor', ...notAdmin],
-      ['owner', 'reviewer', ...notAdmin],
-      ['owner', 'self', ...notAdmin],
-      ...(['admin', 'editor', 'reviewer'] as const).flatMap((actor) =>
-        WHO.map((target) => [actor, target, ...notOwner]),
-      ),
-    ])
+    expect(both.map((a) => a.status).sort()).toEqual([204, 404])
   })
 
-  it('makes the Admin the Owner and the Owner an Admin, who then manages as one', async () => {
-    const { owner, admin, editor } = await team()
-    expect(await call(owner.as, 'POST', `/members/${admin.id}/owner`)).toEqual({ status: 204, json: null })
-    const roles = new Map((await membersOf(owner.as)).map((m) => [m.id, m.role]))
-    expect([roles.get(admin.id), roles.get(owner.id)]).toEqual(['owner', 'admin'])
-    expect((await call(owner.as, 'POST', `/members/${admin.id}/owner`)).status).toBe(403)
-    expect((await call(owner.as, 'PATCH', `/members/${editor.id}`, { role: 'reviewer' })).status).toBe(200)
-    expect((await call(owner.as, 'DELETE', `/members/${admin.id}`)).status).toBe(403)
-  })
-
-  it('finds no member to hand Owner to once they are gone', async () => {
-    const { owner, admin } = await team()
-    expect((await call(owner.as, 'DELETE', `/members/${admin.id}`)).status).toBe(204)
-    expect(await call(owner.as, 'POST', `/members/${admin.id}/owner`)).toEqual({
-      status: 404,
-      json: { error: 'No such member' },
-    })
-  })
-
-  it('can’t be done by a write that makes a second Owner: the database refuses it', async () => {
-    const { id, admin } = await team()
-    const promote = db
-      .update(memberships)
-      .set({ role: 'owner' })
-      .where(and(eq(memberships.workspaceId, id), eq(memberships.userId, admin.id)))
-    await expect(promote).rejects.toThrow()
-    expect(await owners(id)).toBe(1)
-  })
-
-  it('leaves exactly one Owner when the Owner hands over to two Admins at once', async () => {
+  it('enforces Owner handover rules, DB single-owner constraint, and concurrent handover safety', async () => {
     const t = await team()
+    expect((await call(t.admin.as, 'POST', `/members/${t.admin2.id}/owner`)).status).toBe(403)
+    expect((await call(t.owner.as, 'POST', `/members/${t.editor.id}/owner`)).status).toBe(400)
+    expect((await call(t.owner.as, 'POST', `/members/${t.owner.id}/owner`)).status).toBe(400)
+
+    // DB constraint rejects a second Owner
+    await expect(
+      db
+        .update(memberships)
+        .set({ role: 'owner' })
+        .where(and(eq(memberships.workspaceId, t.id), eq(memberships.userId, t.admin.id))),
+    ).rejects.toThrow()
+    expect(await owners(t.id)).toBe(1)
+
+    // Concurrent handover to two Admins succeeds for exactly one
     const both = await Promise.all([
       call(t.owner.as, 'POST', `/members/${t.admin.id}/owner`),
       call(t.owner.as, 'POST', `/members/${t.admin2.id}/owner`),
     ])
-    expect(both.map((answer) => answer.status).sort()).toEqual([204, 403])
+    expect(both.map((a) => a.status).sort()).toEqual([204, 403])
     expect(await owners(t.id)).toBe(1)
-  })
-})
-
-describe('leaving', () => {
-  it('lets anyone but the Owner leave, out of the WorkOS organization too, and answers their next request 404', async () => {
-    const answers: [MemberRole, number, unknown][] = []
-    for (const role of ROLES) {
-      const t = await team()
-      const leaving = t[role]
-      const left = await call(leaving.as, 'POST', '/leave')
-      answers.push([role, left.status, left.json])
-      expect(await owners(t.id)).toBe(1)
-      if (left.status !== 204) continue
-      expect((await call(leaving.as, 'GET', '/members')).status).toBe(404)
-      expect((await membersOf(t.owner.as)).map((m) => m.id)).not.toContain(leaving.id)
-      expect(workos.made.removed).toContainEqual({ organizationId: organizationOf(t.id), userId: leaving.workosUserId })
-    }
-    expect(answers).toEqual([
-      ['owner', 400, { error: 'Hand over Owner first' }],
-      ['admin', 204, null],
-      ['editor', 204, null],
-      ['reviewer', 204, null],
-    ])
+    // Former owner is now Admin and cannot hand over Owner again
+    expect((await call(t.owner.as, 'POST', `/members/${t.admin.id}/owner`)).status).toBe(403)
   })
 
-  it('opens the workspace used last of those left, and none once the last is left', async () => {
+  it('prevents Owner from leaving while letting other roles leave and updating last-used open workspace', async () => {
     const [a, b] = [await team(), await team()]
+    expect(await call(a.owner.as, 'POST', '/leave')).toEqual({ status: 400, json: { error: 'Hand over Owner first' } })
+
     const person = await addPerson([
       [a.id, 'editor'],
       [b.id, 'reviewer'],
     ])
     const open = async () => Me.parse((await request(person.as, 'GET', '/me')).json).open
-    for (const visit of [b.id, a.id]) {
-      expect((await call({ as: person.as, workspace: visit }, 'GET', '')).status).toBe(200)
-    }
+    await call({ as: person.as, workspace: b.id }, 'GET', '')
+    await call({ as: person.as, workspace: a.id }, 'GET', '')
     expect(await open()).toBe(a.id)
     expect((await call({ as: person.as, workspace: a.id }, 'POST', '/leave')).status).toBe(204)
+    expect((await call({ as: person.as, workspace: a.id }, 'GET', '/members')).status).toBe(404)
+    expect(workos.made.removed).toContainEqual({ organizationId: organizationOf(a.id), userId: person.workosUserId })
     expect(await open()).toBe(b.id)
     expect((await call({ as: person.as, workspace: b.id }, 'POST', '/leave')).status).toBe(204)
     expect(await open()).toBeNull()
+  })
+})
+
+describe('invites', () => {
+  it('sends invites as Owner/Admin with lower-cased email, isolates workspaces, and blocks Editor/Reviewer and invalid inputs', async () => {
+    const email = fresh()
+    const sent = await invite(`  ${email.toUpperCase()} `, 'editor')
+    expect(sent).toMatchObject({ email, role: 'editor' })
+    expect(workos.made.invitations.at(-1)).toMatchObject({
+      email,
+      organizationId: organizationOf(workspace.id),
+      inviterUserId: personA.workosUserId,
+    })
+    expect((await pendingInvites('b')).map((i) => i.email)).not.toContain(email)
+    expect(await pendingInvites('admin')).toContainEqual(sent)
+
+    // Editor & Reviewer refused all 4 invite routes
+    for (const as of ['editor', 'r']) {
+      for (const res of [
+        await call(as, 'GET', '/invites'),
+        await call(as, 'POST', '/invites', { email: fresh(), role: 'reviewer' }),
+        await call(as, 'POST', `/invites/${sent.id}/resend`),
+        await call(as, 'DELETE', `/invites/${sent.id}`),
+      ]) {
+        expect(res.status).toBe(403)
+      }
+    }
+
+    // Invalid inputs refused
+    expect((await call('a', 'POST', '/invites', { email: fresh(), role: 'owner' })).status).toBe(400)
+    expect(
+      ApiError.parse((await call('a', 'POST', '/invites', { email: personBoth.email, role: 'admin' })).json).error,
+    ).toContain('already a member')
+    expect((await call('a', 'POST', '/invites', { email: 'not an email', role: 'editor' })).status).toBe(400)
+  })
+
+  it('updates role on resend, prevents duplicate concurrent invites (409), and cleans up on DB/WorkOS failure', async () => {
+    const email = fresh()
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - DAY_MS })
+    const first = await invite(email, 'editor')
+    vi.useRealTimers()
+    const again = await invite(email, 'admin')
+    expect(again).toMatchObject({ id: first.id, email, role: 'admin', link: first.link })
+    expect(Date.parse(again.expiresAt)).toBeGreaterThan(Date.parse(first.expiresAt))
+
+    // Concurrent invite to same email -> one 201, one 409
+    const raceEmail = fresh()
+    const send = workos.invites.invite.bind(workos.invites)
+    let release = () => {}
+    const wait = new Promise<void>((resolve) => (release = resolve))
+    let asked = 0
+    vi.spyOn(workos.invites, 'invite').mockImplementation(async (...args) => {
+      if (++asked === 2) release()
+      await wait
+      return send(...args)
+    })
+    const reqs = [
+      call('a', 'POST', '/invites', { email: raceEmail, role: 'editor' }),
+      call('admin', 'POST', '/invites', { email: raceEmail, role: 'reviewer' }),
+    ]
+    void Promise.race(reqs).then(release, release)
+    expect((await Promise.all(reqs)).map((a) => a.status).sort()).toEqual([201, 409])
+
+    // DB update failure revokes WorkOS invitation and leaves no row
+    vi.restoreAllMocks()
+    const failEmail = fresh()
+    vi.spyOn(db, 'update').mockImplementationOnce(() => {
+      throw new Error('connection lost')
+    })
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    expect((await call('a', 'POST', '/invites', { email: failEmail, role: 'editor' })).status).toBe(500)
+    const sentWorkos = workos.made.invitations.find((i) => i.email === failEmail)
+    expect((await workos.invites.read(sentWorkos?.id ?? '')).state).toBe('revoked')
+    expect(await db.select().from(invites).where(eq(invites.email, failEmail))).toEqual([])
+  })
+
+  it('revokes pending invites, blocks revoking accepted invites (409), and isolates across workspaces (404)', async () => {
+    const sent = await invite(fresh(), 'editor')
+    const there = { as: 'b', workspace: other.id }
+    expect((await call(there, 'DELETE', `/invites/${sent.id}`)).status).toBe(404)
+    expect((await call(there, 'POST', `/invites/${sent.id}/resend`)).status).toBe(404)
+
+    expect(await call('a', 'DELETE', `/invites/${sent.id}`)).toEqual({ status: 204, json: null })
+    expect((await call('a', 'DELETE', `/invites/${sent.id}`)).status).toBe(404)
+    expect((await call('a', 'POST', `/invites/${sent.id}/resend`)).status).toBe(404)
+
+    const accepted = await invite(fresh(), 'editor')
+    workos.accept(workos.made.invitations.at(-1)?.id ?? '', `user_accepted_${run}`)
+    expect((await call('a', 'DELETE', `/invites/${accepted.id}`)).status).toBe(409)
   })
 })

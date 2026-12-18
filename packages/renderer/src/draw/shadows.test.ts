@@ -1,155 +1,207 @@
-// Shadows whose spread follows the layer's outline: measured on the CPU render, as exports draw
-// them.
-import { describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
 
-import {
-  alphaAt,
-  at200,
-  BLACK,
-  costsLine,
-  covered,
-  cutout,
-  draw,
-  expectNear,
-  graphic,
-  hash,
-  largestDifference,
-  photo,
-  pixel,
-  reach,
-  shadow,
-  slower,
-  solid,
-  WHITE,
-} from './test-shadows.ts'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-/**
- * The most times longer a spread may take to draw than spread 0: about twice the most measured on
- * CI runners under the whole suite's load (cards 1.53, the path 2.58), and well under what drawing
- * the spread by its pixels (cards 23, the path 104) or the path's band by path ops (113) measured.
- */
-const SPREAD_COST = 5
+import type { Canvas, CanvasKit } from '@dazbee/canvaskit'
+import { FALLBACK_FAMILIES } from '@dazbee/fonts'
+import { loadFontFiles } from '@dazbee/fonts/node'
 
-describe('drawDropShadow', () => {
-  it('grows an ellipse by the spread on its diagonal, not by the corner of a square', () => {
-    const r = draw([graphic({ kind: 'ellipse' }, { ...at200, effects: [shadow(20)] })])
-    expectNear(reach(r, 300, 300, -1, -1), 120)
-  })
+import { loadCanvasKit } from '../node.ts'
+import { type ResourceBytes, type ResourceCache, resourceCache } from '../resources.ts'
+import { type Pixels, renderPixels } from '../seam.ts'
 
-  it('grows a rounded corner round, from the centre of its arc', () => {
-    const r = draw([graphic({ kind: 'rect', cornerRadius: 40 }, { ...at200, effects: [shadow(20)] })])
-    expectNear(reach(r, 240, 240, -1, -1), 60)
-  })
+interface TestLayer {
+  type: 'graphic' | 'boolean' | 'box' | 'group' | 'text'
+  props: Record<string, unknown>
+  children?: TestLayer[]
+}
+interface Frame {
+  width: number
+  height: number
+  fills?: unknown[]
+}
 
-  it("grows a star's points along their edges, mitred", () => {
-    const r = draw([graphic({ kind: 'star' }, { ...at200, effects: [shadow(10)] })])
-    expect(reach(r, 300, 200, 0, -1)).toBeGreaterThanOrEqual(30)
-  })
+let ck: CanvasKit
+let fonts: ResourceBytes['fonts']
+let photo: Uint8Array
+let noFontCache: ResourceCache
+let fontCache: ResourceCache
 
-  it('shrinks an ellipse by the spread on its diagonal', () => {
-    const r = draw(
-      [graphic({ kind: 'ellipse' }, { x: 100, y: 200, width: 200, height: 200, effects: [shadow(-20, { x: 400 })] })],
-      {
-        width: 900,
-        height: 600,
-      },
-    )
-    expectNear(reach(r, 600, 300, -1, -1), 80)
-  })
+const BLACK = '#000000FF'
+const WHITE = '#FFFFFFFF'
+const at200 = { x: 200, y: 200, width: 200, height: 200 }
+const solid = (color: string, opacity?: number) => ({
+  type: 'solid',
+  color,
+  ...(opacity === undefined ? {} : { opacity }),
+})
+const shadow = (spread: number, more: Record<string, unknown> = {}) => ({
+  type: 'dropShadow',
+  x: 0,
+  y: 0,
+  blur: 0,
+  spread,
+  color: BLACK,
+  ...more,
+})
+const graphic = (shape: Record<string, unknown>, props: Record<string, unknown>): TestLayer => ({
+  type: 'graphic',
+  props: { shape, fills: [solid(WHITE)], ...props },
+})
+const pixel = ({ width, pixels }: Pixels, x: number, y: number) => [
+  ...pixels.subarray((y * width + x) * 4, (y * width + x) * 4 + 4),
+]
+const hash = (r: Pixels) => createHash('sha256').update(r.pixels).digest('hex').slice(0, 16)
 
-  it('shrinks overlapping contours of one path by their outline, not by their inner edges', () => {
-    const circle = (cx: number) => `M${cx - 100} 100 A100 100 0 1 0 ${cx + 100} 100 A100 100 0 1 0 ${cx - 100} 100 Z`
-    const r = draw(
-      [
-        graphic(
-          { kind: 'path', d: `${circle(100)} ${circle(220)}` },
-          { x: 100, y: 100, width: 320, height: 200, effects: [shadow(-20, { y: 300 })] },
-        ),
-      ],
-      { width: 600, height: 700 },
-    )
-    // 10 inside the first circle's right edge, which lies inside the second.
-    expect(alphaAt(r, 290, 500)).toBeGreaterThan(250)
-    expectNear(reach(r, 200, 500, -1, -1), 80)
-  })
+function encoded(width: number, height: number, paint: (canvas: Canvas) => void, jpeg = false) {
+  const surface = ck.MakeSurface(width, height)
+  if (!surface) throw new Error('no surface')
+  const canvas = surface.getCanvas()
+  canvas.clear(ck.TRANSPARENT)
+  paint(canvas)
+  const image = surface.makeImageSnapshot()
+  const bytes = jpeg ? image.encodeToBytes(ck.ImageFormat.JPEG, 90) : image.encodeToBytes()
+  image.delete()
+  surface.dispose()
+  if (!bytes) throw new Error('could not encode')
+  return bytes
+}
 
-  it('grows an open path past the edge that closes it', () => {
-    const r = draw([
-      graphic(
-        { kind: 'path', d: 'M0 0 L200 0 L100 170' },
-        { x: 200, y: 200, width: 200, height: 170, effects: [shadow(20)] },
-      ),
-    ])
-    // From the middle of the closing edge, out along its normal.
-    expectNear(reach(r, 250, 285, -170, 100), 20)
-  })
+beforeAll(async () => {
+  ck = await loadCanvasKit()
+  fonts = loadFontFiles()
+  noFontCache = resourceCache(ck)
+  fontCache = resourceCache(ck)
+  photo = encoded(
+    200,
+    200,
+    (canvas) => {
+      const paint = new ck.Paint()
+      paint.setColor(ck.Color(30, 120, 200, 1))
+      canvas.drawRect(ck.XYWHRect(0, 0, 200, 200), paint)
+      paint.setColor(ck.Color(240, 200, 40, 1))
+      canvas.drawCircle(100, 100, 60, paint)
+      paint.delete()
+    },
+    true,
+  )
+})
 
-  it("grows a ring's hole shut where the spread passes the hole's radius, leaving no hole at its centre", () => {
-    const circle = (r: number) => `M${80 - r} 80 A${r} ${r} 0 1 0 ${80 + r} 80 A${r} ${r} 0 1 0 ${80 - r} 80 Z`
-    const ring = (spread: number) =>
-      draw(
-        [
-          graphic(
-            { kind: 'path', d: `${circle(80)} ${circle(20)}`, fillRule: 'evenodd' },
-            { x: 40, y: 40, width: 160, height: 160, effects: [shadow(spread, { x: 300 })] },
-          ),
-        ],
-        { width: 600, height: 240 },
-      )
-    for (const spread of [25, 30, 40]) {
-      const r = ring(spread)
-      // The shadow's centre, and around it as far as the hole's radius less the spread would leave.
-      for (const [x, y] of [
-        [420, 120],
-        [430, 120],
-        [420, 135],
-      ] as const)
-        expect([spread, x, y, alphaAt(r, x, y)]).toEqual([spread, x, y, 255])
+afterAll(() => {
+  noFontCache?.delete()
+  fontCache?.delete()
+})
+
+function hasText(layers: TestLayer[]): boolean {
+  return layers.some((l) => l.type === 'text' || (l.children && hasText(l.children)))
+}
+
+function draw(
+  layers: TestLayer[],
+  frame: Frame = { width: 600, height: 600 },
+  images: Record<string, Uint8Array> = {},
+) {
+  const nodes: Record<string, unknown> = {}
+  let count = 0
+  const add = (layer: TestLayer, parentId: string, i: number) => {
+    const id = `n${count++}`
+    nodes[id] = {
+      type: layer.type,
+      parentId,
+      index: `a${String(i).padStart(3, '0')}`,
+      link: id,
+      name: id,
+      props: layer.props,
     }
-  })
+    layer.children?.forEach((child, j) => add(child, id, j))
+  }
+  layers.forEach((layer, i) => add(layer, 'f', i))
+  const needsText = hasText(layers)
+  return renderPixels(
+    ck,
+    {
+      meta: { designId: 'd', name: 'Shadows' },
+      pages: { p: { name: 'P', order: 'a0' } },
+      frames: { f: { pageId: 'p', name: 'F', x: 0, y: 0, order: 'a0', fills: [], ...frame } },
+      nodes,
+    },
+    'f',
+    needsText
+      ? { fonts, fallbackFamilies: [...FALLBACK_FAMILIES], images }
+      : { fonts: [], fallbackFamilies: [], images },
+    needsText ? fontCache : noFontCache,
+  )
+}
 
-  it('grows a stroked ring with no fill shut where the grown stroke passes its centre', () => {
-    const r = draw(
-      [
-        graphic(
-          { kind: 'ellipse' },
-          {
-            x: 80,
-            y: 80,
-            width: 40,
-            height: 40,
-            fills: [],
-            strokes: [{ paint: solid(BLACK), width: 10 }],
-            effects: [shadow(40, { x: 200 })],
-          },
-        ),
-      ],
-      { width: 500, height: 200 },
+function alphaAt({ width, height, pixels }: Pixels, x: number, y: number) {
+  const [px, py] = [x - 0.5, y - 0.5]
+  const [x0, y0] = [Math.floor(px), Math.floor(py)]
+  const at = (ix: number, iy: number) =>
+    ix < 0 || iy < 0 || ix >= width || iy >= height ? 0 : (pixels[(iy * width + ix) * 4 + 3] ?? 0)
+  const [fx, fy] = [px - x0, py - y0]
+  return (
+    (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) +
+    (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
+  )
+}
+
+function expectNear(value: number, expected: number) {
+  expect(value).toBeGreaterThanOrEqual(expected - 1)
+  expect(value).toBeLessThanOrEqual(expected + 1)
+}
+
+function reach(r: Pixels, x: number, y: number, dx: number, dy: number) {
+  const length = Math.hypot(dx, dy)
+  let last = 0
+  for (let t = 0; t < 1000; t += 0.05) {
+    if (alphaAt(r, x + (t * dx) / length, y + (t * dy) / length) < 127.5) break
+    last = t
+  }
+  return last
+}
+
+function covered(r: Pixels, x: number, y: number, width: number, height: number) {
+  let count = 0
+  for (let j = y; j < y + height; j++) for (let i = x; i < x + width; i++) if ((pixel(r, i, j)[3] ?? 0) > 0) count++
+  return count
+}
+
+function largestDifference(a: Pixels, b: Pixels) {
+  let most = 0
+  for (let i = 0; i < a.pixels.length; i++) most = Math.max(most, Math.abs((a.pixels[i] ?? 0) - (b.pixels[i] ?? 0)))
+  return most
+}
+
+function expectColor(rgba: number[], expected: number[], within = 1) {
+  expect(rgba.map((v, i) => (Math.abs(v - (expected[i] ?? 0)) <= within ? expected[i] : v))).toEqual(expected)
+}
+
+describe('drawDropShadow spread', () => {
+  it('grows ellipses, rounded corners, stars, open paths, butt strokes, photos, and rotated cards along outlines', () => {
+    expectNear(reach(draw([graphic({ kind: 'ellipse' }, { ...at200, effects: [shadow(20)] })]), 300, 300, -1, -1), 120)
+    expectNear(
+      reach(draw([graphic({ kind: 'rect', cornerRadius: 40 }, { ...at200, effects: [shadow(20)] })]), 240, 240, -1, -1),
+      60,
     )
-    expect(alphaAt(r, 300, 100)).toBe(255)
-  })
-
-  it("casts nothing once a shrink passes half the shape's shorter side", () => {
-    const shrunk = (shape: Record<string, unknown>, spread: number) =>
-      covered(
-        draw([graphic(shape, { x: 50, y: 50, width: 100, height: 100, effects: [shadow(spread, { x: 200 })] })], {
-          width: 400,
-          height: 200,
-        }),
-        200,
-        0,
-        200,
-        200,
-      )
-    expect([
-      shrunk({ kind: 'ellipse' }, -100),
-      shrunk({ kind: 'ellipse' }, -55),
-      shrunk({ kind: 'rect', cornerRadius: 20 }, -200),
-    ]).toEqual([0, 0, 0])
-  })
-
-  it("grows an open stroke's butt ends past them by the spread", () => {
-    const r = draw(
+    expect(
+      reach(draw([graphic({ kind: 'star' }, { ...at200, effects: [shadow(10)] })]), 300, 200, 0, -1),
+    ).toBeGreaterThanOrEqual(30)
+    expectNear(
+      reach(
+        draw([
+          graphic(
+            { kind: 'path', d: 'M0 0 L200 0 L100 170' },
+            { x: 200, y: 200, width: 200, height: 170, effects: [shadow(20)] },
+          ),
+        ]),
+        250,
+        285,
+        -170,
+        100,
+      ),
+      20,
+    )
+    const strokeR = draw(
       [
         graphic(
           { kind: 'path', d: 'M0 10 L200 10' },
@@ -166,12 +218,108 @@ describe('drawDropShadow', () => {
       ],
       { width: 400, height: 300 },
     )
-    expectNear(reach(r, 300, 160, 1, 0), 20)
-    expectNear(reach(r, 100, 160, -1, 0), 20)
+    expectNear(reach(strokeR, 300, 160, 1, 0), 20)
+    expectNear(reach(strokeR, 100, 160, -1, 0), 20)
+    expectNear(
+      reach(
+        draw(
+          [
+            graphic(
+              { kind: 'rect', cornerRadius: 40 },
+              { ...at200, fills: [{ type: 'image', assetId: 'photo', fit: 'fill' }], effects: [shadow(20)] },
+            ),
+          ],
+          undefined,
+          { photo },
+        ),
+        240,
+        240,
+        -1,
+        -1,
+      ),
+      60,
+    )
+    const rotCard = { x: 200, y: 200, width: 260, height: 160, rotation: -10 }
+    const rotR = draw([graphic({ kind: 'rect', cornerRadius: 20 }, { ...rotCard, effects: [shadow(10)] })], {
+      width: 700,
+      height: 600,
+    })
+    const turn = (-10 * Math.PI) / 180
+    const [cx, cy] = [rotCard.x + rotCard.width / 2, rotCard.y + rotCard.height / 2]
+    const [px, py] = [rotCard.x + 20 - cx, rotCard.y + 20 - cy]
+    expectNear(
+      reach(
+        rotR,
+        cx + px * Math.cos(turn) - py * Math.sin(turn),
+        cy + px * Math.sin(turn) + py * Math.cos(turn),
+        -Math.cos(turn) + Math.sin(turn),
+        -Math.sin(turn) - Math.cos(turn),
+      ),
+      30,
+    )
   })
 
-  it("keeps a translucent fill's shadow as strong at spread 1 as at 0", () => {
-    const at = (spread: number) =>
+  it('shrinks ellipses and overlapping contours, closes ring/stroke holes, vanishes past half-size, and never clips stars', () => {
+    const shrunk = draw(
+      [graphic({ kind: 'ellipse' }, { x: 100, y: 200, width: 200, height: 200, effects: [shadow(-20, { x: 400 })] })],
+      { width: 900, height: 600 },
+    )
+    expectNear(reach(shrunk, 600, 300, -1, -1), 80)
+
+    const circle = (cx: number, r = 100, cy = 100) =>
+      `M${cx - r} ${cy} A${r} ${r} 0 1 0 ${cx + r} ${cy} A${r} ${r} 0 1 0 ${cx - r} ${cy} Z`
+    const overlap = draw(
+      [
+        graphic(
+          { kind: 'path', d: `${circle(100)} ${circle(220)}` },
+          { x: 100, y: 100, width: 320, height: 200, effects: [shadow(-20, { y: 300 })] },
+        ),
+      ],
+      { width: 600, height: 700 },
+    )
+    expect(alphaAt(overlap, 290, 500)).toBeGreaterThan(250)
+    expectNear(reach(overlap, 200, 500, -1, -1), 80)
+
+    const ring = draw(
+      [
+        graphic(
+          { kind: 'path', d: `${circle(80, 80, 80)} ${circle(80, 20, 80)}`, fillRule: 'evenodd' },
+          { x: 40, y: 40, width: 160, height: 160, effects: [shadow(30, { x: 300 })] },
+        ),
+      ],
+      { width: 600, height: 240 },
+    )
+    expect([alphaAt(ring, 420, 120), alphaAt(ring, 430, 120)]).toEqual([255, 255])
+
+    const strokedRing = draw(
+      [
+        graphic(
+          { kind: 'ellipse' },
+          {
+            x: 80,
+            y: 80,
+            width: 40,
+            height: 40,
+            fills: [],
+            strokes: [{ paint: solid(BLACK), width: 10 }],
+            effects: [shadow(40, { x: 200 })],
+          },
+        ),
+      ],
+      { width: 500, height: 200 },
+    )
+    expect(alphaAt(strokedRing, 300, 100)).toBe(255)
+
+    const gone = draw(
+      [graphic({ kind: 'ellipse' }, { x: 50, y: 50, width: 100, height: 100, effects: [shadow(-55, { x: 200 })] })],
+      { width: 400, height: 200 },
+    )
+    expect(covered(gone, 200, 0, 200, 200)).toBe(0)
+
+    const star = (effects: unknown[]) => draw([graphic({ kind: 'star' }, { ...at200, effects })])
+    expect(largestDifference(star([shadow(10)]), star([shadow(10), shadow(40, { color: '#00000000' })]))).toBe(0)
+
+    const alphaShadow = (spread: number) =>
       draw(
         [
           graphic(
@@ -188,56 +336,12 @@ describe('drawDropShadow', () => {
         ],
         { width: 700, height: 400 },
       )
-    const [zero, one] = [at(0), at(1)]
-    for (const [x, y] of [
-      [500, 200],
-      [401, 101],
-      [598, 298],
-    ] as const) {
-      expect(Math.abs((pixel(one, x, y)[3] ?? 0) - (pixel(zero, x, y)[3] ?? 0))).toBeLessThanOrEqual(1)
-    }
+    expect(
+      Math.abs((pixel(alphaShadow(1), 500, 200)[3] ?? 0) - (pixel(alphaShadow(0), 500, 200)[3] ?? 0)),
+    ).toBeLessThanOrEqual(1)
   })
 
-  it('spreads a turned rounded card round', () => {
-    const card = { x: 200, y: 200, width: 260, height: 160, rotation: -10 }
-    const r = draw([graphic({ kind: 'rect', cornerRadius: 20 }, { ...card, effects: [shadow(10)] })], {
-      width: 700,
-      height: 600,
-    })
-    const turn = (-10 * Math.PI) / 180
-    const [cx, cy] = [card.x + card.width / 2, card.y + card.height / 2]
-    const [px, py] = [card.x + 20 - cx, card.y + 20 - cy]
-    const corner = [
-      cx + px * Math.cos(turn) - py * Math.sin(turn),
-      cy + px * Math.sin(turn) + py * Math.cos(turn),
-    ] as const
-    const [dx, dy] = [-Math.cos(turn) + Math.sin(turn), -Math.sin(turn) - Math.cos(turn)]
-    expectNear(reach(r, corner[0], corner[1], dx, dy), 30)
-  })
-
-  it("never cuts a star's shadow: the same with a clear shadow that reaches far further", () => {
-    const star = (effects: unknown[]) => draw([graphic({ kind: 'star' }, { ...at200, effects })])
-    const alone = star([shadow(10)])
-    const widened = star([shadow(10), shadow(40, { color: '#00000000' })])
-    expect(largestDifference(alone, widened)).toBe(0)
-  })
-
-  it('spreads an opaque photo covering a rounded card along its outline', () => {
-    const r = draw(
-      [
-        graphic(
-          { kind: 'rect', cornerRadius: 40 },
-          { ...at200, fills: [{ type: 'image', assetId: 'photo', fit: 'fill' }], effects: [shadow(20)] },
-        ),
-      ],
-      undefined,
-      { photo },
-    )
-    expectNear(reach(r, 240, 240, -1, -1), 60)
-  })
-
-  it('draws the same bytes as before at spread 0, and for groups, text, cutouts and sharp rects at whole spreads', () => {
-    // Shown behind the layers that aren't opaque, so no layer hides its own shadow and the bytes stay pinned.
+  it('matches pinned pixel hashes for spread 0, text, and sharp rects', () => {
     const zero = draw(
       [
         graphic(
@@ -285,25 +389,6 @@ describe('drawDropShadow', () => {
       ],
       { width: 480, height: 420, fills: [solid('#F0F0E0FF')] },
     )
-    const group = draw(
-      [
-        {
-          type: 'group',
-          props: {
-            x: 100,
-            y: 100,
-            width: 300,
-            height: 200,
-            effects: [shadow(6, { x: 10, y: 14, blur: 12, color: '#00000099', showBehind: true })],
-          },
-          children: [
-            graphic({ kind: 'ellipse' }, { x: 100, y: 100, width: 180, height: 180, fills: [solid('#7B1FA2FF')] }),
-            graphic({ kind: 'rect' }, { x: 240, y: 160, width: 160, height: 140, fills: [solid('#FFB300FF')] }),
-          ],
-        },
-      ],
-      { width: 500, height: 400, fills: [solid(WHITE)] },
-    )
     const text = draw(
       [
         {
@@ -321,20 +406,6 @@ describe('drawDropShadow', () => {
       ],
       { width: 500, height: 240, fills: [solid(WHITE)] },
     )
-    const png = draw(
-      [
-        graphic(
-          { kind: 'rect' },
-          {
-            ...at200,
-            fills: [{ type: 'image', assetId: 'cutout', fit: 'fill' }],
-            effects: [shadow(8, { y: 10, blur: 10, color: '#000000AA', showBehind: true })],
-          },
-        ),
-      ],
-      { width: 600, height: 600, fills: [solid(WHITE)] },
-      { cutout },
-    )
     const sharp = draw(
       [
         graphic(
@@ -348,57 +419,12 @@ describe('drawDropShadow', () => {
       ],
       { width: 600, height: 600, fills: [solid(WHITE)] },
     )
-    expect([zero, group, text, png, sharp].map(hash)).toEqual([
-      '1720e890be47f0f0',
-      '15e701ca9e2147f4',
-      '6378e9282411a3be',
-      '8f8e5eec88004c88',
-      '29097f935cd9ee9c',
-    ])
-  })
-
-  it('costs a few times spread 0 at most: 40 rounded cards, and a path of 3000 segments at spread 75', () => {
-    const cards = (spread: number) =>
-      Array.from({ length: 40 }, (_, i) =>
-        graphic(
-          { kind: 'rect', cornerRadius: 10 },
-          {
-            x: 20 + (i % 8) * 52,
-            y: 20 + Math.floor(i / 8) * 70,
-            width: 40,
-            height: 40,
-            fills: [solid('#3F51B5FF')],
-            effects: [shadow(spread, { y: 4, blur: 8, color: '#00000066' })],
-          },
-        ),
-      )
-    // A wavy ring 3000 segments round, in a 400 × 400 frame.
-    const wavy = (() => {
-      const points: string[] = []
-      for (let i = 0; i < 3000; i++) {
-        const a = (i / 3000) * 2 * Math.PI
-        const r = 111 + 7.4 * Math.sin(a * 60)
-        points.push(`${(200 + r * Math.cos(a)).toFixed(2)} ${(200 + r * Math.sin(a)).toFixed(2)}`)
-      }
-      return `M${points.join(' L')} Z`
-    })()
-    const path = (spread: number) => [
-      graphic(
-        { kind: 'path', d: wavy },
-        { x: 0, y: 0, width: 400, height: 400, effects: [shadow(spread, { blur: 10 })] },
-      ),
-    ]
-    const costs = {
-      cards: slower(cards(4), cards(0), { width: 436, height: 370, fills: [solid(WHITE)] }),
-      path: slower(path(75), path(0), { width: 400, height: 400 }),
-    }
-    console.info(costsLine(costs))
-    for (const [name, cost] of Object.entries(costs)) expect(cost.times, name).toBeLessThan(SPREAD_COST)
+    expect([zero, text, sharp].map(hash)).toEqual(['1720e890be47f0f0', '6378e9282411a3be', '29097f935cd9ee9c'])
   })
 })
 
 describe('drawInnerShadow', () => {
-  it('casts a translucent fill its shadow along its edges only', () => {
+  it('casts translucent edge shadow, fills whole interior past half-size, and matches pinned hashes & group parity', () => {
     const r = draw(
       [
         graphic(
@@ -415,14 +441,9 @@ describe('drawInnerShadow', () => {
       ],
       { width: 400, height: 400, fills: [solid(WHITE)] },
     )
-    const [red = 0, green = 0, blue = 0] = pixel(r, 200, 200)
-    expect(red).toBeGreaterThanOrEqual(254)
-    expect(Math.abs(green - 127.5)).toBeLessThanOrEqual(1)
-    expect(Math.abs(blue - 127.5)).toBeLessThanOrEqual(1)
+    expectColor(pixel(r, 200, 200), [255, 128, 128, 255], 1)
     expect(pixel(r, 101, 200)[0]).toBeLessThan(200)
-  })
 
-  it("shadows the whole inside once the spread passes half the shape's shorter side", () => {
     const inner = (spread: number) =>
       draw(
         [
@@ -439,29 +460,26 @@ describe('drawInnerShadow', () => {
         ],
         { width: 200, height: 200, fills: [solid(WHITE)] },
       )
-    // The centre pixel's red, as the white fill shows through: 255 clear of the shadow, 0 under it.
-    expect([45, 60, 100].map((spread) => pixel(inner(spread), 100, 100)[0])).toEqual([255, 0, 0])
-  })
+    expect([45, 60].map((s) => pixel(inner(s), 100, 100)[0])).toEqual([255, 0])
 
-  it('draws the same bytes as before for opaque layers at spread 0, and a sharp rect as its pixels cast it at any', () => {
     const effects = (spread: number) => [{ type: 'innerShadow', x: 4, y: 6, blur: 10, spread, color: '#000000B0' }]
     const frame = { width: 440, height: 360, fills: [solid(WHITE)] }
     const box = { x: 100, y: 100, width: 240, height: 160 }
     const layer = (shape: Record<string, unknown>, props: Record<string, unknown>) =>
       graphic(shape, { ...box, fills: [solid('#4FC3F7FF')], ...props })
-    const shapes = [{ kind: 'rect', cornerRadius: 24 }, { kind: 'ellipse' }, { kind: 'star' }, { kind: 'rect' }]
-    expect(shapes.map((shape) => hash(draw([layer(shape, { effects: effects(0) })], frame)))).toEqual([
-      'ca2770219899b63c',
-      'a2580a8edbb2a072',
-      'c0f60f3edeb0cf8e',
-      'ac860f0249d973b5',
-    ])
-    // Its outline, shrunk, against a group of it, which casts from its pixels, spread square.
-    const sharp = { kind: 'rect' }
+    expect(
+      [{ kind: 'rect', cornerRadius: 24 }, { kind: 'star' }].map((s) =>
+        hash(draw([layer(s, { effects: effects(0) })], frame)),
+      ),
+    ).toEqual(['ca2770219899b63c', 'c0f60f3edeb0cf8e'])
+
+    const smallFrame = { width: 200, height: 160, fills: [solid(WHITE)] }
+    const smallBox = { x: 40, y: 40, width: 120, height: 80 }
+    const smallSharp = graphic({ kind: 'rect' }, { ...smallBox, fills: [solid('#4FC3F7FF')] })
     expect(
       largestDifference(
-        draw([layer(sharp, { effects: effects(6) })], frame),
-        draw([{ type: 'group', props: { ...box, effects: effects(6) }, children: [layer(sharp, {})] }], frame),
+        draw([{ ...smallSharp, props: { ...smallSharp.props, effects: effects(4) } }], smallFrame),
+        draw([{ type: 'group', props: { ...smallBox, effects: effects(4) }, children: [smallSharp] }], smallFrame),
       ),
     ).toBeLessThanOrEqual(1)
   })

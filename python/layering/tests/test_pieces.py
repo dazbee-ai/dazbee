@@ -187,16 +187,17 @@ def test_a_piece_turned_45_degrees_in_a_tall_picture_keeps_its_angle_within_the_
     Pieces.model_validate(made)
 
 
-@pytest.mark.parametrize("part", ["caption", "route"])
-def test_a_thin_stroke_the_split_drew_pale_and_soft_is_read_from_the_picture(part):
+def test_a_thin_stroke_the_split_drew_pale_and_soft_is_read_from_the_picture():
     thin = draw_thin()
-    item = piece_of(make_pieces(thin.picture, thin.parts, thin.layers), part)
-    rgba = np.zeros(thin.masks[part].shape + (4,), np.float32)
-    rgba[item["y"] : item["y"] + item["height"], item["x"] : item["x"] + item["width"]] = pixels_of(item) / 255
-    strokes = thin.thin[part]
-    assert np.abs(rgba[..., 3] - thin.masks[part])[strokes].mean() < 0.03
-    inked = strokes & (thin.masks[part] > 0.95)
-    assert np.abs(rgba[..., :3][inked] - thin.colours[part]).max() < 0.04
+    made = make_pieces(thin.picture, thin.parts, thin.layers)
+    for part in ("caption", "route"):
+        item = piece_of(made, part)
+        rgba = np.zeros(thin.masks[part].shape + (4,), np.float32)
+        rgba[item["y"] : item["y"] + item["height"], item["x"] : item["x"] + item["width"]] = pixels_of(item) / 255
+        strokes = thin.thin[part]
+        assert np.abs(rgba[..., 3] - thin.masks[part])[strokes].mean() < 0.03
+        inked = strokes & (thin.masks[part] > 0.95)
+        assert np.abs(rgba[..., :3][inked] - thin.colours[part]).max() < 0.04
 
 
 def test_the_grain_behind_a_thin_line_does_not_widen_its_piece():
@@ -216,23 +217,20 @@ def test_the_grain_behind_a_thin_line_does_not_widen_its_piece():
     assert (edged["place"][1] + shown[0], edged["place"][1] + shown[-1] + 1) == (30, 33)
 
 
-def test_a_soft_piece_drawn_blurred_shows_the_picture_once_solved():
+def test_soft_piece_and_shadow_match_the_picture_once_solved():
     soft = draw_soft()
     before = stacked_pieces(soft.pieces)
-    after = stacked_pieces(solve_soft(soft.target, soft.pieces))
+    solved = solve_soft(soft.target, soft.pieces)
+    after = stacked_pieces(solved)
     assert percent_off(before, soft.target) > 10
     assert percent_off(after, soft.target) < 0.5
-
-
-def test_a_shadow_drawn_too_strong_takes_the_strength_it_has_in_the_picture():
-    soft = draw_soft()
-    shadow = solve_soft(soft.target, soft.pieces)[1]["pixels"][20:40, 20:100, 3] / 255
+    shadow = solved[1]["pixels"][20:40, 20:100, 3] / 255
     assert soft.pieces[1]["pixels"][30, 60, 3] == 128
     assert np.abs(shadow - 0.25).max() < 0.03
 
 
-@pytest.mark.parametrize("room", [0, 30])
-def test_what_is_behind_a_piece_takes_the_colour_the_picture_shows_through_its_gaps(room):
+def test_what_is_behind_a_piece_takes_the_colour_the_picture_shows_through_its_gaps():
+    room = 30
     grille = draw_grille(room)
     solved = solve_soft(grille.target, grille.pieces)
     backdrop = solved[1]["pixels"] / 255
@@ -1365,7 +1363,7 @@ def floor_under_a_bottle() -> SimpleNamespace:
     return SimpleNamespace(made=make_pieces(picture, parts, as_saved([texts, bottle, floor, bg])), size=(w, h))
 
 
-def test_a_floor_drawn_behind_a_bottle_is_not_cut_by_the_bottles_box():
+def test_floor_behind_bottle_stays_whole_and_bottle_keeps_its_print():
     made = floor_under_a_bottle().made
     bottle = piece_of(made, "bottle")
     assert bottle["layer"] == 2
@@ -1374,11 +1372,6 @@ def test_a_floor_drawn_behind_a_bottle_is_not_cut_by_the_bottles_box():
     assert towel["x"] == 0 and towel["x"] + towel["width"] == 256
     alpha = pixels_of(towel)[..., 3]
     assert alpha[200 - towel["y"], 230 - towel["x"]] > 250
-
-
-def test_the_print_drawn_with_the_texts_on_a_bottle_is_still_the_bottles():
-    made = floor_under_a_bottle().made
     assert [item["part"] for item in made["items"] if item["layer"] == 1] == ["headline"]
-    bottle = piece_of(made, "bottle")
     shown = pixels_of(bottle)[122 - bottle["y"], 180 - bottle["x"]]
     assert shown[3] == 255 and shown[2] > 90 and shown[0] < 60

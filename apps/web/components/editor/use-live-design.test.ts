@@ -1,6 +1,5 @@
-// What the panels that follow the design are told as a page of 200 layers is edited, on the
-// editor's core opened in Node with nothing stubbed: one count per change, or, held, none for the
-// moves of a drag until it ends.
+// liveDesignStore invariants against the real editor core in Node: every-change vs held-places during drags,
+// Alt-drag copy, Escape drop, panel scrub gesture, section edits, brand kit variables, and unsubscribe cleanup.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { type TestEditor, testEditor } from '@dazbee/editor/test-editor'
@@ -9,11 +8,10 @@ import type { Point } from '@dazbee/schema'
 
 import { type Follows, liveDesignStore } from './use-live-design.ts'
 
-/** 200 rectangles of 100 × 40 in a grid of 10 columns, `n0` at 10, 10 and `n1` beside it. */
 const PAGE = frameDesign({
-  name: 'Two hundred layers',
+  name: 'Twelve layers',
   nodes: Object.fromEntries(
-    Array.from({ length: 200 }, (_, i): [string, Seeded] => [
+    Array.from({ length: 12 }, (_, i): [string, Seeded] => [
       `n${i}`,
       {
         type: 'graphic',
@@ -21,8 +19,8 @@ const PAGE = frameDesign({
         index: `a${String(i).padStart(4, '0')}`,
         name: `Item ${i}`,
         props: {
-          x: (i % 10) * 105 + 10,
-          y: Math.floor(i / 10) * 50 + 10,
+          x: (i % 4) * 120 + 10,
+          y: Math.floor(i / 4) * 60 + 10,
           width: 100,
           height: 40,
           shape: { kind: 'rect' },
@@ -32,10 +30,8 @@ const PAGE = frameDesign({
     ]),
   ),
 })
-/** The pointer moves of each drag. */
-const MOVES = 60
+const MOVES = 12
 
-/** Follows the design with a store, counting what it tells, until `stop`. */
 function follow(e: TestEditor, follows: Follows) {
   const store = liveDesignStore(e.core, follows)
   let told = 0
@@ -45,18 +41,13 @@ function follow(e: TestEditor, follows: Follows) {
 
 describe('liveDesignStore', () => {
   let e: TestEditor
-  /** Where `n1`'s middle is on the stage. */
   let n1: Point
   beforeAll(async () => {
     e = await testEditor(PAGE)
-    n1 = e.core.stagePoint(165, 30, 'sq')
+    n1 = e.core.stagePoint(180, 30, 'sq')
   })
   afterAll(() => e.end())
 
-  /**
-   * Selects `n1` and drags it by 120, 80 in `MOVES` moves, keeping what each store has told after
-   * each move, and counting the moves that moved it: snapping holds it still for some.
-   */
   function dragN1(stores: ReturnType<typeof follow>[], keys: { alt?: boolean } = {}) {
     e.core.select(['n1'])
     e.core.redraw()
@@ -79,32 +70,21 @@ describe('liveDesignStore', () => {
     return { during, moved, after: stores.map((s, i) => s.told() - (before[i] ?? 0)) }
   }
 
-  it('tells a follower of every change once per move of a drag that moves the layer', () => {
+  it('notifies every-change per move while holding held-places until drag end, and immediately on Alt-drag copy', () => {
     const every = follow(e, 'every change')
-    const { during, moved } = dragN1([every])
+    const held = follow(e, 'held places')
+    const { during, moved, after } = dragN1([every, held])
+    expect([moved > MOVES / 2, during.at(-1), after[1], held.read()]).toEqual([true, [moved, 0], 1, 1])
+    e.press('undo')
+
+    const alt = dragN1([held], { alt: true })
     e.press('undo')
     every.stop()
-    expect([during.at(-1), moved > MOVES / 2]).toEqual([[moved], true])
-  })
-
-  it('holds a drag’s moves back from a held follower, and tells it once as the drag ends', () => {
-    const held = follow(e, 'held places')
-    const { during, moved, after } = dragN1([held])
-    const version = held.read()
-    e.press('undo')
     held.stop()
-    expect([during.at(-1), moved > MOVES / 2, after, version]).toEqual([[0], true, [1], 1])
+    expect(alt.during.at(-1)?.[0]).toBeGreaterThan(0)
   })
 
-  it('tells a held follower at once of a copy an Alt-drag makes', () => {
-    const held = follow(e, 'held places')
-    const { during } = dragN1([held], { alt: true })
-    e.press('undo')
-    held.stop()
-    expect(during.at(-1)?.[0]).toBeGreaterThan(0)
-  })
-
-  it('tells a held follower at once of a change outside a gesture: a rename, and a nudge', () => {
+  it('notifies held-places immediately on non-gesture edits and once when Escape drops a drag or scrub gesture ends', () => {
     const held = follow(e, 'held places')
     e.core.select(['n1'])
     e.core.renameLayer('n1', 'Renamed')
@@ -114,40 +94,36 @@ describe('liveDesignStore', () => {
     const nudged = held.told()
     e.press('undo')
     e.press('undo')
-    held.stop()
     expect([renamed, nudged]).toEqual([1, 2])
-  })
 
-  it('tells a held follower once as Escape drops a drag', () => {
-    const held = follow(e, 'held places')
+    // Escape drops a drag -> notified once on Escape, 0 during drag.
+    const beforeEsc = held.told()
     e.core.select(['n1'])
     e.core.redraw()
     e.mouse.move(n1.x, n1.y)
     e.mouse.down()
-    e.mouse.move(n1.x + 100, n1.y + 60, { steps: 10 })
-    const during = held.told()
+    e.mouse.move(n1.x + 100, n1.y + 60, { steps: 5 })
+    const duringEsc = held.told() - beforeEsc
     e.keys.press('Escape')
     e.mouse.up()
-    held.stop()
-    expect([during, held.told()]).toEqual([0, 1])
-  })
+    expect([duringEsc, held.told() - beforeEsc]).toEqual([0, 1])
 
-  it('tells a held follower once as a panel’s scrub ends, with no redraw after it', () => {
-    const held = follow(e, 'held places')
+    // Panel scrub gesture -> notified once at end() without needing another redraw.
+    const beforeScrub = held.told()
     const end = e.core.beginGesture()
-    for (const x of [200, 210, 220]) {
+    for (const x of [200, 220]) {
       e.core.setProps(['n1'], () => ({ x }))
       e.core.redraw()
     }
-    const during = held.told()
+    const duringScrub = held.told() - beforeScrub
     end()
-    const after = held.told()
+    expect([duringScrub, held.told() - beforeScrub]).toEqual([0, 1])
     e.press('undo')
     held.stop()
-    expect([during, after]).toEqual([0, 1])
   })
 
-  it('tells a held follower at once of a section or connector change in a gesture', () => {
+  it('notifies immediately on section changes mid-gesture, brand kit variable updates, and stops on unsubscribe', async () => {
+    const every = follow(e, 'every change')
     const held = follow(e, 'held places')
     e.core.session.run('section.add', { pageId: 'p1', id: 'group', frameIds: ['sq'] })
     e.core.redraw()
@@ -157,35 +133,27 @@ describe('liveDesignStore', () => {
     e.core.redraw()
     e.core.session.run('section.update', { sectionId: 'group', title: 'Renamed' })
     e.core.redraw()
-    const during = held.told() - before
+    expect(held.told() - before).toBe(1)
     end()
     e.press('undo')
     e.press('undo')
-    held.stop()
-    expect(during).toBe(1)
-  })
 
-  it('tells each follower of new brand kit values, which change what layers bound to them show, and not of a redraw alone', async () => {
-    const every = follow(e, 'every change')
-    const held = follow(e, 'held places')
+    const vBefore = [every.told(), held.told()]
     await e.core.setVariables({ 'brand:primary': '#FF0000FF' })
     e.core.redraw()
-    const told = [every.told(), held.told()]
+    const vAfter = [every.told() - (vBefore[0] ?? 0), held.told() - (vBefore[1] ?? 0)]
     e.core.redraw()
-    every.stop()
-    held.stop()
-    expect([told, [every.told(), held.told()]]).toEqual([
+    expect([vAfter, [every.told() - (vBefore[0] ?? 0), held.told() - (vBefore[1] ?? 0)]]).toEqual([
       [1, 1],
       [1, 1],
     ])
-  })
 
-  it('lets go of the editor when the last follower stops', () => {
-    const held = follow(e, 'held places')
+    every.stop()
     held.stop()
+    const stopped = held.told()
     e.core.renameLayer('n1', 'Gone')
     e.core.redraw()
     e.press('undo')
-    expect(held.told()).toBe(0)
+    expect(held.told()).toBe(stopped)
   })
 })

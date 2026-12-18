@@ -1,5 +1,9 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": [
+    ".nvmrc",
+    "docker-compose.yml"
+  ],
   "tasks": {
     "build": {
       "dependsOn": [
@@ -19,6 +23,8 @@
     "lint": {},
     "test": {
       "env": [
+        "DATABASE_URL",
+        "STORAGE_ENDPOINT",
         "SIM_CHECK_EACH",
         "SIM_SEEDS",
         "TABS_COUNT",

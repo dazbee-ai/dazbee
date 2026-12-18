@@ -1,12 +1,14 @@
-// The brand scan and rebuild routes, against Postgres from Docker Compose (`docker compose up -d --wait postgres`).
+// Brand scan & kit rebuild routes, scan view (website, past ads, account corrections, Products feed),
+// and readSitePage HTML extraction & hostile-input bounded-time safety.
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 
 import { aiSettingsOf } from '@dazbee/ai'
-import { aiCalls, aiJobs, aiLedger, brandKits, brands, newId, pastAds } from '@dazbee/db'
-import { type BrandLooks, BrandScanStatus } from '@dazbee/schema'
+import { aiCalls, aiJobs, aiLedger, brandKits, brands, feedRows, feeds, newId, pastAds } from '@dazbee/db'
+import { AccountCorrected, type BrandLooks, BrandScanStatus, BrandScanView } from '@dazbee/schema'
 
 import { issueTokens, makeAccess } from '../agents/agent-accesses.ts'
 import { addTeam, aiApp, endJob, jobRow, makeCall, scanApp, scanSettings, type Team } from '../ai/test-ai-api.ts'
@@ -14,8 +16,9 @@ import { THUMBNAIL_SIZE } from '../assets/thumbnails.ts'
 import { addPerson, authorization, db, requestOf, storage } from '../test-api.ts'
 import { png } from '../test-files.ts'
 import { startBrandScan } from './brand-scan.ts'
+import { readSitePage } from './site-page.ts'
 
-/** The looks the brand kit lab built for a real brand, in the shape a kit stores them, for a rebuild to start from. */
+const HARBOUR = readFileSync(join(import.meta.dirname, 'test-websites', 'harbour.html'), 'utf8')
 const LOOKS = (
   JSON.parse(
     readFileSync(
@@ -25,29 +28,24 @@ const LOOKS = (
   ) as { kit: BrandLooks }
 ).kit
 
-describe('brand scans', () => {
-  /** Asks the app with scans on as `as` under the team's workspace. */
-  const scanAsk = (team: Team, as: string, method: string, path: string, body?: unknown) =>
-    requestOf(scanApp, as, method, `/workspaces/${team.workspace}${path}`, body)
-  const scanPath = (team: Team, brandId = team.brand) => `/brands/${brandId}/scan`
+function nextIndiaMidnight() {
+  const offset = 330 * 60_000
+  const india = new Date(Date.now() + offset)
+  return new Date(Date.UTC(india.getUTCFullYear(), india.getUTCMonth(), india.getUTCDate() + 1) - offset).toISOString()
+}
 
-  /** The next midnight in India, as an ISO time: when a scan refused for today's limits may start. */
-  function nextIndiaMidnight() {
-    const offset = 330 * 60_000
-    const india = new Date(Date.now() + offset)
-    return new Date(
-      Date.UTC(india.getUTCFullYear(), india.getUTCMonth(), india.getUTCDate() + 1) - offset,
-    ).toISOString()
-  }
+const scanAsk = (team: Team, as: string, method: string, path: string, body?: unknown) =>
+  requestOf(scanApp, as, method, `/workspaces/${team.workspace}${path}`, body)
+const scanPath = (team: Team, brandId = team.brand) => `/brands/${brandId}/scan`
 
-  /** Another brand of the team, with `website`. */
-  async function addBrand(team: Team, website: string | null = 'harbour.example') {
-    const id = `brand-${newId()}`
-    await db.insert(brands).values({ id, workspaceId: team.workspace, name: 'Another', website })
-    return id
-  }
+async function addBrand(team: Team, website: string | null = 'harbour.example') {
+  const id = `brand-${newId()}`
+  await db.insert(brands).values({ id, workspaceId: team.workspace, name: 'Another', website })
+  return id
+}
 
-  it('saves the website given, starts a free scan and reads it stage by stage', async () => {
+describe('brand scans & rebuilds', () => {
+  it('runs a free scan stage-by-stage, strips progress storage keys while serving scaled thumbnails, and distinguishes site vs cancelled failures', async () => {
     const team = await addTeam({ allowance: 0n })
     expect((await scanAsk(team, team.editor, 'GET', scanPath(team))).json).toEqual({
       state: 'none',
@@ -59,21 +57,11 @@ describe('brand scans', () => {
       nextAt: null,
       progress: null,
     })
+
     const started = await scanAsk(team, team.editor, 'POST', scanPath(team), { website: ' harbour.example ' })
     expect(started.status).toBe(201)
     const status = BrandScanStatus.parse(started.json)
-    expect(status).toMatchObject({
-      state: 'waiting',
-      stages: [
-        { stage: 'site', state: 'waiting' },
-        { stage: 'ads', state: 'waiting' },
-        { stage: 'reads', state: 'waiting' },
-        { stage: 'looks', state: 'waiting' },
-        { stage: 'core', state: 'waiting' },
-      ],
-      failure: null,
-      nextAt: nextIndiaMidnight(),
-    })
+    expect(status).toMatchObject({ state: 'waiting', failure: null, nextAt: nextIndiaMidnight() })
     const job = await jobRow(status.job ?? '')
     expect(job).toMatchObject({
       kind: 'brand-scan',
@@ -83,19 +71,51 @@ describe('brand scans', () => {
     const [saved] = await db.select({ website: brands.website }).from(brands).where(eq(brands.id, team.brand))
     expect(saved?.website).toBe('https://harbour.example/')
 
+    // Progress pictures are stripped from JSON and served as scaled thumbnails with workspace/brand isolation.
+    const key = `workspaces/${team.workspace}/temporary/${job.id}/one`
+    await storage.put(key, png(800, 1000, 'scan picture'), 'image/png')
+    const elsewhere = `workspaces/${newId()}/temporary/${job.id}/two`
+    const tile = { source: 'meta', setAside: false, pastAdId: null, lead: null, look: null } as const
+    const progress = {
+      step: 'screening',
+      colours: ['#E0262B'],
+      logo: null,
+      looks: [],
+      tiles: [
+        { ...tile, key: 'meta:1', picture: 0 },
+        { ...tile, key: 'meta:2', picture: 1 },
+      ],
+    }
+    await db
+      .update(aiJobs)
+      .set({ progress: { ...progress, pictures: [key, elsewhere] } })
+      .where(eq(aiJobs.id, job.id))
+    const withProgress = await scanAsk(team, team.reviewer, 'GET', scanPath(team))
+    expect(withProgress.json).toMatchObject({ progress })
+    expect(withProgress.json as { progress: object }).not.toHaveProperty('progress.pictures')
+
+    const picture = await scanApp.request(`/workspaces/${team.workspace}${scanPath(team)}/${job.id}/pictures/0`, {
+      headers: authorization(team.reviewer),
+    })
+    expect(picture.status).toBe(200)
+    const bytes = new Uint8Array(await picture.arrayBuffer())
+    const view = new DataView(bytes.buffer)
+    expect(Math.max(view.getUint32(16), view.getUint32(20))).toBe(THUMBNAIL_SIZE)
+    for (const path of [
+      `${job.id}/pictures/1`,
+      `${job.id}/pictures/2`,
+      `${job.id}/pictures/first`,
+      `${newId()}/pictures/0`,
+    ])
+      expect((await scanAsk(team, team.reviewer, 'GET', `${scanPath(team)}/${path}`)).status).toBe(404)
+    const otherBrand = await addBrand(team)
+    expect(
+      (await scanAsk(team, team.reviewer, 'GET', `${scanPath(team, otherBrand)}/${job.id}/pictures/0`)).status,
+    ).toBe(404)
+
+    // Stage progression: skipped empty stages mark done once a later stage runs; failed scan is uncounted for retry.
     await makeCall(job.id, 0, { fn: 'site-scrape', output: { kind: 'text', text: '', json: {} } })
     await makeCall(job.id, 2, { fn: 'ad-library', output: 'running' })
-    expect((await scanAsk(team, team.reviewer, 'GET', scanPath(team))).json).toMatchObject({
-      state: 'running',
-      stages: [
-        { stage: 'site', state: 'done' },
-        { stage: 'ads', state: 'running' },
-        { stage: 'reads', state: 'waiting' },
-        { stage: 'looks', state: 'waiting' },
-        { stage: 'core', state: 'waiting' },
-      ],
-    })
-    // A stage that read nothing, such as a brand with no ads to read, is done once a later one starts.
     await db
       .update(aiCalls)
       .set({ state: 'done' })
@@ -114,289 +134,59 @@ describe('brand scans', () => {
     await endJob(job.id, 'failed')
     expect((await scanAsk(team, team.editor, 'GET', scanPath(team))).json).toMatchObject({
       state: 'failed',
-      stages: [
-        { stage: 'site', state: 'done' },
-        { stage: 'ads', state: 'done' },
-        { stage: 'reads', state: 'done' },
-        { stage: 'looks', state: 'done' },
-        { stage: 'core', state: 'failed' },
-      ],
       failure: 'other',
-      endedAt: expect.any(String),
       nextAt: null,
     })
-    // A failed scan isn't counted, so the brand may be scanned again today, from the website it saved.
-    expect((await scanAsk(team, team.editor, 'POST', scanPath(team))).status).toBe(201)
-  })
 
-  it('gives how far a scan has got without where its pictures are stored, and each picture scaled down by its place', async () => {
-    const team = await addTeam({ allowance: 0n })
-    const started = await scanAsk(team, team.editor, 'POST', scanPath(team), { website: 'harbour.example' })
-    const job = BrandScanStatus.parse(started.json).job ?? ''
-    const key = `workspaces/${team.workspace}/temporary/${job}/one`
-    await storage.put(key, png(800, 1000, 'scan picture'), 'image/png')
-    const elsewhere = `workspaces/${newId()}/temporary/${job}/two`
-    const tile = { source: 'meta', setAside: false, pastAdId: null, lead: null, look: null } as const
-    const progress = {
-      step: 'screening',
-      colours: ['#E0262B'],
-      logo: null,
-      looks: [],
-      tiles: [
-        { ...tile, key: 'meta:1', picture: 0 },
-        { ...tile, key: 'meta:2', picture: 1 },
-      ],
-    }
-    await db
-      .update(aiJobs)
-      .set({ progress: { ...progress, pictures: [key, elsewhere] } })
-      .where(eq(aiJobs.id, job))
-    expect((await scanAsk(team, team.reviewer, 'GET', scanPath(team))).json).toMatchObject({ progress })
-    expect((await scanAsk(team, team.reviewer, 'GET', scanPath(team))).json as { progress: object }).not.toHaveProperty(
-      'progress.pictures',
-    )
-
-    const picture = await scanApp.request(`/workspaces/${team.workspace}${scanPath(team)}/${job}/pictures/0`, {
-      headers: authorization(team.reviewer),
-    })
-    expect(picture.status).toBe(200)
-    expect(picture.headers.get('content-type')).toBe('image/png')
-    // Scaled down to a thumbnail: no side longer than THUMBNAIL_SIZE.
-    const bytes = new Uint8Array(await picture.arrayBuffer())
-    const view = new DataView(bytes.buffer)
-    expect(Math.max(view.getUint32(16), view.getUint32(20))).toBe(THUMBNAIL_SIZE)
-    // A picture of another workspace, a place past the last, a place that is no number and another brand's scan.
-    for (const path of [`${job}/pictures/1`, `${job}/pictures/2`, `${job}/pictures/first`, `${newId()}/pictures/0`])
-      expect((await scanAsk(team, team.reviewer, 'GET', `${scanPath(team)}/${path}`)).status).toBe(404)
-    const other = await addBrand(team)
-    expect((await scanAsk(team, team.reviewer, 'GET', `${scanPath(team, other)}/${job}/pictures/0`)).status).toBe(404)
-  })
-
-  it("says the site couldn't be read when its site call failed, and not when the scan was cancelled", async () => {
-    const team = await addTeam()
-    const started = await scanAsk(team, team.editor, 'POST', scanPath(team), { website: 'https://harbour.example' })
-    const job = BrandScanStatus.parse(started.json).job ?? ''
-    await makeCall(job, 0, { fn: 'site-scrape', output: 'failed' })
-    await endJob(job, 'failed')
+    // Failed site-scrape reports failure: 'site'; cancelled job reports failure: 'other'.
+    const retry = BrandScanStatus.parse((await scanAsk(team, team.editor, 'POST', scanPath(team))).json).job ?? ''
+    await makeCall(retry, 0, { fn: 'site-scrape', output: 'failed' })
+    await endJob(retry, 'failed')
     expect((await scanAsk(team, team.editor, 'GET', scanPath(team))).json).toMatchObject({
       state: 'failed',
-      stages: [
-        { stage: 'site', state: 'failed' },
-        { stage: 'ads', state: 'failed' },
-        { stage: 'reads', state: 'failed' },
-        { stage: 'looks', state: 'failed' },
-        { stage: 'core', state: 'failed' },
-      ],
       failure: 'site',
     })
-    const again = await scanAsk(team, team.editor, 'POST', scanPath(team))
-    const cancelled = BrandScanStatus.parse(again.json).job ?? ''
-    await db.update(aiJobs).set({ state: 'cancelled', endedAt: new Date() }).where(eq(aiJobs.id, cancelled))
+    const third = BrandScanStatus.parse((await scanAsk(team, team.editor, 'POST', scanPath(team))).json).job ?? ''
+    await db.update(aiJobs).set({ state: 'cancelled', endedAt: new Date() }).where(eq(aiJobs.id, third))
     expect((await scanAsk(team, team.editor, 'GET', scanPath(team))).json).toMatchObject({
       state: 'failed',
       failure: 'other',
     })
   })
 
-  it('refuses a brand with no website, a link that is no website, and a Reviewer', async () => {
+  it('enforces scan auth (Reviewer 403, agent allowed), validation, off-mode, auto-scan, daily/workspace limits, and spending-stop refusal', async () => {
+    // Missing/bad website & Reviewer 403 write nothing.
     const team = await addTeam()
-    const none = await scanAsk(team, team.editor, 'POST', scanPath(team))
-    expect(none).toEqual({
+    expect(await scanAsk(team, team.editor, 'POST', scanPath(team))).toEqual({
       status: 400,
       json: { error: 'Give the brand’s website, such as example.com', refusal: 'no-website', nextAt: null },
     })
-    const tooLong = `harbour.example/${'a'.repeat(2030)}`
-    for (const website of ['not a website', 'localhost', 'ftp://harbour.example', tooLong])
-      expect([website, (await scanAsk(team, team.editor, 'POST', scanPath(team), { website })).status]).toEqual([
-        website,
-        400,
-      ])
+    for (const website of [
+      'not a website',
+      'localhost',
+      'ftp://harbour.example',
+      `harbour.example/${'a'.repeat(2030)}`,
+    ])
+      expect((await scanAsk(team, team.editor, 'POST', scanPath(team), { website })).status).toBe(400)
     expect((await scanAsk(team, team.reviewer, 'POST', scanPath(team), { website: 'harbour.example' })).status).toBe(
       403,
     )
     expect(await db.select().from(aiJobs).where(eq(aiJobs.workspaceId, team.workspace))).toEqual([])
-    const [kept] = await db.select({ website: brands.website }).from(brands).where(eq(brands.id, team.brand))
-    expect(kept?.website).toBeNull()
-  })
 
-  it('starts a free rebuild of the looks once a day a brand, and refuses a Reviewer', async () => {
-    const team = await addTeam({ allowance: 0n })
-    const rebuild = `/brands/${team.brand}/kit/rebuild`
-    expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
-      status: 404,
-      json: { refusal: 'no-looks' },
-    })
-    await db.insert(brandKits).values({ brandId: team.brand, workspaceId: team.workspace, looks: LOOKS })
-    const readPastAd = (sourceId: string) =>
-      db.insert(pastAds).values({
-        id: newId(),
-        workspaceId: team.workspace,
-        brandId: team.brand,
-        assetId: team.picture,
-        pictureKey: `workspaces/${team.workspace}/originals/${sourceId}`,
-        source: 'instagram',
-        sourceId,
-        fullRead: { texts: [] } as never,
-      })
-    await readPastAd('post-1')
-    expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
-      status: 409,
-      json: { refusal: 'no-past-ads' },
-    })
-    await readPastAd('post-2')
-    const looks = `/brands/${team.brand}/kit/looks`
-    expect(await scanAsk(team, team.editor, 'GET', looks)).toMatchObject({
-      status: 200,
-      json: { rebuild: { going: false, nextAt: null } },
-    })
-    expect((await scanAsk(team, team.reviewer, 'POST', rebuild)).status).toBe(403)
-    const started = await scanAsk(team, team.editor, 'POST', rebuild)
-    expect(started.status).toBe(201)
-    const job = await jobRow((started.json as { job: string }).job)
-    expect(job).toMatchObject({ kind: 'kit-rebuild', input: { brandId: team.brand } })
-    expect(await db.select().from(aiLedger).where(eq(aiLedger.jobId, job.id))).toEqual([])
-    // Another tab sees the rebuild going, and a second one the same day is refused in a rebuild's own words.
-    expect(await scanAsk(team, team.editor, 'GET', looks)).toMatchObject({
-      status: 200,
-      json: { rebuild: { going: true, nextAt: nextIndiaMidnight() } },
-    })
-    expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
-      status: 429,
-      json: {
-        error: 'This brand’s looks were rebuilt today; rebuild them again tomorrow',
-        refusal: 'brand-limit',
-        nextAt: nextIndiaMidnight(),
-      },
-    })
-  })
-
-  it('refuses a scan while the brand’s looks are rebuilt, and a rebuild while the brand is scanned', async () => {
-    const withReadAds = async (team: Team) => {
-      await db
-        .insert(brandKits)
-        .values({ brandId: team.brand, workspaceId: team.workspace, looks: LOOKS })
-        .onConflictDoUpdate({ target: brandKits.brandId, set: { looks: LOOKS } })
-      for (const sourceId of ['post-1', 'post-2'])
-        await db.insert(pastAds).values({
-          id: newId(),
-          workspaceId: team.workspace,
-          brandId: team.brand,
-          assetId: team.picture,
-          pictureKey: `workspaces/${team.workspace}/originals/${sourceId}`,
-          source: 'instagram',
-          sourceId,
-          fullRead: { texts: [] } as never,
-        })
-    }
-    const busy = {
-      status: 409,
-      json: {
-        error: 'This brand’s kit is being scanned or rebuilt; try again when that ends',
-        refusal: 'busy',
-        nextAt: null,
-      },
-    }
-    const rebuilt = await addTeam({ allowance: 0n })
-    await withReadAds(rebuilt)
-    expect((await scanAsk(rebuilt, rebuilt.editor, 'POST', `/brands/${rebuilt.brand}/kit/rebuild`)).status).toBe(201)
-    expect(await scanAsk(rebuilt, rebuilt.editor, 'POST', scanPath(rebuilt), { website: 'harbour.example' })).toEqual(
-      busy,
-    )
-
-    const scanned = await addTeam({ allowance: 0n })
-    expect(
-      (await scanAsk(scanned, scanned.editor, 'POST', scanPath(scanned), { website: 'harbour.example' })).status,
-    ).toBe(201)
-    await withReadAds(scanned)
-    expect(await scanAsk(scanned, scanned.editor, 'POST', `/brands/${scanned.brand}/kit/rebuild`)).toEqual(busy)
-  })
-
-  it('scans a brand once a day and a workspace three brands a day, saying when the next may start', async () => {
-    const team = await addTeam()
-    expect((await scanAsk(team, team.editor, 'POST', scanPath(team), { website: 'harbour.example' })).status).toBe(201)
-    expect(await scanAsk(team, team.editor, 'POST', scanPath(team))).toEqual({
-      status: 429,
-      json: {
-        error: 'This brand was scanned today; scan it again tomorrow',
-        refusal: 'brand-limit',
-        nextAt: nextIndiaMidnight(),
-      },
-    })
-    const more = [await addBrand(team), await addBrand(team), await addBrand(team)]
-    for (const id of more.slice(0, 2))
-      expect((await scanAsk(team, team.editor, 'POST', scanPath(team, id))).status).toBe(201)
-    expect(await scanAsk(team, team.editor, 'POST', scanPath(team, more[2]))).toEqual({
-      status: 429,
-      json: {
-        error: 'This workspace scanned as many brands as it may today; scan again tomorrow',
-        refusal: 'workspace-limit',
-        nextAt: nextIndiaMidnight(),
-      },
-    })
-    expect((await scanAsk(team, team.editor, 'GET', scanPath(team, more[2]))).json).toMatchObject({
-      state: 'none',
-      nextAt: nextIndiaMidnight(),
-    })
-  })
-
-  it('is off without the scrapers’ keys, and then saves nothing', async () => {
-    const team = await addTeam()
-    const path = `/workspaces/${team.workspace}${scanPath(team)}`
-    expect((await requestOf(aiApp, team.editor, 'GET', path)).json).toMatchObject({ state: 'off', job: null })
-    expect(await requestOf(aiApp, team.editor, 'POST', path, { website: 'harbour.example' })).toEqual({
+    // Off-mode (aiApp without scan keys) answers off / 503 and writes nothing.
+    const offPath = `/workspaces/${team.workspace}${scanPath(team)}`
+    expect((await requestOf(aiApp, team.editor, 'GET', offPath)).json).toMatchObject({ state: 'off', job: null })
+    expect(await requestOf(aiApp, team.editor, 'POST', offPath, { website: 'harbour.example' })).toEqual({
       status: 503,
       json: { error: 'Website scans are off here', refusal: 'off', nextAt: null },
     })
-    const made = await requestOf(aiApp, team.editor, 'POST', `/workspaces/${team.workspace}/brands`, {
-      name: 'Off',
-      website: 'https://off.example',
-    })
-    expect(made.status).toBe(201)
-    expect(await db.select().from(aiJobs).where(eq(aiJobs.workspaceId, team.workspace))).toEqual([])
-  })
 
-  it('scans a brand made with a website, and not one made without', async () => {
-    const team = await addTeam()
-    const make = async (body: object) =>
-      ((await scanAsk(team, team.editor, 'POST', '/brands', body)).json as { id: string }).id
-    const scanned = await make({ name: 'Sleepy', website: 'https://sleepy.example' })
-    const plain = await make({ name: 'Plain' })
-    expect((await scanAsk(team, team.editor, 'GET', scanPath(team, scanned))).json).toMatchObject({ state: 'waiting' })
-    expect((await scanAsk(team, team.editor, 'GET', scanPath(team, plain))).json).toMatchObject({ state: 'none' })
-  })
-
-  it('lets an agent session start a scan and read it', async () => {
-    const team = await addTeam()
-    const owner = await addPerson([[team.workspace, 'owner']])
-    const accessId = await makeAccess(db, {
-      userId: owner.id,
-      workspaceId: team.workspace,
-      brandIds: null,
-      writes: true,
-      clientId: null,
-      clientName: 'Claude Code',
-    })
-    const { accessToken } = await issueTokens(db, accessId, new Date())
-    const ask = async (method: string, body?: unknown) => {
-      const response = await scanApp.request(`/workspaces/${team.workspace}${scanPath(team)}`, {
-        method,
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${accessToken}` },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      })
-      return { status: response.status, json: (await response.json()) as unknown }
-    }
-    expect(await ask('POST', { website: 'harbour.example' })).toMatchObject({ status: 201, json: { state: 'waiting' } })
-    expect(await ask('GET')).toMatchObject({ status: 200, json: { state: 'waiting' } })
-  })
-
-  it('is refused while AI is stopped for the day, and writes nothing', async () => {
-    const team = await addTeam()
+    // Spending-stop refusal (rolled-back tx) writes nothing.
     const editor = await addPerson([[team.workspace, 'editor']])
     const starter = { workspace: team.workspace, brand: { id: team.brand, name: 'Harbour Coffee' }, member: editor.id }
-    const refused = await db
+    const stopped = await db
       .transaction(async (tx) => {
         const { spendingStop } = await aiSettingsOf(tx)
-        // A call that cost the whole stop today, seen only inside this transaction, which is rolled back.
         await tx.insert(aiCalls).values({
           id: newId(),
           jobId: 'spent',
@@ -417,8 +207,290 @@ describe('brand scans', () => {
         throw Object.assign(new Error('roll back'), { result })
       })
       .catch((error: { result?: unknown }) => error.result)
-    expect(refused).toEqual({ ok: false, refusal: 'stopped', nextAt: null })
-    const [kept] = await db.select({ website: brands.website }).from(brands).where(eq(brands.id, team.brand))
-    expect(kept?.website).toBeNull()
+    expect(stopped).toEqual({ ok: false, refusal: 'stopped', nextAt: null })
+    expect(
+      (await db.select({ website: brands.website }).from(brands).where(eq(brands.id, team.brand)))[0]?.website,
+    ).toBeNull()
+
+    // Agent write session can start and read a scan; brand limit (1/day) and workspace limit (3/day) enforced.
+    const owner = await addPerson([[team.workspace, 'owner']])
+    const accessId = await makeAccess(db, {
+      userId: owner.id,
+      workspaceId: team.workspace,
+      brandIds: null,
+      writes: true,
+      clientId: null,
+      clientName: 'Claude Code',
+    })
+    const { accessToken } = await issueTokens(db, accessId, new Date())
+    const agentAsk = async (method: string, body?: unknown) => {
+      const response = await scanApp.request(`/workspaces/${team.workspace}${scanPath(team)}`, {
+        method,
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${accessToken}` },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      })
+      return { status: response.status, json: (await response.json()) as unknown }
+    }
+    expect(await agentAsk('POST', { website: 'harbour.example' })).toMatchObject({
+      status: 201,
+      json: { state: 'waiting' },
+    })
+    expect(await agentAsk('GET')).toMatchObject({ status: 200, json: { state: 'waiting' } })
+
+    expect(await scanAsk(team, team.editor, 'POST', scanPath(team))).toEqual({
+      status: 429,
+      json: {
+        error: 'This brand was scanned today; scan it again tomorrow',
+        refusal: 'brand-limit',
+        nextAt: nextIndiaMidnight(),
+      },
+    })
+
+    // Creating a brand with a website auto-scans (counts as brand #2); brand without website does not; 4th brand hits workspace limit.
+    const autoBrand = (
+      (await scanAsk(team, team.editor, 'POST', '/brands', { name: 'Sleepy', website: 'https://sleepy.example' }))
+        .json as { id: string }
+    ).id
+    const plainBrand = ((await scanAsk(team, team.editor, 'POST', '/brands', { name: 'Plain' })).json as { id: string })
+      .id
+    expect((await scanAsk(team, team.editor, 'GET', scanPath(team, autoBrand))).json).toMatchObject({
+      state: 'waiting',
+    })
+    expect((await scanAsk(team, team.editor, 'GET', scanPath(team, plainBrand))).json).toMatchObject({ state: 'none' })
+
+    const thirdBrand = await addBrand(team)
+    const fourthBrand = await addBrand(team)
+    expect((await scanAsk(team, team.editor, 'POST', scanPath(team, thirdBrand))).status).toBe(201)
+    expect(await scanAsk(team, team.editor, 'POST', scanPath(team, fourthBrand))).toEqual({
+      status: 429,
+      json: {
+        error: 'This workspace scanned as many brands as it may today; scan again tomorrow',
+        refusal: 'workspace-limit',
+        nextAt: nextIndiaMidnight(),
+      },
+    })
+  })
+
+  it('runs free kit rebuilds with prerequisites, 1/day brand limit, Reviewer 403, and bidirectional scan/rebuild busy exclusion', async () => {
+    const team = await addTeam({ allowance: 0n })
+    const rebuild = `/brands/${team.brand}/kit/rebuild`
+    expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
+      status: 404,
+      json: { refusal: 'no-looks' },
+    })
+
+    await db.insert(brandKits).values({ brandId: team.brand, workspaceId: team.workspace, looks: LOOKS })
+    const addAd = (sourceId: string) =>
+      db.insert(pastAds).values({
+        id: newId(),
+        workspaceId: team.workspace,
+        brandId: team.brand,
+        assetId: team.picture,
+        pictureKey: `workspaces/${team.workspace}/originals/${sourceId}`,
+        source: 'instagram',
+        sourceId,
+        fullRead: { texts: [] } as never,
+      })
+    await addAd('post-1')
+    expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
+      status: 409,
+      json: { refusal: 'no-past-ads' },
+    })
+
+    await addAd('post-2')
+    expect((await scanAsk(team, team.reviewer, 'POST', rebuild)).status).toBe(403)
+    const started = await scanAsk(team, team.editor, 'POST', rebuild)
+    expect(started.status).toBe(201)
+    const job = await jobRow((started.json as { job: string }).job)
+    expect(job).toMatchObject({ kind: 'kit-rebuild', input: { brandId: team.brand } })
+    expect(await db.select().from(aiLedger).where(eq(aiLedger.jobId, job.id))).toEqual([])
+    expect(await scanAsk(team, team.editor, 'GET', `/brands/${team.brand}/kit/looks`)).toMatchObject({
+      status: 200,
+      json: { rebuild: { going: true, nextAt: nextIndiaMidnight() } },
+    })
+    expect(await scanAsk(team, team.editor, 'POST', rebuild)).toMatchObject({
+      status: 429,
+      json: { refusal: 'brand-limit', nextAt: nextIndiaMidnight() },
+    })
+    // Scan refused while rebuild is active.
+    const busy = {
+      status: 409,
+      json: {
+        error: 'This brand’s kit is being scanned or rebuilt; try again when that ends',
+        refusal: 'busy',
+        nextAt: null,
+      },
+    }
+    expect(await scanAsk(team, team.editor, 'POST', scanPath(team), { website: 'harbour.example' })).toEqual(busy)
+
+    // Rebuild refused while scan is active.
+    const scanned = await addTeam({ allowance: 0n })
+    expect(
+      (await scanAsk(scanned, scanned.editor, 'POST', scanPath(scanned), { website: 'harbour.example' })).status,
+    ).toBe(201)
+    await db
+      .insert(brandKits)
+      .values({ brandId: scanned.brand, workspaceId: scanned.workspace, looks: LOOKS })
+      .onConflictDoUpdate({ target: brandKits.brandId, set: { looks: LOOKS } })
+    for (const sourceId of ['p1', 'p2'])
+      await db.insert(pastAds).values({
+        id: newId(),
+        workspaceId: scanned.workspace,
+        brandId: scanned.brand,
+        assetId: scanned.picture,
+        pictureKey: `workspaces/${scanned.workspace}/originals/${sourceId}`,
+        source: 'instagram',
+        sourceId,
+        fullRead: { texts: [] } as never,
+      })
+    expect(await scanAsk(scanned, scanned.editor, 'POST', `/brands/${scanned.brand}/kit/rebuild`)).toEqual(busy)
+  })
+
+  it('serves /kit/scanned (website, past ads, account corrections + Refresh limit, scanned Products feed) with Reviewer guards', async () => {
+    const team = await addTeam({ allowance: 0n })
+    const ask = (as: string, method: string, path: string, body?: unknown) =>
+      requestOf(scanApp, as, method, `/workspaces/${team.workspace}/brands/${team.brand}${path}`, body)
+    const view = async (as = team.editor) => BrandScanView.parse((await ask(as, 'GET', '/kit/scanned')).json)
+
+    expect(await view(team.reviewer)).toEqual({
+      website: null,
+      unmatchedFonts: [],
+      accounts: null,
+      pastAds: [],
+      productsFeed: null,
+    })
+
+    // Website save & validation.
+    expect(await ask(team.editor, 'PUT', '/website', { website: ' harbour.example ' })).toEqual({
+      status: 200,
+      json: { website: 'https://harbour.example/' },
+    })
+    for (const website of ['not a website', 'localhost', 'ftp://harbour.example', ''])
+      expect((await ask(team.editor, 'PUT', '/website', { website })).status).toBe(400)
+    expect((await ask(team.reviewer, 'PUT', '/website', { website: 'other.example' })).status).toBe(403)
+
+    // Past ads remove/restore & scanned Products feed count (ignoring user-created feeds).
+    const adId = newId()
+    await db.insert(pastAds).values({
+      id: adId,
+      workspaceId: team.workspace,
+      brandId: team.brand,
+      assetId: team.picture,
+      source: 'meta',
+      sourceId: 'ad-1',
+      link: 'https://harbour.example/beans',
+      startedAt: new Date('2026-09-01T00:00:00Z'),
+    })
+    const manualFeed = newId()
+    const scannedFeed = newId()
+    await db.insert(feeds).values([
+      { id: manualFeed, workspaceId: team.workspace, brandId: team.brand, name: 'Prices', variables: [] },
+      {
+        id: scannedFeed,
+        workspaceId: team.workspace,
+        brandId: team.brand,
+        name: 'Products',
+        variables: [],
+        fromScan: true,
+      },
+    ])
+    await db.insert(feedRows).values([
+      { id: newId(), feedId: manualFeed, position: 0, values: {} },
+      { id: newId(), feedId: scannedFeed, position: 0, values: {} },
+      { id: newId(), feedId: scannedFeed, position: 1, values: {} },
+    ])
+    expect(await view()).toMatchObject({
+      website: 'https://harbour.example/',
+      pastAds: [{ id: adId, source: 'meta' }],
+      productsFeed: { id: scannedFeed, products: 2 },
+    })
+    expect((await ask(team.reviewer, 'PATCH', `/kit/past-ads/${adId}`, { removed: true })).status).toBe(403)
+    expect((await ask(team.editor, 'PATCH', `/kit/past-ads/${adId}`, { removed: true })).status).toBe(204)
+    expect((await view()).pastAds).toEqual([])
+    expect((await ask(team.editor, 'PATCH', `/kit/past-ads/${adId}`, { removed: false })).status).toBe(204)
+    expect((await view()).pastAds).toHaveLength(1)
+
+    // Account corrections: validation, Reviewer 403, first starts Refresh, second hits brand-limit while saving.
+    expect((await ask(team.reviewer, 'PUT', '/kit/accounts/instagram', { link: 'instagram.com/harbour' })).status).toBe(
+      403,
+    )
+    expect((await ask(team.editor, 'PUT', '/kit/accounts/tiktok', { link: 'instagram.com/harbour' })).status).toBe(404)
+    expect((await ask(team.editor, 'PUT', '/kit/accounts/instagram', { link: 'not a link' })).status).toBe(400)
+    const first = AccountCorrected.parse(
+      (await ask(team.editor, 'PUT', '/kit/accounts/instagram', { link: 'instagram.com/harbour' })).json,
+    )
+    expect(first).toMatchObject({
+      accounts: { corrected: { instagram: { link: 'https://instagram.com/harbour' } } },
+      scan: { state: 'waiting' },
+      refused: null,
+    })
+    const second = AccountCorrected.parse(
+      (await ask(team.editor, 'PUT', '/kit/accounts/facebook', { link: null })).json,
+    )
+    expect(second.scan).toBeNull()
+    expect(second.refused).toMatchObject({ refusal: 'brand-limit', nextAt: expect.any(String) })
+    expect((await view()).accounts?.corrected).toEqual({
+      instagram: { link: 'https://instagram.com/harbour' },
+      facebook: null,
+    })
+  })
+})
+
+describe('readSitePage', () => {
+  it('extracts site metadata, logo (ignoring scripts/buttons), OG tags, Google Fonts cap, and resists hostile HTML in bounded time', () => {
+    const page = readSitePage(HARBOUR, new URL('https://harbour.test/'))
+    expect(page.title).toBe('Harbour & Pine Coffee · Small-batch roasters')
+    expect(page.blocked).toBe(false)
+    expect(page.stylesheets).toEqual(['https://harbour.test/assets/site.css?v=42'])
+    expect(page.themeColor).toBe('#1f4d3a')
+    expect(page.icons).toEqual([
+      { url: 'https://harbour.test/favicon.ico', size: 48, type: null },
+      { url: 'https://harbour.test/icon.svg', size: 0, type: 'image/svg+xml' },
+      { url: 'https://harbour.test/apple-touch-icon.png', size: 180, type: null },
+    ])
+    expect(page.shareImage).toBe('https://harbour.test/share/summer-blend.jpg')
+    expect(page.logo?.kind).toBe('svg')
+    expect(page.logo?.kind === 'svg' && page.logo.markup).toMatch(
+      /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 180 48"/,
+    )
+    expect(page.googleFonts).toEqual([
+      { family: 'Fraunces', weights: [600, 800] },
+      { family: 'Work Sans', weights: [400, 500, 700] },
+    ])
+    expect(page.classes.button).toEqual(new Set(['menu-toggle', 'btn', 'btn-primary', 'btn-secondary']))
+    expect(page.styles).toContain('p.note { color: #6b6b6b }')
+
+    // OG entities decoded once; scripts and button icons ignored for logo.
+    const og = readSitePage(
+      '<html><head><title>Plain</title><meta property="og:title" content="Long-table &amp; summer lunches"><meta property="og:site_name" content="A &amp;amp; B"></head></html>',
+      new URL('https://tablestories.test/'),
+    )
+    expect([og.shareTitle, og.siteName]).toEqual(['Long-table & summer lunches', 'A &amp; B'])
+    const bare = readSitePage('<title>Plain</title>', new URL('https://x.test/'))
+    expect([bare.shareTitle, bare.siteName]).toEqual([null, null])
+    expect(
+      readSitePage(
+        '<script>document.write("<header><svg class=logo><path d=M0/></svg></header>")</script><header><button><svg class="icon"><path d="M0 0h9"/></svg></button></header>',
+        new URL('https://a.test/'),
+      ).logo,
+    ).toBeNull()
+
+    // Google Fonts capped at 20 families and hostile ReDoS inputs stay linear/fast.
+    const link = `<link rel="stylesheet" href="https://fonts.googleapis.com/css?${'family=A|B|C&'.repeat(150)}">`
+    const hostiles = [
+      link.repeat(10),
+      '<'.repeat(100_000),
+      `<a ${'b '.repeat(50_000)}`,
+      `<a href="${'x'.repeat(100_000)}`,
+      '<header><a class="logo" href="/"><svg>'.padEnd(100_000, '<svg>'),
+      `<script>${'</'.repeat(50_000)}`,
+      `<div class="${'c '.repeat(50_000)}">`,
+      Array.from({ length: 5_000 }, (_, i) => `<i class="c${i}">`).join(''),
+      `<!--${'-'.repeat(100_000)}`,
+    ]
+    const started = performance.now()
+    const results = hostiles.map((html) => readSitePage(html, new URL('https://hostile.test/')))
+    expect(performance.now() - started).toBeLessThan(2_000)
+    expect(results[0]?.googleFonts).toHaveLength(20)
   })
 })

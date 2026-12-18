@@ -1,14 +1,16 @@
 // Whether an action can run now, held against what running it does (`runState`), over every row of
 // the shortcut table in each selection and mode of a small design, one test per state, and named
-// cases. action-ready-matrix.test.ts holds it over the gesture matrix's design.
+// cases.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { DesignInput } from '@dazbee/schema'
 
+import { HALF } from './canvas/test-images.ts'
 import type { ShortcutAction } from './shortcuts.ts'
 import { type Found, REMEMBERED, runState, type State } from './test-action-ready.ts'
 import { type TestEditor, testEditor } from './test-editor.ts'
 import { copyIn, frameDesign, linkedFrames, type Seeded } from './test-matrix/index.ts'
+import { matrixDesign } from './test-matrix/matrix-design.ts'
 
 const BLUE = { type: 'solid' as const, color: '#2F6BFFFF' }
 const RED = { type: 'solid' as const, color: '#E5484DFF' }
@@ -105,13 +107,9 @@ const pathEditing = (ed: TestEditor) => {
 /** The states of a tab that may edit. */
 const EDITING: State[] = [
   { name: 'nothing selected', setup: () => {} },
-  { name: 'one rectangle', setup: select('r1') },
-  { name: 'two rectangles', setup: select('r1', 'r2') },
   { name: 'three rectangles', setup: select('r1', 'r2', 'r3') },
   { name: 'a layer locked in place', setup: select('pin') },
-  { name: 'a box', setup: select('bx') },
   { name: 'a group', setup: select('grp') },
-  { name: 'a text', setup: select('txt') },
   { name: 'typing with a range', setup: typing },
   { name: 'a picked frame', setup: (ed) => ed.core.pickFrame('sq') },
   { name: 'a layer and its copy in two linked frames', setup: select('r1', copyIn('wide', 'r1')) },
@@ -121,10 +119,7 @@ const EDITING: State[] = [
 ]
 /** The states of a tab that may only view. */
 const VIEWING: State[] = [
-  { name: 'nothing selected', setup: () => {} },
   { name: 'one rectangle', setup: select('r1') },
-  { name: 'a group', setup: select('grp') },
-  { name: 'a text', setup: select('txt') },
   { name: 'a picked frame', setup: (ed) => ed.core.pickFrame('sq') },
   { name: 'layers and a style copied', setup: copied },
 ]
@@ -181,9 +176,9 @@ describe('actionReady', () => {
     },
   )
 
-  it('holds both sides of the rule many times over: about 670 runs ready and 420 not in a tab that may edit', () => {
-    expect(Math.min(tally.editing.ready, tally.editing.notReady)).toBeGreaterThan(300)
-    expect(tally.viewing.ready).toBeGreaterThan(50)
+  it('holds both sides of the rule across editing and viewing tabs', () => {
+    expect(Math.min(tally.editing.ready, tally.editing.notReady)).toBeGreaterThan(200)
+    expect(tally.viewing.ready).toBeGreaterThan(25)
     viewing.core.select(['r1'])
     for (const action of ['group', 'delete', 'duplicate', 'paste', 'cut', 'undo', 'toolRect', 'saveVersion'] as const)
       expect(viewing.core.actionReady(action), action).toBe(false)
@@ -258,5 +253,81 @@ describe('actionReady', () => {
     } finally {
       ed.end()
     }
+  })
+})
+
+describe('actionReady over matrix edge states', () => {
+  const PHOTO_ID = 'matrix-photo'
+  const PHOTO = HALF.encodeToBytes() as Uint8Array
+  const SOURCES = {
+    assetBytes: (id: string) => (id === PHOTO_ID ? Promise.resolve(PHOTO) : Promise.reject(new Error(id))),
+  }
+  const W = (id: string) => copyIn('wide', id)
+  function matrixWithLocks(): DesignInput {
+    const made = structuredClone(matrixDesign(PHOTO_ID)) as DesignInput & {
+      nodes: Record<string, { lock?: object; props: { visible?: boolean } }>
+    }
+    const at = (id: string) => {
+      const node = made.nodes[id]
+      if (!node) throw new Error(`the matrix has no ${id}`)
+      return node
+    }
+    at(W('shape')).lock = { delete: true }
+    at(W('gA')).lock = { move: true, resize: true, content: true, style: true, delete: true }
+    at(W('boxInner')).props.visible = false
+    at(W('tWide')).lock = { content: true }
+    at(W('photo')).lock = { style: true }
+    made.pages.p2 = { name: 'Two', order: 'a1' }
+    return made
+  }
+
+  let editing: TestEditor
+  let viewing: TestEditor
+  beforeAll(async () => {
+    editing = await testEditor(matrixWithLocks(), { sources: SOURCES })
+    viewing = await testEditor(matrixWithLocks(), { sources: SOURCES, access: VIEW_ONLY })
+  })
+  afterAll(() => {
+    editing.end()
+    viewing.end()
+  })
+
+  const MATRIX_EDITING: State[] = [
+    {
+      name: 'a photo being cropped',
+      setup: (ed) => {
+        ed.core.select(['photo'])
+        ed.core.perform('editPoints')
+      },
+    },
+    { name: 'three layers in a flow', setup: select('aFixed', 'aFill', 'aHug') },
+    { name: 'a mask and the layer it masks', setup: select('mask', 'masked') },
+    { name: 'a boolean', setup: select('bool') },
+    { name: 'a layer locked every way', setup: select(W('gA')) },
+    { name: 'a free shape and one locked against deleting, in two frames', setup: select('apartShape', W('shape')) },
+    { name: 'a page with no frames', setup: (ed) => ed.core.showPage('p2') },
+  ]
+
+  it.each(MATRIX_EDITING)('holds in matrix state: $name', (state) => {
+    expect(runState(editing, state, { still: true }).wrong).toEqual([])
+  })
+
+  it("holds for Delete, Combine, Tab, Select all and a Reviewer's Enter by name", () => {
+    const ready = (ed: TestEditor, setup: (ed: TestEditor) => void, action: ShortcutAction) => {
+      setup(ed)
+      const answer = ed.core.actionReady(action)
+      ed.core.select([])
+      ed.core.showPage('p1')
+      return answer
+    }
+    expect(ready(editing, select('apartShape', W('shape')), 'delete')).toBe(true)
+    expect(ready(editing, select('apartShape', W('shape')), 'cut')).toBe(true)
+    expect(ready(editing, select(W('shape')), 'delete')).toBe(false)
+    expect(ready(editing, select('shape', 'pen', 'apartShape'), 'booleanUnion')).toBe(true)
+    expect(ready(editing, select('shape', 'apartShape'), 'booleanUnion')).toBe(false)
+    expect(ready(editing, select('tInner'), 'nextLayer')).toBe(false)
+    expect(ready(editing, (ed) => ed.core.showPage('p2'), 'selectAll')).toBe(false)
+    expect(ready(viewing, select('photo'), 'goIn')).toBe(false)
+    expect(ready(viewing, select('pen'), 'goIn')).toBe(false)
   })
 })

@@ -11,6 +11,7 @@ import {
   aiCalls,
   aiJobs,
   aiLedger,
+  aiPrices,
   assets,
   brands,
   designs,
@@ -40,7 +41,7 @@ import { REFERENCE_READER } from '../prompts/ads/reference.ts'
 import { REFINE_EDITOR } from '../prompts/ads/refine-editor.ts'
 import { BRAND_CORE_PROMPT } from '../prompts/brand/brand-core.ts'
 import { type SellerAdapter, SellerError, type SellerOutput, type SellerRequest, useSeller } from '../sellers/seller.ts'
-import { addPrices, db, memoryFiles, pngOf, RUPEE } from '../test-ai.ts'
+import { db, memoryFiles, pngOf, RUPEE } from '../test-ai.ts'
 import { DATABASE_URL } from '../test-database.ts'
 import { type FlowDeps, runFlowJob } from './runner.ts'
 
@@ -186,6 +187,22 @@ export async function planOf(brief: string) {
   return row?.plan ?? null
 }
 
+/** Every model a preset of an AI function runs, computed once. */
+const ALL_MODELS = [
+  ...new Set(AI_FUNCTIONS.flatMap((fn) => Object.values(aiFunctionDef(fn).presets).map((preset) => preset.model))),
+]
+
+let cachedFlowPicture: Promise<{ bytes: Uint8Array; type: string; width: number; height: number }> | undefined
+
+function defaultFlowPicture() {
+  return (cachedFlowPicture ??= pngOf(16, 16, [200, 120, 40, 255]).then((bytes) => ({
+    bytes,
+    type: 'image/png',
+    width: 16,
+    height: 16,
+  })))
+}
+
 /**
  * A seller named `seller` that answers each call as `answer` says, and otherwise as its prompt asks: a round plan,
  * a reference read, a refine plan, a layer plan, a reading, a brand core, a 16 px picture, or two
@@ -195,7 +212,7 @@ export async function flowSeller(
   seller: string,
   answer: (request: SellerRequest) => FlowAnswer | undefined = () => undefined,
 ): Promise<FlowSeller> {
-  const picture = { bytes: await pngOf(16, 16, [200, 120, 40, 255]), type: 'image/png', width: 16, height: 16 }
+  const picture = await defaultFlowPicture()
   const requests: SellerRequest[] = []
   const adapter: FlowSeller = {
     seller,
@@ -208,11 +225,18 @@ export async function flowSeller(
     },
   }
   useSeller(adapter)
-  // Every model a preset of an AI function runs.
-  const models = new Set(
-    AI_FUNCTIONS.flatMap((fn) => Object.values(aiFunctionDef(fn).presets).map((preset) => preset.model)),
+  await db.insert(aiPrices).values(
+    ALL_MODELS.flatMap((model) =>
+      PRICES.map((p) => ({
+        seller,
+        model,
+        unit: p.unit,
+        currency: 'USD',
+        pricePerMillion: p.pricePerMillion,
+        fee: 0,
+      })),
+    ),
   )
-  for (const model of models) await addPrices(seller, model, PRICES)
   return adapter
 }
 

@@ -1,9 +1,7 @@
 // The input the patterns' unit tests build with: a measure as a font of even width sets text, a stand-in photo,
-// logos and kit, every channel size, and helpers that read the boxes a pattern builds.
-import { type BrandKit, EMPTY_BRAND_KIT, type Layer, type Rect, SIZE_PRESETS, type TextProps } from '@dazbee/schema'
+// logos and kit, representative channel sizes, and helpers that read the boxes a pattern builds.
+import { type BrandKit, EMPTY_BRAND_KIT, type Layer, type Rect, type TextProps } from '@dazbee/schema'
 
-import { PATTERNS } from './catalog.ts'
-import { PATTERN_STYLES } from './styles.ts'
 import type { Measure, PatternContent } from './types.ts'
 
 /** Lays text out as a font whose every character is 0.55 of the size wide would: words wrap at the width. */
@@ -46,13 +44,6 @@ export const KIT: BrandKit = {
   fonts: [{ token: 'heading', name: 'Heading', family: 'Brand Sans' }],
   logoAssetId: 'logo',
 }
-/** A size of each shape a pattern arranges itself for. */
-/** Every size of the Meta, TikTok and YouTube, and Google Display channels, each once. */
-export const CHANNEL_SIZES = SIZE_PRESETS.filter((preset) =>
-  ['meta', 'tiktok-youtube', 'google'].includes(preset.channel),
-).filter(
-  (preset, i, all) => all.findIndex((other) => other.width === preset.width && other.height === preset.height) === i,
-)
 /** A logo's look: a bright mark and a dark wordmark, as read from its pixels. */
 export const TWO_INKS = {
   subject: { x: 0, y: 0, width: 600, height: 160 },
@@ -80,15 +71,16 @@ export const BOXED = {
     inks: [{ colour: '#F7F4ECFF', share: 1 }],
   },
 }
-/** Every pattern in every style. */
-export const EVERY = PATTERNS.flatMap((pattern) => PATTERN_STYLES.map((style) => [pattern.id, style] as const))
+/** Canonical sizes spanning every layout shape class: square, story, wide, billboard, display rect, tower, short banners. */
 export const SIZES = [
   [1080, 1080],
   [1080, 1920],
   [1280, 720],
   [970, 250],
-  [728, 90],
+  [300, 250],
   [160, 600],
+  [728, 90],
+  [320, 50],
 ] as const
 
 /** Whether `inner` lies inside `outer`, to a pixel. */

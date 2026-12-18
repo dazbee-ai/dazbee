@@ -1,6 +1,5 @@
 // Files the API tests upload and read: images, SVG files too slow or too big to draw, fonts, and the SHA-256 they are stored under; and
-// Google families with google/fonts serving their files, as the font import reads them; and how much CanvasKit's memory
-// grows over runs of a drawing.
+// Google families with google/fonts serving their files, as the font import reads them.
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,7 +8,6 @@ import { constants, deflateRawSync, deflateSync } from 'node:zlib'
 import type { GoogleFamily } from '@dazbee/fonts'
 import { googleFileUrl } from '@dazbee/fonts/google'
 import { FONT_FILES_DIR } from '@dazbee/fonts/node'
-import { loadCanvasKit } from '@dazbee/renderer/node'
 
 export const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
@@ -141,18 +139,4 @@ function chunk(type: string, data: Uint8Array) {
   out.set(data, 8)
   out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length)
   return out
-}
-
-/**
- * How many bytes CanvasKit's memory grows by over `times` runs of `run`, after two runs that let it reach the size
- * `run` needs: none, or nearly, when `run` frees all it draws in.
- */
-export async function heapGrowth(run: () => unknown, times: number): Promise<number> {
-  const ck = await loadCanvasKit()
-  const heap = () => (ck as unknown as { HEAPU8: Uint8Array }).HEAPU8.length
-  await run()
-  await run()
-  const before = heap()
-  for (let n = 0; n < times; n++) await run()
-  return heap() - before
 }

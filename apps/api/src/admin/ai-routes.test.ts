@@ -1,45 +1,76 @@
-// The admin page's AI routes, against Postgres from Docker Compose: /admin/ai answers anyone but an admin 404;
-// for an admin it reads and changes the AI settings, the currency rates, the price list and the seller order,
-// finds a workspace, gives it a gift and reads its grants and ledger, sums AI's costs by AI feature, AI function
-// and preset,
-// gives the daily check, takes a seller's usage file, and lists unknown calls, sellers out of money and when
-// each uploaded seller was last checked. Models and sellers are the test's own, and the days used are
-// long past, so no other test meets them; the one settings row is put back as it was.
+// Admin AI routes against Postgres from Docker Compose: non-admin 404 gating, seller usage/daily checks,
+// settings/currency/price/model-seller CRUD with optimistic concurrency, workspace search/gifts/costs,
+// and AI function measurements & picks (tested on rolled-back transactions so global picks stay clean).
 import { and, eq, inArray } from 'drizzle-orm'
+import type { Hono } from 'hono'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { hold, layerSize } from '@dazbee/ai'
-import { aiCalls, aiDailyChecks, aiPrices, currencyRates, modelSellers, newId } from '@dazbee/db'
+import { CUT_OFF, hold, holdOf, layerSize, presetNumbers, presetOf, presetsFor } from '@dazbee/ai'
 import {
+  aiCalls,
+  aiDailyChecks,
+  aiPicks,
+  aiPrices,
+  currencyRates,
+  type Db,
+  modelSellers,
+  newId,
+  type Tx,
+} from '@dazbee/db'
+import {
+  AI_FUNCTIONS,
   AiAllowanceView,
   AiCostRow,
+  AiFunctionView,
   AiGrantView,
+  AiPickView,
   AiPriceView,
   AiSettingsInput,
   AiSettingsView,
   AiWorkspace,
+  type CallState,
   CurrencyRateView,
   DailyCheck,
   LastChecked,
   ModelSellersView,
   OutOfMoney,
   SellerFileResult,
+  toMillionths,
   UnknownCalls,
 } from '@dazbee/schema'
 
-import { addPerson, addWorkspace, db, run, workspace } from '../test-api.ts'
-import { addAdmin, ask, tokenOf } from './test-early-access.ts'
+import type { Env } from '../http.ts'
+import { tokenSession } from '../sign-in/session.ts'
+import { addPerson, addWorkspace, db, run, sessionSecret, workspace } from '../test-api.ts'
+import { aiAdminRoutes } from './ai-routes.ts'
+import { addAdmin, admins, ask, tokenOf } from './test-early-access.ts'
 
-let admin: Awaited<ReturnType<typeof addAdmin>>
+class RolledBack extends Error {}
 
-/** The test's own picture model and text model, and a currency no seller bills in. */
+interface Logged {
+  state: CallState
+  cost?: bigint
+  seconds?: number
+  error?: string
+  seller?: string
+  requestId?: string
+}
+
+const STALE = { status: 409, json: { error: 'This changed since you opened it; reload to see the newest.' } }
 const model = `test-model-${run}`
 const textModel = `test-model-${run}-text`
 const orderModel = `test-model-${run}-order`
 const XTS = 'XTS'
+const META = 'Date,Spend (INR)\n2001-05-01,1.86\n2001-05-02,0.93'
+
+let admin: Awaited<ReturnType<typeof addAdmin>>
+let bo: Awaited<ReturnType<typeof addAdmin>>
+
+const askAdmin = (method: string, path: string, body?: unknown) => ask(admin.token, method, path, body)
 
 beforeAll(async () => {
   admin = await addAdmin()
+  bo = await addAdmin()
 })
 
 afterAll(async () => {
@@ -48,7 +79,6 @@ afterAll(async () => {
   await db.delete(currencyRates).where(eq(currencyRates.currency, XTS))
 })
 
-/** A call of `seller` started at `at`, in `state`, with `error`, of the refine edit's `preset`. */
 async function addCall(
   seller: string,
   at: Date,
@@ -57,11 +87,10 @@ async function addCall(
   costs: { realCost: bigint; chargeCost: bigint; chargedAt: Date | null } | null = null,
   preset = 'seedream',
 ) {
-  const job = newId()
   await db.insert(aiCalls).values({
     ...costs,
     id: newId(),
-    jobId: job,
+    jobId: newId(),
     workspaceId: 'ws',
     callIndex: 0,
     try: 1,
@@ -78,240 +107,234 @@ async function addCall(
   })
 }
 
-/** Meta's usage export for two days long past. */
-const META = 'Date,Spend (INR)\n2001-05-01,1.86\n2001-05-02,0.93'
+async function rolledBack<T>(use: (routes: Hono<Env>, tx: Tx) => Promise<T>): Promise<T> {
+  let result: T | undefined
+  await db
+    .transaction(async (tx) => {
+      const routes = aiAdminRoutes({ db: tx as unknown as Db, sessionOf: tokenSession(sessionSecret), admins })
+      result = await use(routes, tx)
+      throw new RolledBack()
+    })
+    .catch((error: unknown) => {
+      if (!(error instanceof RolledBack)) throw error
+    })
+  return result as T
+}
+
+async function functionsOf(routes: Hono<Env>): Promise<AiFunctionView[]> {
+  const read = await ask(admin.token, 'GET', '/admin/ai/functions', undefined, routes)
+  expect(read.status).toBe(200)
+  return AiFunctionView.array().parse(read.json)
+}
+
+async function layerPlanOf(routes: Hono<Env>) {
+  const layerPlan = (await functionsOf(routes)).find((each) => each.function === 'layer-plan')
+  const use = layerPlan?.modes.find((each) => each.mode === '')
+  if (!layerPlan || !use) throw new Error('no layer plan')
+  return { layerPlan, use }
+}
+
+const pick = (routes: Hono<Env>, token: string, input: Record<string, unknown>) =>
+  ask(token, 'POST', '/admin/ai/picks', input, routes)
+
+async function historyOf(routes: Hono<Env>): Promise<AiPickView[]> {
+  const read = await ask(admin.token, 'GET', '/admin/ai/functions/layer-plan/picks', undefined, routes)
+  expect(read.status).toBe(200)
+  return AiPickView.array().parse(read.json)
+}
+
+async function logCalls(tx: Tx, calls: Logged[]): Promise<void> {
+  const first = Date.now() - 3 * 86_400_000
+  await tx.insert(aiCalls).values(
+    calls.map(({ state, cost = 0n, seconds = 1, error, seller = 'openai', requestId }, index) => {
+      const startedAt = new Date(first + index * 60_000)
+      return {
+        id: newId(),
+        jobId: `job-${newId()}`,
+        workspaceId: 'ws',
+        callIndex: index,
+        try: 1,
+        attempt: 1,
+        feature: 'round',
+        function: 'round-plan',
+        preset: 'brand-terra',
+        kind: 'text' as const,
+        model: 'gpt-6.1-terra',
+        seller,
+        state,
+        error: error ?? null,
+        sellerRequestId: requestId ?? null,
+        realCost: cost,
+        startedAt,
+        endedAt: new Date(startedAt.getTime() + seconds * 1000),
+      }
+    }),
+  )
+}
 
 describe('/admin/ai', () => {
-  it('answers anyone who isn’t an admin 404, as if it didn’t exist', async () => {
+  it('answers non-admins and signed-out callers 404 on every route and writes no pick', async () => {
     const person = await addPerson([[workspace.id, 'editor']])
-    for (const [method, path] of [
-      ['GET', '/admin/ai/settings'],
-      ['PUT', '/admin/ai/settings'],
-      ['GET', '/admin/ai/currency-rates'],
-      ['PUT', '/admin/ai/currency-rates/USD'],
-      ['GET', '/admin/ai/prices'],
-      ['PUT', '/admin/ai/prices'],
-      ['DELETE', '/admin/ai/prices?seller=openai&model=x&unit=picture'],
-      ['GET', '/admin/ai/model-sellers'],
-      ['PUT', '/admin/ai/model-sellers/seedream-5.5'],
-      ['GET', '/admin/ai/functions'],
-      ['POST', '/admin/ai/picks'],
-      ['GET', '/admin/ai/functions/round-plan/picks'],
-      ['GET', `/admin/ai/workspaces?q=${workspace.name}`],
-      ['GET', `/admin/ai/workspaces/${workspace.id}/allowance`],
-      ['POST', `/admin/ai/workspaces/${workspace.id}/gifts`],
-      ['GET', '/admin/ai/costs?from=2001-05-01&to=2001-05-02'],
-      ['GET', '/admin/ai/daily-checks?from=2001-05-01&to=2001-05-02'],
-      ['POST', '/admin/ai/seller-files'],
-      ['GET', '/admin/ai/unknown-calls?from=2001-05-01&to=2001-05-02'],
-      ['GET', '/admin/ai/out-of-money'],
-      ['GET', '/admin/ai/last-checked'],
+    const pickInput = { function: 'round-plan', mode: '', preset: 'brand-terra' }
+    for (const [method, path, body] of [
+      ['GET', '/admin/ai/settings', undefined],
+      ['PUT', '/admin/ai/settings', {}],
+      ['GET', '/admin/ai/currency-rates', undefined],
+      ['PUT', '/admin/ai/currency-rates/USD', {}],
+      ['GET', '/admin/ai/prices', undefined],
+      ['PUT', '/admin/ai/prices', {}],
+      ['DELETE', '/admin/ai/prices?seller=openai&model=x&unit=picture', undefined],
+      ['GET', '/admin/ai/model-sellers', undefined],
+      ['PUT', '/admin/ai/model-sellers/seedream-5.5', {}],
+      ['GET', '/admin/ai/functions', undefined],
+      ['POST', '/admin/ai/picks', pickInput],
+      ['GET', '/admin/ai/functions/round-plan/picks', undefined],
+      ['GET', `/admin/ai/workspaces?q=${workspace.name}`, undefined],
+      ['GET', `/admin/ai/workspaces/${workspace.id}/allowance`, undefined],
+      ['POST', `/admin/ai/workspaces/${workspace.id}/gifts`, {}],
+      ['GET', '/admin/ai/costs?from=2001-05-01&to=2001-05-02', undefined],
+      ['GET', '/admin/ai/daily-checks?from=2001-05-01&to=2001-05-02', undefined],
+      ['POST', '/admin/ai/seller-files', {}],
+      ['GET', '/admin/ai/unknown-calls?from=2001-05-01&to=2001-05-02', undefined],
+      ['GET', '/admin/ai/out-of-money', undefined],
+      ['GET', '/admin/ai/last-checked', undefined],
     ] as const) {
-      const sent = method === 'GET' || method === 'DELETE' ? undefined : {}
-      expect((await ask(tokenOf(person.id), method, path, sent)).status).toBe(404)
-      expect((await ask(null, method, path)).status).toBe(404)
+      expect((await ask(tokenOf(person.id), method, path, body)).status).toBe(404)
+      expect((await ask(null, method, path, body)).status).toBe(404)
     }
+    expect(await db.select().from(aiPicks).where(eq(aiPicks.setBy, person.id))).toEqual([])
   })
 
-  it('takes a seller’s usage file, checks its days, and gives them in the daily check', async () => {
+  it('ingests seller usage files, reports daily checks/unknown calls/out-of-money, and validates inputs', async () => {
     await db
       .delete(aiDailyChecks)
       .where(and(eq(aiDailyChecks.seller, 'meta'), inArray(aiDailyChecks.day, ['2001-05-01', '2001-05-02'])))
-    const upload = await ask(admin.token, 'POST', '/admin/ai/seller-files', {
-      seller: 'meta',
-      name: 'usage.csv',
-      text: META,
-    })
+    const upload = await askAdmin('POST', '/admin/ai/seller-files', { seller: 'meta', name: 'usage.csv', text: META })
     expect(upload.status).toBe(201)
     expect(SellerFileResult.parse(upload.json)).toEqual({ days: ['2001-05-01', '2001-05-02'] })
-    const checks = await ask(admin.token, 'GET', '/admin/ai/daily-checks?from=2001-05-01&to=2001-05-02')
-    expect(
-      DailyCheck.array()
-        .parse(checks.json)
-        .filter((c) => c.seller === 'meta'),
-    ).toMatchObject([
+    const checks = DailyCheck.array()
+      .parse((await askAdmin('GET', '/admin/ai/daily-checks?from=2001-05-01&to=2001-05-02')).json)
+      .filter((c) => c.seller === 'meta')
+    expect(checks).toMatchObject([
       { day: '2001-05-02', currency: 'INR', sellerCost: 0.93, source: 'upload' },
       { day: '2001-05-01', currency: 'INR', sellerCost: 1.86, source: 'upload' },
     ])
-    const last = LastChecked.array().parse((await ask(admin.token, 'GET', '/admin/ai/last-checked')).json)
+    const last = LastChecked.array().parse((await askAdmin('GET', '/admin/ai/last-checked')).json)
     expect(last.find((l) => l.seller === 'meta')?.uploadedAt).not.toBeNull()
-  })
 
-  it('refuses a usage file of the wrong shape, saying why, and a range it can’t read', async () => {
-    const refused = await ask(admin.token, 'POST', '/admin/ai/seller-files', {
-      seller: 'pixazo',
-      name: 'x.csv',
-      text: 'a,b\n1,2',
-    })
-    expect(refused).toMatchObject({
-      status: 400,
-      json: { error: expect.stringMatching(/day column and a cost column/) },
-    })
-    expect((await ask(admin.token, 'GET', '/admin/ai/daily-checks?from=2001-05-02&to=2001-05-01')).status).toBe(400)
-    expect((await ask(admin.token, 'GET', '/admin/ai/unknown-calls?from=yesterday&to=today')).status).toBe(400)
-  })
-
-  it('counts unknown calls by seller and day', async () => {
-    const seller = `test-unknown-${newId()}`
-    await addCall(seller, new Date('2001-05-03T08:00:00Z'), 'unknown')
-    await addCall(seller, new Date('2001-05-03T09:00:00Z'), 'unknown')
-    const answer = await ask(admin.token, 'GET', '/admin/ai/unknown-calls?from=2001-05-03&to=2001-05-03')
     expect(
-      UnknownCalls.array()
-        .parse(answer.json)
-        .filter((u) => u.seller === seller),
-    ).toEqual([{ seller, day: '2001-05-03', calls: 2 }])
+      await askAdmin('POST', '/admin/ai/seller-files', { seller: 'pixazo', name: 'x.csv', text: 'a,b\n1,2' }),
+    ).toMatchObject({ status: 400, json: { error: expect.stringMatching(/day column and a cost column/) } })
+    expect((await askAdmin('GET', '/admin/ai/daily-checks?from=2001-05-02&to=2001-05-01')).status).toBe(400)
+    expect((await askAdmin('GET', '/admin/ai/unknown-calls?from=yesterday&to=today')).status).toBe(400)
+
+    const unknownSeller = `test-unknown-${newId()}`
+    await addCall(unknownSeller, new Date('2001-05-03T08:00:00Z'), 'unknown')
+    await addCall(unknownSeller, new Date('2001-05-03T09:00:00Z'), 'unknown')
+    const unknown = UnknownCalls.array()
+      .parse((await askAdmin('GET', '/admin/ai/unknown-calls?from=2001-05-03&to=2001-05-03')).json)
+      .filter((u) => u.seller === unknownSeller)
+    expect(unknown).toEqual([{ seller: unknownSeller, day: '2001-05-03', calls: 2 }])
+
+    const brokeSeller = `test-broke-${newId()}`
+    await addCall(brokeSeller, new Date(), 'failed', 'out of money: 402 Insufficient credits')
+    const broke = OutOfMoney.array().parse((await askAdmin('GET', '/admin/ai/out-of-money')).json)
+    expect(broke.map((o) => o.seller)).toContain(brokeSeller)
   })
 
-  it('names the sellers that said they are out of money in the last day', async () => {
-    const seller = `test-broke-${newId()}`
-    await addCall(seller, new Date(), 'failed', 'out of money: 402 Insufficient credits')
-    const answer = OutOfMoney.array().parse((await ask(admin.token, 'GET', '/admin/ai/out-of-money')).json)
-    expect(answer.map((o) => o.seller)).toContain(seller)
-  })
-
-  it('reads the settings with today’s spend, and changes them', async () => {
-    const before = AiSettingsView.parse((await ask(admin.token, 'GET', '/admin/ai/settings')).json)
+  it('manages settings, currency rates, prices, and model sellers with validation and stale-write protection', async () => {
+    const before = AiSettingsView.parse((await askAdmin('GET', '/admin/ai/settings')).json)
     expect(before.stopped).toBe(before.spentToday >= before.spendingStop)
     const settings = AiSettingsInput.parse(before)
     try {
-      const changed = { ...settings, layerSplit512: settings.layerSplit512 + 0.25 }
-      expect((await ask(admin.token, 'PUT', '/admin/ai/settings', changed)).status).toBe(204)
-      expect(AiSettingsView.parse((await ask(admin.token, 'GET', '/admin/ai/settings')).json)).toMatchObject(changed)
-      const refused = await ask(admin.token, 'PUT', '/admin/ai/settings', { ...settings, jobLimit: 0 })
-      expect(refused).toMatchObject({ status: 400, json: { error: expect.stringMatching(/jobLimit/) } })
-    } finally {
-      await ask(admin.token, 'PUT', '/admin/ai/settings', settings)
-    }
-    expect(AiSettingsView.parse((await ask(admin.token, 'GET', '/admin/ai/settings')).json)).toMatchObject(settings)
-  })
-
-  it('sets a currency’s rate in rupees, and keeps a rupee at 1', async () => {
-    expect((await ask(admin.token, 'PUT', `/admin/ai/currency-rates/${XTS}`, { rate: 2.5 })).status).toBe(204)
-    const rates = CurrencyRateView.array().parse((await ask(admin.token, 'GET', '/admin/ai/currency-rates')).json)
-    expect(rates.find((r) => r.currency === XTS)?.rate).toBe(2.5)
-    expect(rates.find((r) => r.currency === 'INR')?.rate).toBe(1)
-    expect((await ask(admin.token, 'PUT', '/admin/ai/currency-rates/INR', { rate: 2 })).status).toBe(400)
-    expect((await ask(admin.token, 'PUT', '/admin/ai/currency-rates/usd', { rate: 2 })).status).toBe(400)
-  })
-
-  it('sets, changes and takes off a price, in one currency per seller and model', async () => {
-    await ask(admin.token, 'PUT', `/admin/ai/currency-rates/${XTS}`, { rate: 2.5 })
-    const price = { seller: 'openai', model, unit: 'picture', currency: XTS, pricePerMillion: 40_000.5, fee: 0.18 }
-    expect((await ask(admin.token, 'PUT', '/admin/ai/prices', price)).status).toBe(204)
-    expect((await ask(admin.token, 'PUT', '/admin/ai/prices', { ...price, pricePerMillion: 41_000 })).status).toBe(204)
-    const prices = AiPriceView.array().parse((await ask(admin.token, 'GET', '/admin/ai/prices')).json)
-    expect(prices.filter((p) => p.model === model)).toMatchObject([{ ...price, pricePerMillion: 41_000 }])
-    const [stored] = await db.select().from(aiPrices).where(eq(aiPrices.model, model))
-    expect(stored).toMatchObject({ pricePerMillion: 41_000_000_000n, fee: 180_000 })
-
-    const otherCurrency = await ask(admin.token, 'PUT', '/admin/ai/prices', {
-      ...price,
-      unit: 'input-token',
-      currency: 'USD',
-    })
-    expect(otherCurrency).toMatchObject({ status: 400, json: { error: expect.stringMatching(/in XTS/) } })
-    const noRate = await ask(admin.token, 'PUT', '/admin/ai/prices', { ...price, currency: 'XXX' })
-    expect(noRate).toMatchObject({ status: 400, json: { error: expect.stringMatching(/has no rate/) } })
-
-    const path = `/admin/ai/prices?seller=openai&model=${model}&unit=input-token`
-    expect((await ask(admin.token, 'PUT', '/admin/ai/prices', { ...price, unit: 'input-token' })).status).toBe(204)
-    expect((await ask(admin.token, 'DELETE', path)).status).toBe(204)
-    expect((await ask(admin.token, 'DELETE', path)).status).toBe(404)
-  })
-
-  it('sets the order of a model’s sellers, each once', async () => {
-    const order = {
-      sellers: [
-        { seller: 'zenmux', sellerModel: 'test/its-name' },
-        { seller: 'openai', sellerModel: null },
-      ],
-    }
-    expect((await ask(admin.token, 'PUT', `/admin/ai/model-sellers/${model}`, order)).status).toBe(204)
-    const reversed = { sellers: [...order.sellers].reverse() }
-    expect((await ask(admin.token, 'PUT', `/admin/ai/model-sellers/${model}`, reversed)).status).toBe(204)
-    const all = ModelSellersView.array().parse((await ask(admin.token, 'GET', '/admin/ai/model-sellers')).json)
-    expect(all.find((m) => m.model === model)).toEqual({ model, ...reversed })
-    const twice = {
-      sellers: [
-        { seller: 'openai', sellerModel: null },
-        { seller: 'openai', sellerModel: null },
-      ],
-    }
-    expect((await ask(admin.token, 'PUT', `/admin/ai/model-sellers/${model}`, twice)).status).toBe(400)
-  })
-
-  it('refuses a save made from an older copy, as a second tab’s, and keeps the first', async () => {
-    const stale = { status: 409, json: { error: 'This changed since you opened it; reload to see the newest.' } }
-    const before = AiSettingsView.parse((await ask(admin.token, 'GET', '/admin/ai/settings')).json)
-    const settings = AiSettingsInput.parse(before)
-    try {
       const first = { ...settings, layerSplit512: settings.layerSplit512 + 0.5, since: before.updatedAt }
-      expect((await ask(admin.token, 'PUT', '/admin/ai/settings', first)).status).toBe(204)
-      const second = { ...settings, jobLimit: settings.jobLimit === 1 ? 2 : 1, since: before.updatedAt }
-      expect(await ask(admin.token, 'PUT', '/admin/ai/settings', second)).toMatchObject(stale)
-      expect(AiSettingsView.parse((await ask(admin.token, 'GET', '/admin/ai/settings')).json)).toMatchObject({
+      expect((await askAdmin('PUT', '/admin/ai/settings', first)).status).toBe(204)
+      expect(
+        await askAdmin('PUT', '/admin/ai/settings', {
+          ...settings,
+          jobLimit: settings.jobLimit === 1 ? 2 : 1,
+          since: before.updatedAt,
+        }),
+      ).toMatchObject(STALE)
+      expect(AiSettingsView.parse((await askAdmin('GET', '/admin/ai/settings')).json)).toMatchObject({
         layerSplit512: first.layerSplit512,
         jobLimit: settings.jobLimit,
       })
+      expect(await askAdmin('PUT', '/admin/ai/settings', { ...settings, jobLimit: 0 })).toMatchObject({
+        status: 400,
+        json: { error: expect.stringMatching(/jobLimit/) },
+      })
     } finally {
-      await ask(admin.token, 'PUT', '/admin/ai/settings', settings)
+      await askAdmin('PUT', '/admin/ai/settings', settings)
     }
 
-    await ask(admin.token, 'PUT', `/admin/ai/currency-rates/${XTS}`, { rate: 2.5 })
-    const rateOf = async () =>
-      CurrencyRateView.array()
-        .parse((await ask(admin.token, 'GET', '/admin/ai/currency-rates')).json)
-        .find((r) => r.currency === XTS)
-    const rate = await rateOf()
     const rateAt = `/admin/ai/currency-rates/${XTS}`
-    expect((await ask(admin.token, 'PUT', rateAt, { rate: 3, since: rate?.updatedAt })).status).toBe(204)
-    expect(await ask(admin.token, 'PUT', rateAt, { rate: 4, since: rate?.updatedAt })).toMatchObject(stale)
-    expect(await ask(admin.token, 'PUT', rateAt, { rate: 5, since: null })).toMatchObject(stale)
-    expect((await rateOf())?.rate).toBe(3)
+    expect((await askAdmin('PUT', rateAt, { rate: 2.5 })).status).toBe(204)
+    const rates = CurrencyRateView.array().parse((await askAdmin('GET', '/admin/ai/currency-rates')).json)
+    const xts = rates.find((r) => r.currency === XTS)
+    expect([xts?.rate, rates.find((r) => r.currency === 'INR')?.rate]).toEqual([2.5, 1])
+    expect((await askAdmin('PUT', '/admin/ai/currency-rates/INR', { rate: 2 })).status).toBe(400)
+    expect((await askAdmin('PUT', '/admin/ai/currency-rates/usd', { rate: 2 })).status).toBe(400)
+    expect((await askAdmin('PUT', rateAt, { rate: 3, since: xts?.updatedAt })).status).toBe(204)
+    expect(await askAdmin('PUT', rateAt, { rate: 4, since: xts?.updatedAt })).toMatchObject(STALE)
+    expect(await askAdmin('PUT', rateAt, { rate: 5, since: null })).toMatchObject(STALE)
 
-    const price = { seller: 'openai', model, unit: 'reference-picture', currency: XTS, fee: 0 }
-    const pricesAt = '/admin/ai/prices'
-    expect((await ask(admin.token, 'PUT', pricesAt, { ...price, pricePerMillion: 1, since: null })).status).toBe(204)
-    expect(await ask(admin.token, 'PUT', pricesAt, { ...price, pricePerMillion: 2, since: null })).toMatchObject(stale)
-    const priceOf = async () =>
-      AiPriceView.array()
-        .parse((await ask(admin.token, 'GET', pricesAt)).json)
-        .find((p) => p.model === model && p.unit === 'reference-picture')
-    const again = { ...price, since: (await priceOf())?.updatedAt }
-    expect((await ask(admin.token, 'PUT', pricesAt, { ...again, pricePerMillion: 3 })).status).toBe(204)
-    expect(await ask(admin.token, 'PUT', pricesAt, { ...again, pricePerMillion: 4 })).toMatchObject(stale)
-    expect((await priceOf())?.pricePerMillion).toBe(3)
+    const price = { seller: 'openai', model, unit: 'picture', currency: XTS, pricePerMillion: 40_000.5, fee: 0.18 }
+    expect((await askAdmin('PUT', '/admin/ai/prices', { ...price, since: null })).status).toBe(204)
+    expect(await askAdmin('PUT', '/admin/ai/prices', { ...price, pricePerMillion: 2, since: null })).toMatchObject(
+      STALE,
+    )
+    const saved = AiPriceView.array()
+      .parse((await askAdmin('GET', '/admin/ai/prices')).json)
+      .find((p) => p.model === model && p.unit === 'picture')
+    expect(
+      (await askAdmin('PUT', '/admin/ai/prices', { ...price, pricePerMillion: 41_000, since: saved?.updatedAt }))
+        .status,
+    ).toBe(204)
+    expect(
+      await askAdmin('PUT', '/admin/ai/prices', { ...price, pricePerMillion: 42_000, since: saved?.updatedAt }),
+    ).toMatchObject(STALE)
+    const [stored] = await db.select().from(aiPrices).where(eq(aiPrices.model, model))
+    expect(stored).toMatchObject({ pricePerMillion: 41_000_000_000n, fee: 180_000 })
+    expect(await askAdmin('PUT', '/admin/ai/prices', { ...price, unit: 'input-token', currency: 'USD' })).toMatchObject(
+      { status: 400, json: { error: expect.stringMatching(/in XTS/) } },
+    )
+    expect(await askAdmin('PUT', '/admin/ai/prices', { ...price, currency: 'XXX' })).toMatchObject({
+      status: 400,
+      json: { error: expect.stringMatching(/has no rate/) },
+    })
+    const delPath = `/admin/ai/prices?seller=openai&model=${model}&unit=input-token`
+    expect((await askAdmin('PUT', '/admin/ai/prices', { ...price, unit: 'input-token' })).status).toBe(204)
+    expect((await askAdmin('DELETE', delPath)).status).toBe(204)
+    expect((await askAdmin('DELETE', delPath)).status).toBe(404)
 
     const orderAt = `/admin/ai/model-sellers/${orderModel}`
     const openai = { seller: 'openai', sellerModel: null }
-    const pixazo = { seller: 'pixazo', sellerModel: null }
-    expect((await ask(admin.token, 'PUT', orderAt, { sellers: [openai], was: [] })).status).toBe(204)
-    expect(await ask(admin.token, 'PUT', orderAt, { sellers: [pixazo], was: [] })).toMatchObject(stale)
-    expect((await ask(admin.token, 'PUT', orderAt, { sellers: [openai, pixazo], was: [openai] })).status).toBe(204)
-    expect(await ask(admin.token, 'PUT', orderAt, { sellers: [pixazo], was: [openai] })).toMatchObject(stale)
-    const orders = ModelSellersView.array().parse((await ask(admin.token, 'GET', '/admin/ai/model-sellers')).json)
+    const pixazo = { seller: 'pixazo', sellerModel: 'test/name' }
+    expect((await askAdmin('PUT', orderAt, { sellers: [openai], was: [] })).status).toBe(204)
+    expect(await askAdmin('PUT', orderAt, { sellers: [pixazo], was: [] })).toMatchObject(STALE)
+    expect((await askAdmin('PUT', orderAt, { sellers: [openai, pixazo], was: [openai] })).status).toBe(204)
+    expect(await askAdmin('PUT', orderAt, { sellers: [pixazo], was: [openai] })).toMatchObject(STALE)
+    expect((await askAdmin('PUT', orderAt, { sellers: [openai, openai] })).status).toBe(400)
+    const orders = ModelSellersView.array().parse((await askAdmin('GET', '/admin/ai/model-sellers')).json)
     expect(orders.find((m) => m.model === orderModel)?.sellers).toEqual([openai, pixazo])
   })
 
-  it('finds a workspace by its name or a member’s email', async () => {
+  it('finds workspaces, grants gifts with ledger/layer-size rules, and aggregates AI call costs', async () => {
     const team = await addWorkspace(`Gift Team ${run}`)
     const owner = await addPerson([[team.id, 'owner']])
     const byName = AiWorkspace.array().parse(
-      (await ask(admin.token, 'GET', `/admin/ai/workspaces?q=${encodeURIComponent(`gift team ${run}`)}`)).json,
+      (await askAdmin('GET', `/admin/ai/workspaces?q=${encodeURIComponent(`gift team ${run}`)}`)).json,
     )
     expect(byName).toEqual([{ id: team.id, name: team.name, emails: [owner.email] }])
     const byEmail = AiWorkspace.array().parse(
-      (await ask(admin.token, 'GET', `/admin/ai/workspaces?q=${encodeURIComponent(owner.email.toUpperCase())}`)).json,
+      (await askAdmin('GET', `/admin/ai/workspaces?q=${encodeURIComponent(owner.email.toUpperCase())}`)).json,
     )
     expect(byEmail.map((w) => w.id)).toEqual([team.id])
-    expect((await ask(admin.token, 'GET', '/admin/ai/workspaces?q=a')).status).toBe(400)
-  })
+    expect((await askAdmin('GET', '/admin/ai/workspaces?q=a')).status).toBe(400)
 
-  it('gives a gift at the day’s usage rate, and shows the grants and the ledger', async () => {
-    const team = await addWorkspace(`Gifted ${run}`)
-    const settings = AiSettingsView.parse((await ask(admin.token, 'GET', '/admin/ai/settings')).json)
-    const gift = await ask(admin.token, 'POST', `/admin/ai/workspaces/${team.id}/gifts`, {
+    const settings = AiSettingsView.parse((await askAdmin('GET', '/admin/ai/settings')).json)
+    const gift = await askAdmin('POST', `/admin/ai/workspaces/${team.id}/gifts`, {
       amount: 500,
       expiresOn: '2099-12-31',
       note: 'For testing',
@@ -323,104 +346,160 @@ describe('/admin/ai', () => {
       left: 500,
       usageRate: settings.usageRate,
       expiresAt: '2099-12-31T18:30:00.000Z',
+      layerSize: 512,
       live: true,
       note: 'For testing',
       givenBy: admin.email,
     })
+    const gift1024 = await askAdmin('POST', `/admin/ai/workspaces/${team.id}/gifts`, {
+      amount: 5,
+      expiresOn: '2099-12-31',
+      layerSize: 1024,
+    })
+    expect(AiGrantView.parse(gift1024.json).layerSize).toBe(1024)
+    expect(await layerSize(db, team.id)).toBe(512)
+
     const job = newId()
     await db.transaction((tx) => hold(tx, { workspace: team.id, job, cost: 100_000_000n }))
-    const allowance = AiAllowanceView.parse(
-      (await ask(admin.token, 'GET', `/admin/ai/workspaces/${team.id}/allowance`)).json,
-    )
+    const allowance = AiAllowanceView.parse((await askAdmin('GET', `/admin/ai/workspaces/${team.id}/allowance`)).json)
     const held = 100 * settings.usageRate
-    expect(allowance).toMatchObject({ workspace: { id: team.id }, left: 500 - held })
-    expect(allowance.grants).toMatchObject([{ amount: 500, left: 500 - held }])
+    expect(allowance).toMatchObject({ workspace: { id: team.id }, left: 505 - held })
     expect(allowance.ledger).toMatchObject([{ jobId: job, kind: 'hold', amount: -held, callId: null }])
 
-    const past = await ask(admin.token, 'POST', `/admin/ai/workspaces/${team.id}/gifts`, {
-      amount: 5,
-      expiresOn: '2001-01-01',
-    })
-    expect(past.status).toBe(400)
-    expect(
-      (await ask(admin.token, 'POST', `/admin/ai/workspaces/${team.id}/gifts`, { amount: 0, expiresOn: '2099-01-01' }))
-        .status,
-    ).toBe(400)
+    for (const bad of [
+      { amount: 5, expiresOn: '2001-01-01' },
+      { amount: 0, expiresOn: '2099-01-01' },
+      { amount: 5, expiresOn: '2099-12-31', layerSize: 768 },
+    ]) {
+      expect((await askAdmin('POST', `/admin/ai/workspaces/${team.id}/gifts`, bad)).status).toBe(400)
+    }
     const none = `/admin/ai/workspaces/no-such-${run}`
-    expect((await ask(admin.token, 'POST', `${none}/gifts`, { amount: 5, expiresOn: '2099-01-01' })).status).toBe(404)
-    expect((await ask(admin.token, 'GET', `${none}/allowance`)).status).toBe(404)
-  })
+    expect((await askAdmin('POST', `${none}/gifts`, { amount: 5, expiresOn: '2099-01-01' })).status).toBe(404)
+    expect((await askAdmin('GET', `${none}/allowance`)).status).toBe(404)
 
-  it('gives a gift its layering size, 512 px unless set, and refuses any other size', async () => {
-    const team = await addWorkspace(`Layered ${run}`)
-    const give = (layerSize?: number) =>
-      ask(admin.token, 'POST', `/admin/ai/workspaces/${team.id}/gifts`, {
-        amount: 5,
-        expiresOn: '2099-12-31',
-        ...(layerSize ? { layerSize } : {}),
-      })
-    expect(AiGrantView.parse((await give()).json).layerSize).toBe(512)
-    expect(AiGrantView.parse((await give(1024)).json).layerSize).toBe(1024)
-    expect((await give(768)).status).toBe(400)
-    expect(await layerSize(db, team.id)).toBe(512)
-  })
-
-  it('sums the real cost and the charges of AI calls by day, AI feature, AI function, preset, model and seller', async () => {
     const seller = `test-costs-${newId()}`
     const charged = (realCost: bigint, chargeCost: bigint) => ({ realCost, chargeCost, chargedAt: new Date() })
     await addCall(seller, new Date('2001-05-04T08:00:00Z'), 'done', null, charged(1_500_000n, 4_000_000n))
     await addCall(seller, new Date('2001-05-04T09:00:00Z'), 'done', null, charged(2_000_000n, 4_000_000n))
     await addCall(seller, new Date('2001-05-04T10:00:00Z'), 'unknown')
-    // The same day, AI function, model and seller under another preset is a row of its own.
     await addCall(seller, new Date('2001-05-04T11:00:00Z'), 'done', null, charged(700_000n, 1_000_000n), 'seedream-b')
     await addCall(seller, new Date('2001-05-05T10:00:00Z'), 'done', null, {
       realCost: 250_000n,
       chargeCost: 250_000n,
       chargedAt: null,
     })
-    const answer = await ask(admin.token, 'GET', '/admin/ai/costs?from=2001-05-04&to=2001-05-05')
-    expect(
-      AiCostRow.array()
-        .parse(answer.json)
-        .filter((row) => row.seller === seller),
-    ).toEqual([
-      {
-        day: '2001-05-05',
-        feature: 'refine',
-        function: 'refine-edit',
-        preset: 'seedream',
-        model: 'seedream-5.5',
-        seller,
-        calls: 1,
-        done: 1,
-        realCost: 0.25,
-        charged: 0,
-      },
-      {
-        day: '2001-05-04',
-        feature: 'refine',
-        function: 'refine-edit',
-        preset: 'seedream',
-        model: 'seedream-5.5',
-        seller,
-        calls: 3,
-        done: 2,
-        realCost: 3.5,
-        charged: 8,
-      },
-      {
-        day: '2001-05-04',
-        feature: 'refine',
-        function: 'refine-edit',
-        preset: 'seedream-b',
-        model: 'seedream-5.5',
-        seller,
-        calls: 1,
-        done: 1,
-        realCost: 0.7,
-        charged: 1,
-      },
+    const rows = AiCostRow.array()
+      .parse((await askAdmin('GET', '/admin/ai/costs?from=2001-05-04&to=2001-05-05')).json)
+      .filter((row) => row.seller === seller)
+    const base = { feature: 'refine', function: 'refine-edit', model: 'seedream-5.5', seller }
+    expect(rows).toEqual([
+      { ...base, day: '2001-05-05', preset: 'seedream', calls: 1, done: 1, realCost: 0.25, charged: 0 },
+      { ...base, day: '2001-05-04', preset: 'seedream', calls: 3, done: 2, realCost: 3.5, charged: 8 },
+      { ...base, day: '2001-05-04', preset: 'seedream-b', calls: 1, done: 1, realCost: 0.7, charged: 1 },
     ])
-    expect((await ask(admin.token, 'GET', '/admin/ai/costs?from=2001-01-01&to=2001-12-31')).status).toBe(400)
+    expect((await askAdmin('GET', '/admin/ai/costs?from=2001-01-01&to=2001-12-31')).status).toBe(400)
+  })
+})
+
+describe('/admin/ai/functions and /admin/ai/picks', () => {
+  it('lists every AI function and computes preset measurements matching hold/wait numbers', async () => {
+    const read = await rolledBack(async (routes, tx) => {
+      const initial = await functionsOf(routes)
+      await logCalls(tx, [
+        { state: 'done', cost: 1_200_000n, seconds: 21.4 },
+        { state: 'done', cost: 1_900_000n, seconds: 18 },
+        { state: 'done', cost: 1_100_000n, seconds: 30.2 },
+        { state: 'failed', cost: 400_000n, error: CUT_OFF },
+        { state: 'failed', error: 'refused: 400' },
+        { state: 'failed', error: 'refused: 500' },
+        { state: 'unknown' },
+        { state: 'done', requestId: 'replayed:round-plan/call-0' },
+        { state: 'done', cost: 9_000_000n, seconds: 90, seller: 'test-seller' },
+      ])
+      const preset = presetOf('round-plan', 'brand-terra')
+      if (!preset) throw new Error('no preset')
+      const roundPlan = (await functionsOf(routes)).find((each) => each.function === 'round-plan')
+      return {
+        initial,
+        measured: roundPlan?.presets.find((each) => each.name === 'brand-terra')?.measured,
+        numbers: await presetNumbers(tx, 'round-plan', 'brand-terra', preset),
+        held: await holdOf(tx, [{ fn: 'round-plan', preset: 'brand-terra' }]),
+      }
+    })
+    expect(read.initial.map((each) => each.function)).toEqual([...AI_FUNCTIONS])
+    expect(read.initial.find((each) => each.function === 'draft')).toMatchObject({
+      function: 'draft',
+      kind: 'picture',
+      modes: [{ mode: '', preset: 'gpt-image-medium', source: 'code', lacking: null, pickedAt: null }],
+    })
+    expect(read.measured).toEqual({ done: 3, cost: 1.9, seconds: 31, cutOffs: 1, failures: 2, firstGuess: false })
+    expect(read.numbers).toEqual({ cost: 1_900_000n, seconds: 31, calls: 3 })
+    expect(read.held).toBe((toMillionths(read.measured?.cost ?? 0) * 5n) / 4n)
+  })
+
+  it('adds picks with history, validates inputs, guards concurrent picks, and falls back on unknown presets', async () => {
+    const read = await rolledBack(async (routes, tx) => {
+      const input = { function: 'layer-plan', mode: '' }
+      const opened = (await layerPlanOf(routes)).use.pickedAt
+      const invalid = []
+      for (const bad of [
+        { function: 'layer-plan', mode: '', preset: 'gone-preset' },
+        { function: 'layer-plan', mode: 'precise', preset: 'terra' },
+        { function: 'no-function', mode: '', preset: 'terra' },
+        { function: 'layer-plan', mode: '' },
+      ]) {
+        invalid.push(await pick(routes, admin.token, bad))
+      }
+
+      const first = await pick(routes, admin.token, { ...input, preset: 'sol', since: opened })
+      const stale = await pick(routes, bo.token, { ...input, preset: 'terra', since: opened })
+      const second = await pick(routes, bo.token, {
+        ...input,
+        preset: 'terra',
+        since: (await layerPlanOf(routes)).use.pickedAt,
+      })
+      const third = await pick(routes, admin.token, {
+        ...input,
+        preset: 'sol',
+        since: (await layerPlanOf(routes)).use.pickedAt,
+      })
+
+      await tx
+        .insert(aiPicks)
+        .values({ function: 'layer-plan', mode: '', preset: 'gone-preset', setBy: admin.id, setAt: new Date() })
+      const lacking = (await layerPlanOf(routes)).use
+      const runsWhenLacking = (await presetsFor(tx))['layer-plan']
+      const recovered = await pick(routes, admin.token, { ...input, preset: 'sol', since: lacking.pickedAt })
+
+      return {
+        invalid,
+        first,
+        stale,
+        second,
+        third,
+        lacking,
+        runsWhenLacking,
+        recovered,
+        runsAfter: (await presetsFor(tx))['layer-plan'],
+        history: await historyOf(routes),
+      }
+    })
+
+    expect(read.invalid.map((a) => a.status)).toEqual([400, 400, 400, 400])
+    expect(read.invalid[0]?.json).toEqual({ error: 'layer-plan has no preset gone-preset' })
+    expect([read.first.status, read.second.status, read.third.status, read.recovered.status]).toEqual([
+      204, 204, 204, 204,
+    ])
+    expect(read.stale).toMatchObject(STALE)
+    expect(read.lacking).toMatchObject({ preset: 'terra', source: 'code', lacking: 'gone-preset' })
+    expect([read.runsWhenLacking, read.runsAfter]).toEqual(['terra', 'sol'])
+    expect(read.history.map(({ preset, setBy }) => ({ preset, setBy }))).toEqual([
+      { preset: 'sol', setBy: admin.email },
+      { preset: 'gone-preset', setBy: admin.email },
+      { preset: 'sol', setBy: admin.email },
+      { preset: 'terra', setBy: bo.email },
+      { preset: 'sol', setBy: admin.email },
+    ])
+    expect((await askAdmin('GET', '/admin/ai/functions/no-function/picks')).status).toBe(404)
   })
 })

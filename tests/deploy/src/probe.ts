@@ -55,11 +55,20 @@ const counts = Object.fromEntries(Object.keys(TARGETS).map((name) => [name, { ma
   string,
   Count
 >
+let inFlight = 0
+let stopping = false
+let exitTimer: ReturnType<typeof setTimeout> | undefined
 const run = `deploy-check-${randomUUID().slice(0, 8)}`
 const member = { workspaceId: `workspace-${run}`, userId: `user-${run}`, role: 'editor' as const, name: 'Probe' }
 
 /** Says a line with the time, so it reads beside deploy.sh's. */
 const say = (line: string) => console.log(`${new Date().toISOString().slice(11, 23)}  ${line}`)
+
+function finish() {
+  if (exitTimer) clearTimeout(exitTimer)
+  for (const [name, { made, failed }] of Object.entries(counts)) say(`${name}: ${made} requests, ${failed} failed`)
+  process.exit(Object.values(counts).some((count) => count.failed > 0) ? 1 : 0)
+}
 
 /** Stores a design of one empty frame for the tab, as the API does at create; its id. */
 async function storeDesign(): Promise<string> {
@@ -93,6 +102,14 @@ function ask(name: string) {
   const { method, url, expect } = TARGETS[name] as Target
   const count = counts[name] as Count
   count.made++
+  inFlight++
+  let settled = false
+  const settle = () => {
+    if (settled) return
+    settled = true
+    inFlight--
+    if (stopping && inFlight === 0) finish()
+  }
   const failed = (why: string) => {
     count.failed++
     say(`${name} ${url} failed: ${why}`)
@@ -100,11 +117,15 @@ function ask(name: string) {
   const answered = (response: IncomingMessage) => {
     response.resume()
     if (response.statusCode !== expect) failed(`answered ${response.statusCode}`)
+    settle()
   }
   const send = url.startsWith('https:') ? httpsRequest : httpRequest
   const request = send(url, { method, agent: false }, answered)
   request.setTimeout(REQUEST_TIMEOUT_MS, () => request.destroy(new Error('no answer in time')))
-  request.on('error', (error) => failed(error.message))
+  request.on('error', (error) => {
+    failed(error.message)
+    settle()
+  })
   request.end()
 }
 
@@ -131,9 +152,11 @@ const asking = setInterval(() => Object.keys(TARGETS).forEach(ask), EVERY_MS)
 
 process.once('SIGTERM', () => {
   clearInterval(asking)
-  // Requests still out get their time to answer.
-  setTimeout(() => {
-    for (const [name, { made, failed }] of Object.entries(counts)) say(`${name}: ${made} requests, ${failed} failed`)
-    process.exit(Object.values(counts).some((count) => count.failed > 0) ? 1 : 0)
-  }, REQUEST_TIMEOUT_MS + 500)
+  stopping = true
+  if (inFlight === 0) {
+    finish()
+    return
+  }
+  // Requests still out get their time to answer, then exit as soon as they finish.
+  exitTimer = setTimeout(finish, REQUEST_TIMEOUT_MS + 500)
 })
